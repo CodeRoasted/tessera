@@ -5,7 +5,9 @@ without their Ledgers, and each refusal compared with the one expected."""
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 from support.check import shim
 from support.mcp import CLIENT, Mcp
@@ -80,6 +82,12 @@ def then_status(key: str) -> str:
     return f"{FETCH} && tessr status {key}"
 
 
+def or_start(following: str) -> str:
+    """The `next:` of a refusal at the Global registry's Ledger: `following`, then the way out of whoever owns the
+    numbers."""
+    return f"with a network: {following}; if a fetch finds no ledger, whoever owns these numbers: tessr setup converge"
+
+
 LOST_ROW = {"Vault": 1, "Keel": 2, "Quill": 3}
 """The names the Global registry grants, in order; the row of the first then leaves the file."""
 
@@ -147,3 +155,27 @@ def pulled(world, tmp_path: Path, how: str = "never-set-up", cited: bool = False
     if how != "set-up":
         assert "/doc" in held and "/specs" not in held and "/aaa" not in held, f"the premise: a pull left them\n{held}"
     return clone
+
+
+class Traced:
+    """The fetches started by the engines and doors of one world."""
+
+    def __init__(self, world):
+        self.log = world.root / "git-trace"
+        world.env["GIT_TRACE2_EVENT"] = str(self.log)
+
+    def fetches(self) -> int:
+        return sum("fetch" in argv for argv in self.starts())
+
+    def starts(self) -> list[list[str]]:
+        """Processes the product started, not the children of git, whose session id names their parent."""
+        lines = self.log.read_text("utf-8").splitlines() if self.log.exists() else []
+        return [event["argv"] for event in map(json.loads, lines)
+                if event["event"] == "start" and "/" not in event["sid"]]
+
+    @contextmanager
+    def count(self) -> Iterator[list[int]]:
+        before = self.fetches()
+        found: list[int] = []
+        yield found
+        found.append(self.fetches() - before)

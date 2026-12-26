@@ -35,9 +35,9 @@ def annotation(finding: dict) -> str:
 
 def missing_warning(item: dict) -> str:
     key = item.get("registry", "")
-    message = (f"{key}: this job found no ledger of {key}, though {item.get('landed', '')} landed at "
-               f"{str(item.get('commit', ''))[:12]} after its declaration: it judged the files alone, where a retired "
-               "entry reads as bound; see tessr explain E-ALLOC-ABSENT")
+    message = (f"{key}: this job found no ledger of {key}: it judged the files alone, where a retired entry or name reads "
+               "as bound; with a network: tessr system fetch; if a fetch finds no ledger, whoever owns these numbers: "
+               "tessr setup converge; see tessr explain E-ALLOC-ABSENT")
     return f"::warning title=missing ledger::{escaped(message, False)}"
 
 

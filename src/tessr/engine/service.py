@@ -62,7 +62,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, TesseraError, cause_of,
                                  declaration, escaped, fail, operand, from_folder, quoted, sent)
-from ..foundation.errors import command as suggested, flagged, renaming
+from ..foundation.errors import adoption as adopting, command as suggested, flagged, renaming
 from ..foundation import gitio, landing as landings, leftout, toml, wire
 from ..foundation import hooksfolder, objectview, ownfiles
 from ..foundation.gitio import Git, Memo, ReaderFailed, failed
@@ -280,6 +280,13 @@ def _gate(script: bytes, hook: str) -> _Gate:
     return _Gate()
 
 
+def _counting(counted: checking.Counted | None, answer: dict[str, Any], asked: bool = False,
+              under: str = "missing") -> dict[str, Any]:
+    """A read's `answer`, which says of each name's number it holds that the rows were counted for want of the Global
+    registry's Ledger (`checking.Counted.told`); as it is where the clone holds that Ledger."""
+    return answer if counted is None else counted.told(answer, asked, under)
+
+
 def _told(answer: dict[str, Any], told: Told | None) -> dict[str, Any]:
     """`answer`, its stamp naming the old tips the request told (ADR-8.2)."""
     return answer if told is None else {**answer, "coordinate": {**answer["coordinate"], "was": list(told.tips)}}
@@ -294,6 +301,8 @@ FINDING_LISTS = ("errors", "ignored", "unfinished", "debt")
 """The lists of findings a judgement's answer holds, which `tessr fix`'s answer drops (ADR-26.2.5, AC-368): it prints
 the plan, and `tessr check` lists the findings."""
 TITLE_MAX = 200
+UNREGISTERED_MAX = 20
+"""The names an answer's `unregistered` lists (ADR-23.2.6): they stand outside its paging, so a door's bound holds them."""
 
 
 _RECORDED = (((FOLLOWED, OTHER_KIND), "record-move"), ((RELINKED,), "relink"))
@@ -2165,13 +2174,16 @@ def _with_highest(rows: list[dict[str, Any]], graph: briefing.Graph) -> list[dic
 
 def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs: str, source: finder.Source,
                 rows: Callable[[], list[dict[str, Any]]], stamp: Callable[[], dict[str, Any]],
-                scope: str | None, measure: bounding.Measure) -> dict[str, Any]:
+                scope: str | None, measure: bounding.Measure,
+                told: Callable[[finder.Query, dict[str, Any]], dict[str, Any]] = lambda _, answer: answer
+                ) -> dict[str, Any]:
     """`POST /v1/find`'s answer over `source`, for a clone and an import alike (ADR-30.2.6, ADR-36.2.10): the query
     read against `declarations` before anything else is (`find.parsed`), an Address of a `where` value written after
     `scope`, the scope of the repository that declares them, read bare; then `rows`, the Registry rows as `kinds`
     answers them, and `stamp`, the answer's stamp, each asked only once the query parses. `bounds`, a door's, are the
     outer ones (ADR-12.2): no more results than its `max_results`, and the last hits left out until the answer less
-    its stamp, in `measure`'s form, fits its `max_bytes`, refused `E-MCP-BOUND` when even its first hit does not."""
+    its stamp, in `measure`'s form, fits its `max_bytes`, refused `E-MCP-BOUND` when even its first hit does not.
+    `told` adds to an answer what a clone says of its Ledgers, before those bounds are applied."""
     query = finder.parsed(body, declarations, slugs, source, scope)
     outer = body.get("bounds")
     if outer is not None:
@@ -2185,7 +2197,7 @@ def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs:
     else:
         row = next(row for row in listed if row["registry"] == query.key)
         answer = {**finder.find(replace(query, row=row), source, listed), **stamped}
-    return fitted_find(answer, outer, measure)
+    return fitted_find(told(query, answer), outer, measure)
 
 
 def fitted_find(answer: dict[str, Any], outer: dict[str, Any] | None, measure: bounding.Measure) -> dict[str, Any]:
@@ -2197,6 +2209,8 @@ def fitted_find(answer: dict[str, Any], outer: dict[str, Any] | None, measure: b
     fitting = finder.fitted(answer, outer["max_bytes"],
                             lambda payload: bounding.content_size({**payload, "engine_version": product_version()},
                                                                          measure))
+    if fitting is None and (fewer := bounding.fewer_names(answer)) is not None:
+        return fitted_find(fewer, outer, measure)
     if fitting is None:
         raise fail("E-MCP-BOUND", "bounds.max_bytes",
                    "the response less its stamp exceeds the byte bound with every hit but its first left out",
@@ -2363,14 +2377,20 @@ class Service:
     def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
         """The ledger heads `resolve`, `brief`, `cites` or `citers` reads `address` against (`_needed_view`), needing
         the Ledger of the Registry it names, the Global registry's for a name the tree declares: a number counted from
-        the rows that stand is another's once a row has left (ADR-22.2.5). `read` is the read as typed."""
+        the rows that stand is another's once a row has left (ADR-22.2.5). Where only that count can be read, a number
+        that no row reaches is refused, never said to be unallocated (ADR-23.2.6). `read` is the read as typed."""
         tree, state = reach.configured[0], reach.configured[1]
         key = _asked_registry(state, relaxed_reading(state, address) or address)
         if key is None and state.names is not None and reach.ledger_refusal(state.names.key, read) is not None:
             judged = naming_rows.judge_names(self.git, state, None, tree, self.index)
             if briefing.declares_name(judged, address, state.slugs):
                 key = state.names.key
-        return self._needed_view(reach, [] if key is None else [key], lambda _: read)
+        heads = self._needed_view(reach, [] if key is None else [key], lambda _: read)
+        counted, parsed = reach.counted, parse_address(relaxed_reading(state, address) or address)
+        if counted is not None and key == counted.names.key and parsed is not None and all(
+                row.number != parsed.number for row in heads[key].rows):
+            raise TesseraError(counted.refusal(self._drafting() is not None, read))
+        return heads
 
     def _needed_view(self, reach: checking.Reach, keys: Iterable[str], read: Callable[[str], str]
                      ) -> dict[str, ledger.LedgerHead | None]:
@@ -2635,12 +2655,15 @@ class Service:
         return checking.LedgerView(refs, self._heads(state, refs),
                                    {prefix: floor.counter for prefix, floor in floors.items()}, view, undo)
 
-    def _judged_view(self, state: DesiredState, tree: Tree, reads: bool = False) -> dict[str, ledger.LedgerHead | None]:
+    def _judged_view(self, state: DesiredState, tree: Tree, reads: bool = False, view: checking.LedgerView | None = None
+                     ) -> dict[str, ledger.LedgerHead | None]:
         """The ledger heads `tree` is judged against, as `check` judges it, by a read's view where one `reads`
         (`_answered_view`): an absent ledger's projection where it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
         that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW` (ADR-5.2), never
-        reads that ledger as one that granted nothing."""
-        projection = checking.project(self.git, self.index, state, tree, self._view_reader(not reads)(state))
+        reads that ledger as one that granted nothing. `view`, the ledgers an answer already read: one that says what
+        its numbers are reads them once, since a fetch can end while it is made."""
+        view = view if view is not None else self._view_reader(not reads)(state)
+        projection = checking.project(self.git, self.index, state, tree, view)
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
         return projection.heads
@@ -3247,6 +3270,9 @@ class Service:
         outcome = {**{key: value for key, value in _told(judged.to_json(), told).items()
                       if key not in (*FINDING_LISTS, "first", "rewritten")},
                    "exit": judged.findings_exit}
+        if judged.counted is not None:  # It fetches nothing, and nothing else in its answer tells whether a fetch could help.
+            outcome["missing_next"] = replace(judged.counted, observed=self._answered(
+                judged.snapshot.state, {key: head for key, head in judged.ledgers.items() if head is not None})).next()
         scope = (lambda path: any(name in ("", ROOT) or path == name or path.startswith(name + "/") for name in named)) \
             if paths else self._outside_debt()
         after, follows = self._fix_plan(judged.errors, judged.planned_shapes, judged.unfinished, outcome,
@@ -3380,10 +3406,12 @@ class Service:
 
         def built(reach: checking.Reach, configuration: dict[str, Any], fetched: bool) -> dict[str, Any]:
             tree, state = reach.configured[0], reach.configured[1]
+            counted.append(reach.counted)
             foreign = foreign_scopes.foreign_argument(argument, state)
             if foreign is not None:
                 view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
-                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True))
+                held = replace(reach.ledgers, answered=reach.observed or self._answered(state, reach.ledgers.refs))
+                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, view=held))
                 global_.append(state.names)
                 judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
@@ -3407,10 +3435,12 @@ class Service:
 
         global_: list[GlobalRegistry | None] = []
         judging: list[DesiredState] = []
+        counted: list[checking.Counted | None] = []
         answer = self._lazily(argument, tree_label, _buffers(overlay), refresh, True, built)
-        noticed = {"scopes": answer["scopes"]} if "scopes" in answer else {}
+        noticed = {key: answer[key] for key in ("scopes", *(("resolved",) if named else ())) if key in answer}
         answer = {**brief_shaped(answer, listed, short, offset,
                                  lambda key: briefing.row_node(judging[-1], key)), **noticed}
+        answer = _counting(counted[-1], answer)
         names = global_[-1] if global_ else None
         if named and names is not None:
             answer = {**answer, "global": {"key": names.key, "prefixes": [names.prefix, *names.former]}}
@@ -3426,10 +3456,11 @@ class Service:
         with self._hint_prompts:
             self._hint_answering += 1
         try:
-            tree, state, _ = self.judged(tree_label, read=True)
+            reach = self._reach(tree_label, read=True)
+            tree, state, _ = self._configured(reach)
             coordinate = checking.stamp(self.git, tree, state)
             view = self._answered_view(state)
-            unread = checking.never_fetched(self.git, self.index, state, view)
+            unread = checking.never_fetched(self.git, self.index, state, view, reach.declares)
             if unread and not checking.fetched(state, view.refs):
                 return {"coordinate": coordinate, **hints.unfetched(text)}
             creation, named = ((_unread, False) if state.names is not None and state.names.key in unread
@@ -3438,8 +3469,9 @@ class Service:
             if projection.shallow is not None:
                 raise TesseraError(projection.shallow)
             graph = briefing.Graph(self.git, self.index, state, tree, projection.heads)
-            return {"coordinate": coordinate, **hints.hint(hints.Clone(graph), text, lambda: self._titles(graph), named,
-                                                           state.scope, _prefixes(state, unread))}
+            return _counting(checking.counted(state, view.refs, reach.declares, view.answered), {
+                "coordinate": coordinate, **hints.hint(hints.Clone(graph), text, lambda: self._titles(graph), named,
+                                                       state.scope, _prefixes(state, unread))}, under="missing_ledgers")
         finally:
             with self._hint_prompts:
                 self._hint_answering -= 1
@@ -3589,14 +3621,18 @@ class Service:
         fetch could bring its Ledger (`checking.never_fetched`, ADR-22.2.5); reads only."""
         state, configuration = self.read_desired()
         tree, judging, _ = self.judged(self.default_tree, read=True)
-        graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree, reads=True))
-        unread = checking.never_fetched(self.git, self.index, state, self._answered_view(state))
-        return {"registries": [{**row, "highest": None} if row["registry"] in unread else row
-                               for row in _with_highest(self._kind_rows(state), graph)], "configuration": configuration}
+        view = self._answered_view(state)
+        same = ((judging.coordinate, judging.remote, tuple(judging.ledger_keys()))
+                == (state.coordinate, state.remote, tuple(state.ledger_keys())))
+        graph = briefing.Graph(self.git, self.index, judging, tree,
+                               self._judged_view(judging, tree, reads=True, view=view if same else None))
+        unread = checking.never_fetched(self.git, self.index, state, view)
+        return _counting(checking.counted(state, view.refs, observed=view.answered), {
+            "registries": [{**row, "highest": None} if row["registry"] in unread else row
+                           for row in _with_highest(self._kind_rows(state, view), graph)], "configuration": configuration})
 
-    def _kind_rows(self, state: DesiredState) -> list[dict[str, Any]]:
-        """Each Registry `state` declares, the Global registry last, as `kinds` lists it."""
-        view = self._ledgers_read(state)
+    def _kind_rows(self, state: DesiredState, view: checking.LedgerView) -> list[dict[str, Any]]:
+        """Each Registry `state` declares, the Global registry last, as `kinds` lists it, its Ledgers those of `view`."""
         heads = dict(view.heads)
         if state.names is not None:
             heads[state.names.key] = checking.names_head(self.git, state, view.refs)
@@ -3660,7 +3696,8 @@ class Service:
                 return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None, "highest": None},
                         "next": reach.ledger_refusal(key, again).next, **self._ledger_digest(state)}
             kind = {**kind, "projected": True}
-        return {**listed, "kind": kind, **self._ledger_digest(state)}
+        return _counting(reach.counted, {**listed, "kind": kind, **self._ledger_digest(state)},
+                         asked=key not in state.registries)
 
     def list_entries(self, key: str, tree_label: str, offset: int) -> dict[str, Any]:
         """`POST /v1/list` (the MCP door's `list`): every allocated number of one registry, ascending, with its
@@ -3670,7 +3707,32 @@ class Service:
         reach = self._reach(tree_label, read=True)
         tree, state, configuration = self._configured(reach)
         heads = self._needed_view(reach, [key] if state.declares_ledger(key) else [], _status_of)
-        return self._entries(tree, state, configuration, key, offset, heads)
+        return _counting(reach.counted, self._entries(tree, state, configuration, key, offset, heads),
+                         asked=key not in state.registries)
+
+    def _undrafted(self, tree: Tree, state: DesiredState, judged: naming_rows.NamesJudgement
+                   ) -> list[naming_rows.DeclaringRow]:
+        """The rows of which the Ledger at hand holds no name (`NamesJudgement.unnumbered`), those a `draft` line of the
+        tree names aside: a draft is told as one. None where there is no Ledger, whose names are counted instead."""
+        rows = judged.unnumbered() if judged.head is not None and not judged.counted else []
+        if not rows:
+            return rows
+        drafted_rows = {member for _, _, member in movesfile.read(tree, state.as_declared).named_drafts}
+        return [row for row in rows if not any(
+            f"{row.path}#{naming_rows.name_key(declared.name, state.slugs)}" in drafted_rows for declared in row.names)]
+
+    def _left_out(self, state: DesiredState, rows: list[naming_rows.DeclaringRow], named: bool = True) -> dict[str, Any]:
+        """`unregistered`, what a read that leaves out `rows` says of them (ADR-23.2.6): their first names and how many
+        `more`, none where it could not search which it leaves out (`named`), and the way to their numbers, the fetch
+        of a newer Ledger, then the adoption; nothing for none."""
+        if not rows:
+            return {}
+        adopts = adopting(*dict.fromkeys(row.path for row in rows))
+        names = list(dict.fromkeys(row.names[0].name for row in rows)) if named else []
+        more = len(names) - UNREGISTERED_MAX
+        return {"unregistered": {
+            "registry": state.names.key, "names": names[:UNREGISTERED_MAX], **({"more": more} if more > 0 else {}),
+            "next": adopts if state.local_mode else f"{checking.OLDER_LEDGER}if this notice stays: {adopts}"}}
 
     def _entries(self, tree: Tree, state: DesiredState, configuration: dict[str, Any], key: str,
                  offset: int, heads: dict[str, ledger.LedgerHead | None]) -> dict[str, Any]:
@@ -3678,7 +3740,8 @@ class Service:
         entry is answered with the row that declares it, a retired one too: a retired name whose row a declaring file
         still holds is a tombstone (ADR-26.2.24.11). A retired entry no row declares is answered with the primary name
         its ledger row records (`ledger_primary`). Each global entry lists, `names`, every name of it the tree does not
-        read active, as `naming_rows.name_state` answers it, in the order of the ledger's names record (ADR-34.2.8).
+        read active, as `naming_rows.name_state` answers it, in the order of the ledger's names record (ADR-34.2.8); and the names that
+        the ledger does not hold are said to be left out (`_left_out`).
         `heads`, the ledger heads the tree is judged against."""
         graph = briefing.Graph(self.git, self.index, state, tree, heads)
         if state.names is not None and key == state.names.key:
@@ -3698,7 +3761,8 @@ class Service:
                                 "state": entry_state, "path": row["path"] if row else None,
                                 "line": row["line"] if row else None, "names": ended.get(number, [])})
             return {"registry": key, "coordinate": checking.stamp(self.git, tree, state), "entries": entries[offset:],
-                    "configuration": configuration}
+                    "configuration": configuration,
+                    **self._left_out(state, self._undrafted(tree, state, graph.names))}
         registry = self._registry(state, key, lambda: f"tessr status {operand(key)}")
         judgement = graph.judgements[key]
         entries = []
@@ -3731,10 +3795,22 @@ class Service:
             return briefing.Graph(self.git, self.index, state, tree, self._needed_view(reach, keys, _status_of))
 
         source = finder_parts.Cloned(state, tree, graph)
+
+        def told(query: finder.Query, answer: dict[str, Any]) -> dict[str, Any]:
+            named = state.names is not None and query.row is not None and query.key == state.names.key
+            if reach.counted is not None:
+                return reach.counted.told(answer, asked=named)
+            if not named and (state.names is None or not query.every):
+                return answer
+            rows = self._undrafted(tree, state, source.graph.names)
+            left = finder.left_out(query, answer, source.unnumbered(rows))
+            return {**answer, **self._left_out(state, rows if left is None else [rows[-entry.number - 1] for entry in left],
+                                               left is not None)}
+
         return find_answer(body, declarations, state.slugs, source,
                            lambda: _with_highest(self._kind_rows_in(state, source.graph.heads), source.graph),
                            lambda: {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
-                                    **self._ledger_digest(state)}, state.scope, clone_measure(state))
+                                    **self._ledger_digest(state)}, state.scope, clone_measure(state), told)
 
     # -- the Knowledge graph (ADR-30.2.1) -------------------------------------------------------------------
 
@@ -3744,7 +3820,8 @@ class Service:
         read once, by one reading (`checking.Reach`): `check` judges that reading first, its findings the citations'
         codes, its foreign verdicts the foreign citations' and its stamp the graph's; the heads it was judged against,
         the `kinds` rows and `ledger_digest` all come from that one view. A tree whose judgement `check` stops before
-        C4 is refused with its findings. It never fetches and writes nothing but the Derived index.
+        C4 is refused with its findings, and so is one whose names' numbers would only be counted (ADR-23.2.6): a file
+        outlives its notice. It never fetches and writes nothing but the Derived index.
 
         The answer is a function of the commit and of what the clone fetched, never of the clone's depth or of a clock
         (ADR-30.2.1, second amendment of 2026-12-13): **every shallow clone is refused** `E-CHECK-SHALLOW`, one cut at
@@ -3760,6 +3837,8 @@ class Service:
             raise TesseraError(outcome.errors)
         if self.git.is_shallow():
             raise TesseraError(checking.shallow_refusal(self.git, tree_label, None).errors)
+        if reach.counted is not None:
+            raise TesseraError(reach.counted.refusal(self._drafting() is not None))
         tree, state, configuration = self._configured(reach)
         coordinate = outcome.coordinate
         projection = reach.projection
@@ -3784,18 +3863,25 @@ class Service:
 
     def _graph(self, overlay: dict[str, str] | None) -> briefing.Graph:
         """The working tree with the editor buffers overlaid, its entries and its citation table."""
-        tree, state, _ = self.judged(WORKTREE, _buffers(overlay), read=True)
-        return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True))
+        return self._read_graph(overlay)[0]
 
-    def _asked_graph(self, address: str, overlay: dict[str, str] | None) -> briefing.Graph:
-        """`_graph` for a read of `address`, which needs the Ledger of the Registry it names (`_read_view`), refused
+    def _read_graph(self, overlay: dict[str, str] | None) -> tuple[briefing.Graph, checking.Reach]:
+        """`_graph`, and the reading it was made from."""
+        reach = self._reach(WORKTREE, _buffers(overlay), read=True)
+        tree, state, _ = self._configured(reach)
+        heads = self._judged_view(state, tree, view=reach.ledgers)
+        return briefing.Graph(self.git, self.index, state, tree, heads), reach
+
+    def _asked_graph(self, address: str, overlay: dict[str, str] | None) -> tuple[briefing.Graph, checking.Reach]:
+        """`_read_graph` for a read of `address`, which needs the Ledger of the Registry it names (`_read_view`), refused
         as `brief` of it is; an Address of a foreign scope names none here."""
         reach = self._reach(WORKTREE, _buffers(overlay), read=True)
         tree, state, _ = self._configured(reach)
-        heads = (self._judged_view(state, tree, reads=True) if foreign_scopes.foreign_argument(address, state) is not None
+        heads = (self._judged_view(state, tree, view=reach.ledgers)
+                 if foreign_scopes.foreign_argument(address, state) is not None
                  else self._read_view(reach, foreign_scopes.own_argument(address, state),
                                       f"tessr brief {operand(address)}"))
-        return briefing.Graph(self.git, self.index, state, tree, heads)
+        return briefing.Graph(self.git, self.index, state, tree, heads), reach
 
     def _lenient_graph(self, overlay: dict[str, str] | None) -> tuple[briefing.Graph | None, checking.Reach]:
         """The warm graph (AC-225): `_build_lenient_graph`'s graph and reach, answered from the slot when the key
@@ -3957,7 +4043,7 @@ class Service:
         if graph is None:
             return {UNANSWERED: True}
         located = self._foreign_located(*self._at(graph, body))
-        return {**(located if located is not None else navigation.locate(*self._at(graph, body))),
+        return {**(located if located is not None else _counting(reach.counted, navigation.locate(*self._at(graph, body)))),
                 "unreadable_configuration": not reach.readable}
 
     def _foreign_located(self, graph: briefing.Graph, path: str, line: int, column: int,
@@ -4031,7 +4117,7 @@ class Service:
             return {UNANSWERED: True}
         text = hints.judged_text(str(body.get("text", "")))
         links = [] if text is None else navigation.text_links(graph, text, _units(body.get("units")), reach)
-        return {"links": links}
+        return _counting(reach.counted, {"links": links})
 
     def citers(self, body: dict[str, Any], stamped: bool) -> dict[str, Any]:
         """`POST /v1/citers`: the citers of an address, or of the node or resolving citation at a position
@@ -4043,11 +4129,11 @@ class Service:
         the LSP door's answer is read as `_lenient_graph` reads, `{UNANSWERED: True}` when no configuration can
         be read."""
         if not stamped:
-            graph = self._lenient_graph(body.get("overlay"))[0]
+            graph, reach = self._lenient_graph(body.get("overlay"))
         elif body.get("address") is not None:
-            graph = self._asked_graph(str(body["address"]), body.get("overlay"))
+            graph, reach = self._asked_graph(str(body["address"]), body.get("overlay"))
         else:
-            graph = self._graph(body.get("overlay"))
+            graph, reach = self._read_graph(body.get("overlay"))
         if graph is None:
             return {UNANSWERED: True}
         if body.get("address") is not None:
@@ -4057,8 +4143,8 @@ class Service:
             token = _foreign_token(graph, path, line, column)
             if token is not None:
                 found = self._foreign_citers(graph, token, bool(body.get("include_declaration", False)), units)
-                return {"coordinate": checking.stamp(self.git, graph.tree, graph.state), **found} if stamped \
-                    else found
+                return _counting(reach.counted, {"coordinate": checking.stamp(self.git, graph.tree, graph.state),
+                                                 **found} if stamped else found)
             target = navigation.reference_target(graph, path, line, column)
             address = None if target is None else target.address
         foreign = foreign_scopes.foreign_argument(address, graph.state) if address is not None else None
@@ -4069,20 +4155,21 @@ class Service:
             found = ({"address": None, "declaration": None, "citers": []} if address is None
                      else navigation.citers(graph, foreign_scopes.own_argument(address, graph.state),
                                             bool(body.get("include_declaration", False)), units))
-        return {"coordinate": checking.stamp(self.git, graph.tree, graph.state), **found} if stamped else found
+        return _counting(reach.counted, {"coordinate": checking.stamp(self.git, graph.tree, graph.state),
+                                         **found} if stamped else found)
 
     def cites(self, address: str) -> dict[str, Any]:
         """`POST /v1/cites` (UGD-21): the brief's cites of the node at `address`, in the working tree, stamped
         with that tree's coordinate, as the brief is; `address` written with this repository's own scope is read bare
         (`own_argument`, ADR-30.2.6). It needs the Ledger of the Registry the address names (`_asked_graph`)."""
-        graph = self._asked_graph(address, None)
+        graph, reach = self._asked_graph(address, None)
         foreign = foreign_scopes.foreign_argument(address, graph.state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, graph.state, foreign[0])
             return {"coordinate": checking.stamp(self.git, graph.tree, graph.state),
                     **foreign_scopes.cites_of(view, foreign[1])}
-        return {"coordinate": checking.stamp(self.git, graph.tree, graph.state),
-                **briefing.node_cites(graph, foreign_scopes.own_argument(address, graph.state))}
+        return _counting(reach.counted, {"coordinate": checking.stamp(self.git, graph.tree, graph.state),
+                                         **briefing.node_cites(graph, foreign_scopes.own_argument(address, graph.state))})
 
     def complete(self, body: dict[str, Any]) -> dict[str, Any]:
         """`POST /v1/complete`: the completions at a position (the editor's body, `{"path", "line", "character"}`), the
@@ -4096,8 +4183,8 @@ class Service:
         if "kind" in body:
             return self._shell_complete(graph, str(body["kind"]), str(body.get("word", "")))
         if "card" in body:
-            return {"card": navigation.completion_card(graph, str(body["card"])),
-                    "unreadable_configuration": not reach.readable}
+            return _counting(reach.counted, {"card": navigation.completion_card(graph, str(body["card"])),
+                                             "unreadable_configuration": not reach.readable})
         return navigation.complete(*self._at(graph, body))
 
     def _shell_complete(self, graph: briefing.Graph, kind: str, word: str) -> dict[str, Any]:
@@ -4687,8 +4774,8 @@ class Service:
         """One address against one judged tree; reads the ledgers as last fetched, or as the CLI door's lazy
         fetch brings them (`_lazily`), writes nothing."""
         return self._lazily(address, tree_label, None, refresh, False,
-                            lambda reach, configuration, fetched: {
-                                **self._resolved(reach, address, fetched), "configuration": configuration})
+                            lambda reach, configuration, fetched: _counting(reach.counted, {
+                                **self._resolved(reach, address, fetched), "configuration": configuration}))
 
     def _lazily(self, argument: str, tree_label: str, overlay: dict[str, bytes] | None, refresh: Refresh | None,
                 stamped: bool,
@@ -4697,7 +4784,8 @@ class Service:
         (`checking.Reach`), the configuration's line, and whether the ledgers were just fetched, the second reading
         counting the fetch as observed (`observed`, ADR-8.2). When it refuses with a finding whose `next:` names the
         refresh (`checking.asks_fetch`), or `argument` names a scope whose record of a tip kept out this build has
-        outlived (`scopes.outlived`, ADR-33.2.3), and `refresh`, the CLI door's lazy fetch, fetched them, the same tree
+        outlived (`scopes.outlived`, ADR-33.2.3), or the answer holds a name's number that is only counted
+        (`checking.Counted`, ADR-23.2.6), and `refresh`, the CLI door's lazy fetch, fetched them, the same tree
         is judged again, as an answer after a fetch, and that answer alone is given; else the first. Never for the
         staged tree; and a stamped answer's tree is judged again only when no write changed it during the fetch
         (`checking.unwritten`), else the first is given.
@@ -4720,6 +4808,8 @@ class Service:
             found = answer(reach, configuration, observed)
         except TesseraError as refusal:
             refused, wants = refusal, wants or checking.asks_fetch(refusal.diagnostics)
+        counted = reach.counted if refused is None else None
+        wants = wants or counted is not None and counted.fetchable and counted.held(found)
         if (wants and not observed and run.fetch() is not None
                 and (not stamped or checking.unwritten(self.git, tree, state, coordinate["coordinate"]))):
             if refused is not None:
@@ -4841,10 +4931,11 @@ class Service:
         Where the clone lacks none, it reads the view's refs alone, never the heads, floors and purges a judgement reads
         (`_ledgers_read`)."""
         try:
-            _, state, _ = self.judged("worktree", read=True)
+            reach = self._reach("worktree", read=True)
+            _, state, _ = self._configured(reach)
             if state.local_mode or self.allocator(state).local_view().keys() >= set(state.ledger_keys()):
                 return True
-            return not checking.never_fetched(self.git, self.index, state, self._answered_view(state))
+            return not checking.never_fetched(self.git, self.index, state, self._answered_view(state), reach.declares)
         except LedgerLost:
             return True
 
@@ -8317,6 +8408,18 @@ class Service:
 
     # -- adoption and the explicit transitions -------------------------------------------------
 
+    def _plan_counting(self, desired: DesiredState, plan: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        """The plan of an adoption of names, which fetches nothing, with what it says of numbers only counted
+        (ADR-23.2.6), and `missing_next`, the `next:` of that notice, which nothing else in a plan tells."""
+        names = desired.names or self._worktree_global()
+        refs = self.allocator(desired).local_view()
+        if names is None or names.key in refs:
+            return plan()
+        counted = checking.counted(replace(desired, names=names), refs, () if names is desired.names else (names.key,),
+                                   self._answered(desired, refs))
+        answer = _counting(counted, plan())
+        return {**answer, "missing_next": counted.next()} if "missing" in answer else answer
+
     def adopt(self, paths: list[str], plan_only: bool, provisional: bool = False) -> dict[str, Any]:
         """`tessr adopt <path>… [--plan | --provisional]`: record files in place, in one ledger commit per
         registry; with `provisional`, write each path's `adopt` line instead (`adopt_provisional`).
@@ -8339,7 +8442,9 @@ class Service:
                        "run one adopt for the registries, another for the rest")
         if configured:
             self._planned_names_start(state, plan_only)
-            return self.adopt_registries(configured, plan_only)
+            if plan_only:
+                return self._plan_counting(state, lambda: self.adopt_registries(configured, True))
+            return self.adopt_registries(configured, False)
         DRAFTS.set(not plan_only)
         names = state.names if state.names is not None else self._worktree_global()
         named = [path for path in paths if names is not None and names.declares_in(path.partition("#")[0])]
@@ -8349,7 +8454,9 @@ class Service:
                        "run one adopt for the names, another for the files")
         if named:
             self._planned_names_start(state, plan_only)
-            return self.adopt_names(named, plan_only)
+            if plan_only:
+                return self._plan_counting(state, lambda: self.adopt_names(named, True))
+            return self.adopt_names(named, False)
         self._refuse_config_in_flight(state, paths)
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         grantless: list[str] = []

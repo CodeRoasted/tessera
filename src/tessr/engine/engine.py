@@ -1122,9 +1122,9 @@ def _session_fetch(engine: Engine, remote: str) -> bool:
 
 FIND = ("POST", "/v1/find")
 FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POST", "/v1/check"), ("GET", "/v1/status"),
-                           ("POST", "/v1/list"), FIND, ("POST", "/v1/cites"), ("POST", "/v1/citers")})
+                           ("POST", "/v1/list"), FIND, ("POST", "/v1/cites"), ("POST", "/v1/citers"), ("GET", "/v1/kinds")})
 """The MCP door's read rows a request waits on the session's fetch before (`_fetched_first`, ADR-22.2.5): those whose
-answer reads the ledgers; never `kinds`, `hint`, `validate`, the door's switch or its admission."""
+answer reads the ledgers; never `hint`, `validate`, the door's switch or its admission."""
 
 
 def _was(route: str, body: dict[str, Any], name: str = "was") -> list[str]:

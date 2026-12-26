@@ -788,7 +788,8 @@ def _resolution(graph: Graph, argument: str) -> dict[str, Any]:
 
 def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
     """The global entry a name argument names: a name of the tree's name set, exactly, then by slug; None
-    when no name does. A name the tree declares and no ledger row binds has no address: `E-ENTRY-UNREGISTERED`. A
+    when no name does. A name the tree declares and no ledger row binds has no address: `E-ENTRY-UNREGISTERED`,
+    its `next:` the fetch first where the clone may hold an older Ledger (ADR-23.2.6). A
     name the tree does not read active carries its own state, `name_state`, as `names.name_state` answers it, its name
     left out (ADR-34.2.8)."""
     if graph.names is None:
@@ -808,10 +809,12 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
         if unbound is None:
             return None
         written = declared[unbound]
+        adopts = adoption(f"{written.path}#{unbound}")
+        older = not state.local_mode and graph.names.head is not None and not graph.names.counted
         raise fail("E-ENTRY-UNREGISTERED", written.location,
                    f'the name "{unbound}" is declared and no ledger act binds it, so it has no address',
                    "a declared name bound by tessr mint or tessr adopt", f'the unregistered name "{unbound}"',
-                   adoption(f"{written.path}#{unbound}"))
+                   f"{check.OLDER_LEDGER}if it is still refused: {adopts}" if older else adopts)
     found = graph.resolve(names.addresses[name])
     named = {"argument": argument, "by": NAMED, "address": found["address"], "row": found.get("row"), "name": name}
     bound = graph.names.bindings().get(name)

@@ -8,16 +8,14 @@ engine or a door starts writes its start to one trace, so a fetch is counted wit
 from __future__ import annotations
 
 import json
-from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
 
 import pytest
 
 from support import kbimport
 from support.mcp import Mcp
 from support.serving import serve_in_thread
-from support.unfetched import BASE, CONFIG, cut_off, declared, land, ok, published, then_status
+from support.unfetched import BASE, CONFIG, Traced, cut_off, declared, land, ok, published, then_status
 from support.world import local_repo_with, write_lf
 
 REGISTRIES = BASE + declared("adr", "DEC") + declared("rulings", "RULE")
@@ -32,27 +30,6 @@ PAUSE = 60.0
 QUERIES = {"one": ("adr", "cache"), "every": ("--every-registry", "cache"), "by-number": ("adr", "--n", "1"),
            "plan": ("--plan",)}
 each_query = pytest.mark.parametrize("query", QUERIES.values(), ids=QUERIES)
-
-
-class Traced:
-    """The fetches started by the engines and doors of one world."""
-
-    def __init__(self, world):
-        self.log = world.root / "git-trace"
-        world.env["GIT_TRACE2_EVENT"] = str(self.log)
-
-    def fetches(self) -> int:
-        """Processes the product started, not the children of git, whose session id names their parent."""
-        lines = self.log.read_text("utf-8").splitlines() if self.log.exists() else []
-        starts = [event for event in map(json.loads, lines) if event["event"] == "start" and "/" not in event["sid"]]
-        return sum("fetch" in event["argv"] for event in starts)
-
-    @contextmanager
-    def count(self) -> Iterator[list[int]]:
-        before = self.fetches()
-        found: list[int] = []
-        yield found
-        found.append(self.fetches() - before)
 
 
 def remote_of(world, more: str = "", files: dict[str, str] | None = None) -> Path:

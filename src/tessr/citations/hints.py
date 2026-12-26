@@ -384,6 +384,8 @@ class _Matcher:
         token = graph.read(written)
         prefix = token.split("-", 1)[0]
         declared = graph.declares(prefix)
+        if graph.only_counts(token):
+            return _Reading(token)
         try:
             removal = graph.removed(token) if declared and not graph.is_global(token) else None
             if removal is not None:
@@ -842,6 +844,10 @@ class Clone:
 
     def is_global(self, address: str) -> bool:
         return self.graph.is_global(address)
+
+    def only_counts(self, address: str) -> bool:
+        """Whether `address` is a name's number that this clone only counts (ADR-23.2.6): it names nothing."""
+        return self.is_global(address) and self.graph.names.counted
 
     def removed(self, address: str) -> Removed | None:
         held = self.graph.entry_of(address)

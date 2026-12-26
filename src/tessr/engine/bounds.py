@@ -392,6 +392,15 @@ def _fill(fields: list[_Field], size: int, limit: int) -> int:
     return size
 
 
+def fewer_names(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """`payload` with the last name of its `unregistered` left out and counted in `more` (ADR-23.2.6), so that a notice
+    never refuses an answer; None where it holds none."""
+    left = payload.get("unregistered")
+    if not left or not left["names"]:
+        return None
+    return {**payload, "unregistered": {**left, "names": left["names"][:-1], "more": left.get("more", 0) + 1}}
+
+
 def bound(path: str, payload: dict[str, Any], bounds: Bounds, measure: Measure) -> dict[str, Any]:
     """The bounded response of `path` for the complete response `payload` (stamp and engine version included): the
     count cut, the greedy size fill of the content, in `measure`'s form, within `max_bytes`, then that of the lists of
@@ -408,6 +417,9 @@ def bound(path: str, payload: dict[str, Any], bounds: Bounds, measure: Measure) 
     if stamped:
         empty["across"]["truncated"] = []
     base = content_size(empty, measure) - 2
+    first = max((field.lengths[0] for field in own if field.units), default=0)  # a page of names alone would never end
+    if base + _size(_truncated(own)) + first > bounds.max_bytes and (fewer := fewer_names(payload)) is not None:
+        return bound(path, fewer, bounds, measure)
     if base + _size(_truncated(own)) > bounds.max_bytes:
         raise fail("E-MCP-BOUND", "bounds.max_bytes",
                    "the response less its stamp exceeds the byte bound with every bounded field emptied",

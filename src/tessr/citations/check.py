@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from .. import quantity
-from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
+from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, GlobalRegistry, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, describe, head_pointers,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
@@ -81,7 +81,7 @@ from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHER
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, literal, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
-from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
+from ..foundation.wire import FETCH_NEXT, build_digest, count_next, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
 from ..registries.adoption import (adoptable_unregistered, name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
@@ -102,7 +102,7 @@ from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASE
 from ..registries.index import UNREAD_NODES, DerivedIndex
 from ..registries.mapped import with_drafts
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
-                                name_errors, name_key, projected_only)
+                                name_errors, name_key, named_by_number, projected_only)
 from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, by_prefix, head_commit, merge_heads, open_tree,
                                 parse_raw, shallow_short_of, WorktreeTree)
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
@@ -365,8 +365,10 @@ class Outcome:
     the configuration lists no debt; on the wire whenever it lists one."""
     debt_grown: dict[str, Any] | None = None
     missing: list[dict[str, str]] = field(default_factory=list)
-    """Each projected Registry whose Ledger a landed number shows may be missing (`Projection.landed`), in key order. On
-    the wire only when it holds one."""
+    """Each projected Registry whose Ledger a landed number shows may be missing (`Projection.landed`), and the Global
+    registry where a landed declaration of it has none (`_missing`), in key order. On the wire only when it holds one."""
+    counted: Counted | None = None
+    """What the numbers of names are in this judgement (`Reach.counted`): on the wire, `uncertain` in `projected`."""
     unobserved: bool = False
     """Whether the run stopped at `E-CHECK-LEDGER` because no declared Ledger of the view showed the ledgers were
     fetched (`STOP_UNFETCHED`), or because it shows that it lacks one (`Projection.lacks`): the run's own fetch is then an input of the verdict, so a lazy fetch that moved no ref
@@ -444,11 +446,11 @@ class Outcome:
             out["ignored"] = [item.to_json() for item in self.ignored]
             out["ignore_list"] = self.ignore_list
         if self.projected:
-            out["projected"] = {key: {"counter": first.counter, "adopted": first.adopted,
-                                      **({"removed": first.removed} if isinstance(first, Initial) and first.removed
-                                         else {}),
-                                      "commit": first.built.commit}
-                                for key, first in sorted(self.projected.items())}
+            projected = {key: {"counter": first.counter, "adopted": first.adopted,
+                               **({"removed": first.removed} if isinstance(first, Initial) and first.removed else {}),
+                               "commit": first.built.commit}
+                         for key, first in sorted(self.projected.items())}
+            out["projected"] = projected if self.counted is None else self.counted.marked(projected)
         if self.missing:
             out["missing"] = self.missing
         if self.untracked_links is not None:
@@ -2047,10 +2049,17 @@ by a candidate, named by a drafted act or asked for, a declared Registry with no
 scope never fetched."""
 
 
+OLDER_LEDGER = f"fetch the ledgers: {FETCH_NEXT}; "
+"""What the `next:` of a name that the Ledger at hand does not hold begins with (ADR-23.2.6): the clone may hold an older
+Ledger, which the reader fetches, since a read that gives no number needs none."""
+
+
 def asks_fetch(diagnostics: Iterable[Diagnostic]) -> bool:
     """Whether a judgement holds a finding whose `next:` names the refresh (`FETCH_NEXT`) among `REFRESHED`: the
-    one test that starts a lazy fetch (ADR-26.2.8). Under `--fetched`, or once fetched, no such `next:` is written."""
-    return any(item.code in REFRESHED and FETCH_NEXT in item.next for item in diagnostics)
+    one test that starts a lazy fetch (ADR-26.2.8). Under `--fetched`, or once fetched, no such `next:` is written. A
+    name that the Ledger at hand does not hold starts none (`OLDER_LEDGER`, ADR-23.2.6)."""
+    return any(item.code in REFRESHED and FETCH_NEXT in item.next and not item.next.startswith(OLDER_LEDGER)
+               for item in diagnostics)
 
 
 def only_asks_fetch(diagnostics: list[Diagnostic]) -> bool:
@@ -2106,22 +2115,24 @@ def prefix_errors(git: Git, state: DesiredState, refs: dict[str, str]) -> list[D
 
 
 def ledger_errors(git: Git, index: DerivedIndex, state: DesiredState, view: "LedgerView",
-                  undo: dict[str, str] | None = None, refreshed: bool = False) -> list[Diagnostic]:
-    """`E-CHECK-LEDGER` for each declared ledger the clone lacks: its fetch, after the way back from a purge of it
+                  undo: dict[str, str] | None = None, refreshed: bool = False,
+                  declares: tuple[str, ...] = ()) -> list[Diagnostic]:
+    """`E-CHECK-LEDGER` for each declared ledger the clone lacks, the Global registry's last, that of every
+    reader (`Counted.refusal`, `declares` as `counted` reads it): its fetch, after the way back from a purge of it
     this clone can put back (`undo`, ADR-34.2.6). For a Registry whose history shows a Ledger granted its numbers
     (`converge.absent_evidence`, ADR-2.2), the request's own fetch having brought no ref of it, the `next:` is
     `E-ALLOC-ABSENT`'s, which no fetch can replace: in a run that follows that fetch (`refreshed`), or as the
     after-fetch form a lazy fetch that moved nothing gives (`Diagnostic.after_fetch`). A `--fetched` that states the
     fetch alone keeps the fetch, since this clone may never have fetched the Ledger its remote holds."""
     out = []
-    for key in sorted(state.ledger_keys()):
+    for key in sorted(state.registries):
         if key in view.refs:
             continue
         held = (undo or {}).get(key)
         fetching = ledger.undo_first(key, held, fetch_next(state))
-        registry = state.registries.get(key)
-        evidence = (absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
-                                    cleared_counter(git, state, registry.prefix)) if registry is not None else None)
+        registry = state.registries[key]
+        evidence = absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
+                                   cleared_counter(git, state, registry.prefix))
         absent = (ledger.undo_first(key, held, absent_refusal(git, state, registry, evidence).diagnostics[0].next)
                   if evidence is not None else None)
         message = f"the ledger of registry {key} is not in this clone"
@@ -2130,7 +2141,8 @@ def ledger_errors(git: Git, index: DerivedIndex, state: DesiredState, view: "Led
         out.append(Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), message, "a fetched ledger", "no ref",
                               absent if absent is not None and refreshed else fetching, path=NOWHERE,
                               after_fetch=after))
-    return out
+    names = counted(state, view.refs, declares)
+    return out if names is None else [*out, names.refusal(drafts_here(git, state))]
 
 
 @dataclass(frozen=True)
@@ -2188,6 +2200,93 @@ class Projection:
         it."""
         return [{"registry": key, "landed": state.registries[key].entry_id(found.number), "commit": found.added}
                 for key, found in sorted(self.landed.items())]
+
+
+@dataclass(frozen=True)
+class Counted:
+    """The Global registry where the view holds no Ledger of it: a name's number is then only a count of the rows that
+    stand (ADR-23.2.6). The one place that tells such a count from the Ledger's number: None stands for the Ledger. A
+    judgement of names says the same of itself (`NamesJudgement.counted`), for what reads it and no view."""
+
+    names: GlobalRegistry
+    landed: bool
+    """Whether the default branch declares it; so does a tree read with no default branch located."""
+    observed: bool
+    """Whether a fetch answered without it."""
+    local: bool
+
+    @property
+    def fetchable(self) -> bool:
+        """Whether a fetch could bring the Ledger (ADR-22.2.5): nothing in the clone says that nobody started it."""
+        return self.landed and not self.observed and not self.local
+
+    def missing(self) -> dict[str, Any]:
+        """Its item of an answer's `missing`: the row of a name states no number, so none is known to have landed."""
+        return {"registry": self.names.key, "landed": None, "commit": None}
+
+    def next(self) -> str:
+        """The `next:` of the notice beside a count."""
+        return count_next(self.landed, self.fetchable)
+
+    def refusal(self, drafting: bool, read: str | None = None) -> Diagnostic:
+        """`E-CHECK-LEDGER` where a count is no answer, its `next:` both ways out: the fetch, then `read`, the read as
+        typed; and the start of the numbers by their owner, who validates the draft where the clone drafts every act
+        (`drafting`, `drafts_here`)."""
+        key = self.names.key
+        start = "whoever owns these numbers" + (" validates the draft: tessr draft stop --plan" if drafting else
+                                                ": tessr setup converge")
+        fetching = (self.next() if not self.landed else
+                    f"with a network: {FETCH_NEXT}" + (f" && {read}" if read is not None else ""))
+        return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), f"the ledger of registry {key} is not in this clone",
+                          "a fetched ledger", "no ref",
+                          f"if another clone holds the ledger, work there; if none does, {start}" if self.local else
+                          f"{fetching}; if a fetch finds no ledger, {start}", path=NOWHERE)
+
+    def held(self, answer: Any) -> bool:
+        """Whether an object of `answer` holds a count."""
+        if isinstance(answer, dict):
+            return bool(self._numbers(answer)) or any(map(self.held, answer.values()))
+        return isinstance(answer, list) and any(map(self.held, answer))
+
+    def told(self, answer: dict[str, Any], asked: bool = False, under: str = "missing") -> dict[str, Any]:
+        """`answer` with `uncertain` in each object that itself holds a count, the list of them, and this Registry under
+        `under` where one does, or where the read `asked` for this Registry."""
+        if not asked and not self.held(answer):
+            return answer
+        return {**self.marked(answer), under: [self.missing()]}
+
+    def marked(self, value: Any) -> Any:
+        """`value` with `uncertain` in each object that itself holds a count."""
+        if isinstance(value, list):
+            return [self.marked(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        numbers = self._numbers(value)
+        marked = {key: self.marked(item) for key, item in value.items()}
+        return {**marked, "uncertain": numbers} if numbers else marked
+
+    def _numbers(self, item: dict[str, Any]) -> list[str]:
+        """The ids of this Registry that `item` holds as a value, or in a list of its own."""
+        lead = f"{self.names.prefix}-"
+        texts = (text for value in item.values() for text in (value if isinstance(value, list) else (value,)))
+        return sorted({text for text in texts if isinstance(text, str) and text.startswith(lead)
+                       and text[len(lead):].isdecimal()})
+
+
+def drafts_here(git: Git, state: DesiredState) -> bool:
+    """Whether the working tree drafts every act, so that `tessr setup converge` starts no numbers from it."""
+    return moving.worktree_drafting(git, state.default_branch if state.draft_all else None).on
+
+
+def counted(state: DesiredState, refs: Mapping[str, str], declares: tuple[str, ...] = (),
+            observed: bool = False) -> Counted | None:
+    """`Counted` where `refs`, the ledgers of the view, hold none of the Global registry that `state` declares; None
+    where they do. `declares`, the keys the judged tree declares and the default branch does not; `observed`, whether a
+    fetch answered."""
+    names = state.names
+    if names is None or names.key in refs:
+        return None
+    return Counted(names, names.key not in declares, observed, state.local_mode)
 
 
 @dataclass(frozen=True)
@@ -2306,6 +2405,14 @@ def reading(git: Git, state: DesiredState, refs: dict[str, str]) -> DesiredState
     return state.reading(former, inert, {prefix: keys for prefix, keys in undeclared.items() if keys})
 
 
+def _missing(landed: list[dict[str, Any]], names: Counted | None) -> list[dict[str, Any]]:
+    """`check`'s `missing` (ADR-2.2, ADR-23.2.6). A declaration that has not landed is not listed, so CI does not warn on
+    the change that brings a names file; nor does the commit hook list a names file, whose Ledger it never fetches."""
+    if names is None or not names.landed or in_hook():
+        return landed
+    return sorted([*landed, names.missing()], key=lambda item: item["registry"])
+
+
 def fetched(state: DesiredState, refs: dict[str, str]) -> bool:
     """Whether the clone shows the ledgers were fetched: local mode, or a declared registry's ledger is
     present."""
@@ -2325,15 +2432,20 @@ def landed_evidences(git: Git, index: DerivedIndex, state: DesiredState, view: L
     return {key: evidence for key, evidence in found.items() if evidence is not None}
 
 
-def never_fetched(git: Git, index: DerivedIndex, state: DesiredState, view: LedgerView) -> frozenset[str]:
+def never_fetched(git: Git, index: DerivedIndex, state: DesiredState, view: LedgerView,
+                  declares: tuple[str, ...] = ()) -> frozenset[str]:
     """The key of each Ledger absent from `view` that a fetch could bring (ADR-22.2.5): every one where the clone holds
-    none (`fetched`), or where a landed number shows that the view lacks one (`landed_evidences`), and none once a fetch
-    answered (`LedgerView.answered`), as `Reach.never_fetched` tells a read that projects; read here before any
+    none (`fetched`), or where a landed number shows that the view lacks one (`landed_evidences`); else the Global
+    registry's alone, whose rows show nothing (`Counted.fetchable`, `declares` as `counted` reads it); and none once a
+    fetch answered (`LedgerView.answered`), as `Reach.never_fetched` tells a read that projects; read here before any
     projection."""
     absent = frozenset(state.ledger_keys()) - view.refs.keys()
     if state.local_mode or view.answered or not absent:
         return frozenset()
-    return absent if not fetched(state, view.refs) or landed_evidences(git, index, state, view) else frozenset()
+    if not fetched(state, view.refs) or landed_evidences(git, index, state, view):
+        return absent
+    names = counted(state, view.refs, declares)
+    return frozenset({names.names.key}) if names is not None and names.fetchable else frozenset()
 
 
 def held_on_default(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry) -> frozenset[str]:
@@ -2749,11 +2861,21 @@ class Reach:
         engine's last where it answers for the view (`LedgerView.answered`)."""
         return self._observed or self.ledgers.answered
 
+    @property
+    def declares(self) -> tuple[str, ...]:
+        """The keys of the registries the judged tree declares and the default branch does not."""
+        bump = self.configured[4]
+        return bump.declares if isinstance(bump, Declaration) else ()
+
+    @property
+    def counted(self) -> Counted | None:
+        """What the numbers of names are in this reading (`counted`); None where C1 reads no configuration."""
+        return None if self.configured[1] is None else counted(self.configured[1], self.ledgers.refs, self.declares, self.observed)
+
     @kept_property
     def projection(self) -> Projection:
         tree, state, _, _, bump = self.configured
-        return project(self.git, self.index, state, tree, self.ledgers,
-                       bump.declares if isinstance(bump, Declaration) else (), self.drafting or self.first,
+        return project(self.git, self.index, state, tree, self.ledgers, self.declares, self.drafting or self.first,
                        bump.redeclares if isinstance(bump, Declaration) else (), self.observed)
 
     @kept_property
@@ -2781,8 +2903,14 @@ class Reach:
 
     def never_fetched(self, key: str) -> bool:
         """Whether a fetch could bring the Ledger of `key`, absent from the view (ADR-22.2.5): the clone holds none
-        (`unfetched`), or its view lacks one a landed number shows (`Projection.lacks`), and no fetch answered."""
-        return self.unfetched or key not in self.ledgers.refs and self.projection.lacks
+        (`unfetched`), or its view lacks one a landed number shows (`Projection.lacks`), and no fetch answered; the
+        Global registry's wherever its declaration has landed (`Counted.fetchable`), which says nothing of the others."""
+        if self.unfetched:
+            return True
+        names = self.counted
+        if names is not None and key == names.names.key:
+            return names.fetchable
+        return key not in self.ledgers.refs and self.projection.lacks
 
     def ledger_refusal(self, key: str, read: str) -> Diagnostic | None:
         """The finding `check` gives for the Ledger of `key`, a Registry a read's answer needs, where no Ledger of it
@@ -2798,6 +2926,9 @@ class Reach:
             return None
         undo = self.ledgers.undo.get(key)
         if self.never_fetched(key):
+            names = self.counted
+            if names is not None and key == names.names.key:
+                return names.refusal(drafts_here(self.git, state), read)
             message = f"the ledger of registry {key} is not in this clone"
             return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), message, "a fetched ledger", "no ref",
                               ledger.undo_first(key, undo, f"{fetch_next(state)} && {read}"), path=NOWHERE)
@@ -4848,24 +4979,6 @@ def second_document(state: DesiredState, judgements: dict[str, Judgement], error
     return None
 
 
-def named_by_number(named: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
-    """What a Citation of the Global registry's number `number` stands for (ADR-23.2.10), as `(name, address)`, one of
-    them or neither: the name of an active entry, its primary one, as the row that declares it in the judged tree
-    writes it first; a retired entry's successor's, the one its Ledger records, or that successor's address where it is
-    an entry of another registry, whose number is no number of this one; neither for a retired entry with none, a
-    released one, a number never granted, and an entry no row of the tree declares."""
-    status = named.entries.get(number)
-    if status == RETIRED:
-        successor = ledger.successors(named.head, state.as_declared).get(number)
-        parsed = grammar.parse(successor) if successor is not None else None
-        if parsed is not None and parsed.prefix not in named.registry.prefixes:
-            return None, successor
-        number = parsed.number if parsed is not None else None
-        status = named.entries.get(number) if number is not None else None
-    row = named.row_of(number) if status == BOUND else None
-    return (row.names[0].name if row is not None else None), None
-
-
 def name_number_error(citation: Citation, named: NamesJudgement, state: DesiredState) -> Diagnostic:
     """`E-CITE-NAME-NUMBER` (ADR-23.2.10) at the whole token, its `next:` the name to write in its place, the address
     to cite, or the words meant where neither stands for the number (`named_by_number`); no rewrite, since a
@@ -5416,8 +5529,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     taken = replace(taken, view=reach.ledgers.view) if taken is not None else None
     ledgers = {key: refs.get(key) for key in sorted(state.ledger_keys())}
     if reach.stop == STOP_UNFETCHED:
-        return Outcome(coordinate, ledgers, _sorted(errors + ledger_errors(git, index, state, reach.ledgers,
-                                                                          reach.ledgers.undo, refreshed)), arms,
+        return Outcome(coordinate, ledgers, [*_sorted(errors), *ledger_errors(git, index, state, reach.ledgers, reach.ledgers.undo,
+                                                                         refreshed, reach.declares)], arms,
                        judged, snapshot=taken, unobserved=True)
     projection = reach.projection
     if reach.stop == STOP_UNDECIDED:
@@ -5764,7 +5877,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    snapshot=taken, untracked_judged=table.untracked_judged(), unfinished=allowed, debt=debt,
                    debt_grown=grown, outcome_lists=state.outcome_lists, outcome_held=None if state.outcome_held is None
                    else {"lists": list(state.outcome_held[0]), "next": state.outcome_held[1]},
-                   foreign=foreign, adopts=len(hooked or ()), directives=directed, missing=projection.missing(state),
+                   foreign=foreign, adopts=len(hooked or ()), directives=directed,
+                   missing=_missing(projection.missing(state), reach.counted), counted=reach.counted,
                    horizon=horizon_notices(git, index, state, lambda _: reach.ledgers),
                    rewritten=rewriting.notices(kept) if rewriting is not None else {},
                    projected_rows=named is not None and state.names.key in projection.projected

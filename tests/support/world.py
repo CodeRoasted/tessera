@@ -864,6 +864,19 @@ LEDGER_SAID = {
 path and commit, and goes on; `tessr setup converge --new-ledger` says that it
 created one despite ADR-2.2's evidence; `tessr check`, the commit hook and `tessr status` say that they judged without
 one (AC-460)."""
+NAMES_COUNTED = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no ledger of \1: its numbers here only count the "
+                           r"rows$")
+NAMES_UNREAD = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no ledger of \1: this answer reads the files "
+                          r"alone, where a retired name reads as bound$")
+NAMES_LEFT_OUT = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone's ledger of \1 (?:holds no number for \".+, which "
+                            r"\S+ declares|does not hold every name that \S+ declares, and this answer may leave one out)$")
+"""What an absent or an older Ledger of the Global registry adds, on standard error (AC-2): the first by the commands
+whose text gives a name's number, or finds none (`COUNTING`), the second by `tessr check`, the third by `tessr find` and
+`tessr status`."""
+COUNTING = (("find",), ("resolve",), ("brief",), ("adopt",))
+COUNTED_STAMP = re.compile(r"^  (\S+) absent, judged as its initialisation: counter \d+, adopted \S+-\d", re.M)
+"""A Ledger's line of the full stamp that `tessr fix --plan` and `tessr check --verbose` print, where it holds a counted
+number: the first notice then stands beside it, and beside no other text of the two."""
 PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|are) passed over: [0-9a-f]{12}, a ledger head "
                          r"this clone holds, records (?:it|them)(?: and \S.*)?, and \S+'s ledger does not$")
 """What a run that steps over a number says, once, on standard error (ADR-2.2, *A Ledger head that git holds is on record
@@ -1005,6 +1018,11 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)
                 or argv[:2] == ("setup", "clear") and RUNTIME_KEPT.match(line)
+                or any(argv[:len(words)] == words for words in COUNTING) and NAMES_COUNTED.match(line)
+                or argv[:1] in (("check",), ("fix",)) and (counted := NAMES_COUNTED.match(line)) is not None
+                and counted[1] in COUNTED_STAMP.findall(result.out)
+                or argv[:1] == ("check",) and NAMES_UNREAD.match(line)
+                or argv[:1] in (("find",), ("status",)) and NAMES_LEFT_OUT.match(line)
                 or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)
                 or line.startswith(UNREAD_NOTICE)), \
             f"{told}: non-error diagnostic on stderr: {line!r}"

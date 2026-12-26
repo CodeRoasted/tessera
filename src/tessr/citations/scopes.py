@@ -23,10 +23,10 @@ from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
 from ..registries import drafted, drafts, ledger, moves as moving
-from ..registries.entries import (BOUND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState,
-                                  Judgement, judge)
+from ..registries.entries import (PENDING, RELEASED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement,
+                                  judge)
 from ..registries.index import UNREAD_NODES, DerivedIndex
-from ..registries.names import NamesJudgement, default_declared, judge_names
+from ..registries.names import NamesJudgement, default_declared, judge_names, named_by_number
 from ..registries.trees import CommitTree
 from . import identity, naming
 from .resolution import SKIPPED, skipped, unknown_expected
@@ -1302,7 +1302,7 @@ def name_number(citation: ForeignCitation, view: Foreign, names: NamesJudgement,
     """`E-CITE-NAME-NUMBER` (ADR-33.2.11, RUL-172): a number of the scope's Global registry, its `next:` the name with
     its scope, or the successor's address with it, by ADR-23.2.10's cases, at the whole token; no
     rewrite, since a name in place of a number is a sentence's change."""
-    name, address = foreign_named_by_number(names, view.state, parsed.number)
+    name, address = named_by_number(names, view.state, parsed.number)
     written = f"{citation.scope}::{name or address}" if name is not None or address is not None else None
     return Diagnostic("E-CITE-NAME-NUMBER", citation.location,
                       f"{citation.written} is a number of {citation.scope}'s Global registry {names.registry.key}; a "
@@ -1310,21 +1310,6 @@ def name_number(citation: ForeignCitation, view: Foreign, names: NamesJudgement,
                       citation.written, f"write the name {written} in its place" if name is not None
                       else f"cite {written}" if written is not None
                       else "write the words you mean: a name is never cited by a number", path=citation.path)
-
-
-def foreign_named_by_number(names: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
-    """What a number of a foreign Global registry stands for (ADR-23.2.10), as `(name, address)`: an active Entry's
-    primary name; a retired one's successor's, or its address where another Registry holds it; neither otherwise."""
-    status = names.entries.get(number)
-    if status == RETIRED:
-        successor = ledger.successors(names.head, state.as_declared).get(number)
-        parsed = grammar.parse(successor) if successor is not None else None
-        if parsed is not None and parsed.prefix not in names.registry.prefixes:
-            return None, successor
-        number = parsed.number if parsed is not None else None
-        status = names.entries.get(number) if number is not None else None
-    row = names.row_of(number) if status == BOUND else None
-    return (row.names[0].name if row is not None else None), None
 
 
 @dataclass

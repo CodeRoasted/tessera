@@ -99,10 +99,14 @@ def candidates(graph: Graph, argument: str, code: str,
                excluded: frozenset[str] = frozenset()) -> tuple[dict[str, Any], ...]:
     """The suggestions of the resolution refusal `code` for `argument`, nearest first, at most `LIMIT`: the one
     candidate function of "did you mean", read by refusals and by the prompt hint's near class (ADR-22), which passes
-    as `excluded` the Addresses that are no candidate (the project's own Entry, ADR-22.2)."""
+    as `excluded` the Addresses that are no candidate (the project's own Entry, ADR-22.2). A name's number that is only
+    counted says so, `uncertain`, and has no name beside it where the argument is a number (ADR-23.2.6)."""
     ranked = {"E-RESOLVE-UNKNOWN": _unknown, "E-RESOLVE-SECTION": _section, "E-RESOLVE-ADDRESS": _address,
               "E-BRIEF-TERM": _term}[code](graph, argument)
-    return _kept(graph, argument, ranked, excluded)
+    items = _kept(graph, argument, ranked, excluded)
+    if graph.names is None or not graph.names.counted:
+        return items
+    return tuple({**item, "uncertain": [item["address"]]} if graph.is_global(item["address"]) else item for item in items)
 
 
 def addressed(source: Any, argument: str, excluded: frozenset[str] = frozenset()) -> tuple[dict[str, Any], ...]:
@@ -216,7 +220,7 @@ def _unknown_global(graph: Graph, parsed: grammar.Address) -> list[tuple[Any, st
         state = graph.names.entries[number]
         if state not in (BOUND, RETIRED):
             continue
-        row = global_row(graph.tree, graph.names, number) if state == BOUND else None
+        row = global_row(graph.tree, graph.names, number) if state == BOUND and not graph.names.counted else None
         why = "distance 1" + (RETIRED_SUGGESTION if state == RETIRED else "")
         found.append(((abs(number - parsed.number), number), graph.state.names.entry_id(number),
                       row["name"] if row is not None else None, why))
@@ -285,7 +289,7 @@ def _padded(graph: Graph, address: str) -> list[tuple[Any, str, str | None, str]
         state = graph.names.entries.get(parsed.number) if graph.names is not None else None
         if state not in (BOUND, RETIRED) or parsed.segments:
             return []
-        row = global_row(graph.tree, graph.names, parsed.number) if state == BOUND else None
+        row = global_row(graph.tree, graph.names, parsed.number) if state == BOUND and not graph.names.counted else None
         return [(CASE, address, row["name"] if row is not None else None,
                  "padded" + (RETIRED_SUGGESTION if state == RETIRED else ""))]
     registry = graph.prefixes[parsed.prefix]
