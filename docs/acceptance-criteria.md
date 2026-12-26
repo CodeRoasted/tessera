@@ -17802,9 +17802,15 @@ holds what it held, `git status --porcelain` is as before, and no Ledger moved.
 - **A folder above.** With the link one folder higher, `docs`, the refusal is the same, its `next:` naming `docs`. So it
   is with a link to a link.
 - **Into the git directory.** With `docs/adr` a link to `.git`, `tessr mint adr "<title>"` is refused alike.
+- **A folder that the template makes.** With `file_name = "{n}-{title}/README.md"` and the folder of the next document
+  such a link, `tessr mint`, `tessr sync` and `tessr draft stop` with a draft to settle are refused alike, `found` and
+  `next:` naming that link and no file that is not there. So is `tessr registry move --template`, where the folder of
+  the last document is one: no document is moved, the first included. It is the same where the link leads to nothing,
+  with a `..` in it or not, and no folder is made.
 - **Inside the clone.** With `.claude/skills` a link to `../.agents/skills`, `tessr setup agents` exits 0, writes the
   skills below `.agents/skills`, and names them there in what it prints and in its `next:` line. That line, run as
-  printed, leaves no file of the command untracked.
+  printed, leaves no file of the command untracked. With `core.hooksPath` a folder that is a link to the clone's root,
+  `tessr setup hooks` prints `wrote pre-commit`.
 - **A file that is a link inside the clone**, and that a command writes, is replaced, and its target keeps its bytes,
   but for the files that Tessera names itself (AC-635) and the file of a File registry (AC-draft-32c1f8-7).
 - **The account's own hooks.** With `core.hooksPath` set to a folder outside the clone, `tessr setup hooks` writes there
@@ -17818,12 +17824,19 @@ The account is not root. The Default branch holds `docs/kept` with the documents
 
 - `tessr mint adr "<title>"` and `tessr mint adr "<title>" --provisional` each exit 1 with `E-CONVERGE-PATH`, `found`
   naming `docs/adr` and `docs/kept`. The `next:` is `set path = "docs/kept" in [registries.adr.storage] of
-  .tessera/registries.toml, land that change on main, then run the command again`. The counter of `adr` is as before,
-  and no file is written.
+  .tessera/registries.toml, commit it with every file of docs/kept, land that change on main, then run the command
+  again`. The counter of `adr` is as before, and no file is written. `tessr sync`, `tessr draft stop` and `tessr
+  registry move` are refused alike, and no draft is deleted.
 - After that line is done, `tessr check` exits 0, every Entry has the number it had, and `tessr mint adr "<title>"`
   writes its file in `docs/kept`.
 - A File registry whose file is a link to a file of the clone, `docs/lexicon.md` among them, is refused alike, its
   `next:` naming the file to declare.
+- **Below the storage's folder.** With `path = "docs/kept"`, a template that writes below `accepted/`, and
+  `docs/kept/accepted` a link to a folder of the clone, the same commands exit 1 with `E-CONVERGE-PATH`, `found` naming
+  that link. The `next:` is `make docs/kept/accepted a folder of the clone, not a link, then run the command again`. No
+  number is taken, no file is written or moved, and no draft is deleted.
+- **A folder that no `path` can declare.** So it is, with `docs/adr` in the `next:`, where `docs/adr` is a link to the
+  clone's root, to a folder of a repository inside the clone, and to a folder whose name holds a double quote.
 
 ## AC-draft-32c1f8-8 — An id in underscores is a citation where markdown shows emphasis, and only there
 
