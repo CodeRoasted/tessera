@@ -49,7 +49,7 @@ A withheld file's name inside a longer shown one stays a hit (E8), on her condit
 
 ## Next step
 
-2026-12-26 02:10 UTC: three judges at work, one for each piece; the builders of the stray copy and of the gate wait for their last runs.
+2026-12-26 03:00 UTC: three judges at work, one for each piece; the builders of the stray copy and of the gate wait for their last runs.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
