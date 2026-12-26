@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from ..documents.markdown import split_lines
-from ..foundation.errors import Diagnostic, fail, literal, title_in_next
+from ..foundation.errors import Diagnostic, fail, literal, pattern_in_next, title_in_next
 from ..foundation.gitio import Git, path_line, squash_waiting
 from ..registries.trees import BlobTree, CommitTree, Tree, parse_raw
 from .citations import Citation, CitationTable
@@ -718,7 +718,8 @@ class Question:
         """The choice when `lines` lines are asked about, `rewritten` of them with a rewrite; after a `git reset`, what to
         write in this line, and no command, which would take lines nobody asked about."""
         if told.left:
-            repair = {"E-CITE-STALE": f"write {self.finding.expected}",
+            new = self.finding.expected
+            repair = {"E-CITE-STALE": f"write {pattern_in_next(new, new.split('::'), 'the address named above')}",
                       "E-CITE-DROPPED": "correct or remove the citation"}.get(self.finding.code, "write its new address")
             return f"if you meant {self._then}: {repair}; if you meant {self._now}: {KEEP_REWRITTEN}"
         was = short(self.tip)
