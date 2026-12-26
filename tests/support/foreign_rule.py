@@ -89,7 +89,8 @@ def unproved(history: History) -> str | None:
     def name(held: Held) -> Hashable:
         return (held.place, held.version) if history.row else held.version
 
-    there = {name(held): [section for section in held.version if section.number == 2] for state in read for held in state}
+    there = {name(held): [section for section in held.version if section.number == 2]
+             for state in read for held in state}
     there = {version: sections for version, sections in there.items() if sections}
     if any(len(sections) > 1 for sections in there.values()):
         return "one document gives the Address twice"
@@ -163,8 +164,8 @@ def graph(rng: random.Random, commits: int) -> list[list[int]]:
 def drawn(rng: random.Random, parents: Sequence[Sequence[int]], first: Section, row: bool = False,
           former: bool = False) -> History:
     """One Entry whose section `.2` is `first` in the first commit, and whose text, or place, one act changes in some of
-    the others. One act gives the number 4 twice, once to a section that has the title or the body of `.2`; the next often
-    gives it 2. The last commit moves what stands there with its line, so that most histories have a rewrite to judge;
+    the others. One act gives the number 4 twice, once to a section that has the title or the body of `.2`; the next
+    often gives it 2. The last commit moves what stands there with its line, so that most histories have a rewrite to judge;
     with `former`, some of the lines are written in a former prefix."""
     lines: list[Line] = []
 
@@ -224,8 +225,10 @@ def drawn(rng: random.Random, parents: Sequence[Sequence[int]], first: Section, 
             return state if item.mode == LINK else (*rest, edited)
         place = rng.choice(list(HEADINGS) if row else [folder for folder in FOLDERS if folder != item.place])
         if row:
-            other = rng.choice((item, edited))._replace(place=place)
-            return (*state, other) if act < 0.85 and not rest else (*rest, other)
+            if act < 0.85 and not rest:  # a second row, often of the same key and without the Address
+                beside = rng.choice((item, edited, item._replace(version=(drawn_section(4),))))
+                return (*state, beside._replace(place=rng.choice((item.place, place))))
+            return (*rest, rng.choice((item, edited))._replace(place=place))
         beside = tuple(other for other in rest if other.place != place)
         if act < 0.85:  # as it was, or edited as it goes, a link often left in its place
             left = (item._replace(mode=LINK),) if rng.random() < 0.4 else ()
@@ -257,8 +260,8 @@ REC = [replaces(spelled('prefix = "@"'), 'prefix = "REC"'), replaces('prefix = "
 
 
 def many(world, parents: Sequence[Sequence[int]], histories: dict[str, History], former: Sequence[int] = ()) -> Scopes:
-    """`begun` where `pub` holds one Entry for each of `histories`, all given the commits whose parents are `parents`, the
-    first of them the one `priv` fetched as it cites the section `.2` of each, the last one holding every line. The
+    """`begun` where `pub` holds one Entry for each of `histories`, all given the commits whose parents are `parents`,
+    the first of them the one `priv` fetched as it cites the section `.2` of each, the last one holding every line. The
     second half of them declares the prefix `HTTP`, and those of `former` the prefix `REC` for the files."""
     scopes = fh.begun(world)
     pub = scopes.pub

@@ -148,6 +148,44 @@ def test_a_document_that_stood_at_a_path_with_a_line_feed_is_past_the_limits(wor
     assert fh.notes_of(scopes) == spelled("See pub::@-1.2.\n")
 
 
+SHOWN = 200
+"""The most characters that are printed of one title."""
+
+
+@pytest.mark.parametrize("length", [SHOWN, SHOWN + 1])
+def test_a_long_title_is_printed_as_its_first_200_characters_by_check_and_by_fix(world, length):
+    # refs: AC-draft-17c682-3, ADR-33.2.6.3
+    """The title stands in the message, in `expected`, in the reason, and under the candidate."""
+    title = "First " + "".join(chr(ord("a") + number % 26) for number in range(length - len("First ")))
+    long, fourth = Section(2, title), Section(4, "Fourth")
+    scopes = followed(world, [Step([fourth]), Step([long, fourth]), moved(long, beside=[fourth])])
+    said = f'"{title[:SHOWN]}…"' if length > SHOWN else f'"{title}"'
+    (stale,) = world.tessr(scopes.priv, "check", "--json").json()["errors"]
+    fixed = world.tessr(scopes.priv, "fix")
+    unproved(fixed, 1)
+    (left,) = world.tessr(scopes.priv, "fix", "--json").json()["unproved"]
+    taken = spelled(f"pub's .tessera/moves takes {said} from @-1.2 to @-1.3")
+    assert taken in stale["message"] and stale["expected"] == spelled(f"pub::@-1.3, if you cited {said}"), stale
+    for text in (world.tessr(scopes.priv, "check").err, fixed.err, left["message"]):
+        assert taken in text and (length == SHOWN or title not in text), text
+    for text in (fixed.err, left["message"]):
+        assert spelled(f'more than one section stood at @-1.2 ({said}, "Second")') in text, text
+    assert said in [line.strip() for line in fixed.err.splitlines()], fixed.err
+    assert [f'"{found["title"]}"' for found in left["suggestions"]] == [said], left
+
+
+def test_titles_of_more_than_1000_characters_in_all_end_with_how_many_more_there_are(world):
+    # refs: AC-draft-17c682-3, ADR-33.2.6.3
+    """Twelve titles of 150 characters stood there, and `Second`, which comes last: six of them are under 1,000."""
+    titles = [f"A{number:02} {'t' * 146}" for number in range(12)]
+    scopes = followed(world, [fh.commits(*({fh.ENGINE_FILE: fh.document(Section(2, title))} for title in titles),
+                                         {fh.ENGINE_FILE: fh.document(SECOND)}), moved(SECOND)])
+    found = world.tessr(scopes.priv, "fix")
+    unproved(found, 1)
+    said = ", ".join(f'"{title}"' for title in titles[:6])
+    assert spelled(f"more than one section stood at @-1.2 ({said} and 7 more)") in found.err, found.err
+
+
 # -- why the history does not prove it, where it is not another section ---------------------------------------------
 
 def test_the_error_of_git_is_given_with_the_user_and_the_password_of_a_url_removed(world):

@@ -9,7 +9,7 @@ prefix (`support.scopes.spelled`)."""
 from __future__ import annotations
 
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import pytest
 
@@ -350,8 +350,8 @@ def test_a_section_is_read_at_the_path_that_each_of_two_branches_moved_its_docum
     """Each branch moves the document from one path to one of its own that nothing records. Where the document stood
     before, both make the same change: only the commit of each tells where it went."""
     b, c = place("b"), place("c")
-    ours, theirs = ([Step(files={ENGINE_FILE: None, path: document(SECOND)}), *(stood(path, SECOND) if at == side else ())]
-                    for at, path in enumerate((b, c)))
+    ours, theirs = ([Step(files={ENGINE_FILE: None, path: document(SECOND)}),
+                     *(stood(path, SECOND) if at == side else ())] for at, path in enumerate((b, c)))
     scopes = followed(world, [merges(ours, theirs, Step(files={b: None, ENGINE_FILE: document(SECOND, FIFTH)})),
                               moved(SECOND, beside=[FIFTH])])
     assert places_recorded(world, scopes) == {spelled("@-1.md")}
@@ -362,9 +362,9 @@ def test_a_section_is_read_at_the_path_that_each_of_two_branches_moved_its_docum
                          ids=["nothing", "a symbolic link", "a submodule"])
 @pytest.mark.parametrize("back", [False, True], ids=["where it left", "where it came back"])
 def test_a_section_is_read_at_a_path_that_an_exact_move_links_whatever_stood_at_the_other_end(world, left, back):
-    # refs: ADR-33.2.6.1
-    """The document went from its one recorded path to b/ and back, one way as it was and the other edited. What stood at
-    the recorded path meanwhile, a link or a submodule in the document's place, is no file: the document was gone."""
+    # refs: AC-draft-17c682-1, ADR-33.2.6.1
+    """The document went from its one recorded path to b/ and back, one way as it was and the other edited. What stood
+    at the recorded path meanwhile, a link or a submodule in the document's place, is no file: the document was gone."""
     b, came, went = place("b"), document(SECOND), document(SECOND, FOURTH)
     if back:
         came, went = went, came
@@ -391,8 +391,8 @@ def test_a_document_is_read_in_a_file_whether_or_not_it_can_be_run_and_in_no_lin
     ("odd\r.md", "pub's history cannot be read whole (it is past the limits of fix)"),
     ("odd.md", several("First", "Second"))], ids=["at its end", "within it", "nowhere"])
 def test_a_document_that_stood_at_a_path_with_a_carriage_return_is_past_the_limits(world, name, why):
-    # refs: ADR-33.2.6.2, ADR-33.2.6.3
-    """`pub` moved the document to such a path, wrote another section there and then the first again, and moved it back."""
+    # refs: AC-draft-17c682-3, ADR-33.2.6.2, ADR-33.2.6.3
+    """`pub` moved the document to such a path, wrote another section there, then the first again, and moved it back."""
     odd, text = f"docs/adr/{name}", document(SECOND)
     judged(world, followed(world, [
         commits({ENGINE_FILE: None, odd: text}, {odd: document(FIRST)}, {odd: text}, {odd: None, ENGINE_FILE: text}),
@@ -405,7 +405,7 @@ DAMAGE = {"a line with no locator": lambda rows: rows + "9\tactive\n", "its last
 
 @pytest.mark.parametrize("damage", DAMAGE.values(), ids=DAMAGE)
 def test_a_list_of_the_ledger_that_does_not_parse_is_a_history_not_read_whole(world, damage):
-    # refs: ADR-33.2.6.1, ADR-33.2.6.3
+    # refs: AC-draft-17c682-3, ADR-33.2.6.1, ADR-33.2.6.3
     """The list of a former commit of `pub`'s Ledger is alone to record b/, where another section stood."""
     b = place("b")
 
@@ -418,13 +418,8 @@ def test_a_list_of_the_ledger_that_does_not_parse_is_a_history_not_read_whole(wo
     scopes = followed(world, [recorded, moved(SECOND)])
     if damage is DAMAGE["whole"]:
         assert places_recorded(world, scopes) == {spelled("@-1.md"), spelled("b/@-1.md")}
-        judged(world, scopes, several("First", "Second"))
-        return
-    assert world.tessr(scopes.priv, "check").code == 1, "priv cites no moved section"
-    found = world.tessr(scopes.priv, "fix")
-    assert fh.notes_of(scopes) == spelled("See pub::@-1.2.\n"), "tessr fix wrote a rewrite its history refutes"
-    fh.unproved(found, 1)
-    assert "pub's history cannot be read whole (" in found.err, found.err
+    judged(world, scopes, several("First", "Second") if damage is DAMAGE["whole"] else
+           "pub's history cannot be read whole (its read failed, as the engine log says)")
 
 
 NOTES = """
@@ -441,26 +436,54 @@ candidates = "named"
 """
 
 
+NOTED = "NOTE-1-note.md"
+
+
+def note(*held: Section) -> str:
+    return document(*held, entry="NOTE-1 — Note")
+
+
+def declares_notes(labels: str) -> Callable:
+    """The step that declares a Registry whose sections `labels` label, and mints its first Entry."""
+    def act(world, pub):
+        configured(world, pub, NOTES + labels.replace("registries.adr", "registries.note"), "pub: notes")
+        ok(world.tessr(pub, "setup", "converge"), "converge")
+        minted = ok(world.tessr(pub, "mint", "note", "Note", "--json"), "mint").json()
+        assert minted["path"] == NOTED, minted
+    return act
+
+
 @pytest.mark.parametrize("stranger", [False, True], ids=["the same section", "another section"])
 def test_a_section_is_read_at_an_earlier_path_at_the_root_of_the_repository(world, stranger):
     # refs: ADR-33.2.6.1
     """The Ledger alone records the earlier path: the document was moved and edited in one commit."""
-    def note(*held: Section) -> str:
-        return document(*held, entry="NOTE-1 — Note")
-
-    def declared(world, pub):
-        configured(world, pub, NOTES + NUMBERED.replace("registries.adr", "registries.note"), "pub: notes")
-        ok(world.tessr(pub, "setup", "converge"), "converge")
-        minted = ok(world.tessr(pub, "mint", "note", "Note", "--json"), "mint").json()
-        assert minted["path"] == first, minted
-
-    first, then = "NOTE-1-note.md", "NOTE-1-other.md"
+    first, then = NOTED, "NOTE-1-other.md"
     judged(world, followed(world, [
-        declared, *([Step(files={first: note(FIRST, FOURTH)})] if stranger else []),
+        declares_notes(NUMBERED), *([Step(files={first: note(FIRST, FOURTH)})] if stranger else []),
         Step(files={first: note(SECOND, FOURTH)}), Step(files={first: None, then: note(SECOND, FIFTH)}),
         Step(files={then: note(SECOND._replace(number=3), FIFTH)},
              lines=[f"relink\tNOTE-1\t{then}\n", goes(SECOND, 3, entry="NOTE-1")])], "NOTE-1.2"),
         several("First", "Second", at="NOTE-1.2") if stranger else None, "NOTE-1.2", "NOTE-1.3")
+
+
+SECOND_RULE = """
+[[registries.adr.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. Old "
+"""
+
+
+@pytest.mark.parametrize("title, why", [("Deux", None), ("Old words", "NOTE-1 stood under another storage or form")],
+                         ids=["one rule", "two rules"])
+def test_a_version_with_a_heading_that_two_label_rules_match_proves_nothing(world, title, why):
+    # refs: AC-draft-17c682-1, ADR-33.2.6.1, ADR-33.2.6.3
+    """Such a heading has no label, so its version holds no section at the Address that it writes."""
+    judged(world, followed(world, [
+        declares_notes(NUMBERED + SECOND_RULE), Step(files={NOTED: note(SECOND._replace(title=title))}),
+        Step(files={NOTED: note(SECOND)}),
+        Step(files={NOTED: note(SECOND._replace(number=3))}, lines=[goes(SECOND, 3, entry="NOTE-1")])], "NOTE-1.2"),
+        why, "NOTE-1.2", "NOTE-1.3")
 
 
 # -- every configuration of the history ----------------------------------------------------------------------------
@@ -621,7 +644,7 @@ def test_a_section_of_a_row_is_read_in_its_own_row_alone(world, steps, why):
 
 @pytest.mark.parametrize("declared", [False, True], ids=["no such prefix", "a prefix declared later"])
 def test_a_section_is_read_in_its_row_whose_heading_a_later_prefix_would_read_as_an_id(world, declared):
-    # refs: ADR-33.2.6.1
+    # refs: AC-draft-17c682-1, ADR-33.2.6.1
     """`pub` adopts the row headed `HTTP-2 support`, then declares the prefix `HTTP`, is refused that heading by `tessr
     check`, and heads the row otherwise, as told."""
     old, new = "HTTP-2 support", "Support of requests"
@@ -699,11 +722,11 @@ def test_a_section_is_read_in_its_row_headed_in_a_former_prefix(world):
 
 @pytest.mark.parametrize("changed", [False, True], ids=["the prefix kept", "the prefix changed to it"])
 def test_a_section_is_read_in_its_row_whose_heading_its_own_later_prefix_would_read_as_an_id(world, changed):
-    # refs: ADR-33.2.6.1
+    # refs: AC-draft-17c682-1, ADR-33.2.6.1
     """The row was headed `TOME-7 — support`, a text while the prefix was `BOOK`."""
     text = "TOME-7 — support"
-    steps = [renames(SECOND, entry=text, key="tome-7-support"), synced, Step(files=book(row(FIRST, entry=text), BESIDE)),
-             Step(files=book(row(SECOND, entry=text), BESIDE)),
+    steps = [renames(SECOND, entry=text, key="tome-7-support"), synced,
+             Step(files=book(row(FIRST, entry=text), BESIDE)), Step(files=book(row(SECOND, entry=text), BESIDE)),
              renames(SECOND, entry="BOOK-1 — Engine", key="BOOK-1"), synced]
     entry = "TOME-1" if changed else "BOOK-1"
     judged(world, followed(world, [*steps, *(TO_TOME if changed else [leaves(SECOND)])], f"{entry}.2"),
@@ -761,7 +784,7 @@ def test_fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories(worl
     for rows, count in ((False, FILES), (True, ROWS)):
         part = {address for address in offered if cited[address].row is rows}
         assert len(part) / 5 < len(part & expected) < len(part) * 4 / 5 and len(part) > count / 3, \
-            f"{len(part)} rewrites offered, {len(part & expected)} proved: the histories do not tell a rule from another"
+            f"{len(part)} rewrites offered, {len(part & expected)} proved: the histories tell no rule from another"
     plan = world.tessr(scopes.priv, "fix", "--plan", "--json").json()["fix_plan"]
     planned = {address for address in offered for rewrite in plan["rewrites"]
                if rewrite["planned"] and rewrite["location"] == offered[address]}
