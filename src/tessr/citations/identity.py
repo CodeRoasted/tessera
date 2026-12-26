@@ -3146,7 +3146,7 @@ class _Sections:
             return False
         if path not in self._divided:
             sides = {commit: self.named(path, commit) for commit in (self.tree.commit, *self.merging)}
-            self._divided[path] = len(set(sides.values())) > 1 or self.neighbours.written.apart(set(sides.values()), list(sides)) \
+            self._divided[path] = self.neighbours.written.apart(set(sides.values()), list(sides)) \
                 and len({self.neighbours.graph(name).at.get(commit) for commit, name in sides.items()}) > 1
         return self._divided[path]
 

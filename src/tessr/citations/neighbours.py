@@ -8,7 +8,8 @@ It can differ for a line only where both hold:
   itself, where it found such rows there (`Neighbours._remade`): the row can be one of these, repaired, moved or ended by
   another mark, or asked about;
 - its Address held another title, or no section, in a version of the Entry that one of the two commits reaches and the
-  other does not, or, where the commit that blame names found such rows, in any that it reaches. A commit that rewrites no such row hands each its meaning on, so what the Entry became later moves both answers alike.
+  other does not, or, where the commit that blame names found such rows, in any that it reaches. A commit that rewrites no
+  such row hands each its meaning on, so what the Entry became later moves both answers alike.
 
 A merge that wrote the line itself read it against its parents: it stands there for what all of them reach.
 
