@@ -5,14 +5,15 @@ refusal shows the path as it was given."""
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
 
 from support.kbfolders import FILE, OURS, PRIVATE, TRUST, Files, ended, holding
 from support.kbimport import trust
-from support.kblinks import FOUND, NAMED, OUTSIDE, Tree, left_out, refused
-from support.world import SYMLINKS, Result, write_lf
+from support.kblinks import FOUND, NAMED, OUTSIDE, UNREACHABLE, Tree, left_out, refused
+from support.world import SYMLINKS, Result, run_bounded, write_lf
 
 pytestmark = SYMLINKS
 THE_FOLDER = "the folder"
@@ -25,13 +26,27 @@ def tree(world, monkeypatch, capsys):
     ended(world)
 
 
-def by_the_environment(tree: Tree) -> dict[str, str]:
-    return {"GIT_DIR": str(tree.world.root / "store"), "GIT_WORK_TREE": str(tree.path)}
+def by_the_environment(tree: Tree) -> tuple[dict[str, str], Path]:
+    """What tells git the tree: variables, and the folder that the command runs in."""
+    return {"GIT_DIR": str(tree.world.root / "store"), "GIT_WORK_TREE": str(tree.path)}, tree.path
 
 
-def by_its_configuration(tree: Tree) -> dict[str, str]:
+def by_its_configuration(tree: Tree) -> tuple[dict[str, str], Path]:
     tree.world.git(tree.path, "--git-dir", str(tree.world.root / "store"), "config", "core.worktree", str(tree.path))
-    return {"GIT_DIR": str(tree.world.root / "store")}
+    return {"GIT_DIR": str(tree.world.root / "store")}, tree.path
+
+
+def by_the_configuration_of_the_folder_it_runs_in(tree: Tree) -> tuple[dict[str, str], Path]:
+    """That folder holds the `.git`, whose configuration names the tree, elsewhere."""
+    by_its_configuration(tree)
+    place = tree.world.root / "holder"
+    place.mkdir()
+    os.rename(tree.world.root / "store", place / ".git")
+    assert tree.world.git(place, "rev-parse", "--show-toplevel") == str(tree.path), "the premise"
+    return {}, place
+
+
+TOLD = [by_the_environment, by_its_configuration, by_the_configuration_of_the_folder_it_runs_in]
 
 
 def carried(tree: Tree, what: str, folder: str, to: Path) -> None:
@@ -59,7 +74,7 @@ def refused_for(result: Result, what: str) -> None:
     left_out(result, FILE) if what == FILE else refused(result, TRUST if what == TRUST else "kb")
 
 
-@pytest.mark.parametrize("told", [by_the_environment, by_its_configuration])
+@pytest.mark.parametrize("told", TOLD)
 @pytest.mark.parametrize("what", [FILE, TRUST, THE_FOLDER])
 def test_a_tree_that_git_gives_with_no_git_above_is_one(tree, what, told):
     # refs: AC-draft-32c1f8-15, AC-634
@@ -67,14 +82,89 @@ def test_a_tree_that_git_gives_with_no_git_above_is_one(tree, what, told):
     for folder in (FOUND, NAMED):
         carried(tree, what, folder, private)
     store_apart(tree)
-    env = told(tree)
-    refused_for(tree.run("brief", "ADR-1", **env), what)
-    refused_for(tree.run("brief", "ADR-1", named=NAMED, **env), what)
-    refused(tree.run("kb", "merge", NAMED, "--out", "m.kb.zip", **env), "kb" if what == THE_FOLDER else what)
-    if what != TRUST:
+    env, cwd = told(tree)
+    if cwd == tree.path:
+        refused_for(tree.run("brief", "ADR-1", **env), what)
+    refused_for(tree.run("brief", "ADR-1", named=tree.path / NAMED, cwd=cwd, **env), what)
+    tree.silent()
+
+
+@pytest.mark.parametrize("told", TOLD)
+@pytest.mark.parametrize("what", [FILE, TRUST, THE_FOLDER])
+def test_a_command_given_a_path_of_a_tree_that_git_gives_refuses_it(tree, what, told):
+    # refs: AC-draft-32c1f8-15
+    carried(tree, what, NAMED, tree.private(OUTSIDE))
+    store_apart(tree)
+    env, cwd = told(tree)
+    named, shown = tree.path / NAMED, "kb" if what == THE_FOLDER else what
+    refused(tree.run("kb", "merge", str(named), "--out", "m.kb.zip", cwd=cwd, **env), shown)
+    if what == TRUST:
+        refused(tree.run("kb", "verify", str(tree.files.of(OURS)), "--trust", str(named / TRUST), cwd=cwd, **env), TRUST)
+    else:
         for command in ("text", "verify"):
-            refused(tree.run("kb", command, f"{NAMED}/{FILE}", **env), "kb" if what == THE_FOLDER else FILE)
-    assert not (tree.path / "m.kb.zip").exists()
+            refused(tree.run("kb", command, str(named / FILE), cwd=cwd, **env), shown)
+    assert not (cwd / "m.kb.zip").exists()
+    tree.silent()
+
+
+@pytest.mark.parametrize("told", TOLD)
+@pytest.mark.parametrize("what", [FILE, TRUST, THE_FOLDER])
+def test_the_mcp_door_given_a_folder_of_a_tree_that_git_gives_refuses_it(tree, what, told):
+    # refs: AC-draft-32c1f8-15
+    carried(tree, what, NAMED, tree.private(OUTSIDE))
+    store_apart(tree)
+    env, cwd = told(tree)
+    said = tree.door("--kb", str(tree.path / NAMED), cwd=cwd, **env)
+    assert [failed and UNREACHABLE in text for failed, text in said] == [True, True], said
+    tree.silent()
+
+
+@pytest.mark.parametrize("told", TOLD)
+@pytest.mark.parametrize("what", [FILE, THE_FOLDER])
+def test_an_import_of_a_file_of_a_tree_that_git_gives_is_refused(tree, what, told):
+    # refs: AC-draft-32c1f8-15
+    carried(tree, what, NAMED, tree.private(OUTSIDE))
+    sound = tree.files.put(tree.world.root / "sound", OURS)
+    store_apart(tree)
+    env, cwd = told(tree)
+    given = str(tree.path / NAMED / FILE)
+    refused(tree.run("kb", "import", "--kb", str(sound), given, cwd=cwd, **env), "kb" if what == THE_FOLDER else FILE)
+    [(failed, text)] = tree.door("--kb", str(sound), tools=(("import", {"path": given}),), cwd=cwd, **env)
+    assert failed and UNREACHABLE in text, text
+    tree.silent()
+
+
+def test_an_engine_that_read_a_link_while_git_gave_no_tree_does_not_answer_once_it_gives_one(tree):
+    # refs: AC-draft-32c1f8-15
+    """One folder, and one engine of it that runs already: it followed the link, which stood in no tree then."""
+    carried(tree, FILE, NAMED, tree.private(OUTSIDE))
+    store_apart(tree)
+    first = tree.world.tessr(tree.path, "brief", "ADR-1", env={"TESSR_KB_DIR": str(tree.path / NAMED)})
+    assert first.code == 0 and PRIVATE in first.out, f"the premise: the link is followed: {first}"
+    tree.before = tree.held()
+    env, _ = by_the_environment(tree)
+    left_out(tree.run("brief", "ADR-1", named=NAMED, **env), FILE)
+    said = tree.door("--kb", NAMED, **env)
+    assert [failed and UNREACHABLE in text for failed, text in said] == [True, True], said
+    tree.silent()
+
+
+@pytest.mark.skipif(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                    reason="no folder is closed to root, nor on Windows")
+def test_a_link_met_from_a_folder_whose_folders_above_are_closed_is_still_refused(tree):
+    # refs: AC-draft-32c1f8-15
+    """The shell entered the folder, and the one above, which stands in the tree, was closed since."""
+    closed = tree.path / "docs/closed"
+    (closed / "w").mkdir(parents=True)
+    os.symlink(tree.private(OUTSIDE) / FILE, closed / "w" / FILE)
+    tree.commit()
+    try:
+        done = run_bounded(["sh", "-c", 'cd docs/closed/w && chmod 0 .. && exec "$@"', "sh", sys.executable, "-m", "tessr",
+                            "kb", "text", FILE], cwd=tree.path, env=tree.world.env, capture_output=True, encoding="utf-8")
+    finally:
+        closed.chmod(0o755)
+    tree.said.append(done.stdout + done.stderr)
+    assert done.returncode != 0 and "error[E-" in done.stderr, done
     tree.silent()
 
 
@@ -85,7 +175,7 @@ def test_a_link_outside_the_tree_that_git_gives_is_followed(tree):
     place.mkdir()
     os.symlink(kept, place / "kb")
     store_apart(tree)
-    env = by_the_environment(tree)
+    env, _ = by_the_environment(tree)
     briefed = tree.run("brief", "ADR-1", named=place / "kb", **env)
     printed = tree.run("kb", "text", str(place / "kb" / FILE), **env)
     assert [(each.code, OURS in each.out) for each in (briefed, printed)] == [(0, True)] * 2, tree.said

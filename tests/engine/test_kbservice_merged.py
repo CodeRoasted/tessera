@@ -33,7 +33,7 @@ import pytest
 from support import kbimport
 from support.kbmerge import MergeFixture, merge_fixture
 from support.kb import manifest_with, raw_zip, unzipped
-from support.kbrepos import ADR_1_MOVED, CONFIG, LIB
+from support.kbrepos import ADR_1_MOVED, CONFIG, LIB, settled
 from support.world import write_lf
 from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.errors import TesseraError, operand
@@ -361,6 +361,7 @@ def test_ac581_engine_status_and_stop_name_the_folders_engine_by_kb_inside_a_clo
         assert not kinds.refused, kinds.value
         named = engine_of(fx, clone, "--kb", str(folder))
         assert named["pid"] == engine_of(fx, tmp_path, env=env)["pid"] and named["pid"] != own["pid"], (named, own)
+        settled(fx.box.root)
         stopped = kbimport.cli(fx.box, clone, "system", "engine", "stop", "--kb", str(folder))
         assert stopped.returncode == 0 and stopped.stdout == "engine stopped\n", (stopped.stdout, stopped.stderr)
         assert engine_of(fx, clone, "--kb", str(folder))["engine"] == "not running"

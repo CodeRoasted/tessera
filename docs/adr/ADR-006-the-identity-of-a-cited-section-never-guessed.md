@@ -236,8 +236,9 @@ stopped for editing a section nobody cites.
       leaves a doubt. The limits of AC-642, 10 processes and 40, leave no margin on purpose: a build that
       needs one more changes this decision first.
       - Does a step go back? The reflogs and the commits are read from the files of the clone, with no git process. Git
-        is asked only where a file cannot be read so. A clone whose refs are a `reftable` keeps no such file, and pays
-        two processes at each commit.
+        is asked only where a file cannot be read so, or once where more than 1,000 commits do not answer
+        (ADR-draft-32c1f8-13.2.10). A commit whose date cannot be read is read like any other. A clone whose refs are a
+        `reftable` keeps no such file, and pays two processes at each commit.
       - Does this commit add a line that cites a section and that an old tip holds, byte for byte? A commit of other
         work ends here, for as long as the reflog shows the step.
       - Has a document moved? Where `.tessera/` and each Registry's storage are the same in the staged tree and in every
@@ -286,9 +287,10 @@ stopped for editing a section nobody cites.
 
     - **It keeps git's text.** `MERGE_MSG` is where git reads the message of any commit it prepares, so the commit has
       the text and the co-authors of the squash, and no editor opens. Under that name, `check` reads the text as the
-      author's word that he keeps the lines as written. The text counts so only where he put it there: while a
-      cherry-pick, a revert or a rebase is in progress, git itself writes in that file the message of the commit it
-      applies, which can be a squash's, and nothing is told.
+      author's word that he keeps the lines as written. While a cherry-pick, a revert or a rebase is in progress, git
+      itself writes in that file the message of the commit it applies, which can be a squash's, and nothing is told. Git
+      can leave such a message there with none of them in progress. It is then read as if the author had put it there
+      (ADR-draft-32c1f8-13.2.10).
     - **It silences nothing but the choice he made.** Every other verdict stands, and the old commits are still read
       there by the rule of a number's document (below).
     - **He is told, and can be asked again.** While the lines are kept, the commit hook and `check` print `tessr:

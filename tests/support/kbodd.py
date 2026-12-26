@@ -68,6 +68,7 @@ def common(name: str) -> dict[str, Change]:
     return {"deep": rewritten(name, holding_first(nested(DEEPEST + 1))),
             "deeper": rewritten(name, holding_first(nested(200_000))),
             "digits": rewritten(name, holding_first(b"9" * 5_000)), "not-utf8": rewritten(name, holding_first(b'"\xff"')),
+            "not-a-number": rewritten(name, holding_first(b"NaN")), "endless": rewritten(name, holding_first(b"-Infinity")),
             "not-json": rewritten(name, lambda data: b"hello\n"), "a-list": rewritten(name, lambda data: b"[]\n")}
 
 
@@ -81,9 +82,10 @@ ODD: dict[str, dict[str, Change]] = {
                "scope-a-surrogate": keyed(MANIFEST, "stamp", "scope", value="\ud800")},
     NODES: {**common(NODES), "no-address": keyed(NODES, 0, "address", drop=True),
             "address-a-number": keyed(NODES, 0, "address", value=3), "within-a-text": keyed(NODES, 1, "within", value="x"),
-            "text-at-a-text": keyed(NODES, 0, "text_at", value="x")},
+            "text-at-a-text": keyed(NODES, 0, "text_at", value="x"), "within-cuts-a-character": keyed(NODES, 1, "within", value=[9, 172])},
     CITATIONS: {**common(CITATIONS), "no-root": keyed(CITATIONS, 0, "root", drop=True),
-                "root-a-number": keyed(CITATIONS, 0, "root", value=3)},
+                "root-a-number": keyed(CITATIONS, 0, "root", value=3),
+                "within-cuts-a-character": keyed(CITATIONS, 0, "within", value=[9, 12])},
     MERGE: {**common(MERGE), "no-members": keyed(MERGE, "members", drop=True),
             "parts-a-text": keyed(MERGE, "merge", "parts", value="x")}}
 """By member, what is wrong with it: it nests too deep, holds a number too long, is no JSON or no UTF-8, lacks a key that
@@ -103,4 +105,39 @@ def every_key(members: Members) -> dict[str, Change]:
         label = "-".join(str(step).replace("_", "-") for step in (name.partition(".")[0], *path))
         out[f"{label}-dropped"] = keyed(name, *path, drop=True)
         out[f"{label}-changed"] = keyed(name, *path, value=[7])
+    return out
+
+
+FIELD = {"name": "Status", "value": "text", "values": [], "cites": [], "required": False}
+
+
+def every_part_of_a_registry(members: Members) -> dict[str, Change]:
+    """Each key at any depth of each Registry of the manifest, one given a field first, dropped, and set to a value of
+    another type and to null."""
+    manifest = json.loads(members[MANIFEST])
+    for registry in manifest["registries"]:
+        registry["declared"]["fields"] = [FIELD]
+
+    def paths(value: Any, at: tuple) -> list[tuple]:
+        inside = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()
+        return [found for key, each in inside for found in ([(*at, key)] if isinstance(value, dict) else []) + paths(each, (*at, key))]
+
+    def change(path: tuple, value: Any, drop: bool) -> Change:
+        def made(members: Members) -> Members:
+            changed = json.loads(json.dumps(manifest))
+            at = changed["registries"]
+            for step in path[:-1]:
+                at = at[step]
+            if drop:
+                del at[path[-1]]
+            else:
+                at[path[-1]] = value
+            return stated(members, changed)
+        return made
+
+    out: dict[str, Change] = {}
+    for path in paths(manifest["registries"], ()):
+        label = "-".join(str(step).replace("_", "-") for step in path)
+        out |= {f"{label}-dropped": change(path, None, True), f"{label}-changed": change(path, [7], False),
+                f"{label}-null": change(path, None, False)}
     return out

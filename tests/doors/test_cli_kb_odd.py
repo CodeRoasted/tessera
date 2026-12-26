@@ -15,12 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from support.kb import unzipped
+from support.kb import Exporter, unzipped
 from support.kbfolders import FILE, OURS, PRIVATE, TRUST, Files, answers, calls, ended, refusal
 from support.kbimport import key, trust
 from support.kblinks import SIGNATURE
-from support.kbodd import DEEPEST, MANIFEST, MERGE, ODD, every_key, holding_first, nested, packed, rewritten
-from support.world import write_lf
+from support.kbodd import DEEPEST, MANIFEST, MERGE, ODD, every_key, every_part_of_a_registry, holding_first, nested, packed, rewritten
+from support.world import write_lf, write_sitecustomize
 
 SOUND = "y.kb.zip"
 AT_ONCE_SECONDS = 20
@@ -70,8 +70,11 @@ class Place:
         env = {**self.world.env, **({} if named is None else {"TESSR_KB_DIR": str(named)})}
         if "stdin" not in options and "input" not in options:
             options["stdin"] = subprocess.DEVNULL
+        command = [sys.executable, "-m", "tessr", *argv]
+        if first := options.pop("shell_first", ""):
+            command = ["sh", "-c", f'{first} && exec "$@"', "sh", *command]
         try:
-            done = subprocess.run([sys.executable, "-m", "tessr", *argv], cwd=self.path, env=env, capture_output=True,
+            done = subprocess.run(command, cwd=self.path, env=env, capture_output=True,
                                   timeout=AT_ONCE_SECONDS, **options)
         except subprocess.TimeoutExpired:
             raise AssertionError(f"tessr {' '.join(argv)} gave no answer in {AT_ONCE_SECONDS} s") from None
@@ -190,6 +193,55 @@ def test_a_file_that_nests_as_deep_as_the_limit_is_read(place, member):
     assert said.code == 0 and PRIVATE in said.out and said.json()["knowledge_base"]["refused"] == [], said
 
 
+def test_a_registry_with_any_part_missing_or_changed_ends_no_plan(place):
+    # refs: AC-draft-32c1f8-15
+    """What `find --plan` prints of each Registry comes from the manifest: the file is left out, or its Registry is printed."""
+    odd = {f"{name}.kb.zip": packed(change(place.whole)) for name, change in every_part_of_a_registry(place.whole).items()}
+    folder = place.folder("kb", odd)
+    wrong = [f"--- {said}" for said in (place.run("find", "--plan", named=folder), place.run("status", named=folder))
+             if not said.whole or said.code != 0]
+    said = place.run("find", "--plan", "--json", named=folder)
+    assert not wrong and said.whole and said.code == 0, "\n".join([*wrong, str(said)])
+
+    def no_json(name: str) -> None:
+        raise AssertionError(f"{name} in an answer: no JSON")
+
+    json.loads(said.out, parse_constant=no_json)
+
+
+def test_a_file_whose_view_keeps_a_card_of_a_registry_that_it_does_not_show_is_merged_and_served(place, monkeypatch, capsys):
+    # refs: AC-draft-32c1f8-15
+    """`tessr kb export` writes it so: the view shows `adr` alone, whose Entry cites a name, and `dangling = "allow"` keeps
+    what the citation leads to, though the manifest lists no Registry of names."""
+    made = place.path / "made"
+    made.mkdir()
+    with monkeypatch.context() as patched:
+        ran = Exporter(made, patched, capsys).run('schema = 1\n[views.v]\ninclude = ["adr"]\ndangling = "allow"\n', "v", out=FILE)
+    assert ran.code == 0, ran.err
+    listed, cards = {row["registry"] for row in ran.manifest()["registries"]}, {}
+    for node in ran.nodes():
+        cards |= {} if node["registry"] in listed else {node["address"]: node["title"]}
+    assert cards, f"the premise: a card of a Registry that is not among {listed}"
+    folder = place.folder("kb", {FILE: ran.file.read_bytes()})
+    merge = place.run("kb", "merge", str(folder), "--out", "m.kb.zip")
+    assert merge.code == 0, merge
+    parts = unzipped((place.path / "m.kb.zip").read_bytes())
+    assert parts["parts/odd-0/nodes.jsonl"] == ran.members()["nodes.jsonl"], sorted(parts)
+    status = place.run("status", "--json", named=folder)
+    assert status.code == 0 and status.json()["refused"] == [], status
+    scope = "odd-0" + "::"
+    asked = [("brief", {"address": scope + "ADR-1"}), ("kinds", {}), ("find", {"words": ["decision"]})]
+    for address, title in cards.items():
+        asked += [(tool, {"address": scope + address}) for tool in ("brief", "resolve", "cites", "citers")]
+        asked += [("hint", {"text": f"{scope}{address} and {title}"}), ("resolve", {"address": scope + title}),
+                  ("list", {"registry": scope + address.partition("-")[0]})]
+    door = place.run("system", "mcp", "--client", "claude-code", "--kb", str(folder), input=calls(*asked))
+    said = answers(door.out, len(asked))
+    ended_by = [f"{call}: {text[:300]}" for call, (_, text) in zip(asked, said) if "E-ENGINE-INTERNAL" in text]
+    assert not ended_by, "\n".join(ended_by)
+    assert not said[0][0], said[0]
+
+
 @POSIX
 def test_a_file_that_the_account_may_not_read_or_whose_name_is_no_utf8_is_left_out(place):
     # refs: AC-draft-32c1f8-15
@@ -291,6 +343,26 @@ def test_what_stands_for_a_signature_and_is_none_refuses_the_file_at_once(place,
 
 
 @POSIX
+@pytest.mark.parametrize("what", ["closed", "a pipe", "a folder"])
+def test_a_file_marked_trusted_whose_signature_cannot_be_read_is_left_out(place, what):
+    # refs: AC-draft-32c1f8-15
+    if os.geteuid() == 0:
+        pytest.skip("root reads a file of mode 0000")
+    folder = place.folder("kb", {FILE: place.files.of(PRIVATE).read_bytes()})
+    signature = folder / SIGNATURE
+    if what == "closed":
+        shutil.copyfile(place.signed(FILE, place.files.of(PRIVATE).read_bytes(), place.whole[MANIFEST]).with_name(SIGNATURE), signature)
+        signature.chmod(0)
+    else:
+        pipe(signature) if what == "a pipe" else signature.mkdir()
+    briefed = place.run(*BRIEF, "--json", named=folder)
+    assert briefed.code == 0 and OURS in briefed.out, briefed
+    assert briefed.json()["knowledge_base"]["refused"] == [{"file": FILE, "code": "E-KB-SIGNATURE"}], briefed
+    merge = place.run("kb", "merge", str(folder), "--out", "m.kb.zip")
+    assert merge.refused and refusal(merge.err)["code"] == "E-KB-SIGNATURE", merge
+
+
+@POSIX
 def test_a_folder_a_pipe_or_a_socket_named_as_a_knowledge_file_is_passed_over(place):
     # refs: AC-draft-32c1f8-15
     folder = place.folder("kb", {})
@@ -339,6 +411,40 @@ def test_what_the_shell_opened_is_read_in_a_folder_closed_to_the_account_too(pla
 
 
 @POSIX
+def test_an_import_reads_nothing_that_the_engine_itself_holds_open(place):
+    # refs: AC-draft-32c1f8-15
+    """The engine's process holds a file open that it could serve, at a number that the path names."""
+    given = place.signed("z.kb.zip", place.files.of(PRIVATE, apart=True).read_bytes(),
+                         unzipped(place.files.of(PRIVATE, apart=True).read_bytes())[MANIFEST])
+    folder = place.folder("kb", {})
+    write_lf(folder / TRUST, trust({"publisher": place.pair.line}, (SOUND,)) + 'scope = "ours"\n')
+    write_sitecustomize(place.world.root / "engine-starts-shim", f"""import os as _os, sys as _sys
+if "tessr.engine.engine" in _sys.orig_argv:
+    _os.dup2(_os.open({str(given)!r}, _os.O_RDONLY), 77)
+""")
+    for path in ("/dev/fd/77", "/proc/self/fd/77")[:2 if sys.platform == "linux" else 1]:
+        said = place.run("kb", "import", "--kb", str(folder), path)
+        assert said.refused and refusal(said.err)["code"] == "E-KB-MEMBER", said
+    after = place.run("status", "--json", named=folder)
+    assert [part["file"] for part in after.json()["parts"]] == [SOUND], after
+
+
+def test_a_failure_of_the_machine_is_not_taken_for_one_file_s(place):
+    # refs: AC-draft-32c1f8-15
+    """No descriptor left, as the engine opens one file: an answer without that file would hide it."""
+    folder = place.folder("kb", {FILE: place.files.of(PRIVATE).read_bytes()})
+    write_sitecustomize(place.world.root / "engine-starts-shim", f"""import errno as _errno, os as _os, sys as _sys
+def _full(event, args):
+    if event == "open" and isinstance(args[0], (str, bytes)) and _os.fsdecode(args[0]).endswith({FILE!r}):
+        raise OSError(_errno.EMFILE, _os.strerror(_errno.EMFILE))
+if "tessr.engine.engine" in _sys.orig_argv:
+    _sys.addaudithook(_full)
+""")
+    said = place.run("status", "--json", named=folder)
+    assert said.whole and said.code != 0 and "Too many open files" in said.out + said.err, said
+
+
+@POSIX
 def test_an_import_refuses_what_the_shell_opened_since_the_engine_has_none_of_it(place):
     # refs: AC-draft-32c1f8-15
     folder = place.folder("kb", {})
@@ -346,3 +452,25 @@ def test_an_import_refuses_what_the_shell_opened_since_the_engine_has_none_of_it
         for path in ("/dev/stdin", "/dev/fd/0"):
             said = place.run("kb", "import", "--kb", str(folder), path, stdin=file)
             assert said.refused and refusal(said.err)["code"] == "E-KB-MEMBER", said
+
+
+@POSIX
+def test_a_relative_path_is_read_from_a_folder_whose_folders_above_are_closed(place):
+    # refs: AC-draft-32c1f8-15
+    """The shell entered the folder, and the one above was closed since: no path from the root leads there any more."""
+    if os.geteuid() == 0:
+        pytest.skip("no folder is closed to root")
+    closed = place.path / "closed"
+    (closed / "w").mkdir(parents=True)
+    place.folder("closed/w/kb", {})
+    shutil.copyfile(place.files.of(OURS), closed / "w" / SOUND)
+    shutil.copyfile(closed / "w/kb" / TRUST, closed / "w" / TRUST)
+    wrong = []
+    for argv in (("text", SOUND), ("text", f"./kb/../{SOUND}"), ("verify", SOUND), ("verify", SOUND, "--trust", TRUST),
+                 ("merge", "kb", "--out", "m.kb.zip")):
+        try:
+            said = place.run("kb", *argv, shell_first='cd closed/w && chmod 0 ..')
+        finally:
+            closed.chmod(0o755)
+        wrong += [] if said.code == 0 else [f"--- {said}"]
+    assert not wrong, "\n".join(wrong)

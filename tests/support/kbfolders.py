@@ -24,7 +24,7 @@ FILE = "x.kb.zip"
 TRUST = "trust.toml"
 PRIVATE, OURS, OTHER = "zqxprivatexqz", "zqxoursxqz", "zqxotherxqz"
 """The words: that of a file that may not be read, that of one that may, and that of a third."""
-REFUSAL = re.compile(r"^tessr: error\[(?P<code>[^\]]+)\]: (?P<location>\S+): (?P<message>.*?); expected (?P<expected>.*?), "
+REFUSAL = re.compile(r"^tessr: error\[(?P<code>[^\]]+)\]: (?P<location>.+?): (?P<message>.*?); expected (?P<expected>.*?), "
                      r"found (?P<found>.*?)\.\n +next: (?P<next>.*)$", re.M)
 
 

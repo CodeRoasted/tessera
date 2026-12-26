@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,8 @@ if __package__ in (None, ""):
     # package `support` the imports below name; and src/ leads it, so that `tessr` is this tree's, as the suite's is.
     sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "src"), str(Path(__file__).resolve().parents[1])]
 
-from support.world import CACHE_ENV, TESSR_SHIM, UNWORDED, UPKEEP_ENDS, command_shim, worded
+from support.world import (CACHE_ENV, ENGINE_STARTS_ENV, TESSR_SHIM, UNWORDED, UPKEEP_ENDS, WAIT_SECONDS, command_shim, path_first,
+                           starts_in_flight, worded, write_sitecustomize)
 from tessr.foundation.wire import ledger_digest
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/kb"
@@ -143,6 +145,17 @@ def foreign(scope: str, cited: str) -> str:
     return f"{scope}{SEP}{cited}"
 
 
+def settled(root: Path) -> None:
+    """Returns once no engine start of the commands of the sandbox at `root`, a `Sandbox` or a `World`, is in flight
+    (`starts_in_flight`). A client whose engine does not answer within 2 s, as on a loaded machine, starts another, which
+    ends where it finds the lock held: one still on its way when the first is stopped finds the lock free, and serves in
+    its place."""
+    until = time.monotonic() + WAIT_SECONDS
+    while starting := starts_in_flight(root / "engine-starts"):
+        assert time.monotonic() < until, f"engine starts {starting} still in flight"
+        time.sleep(0.01)
+
+
 @dataclass
 class Sandbox:
     """A directory of bare remotes and clones, every process run with the same pinned environment; `clones` the
@@ -169,7 +182,11 @@ class Sandbox:
         self.env = {**kept, "PATH": os.pathsep.join([str(shim), os.environ["PATH"]]), "HOME": str(home),
                     "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "LANG": "C.UTF-8",
                     "PYTHONUTF8": "1", "GIT_AUTHOR_DATE": DATE, "GIT_COMMITTER_DATE": DATE,
-                    "TESSR_ENGINE_IDLE_SECONDS": "60", "PYTHONPATH": str(SRC), CACHE_ENV: str(home / ".cache")}
+                    "TESSR_ENGINE_IDLE_SECONDS": "60", CACHE_ENV: str(home / ".cache"),
+                    "PYTHONPATH": path_first(self.root / "engine-starts-shim", str(SRC)),
+                    ENGINE_STARTS_ENV: str(self.root / "engine-starts")}
+        (self.root / "engine-starts").mkdir(exist_ok=True)
+        write_sitecustomize(self.root / "engine-starts-shim")
 
     def run(self, cwd: Path, argv: list[str], check: bool = True) -> subprocess.CompletedProcess:
         done = subprocess.run(argv, cwd=cwd, env=self.env, capture_output=True, encoding="utf-8", timeout=SECONDS)
@@ -198,6 +215,7 @@ class Sandbox:
 
     def stop(self) -> None:
         """Every engine this sandbox's commands started, stopped as `tessr system engine stop` stops it."""
+        settled(self.root)
         for clone in self.clones:
             if (clone / ".git").exists():
                 self.run(clone, [*TESSR, "system", "engine", "stop"], check=False)

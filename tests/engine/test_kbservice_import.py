@@ -21,8 +21,10 @@ import shlex
 import shutil
 import subprocess
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -31,6 +33,7 @@ from support import kbimport
 from support.kb import raw_zip, unzipped
 from support.kbrepos import (ADR_1_TEXT, ADR_2_TEXT, CONFIG, LIB, TESSR, Sandbox, cites_dec1, foreign,
                              scoped_fixture, view_fixture)
+from support.world import path_first, write_sitecustomize
 from tessr.doors import mcp
 from tessr.engine.imported import NO_TEXT, NOT_HERE
 
@@ -475,42 +478,45 @@ def handshakes(box: Sandbox, folder: Path) -> tuple[list[bytes], Door]:
     return said, doors[0]
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the import is held on a named pipe, which Windows' file system has not")
-def test_ac581_the_handshake_waits_for_nothing_and_a_tool_call_waits_for_the_import(world):
-    folder = world.folder("held", [], world.trusting())
-    shutil.copy(world.whole, folder / world.whole.name)
-    signed = kbimport.manifest_of(world.whole)
-    signature = signed.with_name(signed.name + ".sig")
-    held = folder / signature.name
-    # The engine's import reads the file's signature after the trust file and before it verifies or merges anything:
-    # a named pipe no one writes holds the import there until the test writes the signature into it.
-    os.mkfifo(held)
-    released = False
+HOLD = """import os as _os, sys as _sys, time as _time
+def _hold(event, args, _reached={reached!r}, _released={released!r}):
+    if event == "open" and isinstance(args[0], (str, bytes)) and _os.fsdecode(args[0]).endswith({name!r}):
+        if not _os.path.exists(_reached):
+            _os.mkdir(_reached)
+        until = _time.monotonic() + {seconds!r}
+        while not _os.path.exists(_released) and _time.monotonic() < until:
+            _time.sleep(0.01)
+if "tessr.engine.engine" in _sys.orig_argv:
+    _sys.addaudithook(_hold)
+"""
+"""A `sitecustomize` that holds the engine's thread that opens the file `name`, just before the system opens it, until
+`released` stands; `reached` stands once a thread is held."""
 
-    def release(waiting: bool) -> None:
-        """The signature written into the pipe, once: waiting for the import to open it, or, after a failure, only
-        when it already has, so no engine is left holding its import."""
-        nonlocal released
-        if released:
-            return
-        released = True
-        try:
-            descriptor = os.open(held, os.O_WRONLY if waiting else os.O_WRONLY | os.O_NONBLOCK)
-        except OSError:
-            return
-        with open(descriptor, "wb") as pipe:
-            pipe.write(signature.read_bytes())
 
+def test_ac581_the_handshake_waits_for_nothing_and_a_tool_call_waits_for_the_import(world, tmp_path):
+    folder = world.folder("held", [world.whole], world.trusting())
+    signature = kbimport.manifest_of(world.whole).name + ".sig"
+    assert (folder / signature).is_file(), "the premise: the file is signed"
+    # The engine's import reads the file's signature after the trust file and before it verifies or merges anything: it is
+    # held there until the test releases it.
+    reached, released = tmp_path / "reached", tmp_path / "released"
+    write_sitecustomize(tmp_path / "hold", HOLD.format(reached=str(reached), released=str(released), name=signature,
+                                                       seconds=float(4 * WAIT)))
+    holding = SimpleNamespace(env={**world.box.env, "PYTHONPATH": path_first(tmp_path / "hold", world.box.env["PYTHONPATH"])})
     try:
-        before, door = handshakes(world.box, folder)
+        before, door = handshakes(holding, folder)
         door.send({"id": 2, "method": "tools/call", "params": {"name": "brief", "arguments": {"address": "ADR-1"}}})
+        until = time.monotonic() + WAIT
+        while not reached.exists():
+            assert time.monotonic() < until, "the import has not come to the signature"
+            time.sleep(0.01)
         with pytest.raises(queue.Empty):
             door.lines.get(timeout=0.5)
-        release(waiting=True)
+        released.mkdir()
         answer = json.loads(door.line(WAIT, "brief, once the import was released"))
         door.close()
     finally:
-        release(waiting=False)
+        released.mkdir(exist_ok=True)
     assert "error" not in answer and not answer["result"].get("isError"), answer
     base = json.loads(answer["result"]["content"][0]["text"])["knowledge_base"]
     assert [part["publisher"] for part in base["parts"]] == ["upstream"], base

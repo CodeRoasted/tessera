@@ -60,9 +60,10 @@ class Tree:
         self.said.append(f"tessr {' '.join(argv)}: exit {result.code}\n{result.out}{result.err}")
         return result
 
-    def door(self, *launch: str, tools: tuple[tuple[str, dict], ...] = READS) -> list[tuple[bool, str]]:
-        """What the MCP door started here answers to each of `tools`."""
-        result = self.world.tessr(self.path, "system", "mcp", "--client", "claude-code", *launch, stdin=calls(*tools))
+    def door(self, *launch: str, tools: tuple[tuple[str, dict], ...] = READS, cwd: Path | None = None,
+             **env: str) -> list[tuple[bool, str]]:
+        """What the MCP door started here, or in `cwd`, answers to each of `tools`."""
+        result = self.world.tessr(cwd or self.path, "system", "mcp", "--client", "claude-code", *launch, stdin=calls(*tools), env=env)
         self.said.append(f"the door: {result.out}{result.err}")
         return answers(result.out, len(tools))
 

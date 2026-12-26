@@ -9,10 +9,10 @@ import shutil
 
 import pytest
 
-from support.kbfolders import OURS, PRIVATE, TRUST, Files, ended, refusal
-from support.kblinks import FOUND, NAMED, OUTSIDE, UNREACHABLE, Tree
+from support.kbfolders import OTHER, OURS, PRIVATE, SWAP, TRUST, Files, ended, refusal
+from support.kblinks import FOUND, NAMED, OUTSIDE, UNREACHABLE, Tree, refused
 from support.mcp import CLIENT, LEGACY, MODERN, Mcp
-from support.world import SYMLINKS
+from support.world import SYMLINKS, write_sitecustomize
 
 pytestmark = SYMLINKS
 
@@ -97,3 +97,34 @@ def test_a_link_that_comes_before_the_first_call_is_refused_there(tree, era, opt
         if "error" in begun:
             return refuses(tree, door, begun)
     refuses(tree, door, door.call("tools/call", {"name": BRIEF[0], "arguments": BRIEF[1]}))
+
+
+@pytest.mark.parametrize("era", [LEGACY, MODERN])
+def test_a_link_outside_any_tree_that_leads_elsewhere_since_is_followed_there_at_the_next_call(world, monkeypatch, capsys, era):
+    # refs: AC-draft-32c1f8-15
+    """As a deployment turns its `current` to the next release: the engine of the first still runs, and answers nothing."""
+    files = Files(world.root / "exported", monkeypatch, capsys)
+    files.put(world.root / "first", OURS)
+    files.put(world.root / "second", OTHER)
+    os.symlink("first", world.root / "current")
+    try:
+        door = Mcp(world, world.root, era=era, options=("--kb", "current"))
+        before = door.tool(*BRIEF)
+        os.symlink("second", world.root / "next")
+        os.replace(world.root / "next", world.root / "current")
+        after = door.tool(*BRIEF)
+        assert OURS in str(before) and OTHER in str(after) and OURS not in str(after), (before, after)
+    finally:
+        ended(world)
+
+
+def test_a_folder_that_a_link_replaces_before_its_engine_starts_is_refused_for_the_link(tree):
+    # refs: AC-draft-32c1f8-15
+    """It comes once the door has judged the folder and looks for its engine, of which none runs."""
+    place = tree.path / FOUND
+    os.symlink(tree.world.root / "outside", f"{place}.next")
+    tree.before = tree.held()
+    write_sitecustomize(tree.world.root / "engine-starts-shim", SWAP.format(at=str(place), moment="engine.json", where=(False,)))
+    said = refused(tree.run("brief", "ADR-1"), FOUND, str(tree.world.root / "outside"))
+    assert (tree.path / f"{FOUND}.was").is_dir() and said["location"].endswith(FOUND), f"the premise: it was replaced: {said}"
+    tree.silent()
