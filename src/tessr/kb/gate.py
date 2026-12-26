@@ -306,7 +306,7 @@ class Thing:
     word its last name starts at, where it is a place only beside a slash, `edges` what that name writes before its first
     word and after its last. `split`, the word of an Address before which a blank may stand; `starts`, whether a name is
     also a prefix, and so may start an Address; `shown`, each anchor of a shown heading that has its words; `longer`, the
-    shown things it is no hit inside."""
+    shown things it is no hit inside; `partings`, what must stand between its words, None where anything may."""
 
     node: str
     said: str
@@ -320,6 +320,7 @@ class Thing:
     starts: bool = False
     shown: tuple[str, ...] = ()
     longer: tuple[Longer, ...] = ()
+    partings: tuple[str, ...] | None = None
 
     def stands(self, words: Words, first: int, scope: str | None) -> bool:
         """Step 4: whether the thing, whose words in one case are those of `words` from `first` on, stands there, `scope`
@@ -330,6 +331,8 @@ class Thing:
         if own_case and source[first:end] != self.words:
             return False
         if self.kind not in PARTED_BY_ANY and not self.blank and words.blank(first, end, self.split):
+            return False
+        if self.partings is not None and words.partings(first, end, True) != self.partings:
             return False
         before, after = words.spans[first][0], words.spans[end - 1][1]
         if self.kind in (NAME, ADDRESS) and words.text.endswith("::", 0, before) and not scoped(words.text, before - 2, scope) \

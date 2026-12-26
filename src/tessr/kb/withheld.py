@@ -7,6 +7,7 @@ from __future__ import annotations
 import posixpath
 import re
 from collections.abc import Callable, Iterable, Iterator
+from dataclasses import replace
 from itertools import accumulate
 from typing import Any
 
@@ -48,6 +49,11 @@ def last_name(path: str) -> str:
 def served_folder(path: str) -> str | None:
     """The folder a host shows `path` for, when it is its folder's own file; None for another file."""
     return posixpath.dirname(path) if last_name(path).lower() in FOLDERS_OWN else None
+
+
+def file_node(path: str, roots: list[dict[str, Any]]) -> str:
+    """What a withheld file is listed as: the one Entry it holds, or its path."""
+    return roots[0]["address"] if len(roots) == 1 else path
 
 
 class Around:
@@ -92,6 +98,7 @@ class Withheld:
         self.files = {components(ending) for path in paths for ending in endings(path)}
         self.pages = {components(ending) for path in pages | {posixpath.dirname(path) for path in paths} if path
                       for ending in endings(path)}
+        self.last_names = {as_decoded(posixpath.basename(path)).form(True) for path in paths}
         self.path_around = Around(sorted({name for path in paths | pages for name in (path, posixpath.basename(path))}), True)
         self.registry_around = Around([*(kind["registry"] for kind in shown_kinds), *(
             kind["path"] for kind in shown_kinds if kind["storage"] == "directory")], True)
@@ -136,17 +143,34 @@ class Withheld:
     def files_held(self) -> dict[str, list[dict[str, Any]]]:
         """The path of each withheld root, in the tree and as its Ledger row records it, with the roots it holds: none
         that a shown Entry's file has too, nor the configuration's."""
+        return {path: roots for path, roots in self._roots().items() if components(path) not in self.paths}
+
+    def _roots(self) -> dict[str, list[dict[str, Any]]]:
         held: dict[str, list[dict[str, Any]]] = {}
         for node in self.nodes():
             for path in dict.fromkeys((node["path"], node.get("recorded"))) if node["parent"] is None else ():
-                if path and path != REGISTRIES_FILE and components(path) not in self.paths:
+                if path and path != REGISTRIES_FILE:
                     held.setdefault(path, []).append(node)
         return held
+
+    def alike(self) -> Iterator[Thing]:
+        """The last name of each withheld file that a shown file's equals but for what parts its words, with its
+        extension, and without it where it tells: what `--plan` names and does not refuse."""
+        shown = {words for words, _ in self.last_names}
+        for name in dict.fromkeys(map(posixpath.basename, self._roots())):
+            form = as_decoded(name).form(True)
+            if form[0] and form[0] in shown and form not in self.last_names:
+                stem = posixpath.splitext(name)[0]
+                for said in (name, stem) if self._tells(stem) else (name,):
+                    words, partings = as_decoded(said).form(True)
+                    for thing in self._path(name, said, stem):
+                        if thing.words == words:
+                            yield replace(thing, said=name, partings=partings)
 
     def places(self) -> Iterator[Thing]:
         """What no policy lets out."""
         for path, roots in self.files_held().items():
-            node = roots[0]["address"] if len(roots) == 1 else path
+            node = file_node(path, roots)
             folder = served_folder(path)
             if folder is None:
                 own = next((ending for ending in endings(path) if components(ending) not in self.files), path)

@@ -66,7 +66,7 @@ class Cut:
     with a Ledger act on a withheld Entry; `shown`, the entries and sections shown per Registry key; `ledger_digest`,
     the stamp's: the graph's when the file withholds nothing, else the digest of the shown registries' Ledger heads
     alone, so a mint in a withheld Registry changes no byte; `residue`, the places the export refuses; `unrefused`, the
-    withheld titles its text may still show, each `{"address", "title", "lines"}`."""
+    withheld titles, addresses and files its text may still show, each `{"address", "title", "file", "lines"}`."""
 
     nodes: list[dict[str, Any]] = field(default_factory=list)
     citations: list[dict[str, Any]] = field(default_factory=list)
