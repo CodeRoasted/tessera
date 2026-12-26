@@ -149,17 +149,15 @@ def test_commits_and_a_merge_that_pass_fetch_nothing(team):
 
 def test_a_commit_that_would_be_refused_fetches_once_and_sees_a_ledger_started_meanwhile(team):
     # refs: AC-draft-6aa761-1, ADR-26.2.8
-    """The second commit holds the document of the number that another clone was granted, since a citation of a number
-    with no document here is refused `E-CITE-PENDING` whatever the Ledger holds."""
+    """The number that another clone was granted meanwhile is no longer said never to have been allocated: it waits for its
+    document, which this tree does not hold (`E-CITE-PENDING`)."""
     assert team.runs("one", "check").code == 0
     done = team.commits("two", "# Notes\n\nIt follows DOC-3.\n")
-    assert done.returncode != 0 and b"DOC-3" in done.stdout + done.stderr, done
+    assert done.returncode != 0 and b"DOC-3" in done.stderr and b"E-CITE-PENDING" not in done.stderr, done
     assert team.gate.fetches("two") == 1, f"one fetch, then the refusal: {team.gate.calls()}"
     team.starts_the_ledgers()
-    shutil.copy(team.world.root / "first/docs/doc/DOC-3.md", team.clone / "docs/doc/DOC-3.md")
-    assert team.git("two", "add", "docs/doc/DOC-3.md").returncode == 0
     done = team.commits("two", "# Notes\n\nIt follows DOC-3.\n")
-    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.returncode != 0 and b"E-CITE-PENDING" in done.stderr, done
     assert team.gate.fetches("two") == 2, team.gate.calls()
 
 
@@ -252,10 +250,13 @@ exec "{real_git(team.world)}" "$@"
 
 # -- a read that a fetch crosses ----------------------------------------------------------------------------------------
 
-def test_a_read_that_a_fetch_crosses_never_says_that_the_ledger_does_not_exist(team):
+@pytest.mark.parametrize("fetch", ["brings the Ledgers", "takes them away"])
+def test_a_read_that_a_fetch_crosses_never_says_that_the_ledger_does_not_exist(apart, fetch):
     # refs: AC-draft-6aa761-1, ADR-22.2.5
-    """The reader's git holds the read before each of its calls up to the one that lists the view, then after that one, and
-    another caller's fetch brings the Ledgers meanwhile."""
+    """The remote of the reader's URL holds the Ledgers all along. The reader's git holds the read before each of its calls up
+    to the one that lists the view, then after that one, and a fetch ends meanwhile: the first of the clone, in the
+    reader's own environment, or one of another URL."""
+    team, other = apart
     root, real = made(team.world.root / "crossing"), real_git(team.world)
     program = script(root / "bin/git", f"""echo "$*" | tr '\\n' ' ' >> "{root}/calls"; echo >> "{root}/calls"
 n=$(grep -c . "{root}/calls"); hold() {{ touch "{root}/reached"; while [ -f "{root}/$1" ]; do sleep 0.02; done; }}
@@ -265,35 +266,28 @@ if [ -f "{root}/after-$n" ]; then hold "after-$n"; fi
 exit $code
 """)
     more = {"PATH": path_first(program.parent, team.here["PATH"])}
-    before = Path(shutil.copytree(team.remote, team.world.root / "before.git"))
-    team.starts_the_ledgers()
-    after = Path(shutil.copytree(team.remote, team.world.root / "after.git"))
-
-    def remote_is(kept: Path) -> None:
-        shutil.rmtree(team.remote)
-        shutil.copytree(kept, team.remote)
-        team.forgets_the_marks()
 
     def begun() -> None:
-        """The last fetch, in the reader's environment, found no Ledger. A new engine each time: one keeps the marks that a file lost."""
+        """A new engine, in a clone that never fetched, or whose last fetch was the reader's."""
         stopped(team.world, team.clone)
         for ref in team.world.git(team.clone, "for-each-ref", "--format=%(refname)", "refs/tessera/").splitlines():
             team.world.git(team.clone, "update-ref", "-d", ref)
-        remote_is(before)
-        assert team.runs("reader", "system", "fetch", **more).code == 0
         team.forgets_the_marks()
-        assert set(team.projected("reader", **more)) == {"doc", "notes"}, "the premise: a Ledger that no fetch found is not started"
+        if fetch == "takes them away":
+            assert team.runs("reader", "system", "fetch", **more).code == 0
+        else:
+            started(team.world, team.clone, {**team.caller("starter"), "GIT_SSH_COMMAND": "false"})
+        team.forgets_the_marks()
         for name in ("calls", "reached"):
             (root / name).unlink(missing_ok=True)
 
     begun()
-    assert set(team.projected("reader", **more)) == {"doc", "notes"}, "the premise: the reader reads that answer"
+    assert team.projected("reader", **more) == {}, "the premise: no answer says that the Ledger does not exist"
     calls = (root / "calls").read_text("utf-8").splitlines()
     listing = next(at for at, call in enumerate(calls, 1) if "for-each-ref" in call and "refs/tessera/fetched/" in call)
     wrong = []
     for hold in (*(f"before-{at}" for at in range(1, listing + 1)), f"after-{listing}"):
         begun()
-        remote_is(after)
         (root / hold).touch()
         with ThreadPoolExecutor(1) as beside:
             reading = beside.submit(team.projected, "reader", **more)
@@ -302,7 +296,10 @@ exit $code
                 while not (root / "reached").exists():
                     assert time.monotonic() < until and not reading.done(), f"the premise: {hold} is reached"
                     time.sleep(0.01)
-                assert team.runs("fetcher", "system", "fetch").code == 0, hold
+                name, given = ("reader", more) if fetch == "brings the Ledgers" else ("two", other)
+                team.runs(name, "system", "fetch", **given)
+                held = bool(team.world.git(team.clone, "for-each-ref", "refs/tessera/fetched/"))
+                assert held == (fetch == "brings the Ledgers"), f"the premise: that fetch {fetch}"
                 team.forgets_the_marks()
             finally:
                 (root / hold).unlink()
