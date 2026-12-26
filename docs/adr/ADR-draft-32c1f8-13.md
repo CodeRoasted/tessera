@@ -109,9 +109,9 @@ Every TOML file that `tessr` reads goes through one function. It has one refusal
 `E-CONFIG-SYNTAX` where the file is Tessera's own, and the limits of sections 2.1 and 2.3 are part of it. A value of
 another type than its key takes, anywhere in `.tessera/registries.toml`, is `E-CONFIG-SCHEMA` at that key.
 
-**A list of patterns or paths**, `citations.debt` aside, holds at most 128,000 characters in all its strings, and so do
-the `include` and the `exclude` of one storage together, since each is compared with the other. More is
-`E-CONFIG-SCHEMA` at the key, for the two at the longer, and nothing in them is read.
+**A list of patterns, or a storage's `include`**, holds at most 128,000 characters in all its strings, and so do the
+`include` and the `exclude` of one storage together, since each is compared with the other. More is `E-CONFIG-SCHEMA` at
+the key, for the two at the longer, and nothing in them is read.
 
 ### 2.5. A failure to read one file is that file's
 
