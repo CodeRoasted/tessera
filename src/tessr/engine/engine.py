@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .. import API_VERSION, product_version, quantity
-from ..citations import identity, scanpool, scopes
+from ..citations import foreign_history, identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import gitio
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
@@ -286,6 +286,19 @@ def _converge(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
     return lambda: engine.service.converge(body["plan"], keys, **asked)
 
 
+def _fix(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
+    """`tessr fix`'s judgement, given what its last answer asked for once that is read (`Engine.dispatch`)."""
+    was = _was("/v1/fix", body)
+    given: dict[str, foreign_history.Proofs] = {}
+
+    def job() -> Any:
+        answer = engine.service.fix(body["plan"], body.get("paths"), *was, **given)
+        if isinstance(answer, foreign_history.Proofs):
+            given["proofs"] = answer
+        return answer
+    return job
+
+
 def _optional(body: dict[str, Any], name: str) -> str | None:
     """A request's optional string field: absent or null reads None."""
     value = body.get(name)
@@ -316,8 +329,12 @@ class Engine:
         self.port = 0
         self.kept: dict[str, str | None] = UNASKED
         self.queue = SerialQueue()
+        self.last = threading.Lock()
+        """Held by a side effect that ends after the worker (`submit`)."""
         # The progress of each request the side effect on the worker serves, a mint group's every request, read and
         # written on the worker's thread alone; empty between two side effects.
+        self.index_cleared = False
+        """Whether a read ended in a defect with the Derived index just deleted (`_index_dropped`)."""
         self.serving: list[Progress] = []
         service.lost = self.lost
         # The connections being answered: each from its acceptance, or from its next request line once an answer
@@ -362,7 +379,7 @@ class Engine:
             self.serving = [progress]
             try:
                 with deriving(self._derived(self.serving)):
-                    future.set_result(_side_effect(lambda: self._run_side_effect(job, progress), progress))
+                    future.set_result(self._effect(lambda: self._run_side_effect(job, progress), progress))
             except BaseException as exc:
                 future.set_exception(exc)
             finally:
@@ -411,7 +428,7 @@ class Engine:
         self.serving = [progress for _, _, progress in group]
         try:
             with deriving(self._derived(self.serving)):
-                outcomes, coordinate = _side_effect(minted, group[0][2])
+                outcomes, coordinate = self._effect(minted, group[0][2])
         except BaseException as exc:
             for _, future, _ in group:
                 future.set_exception(exc)
@@ -516,14 +533,21 @@ class Engine:
                              f"package on disk of build {found}"), Future(), Progress.own("shutdown")))
 
     def submit(self, job: Any, progress: "Progress") -> Any:
-        """Run a side effect on the serial queue; its response carries the coordinate the operation read."""
-        return self.enqueue(job, progress).result()
+        """Run a side effect on the serial queue; its response carries the coordinate the operation read. One that goes
+        on after its first answer (`Progress.again`) ends on this thread where the engine stops, the worker gone."""
+        try:
+            return self.enqueue(job, progress).result()
+        except TesseraError as error:
+            if not progress.again or error.diagnostics[0].message != STOPPING_MESSAGE:
+                raise
+        with self.last:
+            return self._effect(lambda: self._run_side_effect(job, progress), progress)
 
     def submit_then(self, then: Then, progress: "Progress") -> Any:
         """Run `then.job` on the serial queue, then `then.beside` on the request's thread, as one request of the
         service (`_side_effect`), its interim answers sent by `progress.pulse` (ADR-33.2.3, ADR-3.4)."""
         result = self.submit(then.job, progress)
-        return {**result, **_side_effect(lambda: then.beside(progress.pulse), progress)}
+        return {**result, **self._effect(lambda: then.beside(progress.pulse), progress)}
 
     def enqueue(self, job: Any, progress: "Progress") -> Future:
         """Queue a side effect on the serial queue, and return without waiting for it: its future, answered once the
@@ -535,15 +559,50 @@ class Engine:
         return future
 
     def read(self, job: Callable[[], Any], progress: "Progress") -> Any:
-        """Run a read on the request's thread; its response carries the coordinate the read read."""
+        """Run a read on the request's thread; its response carries the coordinate the read read. One that ends in a defect
+        is run again, once, with the Derived index deleted (`_index_dropped`)."""
         progress.phase = READ
 
         def run() -> Any:
             self.service.begin_operation()
             return _stamped(job(), self.service.coordinate_read)
 
-        with gitio.remembering(progress.memory), gitio.requesting(progress.request):
-            return gitio.serve(run)
+        def served() -> Any:
+            with gitio.remembering(progress.memory), gitio.requesting(progress.request):
+                return gitio.serve(run)
+
+        try:
+            return served()
+        except Exception as exc:
+            if not self._index_dropped(exc, progress):
+                raise
+        progress.memory = gitio.Memory()
+        try:
+            return served()
+        except Exception as exc:
+            if _is_defect(exc):
+                self.index_cleared = True
+            raise
+
+    def _effect(self, run: Callable[[], Any], progress: "Progress") -> Any:
+        """`run`, a side effect served as one request (`_side_effect`), and never run again: a defect that ends it drops the
+        index for the requests that follow."""
+        try:
+            return _side_effect(run, progress)
+        except Exception as exc:
+            self._index_dropped(exc, progress)
+            raise
+
+    def _index_dropped(self, exc: Exception, progress: "Progress") -> bool:
+        """Whether `exc`, which ended a request, is a defect that a record of the Derived index may have caused, one
+        written whole and wrong (ADR-29.2.5): the index is then deleted, with what the engine remembers of it, and the log
+        says so. Not once a read met its defect again without the index: that one's cause lies elsewhere."""
+        if self.index_cleared or not _is_defect(exc) or not self.service.drop_index():
+            return False
+        print(f"tessr engine {os.getpid()}: the Derived index was deleted, since {progress.request or progress.verb} ended "
+              f"in a defect that one of its records may have caused: {type(exc).__name__}: {exc}".replace("\n", " | "),
+              file=sys.stderr, flush=True)
+        return True
 
     def advancing(self, seen: list[Any]) -> None:
         """Move the marks `seen`, to heads a read read (ADR-2.2, rule 2), on the serial queue, and wait until they are on
@@ -593,7 +652,7 @@ class Engine:
         """Run the door switch, a side effect, on the request's thread (UGD-6): a failure names the phase of a side
         effect, while it ran or after it completed, never that of a read."""
         progress.phase = WHILE
-        return _side_effect(lambda: self._run_side_effect(job, progress), progress)
+        return self._effect(lambda: self._run_side_effect(job, progress), progress)
 
     def idle_watch(self) -> None:
         while not self.ended.wait(min(1.0, self.idle_seconds / 4)):
@@ -699,8 +758,15 @@ class Engine:
                  client_build: str | None) -> Any:
         """Serve `method` `path` with `body`, a JSON object: refused `unknown endpoint` off the table, then for a field
         that classes it (`_fields`), then run. `client_build`: the build the request names (`X-Tessera-Build`), which a
-        `shutdown` writes to the engine log with the stop."""
-        return self._route(method, path, body, progress, door, client_build)()
+        `shutdown` writes to the engine log with the stop. A `tessr fix` that answers with the histories it asks for is
+        served again once they are read, on this thread, beside the serial queue (ADR-33.2.6.2)."""
+        serve = self._route(method, path, body, progress, door, client_build)
+        answer = serve()
+        if isinstance(answer, foreign_history.Proofs):
+            answer.read(lambda: self.stopping)
+            progress.again, progress.memory = True, gitio.Memory()
+            answer = serve()
+        return answer
 
     def request_body(self, method: str, path: str, raw: bytes) -> dict[str, Any]:
         """A request's body as the engine reads it, once a door's gate has passed: refused `unknown endpoint`
@@ -1018,6 +1084,18 @@ FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POS
 """The MCP door's read rows a request waits on the session's fetch before (`_fetched_first`, ADR-22.2.5): those whose
 answer reads the ledgers; never `kinds`, `hint`, `validate`, the door's switch or its admission."""
 
+
+def _was(route: str, body: dict[str, Any], name: str = "was") -> list[str]:
+    """The old tips a request names in its field `name`, a list of commits, empty when absent; any other value is refused
+    `E-CLI-USAGE`."""
+    was = body.get(name, [])
+    if not (isinstance(was, list) and all(isinstance(commit, str) for commit in was)):
+        raise TesseraError(Diagnostic("E-CLI-USAGE", route, f"{name}, when sent, is a list of commits",
+                                      f'"{name}": a list of strings', json.dumps(was, ensure_ascii=False),
+                                      "send each old tip as a string"))
+    return was
+
+
 Handler = Callable[[Engine, dict[str, Any], "str | None", "str | None"], Any]
 """A row's handler: from the engine, the request's body, its door and the build its client names, what serves it, not
 yet run: a job, or the item the serial queue serves (a mint's `MintRequest`, the `Stop` a `shutdown` asks for)."""
@@ -1048,7 +1126,10 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         str(body.get("tree", engine.service.default_tree)), bool(body.get("changed", False)),
         None if body.get("index_file") is None else str(body["index_file"]), body.get("overlay"), body.get("units"),
         body.get("propose"), body.get("fetched") is True, _refresh(engine, body, door), body.get("files") is True,
-        body.get("first") is True, body.get("hook") is True, body.get("history") is not False),
+        body.get("first") is True, body.get("hook") is True, body.get("history") is not False,
+        _was("/v1/check", body), _was("/v1/check", body, "left")),
+    ("POST", "/v1/rewritten"): lambda engine, body, door, build: lambda: engine.service.rewritten(
+        _was("/v1/rewritten", body), str(body.get("rewrite", ""))),
     ("POST", "/v1/graph"): lambda engine, body, door, build: lambda: engine.service.graph(
         str(body.get("tree", engine.service.default_tree))),
     ("POST", "/v1/hint"): lambda engine, body, door, build: lambda: engine.service.hint(
@@ -1070,12 +1151,13 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("POST", "/v1/move"): lambda engine, body, door, build: lambda: engine.service.move(
         str(body.get("registry", "")), _optional(body, "path"), _optional(body, "template"), body["plan"]),
     ("POST", "/v1/renumber"): lambda engine, body, door, build: lambda: engine.service.renumber(
-        body["plan"], [(str(pair.get("from", "")), str(pair.get("to", ""))) for pair in body.get("pairs", [])]),
+        body["plan"], [(str(pair.get("from", "")), str(pair.get("to", ""))) for pair in body.get("pairs", [])],
+        *_was("/v1/renumber", body)),
     ("POST", "/v1/readdress"): lambda engine, body, door, build: lambda: engine.service.readdress(
         body["plan"], *_pair(body)),
     ("POST", "/v1/confirm"): lambda engine, body, door, build: lambda: engine.service.confirm(
         [str(address) for address in body.get("addresses", [])], body["plan"]),
-    ("POST", "/v1/fix"): lambda engine, body, door, build: lambda: engine.service.fix(body["plan"], body.get("paths")),
+    ("POST", "/v1/fix"): lambda engine, body, door, build: _fix(engine, body),
     ("POST", "/v1/reset"): lambda engine, body, door, build: lambda: engine.service.reset(body, body["plan"]),
     ("POST", "/v1/purge"): lambda engine, body, door, build: lambda: engine.service.purge(body, body["plan"]),
     ("POST", "/v1/restore"): lambda engine, body, door, build: lambda: engine.service.restore(body, body["plan"]),
@@ -1150,6 +1232,8 @@ class Progress:
         self.phase = BEFORE
         self.pulse = pulse
         self.memory = gitio.Memory()
+        self.again = False
+        """Whether the request is served again, for what its first answer asked for (`Engine.dispatch`)."""
         self.request = request
         """What the engine's log names the request by (`gitio.requesting`): its method and path once the endpoint table
         routes it, never a byte a peer chose; the engine's own job's name for a job of its own."""
@@ -1184,6 +1268,13 @@ def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
             f"a failure {phase}: {failure.found}",
             f"{progress.verb} is not idempotent, so read the state before sending it again: tessr status && git status"
         )) from None
+
+
+def _is_defect(exc: Exception) -> bool:
+    """Whether `exc` is a defect of the engine: no refusal, no limit of the machine and no full disk."""
+    if isinstance(exc, TesseraError):
+        return any(diagnostic.code == "E-ENGINE-INTERNAL" for diagnostic in exc.diagnostics)
+    return limits.refusal(exc) is None and not no_room(exc)
 
 
 def _internal_payload(progress: Progress) -> dict[str, Any]:
@@ -1769,6 +1860,7 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
     def prepared() -> None:
         service.index.sweep_temporaries()
         service.index.prune(started)
+        service.renew_views()
 
     return _serve(service, settings, "clone", prepared, ready, serving, session=session)
 

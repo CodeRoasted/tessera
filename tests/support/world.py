@@ -26,6 +26,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
+from urllib.request import url2pathname
 
 import pytest
 
@@ -324,18 +325,20 @@ _at = [_os.path.splitext(_os.path.basename(_arg))[0] == "tessr" for _arg in _sys
 _typed = _sys.orig_argv[_at.index(True) + 1:] if True in _at else []
 if (_typed[:1] == ["init"] and _os.path.exists(".tessera/registries.toml")
         or _typed[:2] in (["setup", "converge"], ["draft", "stop"])) \\
-        and not {"--plan", "--json", "--defaults"} & set(_typed) and not _sys.stdin.isatty():
-    _out, _in = _os.pipe()
-    _os.write(_in, b"y\\n")
-    _os.close(_in)
-    _os.dup2(_out, 0)
-    _os.close(_out)
+        and not {"--plan", "--json", "--defaults"} & set(_typed):
     import tessr.foundation.runtime as _runtime
-    _runtime.is_terminal = lambda stream: stream is _sys.stdin or stream is _sys.stderr
+    if not _runtime.is_terminal(_sys.stdin):
+        _out, _in = _os.pipe()
+        _os.write(_in, b"y\\n")
+        _os.close(_in)
+        _os.dup2(_out, 0)
+        _os.close(_out)
+        _runtime.is_terminal = lambda stream: stream is _sys.stdin or stream is _sys.stderr
 """
 """Python that makes a `tessr` command find the owner of the numbers at its terminal, who answers `y` to the one question
 a new Ledger asks: the three commands that ask it, with a declared configuration, find standard input and standard error
-on a terminal and `y` typed. At a real terminal the test or the page answers."""
+on a terminal and `y` typed. At a real terminal the test or the page answers: `is_terminal` says so, since `isatty()` is
+true on Windows of the null device, which a pytest-xdist worker gives every command it starts for standard input."""
 
 TESSR_SHIM = ANSWERING + "import runpy\nrunpy.run_module('tessr', run_name='__main__', alter_sys=True)\n"
 """A shim's source that runs `python -m tessr` with the shim's arguments, the package found on `PYTHONPATH`: the `tessr`
@@ -530,7 +533,8 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
         return took
 
     _lock.try_lock = _taken
-elif _sys.orig_argv[1:3] == ["-m", "tessr"] and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
+elif (_sys.orig_argv[1:3] == ["-m", "tessr"]
+      or _os.path.basename("".join(_sys.orig_argv[1:2])) in ("tessr", "tessr.exe")) and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
 """ + textwrap.indent(SPAWNS_RECORDED, "    ") + """
     _subprocess.Popen = _Spawned
 """
@@ -640,6 +644,14 @@ def remove_tree(path: Path) -> None:
         shutil.rmtree(path, onexc=writable)
 
 
+def deletable(path: Path) -> Path:
+    """`path`, a file that git made read-only, as POSIX lets the owner of its folder delete it: Windows refuses to delete
+    a read-only file. An absent path is no failure."""
+    if path.is_file() and not path.is_symlink():
+        os.chmod(path, 0o644)
+    return path
+
+
 LONG_PATHS = ("-c", "core.longpaths=true")
 """`git clone`'s option that lets Git for Windows check out a path past Windows' 260 characters, which a file of this
 repository and the depth of pytest's temporary directories reach together: the longest name under `docs/adr/` is 157
@@ -718,6 +730,15 @@ def git_shell(program: str) -> str:
         return found
     exec_path = run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout
     return str(Path(exec_path.strip()).parents[2] / "bin" / f"{program}.exe")
+
+
+def shell_path(path: str) -> str:
+    """`path`, a PATH value, as a line of `sh` assigns it: Git for Windows' `sh` reads `/c/dir:/d/dir`, not `C:\\dir;D:\\dir`,
+    though it converts the PATH it inherits."""
+    if os.name != "nt":
+        return path
+    return ":".join(re.sub("^([A-Za-z]):", lambda drive: f"/{drive[1].lower()}", entry.replace("\\", "/"))
+                    for entry in path.split(os.pathsep) if entry)
 
 
 def path_first(directory: Path, path: str) -> str:
@@ -893,12 +914,17 @@ the unfinished notices and the debt list, one line per file."""
 HOOK_NOTICE = "tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked"
 """The line a command that writes what a commit carries prints on standard error in a clone with no pre-commit hook,
 whatever standard error is (AC-303, ADR-26.2.24.5), its `next:` after it: a notice, which AC-2 sets aside."""
+REWRITE_HOOK_NOTICE = "tessr: notice[hook]: this clone has no post-rewrite hook: what a rebase moves is not checked"
+"""What the same commands print where the hooks are an earlier build's (AC-320): its `pre-commit` hook, and no fourth."""
 
 
 NAME_NOTICE = "tessr: notice[name]: "
 """A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
 standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
 `tessr: `."""
+REWRITE_NOTICES = ("tessr: notice[rewrite]: ", "tessr: notice[squash]: ", "tessr: notice[anchor]: ")
+"""The notices of work that git wrote again (ADR-6.2, AC-640 to -3): the lines alike that were not matched, the
+lines of a squash kept as written, and the Anchor offered; of `check` and the commit hook."""
 FLOOR_NOTICE = "tessr: notice[floor]: "
 """A floor ref holding no floor commit of its prefix (ADR-13.2): printed on standard output after its answer by every
 command that reads the floors and writes nothing under that prefix, `check`, `status` and `setup horizon` among
@@ -927,7 +953,7 @@ def unhooked(err: str) -> str:
     lines = err.splitlines(keepends=True)
     out, skip = [], False
     for line in lines:
-        if line.rstrip("\n") == HOOK_NOTICE:
+        if line.rstrip("\n") in (HOOK_NOTICE, REWRITE_HOOK_NOTICE):
             skip = True
             continue
         if skip and line.startswith("  next: "):
@@ -964,7 +990,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
     told = f"tessr {' '.join(argv)}"
     unfinished = _unfinished(argv)
     for line in result.err.splitlines():
-        assert (_ERROR_LINE.match(line) or unfinished and UNFINISHED_NOTICE.match(line) or line == HOOK_NOTICE
+        assert (_ERROR_LINE.match(line) or unfinished and UNFINISHED_NOTICE.match(line)
+                or line in (HOOK_NOTICE, REWRITE_HOOK_NOTICE)
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)
                 or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)), \
@@ -999,6 +1026,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
+            if line.startswith(REWRITE_NOTICES) and (argv[:1] == ("check",) or _gate(argv)):
+                continue
             if line.startswith(FLOOR_NOTICE) and any(argv[:len(words)] == words for words in FLOOR_NOTICE_COMMANDS):
                 continue
             if line.startswith(SCOPE_NOTICE) and (argv[:1] in (("check",), ("sync",), ("resolve",), ("brief",))
@@ -1015,7 +1044,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
         assert not _diagnostics_in(answer), f"{told}: JSON answer carries {_diagnostics_in(answer)}: {result.out!r}"
         if isinstance(answer, dict) and argv[:1] != ("status",):
             assert "notices" not in answer, f"{told}: notices outside tessr status: {result.out!r}"
-    fixed = argv[:1] == ("fix",) and all(word.startswith("-") for word in argv[1:])
+    fixed = argv[:1] == ("fix",) and all(word.startswith("-") or before == "--was" for before, word in zip(argv, argv[1:]))
     selected = argv[:1] == ("check",) and any(word in ("--code", "--path") or word.startswith(("--code=", "--path="))
                                               for word in argv[1:])
     if result.code != 0 and "--json" not in argv and not fixed and not selected:
@@ -1224,7 +1253,8 @@ class World:
         return argv[:1] == ("init",) and UNWORDED.search(told) is not None and "tessr draft stop" not in told
 
     def _place(self, cwd: Path, remote: str) -> Path:
-        return Path(self.git(cwd, "remote", "get-url", remote, check=False).removeprefix("file://"))
+        url = self.git(cwd, "remote", "get-url", remote, check=False)
+        return Path(url2pathname(url.removeprefix("file://"))) if url.startswith("file://") else Path(url)
 
     def _ended(self, place: Path) -> str:
         """What records that a Ledger of `place` ended on purpose: its clear and its purges."""

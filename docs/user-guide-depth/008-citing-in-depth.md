@@ -760,9 +760,9 @@ Each Citation of a declared Scope is then one of three things:
   - Your citation does not say which section you read. So `tessr fix` first reads the history of that document in the
     other project, and writes the new Address, in your text alone, only where one section ever stood at the old one. A
     section whose body changed under the same title is the same one, and so is a section renamed with its body kept.
-  - Where the history shows another section, or cannot be read within 60 s, `tessr fix` writes nothing for it and exits 1.
-    It prints the candidate with its title, and `next: tessr brief <candidate>`. Read it, then write the Address you
-    mean.
+  - Where the history shows another section, or cannot be read whole, `tessr fix` writes nothing for it and exits 1. It
+    prints the candidate with its title, and `next: tessr brief <candidate>`. Read it, then write the Address you mean.
+    It reads for 60 s at most, and leaves a history too large to read, such as one where the document passes 8 MB.
   - `check` never reads that history, so it says the same before and after `tessr fix`. Neither does `tessr sync`, which
     leaves the citation.
 - Unverified, when the Scope was never fetched, or its configuration at the tip is one this build does not read.
@@ -1236,8 +1236,9 @@ introduced the Citation's line.
 - That commit is found by plain blame of the citing line: no `-M`, no `-C`, no `-w`, no `--first-parent`, no ignored
   revisions, and every setting that changes blame's answer pinned (section 3.6). A line rewritten in a commit is
   introduced by that commit, so rewriting a citing line re-affirms its Citation.
-- A line not yet committed means what its Address holds in the Judged tree: your working tree, your staged tree or a
-  commit (UGD-7.1). A Citation you write or rewrite now means what its Address holds now.
+- A line not yet committed, but for a line of a rebase, an amend or a squash that `check` is told (section 3.2.2.1),
+  means what its Address holds in the Judged tree: your working tree, your staged tree or a commit (UGD-7.1). A Citation
+  you write or rewrite now means what its Address holds now.
 - A line that `tessr fix renumber`, `tessr fix` or `tessr sync` rewrote along a move `.tessera/moves` records is the
   exception. Each Citation the rewrite left as written keeps the meaning its line's commit gave it (section 3.8.5).
 - A line written on a merged branch is introduced by that branch's commit, never by the merge. That commit's tree is
@@ -1254,11 +1255,98 @@ A tree judged during a merge is judged as the merge commit it becomes.
   judged as the commit whose parents are `HEAD`, then those commits, in that order.
 - Blame may attribute a line to a commit I that is an ancestor of a `MERGE_HEAD` commit (I itself included), and not
   of `HEAD`. That line was written on the merged branch. It means its Address's title at I, as on any merged branch.
-- A line attributed to a commit that is an ancestor of neither is answered `E-ENGINE-INTERNAL`, never a verdict.
-- A squash merge, a cherry-pick, a revert and a rebase write no `MERGE_HEAD`. The lines they bring are uncommitted,
-  and mean what their Address holds in the Judged tree, as they will at the commit they become.
+- A line attributed to a commit that is an ancestor of neither, and that no old tip told to `check` holds (section
+  3.2.2.1), is answered `E-ENGINE-INTERNAL`, never a verdict.
 
 So the commit hook and the check of the committed merge give one verdict.
+
+##### 3.2.2.1. After a rebase, an amend or a squash
+
+Each of these writes your lines again, in commits whose history no longer holds the old ones. Told the old tip O,
+`check` judges the new commits as the merge of the same work:
+
+- a line that a rewritten commit N brings, and that is one of O's lines unchanged, is introduced by the commit that
+  wrote it in O. That commit and N are compared as one step, labelled `your rebase of <12 hex>`, `your amend of`, `your
+  squash of`, or `your rewrite of` under `--was`;
+- any other line is your new writing, unless an earlier commit of the old work wrote it (below). It means what its
+  Address holds in N;
+- the rewritten commits are those of the Judged tree's history that neither O nor the Default branch holds.
+
+A line is one of O's by its place among the lines alike, never by its bytes alone, since the repair of `- DEC-1.1`
+writes the bytes of the row `- DEC-1.2`. Two lines are alike when they differ only in the Addresses of sections they
+hold. In one file, the lines alike that the rewritten commits brought are matched in order with those that O's own
+commits wrote, and a line is O's when its bytes are its match's. When the two are not as many, because you added or
+dropped a line alike, no line of that shape is matched there, and each is read as your new writing. One dropped and one
+added leave as many: the question can then come for a line you have just written. When your branch itself repaired lines
+alike before the rebase, blame can give one the meaning of its neighbour. A wrong line can then pass, or a right one be
+refused, as in the merge.
+
+A rebase drops a merge, and `git rebase -i` any commit you take out. What that merge or commit had corrected comes back
+as it was. So a line that O does not hold is looked for in the earlier commits of the old work, in the same file under
+each name it had, by its bytes and its place among the lines alike. The commit that wrote it there introduces it, when
+every version that the old work gave this line leads to one section now. When the old work cited one section on it, then
+another, nothing says which you mean, and the line is not judged. So a repair, run twice, changes nothing more. When O
+holds another number of such lines, one old commit must account for all of them. When an old commit wrote the line's
+bytes, but among another number of such lines, the line is not judged either. The notice below names a line not judged.
+Only a committed line is looked for so: a line you have not committed yet, a squash's included, is compared with O
+alone.
+
+Lines that are not matched are named by a `notice[rewrite]` when an Address they hold has another title in the
+Judged tree, or none, than in O or in the old commit that wrote one of them. It gives the file, how many lines, and the
+`git diff` that shows the file and the documents these lines cite. It changes no exit code, and `check --was` finds
+nothing more on them. When one of these Addresses is a position in a list, a `notice[anchor]` follows and offers the
+Anchor that would settle it. When no title changed, nothing is printed.
+
+After a branch is squashed a second time, the notice also counts its rows that read the same as a row of the Default
+branch, as when you repaired the first squash there. When you added or dropped a row too, the two sides can hold as many
+again. Such a row can then be wrong with no notice: compare the list yourself.
+
+A line can also be right and refused. `git rebase -i` can put it before the change that gives its section the Address it
+holds: `check` then follows another section, and its `tessr fix` would make the line wrong. Told O, `check` gives no
+finding there and prints a `notice[rewrite]` that names the line. Write that line with one more word, and commit it:
+every later check then reads it as it stands.
+
+A line older than your branch, that the other side changed and you put back, counts as your new writing. The merge of
+the same work refuses it, and `check` told O does not.
+
+O is told in one of four ways:
+
+| What tells it | Which trees |
+|---|---|
+| `--was <commit>`, given once, on `tessr check`, `tessr fix` and `tessr fix renumber` | the tree the command judges, its lines not yet committed included |
+| the `post-rewrite` hook, from what git tells it and keeps: the tip your branch had, dropped commits included (UGD-7.3) | `HEAD`, once, when the rebase or the amend is made |
+| `SQUASH_MSG`, which `git merge --squash` writes, its first line `Squashed commit of the following:` | the staged tree and the working tree, until a commit, a switch of branch or a `git reset` with no path; never during a merge |
+| the reflog, when your branch went back from O to an earlier commit, as `git reset HEAD~2` does | the lines a commit writes, in the `pre-commit` hook alone, which tells you and does not refuse |
+
+Each head of the commits `SQUASH_MSG` lists is an O of its own. A shape that two of them hold in one file is matched for
+neither, and the notice gives that as its reason, unless both hold the same lines, written by the same commits. A commit
+it lists that your clone does not hold cannot be read, and a `notice[squash]` says that what it moved is not checked.
+`git restore` and `git checkout HEAD -- .` do not remove the file.
+
+The same text under the name `MERGE_MSG`, where the choice of a refused squash puts it, says that you keep the lines as
+written: they are read as your new writing, and a `notice[squash]` says how many, with the command that asks again. It
+says nothing while a cherry-pick, a revert or a rebase is in progress, when git writes that file itself.
+
+The `post-merge` hook judges the squash as soon as it is staged, while `SQUASH_MSG` stands (UGD-7.3). A commit of a part
+of it, `git stash`, `git switch` and a `git reset` with no path remove that file. What is left is then read as your new
+writing, unless you run `tessr check --tree staged --was <branch>`, with the branch you squashed.
+
+After a `git reset`, the reflog is read by its commit ids alone. Without one, on a detached `HEAD`, once a rebase has
+followed the reset, or while a rebase, a merge, a squash, a cherry-pick, a revert or a `git am` is in progress, nothing
+is told, and `--was` asks. So it is after a reset to a commit your branch did not hold, as `git reset main` once `main`
+has moved on. The message names the Address to write in each line, as it is in that commit. `tessr fix --was <O>`
+repairs them all at once, the lines you chose to keep included.
+
+After several resets, each line is compared with the last commit you left that holds it, at its place among as many
+lines alike. The commit that left it there had been compared with the older ones, unless it was made with `--no-verify`,
+or by a cherry-pick or a merge: nobody was asked then, and nobody is now. Rows alike that no commit you left matches are
+named by the notice above. A commit that writes none of the lines you left is not compared at all. So a line you were
+told about, whose correction you then reset, is not told again: your branch still holds it as it was told.
+
+Told nothing, `check` reads the commits as they stand: a line means what its Address held in the commit that now brings
+it. CI reads them so, and so does your clone after a cherry-pick, a revert or `git am`. UG-10.2 gives the command for
+each. A revert has none: the commit that wrote the line is still in your history, so no old tip brings it. A Citation of
+a draft that has no number yet keeps its own verdict.
 
 #### 3.2.3. Where the cited document is read
 
@@ -1427,11 +1515,12 @@ is `-`, it ends dropped.
 
 ### 3.6. Git settings that never change a verdict
 
-Each git input that changes the judgement's answer is fixed on the command line, or in the environment of the git
-processes Tessera starts, so a verdict depends on the repository alone, however you set yours: in a file git reads, by
-`GIT_CONFIG_COUNT`, or by `git -c <setting> commit`, which reaches the commit hook. A `.git-blame-ignore-revs` file that
-lists your formatting commits is not read, and there is nothing to do: a commit that rewraps a citing line re-affirms
-its Citation at that commit (section 3.2.1).
+Git blames in a directory of the engine's own, where it finds none of your settings, attributes or replace refs. The
+command line fixes each input that changes blame's answer, and the environment those of a command that needs your clone.
+So a verdict depends on the repository alone, however you set yours: in a file git reads, by `GIT_CONFIG_COUNT`, or by
+`git -c <setting> commit`, which reaches the commit hook. A `.git-blame-ignore-revs` file that lists your formatting
+commits is not read, and there is nothing to do: a commit that rewraps a citing line re-affirms its Citation at that
+commit (section 3.2.1).
 
 | Your setting | What the judgement does | Pinned by |
 |---|---|---|
@@ -1440,10 +1529,10 @@ its Citation at that commit (section 3.2.1).
 | `diff.indentHeuristic` | pinned to `true`, git's default | `-c diff.indentHeuristic=true` |
 | a `textconv` driver on the citing files | not applied | `--no-textconv` |
 | `blame.showRoot` | not applied | `--no-root`: `true` would attribute every shallow-boundary line to the cut commit |
-| replace refs, `git replace` | ignored by every git that Tessera starts (ADR-5.2) | `GIT_NO_REPLACE_OBJECTS=1` in its environment |
-| `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the environment |
-| `log.diffMerges` | pinned to `separate`, git's default | the environment, and `--diff-merges` where a merge's files are listed |
-| `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the environment |
+| replace refs, `git replace` | ignored by every git that Tessera starts (ADR-5.2) | the engine's own directory, which holds none, and `GIT_NO_REPLACE_OBJECTS=1` in the environment |
+| `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the engine's own directory, and the environment |
+| `log.diffMerges` | pinned to `separate`, git's default | the engine's own directory, the environment, and `--diff-merges` where a merge's files are listed |
+| `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the engine's own directory, and the environment |
 | the pathspec modes, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also set | not applied | the environment, which holds none of them |
 | `blame.blankBoundary`, `blame.showEmail`, `blame.date`, `blame.markUnblamableLines`, `blame.markIgnoredLines`, `diff.renames`, `diff.renameLimit`, `core.autocrlf` | no effect on an attribution | nothing |
 
@@ -1465,20 +1554,18 @@ first-parent chain of the last one judged, a change of the index's keys, or a de
   pull request's, is a miss: it is rebuilt,
   and is never an error. A restore speeds up only what it matches. The records that match turn that run's build
   into a range call (section 3.8.1).
-- A commit-graph with Bloom filters makes the full pass several times faster. Tessera never writes one. Write it
-  yourself, once, and git keeps it up to date during its own maintenance:
-  `git commit-graph write --reachable --changed-paths`.
+- Tessera reads no commit-graph and writes none, so `git commit-graph write` makes no pass faster.
 
 ### 3.8. The exact attribution
 
 #### 3.8.1. The invocation
 
-Every blame the engine runs is exactly:
+Every blame the engine runs is exactly this command, in the directory of section 3.6:
 
 <!-- replay: not run: the git command the engine runs, written with placeholders -->
 
 ```
-git --no-replace-objects -c diff.algorithm=myers -c diff.indentHeuristic=true \
+git -c diff.algorithm=myers -c diff.indentHeuristic=true \
     blame --porcelain --no-ignore-revs-file --no-textconv --no-root \
     -L <a>,<a> [-L <b>,<b> …] [^<floor>] <revision> -- <path>
 ```
@@ -1489,8 +1576,10 @@ git --no-replace-objects -c diff.algorithm=myers -c diff.indentHeuristic=true \
 |---|---|
 | `<tip>` | the full call |
 | `<last-seen>..<tip>` | the range call |
-| `HEAD..` | the working tree against `HEAD` |
-| `--contents - HEAD..`, with the staged blob on standard input | the staged tree against `HEAD` |
+| `^<head> <judged>` | the staged or the working tree against `<head>`, the commit of `HEAD` |
+
+`<judged>` is a commit that the engine makes for the call, outside your repository. It holds the index's tree, with the
+judged text of each file. Its parents are `<head>` and, during a merge, `MERGE_HEAD`'s commits.
 
 `^<floor>` is the commit no history behind which is read for the cited Registry (sections 3.2.5 and 3.2.6): the effective
 identity
@@ -1503,7 +1592,7 @@ that a branch forked before the adoption brought in. That line is blamed again b
 `--first-parent` added. It is introduced at the commit that call credits, which is where it entered the first-parent
 chain.
 
-Every git call of the engine that reads an object carries `--no-replace-objects`. That covers the calls that walk
+Every git call of the engine that reads an object by its id runs in that directory. That covers the calls that walk
 history and the others too: the walk that follows a moved file (UGD-9), the changed-set call, the meaning lookup
 (`cat-file --batch`) and rule 4's root test (`cat-file commit`). The files, the attributions and the meanings are
 judged on one history.
@@ -1525,7 +1614,7 @@ first rule that applies decides:
    - In a range call, S is an ancestor of L reached through a branch merged after L. An example is a branch forked
      before L that keeps a line its mainline changed before L, merged after L with the branch's version. The
      fallback applies.
-   - In the `HEAD..` forms during a merge (section 3.2.2), S is an ancestor of `HEAD` reached through a `MERGE_HEAD`
+   - In the call against `HEAD` during a merge (section 3.2.2), S is an ancestor of `HEAD` reached through a `MERGE_HEAD`
      commit: a line the merged branch keeps in the version `HEAD`'s side changed after the fork. The fallback
      applies.
    - In a full call this cannot occur (inferred: an unbounded blame stops only at roots and shallow cuts). If it
@@ -1536,9 +1625,8 @@ first rule that applies decides:
 The file is blamed again with the full call at the tip, and every Citation line of that file is taken from it, under
 rules 1, 3 and 4.
 
-For the staged tree and the working tree, the full call is the same blame with no revision: `--contents -` with the
-staged blob, or nothing for the working tree. Its parents are `HEAD` and, during a merge, `MERGE_HEAD`'s commits. A
-line it attributes to the zero id is the Judged tree's. It equals the full build.
+For the staged tree and the working tree, the full call is the same blame of `<judged>` alone. A line it attributes to
+`<judged>` is the Judged tree's. It equals the full build.
 
 #### 3.8.4. The changed set
 
@@ -1549,7 +1637,7 @@ parent:
 <!-- replay: not run: the git command the engine runs, written with placeholders -->
 
 ```
-git --no-replace-objects log -m --name-only --no-renames --format= <last-seen>..<tip>
+git log -m --name-only --no-renames --format= <last-seen>..<tip>
 ```
 
 intersected with the files holding Citation lines at the tip. `-m` lists a merge's files against each of its
@@ -1561,8 +1649,8 @@ tips and a new introducing commit.
 
 #### 3.8.5. The working tree and the staged tree
 
-- The changed set is `git diff-index --name-only --no-renames HEAD` (working tree) or the same with `--cached`
-  (staged), intersected with the files holding Citation lines in that tree.
+- The changed set is `git --no-replace-objects diff-index --ignore-submodules=none --name-only --no-renames HEAD`
+  (working tree) or the same with `--cached` (staged), intersected with the files holding Citation lines in that tree.
 - `HEAD`'s attributions are first brought current from the last-seen tip, for the lines of `HEAD`'s Citation table
   in the paths of the judged lines and no other. The judged lines are the judgement's own: for a `--changed` check,
   the citations `--changed` selects (`tessr help check`).
@@ -1573,17 +1661,17 @@ tips and a new introducing commit.
   lineage (the walk of UGD-9, then the steps `HEAD` to index to working tree) are read whole.
 - `HEAD`'s record keeps every line attributed there. A `--changed` check of the staged or working tree, which is the
   commit hook's and the diagnostics of the editor door (UG-5), pays for its judged files alone. It runs two blames
-  for a file on a record at `HEAD` that holds none of its lines (`HEAD`'s full call, then the tree's `HEAD..` call),
+  for a file on a record at `HEAD` that holds none of its lines (`HEAD`'s full call, then the tree's call against `HEAD`),
   and one on a record that holds them.
-- The call is the `HEAD..` form. A line whose commit is the zero id is not committed and is attributed to the Judged
+- The call is the one against `HEAD`. A line whose commit is `<judged>` is not committed and is attributed to the Judged
   tree. A line on the boundary at `HEAD` takes `HEAD`'s cached attribution (rule 2 with L = `HEAD`).
 - The rewrite of `tessr fix renumber` is recognised. It is a line attributed to the Judged tree that is a line of
   `HEAD`'s version of its file with one Citation or more rewritten from the source of a `section` line of the Judged
   tree's `.tessera/moves` to its target, every other character equal. Each Citation on it left as written takes that
   `HEAD` line's attribution, and each one the rewrite wrote stays the Judged tree's. When two lines of `HEAD` or
   more answer, as for a line written twice, every Citation of the line stays the Judged tree's.
-- During a merge, git gives the blamed contents `MERGE_HEAD`'s commits as further parents after `HEAD`, so `HEAD..`
-  reaches the merged branches' commits that `HEAD` lacks. A line brought by a merged branch, and not `HEAD`'s, is
+- During a merge, `<judged>` has `MERGE_HEAD`'s commits as further parents after `HEAD`, so the call reaches the merged
+  branches' commits that `HEAD` lacks. A line brought by a merged branch, and not `HEAD`'s, is
   attributed to the commit of that branch that introduced it (section 3.2.2), or falls back under rule 5. Each line
   present in `HEAD`'s version is attributed through `HEAD`, its first parent.
 

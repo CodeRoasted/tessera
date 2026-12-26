@@ -49,6 +49,8 @@ class FormError:
     expected: str
     found: str
     next: str
+    unread: bool = False
+    """Whether the node it is about has no Address, or not the one it writes: no node of the table tells."""
 
 
 @dataclass
@@ -483,11 +485,11 @@ def _root(document: Document, entry_id: str, title: _Heading | None, row: bool) 
 
 # -- the default form -------------------------------------------------------------------------------------
 
-def _anchor_error(line: int, column: int, message: str, found: str) -> FormError:
+def _anchor_error(line: int, column: int, message: str, found: str, unread: bool = False) -> FormError:
     return FormError("E-FORM-ANCHOR", line, column, message,
                      "an anchor {#id} with id [A-Za-z][A-Za-z0-9-]{0,31}, unique in the entry and distinct from "
                      "every top-level slug, at most one per node, never on the title", found,
-                     "rename or remove the anchor")
+                     "rename or remove the anchor", unread)
 
 
 @dataclass
@@ -514,7 +516,7 @@ def _heading_anchor(heading: _Heading, errors: list[FormError]) -> tuple[_Anchor
         return None, heading.text
     if len(tokens) > 1 and _ANCHOR_SHAPED.match(tokens[-2].group(0)):
         errors.append(_anchor_error(last.line, last.column + tokens[-2].start() + 1,
-                                    "two anchors on one node", f"{tokens[-2].group(0)} {token.group(0)}"))
+                                    "two anchors on one node", f"{tokens[-2].group(0)} {token.group(0)}", True))
         return None, heading.text
     lines = [line.text for line in block.lines]
     lines[-1] = last.text[:token.start()]
@@ -537,7 +539,7 @@ def _item_anchor(item: _Item, errors: list[FormError]) -> _Anchor | None:
         return None
     if len(tokens) > 1 and _ANCHOR_SHAPED.match(tokens[1].group(0)):
         errors.append(_anchor_error(first.line, column, "two anchors on one node",
-                                    f"{token.group(0)} {tokens[1].group(0)}"))
+                                    f"{token.group(0)} {tokens[1].group(0)}", True))
         return None
     return _Anchor(value, first.line, column)
 
@@ -634,10 +636,10 @@ def default_table(data: bytes, entry_id: str, slugs: str = DEFAULT_POLICY, row: 
 
 # -- declared forms ---------------------------------------------------------------------------------------
 
-def _label_error(line: int, column: int, message: str, found: str, next_action: str) -> FormError:
+def _label_error(line: int, column: int, message: str, found: str, next_action: str, unread: bool = False) -> FormError:
     return FormError("E-FORM-LABEL", line, column, message,
                      "every node at most one label, every address unique, every required label present, "
-                     "no label on the root title, every label naming its own entry", found, next_action)
+                     "no label on the root title, every label naming its own entry", found, next_action, unread)
 
 
 def _declared_spans(block: Block, start: int, end: int, leading: int = 0) -> tuple[tuple[int, int, int], ...]:
@@ -679,7 +681,7 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
                ) -> tuple[_Compiled, LabelMatch] | None:
         if len(matches) > 1:
             errors.append(_label_error(line, column + 1, "two label rules match one node", text,
-                                       "change the node's text so that one rule matches, or narrow a rule"))
+                                       "change the node's text so that one rule matches, or narrow a rule", True))
             return None
         return matches[0] if matches else None
 
@@ -691,7 +693,7 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
         node, place = {"heading": ("heading", "section"), PARAGRAPH: ("paragraph", "paragraph")}.get(kind, ("item", "item"))
         errors.append(_label_error(line, column + found.start + 1, "a label names another entry",
                                    f"{other}.{found.label} in {entry_id}",
-                                   f"write {entry_id} in this {node}'s label, or move the {place} to {other}"))
+                                   f"write {entry_id} in this {node}'s label, or move the {place} to {other}", True))
         return True
 
     def nearest_labelled_heading(heading: _Heading | None) -> str | None:
@@ -819,7 +821,8 @@ def _keep_default(default: NodeTable, read: set[tuple[str, int]], nodes: list[No
             errors.append(_label_error(node.text_line, node.text_column + 1,
                                        "an unlabelled node's default address equals a label's address",
                                        f"{node.address}, also the label {label.address} at line {label.line}",
-                                       f"retitle or label this node, so that its address differs from {label.address}"))
+                                       f"retitle or label this node, so that its address differs from {label.address}",
+                                       True))
             continue
         nodes.append(node)
 

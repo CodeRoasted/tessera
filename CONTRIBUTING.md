@@ -305,7 +305,7 @@ standard error, and again each 600 s more; a failing test's report carries every
 | `engine/` | the engine process, its operations, its response bounds, its limits, its connections, and its answers read from a folder above the clone | `engine`, `service`, `bounds`, `limits`, `connections`, `folder` |
 | `recovery/` | the red buttons (ADR-13) | `reset`, `purge` |
 | `migrations/` | form migrations and moves that keep every id | `migrate`, `move` |
-| `citations/` | the Citation definition and everything judged from it | `citations`, `identity`, `rollout`, `links`, `resolution`, `brief`, `suggestions`, `hints`, `navigation`, `ignore`, `naming`, `scopes`, `horizon`, `check` |
+| `citations/` | the Citation definition and everything judged from it | `citations`, `identity`, `rollout`, `links`, `resolution`, `brief`, `suggestions`, `hints`, `navigation`, `ignore`, `naming`, `scopes`, `foreign_history`, `horizon`, `check` |
 | `registries/` | a Registry's state: judged trees, the Ledger, Entry states, convergence | `trees`, `history`, `index`, `ledger`, `granted`, `allocator`, `entries`, `names`, `adoption`, `converge`, `agents` |
 | `config/` | the declaration: parse, validate, name files, propose; its schema and presets | `config`, `wildmatch`, `template`, `detect` |
 | `documents/` | a document's bytes read into addressable text | `markdown`, `anchors`, `address`, `forms`, `rows`, `shapes` |
@@ -317,7 +317,8 @@ Each module's docstring states its responsibility.
 A request flows `cli` → `client` → HTTP → `engine` → `service` → (`config`, `converge`,
 `allocator` → `ledger`, `gitio`). Reads (`status`, `setup validate`, `resolve`, `adopt --plan`,
 `registry migrate --plan`) run on the request thread;
-every side effect runs on the engine's single worker thread, one at a time; the mint requests
+every side effect runs on the engine's single worker thread, one at a time, but a `tessr fix` whose
+read of a Scope's history a stop of the engine ended, which then finishes on its request's thread; the mint requests
 waiting at the head of the queue when the worker reaches the first of them run as one operation.
 
 ## The tests workflow
@@ -326,7 +327,7 @@ waiting at the head of the queue when the worker reaches the first of them run a
 request and every push to the Default branch; its verdict `linux` is a required check.
 `.github/workflows/tests-windows.yml`, the Windows leg, and `.github/workflows/tests-macos.yml`, the macOS leg, run
 every 6 hours on the Default branch (from 00:17 UTC for Windows and 00:37 UTC for macOS) and on a dispatch, never on a
-pull request or a push: their parts, 10 of up to 38 minutes on Windows and 5 of up to 40 minutes on macOS, held the
+pull request or a push: their parts, 10 on Windows and 9 on macOS, of up to an hour each, held the
 runners every pull request waited for. Their verdicts `windows` and `macos` are not required checks, and `verdict` never
 waits for them: a rule that requires either one makes `verdict` fail, naming the check to remove from the rule. To test
 a pull request's branch on Windows or macOS before it lands, dispatch the leg on it,
@@ -335,6 +336,34 @@ tools pinned: the Python ones from `.github/test-requirements.txt` under `--requ
 native binary at the version `tests/fixtures/validated-claude-code-version.json` records, checked against its sha256
 before it runs. That fixture records the version `claude plugin validate --strict` last passed at, and the suite fails
 when the workflow installs another one.
+
+**The scheduled legs tell.** No pull request waits for Windows or macOS, so `.github/workflows/nightly.yml` says when
+one is red on the Default branch: it keeps one open issue for each system, edited after each run, with the first red
+commit, the count and the tests that are new since the run before, and closes it on a green run. To judge a repair on
+the Default branch before the next schedule, `gh workflow run tests-macos --ref main` or `tests-windows`, with its
+default inputs: a dispatch counts as a scheduled run does. A part that has run for 75 minutes fails the test it is on, by
+its name, and stops.
+
+**A release waits for Windows and macOS on its own code.** The release workflow publishes nothing unless the newest
+whole run of each system on the head of the release pull request is green: that head is the tagged commit but for the
+line that states the version, and what `main` says is of other code. They take up to two hours, so start both before
+you ask for the tag, and push nothing to that branch after:
+
+```
+gh workflow run tests-macos --ref <release branch>
+gh workflow run tests-windows --ref <release branch>
+```
+
+Once both have ended, ask what the release workflow will ask:
+
+```
+GH_TOKEN="$(gh auth token)" REPOSITORY=CodeRoasted/tessera DEFAULT_BRANCH=main \
+  python3 -I ci/nightly.py release <head of the release branch> <release branch>
+```
+
+When the tag is already there, start the missing run as the refusal says, then re-run the refused job. A red release is
+not repaired by another run: repair `main` and cut a new release, with a new number. Re-run the red run only when its
+machine failed, and no test.
 
 **The preflight runs first.** On every event, the job `preflight` runs `python3 tools/suite.py --preflight` on two
 runners, half on each, and no other test job starts unless both are green. It holds the tests that go red most: the test
@@ -345,6 +374,8 @@ the whole suite still runs after it. When you rename or delete a test that the l
 refuses to run until you correct its line. When such a test skips, or the preflight outgrows its time, the job is red:
 make the list again with `tools/preflight_select.py`, which reads the seconds of a recent green run, the faults of
 `tools/mutation/` and the last red runs.
+A branch that changes hundreds of tests does not fill it: one case of each changed function runs first, and after
+7 minutes the changed tests that are in for no other reason are left to their parts, with their count printed.
 The tests of the validator are left to their part, since they alone would outgrow it (`LATER`,
 `tests/support/preflight.py`), and so is every test marked `slow`, changed or not.
 

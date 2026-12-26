@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import contextvars
 import json
+import os
 import re
 import shlex
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, Iterable
 
 EXIT_OK = 0
@@ -430,7 +432,8 @@ CATALOG: dict[str, Code] = {
     "E-GIT": Code(
         EXIT_ENVIRONMENT,
         (
-         "A git command failed for a reason no other code names. Git's own words are quoted."),
+         "A git command failed for a reason no other code names. Git's own words are quoted. Or this clone lacks an "
+         "object, or cannot read a ref, that the answer needs: `next:` gives the command that brings it back."),
         "docs/user-guide/020-errors.md#1-the-shape-of-an-error"),
     "E-ENGINE-INTERNAL": Code(
         EXIT_ENVIRONMENT,
@@ -688,7 +691,8 @@ CATALOG: dict[str, Code] = {
         (
          "The cited section moved to another Address, or the Citation is written in a former prefix or "
          "names a Provisional id that has its number. tessr fix rewrites it, unless two documents had that "
-         "Provisional id: the next: line then says which number means which."),
+         "Provisional id: the next: line then says which number means which. Another project's section is "
+         "rewritten only once its history proves it."),
         "docs/user-guide-depth/008-citing-in-depth.md#3-identity-of-cited-sections"),
     "E-CITE-IDENTITY": Code(
         EXIT_REFUSED,
@@ -1518,6 +1522,16 @@ def escaped(text: str) -> str:
     return "".join(char if char.isprintable() else char.encode("unicode_escape").decode("ascii") for char in text)
 
 
+SHOWN = 200
+"""The most characters that a message shows of a text of another project (`shown`)."""
+
+
+def shown(text: str) -> str:
+    """`text` as `escaped` writes it, cut with `…` past `SHOWN` characters: for a text that has no bound of its own."""
+    said = escaped(text[:SHOWN + 1])
+    return said if len(said) <= SHOWN else said[:SHOWN] + "…"
+
+
 def literal(text: str) -> str:
     """`text` between double quotes, as a message quotes a value it read and does not vouch for: a line of
     a file, a character, a path component. A backslash and a double quote are written after a backslash, and every
@@ -1594,3 +1608,18 @@ def fail(code: str, location: str, message: str, expected: str, found: str, next
          path: str | None = None) -> TesseraError:
     """A refusal of one defect; `path`, as `Diagnostic.path`, when it is located in a file of the judged tree."""
     return TesseraError(Diagnostic(code, location, message, expected, found, next_action, path=path))
+
+
+def cause_of(exc: BaseException, root: Path) -> str:
+    """Why something could not be read, on one line, for a notice that says so in the place of the refusal: a file, by its
+    path from `root` where it is under it, and the system's word; what a git command answered; else the error."""
+    if isinstance(exc, OSError) and exc.filename is not None:
+        path = Path(os.fsdecode(exc.filename))
+        said = f"{(path.relative_to(root) if path.is_relative_to(root) else path).as_posix()}: {exc.strerror}"
+    elif isinstance(exc, TesseraError):
+        first = exc.diagnostics[0]
+        said = first.found if first.code == "E-GIT" else first.message
+        said = said if said.startswith(first.location) else f"{first.location}: {said}"
+    else:
+        said = f"{type(exc).__name__}: {exc}"
+    return escaped(" ".join(said.split()))

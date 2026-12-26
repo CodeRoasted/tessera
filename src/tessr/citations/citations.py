@@ -912,8 +912,8 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
 
 
 def listing(git: Git, tree) -> dict[str, str]:
-    """The regular files of `tree`'s commit (a commit's tree) or of the index, with their blob ids, `.tessera/` left
-    out; the working tree's index as the tree read it once, the listing its stamp names (ADR-26.2.8)."""
+    """The regular files of `tree`'s commit (a commit's tree), of the index or of a `BlobTree`, with their blob ids,
+    `.tessera/` left out; the working tree's index as the tree read it once, the listing its stamp names (ADR-26.2.8)."""
     if tree.kind == "commit":
         out = git.check("ls-tree", "-r", "-z", "--full-tree", tree.commit).stdout
         files = {}
@@ -925,6 +925,8 @@ def listing(git: Git, tree) -> dict[str, str]:
                     files[path.decode("utf-8", "surrogateescape")] = oid
     elif tree.kind == "worktree":
         files = {path: oid for path, (mode, oid) in tree.index_entries().items() if mode in _REGULAR}
+    elif tree.kind == "blobs":
+        files = tree.held
     else:
         out = git.check("ls-files", "-s", "-z").stdout
         files = {}
@@ -1064,14 +1066,15 @@ class Declarations:
 
 
 def declarations(git: Git, judgements: dict, tree, index, objects: dict[str, str],
-                 contents: dict[str, bytes]) -> Declarations:
+                 contents: dict[str, bytes], within: Collection[str] | None = None) -> Declarations:
     """Where each entry of the judged tree declares its own id (UGD-8.2) and its nodes' labels (ADR-7.2). Its own id:
     an entry document's root title heading line; a heading row's heading line; an id-keyed table row's key cell.
     Bound and followed entries declare, a retired entry whose recorded file or row the judged tree still holds, and an
     unregistered candidate whose own id position holds an id of its registry (a file its template numbers, a heading or
     id-keyed row stating its id): any other file declares nothing. Its labels: under a declared form, the span each
     labelled node's rule reads, in an entry document or a heading row. `objects` is the tree's listing, each path's
-    object, and `contents` the working-tree bytes it names by digest (`_declaring_lines`)."""
+    object, and `contents` the working-tree bytes it names by digest (`_declaring_lines`). `within`, the files alone to
+    read, every one by default."""
     out = Declarations()
     documents: list[tuple[Any, str, str, Any]] = []
 
@@ -1085,9 +1088,11 @@ def declarations(git: Git, judgements: dict, tree, index, objects: dict[str, str
 
     for judgement in judgements.values():
         registry = judgement.registry
+        if within is not None and registry.is_file and registry.path not in within:
+            continue
         for number in sorted(judgement.entries):
             entry = judgement.entries[number]
-            if not entry.declares:
+            if not entry.declares or within is not None and entry.path not in within:
                 continue
             if not registry.is_file:
                 documents.append((registry, entry.path, entry.entry_id, None))
@@ -1096,6 +1101,8 @@ def declarations(git: Git, judgements: dict, tree, index, objects: dict[str, str
             if row is not None:
                 row_declares(registry, row, entry.entry_id)
         for member in judgement.unregistered:
+            if within is not None and not registry.is_file and member not in within:
+                continue
             if registry.is_file:
                 row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):])
                 if row is not None and row.number is not None and row.key == registry.entry_id(row.number):
@@ -1175,7 +1182,7 @@ def without_declarations(citations: list[Citation], lookalikes: list[Citation], 
 
 def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dict,
                    former: Collection[str] = (), parsed: Mapping[str, Parsed] | None = None,
-                   between: Callable[[], None] | None = None) -> CitationTable:
+                   between: Callable[[], None] | None = None, within: Collection[str] | None = None) -> CitationTable:
     """The citation table of `tree`, as `state`, the judging configuration, scopes it: its tracked files
     outside `citations.exclude`, and in the working tree its unmerged paths and the untracked candidates of `state`'s
     Registries (ADR-26.2.17), each scanned from the bytes the tree read once and its stamp digested, never the disk
@@ -1188,7 +1195,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     local Citation; in any other, a `ForeignCitation` (`CitationTable.foreign`). `parsed`, by path, holds the parses a
     draft read the tree's evidence from (`Parsed`): a file whose bytes are those it parsed is scanned from it, never
     parsed again. `between`, when given, runs before each file scanned: the Prompt hint's background build pauses there
-    while a hint is answered (ADR-22.2.4), and holds no key while it does, since that hint may wait for the key."""
+    while a hint is answered (ADR-22.2.4), and holds no key while it does, since that hint may wait for the key.
+    `within` names the files alone to read, every one by default."""
     prefixes, exclude, slugs, relaxed = state.prefixes(), state.citation_excluded, state.slugs, state.relaxed()
     pattern = token_pattern([*prefixes, *former], relaxed, state.scope)
     padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed], state.scope)
@@ -1201,6 +1209,9 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
         untracked = tree.untracked_candidates(state.registries.values())
         unindexed = [*tree.unmerged(), *untracked]
         every.update((path, "") for path in unindexed)
+    if within is not None:
+        every = {path: oid for path, oid in every.items() if path in within}
+        unindexed = [path for path in unindexed if path in within]
     excluded = sorted((path for path in every if exclude(path)), key=lambda name: name.encode("utf-8", "surrogateescape"))
     objects = dict(every)
     contents: dict[str, bytes] = {}
@@ -1248,14 +1259,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     if missing:
         found = git.read_objects([blobs[path] for path in missing])
         for path in missing:
-            data = found[blobs[path]]
-            if data:
-                read[path] = data[1]
-                unscanned[path] = data[1]
-            else:
-                records[path] = {"citations": [], "padded": [], "exempt": [], "links": [], "conflicts": [],
-                                 "foreign": [], "heads": [], "directives": [], "link_texts": []}
-                index.put("citations", key(path), records[path])
+            _, read[path] = found[blobs[path]]
+            unscanned[path] = read[path]
     # One scan per key: files of the same bytes and kind share their record, and a key another read is scanning is
     # waited for, then read from the index (ADR-3.2).
     sharing: dict[str, list[str]] = {}
@@ -1328,7 +1333,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
         written = [citation for citation in citations if _prefix_of(citation.address) in stale]
         citations = [citation for citation in citations if _prefix_of(citation.address) not in stale]
     kept, lookalikes, declared = without_declarations(citations, lookalikes,
-                                                      declarations(git, judgements, tree, index, objects, contents))
+                                                      declarations(git, judgements, tree, index, objects, contents, within))
     read_out = _ReadOut(records)
     return CitationTable(read_out.citations(kept), git_line, blobs, excluded, read_out.citations(lookalikes),
                          read_out.links(links), declared, body, sources=Sources(records, read, scopes),

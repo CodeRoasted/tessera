@@ -66,12 +66,31 @@ class _Recorder:
             return
         if event == "subprocess.Popen":
             argv = windows_arguments(args[1]) if isinstance(args[1], str) else args[1]  # Windows audits one string
-            events.append(("spawn", tuple(os.fsdecode(arg) for arg in argv)))
+            events.append(("spawn", _started_for(tuple(os.fsdecode(arg) for arg in argv), args[3])))
         elif event == "open" and isinstance(args[0], (str, bytes, os.PathLike)):
             name = os.fsdecode(args[0])
             events.append(("scratch deletion" if not os.path.isabs(name) and _deleting_scratch() else "open", name))
         elif event in ("os.listdir", "os.scandir") and isinstance(args[0], (str, bytes, os.PathLike)):
             events.append(("list", os.fsdecode(args[0])))
+
+
+def _locates(argv: tuple[str, ...]) -> bool:
+    """Whether a git only says where the repository keeps its files and in what object format: a `rev-parse` that names
+    no revision and no ref. No answer of a graph comes from it."""
+    return argv[:1] == ("rev-parse",) and all(word.startswith("--") or before == "--git-path"
+                                              for before, word in zip(argv, argv[1:]))
+
+
+def _started_for(argv: tuple[str, ...], env) -> tuple[str, ...]:
+    """The arguments of a git that reads objects in an object view (ADR-29.2.5), said as one that runs in the clone or
+    the Scope store whose objects it reads; any other process's arguments as they are."""
+    given = env if env is not None else os.environ
+    objects = Path(os.fsdecode(given.get("GIT_OBJECT_DIRECTORY", "")))
+    started = argv[2] if argv[1:2] == ("-C",) else ""
+    if "/tessera/view/" not in Path(started, os.fsdecode(given.get("GIT_DIR", ""))).as_posix() or objects.name != "objects":
+        return argv
+    owner = objects.parent.parent if objects.parent.name == ".git" else objects.parent
+    return (argv[0], "-C", str(owner), *(argv[3:] if argv[1:2] == ("-C",) else argv[1:]))
 
 
 def _deleting_scratch() -> bool:
@@ -101,8 +120,8 @@ def recording() -> Iterator[list[tuple[str, object]]]:
 
 def spawned_in(events: list[tuple[str, object]], *directories: Path) -> dict[Path, list[tuple[str, ...]]]:
     """The git processes spawned, by the directory each runs in (`<git> -C <directory>`, a clone or one of its Scope
-    stores), each as its arguments after it, `<git>` the file PATH names (`gitio.git_program`); a process that is not
-    that git in one of `directories` fails."""
+    stores), each as its arguments after it and after `--no-replace-objects`, `<git>` the file PATH names
+    (`gitio.git_program`); a process that is not that git in one of `directories` fails."""
     git = gitio.git_program(os.environ.get("PATH"))
     found: dict[Path, list[tuple[str, ...]]] = {directory: [] for directory in directories}
     allowed = {str(directory): directory for directory in directories}
@@ -110,7 +129,7 @@ def spawned_in(events: list[tuple[str, object]], *directories: Path) -> dict[Pat
         if kind == "spawn":
             assert argv[:2] == (git, "-C") and argv[2] in allowed, \
                 f"a process other than {git} in {[str(directory) for directory in directories]}: {argv}"
-            found[allowed[argv[2]]].append(argv[3:])
+            found[allowed[argv[2]]].append(argv[4:] if argv[3] == "--no-replace-objects" else argv[3:])
     return found
 
 
@@ -1088,6 +1107,48 @@ def test_ac225_key_17_a_configuration_that_is_a_link_is_refused_whatever_its_tar
     assert door.answers(batch) == served
 
 
+def fetch_that_moves_nothing(clone: Path, git: Callable[..., str], door: Door) -> None:
+    """`tessr system fetch`, asked of `door`'s own engine, which moves no ref and changes no file the key reads."""
+    marks = Path(git("rev-parse", "--absolute-git-dir")) / "tessera" / "high-water.json"
+
+    def seen() -> tuple[str, str, bytes]:
+        return git("for-each-ref"), git("config", "--list", "-z"), marks.read_bytes()
+
+    before = seen()
+    assert door.post("/v1/fetch", {"plan": False}).startswith(b"200 "), "the fetch failed"
+    assert seen() == before, "the premise: the fetch moved no ref and changed no file the key reads"
+
+
+def test_ac225_key_18_a_fetch_that_moves_nothing_on_a_new_engine(world, doors):
+    # refs: AC-225, ADR-25.2.10, ADR-22.2.5
+    clone = Clone(world)
+    system_fetch(world, clone.path)
+    door = doors(clone.path)
+    batch = reads(BASE_OVERLAY)
+    before = door.answers(batch)
+    assert door.answers(batch) == before and door.builds == 1, "a repeat with nothing changed did not hit"
+    fetch_that_moves_nothing(clone.path, clone.git, door)
+    assert door.answers(batch) == before == fresh(doors, clone.path, batch)
+    assert door.builds == 2, f"the reads after the fetch built {door.builds - 1} graphs, one expected"
+
+
+def test_ac225_key_18_a_fetch_that_brings_no_ledger_opens_the_citations_it_answers_for(world, doors):
+    # refs: AC-225, ADR-22.2.5
+    """The remote holds no Ledger: before the fetch a citation opens nothing, since a fetch could bring one, and
+    after it the files answer, though no ref moved. Only the engine's memory of its fetch tells the two apart."""
+    remote = world.seeded_remote(REGISTRIES, {**FILES, "README.md": "# Readme\n\nSee DEC-1.\n"})
+    clone = world.clone(remote, "reader")
+    system_fetch(world, clone)
+    door = doors(clone)
+    asked = ("/v1/locate", {"path": "README.md", "line": 3, "character": 5})
+    before = door.post(*asked)
+    assert door.post(*asked) == before and door.builds == 1, "a repeat with nothing changed did not hit"
+    fetch_that_moves_nothing(clone, lambda *argv: world.git(clone, *argv), door)
+    after = door.post(*asked)
+    holds(b"Alpha")(before, after)
+    assert b'"definition":null' in before and b'"definition":null' not in after, (before, after)
+
+
 def test_ac225_a_torn_build_answers_its_request_and_keeps_nothing(world, doors):
     """A cited title changed from inside the build, before the build reads it: the request is answered, nothing is
     kept. The title is then put back, so that the next request's key equals the one computed before the torn build:
@@ -1339,8 +1400,8 @@ FENCED_GIT = {
     ("rev-parse", "--is-shallow-repository"),
     ("rev-parse", "--show-object-format"),
     ("rev-list", "<oid>"),
-    ("rev-parse", "--verify", "--quiet", "HEAD^{commit}"),
-    ("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"),
+    ("rev-parse", "--verify", "--quiet", "HEAD"),
+    ("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main"),
     ("show-ref", "--head"),
     ("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"),
 }
@@ -1375,6 +1436,7 @@ def _declared_file(clone: Path, name: str, *stores_and_clone_files: Path) -> boo
     return (name == os.devnull or path == Path(os.devnull)  # Windows' `nul` is no path abspath keeps whole
             or (path.is_relative_to(clone) and not path.is_relative_to(git_dir))
             or path.is_relative_to(git_dir / "tessera/index")
+            or path.is_relative_to(git_dir / "tessera/view")  # the engine's own, which it writes (ADR-29.2.5)
             or path in located
             or path.is_relative_to(Path(tessr.__file__).parent)
             or path == VERSION_SOURCE
@@ -1394,7 +1456,7 @@ def test_ac225_the_fence_a_cold_build_reads_only_the_declared_set(world, doors):
     with recording() as events:
         door.answers(reads(BASE_OVERLAY))
     assert door.builds == 1
-    spawned = {_shape(argv) for argv in git_commands(events, clone.path)}
+    spawned = {_shape(argv) for argv in git_commands(events, clone.path) if not _locates(argv)}
     assert spawned <= FENCED_GIT, f"git processes outside the declared set: {sorted(spawned - FENCED_GIT)}"
     hashed = [argv for argv in git_commands(events, clone.path) if "hash-object" in argv]
     assert any("--stdin-paths" in argv for argv in hashed), "the modified and the untracked path were not hashed"
@@ -1425,13 +1487,13 @@ SCOPE_FENCED_GIT: dict[str, set[tuple[str, ...]]] = {
          "objects/info/alternates"),
         ("rev-parse", "--is-shallow-repository"),
         ("rev-parse", "--show-object-format"),
-        ("rev-parse", "--verify", "--quiet", "HEAD^{commit}"),
-        ("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"),
+        ("rev-parse", "--verify", "--quiet", "HEAD"),
+        ("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main"),
         ("show-ref", "--head"),
         ("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"),
     },
     "store": {
-        *(("--no-replace-objects", "log", "--full-history", "--diff-merges=first-parent", "--root", "--raw",
+        *(("log", "--full-history", "--diff-merges=first-parent", "--root", "--raw",
            "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", "<oid>", "--", path)
           for path in (".tessera/registries.toml", "docs/lexicon.md")),
         ("cat-file", "--batch"),
@@ -1470,7 +1532,7 @@ def test_ac225_the_fence_a_cold_build_citing_a_fetched_scope_reads_only_the_decl
     assert b'"definition":{"character":0' in answers[1], answers[1]
     spawned = spawned_in(events, fixture.priv, store)
     for name, directory in (("clone", fixture.priv), ("store", store)):
-        shapes = {_shape(argv) for argv in spawned[directory]}
+        shapes = {_shape(argv) for argv in spawned[directory] if not _locates(argv)}
         assert shapes <= SCOPE_FENCED_GIT[name], \
             f"git processes in {name} outside the declared set: {sorted(shapes - SCOPE_FENCED_GIT[name])}"
     opened = sorted({path for kind, path in events if kind in ("open", "list")
