@@ -4490,9 +4490,10 @@ def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | 
     out += alike_notices(said, paint)
     for item in said.get("right", ()):
         out.append(f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} still names "
-                   f'{literal(item["title"])}, as in {item["was"][:12]}, but every later check refuses it and tessr fix would '
-                   f'make it wrong: your {item["word"]} put this line before the change that gives {literal(item["title"])} that '
-                   "address\n" + paint.next("write this line with one more word, and commit it", "  "))
+                   f'{literal(item["title"])}, as in {item["was"][:12]}, but every later check '
+                   + (f"asks about it: nothing in your {item['word']} tells which section it means" if item.get("asked") else
+                      f"refuses it and tessr fix would make it wrong: your {item['word']} put this line before the change that "
+                      f'gives {literal(item["title"])} that address') + "\n" + paint.next("write this line with one more word, and commit it", "  "))
     if said.get("works"):
         out.append(many_works_notice(said["works"], paint))
     if said.get("absent"):
