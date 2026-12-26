@@ -146,6 +146,7 @@ def test_a_git_object_that_does_not_fit_is_not_in_the_store(tmp_path, monkeypatc
 
 
 def test_a_knowledge_file_that_does_not_fit_is_refused_naming_it(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # an export asks whether its working directory is in a clone
     path = tmp_path / "team.kb"
     path.write_bytes(OLD)
     filling(monkeypatch, FREE)

@@ -34,9 +34,11 @@ RETRY_INTERVAL_SECONDS = 0.01
 PROVISIONAL_FILE = "provisional.json"
 
 
-OPEN: WeakValueDictionary[str, Any] = WeakValueDictionary()
-"""The cache folder of each knowledge folder that this process reaches, by its path, open and judged (`walk.enter_cache`),
-for as long as the `Runtime` that keeps its files there; none for a clone."""
+OPEN: WeakValueDictionary[str | tuple[int, str], Any] = WeakValueDictionary()
+"""The folders whose files are named from the open folder, by path: the cache folder of each knowledge folder that this
+process reaches, judged (`walk.enter_cache`), for as long as the `Runtime` that keeps its files there; and a folder of the
+working tree while a file is written in it (`ownfiles`), by the thread that writes too: it closes the folder after, and no
+other thread may hold it then."""
 
 
 TREE: list[str | None] = []
@@ -47,7 +49,8 @@ TREE: list[str | None] = []
 def spot(path: str | os.PathLike[str]) -> Iterator[tuple[str | os.PathLike[str], int | None]]:
     """How `path` is named: from its open folder, the name there and the folder's descriptor, or as it is, and None. A
     refusal of the system names `path` whole."""
-    folder = OPEN.get(os.path.dirname(path)) if OPEN else None
+    above = os.path.dirname(path)
+    folder = (OPEN.get((threading.get_ident(), above)) or OPEN.get(above)) if OPEN else None
     if folder is None:
         yield path, None
         return
@@ -331,12 +334,11 @@ def write_new(path: Path, data: bytes) -> bool:
     here leaves no part of a document. Post: `path` holds `data`, synced; or `Unwritten`, and no file at `path`."""
     try:
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
+            with spot(path) as (name, folder):
+                if folder is None:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                os.close(os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644, dir_fd=folder))
         except (FileExistsError, NotADirectoryError):
-            return False
-        try:
-            os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644))
-        except FileExistsError:
             return False
     except OSError as refusal:
         raise unwritten(path, refusal) from refusal

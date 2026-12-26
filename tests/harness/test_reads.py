@@ -25,6 +25,7 @@ from support.world import COMMAND_SECONDS, REPO, windows_environment, write_lf
 PLANTED = '''\
 import contextlib
 import importlib.util
+import os
 import shutil
 import subprocess
 import sys
@@ -98,6 +99,54 @@ def test_names_a_document_in_a_child_s_arguments_unmarked(tmp_path):
     subprocess.run([sys.executable, "-c", "pass", str(REPO / "docs" / "tasks.md")], cwd=tmp_path)
 
 
+def from_the_folder(folder, name, by_open):
+    """`name` opened from the descriptor of `folder`, by `os.open` or by `open` and its opener."""
+    top = os.open(folder, os.O_RDONLY)
+    try:
+        with contextlib.suppress(OSError):
+            if by_open:
+                open(name, "rb", opener=lambda name, flags: os.open(name, flags, dir_fd=top)).close()
+            else:
+                os.close(os.open(name, os.O_RDONLY, dir_fd=top))
+    finally:
+        os.close(top)
+
+
+FROM_A_FOLDER = pytest.mark.skipif(os.name == "nt", reason="Windows names no file from an open folder")
+
+
+@FROM_A_FOLDER
+@pytest.mark.parametrize("by_open", [False, True])
+def test_opens_the_documents_from_a_folder_unmarked(tmp_path, monkeypatch, by_open):
+    monkeypatch.chdir(tmp_path)
+    from_the_folder(REPO / "src", "../docs", by_open)
+
+
+@FROM_A_FOLDER
+@pytest.mark.parametrize("by_open", [False, True])
+def test_opens_a_document_from_a_folder_with_its_working_directory_there_unmarked(monkeypatch, by_open):
+    monkeypatch.chdir(REPO / "src")
+    from_the_folder(REPO / "tests", "../docs/tasks.md", by_open)
+
+
+@FROM_A_FOLDER
+@pytest.mark.parametrize("by_open", [False, True])
+def test_opens_its_own_docs_from_a_folder_unmarked(tmp_path, monkeypatch, by_open):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "README.md").write_text("own")
+    monkeypatch.chdir(REPO)
+    for name in ("docs", "README.md"):
+        from_the_folder(tmp_path, name, by_open)
+
+
+@FROM_A_FOLDER
+def test_opens_a_document_then_its_own_of_that_name_from_a_folder_unmarked(tmp_path, monkeypatch):
+    (tmp_path / "README.md").write_text("own")
+    monkeypatch.chdir(REPO)
+    open("README.md", "rb").close()
+    from_the_folder(tmp_path, "README.md", True)
+
+
 def test_imports_lists_and_removes_from_within_the_repository_reading_nothing_unmarked(tmp_path, monkeypatch):
     for name in ("docs", ".git"):
         (tmp_path / "tree" / name).mkdir(parents=True)
@@ -133,11 +182,20 @@ UNMARKED_READERS = {
     "test_uses_a_module_fixture_that_read_first_unmarked": f"through its fixture `documents`, listed {REPO / 'docs'}",
     "test_uses_a_module_fixture_that_read_second_unmarked": f"through its fixture `documents`, listed {REPO / 'docs'}",
 }
+if os.name != "nt":
+    UNMARKED_READERS |= {
+        **{f"test_opens_the_documents_from_a_folder_unmarked[{by_open}]": f"It opened {REPO / 'docs'}"
+           for by_open in (False, True)},
+        **{f"test_opens_a_document_from_a_folder_with_its_working_directory_there_unmarked[{by_open}]":
+           f"opened {REPO / 'docs' / 'tasks.md'}" for by_open in (False, True)},
+        "test_opens_a_document_then_its_own_of_that_name_from_a_folder_unmarked": f"opened {REPO / 'README.md'}"}
 UNMARKED_RUNNER = "test_runs_a_script_unmarked"
 PASSING = {"test_reads_a_document_marked", "test_runs_a_script_marked_for_scripts",
            "test_runs_a_script_marked_for_documents", "test_takes_past_sources_out_of_the_history_unmarked",
            "test_reads_only_src_tests_and_its_scratch_unmarked",
            "test_imports_lists_and_removes_from_within_the_repository_reading_nothing_unmarked"}
+if os.name != "nt":
+    PASSING |= {f"test_opens_its_own_docs_from_a_folder_unmarked[{by_open}]" for by_open in (False, True)}
 
 
 @pytest.mark.parametrize("workers", [[], ["-n", "1"]], ids=["serial", "xdist"])

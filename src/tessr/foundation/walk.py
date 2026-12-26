@@ -50,11 +50,13 @@ class Folder:
         self.path, self.fd, self.below, self.trees = path, fd, below, trees
         self.owner = (os.fstat(fd) if fd is not None and not below else self._stat("")).st_uid
 
-    def __del__(self, close: Callable[[int], None] = os.close) -> None:
+    def close(self, close: Callable[[int], None] = os.close) -> None:
         """`close` is bound here: the interpreter ends a module's names before the last folders."""
         if self.fd is not None:
             close(self.fd)
             self.fd = None
+
+    __del__ = close
 
     def at(self, name: str) -> str:
         """`name` in this folder, from `fd`."""
@@ -388,9 +390,7 @@ def _kept(place: str, above: Folder | None, ends: Callable[[int], bool]) -> Fold
     way = walk(asked, above)
     if not way.stands:
         _refuse_cache(place if way.links else way.at.path, way._replace(left=()), _cached)
-        at = way.at
-        for name in way.left:
-            at = _make_folder(at, name)
+        made(way)
         way = walk(asked, above)
     _refuse_cache(place, way, ends)
     if way.folder is None:
@@ -405,6 +405,17 @@ def _refuse_cache(place: str, way: Way, ends: Callable[[int], bool]) -> None:
             UNREACHABLE, escaped(place), "tessr keeps the cache of a knowledge folder only in a folder that nobody else can change",
             "a cache folder that you or root own, and in it a tessera/ of yours", foreign,
             "set XDG_CACHE_HOME to a folder of yours, then run the command again"))
+
+
+def made(way: Way) -> Folder:
+    """The folder that `way` leads to, each folder left on it made in the one above, open. None is made where a `..` is left:
+    to the system it leads nowhere, and once the name before it was made it would climb."""
+    if os.pardir in way.left:
+        raise OSError(errno.ENOENT, os.strerror(errno.ENOENT), way.path)
+    at = way.at
+    for name in way.left:
+        at = _make_folder(at, name)
+    return at
 
 
 def _make_folder(at: Folder, name: str) -> Folder:
