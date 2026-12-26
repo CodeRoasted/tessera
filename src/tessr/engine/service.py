@@ -804,16 +804,17 @@ class _Answers:
         """Each question a default answered, as a terminal would ask it, in order: what `init --plan` shows."""
 
     def ask(self, prompt: str, default: str | None, problem: Callable[[str], str | None],
-            before: str | None = None, after: tuple[str, ...] = ()) -> str:
-        """The answer to `prompt`: under every default, `default`; else the next answer given, trimmed, `default`
+            before: tuple[str, ...] = (), after: tuple[str, ...] = (), listed: tuple[str, ...] = ()) -> str:
+        """The answer to `prompt`, the lines `listed` under it, each of them and of the others `visible`: under every default, `default`; else the next answer given, trimmed, `default`
         for an empty one (the empty string where the question has none), which `problem` refuses with its reason or
         takes (None). With no answer left, or the next one refused, the question is asked (`_Asking`, with the lines
         `before` and `after` it) and the answers after it are dropped."""
+        prompt, after = "\n".join(map(visible, (prompt, *listed))), tuple(map(visible, after))
         if self.given is None and default is not None:
             self.taken.append(prompt)
             return default
         if self.given is None or self.used == len(self.given):
-            raise _Asking(prompt, self.used, None, before, after)
+            raise _Asking(prompt, self.used, None, "\n".join(map(visible, before)) if before else None, after)
         typed = self.given[self.used]
         value = typed.strip() if typed != "" else default if default is not None else ""
         why = problem(value)
@@ -1045,7 +1046,7 @@ def _commented_move(root: dict[str, Any]) -> str:
     stated = f" ({root['prefix']})" if root["prefix"] is not None else ""
     return (f"\n# the repository root: {quantity(root['numbered'], 'numbered document', 'numbered documents')}{stated}, "
             "which no registry can hold at the root.\n# To declare them, move them into a folder and declare it:\n"
-            f"# {root['command']}\n")
+            f"# {visible(root['command'])}\n")
 
 
 def _oversized_error(path: str, owned: str) -> TesseraError | None:
@@ -1218,11 +1219,11 @@ def _unwritten(granted: str, location: str, what: str, expected: str, found: OSE
 def _undelivered(entry_id: str, path: str, data: bytes, refused: OSError, row: bool) -> TesseraError:
     """`E-MINT-WRITE` (ADR-2.2): a mint whose number was granted and whose Entry `data`, its file or its `row`, could not
     be written: no second mint writes it, so the refusal holds what to write by hand, its first line, in `expected`
-    alone: a title may hold the text of a command, which no `next:` repeats."""
-    first = data.split(b"\n", 1)[0].decode("utf-8").rstrip("\r")
+    alone, as it is to be written: a title may hold the text of a command, which no `next:` repeats."""
+    shown = visible(data.split(b"\n", 1)[0].decode("utf-8").rstrip("\r"))
     return fail(
         "E-MINT-WRITE", path, f"{entry_id} is granted, and {path} could not be written",
-        f"in {path}, the row {literal(first)}" if row else f"a file at {path} whose first line is {literal(first)}", said(refused),
+        f'in {path}, the row "{shown}"' if row else f'a file at {path} whose first line is "{shown}"', said(refused),
         f"fix the cause, then write the row expected above in {file_in_next(path)} by hand" if row
         else f"fix the cause, then write {file_in_next(path)} by hand with the first line expected above")
 
@@ -1931,7 +1932,7 @@ def _would_ask(plan: Callable[[converge.Word], T]) -> tuple[T, dict[str, str]]:
     word, asked = NO_WORD, []
     while True:
         try:
-            return plan(word), {"asks": "\n".join(asked)} if asked else {}
+            return plan(word), {"asks": "\n".join(map(visible, asked))} if asked else {}
         except (converge.Waiting, Gone) as refused:
             if refused.question is None or refused.answered(word) == word:
                 raise
@@ -5034,7 +5035,7 @@ class Service:
         if left:
             converge.apply(self.git, self.allocator(state), actions, heads)
         if plan_only and not (waits and self._drafting() is not None) and waiting is not None and waiting.question is not None:
-            asked = {"asks": "\n".join([*asked.values(), waiting.question])}
+            asked = {"asks": "\n".join(map(visible, [*asked.values(), waiting.question]))}
             actions, _, refused = run(replace(word, answered=word.answered | set(waiting.keys)))
             waiting = _waiting(refused)
         if refused and not (waits and all(refusal is waiting for refusal in refused.values())):
@@ -7977,7 +7978,7 @@ class Service:
             again = "validate again: tessr draft stop --plan" if movesfile.VALIDATING.get() else "sync again: tessr sync"
             raise fail("E-SYNC-CONFLICT", path, f"{grant.name} was given {registry.declared_form(final)} under another title, "
                        f"and no commit holds this file: it is that draft, retitled since, or another document; nothing of "
-                       f"{registry.key} is granted", f'this file committed, or {grant.draft.path} titled {literal(title)}',
+                       f"{registry.key} is granted", f'this file committed, or {grant.draft.path} titled "{visible(title)}"',
                        f"an uncommitted file, and the title {literal(grant.title)}",
                        f"if {file_in_next(path)} is another document, commit it; if it is the same one, give "
                        f"{in_next(grant.draft.path, 'the draft named above')} back the "
@@ -10698,7 +10699,7 @@ class Service:
             if owed.covered(unit, answered.patterns()):
                 continue
             answer = given.ask(wire.debt_question(words), wire.DEBT_ANSWER, wire.debt_answer_problem,
-                               stake if unit is units[0] else None, wire.debt_candidate_lines(words)).lower()
+                               (stake,) if unit is units[0] else (), wire.debt_candidate_lines(words)).lower()
             pattern = None
             if answer in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):
                 pattern = given.ask(wire.debt_pattern_prompt(words, answer), wire.debt_default_pattern(words),
@@ -11156,7 +11157,7 @@ class Service:
             declared, _ = self._drafted(preset, alone)
             table = (declared or decided.header)[len(decided.header):].removeprefix("\n")
         lines.append(f'# To exclude it, add "{found.path}/**" to exclude under [citations] instead.')
-        return "\n" + "".join(f"{line}\n" for line in lines) + "".join(
+        return "\n" + "".join(f"{visible(line)}\n" for line in lines) + "".join(
             f"# {line}" if line.strip() else "#\n" for line in table.splitlines(keepends=True))
 
     def _declares_something(self) -> None:
@@ -11203,8 +11204,8 @@ class Service:
                 out.append((item.number, chosen[item.number]))
                 continue
             redirects = self._redirects(registry, item)
-            listed = "\n".join(f"  {at} {marked(registry.repo_path(locator), redirects)}"
-                               for at, locator in enumerate(item.locators, 1))
+            listed = tuple(f"  {at} {marked(registry.repo_path(locator), redirects)}"
+                           for at, locator in enumerate(item.locators, 1))
             count = len(item.locators)
 
             def problem(value: str, count: int = count) -> str | None:
@@ -11212,7 +11213,7 @@ class Service:
                     return None
                 return f"answer a number from 1 to {count}, or {declaring.NEITHER}"
             answer = answers.ask(f"{registry.path}: {count} files state {registry.entry_id(item.number)}. Which one "
-                                 f"is the record? [{declaring.NEITHER}]\n{listed}", declaring.NEITHER, problem)
+                                 f"is the record? [{declaring.NEITHER}]", declaring.NEITHER, problem, listed=listed)
             if answer.lower() != declaring.NEITHER:
                 out.append((item.number, item.locators[int(answer) - 1]))
         return tuple(out)
@@ -11913,7 +11914,7 @@ class Service:
             if owed.covered(unit, answered.patterns()):
                 continue
             answer = given.ask(wire.debt_question(words), wire.DEBT_ANSWER, wire.debt_answer_problem,
-                               "\n".join([*lines, stake]) if first else None, wire.debt_candidate_lines(words)).lower()
+                               (*lines, stake) if first else (), wire.debt_candidate_lines(words)).lower()
             first = False
             pattern = None
             if answer in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):

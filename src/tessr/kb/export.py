@@ -22,7 +22,7 @@ from .container import MANIFEST, required
 from .policy import Selection, View, load
 from .residue import CONFIGURATION, HISTORY, NAME, TEXT, Residue
 from .view import NO_TARGET, Cut, Leaving, cut
-from ..foundation.errors import command, in_next, key_in_next, literal, operand, place_in_next, toml_in_next, visible
+from ..foundation.errors import command, key_in_next, literal, operand, place_in_next, toml_in_next, visible
 from ..foundation.runtime import is_terminal, write_atomic
 from ..foundation.wire import POLICY_FILE, REGISTRIES_FILE, answered_yes
 
@@ -129,7 +129,7 @@ def again(view: View, args: argparse.Namespace, tree: str | None = None) -> str:
 
 def way_out(place: Residue, view: View, args: argparse.Namespace, graph: dict[str, Any]) -> str:
     """The `next:` of a place (ADR-30.2.5): the edit to make, then the command that lists what is left."""
-    table, policy = f"[views.{key_in_next(view.name)}]", in_next(args.policy, "the view policy file")
+    table, policy = f"[views.{key_in_next(view.name)}]", operand(args.policy)
     exclude = f"to exclude under {table} in {policy}, then run: "
     if place.group == TEXT:
         return f"rewrite {place_in_next(f'{place.path}:{place.line}')}, then run: {again(view, args, 'worktree')}"

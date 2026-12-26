@@ -2127,7 +2127,7 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
     sys.stdout.flush()
     typed, said = Answers(), {"answered": [], "returned": []}
     while "question" in payload:
-        print(f"{visible(payload['question'], lines=True)} ", end="", file=sys.stderr, flush=True)
+        print(f"{visible(payload['question'])} ", end="", file=sys.stderr, flush=True)
         try:
             line = typed.line()
         except KeyboardInterrupt:
@@ -3906,7 +3906,7 @@ def _citer_line(item: dict[str, Any], payload: dict[str, Any]) -> str:
     `· link`, before a history Citer's `· history` (ADR-7.2)."""
     return ((f'  {_shown_entry(payload, item["address"], None, item["title"])} · {item["path"]}:{item["line"]}'
              if item["address"] else f"  {item['path']}:{item['line']} · {UNNUMBERED_CITER}")
-            + (f' · by name "{shown_span(item["span"])}"' if item["kind"] == "name" else "")
+            + (f' · by name "{shown_span(as_written(item["span"]))}"' if item["kind"] == "name" else "")
             + (" · link" if item["kind"] == "link" else "")
             + (" · history" if item["history"] else ""))
 
@@ -4026,7 +4026,7 @@ def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
     if variants is not None and counted:
         lines.append(f"case variants ({variants})" + ("" if variants else ": none"))
     elif variants is not None:
-        located = [f"{item['path']}:{item['line']} " + ", ".join(f'"{span}"' for span in item["spans"])
+        located = [f"{item['path']}:{item['line']} " + ", ".join(f'"{shown_span(as_written(span))}"' for span in item["spans"])
                    + (" (excluded)" if item["excluded"] else "") + (f" (in {item['in']})" if item["in"] else "")
                    for item in variants]
         lines.append(f"case variants ({len(located)}): {_listed(located)}")

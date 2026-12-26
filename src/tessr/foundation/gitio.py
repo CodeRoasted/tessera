@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, NamedTuple, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, in_next, literal, operand
-from .runtime import Runtime, read_bytes, read_regular, remove, remove_tree, write_atomic
+from .runtime import Runtime, read_bytes, read_message_file, remove, remove_tree, write_atomic
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
 
 if TYPE_CHECKING:
@@ -2196,7 +2196,7 @@ def read_message(path: Path) -> bytes | None:
     file is refused (ADR-6.2)."""
     found = ""
     try:
-        data = read_regular(path)
+        data = read_message_file(path)
     except FileNotFoundError:
         return None
     except OSError as exc:
@@ -2205,6 +2205,8 @@ def read_message(path: Path) -> bytes | None:
         return data
     try:
         found = _STANDING.get(stat.S_IFMT(os.lstat(path).st_mode), found or "a device")
+    except FileNotFoundError:  # it went since the first look
+        return None
     except OSError as exc:
         found = found or str(exc)
     raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes", found,
