@@ -15,11 +15,11 @@ Status: running
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
 | 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `fb2c0111` |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `cf57b03c` |
-| 3. Code of the gate | built: 2,510 tests green on and around it, two red that others correct (an Example, a test's helper); 2 to 3 times main's CPU time; then its judge | `--gate-build` | `28dcee3b` |
+| 3. Code of the gate | built: 2,510 tests green on and around it; 2 to 3 times main's CPU time; judge running | `--gate-build` | `28dcee3b` |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `4e2259a0` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `069ac312` |
 | 6. Code of the stray copy | built: 66 new tests green; three older tests contradict the contract and are being changed; one clause on a recorded end is added; then its judge | `--stray-build` | `65d39aa7` |
-| 7. A file name that is no UTF-8: tests, then code | refused by its judge: one way to a half-done move, and tests that miss faults; the tests are completed, then a fresh builder | `--names-tests`, `--names-build` | `8e3bf117` |
+| 7. A file name that is no UTF-8: tests, then code | refused by its judge; tests completed (`a5436093`), a fresh builder repairs, on top of the gate's code | `--names-tests`, `--names-build` | |
 | 8. Judges: one per piece | | `--judges` | |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
@@ -45,7 +45,7 @@ A withheld file's name inside a longer shown one stays a hit (E8), on her condit
 
 ## Next step
 
-2026-12-26 00:38 UTC: both codes are built; designers and testers close what the builders found, then a judge for each; the tester of the unwritable names runs the added tests.
+2026-12-26 00:45 UTC: the judge of the gate looks for leaks; a fresh builder repairs the unwritable names; designer and tester of the stray copy close what its builder found, then its judge.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
