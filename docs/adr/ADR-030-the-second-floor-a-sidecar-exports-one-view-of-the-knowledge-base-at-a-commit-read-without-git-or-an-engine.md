@@ -733,9 +733,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     No place is a hit inside a longer shown path, or that path's last name, written whole, each with its extension or
     without: `2026.notes.md` shown is no hit of `notes.md`. Where the withheld last name tells, only whole components of
     that path shield it, the shown side's own folder or file: `001-acquire-initech.md` is a hit in a shown
-    `docs/adr/draft-001-acquire-initech.md`. Nor is a page or a slug just after a `#`, where a shown heading, or a
-    section that a shown Registry declares, has that anchor. The configuration file, which declares a Registry's own
-    names, is no withheld path.
+    `docs/adr/draft-001-acquire-initech.md`. Nor is a page or a slug a hit inside a whole anchor of a shown heading, or
+    of a section that a shown Registry declares, `#5-acquire-initech` for `## 5. Acquire Initech`: whole, the run of
+    letters, marks, digits, `-` and `_` just after the `#` is that anchor, in any case, with or without a repeated
+    heading's `-1`. The configuration file, which declares a Registry's own names, is no withheld path.
   - **A title has two slugs, and both are read**, here and under `redact`: Tessera's (UGD-8), unless it is the
     `section` of a title that gives none, and the anchor GitHub gives a heading (ADR-8.2). `Décision d'achat` is
     `decision-d-achat` and `décision-dachat`, and a reader of the text may have copied either.

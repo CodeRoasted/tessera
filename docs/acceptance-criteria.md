@@ -17700,9 +17700,9 @@ the withheld things alone, each form below written at each place below gives equ
     refused; `docs/guide/security-audit.md`, `docs\guide\security-audit.md` and `security-**audit**.md` export.
   - Under `redact`, with the title `Acquire Initech` withheld and the name `Acquire Initech Board` shown,
     `We will Acquire Initech. Board members agree.` is refused. With the name `Falcon Wing` withheld and
-    `Falcon Wing Team` shown, `` `Falcon Wing`: Team lunch ``, `Falcon-Wing-Team` and `| Falcon Wing | Team |` are
-    refused; `Falcon *Wing* Team`, `` `Falcon Wing` Team ``, the name over two lines, and over two lines of a quote,
-    export.
+    `Falcon Wing Team` shown, `` `Falcon Wing`: Team lunch ``, `Falcon-Wing-Team` and `| Falcon Wing | Team |` in a code
+    span are refused, that row out of code being a Citation, which is cut; `Falcon *Wing* Team`,
+    `` `Falcon Wing` Team ``, the name over two lines, and over two lines of a quote, export.
 - **Each string is read, whatever another holds.** Under `history = true`, the reason `Replaced by PRIV-1` is refused
   under `redact` where the text of its Entry holds `PRIV-12`, and so is the name `Falcon Wing` in a reason where that
   text holds `Falcon Wing Team`; under every policy, so is `notes.md` in a reason where it holds `release-notes.md`.
@@ -17713,8 +17713,9 @@ the withheld things alone, each form below written at each place below gives equ
   - under every policy, `README.md` in a sentence, where the withheld files are their folders' `README.md`, or the
     root's; `rulings` in a sentence, where `docs/rulings.md` is withheld; `acquire initech`, where
     `docs/acquire-initech.md` is; `#acquire-initech`, where that file or an Entry titled `Acquire Initech` is, and a
-    shown heading is titled `Acquire initech`; the base64 of `Falcon Wing` in a `data:` link; and the path of the
-    configuration file, a Registry's own names withheld;
+    shown heading is titled `Acquire initech`, and `#5-acquire-initech` where one is `## 5. Acquire initech`, but not
+    `#5-acquire-initech-old` nor `#6-acquire-initech`; the base64 of `Falcon Wing` in a `data:` link; and the path of
+    the configuration file, a Registry's own names withheld;
   - under every policy but `redact`, a last name that a shown Entry's file has too; `feature-PRIV-1` and `fix_PRIV-1`;
     and `ADR-002` in a code span, where the withheld file is `ADR-002.md` or `ADR-002/README.md`;
   - under every policy, a page that is the project's name, the scope, a scope of `open` or a shown Registry's key; and a
