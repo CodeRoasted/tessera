@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import Uninstalled, quantity, stated_version, version_witness
-from .errors import Diagnostic, TesseraError, fail, operand
+from .errors import Diagnostic, TesseraError, command, fail, operand, visible
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 POLICY_FILE = "views.toml"
@@ -829,7 +829,7 @@ def debt_candidate_lines(unit: dict[str, Any]) -> tuple[str, ...]:
     once the declaration lands or the exclusion."""
     return tuple(f"{item['path']} is a candidate of registry {item['registry']} that debt does not cover, so every "
                  "commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr "
-                 f"adopt {operand(item['path'])} --plan; if it is not: exclude it in "
+                 f"{command('adopt', [item['path']], '--plan')}; if it is not: exclude it in "
                  f"registries.{item['registry']}.storage.exclude" for item in unit.get("unregistered", ()))
 
 
@@ -852,7 +852,7 @@ def debt_answer_problem(value: str) -> str | None:
 
 def debt_plan_comment(unit: dict[str, Any]) -> str:
     """The comment `init --plan` writes above a unit's paths in `debt`, which the owner edits to his answer."""
-    return (f"# {unit['unit']}: {quantity(unit['findings'], 'finding', 'findings')} in "
+    return visible(f"# {unit['unit']}: {quantity(unit['findings'], 'finding', 'findings')} in "
             f"{quantity(unit['files'], 'file', 'files')}. For history, add \"{debt_default_pattern(unit)}\" to "
             "citations.history, or to exclude it, to citations.exclude, and delete these lines; to fix it, delete them.")
 

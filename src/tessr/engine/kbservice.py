@@ -39,7 +39,7 @@ from ..citations.citations import foreign_line
 from ..config.config import McpPolicy
 from ..documents import address as grammar
 from ..foundation import notes
-from ..foundation.errors import TesseraError, fail, operand, sent
+from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, literal, operand, sent
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
 from .. import product_version
@@ -146,13 +146,13 @@ def _ambiguous(argument: str, candidates: list[str], what: str) -> TesseraError:
     order of scope bytes, with no title and no state, so the bytes are the same whatever each part shows."""
     return fail(AMBIGUOUS, argument, f"{argument} is {what} several parts of this knowledge base declare, so it names "
                 "none of them alone", "a scoped argument, <scope>::" + argument, ", ".join(candidates),
-                "ask again with one of: " + ", ".join(candidates))
+                "ask again with one of: " + listed_in_next(candidates, "candidate"))
 
 
 def _no_part(scope: str, scopes: list[str]) -> TesseraError:
     """`E-KB-NO-PART` (ADR-38.2.4): a scope no part has, naming the parts' scopes."""
     return fail(NO_PART, scope, f"no part of this knowledge base has the scope {scope}", "the scope of a part, one of "
-                + ", ".join(scopes), sent(scope), "name a part by its scope: " + ", ".join(scopes))
+                + ", ".join(scopes), sent(scope), "name a part by its scope: " + listed_in_next(scopes, "scope"))
 
 
 def _declares_address(graph: Imported, argument: str) -> bool:
@@ -468,7 +468,7 @@ class KnowledgeService:
             served = self._served
             imported = [serving for serving in served.parts if serving.file == known]
         return {"imported": [self._part(serving) for serving in imported], "lasts": "until the engine stops",
-                "next": f"put the file in {self.folder.as_posix()} to keep it",
+                "next": f"put the file in {operand(self.folder.as_posix())} to keep it",
                 "coordinate": imported[0].graph.stamp["commit"] if imported else None,
                 "knowledge_base": self.knowledge_base(imported)}
 
@@ -663,8 +663,9 @@ class KnowledgeService:
         if served is not None and len(served.parts) == 1:
             repository = served.parts[0].graph.stamp["identity"]["repository"]
         return fail("E-KB-READONLY", path, "this engine serves an imported knowledge base, which is read-only, and no "
-                    f"repository is here{judged}", "a clone of the repository", self.folder.as_posix(),
-                    f"run the command in a clone of {repository}" if repository
+                    f"repository is here{judged}", "a clone of the repository", self.folder.as_posix() + (
+                        f"; the repository: {literal(repository)}" if repository and not in_next(repository, "") else ""),
+                    f"run the command in a clone of {in_next(repository, 'its repository')}" if repository
                     else "run the command in a clone of the part's repository; each part is named by: tessr status")
 
     # -- the rows served -------------------------------------------------------------------------------------------

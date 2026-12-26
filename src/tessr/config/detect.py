@@ -28,7 +28,7 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 EntryFacts, FieldRule, Finding, SectionRule, Shape, cited_registry, field_names,
                                 fields_of, is_date, judge_entry, matches_section, measure, own_texts,
                                 section_name)
-from ..foundation.errors import TesseraError, fail
+from ..foundation.errors import TesseraError, fail, literal, visible
 from . import wildmatch
 from .config import (NEVER_ENTRIES, REGISTRIES_FILE, REWRITTEN_LISTS, Registry, make_registry, rewrite_prefix,
                      states_foreign)
@@ -1502,7 +1502,7 @@ def _shared(entries: list[ShapeEntry], sections: tuple[SectionRule, ...]) -> str
             if not heading.direct or nfc(heading.title) not in titles:
                 continue
             if nfc(heading.title) in held:
-                return f'two sections share the title "{heading.title}"'
+                return f'two sections share the title {literal(heading.title)}'
             held.add(nfc(heading.title))
     return None
 
@@ -1645,9 +1645,19 @@ def with_ending(text: str, ending: str) -> str:
     return text.replace("\n", "\r\n") if ending == "\r\n" else text
 
 
+def _side(side: str, path: str) -> str:
+    """The name of the file `path` on one side of a diff: as it is, or where a line cannot show it, between double quotes
+    with git's escapes, so that it stands on its one line and git applies the diff."""
+    if visible(path) == path:
+        return f"{side}/{path}"
+    escapes = {"\n": "\\n", "\t": "\\t", "\r": "\\r", '"': '\\"', "\\": "\\\\"}
+    return f'"{side}/' + "".join(escapes.get(char) or (char if visible(char) == char else "".join(
+        f"\\{byte:03o}" for byte in char.encode("utf-8", "surrogateescape"))) for char in path) + '"'
+
+
 def unified_diff(path: str, before: str, after: str) -> str:
     """The unified diff of the file `path`, as git reads one: LF alone ends a line, and a last line without one is
     followed by git's marker."""
     lines = difflib.unified_diff(*(re.findall("[^\n]*\n|[^\n]+", text) for text in (before, after)),
-                                 f"a/{path}", f"b/{path}")
+                                 _side("a", path), _side("b", path))
     return "".join(line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n" for line in lines)

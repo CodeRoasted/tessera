@@ -230,7 +230,7 @@ def _successor_why(chain: list[dict[str, Any]], named: bool = False) -> str:
     if not chain:
         return "retired"
     last = chain[-1]
-    title = f'"{notes.cut_title(last["title"])[0]}"' if last["title"] is not None else ""
+    title = notes.titled(notes.cut_title(last["title"])[0]) if last["title"] is not None else ""
     if named and title:
         return f"retired; superseded by {title}"
     return f"retired; superseded by {last['address']}{' ' + title if title else ''}"
