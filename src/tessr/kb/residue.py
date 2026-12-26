@@ -215,13 +215,13 @@ def residue(read: Read) -> tuple[list[Residue], list[dict[str, Any]]]:
     shown one's name equals but for what parts its words."""
     dangling, withheld = read.view.dangling, read.withheld
     scope = withheld.graph["scope"]
-    places = Gate(withheld.places(), scope)
-    words = Gate(withheld.words() if dangling in ("redact", "block") else (), scope)
-    seen = Gate(withheld.seen() if dangling == "redact" else (), scope)
+    places = Gate(withheld.places(), scope, withheld.anchors)
+    words = Gate(withheld.words() if dangling in ("redact", "block") else (), scope, withheld.anchors)
+    seen = Gate(withheld.seen() if dangling == "redact" else (), scope, withheld.anchors)
     found: dict[Any, Thing] = {}
     where: dict[Any, tuple[Written, int]] = {}
-    parts = Gate(withheld.parts() if dangling == "redact" else (), scope)
-    alike = Gate(withheld.alike(), scope)
+    parts = Gate(withheld.parts() if dangling == "redact" else (), scope, withheld.anchors)
+    alike = Gate(withheld.alike(), scope, withheld.anchors)
     files: dict[str, set[str]] = {}
     for path, roots in withheld.files_held().items():
         files.setdefault(posixpath.basename(path), set()).add(file_node(path, roots))

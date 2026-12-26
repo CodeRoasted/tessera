@@ -104,13 +104,12 @@ class Withheld:
             kind["path"] for kind in shown_kinds if kind["storage"] == "directory")], True)
 
         titles = {node["title"]: None for node in shown_nodes if node["title"]}
-        self.anchors: dict[tuple[str, ...], list[str]] = {}
-        """The anchors of the shown headings, and of the sections that shown registries declare, by their words."""
         written = {self.heading(node): None for node in shown_nodes}
         declared = (text for kind in shown_kinds for text in _headings(kind))
-        for text in {read.text: None for title in (*titles, *written, *declared) if title for read in distinct(title)}:
-            for words in self.slugs(text):
-                self.anchors.setdefault(words.lowered, []).append(folded(words.text[:words.spans[-1][1]]))
+        self.anchors = frozenset(
+            folded(words.text) for text in {read.text for title in (*titles, *written, *declared) if title
+                                            for read in distinct(title)} for words in self.slugs(text))
+        """The anchors of the shown headings, and of the sections that shown registries declare."""
         names = [name for item in graph["names"] if item["address"] in shown for name in item["names"]]
         self.name_around = Around(names, False)
         self.title_around = Around([*names, *(kind["title"] for kind in shown_kinds)], False)
@@ -197,12 +196,8 @@ class Withheld:
             edges = (last.text[:last.spans[0][0]], last.text[last.spans[-1][1]:]) if last.spans else ("", "")
             yield Thing(node, said, words.lowered, PATH, blank=words.blank(0, len(words.spans)), whole=not tells,
                         last=None if ends else len(words.exact) - len(last.exact), edges=edges,
-                        shown=self._shown(words) if page else (), longer=(
+                        page=page, longer=(
                             *self.path_around(words.lowered, tells), *(longer(words.lowered) if longer else ())))
-
-    def _shown(self, words: Words) -> tuple[str, ...]:
-        """Each anchor of a shown heading that has these words."""
-        return tuple(self.anchors.get(words.lowered, ()))
 
     def _page(self, node: str, path: str, longer: Around | None = None) -> Iterator[Thing]:
         """Where a site publishes a file, or a folder, by the shortest tail no shown page ends with."""
@@ -219,8 +214,7 @@ class Withheld:
 
     def _anchors(self, node: str, said: str, title: str) -> Iterator[Thing]:
         for words in self.slugs(title):
-            yield Thing(node, said, words.lowered, ANCHOR, edges=(words.text[:words.spans[0][0]], ""),
-                        shown=self._shown(words))
+            yield Thing(node, said, words.lowered, ANCHOR, edges=(words.text[:words.spans[0][0]], ""))
 
     # -- a word -----------------------------------------------------------------------------------------------------
 
@@ -275,8 +269,7 @@ class Withheld:
                 yield Thing(node, title, read.exact, TITLE, longer=around(read.exact))
             for words in self.slugs(read.text):
                 if len(words.exact) > 1:
-                    yield Thing(node, title, words.lowered, SLUG, edges=(words.text[:words.spans[0][0]], ""),
-                                shown=self._shown(words))
+                    yield Thing(node, title, words.lowered, SLUG, edges=(words.text[:words.spans[0][0]], ""))
             yield from self._anchors(node, title, read.text)
 
     def parts(self) -> Iterator[Thing]:

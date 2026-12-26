@@ -251,10 +251,15 @@ def hosted_slug(text: str) -> str:
                    if char in " -_" or unicodedata.category(char)[0] in "LMN")
 
 
+def written_slugs(title_read: Reading, policy: str) -> list[str]:
+    """The two slugs of one reading of a title."""
+    both = (tessera_slug(title_read.string.text, policy), hosted_slug(title_read.string.text))
+    return [slug for slug in both if slug and read(slug)[0].words]
+
+
 def slugs(title_read: Reading, policy: str) -> list[tuple[str, ...]]:
     """The words of the two slugs of one reading of a title."""
-    both = (tessera_slug(title_read.string.text, policy), hosted_slug(title_read.string.text))
-    return list(dict.fromkeys(read(slug)[0].folded for slug in both if slug and read(slug)[0].words))
+    return list(dict.fromkeys(read(slug)[0].folded for slug in written_slugs(title_read, policy)))
 
 
 def heading(node: dict[str, Any], text: str) -> str:
@@ -274,15 +279,19 @@ OUT = re.compile(r"[*`~\[\]]")
 
 def parting(gap: str, path: bool) -> str:
     """What stands between two words, as it is compared: of a path, a `\\` as a `/`; of a name or a title, a run of blanks
-    as one, any `>` after a line break in it included."""
+    as one, any `>` after a line break in it included, but a run of more than one line break, which is no blank."""
     gap = OUT.sub("", gap)
     if path:
         return gap.replace("\\", "/")
-    out, broken = "", False
+    out, breaks, run = "", 0, False
     for char in gap:
-        broken = broken and (BLANK.match(char) is not None or char == ">") or char == "\n"
-        out += " " if BLANK.match(char) or char == ">" and broken else char
-    return re.sub(" +", " ", out)
+        if BLANK.match(char) or char == ">" and breaks:
+            breaks += char == "\n"
+            run = True
+            continue
+        out += (("\n" if breaks > 1 else " ") if run else "") + char
+        breaks, run = 0, False
+    return out + (("\n" if breaks > 1 else " ") if run else "")
 
 
 class Longer:
@@ -326,7 +335,7 @@ class Shown:
     names: Longer
     titles: Longer
     keys: Longer
-    anchors: frozenset[tuple[str, ...]]
+    anchors: frozenset[str]
     prefixes: frozenset[str]
     scope: str
 
@@ -346,6 +355,28 @@ def stands(thing: Thing, reading: Reading, shown: Shown = NOTHING) -> Iterator[i
             yield at
 
 
+def foreign(text: str, start: int, own: str) -> bool:
+    """Whether another repository's scope and a `::` stand just before `start`: a `::` with no scope before it names none,
+    and this repository's is its own in any case."""
+    owner = OWNER.search(text[max(start - 200, 0):start])
+    return owner is not None and owner.group(1).casefold() != own.casefold()
+
+
+def in_a_shown_anchor(text: str, start: int, end: int, anchors: frozenset[str]) -> bool:
+    """Whether `text[start:end]` stands inside a whole anchor of a shown heading: the run just after a `#`, in any case; or
+    before the `-1` a repeated heading's takes."""
+    while start and (text[start - 1] in "-_" or unicodedata.category(text[start - 1])[0] in "LMN"):
+        start -= 1
+    stop = start
+    while stop < len(text) and (text[stop] in "-_" or unicodedata.category(text[stop])[0] in "LMN"):
+        stop += 1
+    run = text[start:stop].casefold()
+    if text[start - 1:start] != "#" or end > stop:
+        return False
+    first = re.sub("-[0-9]+$", "", run)
+    return run in anchors or first in anchors and end <= start + len(first)
+
+
 def _placed(thing: Thing, reading: Reading, at: int, last: int, shown: Shown) -> bool:
     text, before, after = reading.string.text, reading.gap(at - 1), reading.gap(last)
     follows = last + 1 < len(reading.words)
@@ -355,8 +386,7 @@ def _placed(thing: Thing, reading: Reading, at: int, last: int, shown: Shown) ->
         if any(BLANK.search(reading.gap(one)) for one in range(first, last)):
             return False
     if thing.kind in (ADDRESS, NAME) and before.endswith("::"):
-        owner = OWNER.search(text[:reading.words[at].start])
-        if owner is None or owner.group(1) != shown.scope:
+        if foreign(text, reading.words[at].start, shown.scope):
             return False
     if thing.kind == NAME:
         starts_an_address = after == "-" and follows and re.fullmatch("[0-9]+", reading.exact[last + 1]) \
@@ -367,12 +397,8 @@ def _placed(thing: Thing, reading: Reading, at: int, last: int, shown: Shown) ->
             thing.registry and shown.titles.around(reading, at, last))
     if thing.kind == ADDRESS:
         return True
-    if before.endswith("#"):
-        written = re.compile(r"[\w-]*").match(text, reading.words[at].start).group()
-        found = read(written)[0].folded
-        if len(found) >= len(thing.words) and (found in shown.anchors or re.search("-[0-9]+$", written)
-                                               and found[:-1] in shown.anchors):
-            return False
+    if thing.kind != FILE and in_a_shown_anchor(text, reading.words[at].start, reading.words[last].end, shown.anchors):
+        return False
     if thing.kind == SLUG:
         return not (thing.registry and shown.keys.around(reading, at, last))
     if thing.kind == ANCHOR:
@@ -481,9 +507,9 @@ class Viewed:
             Longer(sorted(kind["title"] for kind in shown_kinds), False),
             Longer(sorted({kind["registry"] for kind in shown_kinds}
                           | {kind["path"] for kind in shown_kinds if kind["storage"] == "directory"}), True),
-            frozenset(slug for said in (*(said for address in self.shown for said in self.headings(address)), *(
+            frozenset(slug.casefold() for said in (*(said for address in self.shown for said in self.headings(address)), *(
                 section["title"] for kind in shown_kinds for section in kind["declared"]["sections"]))
-                for one in read(said) for slug in slugs(one, self.graph["slugs"])),
+                for one in read(said) for slug in written_slugs(one, self.graph["slugs"])),
             frozenset(self.prefixes), self.graph["scope"])
 
     @functools.cached_property
@@ -786,12 +812,12 @@ class Viewed:
         text = reading.string.text
         for prefix in (kind["prefix"], *kind["declared"]["former"]):
             for hit in re.finditer(rf"{re.escape(prefix)}-0*{number}(?![0-9])", text):
-                before = re.search(r"\w*$", text[:hit.start()]).group()
-                owner = OWNER.search(text[:hit.start() - len(before)])
-                foreign = text[:hit.start() - len(before)].endswith("::") and (
-                    owner is None or owner.group(1) != self.graph["scope"])
+                at = hit.start()
+                while at and (text[at - 1].isalnum() or text[at - 1] == "_"):
+                    at -= 1
+                before, scoped = text[at:hit.start()], foreign(text, at, self.graph["scope"])
                 beside = text[max(hit.start() - 1, 0):hit.start()] + text[hit.end():hit.end() + 1]
-                if not foreign and before + prefix not in self.prefixes - {prefix} \
+                if not scoped and before + prefix not in self.prefixes - {prefix} \
                         and any(unicodedata.category(char) in ("Lu", "Ll", "Lt") for char in beside):
                     yield reading.string.lines[hit.start()]
 
@@ -822,7 +848,8 @@ class Viewed:
         """What the plan names and does not refuse, each with the count of its lines: under `redact`, in the graph's order,
         a withheld Address with a letter joined to it, then the title of that node whose words stand in any case where no
         hit of it starts, or, `of_the_entry`, no hit of anything of its node, then the part of that title before its first
-        `:`; and under every policy the withheld files `alike` a shown one."""
+        `:`; and under every policy the withheld files `alike` a shown one. The served text is read whole, a row's names in
+        it too."""
         said_itself = self.shown_titles | self.itself[1]
         wanted = [node for node in self.withheld if self.dangling == "redact"]
         titled = {node["address"]: [fold(found) for found in exact(title(node))] for node in wanted
@@ -843,7 +870,7 @@ class Viewed:
             refused = {(thing.node, line) for thing, line in hits
                        if of_the_entry or thing.kind in (TITLE, SLUG) or thing.by_name}
             placed = {(thing.node, line) for thing, line in hits if thing.kind in (FILE, PAGE)}
-            for reading in readings(string.for_words):
+            for reading in readings(self.served(string.root, True)):
                 for node in wanted:
                     address = node["address"]
                     for line in self.joined(node, reading):
@@ -858,7 +885,7 @@ class Viewed:
                             line = reading.string.lines[reading.words[at].start]
                             if (address, line) not in refused:
                                 count(address, thing.written.strip(), None, line)
-            for reading in readings(string.for_paths):
+            for reading in readings(self.served(string.root, False)):
                 for name, (nodes, things) in self.alike.items():
                     for thing in things:
                         gaps = {tuple(parting(one.gap(word), True) for word in range(len(one.words) - 1))

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .refusal import refused
-from .archive import members, zipped
+from .archive import members, shown, zipped
 from .container import MANIFEST, required
 from .policy import Selection, View, load
 from .residue import CONFIGURATION, HISTORY, NAME, TEXT, Residue
@@ -198,7 +198,7 @@ def plan_text(answer: dict[str, Any], dangling: str, graph: dict[str, Any]) -> s
     return "".join(out)
 
 
-def record_text(record: dict[str, Any], manifest: Path) -> str:
+def record_text(record: dict[str, Any], manifest: str) -> str:
     view = record["view"]
     opened = ", ".join(view["open"]) or "none"
     counts = record["counts"]
@@ -248,7 +248,7 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     result = cut(graph, Selection.of(view, graph))
     the_stamp = stamp(graph, view, result)
     if args.plan:
-        answer = plan(view, graph, result)
+        answer = shown(plan(view, graph, result))
         sys.stdout.write(json.dumps(answer, sort_keys=True, ensure_ascii=False) + "\n" if args.json
                          else plan_text(answer, view.dangling, graph))
         return 0
@@ -301,13 +301,13 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     out = Path(args.out or f"{view.name}.kb.zip")
     write(out, data)
     write(sidecar(out), files[MANIFEST])
-    record = {"file": str(out), "sha256": hashlib.sha256(data).hexdigest(),
-              "identity": hashlib.sha256(files[MANIFEST]).hexdigest(), "commit": commit,
-              "committed": graph["committed"], "configuration": graph["configuration"],
-              "ledger_digest": the_stamp["ledger_digest"], "tessera_version": graph["engine_version"],
-              "view": the_stamp["view"], "policy_sha256": hashlib.sha256(policy).hexdigest(),
-              "counts": json.loads(files[MANIFEST])["counts"],
-              **({"notice": " ".join(NOTICE), "unrefused": result.unrefused} if result.withholds else {})}
+    record = shown({"file": str(out), "sha256": hashlib.sha256(data).hexdigest(),
+                    "identity": hashlib.sha256(files[MANIFEST]).hexdigest(), "commit": commit,
+                    "committed": graph["committed"], "configuration": graph["configuration"],
+                    "ledger_digest": the_stamp["ledger_digest"], "tessera_version": graph["engine_version"],
+                    "view": the_stamp["view"], "policy_sha256": hashlib.sha256(policy).hexdigest(),
+                    "counts": json.loads(files[MANIFEST])["counts"],
+                    **({"notice": " ".join(NOTICE), "unrefused": result.unrefused} if result.withholds else {})})
     sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                     else record_text(record, sidecar(out)))
+                     else record_text(record, shown(str(sidecar(out)))))
     return 0

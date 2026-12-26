@@ -58,16 +58,17 @@ def test_no_character_reference_ends_the_export_in_a_traceback(exporter, referen
     assert [place.literal for place in planned(exporter, public("remove"), answer).places] == ["ADR-002-secret-plan.md"]
 
 
-@pytest.mark.parametrize(("start", "again"), [("&", "amp;"), ("%", "25"), ("&", "#38;"), ("[", "[")],
-                         ids=["&amp;amp;", "%2525", "&#38;#38;", "[[["])
-def test_the_time_to_read_a_text_grows_with_its_length(exporter, start, again):
+@pytest.mark.parametrize(("start", "again", "end"), [
+    ("&", "amp;", ""), ("%", "25", ""), ("&", "#38;", ""), ("[", "[", ""), ("a", "a", "ADR-2a"), ("ADR-2", ".1", "x"),
+], ids=["&amp;amp;", "%2525", "&#38;#38;", "[[[", "a long word before an Address", "a long number after an Address"])
+def test_the_time_to_read_a_text_grows_with_its_length(exporter, start, again, end):
     # refs: AC-draft-dce5e6-1, ADR-30.2.5
     """Four times the text in fewer than eight times the time, each length read once: a reading that goes over the whole
     text for each of its rounds takes sixteen."""
     def spent(length: int) -> float:
-        answer = rewritten(graph("view"), {}, {"ADR-1": f"\n{start}{again * (length // len(again))}\n"})
+        answer = rewritten(graph("view"), {}, {"ADR-1": f"\n`{start}{again * (length // len(again))}{end}`\n"})
         began = time.process_time()
-        run = exporter.run(public("remove"), "public", "--plan", answer=answer)
+        run = exporter.run(public("redact"), "public", "--plan", answer=answer)
         assert run.code == 0, run.err
         return time.process_time() - began
 

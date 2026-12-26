@@ -699,7 +699,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     words follow one another, in any case for a path, a key or a folder, and in their own for a name or a title; and
     between each two of them stands what stands there in the shown thing, as decoded. Before the two are compared, `*`,
     `` ` ``, `~`, `[` and `]` are taken out of both; in a path a `\` is a `/`; and in a name or a title a run of blanks
-    is one blank, any `>` after a line break in it included. Nothing else is alike, and a doubt shields nothing:
+    is one blank, any `>` after a line break in it included. A run that holds more than one line break, a blank line or
+    a quote's empty line, is no blank there, and shields nothing. Nothing else is alike, and a doubt shields nothing:
     `security/audit.md` is not the shown `security-audit.md`, nor `Acquire Initech. Board` the shown name
     `Acquire Initech Board`.
   - **What is looked for under every policy: a place.** A path names a document of the withheld side, and its slug is
@@ -733,9 +734,12 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     No place is a hit inside a longer shown path, or that path's last name, written whole, each with its extension or
     without: `2026.notes.md` shown is no hit of `notes.md`. Where the withheld last name tells, only whole components of
     that path shield it, the shown side's own folder or file: `001-acquire-initech.md` is a hit in a shown
-    `docs/adr/draft-001-acquire-initech.md`. Nor is a page or a slug just after a `#`, where a shown heading, or a
-    section that a shown Registry declares, has that anchor. The configuration file, which declares a Registry's own
-    names, is no withheld path.
+    `docs/adr/draft-001-acquire-initech.md`. Nor is a page or a slug a hit inside a whole anchor of a shown heading, or
+    of a section that a shown Registry declares, `#5-acquire-initech` for `## 5. Acquire Initech`: whole, the run of
+    letters, marks, digits, `-` and `_` just after the `#` is that anchor, in any case, with or without a repeated
+    heading's `-1`. That number shields only a hit that ends before it: with `Phase` shown and `Phase 2` withheld,
+    `#phase-2` is a hit unless a shown heading has that anchor by its own words. The configuration file, which declares
+    a Registry's own names, is no withheld path.
   - **A title has two slugs, and both are read**, here and under `redact`: Tessera's (UGD-8), unless it is the
     `section` of a title that gives none, and the anchor GitHub gives a heading (ADR-8.2). `Décision d'achat` is
     `decision-d-achat` and `décision-dachat`, and a reader of the text may have copied either.
@@ -753,8 +757,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       `User guide in depth` does not say `User guide`.
     - An Address or a name written after `::` is another repository's, and no hit, unless the scope before it, the
       longest run there of ASCII letters and digits, `.`, `_` and `-`, is this one's, as in `計画catalogue::ADR-1` where
-      that is `catalogue`. A name that starts an Address, `ADR` in `ADR-5`, is no hit: the grammar reads the Address
-      first (ADR-23.2.3).
+      that is `catalogue`. The scope is compared in any case, and a `::` with no scope before it names no other
+      repository: `::ADR-1` is a hit. A name that starts an Address, `ADR` in `ADR-5`, is no hit: the grammar reads the
+      Address first (ADR-23.2.3).
     - A longer shown name, written whole and in its own case, is that name: `Entry shape` shown is no hit of `Entry`
       withheld, as the Citation grammar reads it. It shields a withheld title as it does a name, and no slug.
   - **What the file says of itself is no hit.** A name or a title that is, whole, one of these is not looked for: the
@@ -836,10 +841,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     | Withheld | Every policy: a path | `redact` | Titles | Addresses | Names | The Registry's title, key, folder |
     |---|---|---|---|---|---|---|
     | `acceptance` | 8 | 675 | 649 | 18 | 0 | 0 |
-    | `adr` | 0 | 1 051 | 6 | 867 | 0 | 326 |
+    | `adr` | 0 | 1 062 | 5 | 879 | 0 | 326 |
     | `cases` | 0 | 49 | 6 | 38 | 0 | 5 |
-    | `examples` | 0 | 6 541 | 6 532 | 2 | 0 | 12 |
-    | `kb-guide` | 0 | 7 | 1 | 0 | 0 | 6 |
+    | `examples` | 0 | 6 542 | 6 533 | 2 | 0 | 12 |
+    | `kb-guide` | 0 | 8 | 1 | 1 | 0 | 6 |
     | `rulings` | 28 | 50 | 11 | 14 | 0 | 27 |
     | `user-guide` | 39 | 80 | 5 | 19 | 0 | 31 |
     | `user-guide-depth` | 6 | 13 | 0 | 4 | 0 | 8 |
@@ -1447,6 +1452,8 @@ therefore still tells:
 - **under `remove` and `allow`, every word**: an Address, a name, and a title, a link's words included. Under `block`,
   an Address, a name or a title in the text that is no Citation, such as an example in a code span or a file that
   `citations.exclude` names;
+- **an Address or a name after another word and `::`**, `owner::ADR-1`: by its words it is another repository's, whether
+  or not one has that scope;
 - **what another repository's view withholds.** The gate knows what its own view withholds, and nothing else. A URL to
   a file of another repository, its path and title included, is exported as written, though that repository's own view
   withholds the file; a merge of the two files then holds the path that one of its parts refused to publish;
