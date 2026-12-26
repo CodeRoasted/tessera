@@ -22,7 +22,7 @@ from ..documents import address as grammar
 from ..documents.forms import NodeTable, node_table
 from ..documents.markdown import line_bytes, line_texts, plain_text, split_row
 from ..documents.rows import TABLE
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, quoted
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, literal, quoted
 from ..foundation.continuation import LIMIT as COMPLETIONS_MAX, STEM
 from ..foundation.slug import casefold, word_character
 from ..foundation.wire import shown_span
@@ -1026,8 +1026,8 @@ def rename(graph: Graph, path: str, line: int, column: int, new_name: str | None
     if isinstance(target.citation, NameCitation):
         written = shown_span(target.citation.span)
         raise _rename_error(_location(path, line, column),
-                            f'"{written}" is a declared name of {target.address}: a name is never renamed by an edit',
-                            "a declared label or anchor", f'the name "{written}"',
+                            f'{literal(written)} is a declared name of {target.address}: a name is never renamed by an edit',
+                            "a declared label or anchor", f'the name {literal(written)}',
                             "a name changes only by a ledger act, and the language server writes no ledger: "
                             f'tessr retire --name {quoted(target.citation.name)} --by "<new name>"; then write "<new '
                             'name>" in the name\'s row, and rewrite its citations: tessr fix name --plan')

@@ -13,6 +13,7 @@ import random
 import pytest
 
 from tessr.documents import markdown
+from tessr.documents.forms import DocumentForm, LabelRule, heading_table, node_table
 from tessr.documents.markdown import SourceLines, parse, split_lines, top_headings
 
 LINES = ("", "## AC-1 — one", "## AC-2 — two", "# Top", "### deeper", "#no space", "#", "  ## two spaces",
@@ -155,3 +156,48 @@ def test_kept_segments_stay_within_their_budget(segments, monkeypatch, lines_rea
     kept = dict(segments._items)
     top_headings(b"## AC-4 \xe2\x80\x94 " + b"y" * 80 + b"\n")
     assert segments._items == kept, "a segment longer than the whole budget was kept, or dropped what was kept"
+
+
+FOOTNOTE = b"[^1]: foot\n===\n\n## 1. Alpha\n"
+"""A title with a setext underline where tables are read, and a link's definition where they are not."""
+TABLE = b"a | b\n--- | ---\nc\n===\n\n## 1. Alpha\n"
+"""A table and its rows where tables are read, and a title where they are not."""
+
+
+@pytest.mark.parametrize("order", [(True, False), (False, True)], ids=["with tables first", "without first"])
+@pytest.mark.parametrize("data", [FOOTNOTE, TABLE], ids=["a footnote", "a table"])
+def test_a_segment_read_with_tables_is_not_the_answer_without_them(segments, data, order):
+    # refs: ADR-6.2, ADR-29.2.2
+    read = {tables: headings(block for block in parse(data, tables).root.children if block.kind == "heading")
+            for tables in order}
+    assert read[True] != read[False], "both read it alike: the case proves nothing"
+    for tables in (*order, *order):
+        assert headings(top_headings(data, tables).headings) == read[tables]
+
+
+def rule(on: str, syntax: str = "{label}.") -> LabelRule:
+    return LabelRule(on=on, shape="number", syntax=syntax)
+
+
+FORMS = {
+    "headings alone": DocumentForm((rule("heading"),)),
+    "headings and items": DocumentForm((rule("heading"), rule("item", "({label})"))),
+    "headings, the rest by default": DocumentForm((rule("heading"),), unlabelled="default"),
+    "the default form": None,
+}
+
+
+@pytest.mark.parametrize("name", FORMS)
+def test_a_table_of_headings_holds_what_the_whole_document_gives(segments, name):
+    # refs: ADR-6.2, ADR-4.2
+    """The sections and items that a form reads: from the headings alone where it reads no more, else not so read."""
+    data = b"# Title\n\n## 1. Alpha\n\n1. First.\n2. Second.\n\n## Beta\n\n- (3) Third.\n"
+    whole = node_table(data, "DEC-1", FORMS[name])
+    short = heading_table(data, "DEC-1", FORMS[name])
+    if name == "headings alone":
+        assert short is not None and [node.address for node in whole.nodes] == ["DEC-1.1"]
+    if short is not None:
+        assert [(node.address, node.title, node.start, node.end) for node in short.nodes] == [
+            (node.address, node.title, node.start, node.end) for node in whole.nodes]
+    else:
+        assert len(whole.nodes) > 1

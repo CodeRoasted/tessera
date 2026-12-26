@@ -260,10 +260,9 @@ def test_ac280_a_renumber_keeps_the_verdict_of_the_other_citations_on_the_line_i
     assert checked(world, repo, "staged") == (0, []), "the form with its renumber and its rewrite passes"
 
 
-def test_ac280_a_line_written_twice_keeps_no_verdict_through_a_renumber(world):
-    """The line the renumber rewrote is a rewrite of two lines of `HEAD`, the same line written twice, so no
-    line of `HEAD` is proven its own, and every Citation on each is the change's: `SPEC-1.frames` reads what its
-    Address holds now, `E-CITE-SECTION`."""
+def test_ac280_a_line_written_twice_is_asked_about_after_a_renumber(world):
+    """The renumber of one Citation, on a line written twice, leaves two lines alike, neither as they were nor
+    repaired: each of their four Citations is asked about, and `tessr fix` leaves them (ADR-6.2)."""
     line = "See SPEC-1.errors, as SPEC-1.frames says.\n"
     files = {"docs/specs/SPEC-1.md": "# SPEC-1 — Wire format\n\n## Frames\n\nx\n\n## Errors\n\ny\n",
              "docs/specs/SPEC-2.md": f"# SPEC-2 — Auth\n\n## Hello\n\n{line}\n{line}"}
@@ -274,6 +273,16 @@ def test_ac280_a_line_written_twice_keeps_no_verdict_through_a_renumber(world):
     world.git(repo, "add", "-A")
     assert world.tessr(repo, "fix", "renumber", "SPEC-1.errors=SPEC-1.2").code == 0
     world.git(repo, "add", "-A")
-    assert checked(world, repo, "staged") == (1, [("E-CITE-SECTION", "docs/specs/SPEC-2.md:5:18"),
-                                                  ("E-CITE-SECTION", "docs/specs/SPEC-2.md:7:18")]), \
-        "a line written twice is no one line's rewrite"
+    run = world.tessr(repo, "check", "--tree", "staged", "--json")
+    errors = run.json()["errors"]
+    assert [(error["code"], error["location"]) for error in errors] == [
+        ("E-CITE-STALE", f"docs/specs/SPEC-2.md:{at}") for at in ("5:5", "5:18", "7:5", "7:18")], run.out
+    assert all(error["next"].startswith("on each of these 2 lines, write the address you mean") for error in errors), \
+        run.out
+    before = (repo / "docs/specs/SPEC-2.md").read_bytes()
+    world.tessr(repo, "fix")
+    assert (repo / "docs/specs/SPEC-2.md").read_bytes() == before, "`tessr fix` wrote a line that is asked about"
+    write_lf(repo / "docs/specs/SPEC-2.md", "# SPEC-2 — Auth\n\n## 1. Hello\n\nSee SPEC-1.2, as SPEC-1.1 says, first.\n\n"
+                                            "See SPEC-1.2, as SPEC-1.1 says, then.\n")
+    world.git(repo, "add", "-A")
+    assert checked(world, repo, "staged") == (0, []), "both lines answered"

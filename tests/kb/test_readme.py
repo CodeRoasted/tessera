@@ -76,6 +76,7 @@ def test_ac579_the_cites_cell_names_the_shown_addresses_a_node_cites(exporter):
 
 
 def test_ac579_the_readme_names_the_project_commit_date_view_and_prefixes_and_the_rules_of_answering(exporter):
+    # refs: AC-579
     run = exporter.run(public("allow"), "public")
     readme = run.members()["README.md"].decode("utf-8")
     source = graph("view")
@@ -88,6 +89,8 @@ def test_ac579_the_readme_names_the_project_commit_date_view_and_prefixes_and_th
             in readme.replace("\n", " ")), readme
     assert "never that it does not exist" in readme.replace("\n", " ")
     assert "`[withheld]` stands where the view withheld something" in readme
+    [cut] = [line for line in readme.replace("\n", " ").split(". ") if "words alone" in line]
+    assert "plain words" in cut and "`[withheld]`" in cut, cut
     assert "This knowledge base is a view: it answers only what its owner chose to show" in readme
 
 

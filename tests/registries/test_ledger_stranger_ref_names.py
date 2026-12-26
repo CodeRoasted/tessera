@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from support.restore import hand_commit
 from support.view import ok
 from support.world import World, write_lf
 
@@ -129,14 +130,14 @@ def test_a_ref_that_ends_as_the_default_branch_s_stops_no_purge_and_no_clear(wor
 
 def test_the_way_back_of_a_clear_writes_a_stranger_s_ref_escaped(world):
     # refs: ADR-29.2.4
-    """Whoever may push copies a Ledger that granted a number under a name of their choice: the clear deletes it, and
-    names it in the line that puts it back."""
+    """Whoever may push writes a Ledger that names the key they chose, and that granted a number: the clear deletes it, and
+    names it in the line that puts it back. A copy, which names another key, has no such line."""
     remote, clone = undeclared(world)
     world.git(clone, "rm", "-rq", ".tessera")
     world.git(clone, "commit", "-qm", "nothing is declared")
     world.git(clone, "push", "-q", "origin", "HEAD:main")
-    copied = LEDGERS + NAMES["U+0085"]
-    world.git(remote, "update-ref", copied, world.git(remote, "rev-parse", LEDGERS + "dec"))
+    own = hand_commit(world, remote, world.git(remote, "rev-parse", LEDGERS + "dec"), {"registry": f"{NAMES['U+0085']}\n"})
+    world.git(remote, "update-ref", LEDGERS + NAMES["U+0085"], own)
     shown = ok(world.tessr(clone, "setup", "clear", "--plan"), "the clear's plan").out
     assert "if main declares dec again: " in shown, shown
     assert f"if main declares {WRITTEN['U+0085']} again: " in shown, repr(shown)

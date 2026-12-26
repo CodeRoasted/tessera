@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from .container import TEXT, Held, Piece, member_refused, parsed
-from ..foundation.errors import TesseraError, escaped
+from ..foundation.errors import TesseraError, visible
 from ..foundation.scope import SCOPE_NAME
 from ..foundation.slug import POLICIES
 
@@ -80,7 +80,7 @@ def _held_to(value: Any, shape: Any, at: str) -> None:
 
 def _refused(name: str, cause: ValueError) -> TesseraError:
     return member_refused(name, "a record of the file is not one that a reader can use", "the records that an export writes",
-                          escaped(str(cause)))
+                          visible(str(cause)))
 
 
 def stamped(manifest: dict[str, Any], name: str) -> dict[str, Any]:

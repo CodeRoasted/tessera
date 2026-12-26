@@ -50,7 +50,7 @@ def test_the_undo_of_a_clear_puts_the_whole_tree_back_beside_unfinished_work(wor
     assert {CONFIG, "CLAUDE.md", "llms.txt", ".git/hooks/pre-commit"} <= gone, "the premise: the clear removed them"
     assert not gone & set(at.kept), "the clear itself touched unfinished work"
     [command] = commands(undo)
-    opening = f"cd {at.repo} && " if where else ""
+    opening = f"cd {at.repo.as_posix()} && " if where else ""
     assert command.startswith(opening + "git "), undo
     named = clear_undo(world, at.repo, command.removeprefix(opening), hooks=True)
     assert set(named) == {path for path in gone if not path.startswith(".git/")}, undo
@@ -342,7 +342,7 @@ def test_the_undo_of_a_merge_keeps_what_was_staged_and_begun_since(world, merged
     at, line, stood = merged(where)
     mine = staged_since(at)
     undo = commands(line)[0]
-    assert undo.removeprefix(f"cd {at.repo} && ") == "git reset --keep ORIG_HEAD", line
+    assert undo.removeprefix(f"cd {at.repo.as_posix()} && ") == "git reset --keep ORIG_HEAD", line
     assert at.run(undo).returncode == 0, at.story()
     assert world.git(at.repo, "rev-parse", "HEAD") == stood and not (at.repo / "docs/side.md").exists(), at.story()
     assert {path: (at.repo / path).read_bytes() for path in mine} == mine, at.story()

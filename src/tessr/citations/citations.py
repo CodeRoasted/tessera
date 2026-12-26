@@ -944,6 +944,32 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
     return record, found.scope
 
 
+def _scan_key(state: "DesiredState", path: str, oid: str, former: Collection[str]) -> dict[str, Any]:
+    out = {"prefixes": sorted(state.prefixes()), "object": oid, "markdown": path.endswith(".md"), "slugs": state.slugs,
+           "relaxed": state.relaxed(), "own": state.scope}
+    return {**out, "former": sorted(former)} if former else out
+
+
+def tokens_of(index, state: "DesiredState", path: str, oid: str, data: Callable[[], bytes]
+              ) -> tuple[list[Citation], dict[int, int]]:
+    """Every token of one file, `data` its bytes and `oid` their object, in any version of it: a former prefix's, a
+    declaration's and one of an Entry the tree lacks included, a line a directive names left out; and the git line of
+    each of their lines. Read from the scan's record (`citations`), else scanned and recorded."""
+    former = list(state.former_prefixes())
+    key = _scan_key(state, path, oid, former)
+    record = index.get("citations", key)
+    if record is None:
+        relaxed = state.relaxed()
+        record, _ = _scan_record(path, data(), token_pattern([*state.prefixes(), *former], relaxed, state.scope),
+                                 padded_pattern([prefix for prefix in state.prefixes() if prefix not in relaxed],
+                                                state.scope), state.slugs)
+        index.put("citations", key, record)
+    unread = {directive[4] for directive in record["directives"]}
+    held = [found for found in record["citations"] if found[0] not in unread]
+    return ([cited(path, line, start, end, token) for line, _, start, end, token in held],
+            {line: number for line, number, _, _, _ in held})
+
+
 def listing(git: Git, tree) -> dict[str, str]:
     """The regular files of `tree`'s commit (a commit's tree), of the index or of a `BlobTree`, with their blob ids,
     `.tessera/` left out; the working tree's index as the tree read it once, the listing its stamp names (ADR-26.2.8)."""
@@ -1268,9 +1294,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     blobs = {path: oid for path, oid in objects.items() if not exclude(path)}
 
     def key(path: str) -> dict[str, Any]:
-        out = {"prefixes": sorted(prefixes), "object": blobs[path], "markdown": path.endswith(".md"), "slugs": slugs,
-               "relaxed": relaxed, "own": state.scope}
-        return {**out, "former": sorted(former)} if former else out
+        return _scan_key(state, path, blobs[path], former)
 
     records: dict[str, dict[str, list[list]]] = {}
     read: dict[str, bytes] = dict(contents)

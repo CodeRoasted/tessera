@@ -5,16 +5,23 @@ session's start says once what the folder holds (AC-554, AC-555)."""
 from __future__ import annotations
 
 import json
+import os
+import shlex
 import time
 from pathlib import Path
+
+import pytest
 
 from support.above import REGISTRIES, bare_clone, unread, widget
 from support.doorengine import engine_running
 from support.hint import hook_printed, unhurried_hint
 from support.mcp import Mcp, declare_mcp
-from support.world import local_repo_with
+from support.strangers import KINDS, MARK, NAMEABLE, ORDER, WRITTEN, loose, unprinted
+from support.world import local_repo_with, run_bounded
 from tessr.doors import hint
-from tessr.doors.mcp import INSTRUCTIONS
+from tessr.doors.client import Located
+from tessr.doors.mcp import INSTRUCTIONS, instructions
+from tessr.foundation import errors, notes
 from tessr.foundation.notes import HEADER
 
 PROMPT = "how does the Ledger work"
@@ -91,12 +98,87 @@ def test_ac554_the_mcp_door_reads_the_clone_and_names_it(world):
     try:
         said, there = (door.initialized["result"]["instructions"] for door in (above, inside))
         assert there == INSTRUCTIONS and said == (
-            f"{INSTRUCTIONS}\n\n{ABOVE}\n\nRun every command its answers name from {repo}."), said
+            f"{INSTRUCTIONS}\n\n{ABOVE}\n\nRun every command its answers name from {errors.in_next(repo.as_posix(), '')}."), said
         resolved = above.data("resolve", {"address": "DOC-1"})
         assert resolved["clone"] == "widget" and resolved["path"] == "widget/docs/doc/DOC-1.md", resolved
     finally:
         above.close()
         inside.close()
+
+
+@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
+def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_doors_instructions(world, text):
+    # refs: AC-554, ADR-26.2.24.14
+    """The folder of a submodule is named by the repository around it."""
+    ws = world.root / "ws"
+    repo = widget(world, f"ws/{text}")
+    for folder in (ws, repo / "docs"):
+        door = Mcp(world, folder)
+        try:
+            said = door.initialized["result"]["instructions"]
+            assert said.startswith(INSTRUCTIONS) and said != INSTRUCTIONS, "the premise: a paragraph on the folder"
+            assert not loose(said.removeprefix(INSTRUCTIONS)) and not unprinted(said.replace("\n", "").encode("utf-8")), said
+            if text != ORDER:
+                assert "git rev-parse --show-toplevel" in said and ("name as clone" in said) is (folder == ws), said
+            if folder == ws:
+                assert door.data("resolve", {"address": "DOC-1"})["clone"] == text
+        finally:
+            door.close()
+
+
+@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
+def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_sessions_start_or_of_the_hints_note(world, text):
+    # refs: AC-554, ADR-26.2.24.14, ADR-22.2
+    ws = world.root / "ws"
+    widget(world, f"ws/{text}")
+    start, hinted = session_answer(world, ws), json.loads(hook_printed(world, ws, PROMPT))
+    said = [answer["hookSpecificOutput"]["additionalContext"].split("\n")[0] for answer in (start, hinted)]
+    assert all("Tessera clone" in line for line in said), said
+    for line in (*said, start["systemMessage"], hinted["systemMessage"]):
+        assert not loose(line) and not unprinted(line.encode("utf-8")), line
+
+
+@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
+def test_no_word_of_the_folders_of_two_clones_is_a_word_of_the_refusal_that_asks_for_one(world, text):
+    # refs: ADR-37.2.3, ADR-26.2.24.14
+    ws = world.root / "ws"
+    widget(world, f"ws/{text}")
+    bare_clone(world, ws / "other", "other")
+    refused = world.tessr(ws, "status", "--json").json()["error"]
+    assert refused["code"] == "E-ROOT-CLONES" and "other" in refused["next"] and not loose(refused["next"]), refused
+
+
+@pytest.mark.parametrize("name", ["-", "-e", "-b c"], ids=["dash", "option", "space"])
+def test_the_folder_of_a_clone_that_begins_with_a_dash_is_the_one_its_line_goes_to(world, name):
+    # refs: ADR-26.2.24.14, ADR-37.2.3
+    ws = world.root / "ws"
+    repo = widget(world, f"ws/{name}")
+    refused = world.tessr(ws, "sync", "--json")
+    step = refused.json()["error"]["next"]
+    going, _, command = step.partition(" && ")
+    assert going.startswith("cd ") and command.startswith("tessr sync"), step
+    assert shlex.split(going) == ["cd", f"./{name}"], step
+    if os.name == "nt":
+        return  # `pwd` of Git's shell writes a path of its own kind
+    done = run_bounded(["sh", "-c", f"{going} && pwd"], cwd=ws, env={**world.env, "OLDPWD": str(world.root)}, capture_output=True,
+                       encoding="utf-8")
+    assert (done.returncode, done.stdout) == (0, f"{repo}\n"), (step, done)
+
+
+def test_a_title_in_the_hints_note_stands_between_two_quotes_and_holds_none():
+    # refs: ADR-22.2, ADR-26.2.24.14
+    title = f'{MARK}". {MARK} {MARK}; "{MARK}\u202e'
+    said = notes.note([{"class": "address", "address": "DOC-1", "title": title, "why": "address"},
+                       {"class": "name", "global": True, "title": title, "why": "name"}], 0).split("\n")[1:]
+    assert len(said) == 2 and all(line.count('"') == 2 and not unprinted(line.encode("utf-8")) for line in said), said
+
+
+def test_a_line_feed_in_the_folder_of_a_clone_begins_no_paragraph_of_the_doors_instructions(tmp_path):
+    # refs: ADR-26.2.24.14
+    """Asked in this process: git gives no clone at such a folder today."""
+    named = f"{MARK}\n\n{MARK}"
+    said = instructions(Located(tmp_path / named, named), tmp_path)
+    assert MARK not in said and said.count("\n\n") == INSTRUCTIONS.count("\n\n") + 2, said
 
 
 def test_ac554_the_clones_own_policy(world):

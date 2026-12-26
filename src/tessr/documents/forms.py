@@ -18,7 +18,8 @@ from typing import Any
 
 from ..foundation.slug import DEFAULT_POLICY, SEGMENT_MAX, segment
 from .address import cited_number
-from .markdown import Block, Document, front_matter_title, parse, plain_text
+from .markdown import Block, Document, TopHeadings, front_matter_title, parse, plain_text, top_headings
+from ..foundation.errors import literal, pattern_in_next
 
 ANCHOR_GRAMMAR = re.compile(r"[A-Za-z][A-Za-z0-9-]{0,31}\Z")
 _ANCHOR_SHAPED = re.compile(r"\{#\S*\}\Z")
@@ -265,12 +266,18 @@ MISSING_LABEL = "a heading lacks a required label"
 """The message of the `E-FORM-LABEL` a heading without its required label gets (AC-49)."""
 
 
+def _label_in_next(rule: LabelRule, entry_id: str) -> str:
+    """The label of `rule` as a heading of `entry_id` holds it, empty where a `next:` does not repeat its syntax."""
+    literals = [part for part in parse_syntax(rule.syntax) if isinstance(part, str)]
+    return pattern_in_next(render_label(rule, "<label>", entry_id), literals, "", quotes=True)
+
+
 def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:
     """That refusal's `next:` (AC-49, ADR-4.2): each required heading rule's label as a heading of `entry_id`
     holds it, in the order the form declares them, joined by `, ` and the last by ` or `; `{{` and `}}` as single
     braces, the identity fields as that entry's and the label field as `<label>`, so a reader copies the syntax rather
     than the configuration's escape."""
-    written = [f'"{render_label(rule, "<label>", entry_id)}" ({rule.shape})' for rule in rules]
+    written = [f"{_label_in_next(rule, entry_id) or 'the syntax named above'} ({rule.shape})" for rule in rules]
     listed = written[0] if len(written) == 1 else f"{', '.join(written[:-1])} or {written[-1]}"
     return f"write the label as {listed} in this heading"
 
@@ -678,7 +685,21 @@ def _declared_spans(block: Block, start: int, end: int, leading: int = 0) -> tup
 
 
 def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, row: bool = False) -> NodeTable:
-    document = parse(data, tables=row)
+    return _declared(parse(data, tables=row), data, entry_id, form, slugs, row)
+
+
+def heading_table(data: bytes, entry_id: str, form: DocumentForm | None, known: TopHeadings | None = None) -> NodeTable | None:
+    """`node_table` of a document whose form reads its headings alone, its segments an earlier document held not read again
+    (`top_headings`, `known`); None under a form that reads more."""
+    if form is None or form.unlabelled != UNLABELLED_NONE or any(rule.on != "heading" for rule in form.labels):
+        return None
+    found = top_headings(data, tables=False, known=known)
+    root = Block("document", 1)
+    root.children = found.headings
+    return _declared(Document(found.source, root, {}), data, entry_id, form, DEFAULT_POLICY, False)
+
+
+def _declared(document: Document, data: bytes, entry_id: str, form: DocumentForm, slugs: str, row: bool) -> NodeTable:
     title, sections, items = _structure(document, row)
     compiled = [compile_rule(rule) for rule in form.labels]
     heading_rules = [rule for rule in compiled if rule.rule.on == "heading"]
@@ -733,7 +754,9 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
         match = chosen(heading.text, matches, heading.line, heading.column)
         if required and not any(rule.rule.required for rule, _ in matches):
             errors.append(_label_error(heading.line, heading.column + 1, MISSING_LABEL,
-                                       heading.text or "an empty heading", missing_label_next(required, entry_id)))
+                                       (heading.text or "an empty heading") + "".join(
+                                           f"; the label's syntax is {literal(rule.syntax)}" for rule in required
+                                           if not _label_in_next(rule, entry_id)), missing_label_next(required, entry_id)))
         if match is None:
             continue
         rule, found = match

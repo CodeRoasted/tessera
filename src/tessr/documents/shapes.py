@@ -34,7 +34,7 @@ from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
 from .. import quantity
-from ..foundation.errors import one_line
+from ..foundation.errors import in_next, label_in_next, listed_in_next, literal, one_line, title_in_next
 from .address import parse as parse_address, provisional_prefix
 from .forms import SHAPES, DocumentForm, Outline, OutlineHeading, render_label
 from .markdown import canonical_body
@@ -389,10 +389,6 @@ class EntryFacts:
         return next((prefix for prefix, owner in self.owners.items() if owner == key), None)
 
 
-def _quoted(value: str) -> str:
-    return '"' + value.replace("\n", "\\n") + '"'
-
-
 def cited_registry(address: str, registry_of: Callable[[str], str | None]) -> str | None:
     """The registry a citation's token belongs to: its prefix's, a provisional id's included."""
     head = address.split(".", 1)[0]
@@ -421,7 +417,7 @@ def _empty(field: FieldLine, rule: FieldRule) -> str | None:
 
 def write_one(rule: FieldRule, facts: EntryFacts) -> str:
     """The `next:` of a field holding no value: how to write one, by kind."""
-    label = f"**{rule.name}:**"
+    label = label_in_next(rule.name)
     if rule.value == TEXT:
         return f"write the value after the field's name, or in the lines below it: {label} <text>"
     if rule.value == DATE:
@@ -429,7 +425,9 @@ def write_one(rule: FieldRule, facts: EntryFacts) -> str:
     if rule.value == GRANTED:
         return f"write the grant day after the field's name: {label} {facts.granted or 'YYYY-MM-DD'}"
     if rule.value == ENUM:
-        return f"write one of {', '.join(rule.values)} after the field's name: {label} {rule.values[0]}"
+        first = rule.values[0]
+        return (f"write one of {listed_in_next(rule.values, 'value')} after the field's name: {label} "
+                f"{first if in_next(first, '') == first else '<value>'}")
     prefix = facts.prefix_of(rule.cites[0]) if rule.cites else None
     return (f'write the addresses after the field\'s name, separated by ", ": {label} '
             f"{prefix or facts.prefix_of(facts.registry)}-<n>")
@@ -452,14 +450,14 @@ def _value_error(rule: FieldRule, field: FieldLine, facts: EntryFacts) -> tuple[
         if field.holds(line, start, end):
             cited.append((address, _token(address, end - start)))
     if rule.value == DATE and not is_date(field.value):
-        return KINDS[DATE], _quoted(field.value)
+        return KINDS[DATE], literal(field.value)
     if rule.value == GRANTED and field.value != facts.granted:
-        return _expected(rule, facts), _quoted(field.value)
+        return _expected(rule, facts), literal(field.value)
     if rule.value == ENUM and field.value not in rule.values:
-        return _expected(rule, facts), _quoted(field.value)
+        return _expected(rule, facts), literal(field.value)
     if rule.value == ADDRESSES and (not cited or field.value != ADDRESS_SEPARATOR.join(
             written for _, written in cited)):
-        return KINDS[ADDRESSES], _quoted(field.value)
+        return KINDS[ADDRESSES], literal(field.value)
     if rule.cites:
         for address, written in cited:
             owner = cited_registry(address, facts.owners.get)
@@ -501,6 +499,10 @@ def section_name(rule: SectionRule) -> str:
     return rule.label if rule.label is not None else rule.title
 
 
+def _section_in_next(rule: SectionRule, otherwise: str = "the section named above") -> str:
+    return in_next(section_name(rule), otherwise)
+
+
 def _nfc(text: str) -> str:
     return unicodedata.normalize("NFC", text)
 
@@ -529,9 +531,9 @@ def _sections(shape: Shape, outline: Outline, facts: EntryFacts, shift: int, roo
         if index is None:
             if shape.headings == HEADINGS_CLOSED:
                 out.append(Finding("E-SHAPE-SECTION", line, heading.column,
-                                   f'the heading "{heading.text}" of {facts.entry_id} is no section the shape of '
+                                   f'the heading {literal(heading.text)} of {facts.entry_id} is no section the shape of '
                                    f"{facts.registry} declares", f"one of its declared sections ({order}), since "
-                                   'headings = "closed"', f'"{heading.text}"',
+                                   'headings = "closed"', literal(heading.text),
                                    "rename the heading to a declared section, make it a heading below one, or set "
                                    f'headings = "open" in [registries.{facts.registry}.shape]', "headings"))
             continue
@@ -548,19 +550,22 @@ def _sections(shape: Shape, outline: Outline, facts: EntryFacts, shift: int, roo
                                f"the section {name} of {facts.entry_id} stands after {section_name(rules[previous])}, "
                                "which its shape declares after it", f"the declared order: {order}",
                                f"{name} after {section_name(rules[previous])}",
-                               f"move the section {name} above {section_name(rules[previous])}", f"sections.{name}"))
+                               f"move the section {_section_in_next(rule, 'named above')} above "
+                               f"{_section_in_next(rules[previous], 'the other section named above')}", f"sections.{name}"))
         previous = index
         if rule.required and heading.last_line <= heading.end_line:
             out.append(Finding("E-SHAPE-SECTION", line, heading.column,
                                f"the section {name} of {facts.entry_id} holds nothing", "a non-blank line below its heading",
-                               "only blank lines", f"write the content of {name}", f"sections.{name}"))
+                               "only blank lines", f"write the content of {_section_in_next(rule)}", f"sections.{name}"))
     for index, rule in enumerate(rules):
         if rule.required and index not in seen:
             out.append(Finding("E-SHAPE-SECTION", root[0], root[1],
                                f"{facts.entry_id} lacks the required section {section_name(rule)}",
-                               f"a heading of {section_name(rule)} directly below the entry's root", "no such heading",
-                               f"add the section {section_name(rule)} to {facts.entry_id}, in the declared order "
-                               f"({order})", f"sections.{section_name(rule)}"))
+                               f"a heading of {section_name(rule)} directly below the entry's root",
+                               "no such heading" + ("" if all(in_next(section_name(each), "") for each in rules) else
+                                                    f"; the declared order is {order}"),
+                               f"add the section {_section_in_next(rule, 'named above')} to {facts.entry_id}, in the declared "
+                               f"order ({listed_in_next(map(section_name, rules), 'section')})", f"sections.{section_name(rule)}"))
     return out
 
 
@@ -633,7 +638,8 @@ def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 
             expected, found = broken
             out.append(Finding("E-SHAPE-FIELD", field.line + shift, field.column,
                                f"the field {field.name} of {facts.entry_id} does not fit its shape", expected, found,
-                               f"write the value of **{field.name}:** as {expected}", f"fields.{field.name}",
+                               f"write the value of {label_in_next(rule.name)} as "
+                               + (f"one of {listed_in_next(rule.values, 'value')}" if rule.value == ENUM else expected), f"fields.{field.name}",
                                _day_rewrite(rule, field, outline, facts, shift)))
     for rule in shape.fields:
         if rule.required and rule.name not in seen:
@@ -641,7 +647,7 @@ def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 
                                f"{facts.entry_id} lacks the required field {rule.name}",
                                f"a line **{rule.name}:** in the entry's lead, before its first heading",
                                "no such line",
-                               f"write **{rule.name}:** <value> in the lead of {facts.entry_id}", f"fields.{rule.name}"))
+                               f"write {label_in_next(rule.name)} <value> in the lead of {facts.entry_id}", f"fields.{rule.name}"))
     out += judge_caps(shape, outline, facts, shift)
     return sorted(out, key=lambda finding: (finding.line, finding.column))
 
@@ -767,9 +773,10 @@ def _judge_own_texts(cap: int, outline: Outline, entry_id: str, shift: int, base
     out = []
     for text in over:
         if text.heading:
-            named = f'"{one_line(text.text)}"' if text.text is not None else f"the title of {entry_id}"
+            title = None if text.text is None else one_line(text.text)
+            named = literal(title) if title is not None else f"the title of {entry_id}"
             what = f"the own text of {named}" + (f" in {entry_id}" if text.text is not None else "")
-            shorten = f"{named} and the text under it"
+            shorten = f"{named if title is None else title_in_next(title, 'the heading named above')} and the text under it"
         else:
             what = shorten = f"the opening text of {entry_id}"
         out.append(Finding("E-SHAPE-BYTES", text.line + shift, text.column,
@@ -890,17 +897,17 @@ def judge_caps(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 0
             continue
         rule = shape.sections[index]
         name = section_name(rule)
-        what = f"the section {name} of {entry_id}"
+        what, shorten = f"the section {name} of {entry_id}", _section_in_next(rule)
         held = baseline.by_section.get(section) if baseline is not None else None
         if rule.max_lines is not None:
             said = _over(what, heading.last_line - heading.line + 1, rule.max_lines, held[0] if held else None, LINES,
-                         "its max_lines", f"its max_lines in {table}", name)
+                         "its max_lines", f"its max_lines in {table}", shorten)
             if said is not None:
                 out.append(Finding("E-SHAPE-LINES", heading.line + shift, heading.column, *said,
                                    f"sections.{name}.max_lines"))
         if rule.max_bytes is not None:
             said = _over(what, range_bytes(outline, heading.line, heading.last_line), rule.max_bytes,
-                         held[1] if held else None, BYTES, "its max_bytes", f"its max_bytes in {table}", name)
+                         held[1] if held else None, BYTES, "its max_bytes", f"its max_bytes in {table}", shorten)
             if said is not None:
                 out.append(Finding("E-SHAPE-BYTES", heading.line + shift, heading.column, *said,
                                    f"sections.{name}.max_bytes"))

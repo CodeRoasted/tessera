@@ -15,7 +15,7 @@ from pathlib import Path, PurePath
 from typing import Any, Callable
 from weakref import WeakValueDictionary
 
-from .errors import TesseraError, fail
+from .errors import TesseraError, fail, operand
 from .wire import is_hex
 
 
@@ -110,6 +110,13 @@ def content(path: Path) -> bytes:
             return file.read()
 
 
+def read_message_file(path: Path) -> bytes | None:
+    """`read_regular`, retried as `read_bytes` is: git may write the file while it is read."""
+    read: list[bytes | None] = []
+    _retried(lambda: read.append(read_regular(path)))
+    return read[0]
+
+
 def leads_to_file(path: str | os.PathLike[str]) -> bool:
     """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less two refusals. A name
     too long for the system is no file's. On Windows a symbolic link made for a file whose target is a directory is
@@ -142,8 +149,8 @@ def regular(path: str | os.PathLike[str]) -> bool:
 
 def read_regular(path: str | os.PathLike[str]) -> bytes | None:
     """The bytes of the regular file at `path`, asked of what was opened; None where a link or anything else stands, one put
-    there since the caller looked included."""
-    if not hasattr(os, "O_NOFOLLOW") and not regular(path):
+    there since the caller looked included. An absent file is `FileNotFoundError` on every system."""
+    if not hasattr(os, "O_NOFOLLOW") and not stat.S_ISREG(os.lstat(path).st_mode):
         return None
     try:
         fd = os.open(path, UNFOLLOWED)
@@ -386,7 +393,7 @@ def no_room_refusal(path: str, refusal: OSError, phase: str, resend: bool) -> Te
         "read the state before sending it again: tessr status && git status"
     return fail("E-ENGINE-EXHAUSTED", "engine", "the disk has no room for a file the request writes",
                 "room for the whole file", f"{path}: {said(refusal)}, {phase}",
-                f"free space on the disk that holds {path}, then {then}")
+                f"free space on the disk that holds {operand(path)}, then {then}")
 
 
 PRIVATE_SDDL = "D:P(A;;FA;;;{sid})"
@@ -403,8 +410,8 @@ def lock_holder_step(lock: PurePath) -> str:
     matches handle names, which it writes with `\\`."""
     if os.name == "nt":
         return ("Resource Monitor (resmon), CPU, Associated Handles, searching engine.lock, lists the processes that "
-                f"hold an engine lock; end the one whose handle name is {lock.as_posix()}")
-    return f"end the process that holds this clone's engine lock, which this command names: lsof {lock.as_posix()}"
+                f"hold an engine lock; end the one whose handle name is {operand(lock.as_posix())}")
+    return f"end the process that holds this clone's engine lock, which this command names: lsof {operand(lock.as_posix())}"
 
 
 def log_holder_step(log: PurePath) -> str:
@@ -413,7 +420,7 @@ def log_holder_step(log: PurePath) -> str:
     The process holds the engine log at `log` as its standard streams until it ends; it names no pid, and `log` written
     with `/`, as `lock_holder_step` does."""
     return ("Resource Monitor (resmon), CPU, Associated Handles, searching engine.log, lists the processes that hold an "
-            f"engine log; end the one whose handle name is {log.as_posix()}")
+            f"engine log; end the one whose handle name is {operand(log.as_posix())}")
 
 
 def write_private(path: Path, data: bytes) -> None:

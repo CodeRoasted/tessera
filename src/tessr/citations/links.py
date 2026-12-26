@@ -34,7 +34,7 @@ from ..config.config import DesiredState, Registry
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
 from ..documents.destinations import Resolved, resolve
 from ..foundation import leftout
-from ..foundation.errors import Diagnostic
+from ..foundation.errors import Diagnostic, is_utf8
 from ..foundation.gitio import Git, ignored_paths
 from ..foundation.landing import stage
 from ..registries.index import DerivedIndex
@@ -123,10 +123,11 @@ def _target_error(link: Link, resolved: Resolved, tree: Tree, ignored: bool = Fa
     """`E-LINK-TARGET`; for a target a `.gitignore` file of the judged tree excludes (`ignored`, ADR-8.2), the message
     says no clone holds it, and the `next:` names `links.untracked` or tracking the file."""
     if ignored:
+        add = stage([resolved.path], ignored=True) if is_utf8(resolved.path) else "add it though .gitignore excludes it"
         return Diagnostic("E-LINK-TARGET", link.location,
                           f"the link to {link.destination} resolves to {resolved.path}, which the tree's .gitignore "
                           "excludes, so no clone holds it", "a tracked path, or a directory holding one", resolved.path,
-                          f"if it belongs in the repository: {stage([resolved.path], ignored=True)}; if every clone holds "
+                          f"if it belongs in the repository: {add}; if every clone holds "
                           "it beside the repository: list its pattern in links.untracked; if neither: link a tracked "
                           "file", path=link.path)
     if resolved.above_root:

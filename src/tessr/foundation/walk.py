@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import runtime
-from .errors import Diagnostic, TesseraError, escaped, operand
+from .errors import Diagnostic, TesseraError, visible, operand
 
 ROOT = 0
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
@@ -250,7 +250,7 @@ def _tree_of(folder: Folder) -> str | None:
 
 def _shown(path: str, tree: str) -> str:
     """`path` as its working tree names it, or whole outside it, with each `..` that it was given."""
-    return escaped(path.removeprefix(os.path.join(tree, "")).replace(os.sep, "/"))
+    return visible(path.removeprefix(os.path.join(tree, "")).replace(os.sep, "/"))
 
 
 def refuse_links(way: Way, what: str) -> None:
@@ -258,7 +258,7 @@ def refuse_links(way: Way, what: str) -> None:
     link, tree = next(((link, tree) for link in way.links if (tree := _tree_of(link.folder)) is not None), (None, None))
     if link is None:
         return
-    name, asked, leads = _shown(link.path, tree), _shown(way.asked, tree), f"a link to {escaped(link.text)}"
+    name, asked, leads = _shown(link.path, tree), _shown(way.asked, tree), f"a link to {visible(link.text)}"
     found = f"{name} is {leads}" if name == asked else f"{asked} is reached through {name}, {leads}"
     if what == FOLDER or not link.last:
         raise Misplaced(Diagnostic(
@@ -283,7 +283,7 @@ def account(uid: int) -> str:
     import pwd  # a refusal's alone, and Windows has none
 
     try:
-        return escaped(pwd.getpwuid(uid).pw_name)
+        return visible(pwd.getpwuid(uid).pw_name)
     except KeyError:
         return str(uid)
 
@@ -319,16 +319,16 @@ def _foreign(name: str, way: Way, passes: Callable[[int], bool], ends: Callable[
         next(((place, owner) for place, owner in end if not ends(owner)), None)
     if first is None:
         return None
-    belongs = f"{escaped(first[0])}, which belongs to {account(first[1])}"
+    belongs = f"{visible(first[0])}, which belongs to {account(first[1])}"
     if not way.links:
         return belongs
     link = way.links[0]
     if not link.last or first == met[0]:
-        return f"{escaped(name)}, which leads through {belongs}"
+        return f"{visible(name)}, which leads through {belongs}"
     if first == met[1]:  # the link itself: then what it leads to
         after = next((each for each in met[2:] if not passes(each[1])), None) or next(iter(end), None)
-        belongs = escaped(way.path) if after is None else f"{escaped(after[0])}, which belongs to {account(after[1])}"
-    return f"{escaped(name)}, a link of {account(link.owner)} to {belongs}"
+        belongs = visible(way.path) if after is None else f"{visible(after[0])}, which belongs to {account(after[1])}"
+    return f"{visible(name)}, a link of {account(link.owner)} to {belongs}"
 
 
 def found(holder: str, folder: str, name: str) -> Way | None:
@@ -352,7 +352,7 @@ def found(holder: str, folder: str, name: str) -> Way | None:
             foreign = _foreign(at, way, _ours, _ours)
             if foreign is not None:
                 raise Misplaced(Diagnostic(
-                    UNREACHABLE, escaped(at), "tessr reads a knowledge folder that nobody named only where it is yours or root's",
+                    UNREACHABLE, visible(at), "tessr reads a knowledge folder that nobody named only where it is yours or root's",
                     "a knowledge folder that you or root own, with the folders that hold it, or one that you name", foreign,
                     _outside(holder, ", and ") + "leave it to a person to name this knowledge folder in TESSR_KB_DIR"))
     if not stands:
@@ -367,7 +367,7 @@ def _outside(holder: str, then: str) -> str:
 
 
 def _closed(refusal: OSError, holder: str) -> Misplaced:
-    place = escaped(refusal.filename or holder)
+    place = visible(refusal.filename or holder)
     return Misplaced(Diagnostic(
         UNREACHABLE, place, "the system does not say what stands here, on the way to a knowledge folder or in it", "a path that this account may look at",
         f"{place}: {refusal.strerror}", _outside(holder, ", or ") + "have a person open it to this account"))
@@ -407,7 +407,7 @@ def _refuse_cache(place: str, way: Way, ends: Callable[[int], bool]) -> None:
     foreign = _foreign(place, way, _cached, ends)
     if foreign is not None:
         raise Misplaced(Diagnostic(
-            UNREACHABLE, escaped(place), "tessr keeps the cache of a knowledge folder only in a folder that nobody else can change",
+            UNREACHABLE, visible(place), "tessr keeps the cache of a knowledge folder only in a folder that nobody else can change",
             "a cache folder that you or root own, and in it a tessera/ of yours", foreign,
             "set XDG_CACHE_HOME to a folder of yours, then run the command again"))
 

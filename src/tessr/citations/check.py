@@ -61,8 +61,8 @@ from typing import Any, Callable, Iterable, Mapping, Protocol
 from .. import quantity
 from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, GlobalRegistry, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
-                             DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, describe, head_pointers,
-                             cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
+                             DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, head_pointers,
+                             cleared_on, first_committed, half_move, head_in_next, head_ref, recorded_head, bump_in_flight, format_context,
                              in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
                              worktree_files,
                              readable_at, reads_schema, registries_at, rewrite_prefix, rules_changed_since, state_from, unreadable, untracked_links,
@@ -76,10 +76,12 @@ from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation import leftout, ownfiles, toml
-from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, adoption, operand, quoted, renaming)
+from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Blank, Diagnostic,
+                                 Rewrite, TesseraError, adoption, branch_in_next, command, file_in_next, files_in_next,
+                                 in_next, is_utf8, key_in_next, listed_in_next, literal, name_in_next, operand,
+                                 place_in_next, quoted, renaming, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, literal, stage, under_way
+from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, named_file, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
 from ..foundation.wire import FETCH_NEXT, build_digest, count_next, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
@@ -114,7 +116,7 @@ from .links import Untracked, judge_links, unjudged
 from .rewritten import Rewriting, Told
 from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
-                         superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
+                         superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_found, vacant_next)
 
 ARMS = ("C1", "C2", "C3", "C4", "C5", "C6")
 UNFINISHED_CODES = frozenset({"E-ENTRY-UNREGISTERED", "E-NAME-UNREGISTERED", "E-SHAPE-SECTION", "E-SHAPE-FIELD",
@@ -479,8 +481,9 @@ class Outcome:
             out["repair"] = {"code": repairing.code, "key": repairing.key, "next": repairing.next}
         first = self.snapshot.state.first if self.snapshot is not None else None
         if first is not None:
-            cleared = self.snapshot.state.cleared
-            out["first"] = {"next": first, **({"cleared": cleared} if cleared is not None else {})}
+            cleared, branch = self.snapshot.state.cleared, self.snapshot.state.default_branch
+            out["first"] = {"next": first, **({"cleared": cleared} if cleared is not None else {}),
+                            **({} if in_next(branch, "") else {"branch": branch})}
         if self.unfinished:
             out["unfinished"] = [error.to_json() for error in self.unfinished]
         if self.adopts:
@@ -754,11 +757,11 @@ def _bump_changes(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
         out.append("the global registry")
     out.extend(f"the {table} table" for table in COORDINATE_TABLES if desired.get(table) != judged.get(table))
     shared = sorted(set(before) & set(after))
-    out.extend(f"the document form of registry {key}" for key in shared
+    out.extend(f"the document form of registry {key_in_next(key)}" for key in shared
                if before[key].get("document") != after[key].get("document"))
-    out.extend(f"the check_links of registry {key}" for key in shared
+    out.extend(f"the check_links of registry {key_in_next(key)}" for key in shared
                if before[key].get("check_links", True) != after[key].get("check_links", True))
-    out.extend(f"the shape of registry {key}" for key in shared if before[key].get("shape") != after[key].get("shape"))
+    out.extend(f"the shape of registry {key_in_next(key)}" for key in shared if before[key].get("shape") != after[key].get("shape"))
     return out
 
 
@@ -827,9 +830,9 @@ def split_parts(middle: str, changes: list[str], desired: dict[str, dict[str, An
     first = [change for change in changes if lands_first(_changed_key(change), was, now)]
     rest = [change for change in changes if change not in first]
     ahead, after = keys_of(first), keys_of(rest)
-    parts = [(f"the change to {', '.join(first)}", ahead)] if first else []
+    parts = [(f"the change to {listed_in_next(first, 'key')}", ahead)] if first else []
     parts.append((middle, differ - ahead - after))
-    return parts + ([(f"the change to {', '.join(rest)}", after)] if rest else [])
+    return parts + ([(f"the change to {listed_in_next(rest, 'key')}", after)] if rest else [])
 
 
 def lands_first(key: str, was: dict[tuple[str, ...], Any], now: dict[tuple[str, ...], Any]) -> bool:
@@ -1448,7 +1451,7 @@ def behind_relocation(git: Git, state: DesiredState, tree: Tree, keys: list[str]
     before, judged = _storage(plain_config(git, shared)), _storage(documents)
     if any(before.get(key) != judged.get(key) for key in keys):
         return None
-    return (f"this branch is behind {state.default_ref}, which relocated the storage of {', '.join(keys)}: merge it "
+    return (f"this branch is behind {in_next(state.default_ref, 'the default branch')}, which relocated the storage of {', '.join(keys)}: merge it "
             f"first: git merge {operand(state.default_ref)}")
 
 
@@ -1856,7 +1859,7 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
                     if was.get(path) != flat.get(path) and path not in MODE_KEYS)
     moving = f"the move to remote {remote}" if remote else "the move to Local mode"
     if others:
-        parts = [(moving, frozenset(MODE_KEYS)), (f"the change to {', '.join(others)}", frozenset())]
+        parts = [(moving, frozenset(MODE_KEYS)), (f"the change to {listed_in_next(others, 'key')}", frozenset())]
         return [Diagnostic("E-CHECK-DECLARE", REGISTRIES_FILE,
                            f"the judged tree makes {moving} and also changes {', '.join(others)}", f"{moving} alone",
                            f"{moving} beside a change to {', '.join(others)}",
@@ -1876,8 +1879,8 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
         return [Diagnostic("E-CONFIG-SOURCE", f"{REGISTRIES_FILE}#project.default_branch",
                            f"{moving} names another default branch than the remote's HEAD", old.default_branch,
                            str(now["project"].get("default_branch")),
-                           f"set project.default_branch to {describe(old.default_branch)}, the branch "
-                           f"{head_ref(old.remote)} names", path=REGISTRIES_FILE)]
+                           f"set project.default_branch to {branch_in_next(old.default_branch, quotes=True)}, the branch "
+                           f"{head_in_next(old.remote)} names", path=REGISTRIES_FILE)]
     return old
 
 
@@ -1964,7 +1967,7 @@ def _repairing(git: Git, tree: Tree, kind: str, refused: DesiredRefused, documen
         if tree.kind in ("index", "worktree") and not in_hook():
             landed = f"commit it, then push it: {landed}"
     elif where.on_default:
-        landed = f"commit it on {branch}, which lands it"
+        landed = f"commit it on {branch_in_next(refused.branch)}, which lands it"
     else:
         landed = land("it", refused.remote, refused.branch)
     return replace(tightened(state, documents, tight, kind), repair=replace(repair, next=landed))
@@ -2335,7 +2338,7 @@ def _refusal(exc: TesseraError, drafting: bool = False) -> Undecided:
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
         adopted = ("adopt the renamed file: tessr adopt <renamed file> --plan" if drafting else
                    "converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file> --plan")
-        remedy = f"rename {operand(first.location)} to a name stating no number and land it, then {adopted}"
+        remedy = f"rename {file_in_next(first.location)} to a name stating no number and land it, then {adopted}"
         return Undecided(found, remedy, remedy, wrapped=(first,))
     return Undecided(found, first.next, first.next, wrapped=(first,))
 
@@ -2345,8 +2348,7 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
     whose name states an id of another numbering (`states_foreign`, ADR-5.2) says so, and its `next:` names both ways
     out, the exclusion and the adoption by its own path. In a tree that drafts (`drafting`), the adoption is drafted, and
     no `next:` names the convergence, refused there."""
-    named = registry.path if registry.is_file else member
-    path, adopts = operand(named), adoption(named)
+    adopts = adoption(registry.path if registry.is_file else member)
     adopts = adopts if drafting else f"tessr setup converge && {adopts}"
     then = f"then adopt it: {adopts}" if drafting else f"then converge and adopt it: {adopts}"
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
@@ -2357,17 +2359,17 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
                          f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: {adopts}",
                          f"if it is no record of {registry.key}, land the declaration with it in {excluded}; if it is: "
                          f"land the declaration, {then}",
-                         bump=f"take {path} out of the tree and land the schema bump; then put it back: if it is no record of "
+                         bump=f"take {file_in_next(registry.path if registry.is_file else member)} out of the tree and land the schema bump; then put it back: if it is no record of "
                          f"{registry.key}, exclude it ({excluded}); if it is: {adopts}")
     if registry.is_file:
         return Undecided(found, adopts,
-                         f"land the declaration without the unnumbered rows of {registry.path}, or with each row "
+                         f"land the declaration without the unnumbered rows of {file_in_next(registry.path)}, or with each row "
                          f"stating its number; {then}",
-                         bump=f"take the unnumbered rows of {path} out of the tree and land the schema bump; then put them back "
+                         bump=f"take the unnumbered rows of {file_in_next(registry.path)} out of the tree and land the schema bump; then put them back "
                          f"and adopt them: {adopts}")
     return Undecided(found, adopts,
-                     f"land the declaration without {member}, or with a name stating its number; {then}",
-                     bump=f"take {path} out of the tree and land the schema bump; then put it back and adopt it: {adopts}")
+                     f"land the declaration without {file_in_next(member)}, or with a name stating its number; {then}",
+                     bump=f"take {file_in_next(registry.path if registry.is_file else member)} out of the tree and land the schema bump; then put it back and adopt it: {adopts}")
 
 
 def _uncited(entry_id: str, location: str, drafting: bool = False) -> Undecided:
@@ -2493,7 +2495,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     if state.names is not None:
         key = state.names.key
         if key in view.refs:
-            heads[key] = ledger.require_head(git, key, view.refs[key])
+            heads[key] = ledger.require_head(git, key, view.refs[key], state.remote)
         else:
             try:
                 created = naming.creation(git, index, state, tree, view.floors.get(state.names.prefix),
@@ -2727,10 +2729,10 @@ def named_draft_errors(state: DesiredState, named: NamesJudgement, moves: moving
         if taken:
             errors.append(Diagnostic(
                 "E-DRAFT-CONFLICT", f"{row.path}:{row.line}:1",
-                f'another clone bound "{taken[0]}" meanwhile, so this drafted row is not its Entry\'s',
-                f"a drafted name no Ledger row binds, as {provisional} drafts it", f'"{taken[0]}" bound',
+                f'another clone bound {literal(taken[0])} meanwhile, so this drafted row is not its Entry\'s',
+                f"a drafted name no Ledger row binds, as {provisional} drafts it", f'{literal(taken[0])} bound',
                 f'declare another name in this row and in its draft line, line {line.number} of '
-                f'{moving.MOVES_FILE}; or delete both and cite the Entry "{taken[0]}" names', path=row.path))
+                f'{moving.MOVES_FILE}; or delete both and cite the Entry {name_in_next(taken[0])} names', path=row.path))
             continue
         drafted_rows.add(f"{row.path}:{row.line}")
     return errors, drafted_rows
@@ -2753,7 +2755,7 @@ def names_head(git: Git, state: DesiredState, refs: dict[str, str]) -> ledger.Le
     every name a tree declares is then unregistered."""
     key = state.names.key
     if key in refs:
-        return ledger.require_head(git, key, refs[key])
+        return ledger.require_head(git, key, refs[key], state.remote)
     return ledger.LedgerHead("", 0, key, (), None, prefixes=(state.names.prefix,), granted=(), projected=True)
 
 
@@ -3029,12 +3031,12 @@ class RefusedForm:
             return Diagnostic("E-CITE-SECTION", citation.location,
                               f"{citation.address}: {entry_id} resolves, its section is not one{refused}two of its "
                               f"headings hold {segment}", f"one node at {citation.address}", citation.address,
-                              f"repair the form at {self.location}, then check again: tessr check",
+                              f"repair the form at {place_in_next(self.location)}, then check again: tessr check",
                               path=citation.path)
         return Diagnostic("E-CITE-SECTION", citation.location,
                           f"{citation.address}: {entry_id} resolves, its section does not{refused}a heading its repair "
                           "labels may hold it", f"an address of {entry_id}", citation.address,
-                          f"repair the form at {self.location}, then check again: tessr check; if no heading is meant to "
+                          f"repair the form at {place_in_next(self.location)}, then check again: tessr check; if no heading is meant to "
                           f"hold {segment}, correct the address", path=citation.path)
 
 
@@ -3074,6 +3076,10 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
                                   error.expected, error.found, error.next, path=registry.path))
     else:
         files = tree.folded(registry.path)
+        for path in filter(registry.unrecordable, tree.files(registry.path)):
+            refused = portability_error(registry, path, files)
+            if refused is not None:
+                out.append(refused)
         for path in judgement.candidates:
             outcome = registry.template.parse(registry.locator(path))
             if outcome.kind == REFUSED:
@@ -3115,8 +3121,9 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
     path, the template's rendering, since a reader of the folder tells a record from the files beside it by its
     name alone."""
     recorded = registry.repo_path(entry.row.locator)
-    move = renaming(not isinstance(tree, WorktreeTree) or tree.tracked(entry.path),
-                    f"{operand(entry.path)} {operand(recorded)}")
+    if not is_utf8(entry.path):
+        return portability_error(registry, entry.path)
+    move = renaming(not isinstance(tree, WorktreeTree) or tree.tracked(entry.path), [entry.path, recorded])
     return Diagnostic("E-ENTRY-NAME", entry.path,
                       f"the file of {entry.entry_id} has a name the template of registry {registry.key}, "
                       f"{registry.template.source}, does not name, so a reader of the folder cannot tell it from the "
@@ -3177,34 +3184,37 @@ def candidate_title(registry: Registry, judgement: Judgement, member: str) -> st
 
 
 def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, judgement: Judgement,
-                       member: str, stated: int | None) -> str | None:
-    """The `next:` of an unregistered candidate that states the number of an Entry this clone's Ledger holds and that is
+                       member: str, stated: int | None) -> tuple[str, str] | None:
+    """The `next:` of an unregistered candidate, with what `found` then ends with, a text that this line names and does not
+    repeat, that states the number of an Entry this clone's Ledger holds and that is
     no plain adoption, None for any other. A pending Entry (AC-30, ADR-26.2.24.7): its relink alone where the candidate
     has the title its number was given under and this clone gave it, else the choice, which names that title. An Entry
     bound to another document (ADR-2.2, *The number then goes to the document that landed*), where the default branch
     states its number in `member` and not at its recorded place: the relink `--now`, alone where that branch lacks the
     document the Entry is bound to, else the choice."""
-    path = operand(member)
     pending = judgement.stated_pending.get(member)
     if pending is not None:
         given = ledger.granted_under(git, judgement.head.commit, {pending.row.number}).get(pending.row.number, []) \
             if judgement.head.commit else []
-        relink, title = f"tessr relink {pending.entry_id} {path}", candidate_title(registry, judgement, member)
+        relink, title = command("tessr relink", [pending.entry_id, member]), candidate_title(registry, judgement, member)
         if any(grant.title is not None and grant.title == title and grant.clone == held_clone_id(git.git_dir())
                for grant in given):
-            return relink
+            return relink, ""
         named = given[0].title if given else None
-        return (f"if it is {pending.entry_id}{f', {quoted(named)}' if named else ''}: {relink}; if it is a new document: "
-                f"{_unnumbered(registry, pending.entry_id)}, then adopt it: tessr adopt <its path> --plan")
+        shown = title_in_next(named, "") if named else ""
+        return (f"if it is {pending.entry_id}{f', {shown}' if shown else ''}: {relink}; if it is a new document: "
+                f"{_unnumbered(registry, pending.entry_id)}, then adopt it: tessr adopt <its path> --plan",
+                f"; {pending.entry_id} was granted as {literal(named)}" if named and not shown else "")
     entry = judgement.entries.get(stated) if stated is not None else None
     if entry is None or not entry.resolves or not landed_instead(git, index, state, registry, entry.row, member):
         return None
-    relink = f"tessr relink {entry.entry_id} {path} --now"
+    relink = command("tessr relink", [entry.entry_id, member], "--now")
     if not landed_pending(git, index, registry, entry.row, state.coordinate):
-        return relink
-    return (f"if {entry.entry_id} is this {'row' if registry.is_file else 'file'}: {relink}; if {entry.entry_id} is "
-            f"{operand(entry.member)}: {_unnumbered(registry, entry.entry_id, 'this')}, then adopt it: tessr adopt "
-            "<its path> --plan")
+        return relink, ""
+    this, other = "row" if registry.is_file else "file", in_next(entry.member, "")
+    return (f"if {entry.entry_id} is this {this}: {relink}; if {entry.entry_id} is {other or f'the {this} it is bound to'}: "
+            f"{_unnumbered(registry, entry.entry_id, 'this')}, then adopt it: tessr adopt <its path> --plan",
+            "" if other else f"; {entry.entry_id} is bound to {literal(entry.member)}")
 
 
 def _unnumbered(registry: Registry, entry_id: str, whose: str = "its") -> str:
@@ -3220,7 +3230,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                         relinking: dict[str, str] | None, fetched: bool,
                         claimed: Callable[[str, int], str], flown: dict[str, str] | None = None,
                         fresh: Callable[[int], bool] = lambda number: False,
-                        holder: Callable[[str, int | None], str | None] = lambda member, stated: None
+                        holder: Callable[[str, int | None], tuple[str, str] | None] = lambda member, stated: None
                         ) -> list[Diagnostic]:
     """C3 for one registry (the caller decides by tree kind); a file whose name the template refuses, or whose name is
     not portable, is that defect's one error (`E-FORM-NAME`, `E-FORM-PORTABLE`), since it cannot be adopted as named.
@@ -3260,18 +3270,17 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     def remedy(member: str, stated: int | None) -> str:
         if member in drafted:
             return "tessr sync"
-        path = operand(member)
         earlier = judgement.earlier_files.get(member)
         if earlier is not None:
-            return f"tessr relink {earlier.entry_id} {path}"
+            return command("tessr relink", [earlier.entry_id, member])
         held = holder(member, stated)
         if held is not None:
-            return held
+            return held[0]
         if stated is not None:
             entry = by_number.get(stated)
             if entry is None and not registry.is_file and stated in released:
                 return renaming_next(member)
-            return f"tessr relink {entry.entry_id} {path}" if entry is not None else adoption(member)
+            return command("tessr relink", [entry.entry_id, member]) if entry is not None else adoption(member)
         named = None if registry.is_file else \
             detect.stated_number(registry.template.source, registry.prefix, registry.locator(member))
         words, adopt = renamed(registry, judgement, member, named) if named is not None else \
@@ -3279,9 +3288,9 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if not unbound:
             return f"{words}: {adopt}" if words else adopt
         if len(unbound) == 1:
-            return f"if it is that entry: tessr relink {unbound[0].entry_id} {path}; if it is a new document: {adopt}"
+            return f"if it is that entry: {command('tessr relink', [unbound[0].entry_id, member])}; if it is a new document: {adopt}"
         listed = ", ".join(entry.entry_id for entry in unbound)
-        return (f"if it is one of the unbound entries {listed}: tessr relink <its id> {path}; if it is a new document: "
+        return (f"if it is one of the unbound entries {listed}: {command('tessr relink', [Blank('<its id>'), member])}; if it is a new document: "
                 f"{adopt}")
 
     places = Places(entry.row for entry in judgement.entries.values() if entry.state == REMOVED)
@@ -3314,7 +3323,8 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if flown is not None:
             flown[location] = member
         if counter is None or member in drafted:
-            return adoption_said(Diagnostic("E-ENTRY-UNREGISTERED", location, message, expected, found,
+            held = holder(member, stated) if member not in drafted and member not in judgement.earlier_files else None
+            return adoption_said(Diagnostic("E-ENTRY-UNREGISTERED", location, message, expected, found + (held or ("", ""))[1],
                                             offered(member, stated), path=registry.path if registry.is_file else member))
         entry_id = registry.entry_id(stated)
         if remedy(member, stated) == adoption(member) and fresh(stated):
@@ -3353,7 +3363,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if moved is not None:
             add(member, Diagnostic("E-ENTRY-UNREGISTERED", member, message, "every candidate an entry",
                                    moved_file(moved.entry.entry_id, moved.recorded, moved.retired),
-                                   f"git mv {operand(member)} {operand(moved.recorded)}", path=member))
+                                   renaming(True, [member, moved.recorded]), path=member))
             continue
         foreign = states_foreign(registry, member)
         add(member, finding(member, message + (FOREIGN_SAID.format(id=foreign) if foreign is not None else ""),
@@ -3469,7 +3479,7 @@ class Placed:
 def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, str]], where: Landing | None,
                     landed: Callable[[Registry], frozenset[str]],
                     left_out: Callable[[Registry, str], bool], placed: Placed | None = None,
-                    ahead: Mapping[str, str] = {}, remote: str = "") -> list[Diagnostic]:
+                    ahead: Mapping[str, tuple[str, str]] = {}, remote: str = "") -> list[Diagnostic]:
     """`errors` with the `next:` of each `E-ENTRY-UNREGISTERED` `flown` names, by location, its Registry and candidate,
     the order that passes (ADR-8.2): the storage change lands without the candidates, then they are adopted, in the
     rows of ADR-26.2.19's table, where the user stands (`where`). In a staged tree, `placed` sorts the candidates of
@@ -3483,7 +3493,7 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
     keeps its own `next:`. A candidate the changed storage itself leaves out (`left_out`: an `exclude` pattern of the
     change, say) is no candidate once it lands, so its route ends at the landing: `tessr adopt` would refuse it
     (ADR-26.2.24.7). `ahead`, by Registry, is the one `next:` of every such finding of it while the change makes a
-    candidate of a file `HEAD` holds as none (`landed_ahead`). `remote`, the remote a commit's route lands on. Each message then says whether its `next:` adopts
+    candidate of a file `HEAD` holds as none, and what ends its `found` (`landed_ahead`). `remote`, the remote a commit's route lands on. Each message then says whether its `next:` adopts
     (`adoption_said`)."""
     named: dict[str, list[str]] = {}
     registries: dict[str, Registry] = {}
@@ -3511,7 +3521,8 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
         if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown:
             registry, member = flown[error.location]
             if registry.key in ahead:
-                error = adoption_said(replace(error, next=ahead[registry.key]))
+                route, left = ahead[registry.key]
+                error = adoption_said(replace(error, found=error.found + left, next=route))
             elif registry.key in routes and member in named[registry.key]:
                 error = adoption_said(replace(error, next=routes[registry.key]))
         out.append(error)
@@ -3537,8 +3548,9 @@ def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
 
 
 def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
-                 candidates: Iterable[tuple[Registry, str]]) -> dict[str, str]:
-    """By Registry, the `next:` of its unregistered `candidates` while its storage in flight makes a candidate of a file
+                 candidates: Iterable[tuple[Registry, str]]) -> dict[str, tuple[str, str]]:
+    """By Registry, the `next:` of its unregistered `candidates`, and what ends their `found`, the patterns that a `next:`
+    does not repeat (ADR-26.2.24.14), while its storage in flight makes a candidate of a file
     that `HEAD` (a commit's first parent) holds and that `HEAD`'s own configuration makes none (ADR-8.2): no restore
     leaves it out, no adoption precedes the landing, and a protected default branch refuses the tree that would land. It
     lands first the patterns that exclude those files, for a Ledger that has granted no number those alone that keep its
@@ -3562,9 +3574,10 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
         taken = [(member, entry.path) for member in members if not registry.is_file and member in bound
                  and (entry := judgement.entries[bound[member]]).resolves]
         if taken:
-            renames = " and of ".join(f"{operand(member)}, whose place {operand(place)} takes," for member, place in taken)
+            renames = " and of ".join(f"{file_in_next(member)}, whose place {in_next(place, 'another file')} takes,"
+                                       for member, place in taken)
             out[key] = out_of_operation(where, f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, "
-                                               "then make this change again")
+                                               "then make this change again"), ""
             continue
         held = judge(git, registry, None, beneath, index).candidates
         alone = [member for member in members if member in held and (own is None or member not in own.candidates)]
@@ -3573,16 +3586,19 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
         if not alone:
             continue
         if registry.is_file:
-            rows = ", ".join(registry.locator(member)[1:] for member in alone)
+            rows = [in_next(registry.locator(member)[1:], "") for member in alone]
             noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
-            change = f"this change without the {noun} {rows} of {operand(registry.path)}"
+            change = (f"this change without the {noun} {', '.join(rows) if all(rows) else 'named above'} of "
+                      f"{file_in_next(registry.path)}")
             said, adopt = f"then write {them} back and adopt {them}", adoption(*alone)
             out[key] = out_of_operation(where, f"{_committed(where, change)}, {said}: {adopt}" if where.on_default else
-                                        land(change, where.remote, where.branch, adopt, said))
+                                        land(change, where.remote, where.branch, adopt, said)), ""
             continue
         patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
-        out[key] = split_next(where, [(f"the patterns {patterns} added to registries.{key}.storage.exclude", frozenset()),
-                                      ("this change", frozenset())], {REGISTRIES_FILE: {}})
+        plain = all(in_next(registry.locator(member), "") for member in alone)
+        said = f"the patterns {patterns}" if plain else "a pattern for each file named above,"
+        out[key] = split_next(where, [(f"{said} added to registries.{key}.storage.exclude", frozenset()),
+                                      ("this change", frozenset())], {REGISTRIES_FILE: {}}), "" if plain else f"; the patterns: {patterns}"
     return out
 
 
@@ -3603,7 +3619,7 @@ def committed_route(key: str, members: list[str], adopted: list[str], remote: st
     """The route of `in_flight_nexts` for Registry `key` in a commit, as CI judges one (ADR-8.2): nothing to unstage,
     so the storage change lands without `members` first, then the adoption of `adopted`, those of them the change
     keeps candidates, is planned (ADR-26.2.24.7); none, and the route ends at the landing."""
-    route = f"land the change to registries.{key}.storage without {', '.join(operand(member) for member in members)}"
+    route = f"land the change to registries.{key}.storage without {files_in_next(members)}"
     adopt = adoption(*adopted)
     return f"{route} first, then adopt again: {after_fetch(remote, adopt)}" if adopted else route
 
@@ -3620,12 +3636,12 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
     if not alone:
         route = f"land the change to registries.{key}.storage alone"
         return f"{route} first, then adopt again: {after_fetch(where.remote, adoption(*adopted))}" if adopted else route
-    restore = "git restore --staged -- " + " ".join(operand(literal(path)) for path in restored) + " && " if restored else ""
+    restore = "git restore --staged -- " + " ".join(map(named_file, restored)) + " && " if restored else ""
     commit = f"{restore}{commit_staged(f'Change the storage of {key}')} -- {REGISTRIES_FILE}"
     adopt = adoption(*adopted) if adopted else None
     if carried:
         route = (f"{commit}; land the change to registries.{key}.storage without "
-                 f"{', '.join(operand(member) for member in carried)} first")
+                 f"{files_in_next(carried)} first")
         if adopt and not where.on_default:
             adopt = after_fetch(where.remote, adopt)
         return f"{route}, then adopt again: {adopt}" if adopt else route
@@ -4092,7 +4108,7 @@ class Withheld:
         """The `next:` that offers `address` as a choice: the Entry read first, then written knowing its state."""
         if self.chooses(address):
             return (f"if it means the retired {address}, write {address}; if it means its successor, write "
-                    f"{self.successor}; read them first: tessr brief {self.entry_id}")
+                    f"{in_next(self.successor, 'the successor named above')}; read them first: tessr brief {self.entry_id}")
         state = "removed" if self.state == REMOVED else "retired"
         return f"if it means the {state} {address}, read it first, then write {address}: tessr brief {self.entry_id}"
 
@@ -4320,7 +4336,7 @@ def former_error(state: DesiredState, citation: Citation, granted: Callable[[], 
                                                identity.STALE_NEXT, rewrites=(citation.rewritten(new),),
                                                path=citation.path))
     choices = [f"rewrite it as {new} if it means that of registry {key}" for key, new in reading.rewrites]
-    choices += [f"write it as code if it means {address} of registry {key}, no longer declared"
+    choices += [f"write it as code if it means {address} of registry {in_next(key, 'named above')}, no longer declared"
                 for key in reading.undeclared]
     granted_by = [ledger.ledger_ref(key) for key in sorted([*(key for key, _ in reading.owners), *reading.undeclared])]
     return as_written(citation, Diagnostic(
@@ -4369,8 +4385,9 @@ class Drafts:
     granted: dict[str, str]
     choices: dict[str, tuple[str, ...]]
     """The final ids of each Provisional id two documents had, the tree stating no draft of it (`drafts.choices`)."""
-    meaning: Callable[[str], str]
-    """What names the document that such a final id was given to: its title in quotes, or the place it was adopted at."""
+    meaning: Callable[[str], tuple[str, str]]
+    """What names the document that such a final id was given to, its title in quotes or the place it was adopted at: as a
+    message says it, then as a `next:` does."""
     stated: frozenset[str]
     declared: frozenset[tuple[str, int]]
     document: Callable[[str], DraftDocument]
@@ -4486,13 +4503,18 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
         was = held.adopted(stated_number(draft), registry.locator(draft.member)) if draft.member is not None else None
         return errors if was is None else judged(held.sizes([was])[was])
 
-    def meaning(final: str) -> str:
+    def meaning(final: str) -> tuple[str, str]:
         parsed = grammar.parse(final)
-        registry = next(registry for registry in state.registries.values() if registry.prefix == parsed.prefix)
-        under = ledger.granted_under(git, heads[registry.key].commit, {parsed.number}).get(parsed.number)
+        registry = next((registry for registry in state.registries.values() if registry.prefix == parsed.prefix), None)
+        head = heads.get(registry.key) if registry is not None else None
+        under = ledger.granted_under(git, head.commit, {parsed.number}).get(parsed.number) if head is not None else None
         if not under:
-            return final
-        return f'"{under[0].title}"' if under[0].title is not None else registry.repo_path(under[0].place)
+            return final, final
+        otherwise = f"the document of {final}"
+        if under[0].title is not None:
+            return literal(under[0].title), title_in_next(under[0].title, otherwise)
+        path = registry.repo_path(under[0].place)
+        return path, in_next(path, otherwise)
 
     return Drafts(granted, {draft: finals for key, registry in state.registries.items()
                             for draft, finals in choices(registry, heads.get(key)).items()}, meaning, frozenset(by_id),
@@ -4888,13 +4910,13 @@ def draft_error(code: str, citation: Citation, drafted: Drafts) -> Diagnostic:
     `E-CITE-PROVISIONAL`."""
     head = citation.address.split(".", 1)[0]
     if code == "E-CITE-STALE" and head in drafted.choices:
-        meant = [(final, drafted.meaning(final)) for final in drafted.choices[head]]
+        meant = [(final, *drafted.meaning(final)) for final in drafted.choices[head]]
         return Diagnostic("E-CITE-STALE", citation.location,
                           f"{head} is a provisional id {count_word(len(meant))} documents had: "
-                          + "; ".join(f"{final}, {document}" for final, document in meant),
+                          + "; ".join(f"{final}, {document}" for final, document, _ in meant),
                           "an id of one document", head,
                           "; or ".join(f"rewrite it as {final}{citation.address[len(head):]} if it means {document}"
-                                       for final, document in meant), path=citation.path)
+                                       for final, _, document in meant), path=citation.path)
     if code == "E-CITE-STALE":
         final = drafted.granted[head] + citation.address[len(head):]
         message = f"{head} is a provisional id that tessr sync granted {drafted.granted[head]}"
@@ -4988,7 +5010,7 @@ def name_number_error(citation: Citation, named: NamesJudgement, state: DesiredS
     return Diagnostic(NAME_NUMBER, citation.location,
                       f"{citation.address} is a number of the global registry {named.registry.key}; a name is cited by "
                       "writing it, never by its number", name or address or "the words you mean", citation.address,
-                      f"write the name {name} in its place" if name is not None
+                      f"write the name {in_next(name, 'above')} in its place" if name is not None
                       else f"cite {address}" if address is not None else WORDS_NEXT,
                       path=citation.path)
 
@@ -5091,7 +5113,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
             near = nears[registry.key, parsed.number]
             out.append(fetch_dependent(lambda fetched: Diagnostic(
                 "E-CITE-UNKNOWN", citation.location,
-                unknown_message(state, registry, current, parsed.number, fetched, vacant), highest, parsed.entry_id,
+                unknown_message(state, registry, current, parsed.number, fetched, vacant), highest, vacant_found(registry, parsed.entry_id, vacant),
                 unknown_next(state, registry, current, parsed.number, fetched, vacant, tree.label),
                 suggestions=near, path=citation.path), fetched))
         elif code == "E-CITE-RELEASED":
@@ -5215,7 +5237,7 @@ def name_verdicts(table: CitationTable, named: NamesJudgement, lasting: bool,
             last = hops[-1] if hops else None
             after = ", retired with its entry" + "".join(
                 "; superseded by " + (f'"{hop["name"]}"' if hop.get("name") else hop["address"]
-                                      + (f' "{hop["title"]}"' if hop["title"] is not None else ""))
+                                      + (" " + literal(hop["title"]) if hop["title"] is not None else ""))
                 + f", {hop['state']}" for hop in hops)
             successor = (last["title"] if last is not None and last["title"] is not None and last["state"] == BOUND
                          and grammar.parse(last["address"]).prefix == named.registry.prefix else None)
@@ -5225,7 +5247,7 @@ def name_verdicts(table: CitationTable, named: NamesJudgement, lasting: bool,
             else:
                 expected, remedy = "a name this tree declares", reworded(citation.name, bindings)
         out.append(Diagnostic("E-CITE-NAME-RETIRED", citation.location,
-                              f'"{citation.name}" is a retired name{after}, and this tree no longer declares it', expected, f'the retired name "{citation.name}"', remedy,
+                              f'{literal(citation.name)} is a retired name{after}, and this tree no longer declares it', expected, f'the retired name {literal(citation.name)}', remedy,
                               path=citation.path))
     return out
 
@@ -6225,7 +6247,7 @@ def as_debt(error: Diagnostic, tree: str) -> Diagnostic:
                                                                  next=pathed(form.next)))
 
 
-DEBT_NEXT = 'remove "{path}" from citations.debt in ' + REGISTRIES_FILE
+DEBT_NEXT = 'remove {path} from citations.debt in ' + REGISTRIES_FILE
 NO_DEBT_FOUND = "a file with no such finding"
 """What `E-DEBT-STALE` found for a listed file it holds with no finding counted as debt, neither list matching it
 (ADR-8.2): a case `tessr setup detect` and `tessr setup declare` drop in their write."""
@@ -6293,7 +6315,7 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
         if path in folders:
             found, next_action = "a folder", folder_debt_next(path, folders[path], holding, listed)
         elif present[path] is None and path in renamed:
-            found, next_action = "no such file", DEBT_RENAMED_NEXT.replace("{to}", renamed[path])
+            found, next_action = "no such file", DEBT_RENAMED_NEXT.replace("{to}", in_next(renamed[path], "a new name"))
         elif present[path] is None:
             found, next_action = "no such file", DEBT_MOVED_NEXT
         else:
@@ -6308,11 +6330,12 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
             continue
         out.append(Diagnostic("E-DEBT-STALE", _debt_at(line, column),
                               f"{path}{STALE_LISTED} and holds no finding counted as debt",
-                              "a file that holds debt", found, next_action.format(path=path), path=REGISTRIES_FILE))
+                              "a file that holds debt", found, next_action.replace("{path}", file_in_next(
+                                  path, quotes=not next_action.startswith("{path}")), 1), path=REGISTRIES_FILE))
     return out
 
 
-DEBT_FOLDER_NEXT = ('replace "{path}" in citations.debt in ' + REGISTRIES_FILE
+DEBT_FOLDER_NEXT = ('replace {path} in citations.debt in ' + REGISTRIES_FILE
                     + " with the path of each of its files that holds a finding: {files}")
 """`E-DEBT-STALE`'s `next:` for an entry naming a folder (ADR-8.2, RUL-169.1): the folder's files that hold a finding
 debt takes and no entry lists yet, each as a TOML string, the list's own form."""
@@ -6328,7 +6351,9 @@ def folder_debt_next(folder: str, files: dict[str, str | None], holding: set[str
                   key=lambda path: path.encode("utf-8", "surrogateescape"))
     if not owed:
         return DEBT_NEXT
-    return DEBT_FOLDER_NEXT.replace("{files}", ", ".join(detect.toml_string(path) for path in owed))
+    files_said = ", ".join(detect.toml_string(path) for path in owed) if all(in_next(path, "") for path in owed) else \
+        "those whose findings tessr check --debt lists"
+    return DEBT_FOLDER_NEXT.replace("{files}", files_said)
 
 
 def _declared_prefixes(state: DesiredState, bump: Form | None) -> tuple[list[Registry], list[str]]:
@@ -6508,13 +6533,14 @@ def _differing_files(git: Git, commit: str, paths: set[str]) -> set[str]:
         return set()
     listed = sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
     committed: dict[str, tuple[str, str]] = {}
-    for record in git.check("ls-tree", "-z", "--full-tree", commit, "--", *listed).stdout.split(b"\0"):
+    for record in git.check("ls-tree", "-r", "-z", "--full-tree", commit).stdout.split(b"\0"):
         if record:
-            meta, _, path = record.partition(b"\t")
-            mode, _, blob = meta.decode("ascii").split()
-            committed[path.decode("utf-8", "surrogateescape")] = (mode, blob)
+            meta, _, name = record.partition(b"\t")
+            if (path := name.decode("utf-8", "surrogateescape")) in paths:
+                mode, _, blob = meta.decode("ascii").split()
+                committed[path] = (mode, blob)
     files = [path for path in listed if path in committed and regular(git.worktree / path)]
-    hashed = dict(zip(files, git.check("hash-object", "--", *files).text.split())) if files else {}
+    hashed = git.hashed(files, lambda path: (git.worktree / path).read_bytes()) if files else {}
     modes = git.run("config", "--bool", "core.fileMode").stdout.strip() != b"false"
     differ = set()
     for path in listed:

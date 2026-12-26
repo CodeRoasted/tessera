@@ -275,6 +275,19 @@ def test_ac323_every_root_holds_its_brief_and_every_section_its_bytes(world, fix
     assert nodes["ADR-1.2"]["title"] == "Inner" and nodes["ADR-1.2"]["parent"] == "ADR-1", nodes["ADR-1.2"]
 
 
+def test_ac323_each_root_holds_the_path_its_row_records_and_an_entry_the_tree_lost_its_last_title(world, fixture):
+    # refs: AC-323, ADR-30.2.1
+    clone, _, commit = fixture
+    nodes = graph(world, clone, commit)[0]["nodes"]
+    recorded = {node["address"]: node["recorded"] for node in nodes if node["parent"] is None}
+    assert {address: recorded[address] for address in ("ADR-1", "ADR-2", "ADR-3", TASK_1)} == {
+        "ADR-1": ADR_1, "ADR-2": ADR_2, "ADR-3": ADR_3, TASK_1: "docs/tasks.md"}, recorded
+    assert not [node["address"] for node in nodes if node["parent"] is not None and "recorded" in node]
+    lost = next(node for node in nodes if node["address"] == "ADR-3")
+    assert lost["title"] is None and lost["text"], lost
+    assert {node["address"]: node["last_title"] for node in nodes if "last_title" in node} == {"ADR-3": "Old decision"}
+
+
 def test_ac323_citations_equal_the_briefs_cites_and_the_citers(world, fixture):
     clone, _, commit = fixture
     answer, _ = graph(world, clone, commit)

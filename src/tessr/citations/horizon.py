@@ -23,7 +23,7 @@ from ..config.config import REGISTRIES_FILE, SCHEMA_VERSION, DesiredState
 from ..config.declare import discover
 from ..config.detect import stated_number
 from ..foundation import toml
-from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError
+from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError, listed_in_next, operand
 from ..foundation.gitio import Git
 from ..registries import ledger
 from ..registries.converge import stated_history
@@ -59,7 +59,7 @@ def _chain_error(source: str, start: str, newest: str, key: str | None) -> Diagn
                       f"descends from {newest[:12]} nor precedes it",
                       "the configuration's key, every Ledger's start and the witness of the clears on one chain of "
                       "descendants", f"{start[:12]} beside {newest[:12]}",
-                      f"tessr ledger reset {key} --plan" if key is not None else FIX_NEXT, path=REGISTRIES_FILE,
+                      f"tessr ledger reset {operand(key)} --plan" if key is not None else FIX_NEXT, path=REGISTRIES_FILE,
                       exit=EXIT_ENVIRONMENT)
 
 
@@ -147,7 +147,7 @@ def back_error(proposed: str | None, start: str, text: str | None, state: Desire
     named = proposed[:12] if proposed is not None else "the root"
     rewrite = back_rewrite(text, start) if text is not None else None
     after = (f"name a first-parent commit after the horizon: git log --first-parent --format=%H "
-             f"{start}..{state.default_ref}") if state is not None else FIX_NEXT
+             f"{operand(f'{start}..{state.default_ref}')}") if state is not None else FIX_NEXT
     return Diagnostic("E-CHECK-START", LOCATION, "a horizon never moves back",
                       f"[horizon] start at {start[:12]} or a first-parent commit of the default branch that descends "
                       "from it", f"{named}, which does not descend from the horizon {start[:12]}", after,
@@ -159,7 +159,7 @@ def unlisted_error(proposed: str, state: DesiredState) -> Diagnostic:
     return Diagnostic("E-CHECK-START", LOCATION, "the horizon must be a first-parent commit of the default branch",
                       f"a first-parent commit of {state.default_branch} at {short(state.coordinate)}",
                       f"{proposed[:12]}, no first-parent commit of {state.default_branch}",
-                      f"name a commit this lists: git log --first-parent --format=%H {state.default_ref}",
+                      f"name a commit this lists: git log --first-parent --format=%H {operand(state.default_ref)}",
                       path=REGISTRIES_FILE)
 
 
@@ -320,8 +320,8 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
     others = other_changes(desired, judged)
     files = sorted(path for path in changed() or () if path != REGISTRIES_FILE)
     if others or files:
-        parts = ([(f"the change to {', '.join(others)}", frozenset())] if others else []) + \
-                ([(f"the change to {', '.join(files)}", frozenset())] if files else []) + \
+        parts = ([(f"the change to {listed_in_next(others, 'key')}", frozenset())] if others else []) + \
+                ([(f"the change to {listed_in_next(files, 'file')}", frozenset())] if files else []) + \
                 [(MOVE_PART, frozenset({KEY}))]
         listed = ", ".join([*others, *files])
         return Diagnostic("E-CHECK-START", LOCATION, f"the judged tree moves the horizon and also changes {listed}",
@@ -394,8 +394,10 @@ def reinstall_refusal(git: Git, judged: dict[str, Any], text: str | None, coordi
     remote = allocator.get("remote") if isinstance(allocator, dict) else None
     if not isinstance(remote, str):
         return None
-    heads = git.refs(ledger.REF_PREFIX, f"refs/tessera/fetched/{remote}/")
-    read = git.read_objects([f"{oid}:start" for oid in heads.values()]) if heads else {}
+    held = [{name[len(prefix):]: oid for name, oid in git.refs(prefix).items()}
+            for prefix in (ledger.REF_PREFIX, f"{ledger.FETCHED_PREFIX}{remote}/")]
+    heads = [oid for refs in held for oid in (refs[key] for key in refs.keys() - ledger.copies(git, refs).keys())]
+    read = git.read_objects([f"{oid}:start" for oid in sorted(set(heads))]) if heads else {}
     starts = [data[1].decode("ascii", "replace").strip() for data in read.values() if data is not None]
     starts += [start for start in (ledger.cleared_start(git, remote), history_start(git, coordinate))
                if start is not None]

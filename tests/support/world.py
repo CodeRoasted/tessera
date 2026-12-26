@@ -878,7 +878,7 @@ COUNTED_STAMP = re.compile(r"^  (\S+) absent, judged as its initialisation: coun
 """A Ledger's line of the full stamp that `tessr fix --plan` and `tessr check --verbose` print, where it holds a counted
 number: the first notice then stands beside it, and beside no other text of the two."""
 PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|are) passed over: [0-9a-f]{12}, a ledger head "
-                         r"this clone holds, records (?:it|them)(?: and \S.*)?, and \S+'s ledger does not$")
+                         r"this clone holds, records (?:it|them)(?: and \S.*)?, and (?:\S+|this clone)'s ledger does not$")
 """What a run that steps over a number says, once, on standard error (ADR-2.2, *A Ledger head that git holds is on record
 too*): printed by the commands that give a number (`GIVING`)."""
 GIVING = (("mint",), ("adopt",), ("sync",), ("draft", "stop"))
@@ -924,6 +924,11 @@ DEBT_GROWN = re.compile(r"^tessr: notice\[debt\]: (this commit|the working tree|
                         r"to the debt of .+ \(\d+ → \d+\)$")
 """A debt file a judged tree's debt grows in (ADR-8.2): printed by `tessr check` on standard error, after the findings,
 the unfinished notices and the debt list, one line per file."""
+
+EXPORT_NOTICE = re.compile(r"^tessr: notice\[export\]: .+$|^withheld titles, addresses and files the text may still show:$|^  \S.*$")
+"""What `tessr kb export` alone prints before it writes the file of a view that withholds something (AC-2,
+AC-645), on standard error where no terminal reads it: its notice, the notice's second line, and the list."""
+
 
 HOOK_NOTICE = "tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked"
 """The line a command that writes what a commit carries prints on standard error in a clone with no pre-commit hook,
@@ -1017,6 +1022,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 or line in (HOOK_NOTICE, REWRITE_HOOK_NOTICE)
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)
+                or argv[:2] == ("kb", "export") and EXPORT_NOTICE.match(line)
                 or argv[:2] == ("setup", "clear") and RUNTIME_KEPT.match(line)
                 or any(argv[:len(words)] == words for words in COUNTING) and NAMES_COUNTED.match(line)
                 or argv[:1] in (("check",), ("fix",)) and (counted := NAMES_COUNTED.match(line)) is not None

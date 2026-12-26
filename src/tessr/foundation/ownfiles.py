@@ -27,8 +27,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import walk
-from .errors import Diagnostic, TesseraError, escaped, operand
-from .runtime import LINK_MET, OPEN, UNFOLLOWED, leads_to_file, remove as _removed, rename, write_atomic, write_new
+from .errors import Diagnostic, TesseraError, file_in_next, operand, visible
+from .runtime import LINK_MET, OPEN, UNFOLLOWED, leads_to_file, rename, write_atomic, write_new
+from .runtime import remove as _removed
 
 GIT = ".git"
 FOLDER = ".tessera/"
@@ -163,12 +164,12 @@ def _refusal(worktree: Path, path: str, kind: str = "file") -> LeadsOut:
     root = os.path.realpath(worktree)
     link = next((at for at in _links(root, path) if (at != path or kind == "folder") and not _folder(root, at)[1]), path)
     try:
-        leads = f"a link to {escaped(os.readlink(os.path.join(worktree, link)))}"
+        leads = f"a link to {visible(os.readlink(os.path.join(worktree, link)))}"
     except OSError:
         leads = "a link"
-    path, link = escaped(path), escaped(link)
+    path, link = visible(path), visible(link)
     if link == path and f"{path}/" != FOLDER and kind == "file":
-        name = operand(path)
+        name = file_in_next(path)
         return LeadsOut(Diagnostic(
             "E-ENGINE-UNREACHABLE", path, "this file is a link, and tessr reads and writes no file of its own through one",
             "a file, not a link", f"{path} is {leads}",

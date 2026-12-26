@@ -33,7 +33,8 @@ from ..documents import address as grammar
 from ..documents.markdown import (TableCell, cells_under, parse, plain_text, plain_text_sources, split_lines,
                                   table_rows)
 from ..foundation import leftout, toml
-from ..foundation.errors import Diagnostic, TesseraError, adoption, literal, quoted
+from ..foundation.errors import (Diagnostic, TesseraError, adoption, branch_in_next, in_next, literal, name_in_next,
+                                 operand, quoted)
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
 from . import moves as moving
@@ -607,7 +608,7 @@ def entry_unbound(judgement: NamesJudgement, number: int, remedy: str | None = N
     if remedy is None:
         remedy = _unbound_remedy(judgement, number, where)
     holder, declarer = ("registry", "registry") if where == REGISTRIES_FILE else ("row", "declaring row")
-    found = ", ".join(f'"{name}"' for name in names) + " declared nowhere" if names else "no name bound to it"
+    found = ", ".join(map(literal, names)) + " declared nowhere" if names else "no name bound to it"
     return Diagnostic("E-ENTRY-UNBOUND", where, f"{entry} is unbound in the {judgement.label} tree: "
                       f"no {declarer} declares any of its names",
                       f"a {holder} declaring one of its names", found, remedy, path=where,
@@ -651,7 +652,7 @@ def bound_titles(state: DesiredState, judgement: NamesJudgement) -> dict[str, tu
             if (bound.number == row.number and bound.state == ACTIVE and bound.name not in registry.names
                     and (bound.name == registry.title or not listed)):
                 out[bound.name] = (f"{REGISTRIES_FILE}:{line}:{start + 1}",
-                                   f'list it in names to keep it (names = ["{bound.name}"]), or retire it: '
+                                   f"list it in names to keep it{f" (names = [{said}])" if (said := in_next(bound.name, "", quotes=True)) else ""}, or retire it: "
                                    f"tessr retire --name {quoted(bound.name)} --plan")
     return out
 
@@ -683,10 +684,10 @@ def row_findings(state: DesiredState, judgement: NamesJudgement) -> tuple[list[D
             why = shape_refusal(declared.name, prefixes)
             if why is not None:
                 refused.add((declared.path, declared.line, declared.name))
-                out.append(Diagnostic("E-NAME-SHAPE", declared.location, f'the name "{declared.name}" breaks the name '
+                out.append(Diagnostic("E-NAME-SHAPE", declared.location, f'the name {literal(declared.name)} breaks the name '
                                       f"grammar: {why}", "NFC, 2 to 64 code points, a word character first and last, "
                                       "inside word characters, - . ' / + & and single spaces, and no address",
-                                      f'"{declared.name}"', "declare a form the grammar admits, as an alias if needed",
+                                      literal(declared.name), "declare a form the grammar admits, as an alias if needed",
                                       path=declared.path))
                 continue
             key = name_key(declared.name, state.slugs)
@@ -702,13 +703,13 @@ def row_findings(state: DesiredState, judgement: NamesJudgement) -> tuple[list[D
                              "one row per entry")
             elif bound is not None and numbers and bound.number not in numbers:
                 other = next(iter(numbers))
-                duplicate = (f"{registry.entry_id(other)}, whose name \"{numbers[other].name}\" this row also declares",
+                duplicate = (f"{registry.entry_id(other)}, whose name {literal(numbers[other].name)} this row also declares",
                              "the names of one entry in one row")
             if duplicate is not None:
                 refused.add((declared.path, declared.line, declared.name))
                 out.append(Diagnostic("E-NAME-DUPLICATE", declared.location,
-                                      f'the name "{declared.name}" collides with {duplicate[0]}', duplicate[1],
-                                      f'"{declared.name}"', "remove this declaration, or declare another name",
+                                      f'the name {literal(declared.name)} collides with {duplicate[0]}', duplicate[1],
+                                      literal(declared.name), "remove this declaration, or declare another name",
                                       path=declared.path, hides="E-NAME-UNREGISTERED"))
                 continue
             own.setdefault(key, declared)
@@ -758,21 +759,21 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
             elif bound.name in rename:
                 remedy = rename[bound.name]
             elif bound.name in judgement.default_names:
-                remedy = (f'merge {merged}, whose tree declares "{bound.name}": git merge {merged}; to remove the '
-                          f"name on this branch, retire it: tessr retire --name {quoted(bound.name)}")
+                remedy = (f"merge {branch_in_next(merged)}, whose tree declares {name_in_next(bound.name)}: git merge "
+                          f"{operand(merged)}; to remove the name on this branch, retire it: tessr retire --name {quoted(bound.name)}")
             elif judgement.entries.get(bound.number) == UNBOUND:
                 remedy = _unbound_remedy(judgement, bound.number, where)
             elif where == REGISTRIES_FILE:
-                remedy = (f'restore "{bound.name}" in its registry in {REGISTRIES_FILE}; a name is removed by '
+                remedy = (f"restore {name_in_next(bound.name)} in its registry in {REGISTRIES_FILE}; a name is removed by "
                           f"retiring it, never by deleting it: tessr retire --name {quoted(bound.name)}")
             else:
-                remedy = f'restore "{bound.name}" in its row; a name is removed by retiring it, never by deleting it'
+                remedy = f"restore {name_in_next(bound.name)} in its row; a name is removed by retiring it, never by deleting it"
             holder, declarer = ("registry", "registry") if where == REGISTRIES_FILE else ("row", "declaring row")
             out.append(Diagnostic("E-NAME-UNBOUND", location,
-                                  f'the name "{bound.name}" of {entry} is bound in the ledger and no '
+                                  f'the name {literal(bound.name)} of {entry} is bound in the ledger and no '
                                   f"{declarer} declares it any more",
                                   f"a {holder} declaring every active name",
-                                  f'no {holder} declares "{bound.name}"', remedy,
+                                  f'no {holder} declares {literal(bound.name)}', remedy,
                                   path=REGISTRIES_FILE if bound.name in titles else where))
     for number in sorted(judgement.entries):
         if judgement.entries[number] == UNBOUND:
@@ -782,10 +783,10 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
         if bound is not None and bound.state == RELEASED and (written.path, written.line, name) not in refused:
             refused.add((written.path, written.line, name))
             out.append(Diagnostic("E-NAME-RELEASED", written.location,
-                                  f'the name "{name}" was released: it is plain words, never declared again',
-                                  "a name the ledger does not record as released", f'the released name "{name}"',
-                                  f"if this branch has not merged the release yet: git merge {merged}; if you declared it "
-                                  f'since: remove "{name}" from the row, since a released name is never bound again',
+                                  f'the name {literal(name)} was released: it is plain words, never declared again',
+                                  "a name the ledger does not record as released", f'the released name {literal(name)}',
+                                  f"if this branch has not merged the release yet: git merge {operand(merged)}; if you declared it "
+                                  f'since: remove {name_in_next(name)} from the row, since a released name is never bound again',
                                   path=written.path))
     if lasting:
         rows = refused_rows(refused)
@@ -797,8 +798,8 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
             else:
                 remedy = adoption(f"{declared_at.path}#{name}")
             out.append(Diagnostic("E-NAME-UNREGISTERED", declared_at.location,
-                                  f'the name "{name}" is declared and no ledger act binds it', "every declared name "
-                                  "bound by tessr mint or tessr adopt", f'the unregistered name "{name}"', remedy,
+                                  f'the name {literal(name)} is declared and no ledger act binds it', "every declared name "
+                                  "bound by tessr mint or tessr adopt", f'the unregistered name {literal(name)}', remedy,
                                   path=declared_at.path))
     return out
 
@@ -863,14 +864,14 @@ def creation_bindings(git: Git, state: DesiredState, floor: int | None
                 refusals.append(Diagnostic("E-NAME-SHAPE", declared.location, f'the name "{declared.name}" of registry '
                                            f"{row.registry} breaks the name grammar: {why}", "NFC, 2 to 64 code points, "
                                            "a word character first and last, inside word characters, - . ' / + & and "
-                                           "single spaces, and no address", f'"{declared.name}"',
+                                           "single spaces, and no address", literal(declared.name),
                                            "change the registry's names in a commit of its own, then declare the "
                                            "global registry", path=declared.path))
             elif key in holders:
                 refusals.append(Diagnostic("E-NAME-DUPLICATE", declared.location, f'the name "{declared.name}" of '
                                            f"registry {row.registry} collides with {held_by(*holders[key])}",
                                            "a name no other registry declares, under case folding",
-                                           f'"{declared.name}"', "change the names of one of the registries in a "
+                                           literal(declared.name), "change the names of one of the registries in a "
                                            "commit of its own, then declare the global registry", path=declared.path))
             else:
                 own.add(key)
@@ -926,13 +927,13 @@ def shape_refusals(names: list[str], prefixes: list[str], location: str) -> list
     for position, name in enumerate(names):
         why = shape_refusal(name, prefixes)
         if why is not None:
-            out.append(Diagnostic("E-NAME-SHAPE", location, f'the name "{name}" breaks the name grammar: {why}',
+            out.append(Diagnostic("E-NAME-SHAPE", location, f'the name {literal(name)} breaks the name grammar: {why}',
                                   "NFC, 2 to 64 code points, a word character first and last, inside word characters, "
-                                  "- . ' / + & and single spaces, and no address", f'"{name}"',
+                                  "- . ' / + & and single spaces, and no address", literal(name),
                                   "declare a form the grammar admits; no number was allocated"))
         elif name in names[:position]:
-            out.append(Diagnostic("E-NAME-DUPLICATE", location, f'the name "{name}" is given twice',
-                                  "each name once", f'"{name}" twice', "give each name once"))
+            out.append(Diagnostic("E-NAME-DUPLICATE", location, f'the name {literal(name)} is given twice',
+                                  "each name once", f'{literal(name)} twice', "give each name once"))
     return out
 
 
@@ -1035,11 +1036,11 @@ def taken_refusal(registry: GlobalRegistry, head: LedgerHead | None, names: list
                     remedy = (f"declare another name; for the same meaning, drop this declaration and cite {entry} "
                               "once the default branch declares it")
                 return Diagnostic("E-NAME-TAKEN", f"{registry.key}#{name}",
-                                  f'the name "{name}" collides with "{binding.name}", bound to {entry} '
+                                  f'the name {literal(name)} collides with {literal(binding.name)}, bound to {entry} '
                                   f"({binding.state}), which the default branch "
                                   f"{'declares' if declared else 'does not declare'}; no number was allocated",
                                   "a name no ledger row binds to another entry, under case folding",
-                                  f'"{binding.name}" of {entry}, {binding.state}', remedy)
+                                  f'{literal(binding.name)} of {entry}, {binding.state}', remedy)
     return None
 
 
@@ -1047,8 +1048,8 @@ def held_by(declared: DeclaredName, row: DeclaringRow) -> str:
     """What a name collides with, and where: the other row's name and its location, the registry's key for a
     registry's name (ADR-23.2.2)."""
     if row.registry is not None:
-        return f'"{declared.name}", a name of registry {row.registry}, at {declared.location}'
-    return f'"{declared.name}" at {declared.location}'
+        return f'{literal(declared.name)}, a name of registry {row.registry}, at {declared.location}'
+    return f'{literal(declared.name)} at {declared.location}'
 
 
 def tree_refusal(state: DesiredState, judgement: NamesJudgement, names: list[str],
@@ -1062,8 +1063,8 @@ def tree_refusal(state: DesiredState, judgement: NamesJudgement, names: list[str
                        if name_key(declared.name, state.slugs) == key), None)
         if holder is not None:
             return Diagnostic("E-NAME-DUPLICATE", f"{judgement.registry.key}#{name}",
-                              f'the name "{name}" collides with {held_by(*holder)}', "a name nothing else in the working tree "
-                              "declares, under case folding", f'"{name}"',
+                              f'the name {literal(name)} collides with {held_by(*holder)}', "a name nothing else in the working tree "
+                              "declares, under case folding", literal(name),
                               "declare another name, or remove the other declaration first; no number was allocated")
     return None
 
@@ -1119,9 +1120,9 @@ def row_refusal(registry: GlobalRegistry, head: LedgerHead | None, judgement: Na
     released = next((declared.name for declared in row.names if declared.name in bound
                      and bound[declared.name].state == RELEASED), None)
     if released is not None:
-        return Diagnostic("E-NAME-RELEASED", location, f'the row declares "{released}", a released name: plain words, '
-                          "never bound again", "a row holding no released name", f'the released name "{released}"',
-                          f'remove "{released}" from the row, then adopt it')
+        return Diagnostic("E-NAME-RELEASED", location, f'the row declares {literal(released)}, a released name: plain words, '
+                          "never bound again", "a row holding no released name", f'the released name {literal(released)}',
+                          f"remove {name_in_next(released)} from the row, then adopt it")
     numbers = sorted({bound[declared.name].number for declared in row.names if declared.name in bound})
     if len(numbers) > 1:
         return Diagnostic("E-NAME-DUPLICATE", location, "the row declares names of two entries",
@@ -1136,6 +1137,6 @@ def row_refusal(registry: GlobalRegistry, head: LedgerHead | None, judgement: Na
             entry = registry.entry_id(bound[shared.name].number)
             return Diagnostic("E-NAME-DUPLICATE", location,
                               f'the row declares a name of {entry}, which the row at {shared.location} also declares '
-                              f'("{shared.name}")', "one row per entry", f"two rows declaring {entry}",
+                              f"({literal(shared.name)})", "one row per entry", f"two rows declaring {entry}",
                               f"move the row's names into the row of {entry}, or remove one row")
     return None

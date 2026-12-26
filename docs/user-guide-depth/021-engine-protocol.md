@@ -428,6 +428,10 @@ The request has no body, or `{"lazy_fetch": true}` (section 6.2), as `tessr stat
   `undeclared` (no longer declared, its prefixes guarded), `empty` (it owns no number) or `refused` (convergence refuses
   it, UGD-16.2). `prefixes` holds the prefixes its head records (UGD-17). `next` is `tessr ledger purge <key>` for an
   `empty` Ledger, null otherwise.
+- `copies`, when a ref holds a copy of another key's Ledger (UGD-16.2), in the order of the refs: `{"registry", "ref",
+  "ledger", "counter", "of", "contained"}`. `registry` is the ref's own key, declared or not, `of` the key that the copy
+  names, and `contained` whether the Ledger of that key contains the copy, false where a history cut short hides it. No
+  other list holds the ref, and a declared Registry whose ref it is reads as one whose Ledger is missing.
 - `notices`, which holds:
   - the age notices (UG-13.4);
   - the agents notice, `{"kind": "agents", "files", "next"}`, whose files are those `tessr setup agents` wrote that
@@ -599,6 +603,9 @@ place. `fetched` is always `null`, since it never fetches.
 - Each root node carries `fields`: `[{"node", "name", "value", "within", "fits"}]`, one item for each line of a field
   its Registry's shape declares. `node` is the Address of the node that holds the line, `value` the value `check`
   reads, `within` its bytes inside the root's text, and `fits` whether `check` refuses nothing in it.
+- Each root node carries `recorded`: the path its Ledger row records, from the repository's root, whether or not the
+  tree holds a file there, and `null` where the row records none. One whose `title` is `null` and whose `text` is its
+  last one carries `last_title`, the title that text gives.
 - Each node carries `outside_citers`: the citations and links of its Address that no node's text holds, such as one
   in a file outside every Registry. Each is listed as `brief` lists it among the citers: `{"path", "line", "kind",
   "outside_policy", "history"}`, and `span` for a name.
@@ -1104,7 +1111,8 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 [{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "landing": [{"address", "location", "kind",
 "line"}], "moves", "removed", "acts": [{"registry",
 "line"}], "refused", "deleted_lines": [{"id", "path"} | {"line"}], "next", "fetch", "configuration"}`. It adds `"known":
-[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before.
+[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before, and `"waiting": ["<id>"]` when
+a move waits.
 
 | Field | Holds |
 |---|---|
@@ -1114,6 +1122,7 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 | `"relinks"` | the `relink` lines sync writes on a branch (UGD-9) |
 | `"landing"` | the `confirm` and `section` lines sync writes on a branch for its landing, one per Citation that needs one, `"location"` its citing line and `"kind"` `confirm` or `section` (UGD-8.3.4) |
 | `"moves"` | `[{"id", "from", "to"}]`, the moves and the `relink` lines of the Default branch it records |
+| `"waiting"` | the ids of the entries whose move on the Default branch is not recorded and waits for a file name in UTF-8; absent when there is none |
 | `"acts"` | the drafted acts of the Default branch it recorded, in order (UGD-3) |
 | `"refused"` | the findings that kept a Registry's acts unrecorded, as the plan's |
 | `"deleted_lines"` | the recorded `relink` lines it deleted from the working tree; a `{"line"}` item is a drafted line it deleted, then inert |
@@ -1127,7 +1136,7 @@ With `"plan": true`, nothing is written. The answer lists every write of the app
 "id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves",
 "removed", "deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads",
 "above": [{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path",
-"row", "id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"`, as an applied sync does.
+"row", "id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"` and `"waiting"`, as an applied sync does.
 
 | Field | Holds |
 |---|---|

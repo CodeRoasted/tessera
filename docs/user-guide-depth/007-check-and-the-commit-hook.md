@@ -1170,7 +1170,7 @@ configuration, judge a tree that `check` judges otherwise.
 
 `tessr fix` writes the working tree only, and its `--plan` plans that write, so both judge with the selection of
 `check --tree worktree`. The plan lists a rewrite for exactly the citations that `check` reports `E-CITE-STALE`,
-under the configuration `check` names.
+under the configuration `check` names. A line that `check` asks about (UGD-8.3.2.8) has no rewrite.
 
 `fix renumber` and `fix confirm` write their lines into the tree's Moves file, which the same configuration judges,
 so they judge as `check` does in every case (`tessr help fix renumber`, `tessr help fix confirm`).
@@ -2043,6 +2043,7 @@ once a rebase or an amend is made. Each hook runs its own command,
     moved is not checked yet`, then `  next: resolve it and stage it, then: tessr check --tree staged`.
   - When it cannot judge the squash, it prints the refusal, then `tessr: what this squash moved is not checked: once the
     above is settled, run: tessr check --tree staged --was <old tip>`.
+  - A squash of more than 32 branches is not judged, and `tessr: notice[squash]` gives the command that asks for each.
 - `tessr system post-rewrite` judges `HEAD` as `tessr check --tree HEAD --was <old tip>` does (UGD-8.3). The old tip is
   the one git kept for the rebase, when it holds each commit git lists on the standard input, and else each head of that
   list. With nothing on the standard input, with that input closed, or with a list cut before it names one commit whole,

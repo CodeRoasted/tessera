@@ -8,8 +8,12 @@ and is not amended with it."""
 
 from __future__ import annotations
 
+import json
+
+import pytest
 
 from support.kb import graph, sha256
+from support.strangers import unprinted
 
 POLICY = 'schema = 1\n\n[views.public]\ninclude = ["ADR-1"]\n'
 
@@ -31,6 +35,15 @@ def test_ac331_the_plan_groups_the_leaving_citations_by_their_target_s_registry(
     assert answer["shown"] == [{"registry": "adr", "entries": 1, "sections": 2}], answer
 
 
+@pytest.mark.parametrize("name, shown", [("a\x1b[2Jb", "a\\x1b[2Jb"), ("a\u202eb", "a\\u202eb"), ("a\nb", "a\\nb"), ("plain view", "plain view")],
+                         ids=["escape", "direction", "line-feed", "plain"])
+def test_ac331_the_name_of_a_view_is_told_on_the_plans_first_line_as_a_line_can_show_it(exporter, name, shown):
+    # refs: AC-331, ADR-26.2.24.14
+    run = exporter.run(POLICY.replace("[views.public]", f"[views.{json.dumps(name)}]"), name, "--plan")
+    assert run.code == 0, run.err
+    assert shown in run.out.split("\n")[0] and not unprinted((run.out + run.err).encode("utf-8")), run.out
+
+
 def test_ac331_the_same_view_without_plan_is_refused_listing_the_same_groups(exporter):
     plan = exporter.run(POLICY, "public", "--plan")
     run = exporter.run(POLICY, "public")
@@ -41,13 +54,14 @@ def test_ac331_the_same_view_without_plan_is_refused_listing_the_same_groups(exp
 
 
 def test_ac331_an_export_prints_its_record(exporter):
+    # refs: AC-331, AC-645
     policy = POLICY + 'dangling = "remove"\n'
     run = exporter.run(policy, "public", "--json")
     assert run.code == 0, run.err
     record = run.json()
     data = run.file.read_bytes()
     assert set(record) == {"file", "sha256", "identity", "commit", "committed", "configuration", "ledger_digest",
-                           "tessera_version", "view", "policy_sha256", "counts"}, record
+                           "tessera_version", "view", "policy_sha256", "counts", "notice", "unrefused"}, record
     stamp = run.manifest()["stamp"]
     assert record["committed"] == stamp["committed"], (record, stamp)
     assert record["sha256"] == sha256(data)

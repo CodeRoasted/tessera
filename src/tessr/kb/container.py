@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .refusal import quoted, refused
-from ..foundation.errors import TesseraError, escaped
+from ..foundation.errors import TesseraError, visible
 from ..foundation.walk import given
 
 FORMAT = 3
@@ -139,7 +139,7 @@ def opened(path: str) -> bytes:
 
 
 def unread(path: str, cause: OSError) -> TesseraError:
-    return member_refused(escaped(path), "the file cannot be read", "a knowledge base file", cause.strerror or type(cause).__name__,
+    return member_refused(visible(path), "the file cannot be read", "a knowledge base file", cause.strerror or type(cause).__name__,
                           "name the knowledge base file the export wrote")
 
 
@@ -184,7 +184,7 @@ def utf8(path: str) -> None:
     try:
         path.encode("utf-8")
     except UnicodeEncodeError:
-        raise member_refused(escaped(path), "the file's name is not UTF-8", "a name in UTF-8", escaped(path),
+        raise member_refused(visible(path), "the file's name is not UTF-8", "a name in UTF-8", visible(path),
                              "give the file a name in UTF-8") from None
 
 

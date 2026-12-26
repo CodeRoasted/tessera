@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from importlib import resources
 
 from .. import quantity
-from ..foundation.errors import declaration, flagged, operand, renaming
+from ..foundation.errors import Blank, declaration, flagged, is_utf8, operand, renaming
 from ..foundation.numbers import number_of
+from ..foundation.errors import command as ordered
 from ..foundation.scope import SCOPE_NAME
 from . import wildmatch
 from .config import RESERVED_FOLDERS, SCHEMA_FILE
@@ -197,13 +198,13 @@ def move_command(found: Folder, tracked: bool) -> str:
     names state no prefix, the command is led by the choice it leaves, `<folder>` and `<PREFIX>` for the reader to
     fill."""
     homed = home(found.prefix)
-    moving = renaming(tracked, " ".join(operand(name) for name in numbered_names(found)))
+    names = numbered_names(found)
     if homed is None:
         return ("choose the folder and the prefix of these records: mkdir -p <folder> && "
-                f"{moving} <folder>/ && tessr setup declare <folder> --prefix <PREFIX>")
+                f"{renaming(tracked, [*names, Blank('<folder>/')])} && tessr setup declare <folder> --prefix <PREFIX>")
     folder, key = homed
     declared = declaration(folder) if key is None else command(folder, key, found.prefix)
-    return f"mkdir -p {operand(folder)} && {moving} {operand(folder)}/ && {declared}"
+    return f"{ordered('mkdir -p', [folder])} && {renaming(tracked, [*names, Blank(f'{operand(folder)}/')])} && {declared}"
 
 
 def title_prefix(title: str) -> str | None:
@@ -239,14 +240,16 @@ def _stated(name: str) -> tuple[bool, str | None]:
 
 def undeclarable(folder: str) -> str | None:
     """Why `folder`, a path relative to the repository root ("" for the root), cannot hold a registry, whatever the
-    working tree holds there: a path outside the working tree, a path under `.git` or `.tessera`, or a tab or a line
-    break in it; None otherwise. The root may hold one (ADR-5.2)."""
+    working tree holds there: a path outside the working tree, a path under `.git` or `.tessera`, or a tab, a
+    line break or a byte that is no UTF-8 in it; None otherwise. The root may hold one (ADR-5.2)."""
     if folder == ".." or folder.startswith("../"):
         return "outside the working tree"
     if folder.split("/", 1)[0] in RESERVED_FOLDERS:
         return f"under {folder.split('/', 1)[0]}"
     if any(character in folder for character in "\t\n\r"):
         return "a path holding a tab or a line break"
+    if not is_utf8(folder):
+        return "a path holding a byte that is no UTF-8"
     return None
 
 
@@ -274,7 +277,7 @@ def command(folder: str, key: str | None, prefix: str | None, title: str | None 
     """`tessr setup declare` for `folder` with its key and its prefix, each `<key>` or `<PREFIX>` for the reader to
     choose when None, and the title when one was given."""
     return declaration(folder, f"--key {operand(key) if key is not None else '<key>'}",
-                       f"--prefix {operand(prefix) if prefix is not None else '<PREFIX>'}",
+                       flagged("--prefix", prefix) if prefix is not None else "--prefix <PREFIX>",
                        *([flagged("--title", title)] if title is not None else []))
 
 

@@ -31,6 +31,7 @@ STAGED = "staged"
 INDEX = "the index"
 """What names the index beneath a working tree in the place of a commit (`Tree.older`)."""
 _REGULAR_MODES = ("100644", "100755")
+_FOLDER_MODE = "40000"
 _BLOB_MODES = (*_REGULAR_MODES, "120000")
 """The index modes whose entry is a blob: a regular file's, and a symbolic link's, whose blob holds its target."""
 MODIFIED = ("diff-files", "--name-only", "-z")
@@ -56,6 +57,12 @@ class RawRecord:
     new_mode: str
     old_blob: str
     new_blob: str
+
+
+def under(path: str, folder: str) -> bool:
+    """Whether `path` is `folder` or lies below it, as `by_prefix` matches one prefix."""
+    folder = folder.rstrip("/")
+    return folder == ROOT or path == folder or path.startswith(f"{folder}/")
 
 
 def by_prefix(prefixes: list[str], records: Iterable[tuple[str, str | None]]) -> dict[str, dict[str, str | None]]:
@@ -237,6 +244,37 @@ class CommitTree(StoredTree):
 
     def _spec(self, path: str) -> str:
         return f"{self.commit}:{path}"
+
+
+class PastTree(CommitTree):
+    """The tree of one of the many commits of a history, whose folders are read as the objects they are: it starts no git
+    process of its own."""
+
+    def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
+        files: dict[str, str | None] = {}
+        folders = {"": f"{self.commit}^{{tree}}"}
+        while folders:
+            read, below = self.git.objects(list(folders.values())), {}
+            for folder, found in zip(folders, read):
+                for mode, name, oid in _entries_of(found[2], len(found[0]) // 2):
+                    path = folder + name
+                    if mode in _REGULAR_MODES:
+                        files[path] = oid
+                    elif mode == _FOLDER_MODE and any(under(path, prefix) or under(prefix, path) for prefix in prefixes):
+                        below[f"{path}/"] = oid
+            folders = below
+        return by_prefix(prefixes, files.items())
+
+
+def _entries_of(data: bytes, size: int) -> list[tuple[str, str, str]]:
+    """The entries of a tree object, each its mode, name and object id of `size` bytes."""
+    out, at = [], 0
+    while at < len(data):
+        end = data.index(b"\0", at)
+        mode, _, name = data[at:end].partition(b" ")
+        out.append((mode.decode("ascii"), name.decode("utf-8", "surrogateescape"), data[end + 1:end + 1 + size].hex()))
+        at = end + 1 + size
+    return out
 
 
 class BlobTree(StoredTree):

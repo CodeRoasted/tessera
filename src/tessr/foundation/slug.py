@@ -40,9 +40,13 @@ _ASCII_SPACE = re.compile("[\t\n\x0b\x0c\r ]+")
 _ASCII_TOKEN = re.compile("[a-z0-9]+")
 
 
+_CLASSES = unicode15.CATEGORY_CODES.translate(str.maketrans("osf", "Lxx"))
+"""The table's codes as a slug, an anchor and the markdown parser tell them apart: a letter with no case is a letter."""
+
+
 def category_class(code: int) -> str:
-    """The class letter of `unicode15.CATEGORY_CODES` for one code point."""
-    return unicode15.CATEGORY_CODES[bisect_right(unicode15.CATEGORY_STARTS, code) - 1]
+    """The class letter of one code point: `unicode15.CATEGORY_CODES`'s, less what `_CLASSES` leaves out."""
+    return _CLASSES[bisect_right(unicode15.CATEGORY_STARTS, code) - 1]
 
 
 def word_character(char: str) -> bool:
@@ -230,6 +234,20 @@ def segment(text: str, policy: str = DEFAULT_POLICY) -> str:
     return (DIGIT_PREFIX + kept)[:SEGMENT_MAX] if all_digits(kept, policy) else kept
 
 
+ANCHOR_KEPT = frozenset("LnceNd")
+ANCHOR_KEPT_CHARACTERS = frozenset(" -_")
+_ANCHOR_CUT = re.compile(r"[^a-z0-9 _-]+")
+
+
+def heading_anchor(text: str) -> str:
+    """GitHub's anchor of a heading whose plain text is `text`, before the suffix a repeated anchor takes."""
+    if text.isascii():
+        return _ANCHOR_CUT.sub("", text.lower()).replace(" ", "-")
+    kept = [char for char in lowercase(text)
+            if char in ANCHOR_KEPT_CHARACTERS or category_class(ord(char)) in ANCHOR_KEPT]
+    return "".join(kept).replace(" ", "-")
+
+
 def all_digits(text: str, policy: str = DEFAULT_POLICY) -> bool:
     """Whether every character of `text` is a digit under `policy`, so that a slug of it starts with `DIGIT_PREFIX`:
     an ASCII digit under `ascii`, a decimal digit of any script under `unicode`."""
@@ -305,20 +323,24 @@ def _words(text: str, policy: str) -> list[tuple[str, int, int]]:
     return out
 
 
+def character_class(codes: str) -> str:
+    """The inside of a regular-expression class: every character whose code in the pinned Unicode 15.0 table
+    (`unicode15.CATEGORY_CODES`) is one of `codes`."""
+    starts = (*unicode15.CATEGORY_STARTS, 0x110000)
+    ranges: list[list[int]] = []
+    for low, end, code in zip(starts, starts[1:], unicode15.CATEGORY_CODES):
+        if code not in codes:
+            continue
+        if ranges and ranges[-1][1] + 1 == low:
+            ranges[-1][1] = end - 1
+        else:
+            ranges.append([low, end - 1])
+    return "".join(re.escape(chr(low)) if low == high else f"{re.escape(chr(low))}-{re.escape(chr(high))}"
+                   for low, high in ranges)
+
+
 @cache
 def word_class() -> str:
     """A regular-expression class of the word characters of the pinned Unicode 15.0 table (`word_character`):
     `_`, and every letter, mark and number."""
-    ranges: list[list[int]] = []
-    starts, codes = unicode15.CATEGORY_STARTS, unicode15.CATEGORY_CODES
-    for index, start in enumerate(starts):
-        if codes[index] in _KEPT_CLASSES:
-            end = (starts[index + 1] if index + 1 < len(starts) else 0x110000) - 1
-            if ranges and ranges[-1][1] + 1 == start:
-                ranges[-1][1] = end
-            else:
-                ranges.append([start, end])
-    parts = ["_"]
-    for low, high in ranges:
-        parts.append(re.escape(chr(low)) if low == high else f"{re.escape(chr(low))}-{re.escape(chr(high))}")
-    return "".join(parts)
+    return "_" + character_class("ncedNLo")

@@ -347,7 +347,7 @@ def test_no_command_leaves_a_trace_of_the_old_tip(world):
     here, old = rebased(world)
 
     def state() -> tuple:
-        folder = {str(path.relative_to(here.repo)): path.read_bytes() for path in sorted((here.repo / ".tessera").rglob("*"))
+        folder = {path.relative_to(here.repo).as_posix(): path.read_bytes() for path in sorted((here.repo / ".tessera").rglob("*"))
                   if path.is_file()}
         return here.must("for-each-ref"), here.must("--git-dir", str(here.remote), "for-each-ref"), folder, \
             (here.repo / ".git/config").read_bytes()

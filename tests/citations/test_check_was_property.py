@@ -14,29 +14,73 @@ from support.rewritten import Desk, desk
 
 QUICK, MANY = range(0, 6), range(1000, 1150)
 SEEDS = [pytest.param(QUICK, id="quick"), pytest.param(MANY, id="many", marks=pytest.mark.slow)]
+REPAIRED = (1014, 1130, 3033, 3042)
+"""Histories whose branch repaired its own rows alike: git's blame gives a repaired row the commit of its neighbour, and in
+the first two that commit alone made the told check pass a wrong row, or `tessr fix --was` move a right one."""
 
 
-def assert_judged_as_the_merge(here: Desk, seeds: range, base: str) -> Counter:
-    """And what the merge finds is what git's merge did to each item, read from its tree. One case is left out: a branch
-    that changed a list, and so repaired its own rows alike, where git's blame can give a repaired row to the commit of
-    another with its bytes. The merge can then pass a wrong row, and the told check passes it alike (seed 1014)."""
-    seen = Counter()
+REWORDED = 'is kept by all."'
+"""How the title of an item ends once its text was changed (`support.replayed`)."""
+
+
+def read(here: Desk, *argv: str) -> tuple[dict[str, dict], set[tuple[str, int]]]:
+    """The findings of `check <argv>` by their place, and the lines that a notice says are not judged."""
+    answer = here.tessr("check", *argv, "--json").json()
+    assert "errors" in answer, f"check {argv} judged nothing: {answer}"
+    return ({error["location"]: error for error in answer["errors"]},
+            {(item["path"], line) for item in answer.get("rewritten", {}).get("alike", ()) for line in item["lines"]})
+
+
+def asks(finding: dict | None) -> bool:
+    """Whether it is a question of the rule of a pending change (AC-646)."""
+    return finding is not None and "where the file takes no word:" in finding["next"]
+
+
+def assert_judged_as_the_merge(here: Desk, seeds, base: str) -> Counter:
+    """Place by place, the told check and the merge give one code and one expected value, but where one of the two asks
+    about the row, or a notice says that the told check does not judge it. Each of the branch's rows is read against
+    what its author meant, whether or not he repaired it: neither check refuses one that is right, but with a question, or where its item was
+    reworded since; a wrong one it repairs to its own item, refuses with no address, asks about, or names in that notice,
+    which the merge has not."""
+    seen, wrong = Counter(), []
     for seed in seeds:
         landed = play(here, seed, base)
         if landed is None:
             seen["skipped"] += 1
             continue
-        merge = here.verdict("--tree", landed.merge)
-        told = here.verdict("--tree", landed.tip, "--was", landed.old)
-        assert [found[:3] for found in told] == [found[:3] for found in merge], f"seed {seed}: told {landed.old[:12]}, {told}\nthe merge: {merge}"
-        found = {place: (code, expected) for code, place, expected, _ in told}
+        merge, _ = read(here, "--tree", landed.merge)
+        told, unjudged = read(here, "--tree", landed.tip, "--was", landed.old)
+        for place in sorted({*told, *merge}):
+            both = [found and (found["code"], found["expected"]) for found in (told.get(place), merge.get(place))]
+            if both[0] == both[1]:
+                continue
+            path, line, _ = place.split(":")
+            if asks(told.get(place)) or asks(merge.get(place)):
+                seen["asked about by one of the two"] += 1
+            elif place not in told and (path, int(line)) in unjudged:
+                seen["not judged"] += 1
+            else:
+                wrong.append(f"seed {seed}: {place}: told {landed.old[:12]}, {both[0]}; the merge, {both[1]}")
         for row in rows(here, landed):
-            at = found.get(f"{row.path}:{row.line}:{row.column}")
+            place = f"{row.path}:{row.line}:{row.column}"
             seen["citations"] += 1
-            if row.right is not None and (row.path == FILES["sentence"] or not landed.edited):
-                right = None if row.right == row.address else ("E-CITE-STALE", row.right)
-                assert at == right, f"seed {seed}: {row}: {at}"
-                seen["moved"] += right is not None
+            if row.right is None:
+                continue
+            for name, found in (("told", told.get(place)), ("the merge", merge.get(place))):
+                if row.right == row.address:
+                    if asks(found):
+                        seen[f"right, and asked about by {name}"] += 1
+                    elif found is not None and not (
+                            found["code"] == "E-CITE-IDENTITY" and REWORDED in found["message"]):
+                        wrong.append(f"seed {seed}: {name}: {row} is right, and refused: {found['message']}")
+                elif found is None:
+                    if name == "the merge" or (row.path, row.line) not in unjudged:
+                        wrong.append(f"seed {seed}: {name}: {row} is wrong, and nothing is said")
+                elif found["code"] == "E-CITE-STALE" and not asks(found) and found["expected"] != row.right:
+                    wrong.append(f"seed {seed}: {name}: {row} is sent to {found['expected']}")
+            seen["moved"] += row.right != row.address
+            seen["of a branch that repaired its own"] += landed.edited
+    assert not wrong, f"{len(wrong)} rows, {dict(seen)}:\n" + "\n".join(wrong)
     return seen
 
 
@@ -46,6 +90,13 @@ def test_the_rewritten_work_told_its_old_tip_gets_the_verdict_of_the_merge(world
     here = desk(world)
     seen = assert_judged_as_the_merge(here, seeds, here.at())
     assert seen["moved"] >= len(seeds) and seen["skipped"] < len(seeds) * 2 / 3, f"the histories prove too little: {seen}"
+
+
+def test_a_row_that_the_branch_repaired_before_the_rebase_keeps_its_own_commit(world):
+    # refs: AC-640, ADR-6.2
+    here = desk(world)
+    seen = assert_judged_as_the_merge(here, REPAIRED, here.at())
+    assert seen["of a branch that repaired its own"] == seen["citations"] > 0 and not seen["skipped"], seen
 
 
 # -- the repair --------------------------------------------------------------------------------------------------------------

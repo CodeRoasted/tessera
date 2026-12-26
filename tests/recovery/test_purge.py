@@ -328,7 +328,9 @@ def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counte
     is written by hand, as a clone that saw a head the remote was rewound from would hold it."""
     _, b, seen = stale_mark_after_purge(world)
     held = {name: mark for name, mark in marks(b).items() if name != "plan"}
-    written = {**held, key: {**seen, "counter": counter}}
+    of_other = {"counter": f"{counter}\n", "registry": "other\n", "prefixes": "OTH\n"}
+    head = seen["ledger"] if key == "plan" else raw_commit(world, b, of_other, f"Ledger other at {counter}")
+    written = {**held, key: {"ledger": head, "counter": counter}}
     write_lf(b / ".git/tessera/high-water.json", json.dumps(written))
     assert world.git(b, "rev-parse", "refs/tessera/fetched/origin/plan") == seen["ledger"], "the premise: the view's head"
     fetched = world.tessr(b, "system", "fetch", "--json")

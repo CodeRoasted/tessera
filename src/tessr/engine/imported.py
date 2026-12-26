@@ -27,7 +27,7 @@ from ..citations.brief import ADDRESSED, LINKED, NAMED, Span, _under
 from ..citations.navigation import to_units
 from ..citations.resolution import padded_error, without_zeros
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, TesseraError, fail, sent
+from ..foundation.errors import Diagnostic, TesseraError, fail, in_next, sent
 from ..foundation.slug import slug
 from ..kb.container import TEXT, Piece
 from ..registries.entries import BOUND, RESOLVING
@@ -88,7 +88,7 @@ def absent_registry(argument: str, shown: list[dict[str, Any]]) -> TesseraError:
     whether its repository never declared it or the view withholds all of it, the `next:` naming the registries the
     file shows, `shown`, each by key and prefix, and `found` the argument between double quotes, as the clone's
     `E-FIND-REGISTRY` writes it."""
-    listed = ", ".join(f"{row['registry']} ({row['prefix']})" for row in shown)
+    listed = ", ".join(f"{in_next(row['registry'], '<its key>')} ({in_next(row['prefix'], '<its prefix>')})" for row in shown)
     return fail(ABSENT, argument, f"{argument} {NO_REGISTRY}", "a registry this knowledge base shows",
                 sent(argument),
                 f"name one registry this knowledge base shows: {listed}")
@@ -367,7 +367,7 @@ class Imported:
         if address not in self._spans:
             node = self.nodes.get(address)
             found = None
-            if node is not None and not self.is_global(address) and node.get("line") is not None \
+            if node is not None and not self.is_global(address) and node.get("path") is not None \
                     and self.nodes[self.roots[address]].get("text_at") is not None:
                 stored = stored_resolve(node)
                 lines = stored.get("lines") or [node["line"], None]
@@ -376,6 +376,12 @@ class Imported:
                              stored.get("kind", node["kind"]))
             self._spans[address] = found
         return self._spans[address]
+
+    def extent(self, span: Span) -> tuple[int, int]:
+        """The bytes a node covers in its root's served text, which a file that withholds its source places states."""
+        node = self.nodes[span.address]
+        start, end = node.get("within") or (0, node["text_bytes"])
+        return start, end
 
     def spans_holding(self, address: str) -> list[Span]:
         root = self.roots.get(address)
@@ -499,7 +505,7 @@ class Imported:
 
     def declaration_of(self, address: str) -> dict[str, Any] | None:
         node = self.nodes.get(address)
-        if node is None or node.get("line") is None:
+        if node is None or node.get("path") is None:
             return None
         return {"path": node["path"], "address": address, "range": {"line": node["line"], "start": 0, "end": 0}}
 
