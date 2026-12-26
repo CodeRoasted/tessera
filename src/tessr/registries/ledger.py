@@ -76,6 +76,7 @@ from collections.abc import Callable, Iterable
 from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
 from ..foundation.gitio import END_OF_OPTIONS, Git, failed, named_lines, remembered
+from ..foundation.numbers import number_of
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
                                FETCHED_RESET_PREFIX, LEDGER_PREFIX)
 
@@ -113,7 +114,7 @@ def ledger_ref(registry: str) -> str:
 def ref_epoch(prefix: str, name: str) -> int | None:
     """The epoch a reset ref under `prefix` names, or None when the name is not `<prefix><k>`, k >= 1."""
     tail = name[len(prefix):] if name.startswith(prefix) else ""
-    return int(tail) if _EPOCH.fullmatch(tail) else None
+    return number_of(tail) if _EPOCH.fullmatch(tail) else None
 
 
 def in_ref_order(prefix: str, names: Iterable[str]) -> list[str]:
@@ -309,6 +310,17 @@ def utc_day(timestamp: int) -> str:
     return datetime.fromtimestamp(timestamp, tz=timezone.utc).date().isoformat()
 
 
+LAST_SECOND = 253_402_300_799
+"""The last second of the calendar, at the end of the year 9999."""
+
+
+def committed_at(stamp: str) -> int:
+    """The unix timestamp of a commit's date as git prints it, 0 for one that is no day of the calendar, which a person can
+    write by hand: git shows the first day too for a date it cannot hold."""
+    seconds = number_of(stamp)
+    return seconds if seconds is not None and seconds <= LAST_SECOND else 0
+
+
 def today() -> str:
     """The clock's UTC calendar day: the one wall-clock read of a ledger write (ADR-2.2), a recorded fact."""
     return utc_day(int(time.time()))
@@ -445,8 +457,8 @@ def map_text(drafts: Iterable[DraftPair]) -> bytes:
 
 
 def parse_map(data: bytes) -> tuple[DraftPair, ...] | None:
-    """The grants of a `map` file, in the file's order, or None when a line is not `draft\t<id>\t<id>`, or the file
-    is not UTF-8."""
+    """The grants of a `map` file, in the file's order, or None when a line is not `draft\t<id>\t<id>`, the second id
+    ending in a number, or the file is not UTF-8."""
     try:
         lines = data.decode("utf-8").split("\n")
     except UnicodeDecodeError:
@@ -456,7 +468,7 @@ def parse_map(data: bytes) -> tuple[DraftPair, ...] | None:
     drafts: list[DraftPair] = []
     for line in lines[:-1]:
         parts = line.split("\t")
-        if parts[0] != DRAFT or len(parts) != 3 or not parts[1] or not parts[2]:
+        if parts[0] != DRAFT or len(parts) != 3 or not parts[1] or number_of(parts[2].rpartition("-")[2]) is None:
             return None
         drafts.append((parts[1], parts[2]))
     return tuple(drafts)
@@ -471,8 +483,9 @@ def parse_superseded(data: bytes) -> Superseded | None:
     lines = data.decode("utf-8", "replace").split("\n")
     if lines[-1] != "" or not all(_SUPERSEDED_LINE.fullmatch(line) for line in lines[:-1]):
         return None
-    records = tuple((int(number), address) for number, address in (line.split("\t") for line in lines[:-1]))
-    return records if len({number for number, _ in records}) == len(records) else None
+    records = tuple((number_of(number), address) for number, address in (line.split("\t") for line in lines[:-1]))
+    numbers = {number for number, _ in records}
+    return records if len(numbers) == len(records) and None not in numbers else None
 
 
 def with_successor(records: Superseded, number: int, address: str) -> Superseded:
@@ -503,11 +516,11 @@ def parse_names(data: bytes) -> tuple[NameBinding, ...] | None:
     out: list[NameBinding] = []
     for line in lines[:-1]:
         parts = line.split("\t")
-        if (len(parts) not in (4, 5) or not parts[0] or not parts[1].isdigit() or parts[1].startswith("0")
-                or parts[2] not in _NAME_STATES
+        number = number_of(parts[1]) if len(parts) in (4, 5) else None
+        if (number is None or not parts[0] or parts[1].startswith("0") or parts[2] not in _NAME_STATES
                 or (len(parts) == 5 and (parts[2] != ACTIVE or parts[4] not in _ENDED_NAME_STATES))):
             return None
-        out.append(NameBinding(parts[0], int(parts[1]), parts[2], parts[3], parts[4] if len(parts) == 5 else ""))
+        out.append(NameBinding(parts[0], number, parts[2], parts[3], parts[4] if len(parts) == 5 else ""))
     return tuple(out) if len({bound.name for bound in out}) == len(out) else None
 
 
@@ -569,15 +582,16 @@ def parse_acts(data: bytes) -> tuple[Recorded, ...] | None:
     for line in lines[:-1]:
         parts = line.split("\t")
         if (len(parts) not in (3, 4) or parts[0] not in (*ENTRY_KINDS, *NAME_KINDS) or not parts[1]
-                or (parts[0] in ENTRY_KINDS and not _EPOCH.fullmatch(parts[1]))
+                or (parts[0] in ENTRY_KINDS and (not _EPOCH.fullmatch(parts[1]) or number_of(parts[1]) is None))
                 or (parts[0] in (JOIN_ACT, JOIN_NAME_ACT) and parts[2])):
             return None
         recorded = Recorded(*parts[:3])
         count = reached.get((recorded.scope, recorded.key), 0)
         if len(parts) == 4:
-            if not _GENERATION.fullmatch(parts[3]) or int(parts[3]) > count:
+            stated = number_of(parts[3]) if _GENERATION.fullmatch(parts[3]) else None
+            if stated is None or stated > count:
                 return None
-            recorded = replace(recorded, generation=int(parts[3]))
+            recorded = replace(recorded, generation=stated)
         reached[(recorded.scope, recorded.key)] = max(count, 1 + (count if recorded.generation is None
                                                                   else recorded.generation))
         out.append(recorded)
@@ -596,7 +610,7 @@ def recorded_acts(op: str, superseded: Superseded, names: tuple[NameBinding, ...
     `restore-name` line, a name's retirement carrying the successor its row records. Every other line, a grant, a
     move, a reset's, records no act."""
     lines = op.splitlines()
-    retiring = {int(found[2]) for line in lines if (found := _OP_ENTRY.fullmatch(line)) and found[1] == RETIRE_ACT}
+    retiring = {found[2] for line in lines if (found := _OP_ENTRY.fullmatch(line)) and found[1] == RETIRE_ACT}
     successors = dict(superseded)
     rows = {bound.name: bound for bound in names}
     out: list[Recorded] = []
@@ -605,13 +619,13 @@ def recorded_acts(op: str, superseded: Superseded, names: tuple[NameBinding, ...
             kind, name = found[1], found[2]
             bound = rows.get(name)
             out.append(Recorded(kind, name, bound.successor if kind == RETIRE_NAME_ACT and bound is not None else ""))
-        elif (found := _OP_ENTRY.fullmatch(line)) is not None:
-            kind, number = found[1], int(found[2])
+        elif (found := _OP_ENTRY.fullmatch(line)) is not None and (number := number_of(found[2])) is not None:
+            kind = found[1]
             if kind == RETIRE_ACT:
                 out.append(Recorded(RETIRE_ACT, str(number), successors.get(number, "")))
             elif kind == RESTORE_ACT:
                 out.append(Recorded(RESTORE_ACT, str(number)))
-            elif number not in retiring:
+            elif found[2] not in retiring:
                 out.append(Recorded(RETIRE_ACT, str(number), found[3] or ""))
     return out
 
@@ -625,7 +639,8 @@ def parse_granted(data: bytes) -> Granted | None:
     lines = data.decode("ascii", "replace").split("\n")
     if lines[-1] != "" or not all(_GRANTED_LINE.fullmatch(line) for line in lines[:-1]):
         return None
-    return tuple((int(number), day) for number, day in (line.split("\t") for line in lines[:-1]))
+    dates = tuple((number_of(number), day) for number, day in (line.split("\t") for line in lines[:-1]))
+    return dates if all(number is not None for number, _ in dates) else None
 
 
 def carried_dates(head: LedgerHead, rows: list[Row] | tuple[Row, ...], dates: dict[int, str]) -> dict[int, str]:
@@ -689,8 +704,9 @@ def parse_removals(data: bytes) -> dict[int, str]:
     out: dict[int, str] = {}
     for line in data.decode("utf-8", "replace").splitlines():
         fields = line.split(" ")
-        if len(fields) == 3 and fields[0] == "remove" and _EPOCH.fullmatch(fields[1]) and _COMMIT.fullmatch(fields[2]):
-            out[int(fields[1])] = fields[2]
+        if len(fields) == 3 and fields[0] == "remove" and _EPOCH.fullmatch(fields[1]) and _COMMIT.fullmatch(fields[2]) \
+                and (number := number_of(fields[1])) is not None:
+            out[number] = fields[2]
     return out
 
 
@@ -857,16 +873,17 @@ def parse_entries(data: bytes) -> tuple[Row, ...] | None:
     rows = []
     for line in lines[:-1]:
         parts = line.split("\t")
-        if len(parts) != 4 or not _NUMBER.fullmatch(parts[0]) or parts[1] not in _ENTRY_STATES:
+        number = number_of(parts[0]) if len(parts) == 4 and _NUMBER.fullmatch(parts[0]) else None
+        if number is None or parts[1] not in _ENTRY_STATES:
             return None
         if not (parts[1] == RELEASED and parts[2] == parts[3] == "") and (not parts[2] or not _BLOB.fullmatch(parts[3])):
             return None
-        rows.append(Row(int(parts[0]), parts[1], parts[2], parts[3]))
+        rows.append(Row(number, parts[1], parts[2], parts[3]))
     return tuple(rows)
 
 
 HEAD_FILES = ("counter", "registry", "entries", "minter", "epoch", "prefixes", "granted", "superseded", "names", "map",
-              "start", "acts")
+              "start", "acts", "op")
 
 
 def read_head(git: Git, commit: str) -> LedgerHead | None:
@@ -919,21 +936,48 @@ def behind(git: Git, start: str | None) -> Callable[[str], bool]:
 
 
 def read_heads(git: Git, commits: list[str]) -> dict[str, LedgerHead | None]:
-    """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`."""
-    found = git.read_objects([f"{commit}:{name}" for commit in dict.fromkeys(commits) for name in HEAD_FILES])
-    return {commit: _parsed_head(commit, [found[f"{commit}:{name}"] for name in HEAD_FILES]) for commit in commits}
+    """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`; None too for
+    a commit signed on no day of the calendar (`_signature`)."""
+    asked = list(dict.fromkeys(commits))
+    names = [f"{commit}:{name}" for commit in asked for name in HEAD_FILES]
+    held = git.objects([*names, *(f"{commit}^{{commit}}" for commit in asked)])
+    found = {name: item[::2] if item is not None and item[1] == "blob" else None for name, item in zip(names, held)}
+    dated = {commit for commit, item in zip(asked, held[len(names):])
+             if item is not None and _signature(item[2]) is not None}
+    return {commit: _parsed_head(commit, [found[f"{commit}:{name}"] for name in HEAD_FILES]) if commit in dated else None
+            for commit in commits}
+
+
+_AUTHOR = re.compile(r"(.*) ([0-9]+) [+-][0-9]{4}")
+
+
+def _signature(raw: bytes) -> tuple[str | None, str | None] | None:
+    """The author (`<name> <email>`) of the commit whose object is `raw` and the UTC day it was signed, both None for
+    Tessera's identity and for an author line of another form; None for a date that is no day of the calendar, which a
+    person can write by hand."""
+    author = next((line[len(b"author "):] for line in raw.partition(b"\n\n")[0].split(b"\n")
+                   if line.startswith(b"author ")), IDENTITY)
+    parsed = _AUTHOR.fullmatch(author.decode("utf-8", "replace")) if author != IDENTITY else None
+    if parsed is None:
+        return None, None
+    try:
+        return parsed[1], utc_day(number_of(parsed[2]))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
 
 
 def _parsed_head(commit: str, files: list[tuple[str, bytes] | None]) -> LedgerHead | None:
     """The one reader of what a Ledger commit is (ADR-2.2, ADR-34.2.5): None when any file it reads does not parse,
     or when it holds rows and no `granted` file; a ref holding such a commit is refused by name, never answered
     `E-ENGINE-INTERNAL`."""
-    counter, registry, entries, minter, epoch, prefixes, granted, superseded, names, mapped, start, acted = files
-    if counter is None or registry is None or not counter[1].strip().isdigit():
+    counter, registry, entries, minter, epoch, prefixes, granted, superseded, names, mapped, start, acted, op = files
+    given = number_of(counter[1].strip()) if counter is not None else None
+    if given is None or registry is None:
         return None
     if start is not None and not _COMMIT.fullmatch(start[1].decode("ascii", "replace").rstrip("\n")):
         return None
-    if epoch is not None and not epoch[1].strip().isdigit():
+    reset = number_of(epoch[1].strip()) if epoch is not None else 0
+    if reset is None:
         return None
     rows = parse_entries(entries[1]) if entries else ()
     if rows is None:
@@ -956,11 +1000,12 @@ def _parsed_head(commit: str, files: list[tuple[str, bytes] | None]) -> LedgerHe
     try:
         key = registry[1].decode("utf-8").strip()
         recorded = tuple(line for line in prefixes[1].decode("utf-8").splitlines() if line) if prefixes else ()
+        _ = op[1].decode("utf-8") if op else ""
     except UnicodeDecodeError:
         return None
-    return LedgerHead(commit, int(counter[1].decode("ascii")), key, rows,
+    return LedgerHead(commit, given, key, rows,
                       minter[1].decode("ascii", "replace").split(" ", 1)[0] if minter else None,
-                      int(epoch[1]) if epoch else 0, recorded, dates, successors, names=bindings, drafts=pairs,
+                      reset, recorded, dates, successors, names=bindings, drafts=pairs,
                       start=start[1].decode("ascii").rstrip("\n") if start is not None else None, acts=acts)
 
 
@@ -998,7 +1043,7 @@ def recorded_prefixes(git: Git, commits: dict[str, str]) -> dict[str, tuple[str,
         found = git.read_paths([f"{commit}:prefixes" for commit in missing])
         for commit in missing:
             data = found[f"{commit}:prefixes"]
-            read[commit] = tuple(line for line in data.decode("utf-8").splitlines() if line) if data else ()
+            read[commit] = tuple(line for line in data.decode("utf-8", "replace").splitlines() if line) if data else ()
         if not failed():
             if len(_RECORDED) + len(missing) > _RECORDED_KEPT:
                 _RECORDED.clear()
@@ -1024,11 +1069,11 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     first: str | None = None
     early = False
     for commit in commits:
-        prefixes = [line for line in (found[f"{commit}:prefixes"] or b"").decode("utf-8").splitlines() if line]
+        prefixes = [line for line in (found[f"{commit}:prefixes"] or b"").decode("utf-8", "replace").splitlines() if line]
         if prefixes and first is None:
             first = prefixes[0]
         recorded = set()
-        for line in (found[f"{commit}:op"] or b"").decode("utf-8").splitlines():
+        for line in (found[f"{commit}:op"] or b"").decode("utf-8", "replace").splitlines():
             verb, _, rest = line.partition(" ")
             if verb == "mint":
                 recorded.add(rest.partition(" ")[0])
@@ -1128,10 +1173,9 @@ def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[Gran
             verb, _, rest = line.partition(" ")
             if verb == "mint":
                 number, _, title = rest.partition(" ")
-                given += [(commit, int(number), title)] if number.isdigit() and int(number) in numbers else []
+                given += [(commit, read, title)] if (read := number_of(number)) in numbers else []
             elif verb == "adopt":
-                given += [(commit, int(number), None) for number in rest.split(" ")
-                          if number.isdigit() and int(number) in numbers]
+                given += [(commit, read, None) for number in rest.split(" ") if (read := number_of(number)) in numbers]
     read = read_heads(git, list(dict.fromkeys(commit for commit, _, _ in given)))
     out: dict[int, list[GrantedUnder]] = {}
     for commit, number, title in given:
@@ -1151,11 +1195,12 @@ def retirement_reasons(git: Git, head: str) -> dict[int, str]:
         data = blobs[f"{commit}:op"]
         if data is None:
             continue
-        for line in data.decode("utf-8").splitlines():
+        for line in data.decode("utf-8", "replace").splitlines():
             verb, _, rest = line.partition(" ")
             if verb == "retire":
                 number, _, reason = rest.partition(" ")
-                reasons.setdefault(int(number), reason)
+                if (read := number_of(number)) is not None:
+                    reasons.setdefault(read, reason)
     return reasons
 
 
@@ -1177,9 +1222,6 @@ class Act:
     day: str | None
 
 
-_AUTHOR = re.compile(r"(.*) ([0-9]+) [+-][0-9]{4}")
-
-
 def last_act(git: Git, head: str, wanted: Callable[[str], bool]) -> Act | None:
     """The newest commit of the chain ending at `head`, a child before its parents, whose op holds a line `wanted`
     accepts; None when none does."""
@@ -1187,15 +1229,12 @@ def last_act(git: Git, head: str, wanted: Callable[[str], bool]) -> Act | None:
     blobs = git.read_paths([f"{commit}:op" for commit in commits])
     for commit in commits:
         data = blobs[f"{commit}:op"]
-        lines = tuple(data.decode("utf-8").splitlines()) if data is not None else ()
+        lines = tuple(data.decode("utf-8", "replace").splitlines()) if data is not None else ()
         if any(wanted(line) for line in lines):
             raw = git.check("cat-file", "commit", commit).stdout
-            header, _, message = raw.partition(b"\n\n")
-            author = next(line[len(b"author "):] for line in header.split(b"\n") if line.startswith(b"author "))
-            signed = author != IDENTITY
-            parsed = _AUTHOR.fullmatch(author.decode("utf-8", "replace")) if signed else None
+            message = raw.partition(b"\n\n")[2]
             return Act(commit, message.decode("utf-8", "replace").split("\n", 1)[0], lines,
-                       parsed[1] if parsed else None, utc_day(int(parsed[2])) if parsed else None)
+                       *(_signature(raw) or (None, None)))
     return None
 
 
@@ -1207,14 +1246,16 @@ def release_epochs(git: Git, head: str) -> dict[int, int]:
     epochs: dict[int, int] = {}
     for commit in commits:
         data = blobs[f"{commit}:op"]
-        lines = data.decode("utf-8").splitlines() if data is not None else []
+        lines = data.decode("utf-8", "replace").splitlines() if data is not None else []
         if not lines or not lines[0].startswith("reset "):
             continue
-        epoch = int(lines[0].split(" ", 1)[1])
+        epoch = number_of(lines[0].split(" ", 1)[1])
+        if epoch is None:
+            continue
         for line in lines[1:]:
             verb, _, number = line.partition(" ")
-            if verb == "release":
-                epochs[int(number)] = epoch
+            if verb == "release" and (read := number_of(number)) is not None:
+                epochs[read] = epoch
     return epochs
 
 
@@ -1303,20 +1344,25 @@ def read_floor(git: Git, commit: str) -> Floor | None:
     specs = [f"{commit}:prefix", f"{commit}:counter", f"{commit}:purged"]
     found = git.read_objects(specs)
     prefix, counter, purged = (found[spec] for spec in specs)
-    if prefix is None or counter is None or not counter[1].strip().isdigit():
+    given = number_of(counter[1].strip()) if counter is not None else None
+    if prefix is None or given is None:
         return None
-    named = prefix[1].decode("utf-8").strip()
+    try:
+        named, lines = prefix[1].decode("utf-8").strip(), purged[1].decode("utf-8").splitlines() if purged else []
+    except UnicodeDecodeError:
+        return None
     records = []
-    for line in purged[1].decode("utf-8").splitlines() if purged else []:
+    for line in lines:
         parts = line.split("\t")
-        if len(parts) != 4 or not parts[2].isdigit() or not _COMMIT.fullmatch(parts[3]):
+        number = number_of(parts[2]) if len(parts) == 4 else None
+        if number is None or not _COMMIT.fullmatch(parts[3]):
             ref = floor_ref(named)
             raise fail("E-ALLOC-REGRESSION", ref, "the floor is malformed: a purged line names no commit the purge read",
                        "purged lines of four fields, <registry>, <deleted head>, <counter> and <commit>",
                        f"{literal(line)} in {commit}",
                        f"restore {ref} to a floor commit this build wrote, by a push, or purge again")
-        records.append((parts[0], parts[1], int(parts[2]), parts[3]))
-    return Floor(commit, named, int(counter[1]), tuple(records))
+        records.append((parts[0], parts[1], number, parts[3]))
+    return Floor(commit, named, given, tuple(records))
 
 
 @dataclass(frozen=True)
@@ -1477,10 +1523,10 @@ def read_cleared(git: Git, commit: str) -> Cleared | None:
     counters = []
     for line in (counted[1].decode("utf-8", "replace").splitlines() if counted is not None else ()):
         fields = line.split("\t")
-        if len(fields) != 3 or not _PREFIX.fullmatch(fields[0]) or not fields[1].isascii() or not fields[1].isdigit() \
-                or not _COMMIT.fullmatch(fields[2]):
+        number = number_of(fields[1]) if len(fields) == 3 else None
+        if number is None or not _PREFIX.fullmatch(fields[0]) or not _COMMIT.fullmatch(fields[2]):
             return None
-        counters.append((fields[0], int(fields[1]), fields[2]))
+        counters.append((fields[0], number, fields[2]))
     return Cleared(commit, tuple(deleted), text, tuple(counters))
 
 

@@ -19,6 +19,7 @@ from ..documents.markdown import line_texts
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import ownfiles
+from ..foundation.leftout import IN_NAME
 from ..foundation.runtime import read_regular, regular
 
 if TYPE_CHECKING:
@@ -27,6 +28,8 @@ if TYPE_CHECKING:
 DEFAULT = "default"
 WORKTREE = "worktree"
 STAGED = "staged"
+INDEX = "the index"
+"""What names the index beneath a working tree in the place of a commit (`Tree.older`)."""
 _REGULAR_MODES = ("100644", "100755")
 _BLOB_MODES = (*_REGULAR_MODES, "120000")
 """The index modes whose entry is a blob: a regular file's, and a symbolic link's, whose blob holds its target."""
@@ -95,6 +98,11 @@ class Tree:
 
     kind = ""
     proposed: str | None = None
+    older: str | None = None
+    """What a failure to read a file of it names beside its path (`leftout.of`): its commit, for a tree the judged one is
+    only compared with; None for the judged tree."""
+    scope: str = ""
+    """The Scope whose repository it is of, `<scope>::`; empty for this one."""
 
     def __init__(self, git: Git, label: str, commit: str | None):
         self.git = git
@@ -197,6 +205,10 @@ class CommitTree(StoredTree):
 
     kind = "commit"
 
+    def __init__(self, git: Git, label: str, commit: str | None):
+        super().__init__(git, label, commit)
+        self.older = commit
+
     def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
         worktree = str(self.git.worktree)
         with _commit_listings_lock:
@@ -231,9 +243,10 @@ class BlobTree(StoredTree):
     """Blobs git stores, each under a name its reader gives it: many texts of a file, read as the files of one tree."""
 
     kind = "blobs"
+    older = IN_NAME
 
     def __init__(self, git: Git, held: dict[str, str]):
-        """`held`: the blob id of each name."""
+        """`held`: the blob id of each name, `<commit>/<path>` (`leftout.IN_NAME`)."""
         super().__init__(git, "history", None)
         self.held = held
 
@@ -551,7 +564,9 @@ def index_beneath(git: Git, tree: Tree) -> IndexTree:
     """The index beneath `tree`, a judged tree of kind `index` or `worktree`, read through `git`: its files the blobs
     of the index listing `tree` already read, so a request lists the index of a judged tree once (ADR-29.2.1)."""
     if isinstance(tree, (IndexTree, WorktreeTree)):
-        return IndexTree(git, "staged", tree.commit, tree.index_listing())
+        beneath = IndexTree(git, "staged", tree.commit, tree.index_listing())
+        beneath.older = INDEX if isinstance(tree, WorktreeTree) else None
+        return beneath
     raise ValueError(f"a {tree.kind} tree has no index beneath it")
 
 
@@ -570,6 +585,20 @@ def read_index(git: Git) -> IndexListing:
         else:
             staged_above.setdefault(path, version)
     return IndexListing(found, {path: version for path, version in staged_above.items() if path not in found})
+
+
+def holder(git: Git, blob: str, under: str, *others: str) -> tuple[str, str] | None:
+    """The path and the oldest commit of a branch, of `HEAD` or of the commits `others` that gave a file at or under the path `under` the bytes of
+    `blob`; None where no commit did, as for bytes that the working tree alone holds."""
+    tips = {head_commit(git), *git.refs("refs/heads/").values(), *git.refs("refs/remotes/").values(), *others} - {None}
+    out = git.check("log", *sorted(tips), "--full-history", "--diff-merges=separate", "--root", "--raw", "--no-renames",
+                    "--no-abbrev", "-z", "--format=%x01%H", f"--find-object={blob}", "--",
+                    *_literal([under])).stdout if tips else b""
+    for token in reversed(out.split(b"\x01")[1:]):
+        for record in parse_raw(token.partition(b"\0")[2]):
+            if record.new_blob == blob:
+                return record.path, token[:token.index(b"\0")].decode("ascii")
+    return None
 
 
 def head_commit(git: Git) -> str | None:
@@ -597,7 +626,7 @@ def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, byte
                    "--tree worktree with buffers", f"--tree {label} with {quantity(len(overlay), 'buffer', 'buffers')}",
                    "judge the working tree, or send no buffer")
     if label == DEFAULT:
-        return CommitTree(git, DEFAULT, default_commit)
+        return _judged(CommitTree(git, DEFAULT, default_commit))
     if label == WORKTREE:
         return WorktreeTree(git, WORKTREE, head_commit(git), overlay, proposed)
     if label == STAGED:
@@ -607,7 +636,12 @@ def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, byte
         raise fail("E-CLI-USAGE", "--tree", "the judged tree names no commit",
                    "default, worktree, staged or a revision of this clone", f'"{label}"',
                    "pass --tree default, worktree, staged or an existing revision")
-    return CommitTree(git, label, commit)
+    return _judged(CommitTree(git, label, commit))
+
+
+def _judged(tree: Tree) -> Tree:
+    tree.older = None
+    return tree
 
 
 def has_grafts(git: Git) -> bool:

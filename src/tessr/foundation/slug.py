@@ -216,6 +216,20 @@ def slug(text: str, policy: str = DEFAULT_POLICY) -> str:
     return DIGIT_PREFIX + result if all_digits(result, policy) else result
 
 
+SEGMENT_MAX = 255
+"""The most characters of a slug, and of a declared label, in an Address (ADR-draft-32c1f8-13.2.2)."""
+
+
+def segment(text: str, policy: str = DEFAULT_POLICY) -> str:
+    """The slug of `text` as an Address holds it: one of more than `SEGMENT_MAX` characters is its first ones, less a
+    `-` at their end, digits alone taking `DIGIT_PREFIX` within the same bound."""
+    result = slug(text, policy)
+    if len(result) <= SEGMENT_MAX:
+        return result
+    kept = result[:SEGMENT_MAX].rstrip("-")
+    return (DIGIT_PREFIX + kept)[:SEGMENT_MAX] if all_digits(kept, policy) else kept
+
+
 def all_digits(text: str, policy: str = DEFAULT_POLICY) -> bool:
     """Whether every character of `text` is a digit under `policy`, so that a slug of it starts with `DIGIT_PREFIX`:
     an ASCII digit under `ascii`, a decimal digit of any script under `unicode`."""

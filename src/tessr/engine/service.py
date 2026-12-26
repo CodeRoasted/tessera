@@ -13,7 +13,6 @@ import stat
 import sys
 import threading
 import time
-import tomllib
 import traceback
 from collections import Counter
 from concurrent.futures import Future
@@ -64,9 +63,10 @@ from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, TesseraError, cause_of,
                                  escaped, fail, operand, from_folder, quoted, sent)
 from ..foundation.errors import command as suggested
-from ..foundation import gitio, landing as landings, wire
+from ..foundation import gitio, landing as landings, leftout, toml, wire
 from ..foundation import objectview, ownfiles
 from ..foundation.gitio import Git, Memo, ReaderFailed, failed
+from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime, Unwritten, read_regular, regular, said, write_atomic
 from ..foundation.runtime import write_new as _write_new
 from ..foundation.slug import DEFAULT_POLICY, casefold
@@ -733,7 +733,8 @@ class _Readings:
                 full = self.service.worktree / path
                 if full.is_symlink() or not full.is_file():
                     continue
-                found, title = self._reading(path, full.read_bytes())
+                with leftout.refusing(path):
+                    found, title = self._reading(path, full.read_bytes())
                 if title is not None:
                     self._titles[path] = title
                 dashed.extend(found[0])
@@ -777,7 +778,8 @@ class _Readings:
             full = self.service.worktree / path
             title = self._titles.get(path)
             if title is None and os.path.isfile(full):
-                title = root_title(parse_markdown(full.read_bytes(), tables=True))
+                with leftout.refusing(path):
+                    title = root_title(parse_markdown(full.read_bytes(), tables=True))
             out.append((name, title))
         return out
 
@@ -1832,7 +1834,9 @@ class _Landings:
             return None
         found = self._found.get((self._tip, key))
         if found is None:
-            found = self._found[self._tip, key] = converge.landed(self.git, self.index, self.state, registry, self._tip)
+            with leftout.giving():
+                found = self._found[self._tip, key] = converge.landed(self.git, self.index, self.state, registry,
+                                                                      self._tip)
         return found
 
     def refusal(self, key: str, counter: int, number: int, granted: str | None = None) -> TesseraError:
@@ -1976,13 +1980,14 @@ class WorktreeReading(NamedTuple):
 
 class Warm(NamedTuple):
     """The warm graph's slot (AC-225): the key, the graph and the reach its build returned, and the coordinate
-    that build read (`read` false where it read none)."""
+    that build read (`read` false where it read none); and what was not read for the graph since (`leftout.share`)."""
 
     key: bytes
     graph: briefing.Graph | None
     reach: checking.Reach
     read: bool
     coordinate: str | None
+    left: leftout.Left
 
 
 def _lstat_mode(full: bytes) -> int:
@@ -2926,7 +2931,7 @@ class Service:
         stored = self.git.object_ids(list(specs.values())) if specs else {}
         found = {}
         for key in viewed:
-            stated = (stated_numbers(self.git, self.index, state.registries[key], *stored[specs[key]])
+            stated = (stated_numbers(self.git, self.index, state.registries[key], state.coordinate, *stored[specs[key]])
                       if stored[specs[key]] is not None else set())
             above = {number for number in stated if above_view(state, heads[key], number) is not None}
             if above:
@@ -3310,7 +3315,7 @@ class Service:
                     continue
                 (item,) = finding.rewrites
                 if finding.code == "E-DEBT-STALE":
-                    paid.append(tomllib.loads(f"v = {item.old}")["v"])
+                    paid.append(toml.loads(f"v = {item.old}")["v"])
                     count += 1
                     continue
                 edits.setdefault(item.path, []).append((item.line, item.start, item.end, item.new))
@@ -3381,6 +3386,7 @@ class Service:
                 raise refused
             payload = briefing.build(self.git, self.index, state, tree, heads,
                                      resolution.relaxed_reading(state, bare) or bare, fetched, short)
+            leftout.answering(payload["node"]["path"])
             if bare != argument:
                 payload["resolved"] = {**payload["resolved"], "argument": argument}
             global_.append(state.names)
@@ -3464,7 +3470,7 @@ class Service:
                 self.git, self.index, state, tree, view.floors.get(state.names.prefix), state.coordinate, between)
         except TesseraError as refusal:
             held = refusal
-        if failed():
+        if failed() or not leftout.complete():
             return held
         with self._hint_lock:
             self._hint_creations.pop(slot, None)
@@ -3527,7 +3533,7 @@ class Service:
             if creation is not None:
                 state, tree, view, key = creation
                 held = self._created(state, tree, view, canonical_json(key), self._after_prompts)
-                if failed():
+                if failed() or not leftout.complete():
                     return
                 self.index.put(HINT_CREATION, key, True)
                 graph = briefing.Graph(self.git, self.index, state, tree, checking.project(
@@ -3544,7 +3550,8 @@ class Service:
 
         def run() -> None:
             try:
-                gitio.serve(build)
+                with leftout.request(leaves=True):
+                    gitio.serve(build)
             finally:
                 with self._hint_lock:
                     self._hint_building = False
@@ -3553,8 +3560,8 @@ class Service:
 
     def _keep_titles(self, key: str, table: hints.Titles) -> None:
         """`table` kept under `key`, the oldest past `HINT_TABLES` dropped; none kept once the request's reader has
-        failed (ADR-29.2.2)."""
-        if failed():
+        failed (ADR-29.2.2), nor one that leaves out a file (`leftout.complete`)."""
+        if failed() or not leftout.complete():
             return
         with self._hint_lock:
             self._hint_tables.pop(key, None)
@@ -3782,17 +3789,22 @@ class Service:
     def _lenient_graph(self, overlay: dict[str, str] | None) -> tuple[briefing.Graph | None, checking.Reach]:
         """The warm graph (AC-225): `_build_lenient_graph`'s graph and reach, answered from the slot when the key
         computed now equals the kept one's, else built, and kept when the key computed again after the build equals
-        the one computed before it and the request's reader has not failed (ADR-29.2.2). The slot is read once and replaced whole, never under a lock."""
+        the one computed before it and the request's reader has not failed (ADR-29.2.2). The slot is read once and
+        replaced whole, never under a lock.
+        Each request that reads the graph shares what is not read for it (`leftout.share`): a file that a later request
+        fails on, in what the graph computes lazily, is said by every one that holds it, and the graph is not read again."""
         buffers = _buffers(overlay)
         key = self._warm_key(buffers)
         kept = self._warm
-        if key is not None and kept is not None and kept.key == key:
+        if key is not None and kept is not None and kept.key == key and not kept.left.every():
+            leftout.share(kept.left)
             self._operation.read, self._operation.coordinate = kept.read, kept.coordinate
             return kept.graph, kept.reach
         graph, reach = self._build_lenient_graph(buffers)
-        if key is not None and self._warm_key(buffers) == key and not failed():
+        if key is not None and self._warm_key(buffers) == key and not failed() and leftout.complete():
             self._warm = Warm(key, graph, reach, getattr(self._operation, "read", False),
-                              getattr(self._operation, "coordinate", None))
+                              getattr(self._operation, "coordinate", None), leftout.Left())
+            leftout.share(self._warm.left)
         return graph, reach
 
     def _warm_key(self, buffers: dict[str, bytes]) -> bytes | None:
@@ -4398,7 +4410,7 @@ class Service:
         parsed = parse_address(address)
         if parsed is None:
             draft = next(draft for draft in drafts.stated(state, tree, self.index.rows) if draft.entry_id == head)
-            table = self.index.entry_addresses(draft.registry, tree.read(draft.path), head,
+            table = self.index.entry_addresses(draft.registry, draft.path, tree.read(draft.path), head,
                                                draft.row.key if draft.row is not None else None)
         else:
             registry = next((reg for reg in state.registries.values() if reg.prefix == parsed.prefix), None)
@@ -4407,7 +4419,7 @@ class Service:
             judgement = self._judge(state, heads, tree)[registry.key]
             entry = judgement.entries[parsed.number]
             data = judgement.data if registry.is_file else tree.read(entry.path)
-            table = self.index.entry_addresses(registry, data, entry.entry_id, entry.key)
+            table = self.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
         return next(node[6] for node in [table["root"], *table["nodes"]] if node[0] == address)
 
     def _stale_rewrites(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
@@ -4853,10 +4865,17 @@ class Service:
         in the scan pool, in the history's order, so each worker reads versions that share most of their headings."""
         inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
 
-        def pooled(blobs: list[str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
-            found = self.git.read_objects(blobs) if blobs else {}
+        def pooled(blobs: dict[str, str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
+            found = self.git.read_objects(list(blobs)) if blobs else {}
             jobs = [(blob, found[blob][1]) for blob in blobs if found.get(blob)]
-            return dict(scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs))
+            keys = {}
+            for blob, value in scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs):
+                if isinstance(value, leftout.Failure):
+                    with leftout.older(blobs[blob]):
+                        leftout.met({registry.path: (value, found[blob][1])})
+                else:
+                    keys[blob] = value
+            return keys
 
         keys_seen(self.git, registry, tip, self.index, pooled)
 
@@ -4885,7 +4904,8 @@ class Service:
         pending = {jobs[at][0]: keys[at] for at in positions}
         try:
             for name, value in scanpool.POOL.derive(scanpool._nodes_chunk, None, [jobs[at] for at in positions]):
-                self.index.put("nodes", pending[name], value)
+                if not isinstance(value, leftout.Failure):  # the read that needs it reads it, and says so
+                    self.index.put("nodes", pending[name], value)
                 IN_FLIGHT.release("nodes", [pending.pop(name)])
         finally:
             IN_FLIGHT.release("nodes", list(pending.values()))
@@ -4949,7 +4969,7 @@ class Service:
                     **foreign_scopes.read_notice(self.git, view)}
         heads = self._read_view(reach, bare, f"tessr resolve {operand(typed)}")
         try:
-            found = resolve_address(
+            return resolve_address(
                 state, tree, address, self.index,
                 judge=lambda registry: judge(self.git, registry, heads[registry.key], tree, self.index),
                 reasons=lambda registry: ledger.reasons_of(self.git, heads[registry.key]),
@@ -4962,7 +4982,6 @@ class Service:
         except TesseraError as refusal:
             raise suggesting.suggested(briefing.Graph(self.git, self.index, state, tree, heads), address,
                                        refusal) from None
-        return found
 
     # -- side effects --------------------------------------------------------------------
 
@@ -5869,7 +5888,8 @@ class Service:
         if plan_only:
             self._refuse_floors(state, [registry])
             self._planned_start(state, [registry.key])
-            return {"plan": True, "registry": registry.key, "path": target, "names": [item.to_json() for item in previews],
+            return {"plan": True, "registry": registry.key, "path": target,
+                    "names": naming.texts_once(item.to_json() for item in previews),
                     "configuration": checking.selected_configuration(self.git, state, reading.form)}
         if request.provisional:
             self._allow_moves()
@@ -5880,7 +5900,7 @@ class Service:
                 return exc
             drafted_id = self._name_draft(registry, f"{target}#{naming_rows.name_key(request.title, state.slugs)}")
             return {"plan": False, "id": drafted_id, "number": None, "address": drafted_id, "path": target,
-                    "provisional": True, "names": [item.to_json() for item in previews]}
+                    "provisional": True, "names": naming.texts_once(item.to_json() for item in previews)}
         _, heads = self._converge(state, apply=True, named=frozenset({registry.key}))
         self._refuse_floors(state, [registry], heads)
         allocator = self.allocator(state)
@@ -5915,7 +5935,8 @@ class Service:
                                               ids=lambda _, granted: [registry.entry_id(granted[0])])[registry.key]
         entry_id = registry.entry_id(number)
         return {"plan": False, "id": entry_id, "number": number, "address": entry_id, "path": target,
-                "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews],
+                "provisional": False, "ledger": commit,
+                "names": naming.texts_once(item.to_json() for item in previews),
                 **passed_over(state.remote, [(registry, stepped)])}
 
     def adopt_names(self, members: list[str], plan_only: bool, drafted: dict[str, str] | None = None) -> dict[str, Any]:
@@ -5970,12 +5991,14 @@ class Service:
             if taken is not None:
                 raise TesseraError(taken)
             previews, coordinate = previewing(unbound)
-            acts.append((row, unbound, number, previews, coordinate))
+            acts.append((row, unbound, number, previews, coordinate, [item.to_json() for item in previews]))
+        naming.texts_once([*(name for item in created for name in item["names"]),
+                           *(name for *_, names in acts for name in names)])
         adopted = []
         author = None if plan_only else self._signer()
-        for row, unbound, number, previews, coordinate in acts:
+        for row, unbound, number, previews, coordinate, names in acts:
             path = row.path
-            item = {"path": path, "row": row.line, "names": [preview.to_json() for preview in previews]}
+            item = {"path": path, "row": row.line, "names": names}
             if plan_only:
                 adopted.append({**item, "id": registry.entry_id(number) if number is not None else None,
                                 "number": number})
@@ -6121,6 +6144,7 @@ class Service:
         planned = [{"path": REGISTRIES_FILE, "row": row.line, "registry": row.registry,
                     "id": registry.entry_id(number) if number is not None else None, "number": number,
                     "names": [by_name[name].to_json() for name in unbound]} for _, row, unbound, number in bindings]
+        naming.texts_once(name for item in created + planned for name in item["names"])
         if plan_only:
             display = [{"registry": key, "title": judging.registries[key].title} for key in sorted(judging.registries)
                        if not judging.registries[key].names]
@@ -6221,14 +6245,18 @@ class Service:
         list after it: an adoption previews each row of a file against the one tree it judged (ADR-23.2.2), so a file
         of many rows costs one scan of the tree and one stamp, not one per row."""
         read: list[tuple[CitationTable, str]] = []
+        declared = naming.name_set(state, judgement)
+        matched: dict[tuple[str, ...], CitationTable] = {}
 
         def previews(wanted: list[str]) -> tuple[list[naming.Preview], str]:
             if not read:
                 read.append((self._name_base(state, tree), coordinate_text(checking.stamp(self.git, tree, state))))
             table, coordinate = read[0]
-            named = naming.with_names(self.git, self.index, table, state.prefixes(),
-                                      naming.name_set(state, judgement).adding(wanted))
-            return naming.preview(self.git, named, wanted), coordinate
+            names = declared.adding(wanted)
+            if names.names not in matched:  # A row of the tree adds no name to the tree's own: one table for them all.
+                matched.clear()
+                matched[names.names] = naming.with_names(self.git, self.index, table, state.prefixes(), names)
+            return naming.preview(self.git, matched[names.names], wanted), coordinate
         return previews
 
     def _name_base(self, state: DesiredState, tree: Tree) -> CitationTable:
@@ -6381,7 +6409,8 @@ class Service:
         that holds whatever is appended. Else the title is, `E-MINT-TITLE`: its text leaves the row with no key or no
         title."""
         def read(data: bytes | None) -> rowform.RowTable:
-            return rowform.read_rows(data, reg.rows, reg.prefix, list(reg.peers), reg.slugs, reg.former)
+            with leftout.refusing(reg.path, data):
+                return rowform.read_rows(data, reg.rows, reg.prefix, list(reg.peers), reg.slugs, reg.former)
 
         before = read(data)
         entry_id = reg.entry_id(max([reg.counter_start - 1, *(row.number or 0 for row in before.rows)]) + 1)
@@ -6820,6 +6849,7 @@ class Service:
             returned = found.returned
         state = self.desired()
         floors = self._refuse_sync_floors(state)
+        self._scope_read(state)
         fetch = None if found is None else found.answer(state.ledger_keys())
         reach = {"fetch": fetch, "configuration": self._configuration(state), **ledger.floor_notices(floors),
                  **({"put_back": _put_back_json(returned)} if returned else {})}
@@ -6841,6 +6871,9 @@ class Service:
         if successors:
             refs = self.allocator(state).local_view()
             tree, heads, layout = self._act_layout(state, refs)
+        if any(layout.grants.values()):
+            # note: a grant rewrites the untracked files too, so one that no reader can read is refused before it
+            untracked_citations(self.git, state.prefixes(), state.relaxed(), state.citation_excluded, (), state.scope)
         mappings, known, written = self._sync_drafts(state, refs, tree, heads, layout)
         bound = successors + self._sync_drafted_names(state)
         with self._after_grants("the numbers of this sync" if mappings or bound else ""):
@@ -6870,6 +6903,13 @@ class Service:
                                           self._heads(state, fetched)),
                 **reach, **self._passed_over(state)}
 
+    def _scope_read(self, state: DesiredState) -> None:
+        """Every file of the working tree's Citation scope read, before a command that rewrites it moves a ref or a file:
+        one that a reader fails on refuses it here (`leftout.Unread`), since the command would leave a dead id in it
+        (ADR-draft-32c1f8-13.2.5). Each scan is the record that the command reads again."""
+        citation_table(self.git, WorktreeTree(self.git, WORKTREE, head_commit(self.git)), state, self.index, {},
+                       list(state.former_prefixes()))
+
     def _sync_read(self, located: DesiredState, again: str, word: converge.Word
                    ) -> tuple[FetchRead | None, dict[str, str | None], tuple[Absent, ...]]:
         """What a sync judges and plans against, before it writes: the remote as `_read_remote` reads it, None in Local
@@ -6891,8 +6931,11 @@ class Service:
         view = allocator.local_view()
         waiting = allocator.local_ledgers() if not state.local_mode else {}
         missing = frozenset(key for key in state.ledger_keys() if key not in view and key not in waiting)
-        above = [key for key, head in self._heads(state, view).items() if head is not None
-                 and allocator.next_landed(key, head) is not None]
+        above = []
+        for key, head in self._heads(state, view).items():
+            with leftout.passing():  # a grant in the Registry whose file is not read refuses, no other
+                if head is not None and allocator.next_landed(key, head) is not None:
+                    above.append(key)
         if not missing and not above:
             return missing
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
@@ -7230,11 +7273,12 @@ class Service:
         judged = naming_rows.judge_names(self.git, state, head, tree, self.index)
         rows = {f"{row.path}#{naming_rows.name_key(row.names[0].name, state.slugs)}": row for row in judged.rows
                 if row.registry is None}
+        bound = {name.name for name in head.names}
         return {f"{rows[member].path}#{rows[member].names[0].name}": (member, provisional)
                 for _, provisional, member in listed
                 if drafts.given(head, provisional, member, state.as_declared) is None and member in rows
                 and state.names.declares_in(member.partition("#")[0])
-                and all(head.binding(declared.name) is None for declared in rows[member].names)}
+                and bound.isdisjoint(declared.name for declared in rows[member].names)}
 
     def _planned_names(self, state: DesiredState, refs: dict[str, str]) -> list[dict[str, Any]]:
         """The names sync would bind against the Ledgers among `refs`, in the order it binds them (ADR-34.2.9): under a
@@ -7387,8 +7431,9 @@ class Service:
             return [], {}
         judgement = judge(self.git, registry, head, tree, self.index)
         moved = adoption.moves_of(judgement, tree.files(registry.path), states)
+        held = head.by_number()
         return moved, {row.number: judgement.entries[row.number].followed_from
-                       or self._recorded(registry, head.row(row.number).locator) for row in moved}
+                       or self._recorded(registry, held[row.number].locator) for row in moved}
 
     def _record_moved(self, allocator: Allocator, tree: CommitTree, state: DesiredState, states: tuple[str, ...],
                       verb: str) -> dict[str, list[dict[str, Any]]]:
@@ -7419,7 +7464,8 @@ class Service:
                       ) -> tuple[ledger.BuiltCommit | None, list[ledger.Row]]:
         """The commit recording `moved`, rows of `registry` whose locator stood at `origin` (by number), on `head`
         (`_record_moved`): the rows still active there at that locator; none when none is."""
-        still = [row for row in moved if (current := head.row(row.number)) is not None
+        held = head.by_number()
+        still = [row for row in moved if (current := held.get(row.number)) is not None
                  and current.state == ledger.ACTIVE and current.locator == origin[row.number]]
         if not still:
             return None, []
@@ -7466,8 +7512,9 @@ class Service:
                         ) -> tuple[ledger.BuiltCommit | None, list[ledger.Row]]:
         """The commit recording the removal of `gone`, rows of `registry`, on `head` (`_record_removals`): the rows
         still as they were there; none when none is."""
+        held = head.by_number()
         still = [replace(row, state=ledger.REMOVED) for row in gone
-                 if (current := head.row(row.number)) is not None and current == row]
+                 if (current := held.get(row.number)) is not None and current == row]
         if not still:
             return None, []
         op = "remove " + " ".join(str(row.number) for row in still) + "\n"
@@ -8133,7 +8180,9 @@ class Service:
             for path in markdown:
                 if contents[path] is None:
                     continue
-                for link in moving.link_rewrites(path, contents[path], relocated, True):
+                with leftout.refusing(path):
+                    links = moving.link_rewrites(path, contents[path], relocated, True)
+                for link in links:
                     out.links.append(link)
                     out.linked[(link.path, link.line, link.column)] = names.get(link.target, "")
                     out.edits.setdefault(path, []).append((link.destination_line, link.start, link.end, link.after))
@@ -8280,7 +8329,7 @@ class Service:
         otherwise; its `next` lands that change first (`_config_landing`), then adopts again."""
         worktree = validate_worktree(self.git)
         desired = checking.plain_config(self.git, state.coordinate)[REGISTRIES_FILE]
-        written = tomllib.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))
+        written = toml.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))
         errors = []
         for path in paths:
             member = path.strip("/")
@@ -8400,13 +8449,13 @@ class Service:
             reading = self._worktree_reading()
             head = checking.names_head(self.git, state, self.allocator(state).local_view())
             judged = naming_rows.judge_names(self.git, reading.judging, head, reading.tree, self.index)
-            members = []
+            members, bound = [], {name.name for name in head.names}
             for path in paths:
                 file, _, written = path.partition("#")
                 members += [f"{row.path}#{naming_rows.name_key(row.names[0].name, state.slugs)}" for row in judged.rows
                             if row.registry is None and row.path == file
                             and (not written or any(declared.name == written for declared in row.names))
-                            and all(head.binding(declared.name) is None for declared in row.names)]
+                            and bound.isdisjoint(declared.name for declared in row.names)]
             held = {member for _, _, member in movesfile.read(reading.tree, state.as_declared).named_drafts}
             lines = [self._name_draft(names, member) for member in dict.fromkeys(members) if member not in held]
             return {"provisional": True, "lines": lines, "names": list(paths)}
@@ -8582,8 +8631,8 @@ class Service:
             branches = set()
             for data in read.values():
                 try:
-                    project = tomllib.loads(data.decode("utf-8")).get("project", {}) if data is not None else {}
-                except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+                    project = toml.loads(data.decode("utf-8")).get("project", {}) if data is not None else {}
+                except (UnicodeDecodeError, toml.TOMLDecodeError):
                     continue
                 if isinstance(project, dict) and isinstance(project.get("default_branch"), str):
                     branches.add(project["default_branch"])
@@ -8627,8 +8676,8 @@ class Service:
         if staged is None:
             return {}
         try:
-            written = tomllib.loads(staged.decode("utf-8"))
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            written = toml.loads(staged.decode("utf-8"))
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             return {}
         desired = checking.plain_config(self.git, state.coordinate)[REGISTRIES_FILE]
         declared = written.get("registries")
@@ -8791,7 +8840,7 @@ class Service:
         branch's commit, written nowhere."""
         floor = self.allocator(state).floor_counter(registry.prefix)
         return converge.initial(self.git, self.index, registry, CommitTree(self.git, DEFAULT, state.coordinate), floor,
-                                state.coordinate, state.horizon)
+                                state.coordinate, state.horizon, branch=state.default_branch)
 
     def relink(self, entry_id: str, path: str, now: bool = False) -> dict[str, Any]:
         """`tessr relink <id> <path>` (ADR-5.2): this unregistered file or row IS that unbound or pending entry,
@@ -9015,6 +9064,7 @@ class Service:
             result["replaces"] = replaced
         if release:
             result["releases"] = [plan for _, plan in plans]
+        naming.texts_once([*result.get("names", ()), *result.get("releases", ())])
         if guards and not plan_only:
             raise guards[0]
         if plan_only:
@@ -9187,6 +9237,7 @@ class Service:
             released, result["release"] = self._release_plan(scanned, judgement, held, left[0], name,
                                                              viewed.binding(name).successor,
                                                              f'tessr retire --name {quoted(name)} --release')
+        naming.texts_once([*result["names"], *([result["release"]] if release else [])])
         if plan_only:
             return _with_refusal({**result, "configuration": checking.selected_configuration(self.git, state, reading.form)},
                                  guard)
@@ -9672,9 +9723,10 @@ class Service:
         changes: dict[str, migration.DocumentChange] = {}
         for entry in sorted((entry for entry in judgement.entries.values() if entry.resolves),
                             key=lambda entry: registry.locator(entry.path).encode("utf-8", "surrogateescape")):
-            changes[entry.entry_id] = migration.migrate_document(entry.path, entry.entry_id, tree.shown(entry.path),
-                                                                 registry.slugs, source, target, pair,
-                                                                 lambda body: identity.body_identity(self.git, body))
+            with leftout.refusing(entry.path):
+                changes[entry.entry_id] = migration.migrate_document(
+                    entry.path, entry.entry_id, tree.shown(entry.path), registry.slugs, source, target, pair,
+                    lambda body: identity.body_identity(self.git, body))
         rewrites: list[migration.CitationRewrite] = []
         orphans: list[Diagnostic] = []
         table = citation_table(self.git, tree, state, self.index,
@@ -9772,6 +9824,7 @@ class Service:
         if diagnostics:
             raise TesseraError(diagnostics)
         moved = state_from(documents, None, rewritten[REGISTRIES_FILE]).registries[key]
+        self._scope_read(state)
         tree, judgement = self._judged_in_worktree(state, registry)
         tracked = sorted(record.decode("utf-8", "surrogateescape") for record in
                          self.git.check("ls-files", "-z", "--", registry.path).stdout.split(b"\0") if record)
@@ -9797,8 +9850,8 @@ class Service:
         if occupied:
             raise _occupied(occupied)
         patterns = moving.judge_patterns(
-            tomllib.loads(files[REGISTRIES_FILE].decode("utf-8")).get("citations", {}),
-            tomllib.loads(registries).get("citations", {}), planned,
+            toml.loads(files[REGISTRIES_FILE].decode("utf-8")).get("citations", {}),
+            toml.loads(registries).get("citations", {}), planned,
             [record.decode("utf-8", "surrogateescape") for record in self.git.check("ls-files", "-z").stdout.split(b"\0")
              if record])
         entries = {entry.path for entry in judgement.entries.values() if entry.resolves}
@@ -9862,7 +9915,7 @@ class Service:
         gets it whatever its links, as ADR-26.2.21 drafts one. A `text` that declares no valid configuration is returned unchanged: no link
         of it can be judged, and the writer refuses its defects. `parsed` holds the parses a draft read the tree with,
         which the citation table scans from (`citation_table`)."""
-        tables = tomllib.loads(text).get("registries", {}) if keys else {}
+        tables = toml.loads(text).get("registries", {}) if keys else {}
         judged = [key for key in keys if CHECK_LINKS not in tables[key]]
         for key in [key for key in judged if tables[key].get(detect.STORAGE_TABLE, {}).get(detect.PATH_KEY) == ROOT]:
             text = detect.set_registry_key(text, key, CHECK_LINKS, False)
@@ -9928,7 +9981,8 @@ class Service:
             if data is None:
                 continue
             kept = current.in_history(path) or current.citation_excluded(path)
-            out.extend(moving.link_rewrites(path, data, relocated, not kept))
+            with leftout.refusing(path):
+                out.extend(moving.link_rewrites(path, data, relocated, not kept))
         return out, contents
 
     def _move_entry(self, registry: Registry, entry: EntryState, tree: Tree) -> moving.Entry:
@@ -9939,7 +9993,8 @@ class Service:
         locator = registry.locator(entry.path)
         title = ""
         if registry.template.title_text(locator) is None:
-            root = self.index.entry_addresses(registry, tree.shown(entry.path), entry.entry_id, None)["root"]
+            root = self.index.entry_addresses(registry, entry.path, tree.shown(entry.path), entry.entry_id,
+                                              None)["root"]
             title = name_title(root[6], (registry.prefix,), entry.row.number)
         return moving.Entry(entry.row.number, locator, title)
 
@@ -9999,8 +10054,8 @@ class Service:
             return False
         before = checking.plain_config(self.git, commit)
         try:
-            after = {REGISTRIES_FILE: tomllib.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))}
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            after = {REGISTRIES_FILE: toml.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))}
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             return False
         keys = checking.relocated_keys(before, after)
         if keys and not checking.relocation_changes(before, after, keys):
@@ -10224,12 +10279,12 @@ class Service:
         decided = self._decide(preset, given)
         questions = list(given.taken)
         text, proposals = self._drafted(preset, decided, plan)
-        if text is not None and tomllib.loads(text).get("registries"):
+        if text is not None and toml.loads(text).get("registries"):
             text = self._draft_strict(text, proposals)
         debt = None
-        if text is not None and tomllib.loads(text).get("registries"):
+        if text is not None and toml.loads(text).get("registries"):
             text, debt = self._draft_debt(text, decided.branch, given, plan)
-        numbering = self._draft_numbering(text) if text is not None and tomllib.loads(text).get("registries") else []
+        numbering = self._draft_numbering(text) if text is not None and toml.loads(text).get("registries") else []
         told = {"files": [], "preset": preset, "remote": decided.remote, "default_branch": decided.branch,
                 "proposals": proposals, "horizon": decided.horizon, "numbering": numbering,
                 "held": [item.to_json() for item in decided.held],
@@ -10242,7 +10297,7 @@ class Service:
                     "next": "; ".join(root["command"] for root in decided.roots) if decided.roots
                     else declaring.NOTHING_NEXT}
         if plan:
-            if tomllib.loads(text).get("registries"):
+            if toml.loads(text).get("registries"):
                 self._worktree_state(text)
             return {"drafted": False, "plan": True, **told, "questions": questions, "draft": text, "next": None}
         if self._unconfigured(self.git.resolve(source_ref(decided.branch, decided.remote))):
@@ -10266,7 +10321,7 @@ class Service:
         "strict"`, `"reason": "second-numbering"` and `shown`, what shows it, the first named; a table that sets the
         key already is kept as written."""
         drafted = self._worktree_state(text)
-        tables = tomllib.loads(text)["registries"]
+        tables = toml.loads(text)["registries"]
         folders: dict[str, list[str]] = {}
         for proposal in proposals:
             if not proposal["declared"] and proposal.get("reason") == SECOND_NUMBERING_REASON:
@@ -10351,7 +10406,7 @@ class Service:
         recorded_keys, recorded_prefixes = self._held_by_records(DesiredState(None, name, branch, remote, {}))
         declared = {key: _Declared(decl["prefix"], decl["title"], decl[detect.STORAGE_TABLE]["path"],
                                    not self._markdown_files(decl[detect.STORAGE_TABLE]["path"]))
-                    for key, decl in tomllib.loads(header).get("registries", {}).items()}
+                    for key, decl in toml.loads(header).get("registries", {}).items()}
 
         def held_key(key: str) -> str | None:
             if key in declared and not declared[key].movable:
@@ -10605,7 +10660,7 @@ class Service:
         cannot judge."""
         source = text.encode("utf-8")
         if worktree_held is None:
-            state = state_from({REGISTRIES_FILE: tomllib.loads(text)}, None, source, branch)
+            state = state_from({REGISTRIES_FILE: toml.loads(text)}, None, source, branch)
             tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git), {REGISTRIES_FILE: source})
             reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read, opened=tree,
                                    drafting=True)
@@ -10770,7 +10825,7 @@ class Service:
         exclude = judged.exclude
         if naming.template != registry.template.source:
             registries = detect.set_storage_key(registries, registry.key, detect.FILE_NAME_KEY, naming.file_name)
-        if judged.named and naming.file_name is None and detect.FILE_NAME_KEY not in tomllib.loads(registries)[
+        if judged.named and naming.file_name is None and detect.FILE_NAME_KEY not in toml.loads(registries)[
                 "registries"][registry.key][detect.STORAGE_TABLE]:
             registries = detect.set_storage_key(registries, registry.key, detect.FILE_NAME_KEY, naming.template)
         if exclude != registry.exclude:
@@ -10816,7 +10871,7 @@ class Service:
                     and not registry.is_file and not registry.named
                     and registry.template.parse(registry.locator(path)).kind != NUMBERED
                     and not registry.included(path)
-                    and not any(wildmatch.matches(pattern, registry.locator(path)) for pattern in declared)]
+                    and wildmatch.first(declared, registry.locator(path)) is None]
         if not reserved:
             return registry, included, evidence, withheld
         readings = readings if readings is not None else _Readings(self, self._candidate_paths(), [])
@@ -10933,14 +10988,14 @@ class Service:
                     text = detect.set_storage_key(text, item.key, detect.INCLUDE_KEY, list(item.include))
                 drafted = {"drafted": ADDED} if preset is not None else {}
             elif item.how == MOVED:
-                held = tomllib.loads(text)["registries"][item.key]
+                held = toml.loads(text)["registries"][item.key]
                 text = detect.set_storage_key(text, item.key, detect.PATH_KEY, item.folder)
                 for name, value in (("prefix", item.prefix), ("title", item.title)):
                     if held[name] != value:
                         text = detect.set_registry_string(text, item.key, name, value)
                 drafted = {"drafted": MOVED, "from": item.moved_from}
             texts = {**texts, REGISTRIES_FILE: text}
-            declaration = tomllib.loads(text)
+            declaration = toml.loads(text)
             decl = declaration["registries"][item.key]
             reg = make_registry(item.key, decl["prefix"], decl["title"], decl["counter_start"], item.folder, None,
                                 declaration["project"].get("slugs", DEFAULT_POLICY),
@@ -10958,7 +11013,7 @@ class Service:
         drafted_keys = [item["registry"] for item in proposals if item["declared"]]
         texts = {**texts, REGISTRIES_FILE: self._links_rule(texts[REGISTRIES_FILE], drafted_keys,
                                                             decided.readings.parsed)}
-        tables = tomllib.loads(texts[REGISTRIES_FILE]).get("registries", {})
+        tables = toml.loads(texts[REGISTRIES_FILE]).get("registries", {})
         for item in proposals:
             if item["declared"]:
                 item[CHECK_LINKS] = tables[item["registry"]].get(CHECK_LINKS, True)
@@ -11033,8 +11088,8 @@ class Service:
         `init --plan`'s bytes saved with every table still commented declare (ADR-26.2.24.2); its `next` uncomments
         the tables. A file that does not parse is left to the validation that reads it."""
         try:
-            parsed = tomllib.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            parsed = toml.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             return
         if parsed.get("registries") or parsed.get("global"):
             return
@@ -11077,7 +11132,7 @@ class Service:
             count = len(item.locators)
 
             def problem(value: str, count: int = count) -> str | None:
-                if value.lower() == declaring.NEITHER or value.isdigit() and 1 <= int(value) <= count:
+                if value.lower() == declaring.NEITHER or 1 <= (number_of(value) or 0) <= count:
                     return None
                 return f"answer a number from 1 to {count}, or {declaring.NEITHER}"
             answer = answers.ask(f"{registry.path}: {count} files state {registry.entry_id(item.number)}. Which one "
@@ -11091,7 +11146,7 @@ class Service:
         """`proposals` with one more for each registry the draft declares and no proposal names, in declaration order
         (ADR-26.2.14): a registry at a folder holding no markdown file, `"files": []`, so that the draft names every
         prefix its `next:` makes permanent."""
-        declaration = tomllib.loads(texts[REGISTRIES_FILE])
+        declaration = toml.loads(texts[REGISTRIES_FILE])
         named = {item["registry"] for item in proposals if item["declared"]}
         for key, decl in declaration["registries"].items():
             if key in named:
@@ -11171,6 +11226,7 @@ class Service:
                                       f'"{key}"', declaring.declaring_next(key) if self._undeclared_folder(state, key)
                                       else "name a registry declared in .tessera/registries.toml")
                            for key in unknown])
+        self._scope_read(state)
         selected = [key for key in state.registries if key in keys] if keys else list(state.registries)
         raw = ownfiles.held(self.worktree, REGISTRIES_FILE).decode("utf-8")
         ending = detect.line_ending(raw)
@@ -11180,7 +11236,7 @@ class Service:
         carried = self._debt_renames(state)
         for old, new in carried:
             text = detect.rewrite_patterns(text, "debt", old, new)
-        dropped = self._debt_left_empty(text) if tomllib.loads(text).get("citations", {}).get("debt") else []
+        dropped = self._debt_left_empty(text) if toml.loads(text).get("citations", {}).get("debt") else []
         text = detect.drop_citation_entries(text, "debt", set(dropped))
         deferred: list[dict[str, Any]] = []
         landing = None
@@ -11236,7 +11292,7 @@ class Service:
         keys. The text with the first part that changes anything written, and each key of the later parts, `{"key",
         "value", "shown"}`, in part order, the value as the proposal writes it (null: a key it removes) and as its
         line shows it, in JSON."""
-        old, new = tomllib.loads(before)["registries"], tomllib.loads(text)["registries"]
+        old, new = toml.loads(before)["registries"], toml.loads(text)["registries"]
         storage = detect.STORAGE_TABLE
         order = ((storage, detect.EXCLUDE_KEY), (storage, detect.FILE_NAME_KEY), ("document",))
         rest = len(order)
@@ -11431,7 +11487,7 @@ class Service:
         else:
             name, remote = self._draft_defaults()
             base, branch, _, horizon = self._draft_header(name, remote)
-            state = DesiredState(None, tomllib.loads(base)["project"]["name"], branch, remote, {})
+            state = DesiredState(None, toml.loads(base)["project"]["name"], branch, remote, {})
             commit = self.git.resolve(source_ref(branch, remote))
             ending, before = "\n", ""
         spec = f"{commit}:{REGISTRIES_FILE}"
@@ -11447,7 +11503,7 @@ class Service:
         if owner is not None and owner in landed:
             raise self._known(path, owner, f"{edit}, and commit that change alone on the default branch"
                               if edit is not None else f"tessr status {operand(owner)}")
-        changes = [change for change in checking.declaration_changes(committed, {REGISTRIES_FILE: tomllib.loads(base)},
+        changes = [change for change in checking.declaration_changes(committed, {REGISTRIES_FILE: toml.loads(base)},
                                                                      added)
                    if change not in checking.OUTCOME_LISTS] if present and held else []
         if changes:
@@ -11501,7 +11557,7 @@ class Service:
                                                 f"{command}{given_reused}{typed_candidates}", plan_only, outcomes,
                                                 answers, held, branch, ended, given)
         dropped = self._debt_left_empty(text + table, branch if not held else None) \
-            if tomllib.loads(text).get("citations", {}).get("debt") else []
+            if toml.loads(text).get("citations", {}).get("debt") else []
         text = detect.drop_citation_entries(text, "debt", set(dropped)) + table
         if not plan_only:
             if present:
@@ -11626,7 +11682,7 @@ class Service:
                            f"{declaring.global_command(path, key, prefix, title, column)}",
                            path=path)
             base, branch, _, _ = self._draft_header(name, remote)
-            state = DesiredState(None, tomllib.loads(base)["project"]["name"], branch, remote, {})
+            state = DesiredState(None, toml.loads(base)["project"]["name"], branch, remote, {})
             ending, before = "\n", ""
         committed = checking.plain_config(self.git, commit) if commit is not None else {REGISTRIES_FILE: {}}
         landed_global = committed[REGISTRIES_FILE].get("global")
@@ -11648,7 +11704,7 @@ class Service:
                                       f"choose another {part}, {FOR_GOOD[part]} once its ledger exists: "
                                       f"{declaring.global_command(path, key, prefix, title, column, (part,))}")
                            for part, value, (why, _) in held])
-        changes = checking.declaration_changes(committed, {REGISTRIES_FILE: tomllib.loads(base)}, []) \
+        changes = checking.declaration_changes(committed, {REGISTRIES_FILE: toml.loads(base)}, []) \
             if present and committed[REGISTRIES_FILE] else []
         if changes:
             default = f"{remote}/{branch}" if remote else branch
@@ -12157,8 +12213,8 @@ class Service:
         text = detect.as_lf(raw, ending)
         desired = checking.plain_config(self.git, state.coordinate)[REGISTRIES_FILE]
         try:
-            judged = tomllib.loads(text)
-        except tomllib.TOMLDecodeError:
+            judged = toml.loads(text)
+        except toml.TOMLDecodeError:
             judged = None
         changes = [] if first else horizons.other_changes(desired, judged) if judged is not None else ["the whole file"]
         if changes:
@@ -12583,7 +12639,7 @@ class Service:
         act = found.undoes
         return {"plan": True, "registry": found.registry.key, "id": found.entry_id, "name": found.asked,
                 "entry": {"state": found.entry_from, "becomes": ledger.ACTIVE} if found.entry else None,
-                "names": listed,
+                "names": naming.texts_once(listed),
                 "undoes": None if act is None else {"ledger": act.commit, "headline": act.headline,
                                                     "signer": act.signer, "day": act.day},
                 "removes": {"successor": found.successor, "name_successor": found.name_successor},

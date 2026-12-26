@@ -17,15 +17,17 @@ from ..config.config import DesiredState, Registry
 from ..config.template import after_lead
 from ..documents import rows as rowform
 from ..documents.rows import FileRow, RowTable
+from ..foundation import leftout
 from .ledger import LedgerHead
 from .trees import Tree
 
 _PROVISIONAL = re.compile(r"(?P<prefix>[A-Z][A-Z0-9]{0,7})-draft-(?P<clone>[0-9a-f]{6})-(?P<k>[1-9][0-9]*)")
 
-def order(entry_id: str) -> tuple[bytes, int]:
-    """A Provisional id's place among drafts: its clone part's UTF-8 bytes, then `k` as an integer."""
+def order(entry_id: str) -> tuple[bytes, int, str]:
+    """A Provisional id's place among drafts: its clone part's UTF-8 bytes, then `k` as an integer, by its length, then
+    by its digits, which hold no leading zero, since a file can write one too long to convert."""
     match = _PROVISIONAL.fullmatch(entry_id)
-    return match.group("clone").encode("utf-8"), int(match.group("k"))
+    return match.group("clone").encode("utf-8"), len(match.group("k")), match.group("k")
 
 
 def provisional_of(prefixes: tuple[str, ...], text: str) -> str | None:
@@ -115,6 +117,7 @@ class Draft:
     Provisional id cites in the tree; None for a draft that writes its own id."""
 
 
+@leftout.of_tree(1)
 def stated(state: DesiredState, tree: Tree, rows: Callable[[bytes | None, Registry], RowTable]) -> list[Draft]:
     """Every draft `tree` states, in draft order (`order`). `rows` reads a file registry's rows (the derived index's
     cached parse)."""
@@ -128,9 +131,8 @@ def stated(state: DesiredState, tree: Tree, rows: Callable[[bytes | None, Regist
         data = tree.read(registry.path) if registry.path in tree.files(registry.path) else None
         if data is None:
             continue
-        table = rows(data, registry)
         found.extend(Draft(registry.declared_form(written), registry, registry.path, row, title, written)
-                     for row in table.rows if (drafted := row_draft(registry, row)) is not None
+                     for row in rows(data, registry).rows if (drafted := row_draft(registry, row)) is not None
                      for written, title in [drafted])
     found.extend(lined(state, tree, rows))
     return sorted(found, key=lambda draft: order(draft.entry_id))

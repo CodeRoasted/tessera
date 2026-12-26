@@ -26,7 +26,7 @@ def stated_version() -> str:
     fallback number is kept."""
     source = PACKAGE_DIRECTORY.parents[1] / "pyproject.toml"
     if source.is_file():
-        import tomllib
+        import tomllib  # and not `foundation.toml`: the package root imports no domain (AC-137), and this file is its own
 
         project = tomllib.loads(source.read_text("utf-8")).get("project", {})
         if project.get("name") == "tessr":

@@ -33,6 +33,7 @@ from .. import quantity
 from ..config.config import DesiredState, Registry
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
 from ..documents.destinations import Resolved, resolve
+from ..foundation import leftout
 from ..foundation.errors import Diagnostic, operand
 from ..foundation.gitio import Git, ignored_paths
 from ..registries.index import DerivedIndex
@@ -104,7 +105,11 @@ def _target_record(index: DerivedIndex, tree: Tree, tracked: TrackedPaths, table
     if data is None:
         return None
     if path.endswith(".md"):
-        record: dict[str, Any] = {"anchors": markdown_anchors(data)}
+        record: dict[str, Any] | None = None
+        with leftout.reading(path, data):
+            record = {"anchors": markdown_anchors(data)}
+        if record is None:
+            return None
     elif b"\0" in data[:BINARY_PROBE]:
         record = {"binary": True}
     else:
@@ -235,6 +240,7 @@ def judge_links(index: DerivedIndex, git: Git, tree: Tree, table: CitationTable,
                 parent = posixpath.dirname(parent)
     out: list[Diagnostic | tuple[Link, Resolved]] = []
     left: list[Untracked] = []
+    records: dict[str, dict[str, Any] | None] = {}  # Each target's, its anchors as a set: many links name one file.
     for link in links:
         resolved = resolve(link.path, link.destination)
         if resolved is None:
@@ -253,7 +259,11 @@ def judge_links(index: DerivedIndex, git: Git, tree: Tree, table: CitationTable,
             continue
         if resolved.path in tracked.directories:
             continue
-        error = _fragment_error(link, resolved, _target_record(index, tree, tracked, table, resolved.path))
+        if resolved.path not in records:
+            record = _target_record(index, tree, tracked, table, resolved.path)
+            records[resolved.path] = ({"anchors": frozenset(record["anchors"])}
+                                      if record is not None and "anchors" in record else record)
+        error = _fragment_error(link, resolved, records[resolved.path])
         if error is not None:
             out.append(error)
     dead = [item for item in out if isinstance(item, tuple)]

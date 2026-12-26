@@ -12,6 +12,7 @@ import errno
 import io
 import json
 import os
+import re
 import secrets
 import socket
 import socketserver
@@ -31,7 +32,7 @@ from typing import Any, Callable
 from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
-from ..foundation import gitio
+from ..foundation import gitio, leftout
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
@@ -108,6 +109,13 @@ class Stop:
 
     def __init__(self, cause: str):
         self.cause = cause
+CHECKED = "POST /v1/check"
+"""The read that says itself which file of the judged tree a reader failed on, as a finding (ADR-draft-32c1f8-13.2.5)."""
+REFUSED_UNREAD = frozenset({"POST /v1/rename"})
+"""The read whose answer an editor writes to files, refused as a command that rewrites them is."""
+UNREAD_FILES = "unread_files"
+"""The key of the files an answer leaves out because Tessera failed to read them (ADR-draft-32c1f8-13.2.5)."""
+COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 CONVERGE = ("POST", "/v1/converge")
 """The one effect row whose body carries `plan`: it fetches into the clone's refs even to plan."""
 DOOR_SWITCH = ("POST", "/v1/door")
@@ -320,6 +328,9 @@ class Engine:
         # written on the worker's thread alone; empty between two side effects.
         self.index_cleared = False
         """Whether a read ended in a defect with the Derived index just deleted (`_index_dropped`)."""
+        self.unread_lock = threading.Lock()
+        self.unread_told: set[tuple[leftout.Place, str]] = set()
+        """Each file a reader failed on, with the reason, whose trace the log holds (`unread`)."""
         self.serving: list[Progress] = []
         service.lost = self.lost
         # The connections being answered: each from its acceptance, or from its next request line once an answer
@@ -403,28 +414,32 @@ class Engine:
     def _mint_group(self, group: list[tuple[MintRequest, Future, "Progress"]]) -> None:
         """Every mint request waiting at the head of the queue when the operation starts is served by it; a request
         queued behind any other side effect waits for its turn."""
-        def minted() -> tuple[list[Any], str | None]:
+        def minted() -> dict[str, Any]:
             self.service.begin_operation()
             outcomes = self.service.mint([request for request, _, _ in group])
             for _, _, progress in group:
                 progress.phase = AFTER
-            return outcomes, self.service.coordinate_read()
+            return {"outcomes": outcomes, "coordinate": self.service.coordinate_read()}
 
         self.serving = [progress for _, _, progress in group]
         try:
             with deriving(self._derived(self.serving)):
-                outcomes, coordinate = self._effect(minted, group[0][2])
+                answer = self._effect(minted, group[0][2])
         except BaseException as exc:
             for _, future, _ in group:
                 future.set_exception(exc)
             return
         finally:
             self.serving = []
-        for (_, future, _), outcome in zip(group, outcomes):
+        for (_, future, _), outcome in zip(group, answer["outcomes"]):
+            said = answer.get(UNREAD_FILES, [])
             if isinstance(outcome, BaseException):
+                if isinstance(outcome, TesseraError):
+                    _tell_unread(outcome, said)
                 future.set_exception(outcome)
             else:
-                future.set_result(_stamped(outcome, lambda: coordinate))
+                outcome = {**outcome, UNREAD_FILES: said} if said else outcome
+                future.set_result(_stamped(outcome, lambda: answer["coordinate"]))
 
     def _stop_when_replied(self) -> None:
         """Once no connection is being answered, the stop's own answer written among them, the serving loop ends: woken
@@ -537,36 +552,77 @@ class Engine:
         return future
 
     def read(self, job: Callable[[], Any], progress: "Progress") -> Any:
-        """Run a read on the request's thread; its response carries the coordinate the read read. One that ends in a defect
-        is run again, once, with the Derived index deleted (`_index_dropped`)."""
+        """Run a read on the request's thread; its response carries the coordinate the read read. One that ends in a defect,
+        or that leaves out a file a reader failed on, is run again, once, with the Derived index deleted
+        (`_index_dropped`). A read that gives rewrites, or a plan, leaves out no file of the judged tree and is refused
+        (`leftout.Unread`)."""
         progress.phase = READ
+        left = leftout.Left()
 
         def run() -> Any:
             self.service.begin_operation()
             return _stamped(job(), self.service.coordinate_read)
 
         def served() -> Any:
-            with gitio.remembering(progress.memory), gitio.requesting(progress.request):
-                return gitio.serve(run)
+            nonlocal left
+            with (gitio.remembering(progress.memory), gitio.requesting(progress.request),
+                  leftout.request(progress.request not in REFUSED_UNREAD and not progress.plans) as left):
+                return self._with_unread(lambda: gitio.serve(run), left, progress)
 
         try:
-            return served()
+            result = served()
+            if not left.files or not self._index_dropped(leftout.Unread(left.files), progress):
+                return result
         except Exception as exc:
             if not self._index_dropped(exc, progress):
                 raise
         progress.memory = gitio.Memory()
         try:
-            return served()
+            result = served()
         except Exception as exc:
             if _is_defect(exc):
                 self.index_cleared = True
             raise
+        if left.files:
+            self.index_cleared = True
+        return result
+
+    def _with_unread(self, run: Callable[[], Any], left: leftout.Left, progress: "Progress") -> Any:
+        """What `run` answers or refuses, with `unread_files`, each file it leaves out (ADR-draft-32c1f8-13.2.5): of a
+        check the older versions alone, a finding standing at each file of the judged tree."""
+        try:
+            result = run()
+        except TesseraError as exc:
+            _tell_unread(exc, self._unread_files(left))
+            raise
+        said = self._unread_files(left)
+        if progress.request == CHECKED:
+            said = [item for item in said if item["commit"] is not None]
+        return {**result, UNREAD_FILES: said} if said else result
+
+    def _unread_files(self, left: leftout.Left) -> list[dict[str, Any]]:
+        """Each file of `left`, the trace of its failure written to the log once: those of the
+        judged tree by path, then the older versions, the newest commit first, a version met at several commits named at
+        the oldest of them."""
+        files = left.files
+        self.unread(files)
+        commits = {place.commit for place in files if place.commit is not None and COMMIT.fullmatch(place.commit)}
+        order = self.service.git.check("rev-list", "--topo-order", "--ignore-missing", *sorted(commits)).text.split() \
+            if len(commits) > 1 else list(commits)
+        ranks = {commit: at for at, commit in enumerate(order) if commit in commits}
+        met: dict[tuple[str, Any], leftout.Place] = {}
+        for place in sorted(files, key=lambda place: (place.path.encode("utf-8", "surrogateescape"),
+                                                      ranks.get(place.commit, -1), place.commit or "")):
+            met[place.path, files[place].digest or place.commit, place.commit is None] = place
+        return [{"path": place.path, "commit": place.commit, "reason": files[place].reason} for place in
+                sorted(met.values(), key=lambda place: (place.commit is not None, ranks.get(place.commit, -1)))]
 
     def _effect(self, run: Callable[[], Any], progress: "Progress") -> Any:
         """`run`, a side effect served as one request (`_side_effect`), and never run again: a defect that ends it drops the
         index for the requests that follow."""
         try:
-            return _side_effect(run, progress)
+            with leftout.request() as left:
+                return self._with_unread(lambda: _side_effect(run, progress), left, progress)
         except Exception as exc:
             self._index_dropped(exc, progress)
             raise
@@ -581,6 +637,16 @@ class Engine:
               f"in a defect that one of its records may have caused: {type(exc).__name__}: {exc}".replace("\n", " | "),
               file=sys.stderr, flush=True)
         return True
+
+    def unread(self, files: dict[leftout.Place, leftout.Failure]) -> None:
+        """The trace of each failure to read one of `files` written to the log, once a file and reason."""
+        for place, failure in files.items():
+            with self.unread_lock:
+                told = (place, failure.reason) in self.unread_told
+                self.unread_told.add((place, failure.reason))
+            if not told:
+                print(f"tessr engine {os.getpid()}: failed to read {ascii(str(place))}: {failure.trace}", file=sys.stderr,
+                      flush=True)
 
     def advancing(self, seen: list[Any]) -> None:
         """Move the marks `seen`, to heads a read read (ADR-2.2, rule 2), on the serial queue, and wait until they are on
@@ -775,6 +841,7 @@ class Engine:
         _served(method, path)
         _fields(method, path, body)
         progress.request = f"{method} {path}"
+        progress.plans = row_of(method, path).cls != READ_ROW
         if isinstance(self.service, KnowledgeService):
             self.service.refuse_unserved(method, path)
         job = HANDLERS[(method, path)](self, body, door, client_build)
@@ -996,8 +1063,9 @@ def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
     to the engine's log as one line, and the read that needs the records derives them itself and gives its own
     answer."""
     try:
-        with gitio.requesting(f"the engine's {name}"):
+        with gitio.requesting(f"the engine's {name}"), leftout.request(leaves=True) as left:
             gitio.serve(derive)
+        engine.unread(left.files)
     except TesseraError as exc:
         line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
         print(f"tessr engine {os.getpid()}: the session's {name}: {line}", file=sys.stderr, flush=True)
@@ -1204,6 +1272,8 @@ class Progress:
         self.phase = BEFORE
         self.pulse = pulse
         self.memory = gitio.Memory()
+        self.plans = False
+        """Whether it plans a side effect, which its act would refuse for a file that no reader could read."""
         self.request = request
         """What the engine's log names the request by (`gitio.requesting`): its method and path once the endpoint table
         routes it, never a byte a peer chose; the engine's own job's name for a job of its own."""
@@ -1238,6 +1308,14 @@ def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
             f"a failure {phase}: {failure.found}",
             f"{progress.verb} is not idempotent, so read the state before sending it again: tessr status && git status"
         )) from None
+
+
+def _tell_unread(refusal: TesseraError, said: list[dict[str, Any]]) -> None:
+    """Adds to `refusal` the files `said`, less those it is located at."""
+    located = {diagnostic.location.removesuffix(":1:1") for diagnostic in refusal.diagnostics}
+    left = [item for item in said if str(leftout.Place(item["path"], item["commit"])) not in located]
+    if left:
+        refusal.extra = {**refusal.extra, UNREAD_FILES: left}
 
 
 def _is_defect(exc: Exception) -> bool:

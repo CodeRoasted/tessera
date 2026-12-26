@@ -16,13 +16,13 @@
 from __future__ import annotations
 
 import re
-import tomllib
 from dataclasses import dataclass
 from typing import Any, Callable
 
 from ..config.config import REGISTRIES_FILE, SCHEMA_VERSION, DesiredState
 from ..config.declare import discover
 from ..config.detect import stated_number
+from ..foundation import toml
 from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError
 from ..foundation.gitio import Git
 from ..registries import ledger
@@ -82,7 +82,7 @@ def current(git: Git, state: DesiredState, refs: dict[str, str], view: dict[str,
         if data is not None:
             found.append((f"the Ledger {ledger.ledger_ref(key)}", data[1].decode("ascii", "replace").strip(), key))
     if witness_ref in view and read[f"{view[witness_ref]}:start"] is not None:
-        found.append((f"the witness {witness_ref}", read[f"{view[witness_ref]}:start"][1].decode("ascii").strip(),
+        found.append((f"the witness {witness_ref}", read[f"{view[witness_ref]}:start"][1].decode("ascii", "replace").strip(),
                       None))
     if not found:
         return None
@@ -189,8 +189,8 @@ def _bumped_at(git: Git, coordinate: str, proposed: str) -> str | None:
 
     def schema(commit: str) -> Any:
         try:
-            return tomllib.loads((read[f"{commit}:{REGISTRIES_FILE}"] or b"").decode("utf-8")).get("schema")
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            return toml.loads((read[f"{commit}:{REGISTRIES_FILE}"] or b"").decode("utf-8")).get("schema")
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             return None
 
     if schema(proposed) in (None, SCHEMA_VERSION):
@@ -217,8 +217,8 @@ def inherited(git: Git, tree: Tree, state: DesiredState) -> str | None | bool:
     if data is None:
         return False
     try:
-        return declared(tomllib.loads(data.decode("utf-8")))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return declared(toml.loads(data.decode("utf-8")))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return False
 
 
@@ -365,8 +365,8 @@ def history_start(git: Git, commit: str | None) -> str | None:
     for each in commits:
         data = found[f"{each}:{REGISTRIES_FILE}"]
         try:
-            table = tomllib.loads(data.decode("utf-8")).get("horizon") if data is not None else None
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            table = toml.loads(data.decode("utf-8")).get("horizon") if data is not None else None
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             continue
         start = table.get("start") if isinstance(table, dict) else None
         if isinstance(start, str) and START.fullmatch(start):
@@ -489,8 +489,8 @@ def _last_storage(git: Git, coordinate: str, key: str) -> str | None:
     for commit in commits:
         data = read[f"{commit}:{REGISTRIES_FILE}"]
         try:
-            registries = tomllib.loads(data.decode("utf-8")).get("registries", {}) if data is not None else {}
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            registries = toml.loads(data.decode("utf-8")).get("registries", {}) if data is not None else {}
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             continue
         storage = registries.get(key, {}).get("storage", {}) if isinstance(registries.get(key), dict) else {}
         if isinstance(storage, dict) and storage.get("kind") == "directory" and isinstance(storage.get("path"), str):

@@ -13,7 +13,6 @@ the part's date with the trust file's, never with a clock."""
 from __future__ import annotations
 
 import re
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,6 +21,7 @@ from .refusal import quoted, refused
 from .container import Piece
 from .kbfolder import SUFFIX, files
 from .signature import fingerprint, public_key, verifies
+from ..foundation import toml
 from ..foundation.errors import TesseraError
 from ..foundation.scope import SCOPE_NAME
 
@@ -228,8 +228,8 @@ def _key_part(line: str) -> str | None:
 def _path(document: str) -> tuple[str, ...] | None:
     """The one key path a TOML document of one header or one key writes, None when it is not one."""
     try:
-        value: Any = tomllib.loads(document)
-    except tomllib.TOMLDecodeError:
+        value: Any = toml.loads(document)
+    except toml.TOMLDecodeError:
         return None
     path: tuple[str, ...] = ()
     while isinstance(value, dict) and len(value) == 1:
@@ -241,8 +241,8 @@ def _path(document: str) -> tuple[str, ...] | None:
 def load(data: bytes, location: str) -> Trust:
     """The trust file whose bytes are `data`, read from `location` (the module's docstring)."""
     try:
-        document = tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as cause:
+        document = toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError) as cause:
         raise refused("E-KB-TRUST", location, "the trust file is no UTF-8 TOML", "a TOML document", str(cause),
                       "correct the trust file's syntax") from None
     reading = _Reading(data, location, document)

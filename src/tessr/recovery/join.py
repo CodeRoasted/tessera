@@ -27,6 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from ..config.config import GlobalRegistry
+from ..foundation.numbers import number_of as numbered
 from ..registries.ledger import ACTIVE, RELEASED, RETIRED, LedgerHead, NameBinding, Row
 
 _ENDED = {ACTIVE: 0, RETIRED: 1, RELEASED: 2}
@@ -194,8 +195,8 @@ def _successors(heads: list[LedgerHead], entry_of: dict[tuple[str, int], str], n
                 continue
             target = address
             prefix, _, digits = address.rpartition("-")
-            if prefix == registry.prefix and digits.isdigit():
-                successor = entry_of.get((head.commit, int(digits)))
+            if prefix == registry.prefix and (named := numbered(digits)) is not None:
+                successor = entry_of.get((head.commit, named))
                 if successor is not None:
                     target = registry.entry_id(number_of[successor])
             found.setdefault(number_of[locator], set()).add(target)

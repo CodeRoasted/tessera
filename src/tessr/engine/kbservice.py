@@ -40,6 +40,7 @@ from ..config.config import McpPolicy
 from ..documents import address as grammar
 from ..foundation import notes
 from ..foundation.errors import TesseraError, fail, operand, sent
+from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
 from .. import product_version
@@ -75,9 +76,10 @@ def version_key(version: str) -> tuple[int, ...]:
     """A product version's leading numbers (`0.1.0.dev0` is `(0, 1, 0)`), for telling a newer Tessera from this one."""
     numbers: list[int] = []
     for piece in version.split("."):
-        if not piece.isdigit():
+        number = number_of(piece)
+        if number is None:
             break
-        numbers.append(int(piece))
+        numbers.append(number)
     return tuple(numbers)
 
 

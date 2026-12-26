@@ -6,7 +6,6 @@ from __future__ import annotations
 import contextvars
 import json
 import re
-import tomllib
 import unicodedata
 from dataclasses import dataclass, field, replace
 from importlib import resources
@@ -19,8 +18,9 @@ from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KE
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.landing import Files, commit as commit_line, land
-from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
-from ..foundation import ownfiles
+from ..foundation.gitio import Git, Memo, Repository, failed, kept_property, remembered, remote_fault, scope_url_fault
+from ..foundation.numbers import number_of
+from ..foundation import ownfiles, toml
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
@@ -409,9 +409,10 @@ class SchemaValidator:
                              f"at most {quantity(node['maxItems'], 'element', 'elements')}",
                              quantity(len(value), "element", "elements"), f"remove elements from {dotted(path)}")
         if node.get("uniqueItems"):
+            firsts: dict[str, int] = {}  # By what each writes: a list or a table has no hash.
             for index, element in enumerate(value):
-                if element in value[:index]:
-                    first = value.index(element)
+                first = firsts.setdefault(repr(element), index)
+                if first != index:
                     yield self._diag(path + (index,), "uniqueItems", "duplicate element",
                                      f"an element unlike every other of {dotted(path)}",
                                      f"{describe(element)}, already at {dotted(path + (first,))}",
@@ -509,8 +510,8 @@ def parse_toml(file_label: str, data: bytes) -> tuple[dict[str, Any] | None, lis
                                  "UTF-8 text", f"an undecodable byte at offset {exc.start}",
                                  "save the file as UTF-8", "syntax", path=file_label)]
     try:
-        return tomllib.loads(text), []
-    except tomllib.TOMLDecodeError as exc:
+        return toml.loads(text), []
+    except toml.TOMLDecodeError as exc:
         reason = str(exc)
         position = _TOML_POSITION.search(reason)
         if position:
@@ -566,7 +567,8 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
     if isinstance(glob, dict) and registries is not None:
         prefix = glob.get("prefix", GLOBAL_PREFIX)
         key = glob.get("key", GLOBAL_KEY)
-        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items()) if isinstance(decl, dict)}
+        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items())
+                  if isinstance(decl, dict) and isinstance(decl.get("prefix"), str)}
         if isinstance(prefix, str) and prefix in owners and f"{REGISTRIES_FILE}#global.prefix" not in flagged:
             sem(REGISTRIES_FILE, ("global", "prefix"), "S1", "prefix already used by a registry",
                 "a prefix unique across the registries and the global registry",
@@ -614,9 +616,22 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                         "candidates", f'path = "." with candidates = "{entry.get("candidates", CANDIDATES_ALL)}"',
                         f'set candidates = "named" in [registries.{key}.storage]')
         keys = [fold_key(path) for _, path, _ in paths]
+        # A path that several registries hold is compared with the others once, by the first of them, which each of the
+        # rest is refused against alone: the file is refused for each as it is, and its findings grow as it does.
+        first: dict[str, int] = {}
+        for index, folded in enumerate(keys):
+            first.setdefault(folded, index)
+        alone = list(first.values())
+        folders = _Folders(first)
+        within: list[set[int]] = [{first[folded]} - {index} for index, folded in enumerate(keys)]
+        for index in alone:
+            for at in folders.holding(keys[index]):
+                if alone[at] != index:
+                    within[max(index, alone[at])].add(min(index, alone[at]))
         for index, (key, path, kind) in enumerate(paths):
-            for (other_key, other_path, other_kind), other_folded in zip(paths[:index], keys):
-                folded = keys[index]
+            folded = keys[index]
+            for at in sorted(within[index]):
+                (other_key, other_path, other_kind), other_folded = paths[at], keys[at]
                 if _overlap(folded, other_folded, naming.get(key), naming.get(other_key)):
                     relation = ("equals" if path == other_path else "equals under case folding and NFC"
                                 if folded == other_folded else
@@ -643,6 +658,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
     if isinstance(glob, dict) and isinstance(glob.get("files"), list):
         stored = [(key, entry.get("path"), entry.get("kind")) for key, entry in sorted(storage.items())
                   if isinstance(entry.get("path"), str)]
+        folders = _Folders(fold_key(path) for _, path, _ in stored)
         seen: dict[str, int] = {}
         for index, path in enumerate(glob["files"]):
             location = ("global", "files", index)
@@ -658,7 +674,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                     f"{describe(path)}, also global.files[{seen[folded]}]", "name each declaring file once")
             else:
                 seen[folded] = index
-                for key, other, kind in stored:
+                for key, other, kind in (stored[at] for at in folders.holding(folded)):
                     other_folded = fold_key(other)
                     if folded == other_folded or _below(folded, other_folded) and _among(
                             folded, other_folded, _named_template(registries.get(key) if isinstance(registries, dict)
@@ -686,27 +702,39 @@ def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: An
     """S3, S8 and S14 on the paths a directory storage's `include` lists, each a candidate whatever the template names
     (ADR-26.2.26.3): none is a candidate of another directory registry (`_holds`), a File registry's file nor a
     declaring file, compared as S3 compares two storage paths. Each break is located at its entry of `include`, whose
-    `next:` removes it from there."""
-    held: list[tuple[str, str, str, str]] = []
+    `next:` removes it from there, and names the first that holds the file (ADR-draft-32c1f8-13.2.2): of those that list
+    it, each after the first is refused; of those on one path, which S3 refuses, the first alone is asked."""
+    held: dict[str, dict[str, tuple[str, str, str]]] = {}
     for key, entry in sorted(storage.items()):
         location = _storage_path(key, "path")
         if entry.get("kind") == FILE and isinstance(entry.get("path"), str) \
                 and f"{REGISTRIES_FILE}#{dotted(location)}" not in flagged:
-            held.append((fold_key(entry["path"]), "S8", "the file of a file registry",
-                         f"{dotted(location)} {describe(entry['path'])}"))
+            held.setdefault(fold_key(entry["path"]), {}).setdefault(
+                "S8", ("S8", "the file of a file registry", f"{dotted(location)} {describe(entry['path'])}"))
     files = glob.get("files") if isinstance(glob, dict) else None
     for index, path in enumerate(files if isinstance(files, list) else ()):
         location = ("global", "files", index)
         if isinstance(path, str) and f"{REGISTRIES_FILE}#{dotted(location)}" not in flagged:
-            held.append((fold_key(path), "S14", "a declaring file of the global registry",
-                         f"{dotted(location)} {describe(path)}"))
+            held.setdefault(fold_key(path), {}).setdefault(
+                "S14", ("S14", "a declaring file of the global registry", f"{dotted(location)} {describe(path)}"))
     folders = {key: entry for key, entry in sorted(storage.items()) if entry.get("kind") != FILE
                and isinstance(entry.get("path"), str)
                and f"{REGISTRIES_FILE}#{dotted(_storage_path(key, 'path'))}" not in flagged}
     holders = {key: _candidate_reader(registries.get(key) if isinstance(registries, dict) else None, entry, flagged, key)
                for key, entry in folders.items()}
+    order = list(folders)
+    first: dict[str, int] = {}
+    for at, entry in enumerate(folders.values()):
+        first.setdefault(fold_key(entry["path"]), at)
+    alone, above = list(first.values()), _Folders(first)
+    listing: dict[str, int] = {}
+    for at, entry in enumerate(folders.values()):
+        include = entry.get("include")
+        for listed in include if isinstance(include, list) else ():
+            if isinstance(listed, str):
+                listing.setdefault(_listed_path(entry["path"], listed), at)
     out: list[Diagnostic] = []
-    for key, entry in folders.items():
+    for own, (key, entry) in enumerate(folders.items()):
         under, include = entry["path"], entry.get("include")
         if not isinstance(include, list):
             continue
@@ -715,14 +743,17 @@ def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: An
             if not isinstance(listed, str) or location in flagged:
                 continue
             path, written = _listed_path(under, listed), listed if under == ROOT else f"{under}/{listed}"
+            lister = listing[path]
+            holder = next((order[at] for at in sorted({lister, *(alone[found] for found in above.holding(path))})
+                           if at != own and (at == lister < own
+                                             or _holds(path, written, folders[order[at]], holders[order[at]]))), None)
             holding = [("S3", "a file another directory registry holds",
-                        f"{dotted(_storage_path(other, 'path'))} {describe(where['path'])}")
-                       for other, where in folders.items() if other != key and _holds(path, written, where, holders[other])]
+                        f"{dotted(_storage_path(holder, 'path'))} {describe(folders[holder]['path'])}")] if holder else []
             out += [Diagnostic("E-CONFIG-SEMANTIC", location, f"a path include lists is {what}",
                                "each include path the file of no other registry", f"{describe(listed)}, the file of "
                                f"{where}", f"remove it from include in [registries.{key}.storage]", rule,
                                path=REGISTRIES_FILE)
-                    for rule, what, where in [*holding, *(rest for folded, *rest in held if folded == path)]]
+                    for rule, what, where in [*holding, *held.get(path, {}).values()]]
     return out
 
 
@@ -745,16 +776,37 @@ def _candidate_reader(decl: Any, storage: dict[str, Any], flagged: set[str], key
 
 
 def _holds(folded: str, path: str, storage: dict[str, Any], holder: Registry | None) -> bool:
-    """Whether the file at `path`, folded `folded`, is a candidate of the directory storage `storage` (ADR-5.2): one its
-    `include` lists, or one below its path, the folders compared as S3 compares them, that `holder` reads as one."""
-    include, under = storage.get("include"), storage["path"]
-    if isinstance(include, list) and any(isinstance(listed, str) and _listed_path(under, listed) == folded
-                                         for listed in include):
-        return True
+    """Whether the file at `path`, folded `folded`, which its `include` does not list, is a candidate of the directory
+    storage `storage` (ADR-5.2): one below its path, the folders compared as S3 compares them, that `holder` reads as
+    one."""
+    under = storage["path"]
     if holder is None or not _below(folded, fold_key(under)):
         return False
     below = path if under == ROOT else "/".join(path.split("/")[under.count("/") + 1:])
     return holder.is_candidate(holder.repo_path(below))
+
+
+class _Folders:
+    """The folded paths `paths`, by place, asked which of them hold another, with no comparison of each to each
+    (ADR-draft-32c1f8-13.2.2): a tree of their components, the root's at its head."""
+
+    def __init__(self, paths: Iterable[str]):
+        self._head: tuple[dict[str, Any], list[int]] = ({}, [])
+        for at, path in enumerate(paths):
+            node = self._head
+            for part in path.split("/") if path != ROOT else ():
+                node = node[0].setdefault(part, ({}, []))
+            node[1].append(at)
+
+    def holding(self, folded: str) -> list[int]:
+        """The places of the paths that `folded` equals or lies under (`_below`), in order."""
+        node, found = self._head, [*self._head[1]]
+        for part in folded.split("/") if folded != ROOT else ():
+            node = node[0].get(part)
+            if node is None:
+                break
+            found += node[1]
+        return sorted(found)
 
 
 def _below(folded: str, outer: str) -> bool:
@@ -937,17 +989,17 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                         "reused on directory registries only", "a reused table",
                         f"remove [registries.{key}.reused]")
             elif isinstance(where.get("include"), list) and isinstance(where.get("exclude"), list):
-                patterns = [pattern for pattern in where["exclude"] if isinstance(pattern, str)]
+                patterns = tuple(pattern for pattern in where["exclude"]
+                                 if isinstance(pattern, str) and wildmatch.check(pattern) is None)
                 for index, listed in enumerate(where["include"]):
-                    covering = next((pattern for pattern in patterns
-                                     if isinstance(listed, str) and wildmatch.matches(pattern, listed)), None)
+                    covering = wildmatch.first(patterns, listed) if isinstance(listed, str) else None
                     if covering is not None:
                         sem(REGISTRIES_FILE, (*_storage_path(key, "include"), index), "S21",
                             "a path include lists is one exclude leaves out",
                             "each include path outside every exclude pattern",
                             f"{describe(listed)}, which exclude's {describe(covering)} covers",
                             f"remove it from include, or the pattern from exclude, in [registries.{key}.storage]")
-        if isinstance(rows, dict) and rows.get("on") in ROW_KEYS:
+        if isinstance(rows, dict) and isinstance(rows.get("on"), str) and rows["on"] in ROW_KEYS:
             on = rows["on"]
             for name in sorted(rows):
                 if name != "on" and name not in ROW_KEYS[on]:
@@ -1123,7 +1175,7 @@ def _heading_label_shapes(document: Any) -> set[str]:
     if not isinstance(labels, list):
         return set()
     return {rule["shape"] for rule in labels if isinstance(rule, dict) and rule.get("on") == "heading"
-            and rule.get("shape") in SHAPES}
+            and isinstance(rule.get("shape"), str) and rule["shape"] in SHAPES}
 
 
 def _sort_key(diag: Diagnostic) -> tuple:
@@ -1293,13 +1345,18 @@ class Registry:
         """The prefix, then the former prefixes: every prefix an id the tool numbers by may be written in."""
         return (self.prefix, *self.former)
 
+    @kept_property
+    def _read_prefixes(self) -> frozenset[str]:
+        """`prefixes`, to look one up: a Ledger that a stranger writes can record thousands."""
+        return frozenset(self.prefixes)
+
     def id_number(self, text: str) -> int | None:
         """The number `text` states when it is an id of this registry, `<P>-<n>` with P its prefix or a former one
         and n a number without leading zero; else None."""
         prefix, dash, digits = text.rpartition("-")
-        if not dash or prefix not in self.prefixes or not digits.isascii() or not digits.isdigit() or digits[0] == "0":
+        if not dash or prefix not in self._read_prefixes or digits.startswith("0"):
             return None
-        return int(digits)
+        return number_of(digits)
 
     @property
     def is_file(self) -> bool:
@@ -1369,7 +1426,7 @@ class Registry:
                                         or self.included(path))
 
     def excluded(self, locator: str) -> bool:
-        return any(wildmatch.matches(pattern, locator) for pattern in self.exclude)
+        return wildmatch.first(self.exclude, locator) is not None
 
     def is_candidate(self, path: str) -> bool:
         """A candidate document that is no draft and no file `never_entry` leaves out: an entry document,
@@ -1415,15 +1472,15 @@ class Registry:
         `sync` makes it an entry."""
         head, _, name = path.rpartition("/")
         match = DRAFT_NAME.fullmatch(name) if head == ("" if self.at_root else self.path) else None
-        if match is None or match.group("prefix") not in self.prefixes:
+        if match is None or match.group("prefix") not in self._read_prefixes:
             return None
         return self.declared_form(match.group("id"))
 
     def declared_form(self, text: str) -> str:
         """`text`, an id or an address, with a former prefix of this registry read as its declared one (ADR-1.2): the
         map and the moves file are read so, and every name the tool numbers; any other text as it is."""
-        prefix = next((former for former in self.former if text.startswith(f"{former}-")), None)
-        return text if prefix is None else self.prefix + text[len(prefix):]
+        prefix = text.partition("-")[0]
+        return self.prefix + text[len(prefix):] if prefix != text and prefix in self._read_prefixes else text
 
     def entry_path(self, number: int, title: str) -> str:
         """The repository path of entry `number`: the file-name template rendered under the storage path."""
@@ -1454,8 +1511,8 @@ def states_foreign(registry: Registry, path: str) -> str | None:
     match = _FOREIGN_ID.fullmatch(path.rsplit("/", 1)[-1])
     if match is None:
         return None
-    letters, number = match.group("letters"), int(match.group("digits"))
-    if letters not in (letters.upper(), letters.lower()) or number < 1 \
+    letters, number = match.group("letters"), number_of(match.group("digits"))
+    if number is None or letters not in (letters.upper(), letters.lower()) or number < 1 \
             or letters.upper() in {prefix.upper() for prefix in registry.prefixes}:
         return None
     return f"{letters.upper()}-{number}"
@@ -1703,11 +1760,13 @@ class DesiredState:
         """`text`, an id or an address, with a former prefix of exactly one declared ledger read as that ledger's
         declared prefix (ADR-1.2, ADR-6.2): how the moves file's addresses are read. A prefix two ledgers own offers no
         one reading, and stays as written."""
-        owners = self.former_prefixes()
-        prefix = next((former for former in owners if text.startswith(f"{former}-")), None)
-        if prefix is None or len(owners[prefix]) != 1:
-            return text
-        return owners[prefix][0][1] + text[len(prefix):]
+        prefix = text.partition("-")[0]
+        owners = self._former_owners.get(prefix, ())
+        return owners[0][1] + text[len(prefix):] if len(owners) == 1 and prefix != text else text
+
+    @kept_property
+    def _former_owners(self) -> dict[str, tuple[tuple[str, str], ...]]:
+        return self.former_prefixes()
 
     def prefixes(self) -> list[str]:
         """Every declared prefix, the registries' and the global registry's when declared: each is lexed."""
@@ -1730,7 +1789,7 @@ class DesiredState:
 
     def citation_excluded(self, path: str) -> bool:
         """Whether `citations.exclude` puts a repository path outside the citation scope."""
-        return any(wildmatch.matches(pattern, path) for pattern in self.citation_exclude)
+        return wildmatch.first(self.citation_exclude, path) is not None
 
     @property
     def declares_history(self) -> bool:
@@ -1739,13 +1798,12 @@ class DesiredState:
     def untracked_pattern(self, path: str) -> str | None:
         """The first pattern of `links.untracked`, in the order written, that matches a repository path; None when
         none does (UGD-7.1)."""
-        return next((pattern for pattern in self.links_untracked or () if wildmatch.matches(pattern, path)), None)
+        return wildmatch.first(self.links_untracked or (), path)
 
     def in_history(self, path: str) -> bool:
         """Whether `citations.history` makes a repository path history (ADR-7.2): its citations are resolved
         and listed, never a finding, never rewritten. A path `citations.exclude` also matches is excluded."""
-        return (not self.citation_excluded(path)
-                and any(wildmatch.matches(pattern, path) for pattern in self.citation_history))
+        return not self.citation_excluded(path) and wildmatch.first(self.citation_history, path) is not None
 
     @property
     def declares_debt(self) -> bool:
@@ -1880,8 +1938,8 @@ def half_move(git: Git, errors: list[Diagnostic], contents: dict[str, bytes | No
     if pointers is None or pointers[1] != "":
         return errors
     try:
-        plain = tomllib.loads((contents.get(REGISTRIES_FILE) or b"").decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        plain = toml.loads((contents.get(REGISTRIES_FILE) or b"").decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return errors
     allocator = plain.get("allocator")
     remote = allocator.get("remote") if isinstance(allocator, dict) else None
@@ -2303,7 +2361,7 @@ def untracked_folders(git: Git, text: str, remote: str, branch: str) -> list[str
     declares that holds an untracked markdown file git does not ignore, in byte order; none once both have one."""
     if git.resolve(source_ref(branch, remote)) is not None and git.resolve("HEAD") is not None:
         return []
-    paths = sorted({decl["storage"]["path"] for decl in tomllib.loads(text).get("registries", {}).values()
+    paths = sorted({decl["storage"]["path"] for decl in toml.loads(text).get("registries", {}).values()
                     if decl["storage"].get("kind") == "directory"},
                    key=lambda path: path.encode("utf-8", "surrogateescape"))
     return [path for path in paths if any(
@@ -2589,8 +2647,8 @@ def bump_in_flight(git: Git) -> tuple[str, str, int, dict[str, Any]] | None:
     if data is None:
         return None
     try:
-        document = tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        document = toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return None
     schema = document.get("schema")
     if type(schema) is not int or schema >= SCHEMA_VERSION:

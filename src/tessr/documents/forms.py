@@ -16,7 +16,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..foundation.slug import DEFAULT_POLICY, slug
+from ..foundation.slug import DEFAULT_POLICY, SEGMENT_MAX, segment
+from .address import cited_number
 from .markdown import Block, Document, front_matter_title, parse, plain_text
 
 ANCHOR_GRAMMAR = re.compile(r"[A-Za-z][A-Za-z0-9-]{0,31}\Z")
@@ -28,6 +29,13 @@ SHAPES = {
     "code": r"[A-Za-z]+[1-9][0-9]*",
     "token": r"[A-Za-z][A-Za-z0-9-]{0,31}",
 }
+_REVERSED = {
+    "number": r"(?:[0-9]*[1-9]\.)*[0-9]*[1-9]",
+    "section": r"(?:[a-z]?[0-9]*[1-9]\.)*[a-z]?[0-9]*[1-9]",
+    "code": r"[0-9]*[1-9][A-Za-z]+",
+    "token": r"[A-Za-z0-9-]{0,31}[A-Za-z]",
+}
+"""Each of `SHAPES`, read from its end."""
 
 
 PARAGRAPH = "paragraph"
@@ -271,6 +279,10 @@ def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:
 class _Compiled:
     rule: LabelRule
     pattern: re.Pattern[str]
+    back: re.Pattern[str] | None = None
+    """For a rule at the end of a text, its pattern read from there: it finds where the match starts in one read, where a
+    search would read the text again from each character of it (ADR-draft-32c1f8-13.2.2). None too where a digit of the
+    syntax follows a padded number, whose width then says nothing from the end."""
 
 
 def _number_pattern(width: int) -> str:
@@ -284,20 +296,29 @@ def _number_pattern(width: int) -> str:
 def compile_rule(rule: LabelRule) -> _Compiled:
     """The rule's pattern: its literals, the label in its shape, and each identity field read for any entry, so that
     a node naming another entry matches and is refused rather than left unlabelled (ADR-4.2)."""
-    pieces = []
+    pieces, back = [], []
     for part in parse_syntax(rule.syntax):
         if isinstance(part, str):
             pieces.append(re.escape(part))
+            back.append(re.escape(part[::-1]))
         elif part.kind == "label":
             pieces.append(f"(?P<label>{SHAPES[rule.shape]})")
+            back.append(_REVERSED[rule.shape])
         elif part.kind == "id":
             pieces.append(f"(?P<prefix>{_PREFIX_FIELD})-(?P<n>{_NUMBER_FIELD})")
+            back.append("[0-9]*[1-9]-[A-Z0-9]{0,7}[A-Z]")
         elif part.kind == "PREFIX":
             pieces.append(f"(?P<prefix>{_PREFIX_FIELD})")
+            back.append("[A-Z0-9]{0,7}[A-Z]")
         else:
             pieces.append(f"(?P<n>{_number_pattern(part.width)})")
+            back.append(f"(?:[0-9]{{{part.width - 1},}}[1-9]|(?=[0-9]*[1-9])[0-9]{{{part.width}}})" if part.width
+                        else "[0-9]*[1-9]")
     body = "".join(pieces)
-    return _Compiled(rule, re.compile(body + r"\Z" if rule.at == "end" else body))
+    if rule.at != "end":
+        return _Compiled(rule, re.compile(body))
+    return _Compiled(rule, re.compile(body + r"\Z"), None if re.search(r"\{n:0[1-9]\}[0-9]", rule.syntax)
+                     else re.compile("".join(reversed(back))))
 
 
 @dataclass(frozen=True)
@@ -314,16 +335,21 @@ class LabelMatch:
 
 
 def match_rule(compiled: _Compiled, text: str) -> LabelMatch | None:
-    if compiled.rule.at == "end":
+    """The rule's match in `text`, None for none; a label of more than `SEGMENT_MAX` characters is no label, since each
+    Address below it repeats it (ADR-draft-32c1f8-13.2.2)."""
+    if compiled.back is not None:
+        found = compiled.back.match(text[::-1])
+        match = compiled.pattern.match(text, len(text) - found.end()) if found is not None else None
+    elif compiled.rule.at == "end":
         match = compiled.pattern.search(text)
     else:
         match = compiled.pattern.match(text)
-    if match is None:
+    if match is None or len(match.group("label")) > SEGMENT_MAX:
         return None
     fields = match.groupdict()
     number = fields.get("n")
     return LabelMatch(match.group("label"), match.start(), match.end(), match.start("label"), fields.get("prefix"),
-                      int(number) if number is not None else None)
+                      cited_number(number) if number is not None else None)
 
 
 def claimed_entry(found: LabelMatch, entry_id: str, formers: tuple[str, ...]) -> str | None:
@@ -420,9 +446,9 @@ def _section_parents(sections: list[_Heading]) -> dict[int, _Heading | None]:
 def _section_last_line(document: Document, sections: list[_Heading], index: int) -> int:
     heading = sections[index]
     end = len(document.source)
-    for later in sections[index + 1:]:
-        if later.level <= heading.level:
-            end = later.block.start_line - 1
+    for at in range(index + 1, len(sections)):
+        if sections[at].level <= heading.level:
+            end = sections[at].block.start_line - 1
             break
     return _trim_blank(document, heading.block.start_line, end)
 
@@ -557,18 +583,19 @@ def default_table(data: bytes, entry_id: str, slugs: str = DEFAULT_POLICY, row: 
     address_of: dict[int, str] = {}
     anchors: list[tuple[_Anchor, str | None]] = []
     slot_of: dict[int, str] = {}
-    taken: dict[int, set[str]] = {}
+    taken: dict[int, dict[str, int]] = {}
     for index, heading in enumerate(sections):
         anchor, text = _heading_anchor(heading, errors)
-        base = slug(plain_text(text, document.refmap), slugs)
+        base = segment(plain_text(text, document.refmap), slugs)
         parent = parents[id(heading.block)]
-        siblings = taken.setdefault(id(parent.block) if parent is not None else 0, set())
+        siblings = taken.setdefault(id(parent.block) if parent is not None else 0, {})
         final = base
-        suffix = 2
+        suffix = siblings.get(base, 2)  # Every suffix below is taken: a slug, and the first one to try after it.
         while final in siblings:
             final = f"{base}-{suffix}"
             suffix += 1
-        siblings.add(final)
+        siblings[base] = suffix
+        siblings.setdefault(final, 2)
         final_slug[id(heading.block)] = final
         parent_address = address_of[id(parent.block)] if parent is not None else entry_id
         address = f"{entry_id}.{anchor.value}" if anchor is not None else f"{parent_address}.{final}"

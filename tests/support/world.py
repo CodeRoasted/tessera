@@ -856,11 +856,12 @@ def ask_to_stop(client: Client) -> bytes | None:
 LEDGER_NOTICE = "tessr: notice[ledger]: "
 """The notices of a missing Ledger (AC-2), each printed by its own commands (`LEDGER_SAID`)."""
 LEDGER_SAID = {
-    "init": re.compile(r"tessr: notice\[ledger\]: refs/tessera/alloc/\S+: "),
+    "init": re.compile(r"tessr: notice\[ledger\]: (?:refs/tessera/alloc/\S+|\S.* at [0-9a-f]{12}): "),
     "converge": re.compile(r"tessr: notice\[ledger\]: \S+: a new ledger, though "),
     "read": re.compile(r"tessr: notice\[ledger\]: \S+: (?:\S+ holds|this clone holds) no ledger of \S+, though \S+ landed "),
 }
-"""`tessr init` prints the refusal of a missing Ledger and goes on; `tessr setup converge --new-ledger` says that it
+"""`tessr init` prints the refusal of a missing Ledger, or of an older version of a file that may state a number, at its
+path and commit, and goes on; `tessr setup converge --new-ledger` says that it
 created one despite ADR-2.2's evidence; `tessr check`, the commit hook and `tessr status` say that they judged without
 one (AC-460)."""
 PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|are) passed over: [0-9a-f]{12}, a ledger head "
@@ -916,6 +917,11 @@ HOOK_NOTICE = "tessr: notice[hook]: this clone has no pre-commit hook: its commi
 whatever standard error is (AC-303, ADR-26.2.24.5), its `next:` after it: a notice, which AC-2 sets aside."""
 REWRITE_HOOK_NOTICE = "tessr: notice[hook]: this clone has no post-rewrite hook: what a rebase moves is not checked"
 """What the same commands print where the hooks are an earlier build's (AC-320): its `pre-commit` hook, and no fourth."""
+
+
+UNREAD_NOTICE = "tessr: notice[unread]: "
+"""A file that Tessera failed to read, named on standard error by a read that went on without it. `check` prints it of an
+older version alone: a file of the tree it judges is a finding."""
 
 
 NAME_NOTICE = "tessr: notice[name]: "
@@ -975,8 +981,8 @@ def _gate(argv: tuple[str, ...]) -> bool:
 
 def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
     """AC-2: stderr holds only error-shaped lines, from `check` on the working tree its unfinished notices (AC-350), and
-    from `check --debt` its debt findings (ADR-26.2.25.5), from `check` its debt growth notices (ADR-8.2);
-    standard output prints no diagnostic but an error (a finding the
+    from `check --debt` its debt findings (ADR-26.2.25.5), from `check` its debt growth notices (ADR-8.2),
+    and from any command the file it left unread; standard output prints no diagnostic but an error (a finding the
     ignore list waives stays one, `ignored[E-...]`, AC-122), from `tessr status` its notices, and from `tessr check
     --tree staged` and the commit hook their draft, move, held-shape and sync notices, `CHECK_NOTICES` (AC-277, AC-28,
     AC-160, AC-288, AC-2: the notices of another verb, printed by no other command or tree,
@@ -994,7 +1000,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 or line in (HOOK_NOTICE, REWRITE_HOOK_NOTICE)
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)
-                or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)), \
+                or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)
+                or line.startswith(UNREAD_NOTICE)), \
             f"{told}: non-error diagnostic on stderr: {line!r}"
     allowed = {"error", "notice"} if argv[:1] == ("status",) else {"error"}
     for line in result.out.splitlines():
