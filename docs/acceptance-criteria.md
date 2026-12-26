@@ -18121,11 +18121,14 @@ otherwise.
 
 - **A plain title.** Each `next:` of AC-640 to AC-642 is, word for word, the one that they give. So is `if it meant
   "<title>": tessr fix confirm <address>; else cite the section it meant` of `E-CITE-HISTORY`. Plain too are a title of
-  80 code points, one of letters with their marks in a script that is not Latin, and `It's A & B (C/D), E:F - G_h?`.
-- **A title that is not.** Such are one of 81 code points, and one that holds a space that is not the ASCII one, a
-  letter of U+02B0 to U+02FF, `''`, `&&`, a colon before a space or at the end, or a printable mark that is none of `,`,
-  `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`: each other ASCII one in turn, and one that is not ASCII. No
-  `next:` holds the title:
+  80 code points, one of letters each with one mark in a script that is not Latin, and `It's A & B (C/D), E:F - G_h?`.
+- **A title that is not.** Such are one of 81 code points, and one that holds one of these. No `next:` holds the title:
+  - a space that is not the ASCII one, `''`, `&&`, a colon before a space or at the end;
+  - a character of ASCII that is no letter, no digit, no space and none of `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`,
+    `&` and `:`, each in turn, and one punctuation mark that is not of ASCII;
+  - a modifier letter (Unicode's Lm), a mark that does not come right after a letter, and a character that Unicode calls
+    default-ignorable, a letter or a mark among them.
+- **What the `next:` says then:**
   - with it in place of `Alpha.`, the first half is `if you meant what DEC-1.1 cited before: `, and with it in place of
     `New.`, the second is `if you meant what DEC-1.1 cites now: `, each followed by the action of AC-642. The other half
     is as before. After a rebase (AC-641) and after a `git reset`, so it is;
@@ -18141,12 +18144,19 @@ otherwise.
   title is written so there, in the notices of AC-640 and on the line under `did you mean:`.
 - **Another text.** For an unbound Entry that the Default branch does not hold, and whose file's name is not plain, the
   `next:` says `put the file named above back`. Where the name is plain and holds a space, it says `put "<path>" back`,
-  and any other plain name stands as before, a path of 200 characters too.
+  and any other plain name stands as before, a path of 200 characters too. So it is, each with its words, for a key that
+  the schema of `.tessera/registries.toml` or `.tessera/ignore.toml` does not know, at the top and in a table, `remove
+  the key named above from `; for the folder of a Registry that holds no Entry, `the folder named above`; and for the
+  title of one of two documents that had one Provisional id, `if it means the document of <id>`.
+- **The source.** Each value that a `next` of the package's source interpolates passes through a helper of
+  `foundation/errors.py`, or is on the test's list with a reason. The judge is proven first on planted lines: a value
+  alone, one joined from several, and one in a variable, each refused; one of each kind that a helper wrote, passed.
 - **Each command that a `next:` names**, split as a shell does, is the same words for these titles as for those of
-  AC-640. An operand that holds a space, a quote, `$`, `;` or a backquote is one word. Where a file's name begins with
-  `-`, it stands after `--`, with every option before that. The `git diff` of the notice of
-  the lines alike, run as printed, compares the citing file alone among the files of its folder, whatever its name
-  begins with and whatever pattern the name could be.
+  AC-640. An operand that holds a space, a quote, `$`, `;`, `&` or a backquote is one word, a declared name that
+  succeeds a retired one among them, and one that begins with `=` or `~` is quoted. Where a file's name begins with `-`,
+  it stands after `--`, with every option before that. The `git diff` of the notice of the lines alike, run as printed,
+  compares the citing file alone among the files of its folder, whatever its name begins with and whatever pattern the
+  name could be.
 - **A character that is escaped.** With U+001B, U+0007, U+009B, U+2028, U+2029 or U+202E in a title, and with U+001B, a
   line feed or, on Linux, the byte 0x9B in the name of the citing file, no output of `check` or of the hooks holds one
   but the line feeds that end its lines and the colours of AC-300. Each is written `\x1b`, `\x07`, `\x9b`, `\u2028`,
@@ -18155,7 +18165,11 @@ otherwise.
   name itself, with the code point U+DC9B in the place of the byte 0x9B.
 - **A name that no command holds.** Where the file of the notice of the lines alike (AC-640) is `a`, U+001B, `b.md`,
   the notice names it `a\x1bb.md`, and its `next:` is `rename what is written above with an escape, then run the command
-  again`.
+  again`. So is the last `next:` of a `tessr fix` that rewrote that file, and no output of it holds a command with the
+  escaped name.
+- **The CI annotation.** For a finding in a file whose name holds U+001B, a line feed and, on Linux, the byte 0x9B,
+  `ci/annotate.py` prints one line, with the `line` and the `col` of the finding and each of the three escaped as above,
+  under an output of strict UTF-8 too, and then the annotation of the next finding.
 - **A file's name.** On Linux, for each byte from 1 to 255 but `/`, as the first of the citing file's name, between two
   letters of it, and just before its `.md`, the finding is the one that `notes.md` gets: in `tessr check --tree staged`
   after the squash, in `tessr check --was <O>` after a rebase, and in the `post-rewrite` hook. So it is where the

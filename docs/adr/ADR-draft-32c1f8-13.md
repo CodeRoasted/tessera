@@ -317,17 +317,17 @@ rule that a person writes the trust file holds nothing off there.
 
 An agent does what a `next:` says, and reads it in haste. These rules hold for every `next:`, and for every line of a
 finding, a refusal or a notice, of every command. The text is one that a stranger may have written: a title, the name of
-a file or of a branch, a declared name, or the words of a commit. The Prompt hint keeps its own rule (ADR-22.2), but for
-the characters that are escaped.
+a file, a folder or a branch, a key or a value of a TOML file, a declared name, or the words of a commit. The Prompt
+hint keeps its own rule (ADR-22.2), but for the characters that are escaped.
 
-- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. The program
-  reads it as that name, never as an option or a pattern (ADR-29.2.4). Where one begins with `-`, the operands stand
-  last, after the options and `--`: `tessr adopt --plan -- -a.md`. Git is given `:(literal)<path>` where it could read a
-  pattern.
+- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. One that
+  begins with `=` or `~` is quoted too, since a shell can expand it. The program reads it as that name, never as an
+  option or a pattern (ADR-29.2.4). Where one begins with `-`, the operands stand last, after the options and `--`:
+  `tessr adopt --plan -- -a.md`. Git is given `:(literal)<path>` where it could read a pattern.
 - **In the rest of a `next:`, it stands only where it is plain.** A plain title has 80 code points at most. Any other
   text is plain whatever its length. Both hold nothing but:
-  - letters, marks and digits of any script, less the spacing modifier letters (U+02B0 to U+02FF), some of which look
-    like a quote or a colon;
+  - letters and digits of any script (Unicode's Lu, Ll, Lt, Lo and Nd), and a mark right after a letter, less each
+    character that Unicode calls default-ignorable, which can be blank or unseen;
   - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
     before a space or at the end.
 - **A title, and a text that holds a space**, stand there between double quotes.
@@ -340,7 +340,9 @@ the characters that are escaped.
   | `<address> being "<new title>" now` | `<address> being what it cites now` |
   | `if it meant "<title>"` | `if it meant what <address> holds there` |
   | `if it is <id>, "<title>"` | `if it is <id>` |
-  | the name of a file, a branch or a declared name | `the file named above`, `the branch named above`, `the name above` |
+  | `if it means "<title>"` | `if it means the document of <id>` |
+  | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
+  | a declared name | `the name above` |
 
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
   "<new title>" now`, or `; <id> was granted as "<title>"`.
@@ -351,7 +353,10 @@ the characters that are escaped.
   a refusal already gives the name of a ref: `\n`, `\x1b`, `\x9b`, `\u2028`, and `\udc9b` for the byte 0x9B. Any other
   is printed as it is, a no-break space among them.
 - **No command holds a name so escaped**, since it names no file. The whole `next:` is then `rename what is written
-  above with an escape, then run the command again`. For a ref, ADR-29.2.4 holds.
+  above with an escape, then run the command again`. For a ref, ADR-29.2.4 holds. The `next:` is judged on the name
+  itself, before anything escapes it.
+- **The annotation of the CI Action escapes the same characters in the same way**, in its message and its properties,
+  and no byte of a name makes it fail.
 - **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
   `--json`, which has JSON's own escapes. JSON holds no byte that is no UTF-8: 0x9B is `\udc9b` there, and is read back
   as that code point.
@@ -394,9 +399,10 @@ each would break the cost that AC-642 sets. What cannot be read so is asked of g
   document, and pass.
 - **Why 32 heads.** Somebody squashes one branch, or a few. Each head costs git processes of its own.
 - **Why a list of what is plain, and not of what is refused.** Too many characters look like a quote, a colon or a
-  space, and nobody lists them all.
-- **What bounds a plain text is its quotes alone.** Its words can still read as an order. They stand between the quotes,
-  a title is short, and nothing in them looks like the end of the quotes or the start of a command.
+  space, and nobody lists them all. The list of what is plain does not close them all either: a letter of some script
+  can look like one.
+- **What bounds a plain text is its quotes, and the words around it, which are ours.** Its own words can still read as
+  an order.
 - **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
   is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
 - **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.
