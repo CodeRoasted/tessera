@@ -298,8 +298,8 @@ def _parsed(data: bytes) -> "ParseReading":
     (`headings`); and the runs of lines of code blocks and HTML blocks alone (`code`), where no Citation of any kind
     is read, as the editor's completion reads them (`navigation.Citable`); and the lines of code blocks alone, fenced
     and indented, where no directive is read either (`directives`), as it is in an HTML block; its unresolved
-    merge conflicts (`Document.conflicts`); and the first of its lines nested too deep (`Document.too_deep`), None for
-    none."""
+    merge conflicts (`Document.conflicts`); and the first of its lines nested too deep (`Document.too_deep`,
+    `written_links`), None for none."""
     return read_parse(parse(data, tables=True))
 
 
@@ -352,13 +352,14 @@ def read_parse(document: Document) -> ParseReading:
             visit(child, quoted)
 
     visit(document.root, False)
-    links = written_links(document)
+    deep = [*document.too_deep]
+    links = written_links(document, deep)
     for link in links:
         spans.setdefault(link.destination_line, []).append((link.destination_start, link.destination_end))
     scope = {"body": front_matter_end(document.source) + 1, "out": _runs(out), "code": _runs(lines),
              "excluded": [[line, start, end] for line in sorted(spans) for start, end in spans[line]],
              "joined": _runs(joined), "headings": _runs(headings)}
-    return lines, spans, links, scope, fenced, document.conflicts, next(iter(document.too_deep), None)
+    return lines, spans, links, scope, fenced, document.conflicts, min(deep, default=None)
 
 
 _WORD_BYTES = directing.IGNORE.encode("ascii")

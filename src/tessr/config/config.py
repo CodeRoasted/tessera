@@ -409,9 +409,10 @@ class SchemaValidator:
                              f"at most {quantity(node['maxItems'], 'element', 'elements')}",
                              quantity(len(value), "element", "elements"), f"remove elements from {dotted(path)}")
         if node.get("uniqueItems"):
+            firsts: dict[str, int] = {}  # By what each writes: a list or a table has no hash.
             for index, element in enumerate(value):
-                if element in value[:index]:
-                    first = value.index(element)
+                first = firsts.setdefault(repr(element), index)
+                if first != index:
                     yield self._diag(path + (index,), "uniqueItems", "duplicate element",
                                      f"an element unlike every other of {dotted(path)}",
                                      f"{describe(element)}, already at {dotted(path + (first,))}",
@@ -566,7 +567,8 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
     if isinstance(glob, dict) and registries is not None:
         prefix = glob.get("prefix", GLOBAL_PREFIX)
         key = glob.get("key", GLOBAL_KEY)
-        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items()) if isinstance(decl, dict)}
+        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items())
+                  if isinstance(decl, dict) and isinstance(decl.get("prefix"), str)}
         if isinstance(prefix, str) and prefix in owners and f"{REGISTRIES_FILE}#global.prefix" not in flagged:
             sem(REGISTRIES_FILE, ("global", "prefix"), "S1", "prefix already used by a registry",
                 "a prefix unique across the registries and the global registry",
@@ -987,17 +989,17 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                         "reused on directory registries only", "a reused table",
                         f"remove [registries.{key}.reused]")
             elif isinstance(where.get("include"), list) and isinstance(where.get("exclude"), list):
-                patterns = [pattern for pattern in where["exclude"] if isinstance(pattern, str)]
+                patterns = tuple(pattern for pattern in where["exclude"]
+                                 if isinstance(pattern, str) and wildmatch.check(pattern) is None)
                 for index, listed in enumerate(where["include"]):
-                    covering = next((pattern for pattern in patterns
-                                     if isinstance(listed, str) and wildmatch.matches(pattern, listed)), None)
+                    covering = wildmatch.first(patterns, listed) if isinstance(listed, str) else None
                     if covering is not None:
                         sem(REGISTRIES_FILE, (*_storage_path(key, "include"), index), "S21",
                             "a path include lists is one exclude leaves out",
                             "each include path outside every exclude pattern",
                             f"{describe(listed)}, which exclude's {describe(covering)} covers",
                             f"remove it from include, or the pattern from exclude, in [registries.{key}.storage]")
-        if isinstance(rows, dict) and rows.get("on") in ROW_KEYS:
+        if isinstance(rows, dict) and isinstance(rows.get("on"), str) and rows["on"] in ROW_KEYS:
             on = rows["on"]
             for name in sorted(rows):
                 if name != "on" and name not in ROW_KEYS[on]:
@@ -1173,7 +1175,7 @@ def _heading_label_shapes(document: Any) -> set[str]:
     if not isinstance(labels, list):
         return set()
     return {rule["shape"] for rule in labels if isinstance(rule, dict) and rule.get("on") == "heading"
-            and rule.get("shape") in SHAPES}
+            and isinstance(rule.get("shape"), str) and rule["shape"] in SHAPES}
 
 
 def _sort_key(diag: Diagnostic) -> tuple:
@@ -1424,7 +1426,7 @@ class Registry:
                                         or self.included(path))
 
     def excluded(self, locator: str) -> bool:
-        return any(wildmatch.matches(pattern, locator) for pattern in self.exclude)
+        return wildmatch.first(self.exclude, locator) is not None
 
     def is_candidate(self, path: str) -> bool:
         """A candidate document that is no draft and no file `never_entry` leaves out: an entry document,
@@ -1787,7 +1789,7 @@ class DesiredState:
 
     def citation_excluded(self, path: str) -> bool:
         """Whether `citations.exclude` puts a repository path outside the citation scope."""
-        return any(wildmatch.matches(pattern, path) for pattern in self.citation_exclude)
+        return wildmatch.first(self.citation_exclude, path) is not None
 
     @property
     def declares_history(self) -> bool:
@@ -1796,13 +1798,12 @@ class DesiredState:
     def untracked_pattern(self, path: str) -> str | None:
         """The first pattern of `links.untracked`, in the order written, that matches a repository path; None when
         none does (UGD-7.1)."""
-        return next((pattern for pattern in self.links_untracked or () if wildmatch.matches(pattern, path)), None)
+        return wildmatch.first(self.links_untracked or (), path)
 
     def in_history(self, path: str) -> bool:
         """Whether `citations.history` makes a repository path history (ADR-7.2): its citations are resolved
         and listed, never a finding, never rewritten. A path `citations.exclude` also matches is excluded."""
-        return (not self.citation_excluded(path)
-                and any(wildmatch.matches(pattern, path) for pattern in self.citation_history))
+        return not self.citation_excluded(path) and wildmatch.first(self.citation_history, path) is not None
 
     @property
     def declares_debt(self) -> bool:

@@ -522,7 +522,9 @@ class _BlockParser:
         while taken < len(lines) and lines[taken].text.lstrip(" ").startswith("["):
             if self.tables and lines[taken].text.lstrip(" ").startswith("[^"):
                 break
-            reference = parse_reference(content, self.refmap, starts[taken])
+            deep: list[int] = []
+            reference = parse_reference(content, self.refmap, starts[taken], deep)
+            self.too_deep += [lines[taken].line for _ in deep]
             if reference is None:
                 break
             label_line, label_column = _source_position(lines, starts, reference.label)
@@ -850,7 +852,8 @@ class Document:
     """Its unresolved merge conflicts, in order, each as its three marker lines (`conflicts`, `_unresolved`) and
     whether one of them stands in a code block of the document as written."""
     too_deep: list[int] = field(default_factory=list)
-    """Its lines, in order, that would nest deeper than `MAX_DEPTH`: the rest of each is read as a paragraph's text."""
+    """Its lines whose blocks would nest deeper than `MAX_DEPTH`, the rest of each read as a paragraph's text, and those
+    where a link reference definition begins whose destination does (`written_links` gives those of the inline text)."""
 
     @property
     def size(self) -> int:
@@ -1268,7 +1271,9 @@ def unescape(text: str) -> str:
     return "".join(out)
 
 
-def _link_destination(subject: str, position: int) -> tuple[str, int] | None:
+def _link_destination(subject: str, position: int, deep: list[int]) -> tuple[str, int] | None:
+    """The link destination written at `position`, as it reads, and where it ends; None for none, `position` added to
+    `deep` where its parentheses pass `MAX_DEPTH`."""
     match = _LINK_DEST_BRACES.match(subject, position)
     if match:
         return unescape(match.group(0)[1:-1]), match.end()
@@ -1284,6 +1289,7 @@ def _link_destination(subject: str, position: int) -> tuple[str, int] | None:
         if char == "(":
             depth += 1
             if depth > MAX_DEPTH:
+                deep.append(position)
                 return None
         elif char == ")":
             if depth == 0:
@@ -1345,9 +1351,10 @@ class Reference:
     end: int
 
 
-def parse_reference(content: str, refmap: dict[str, tuple[str, str]], position: int = 0) -> Reference | None:
-    """Parse one link reference definition of `content` at `position`, a line's start, None when none starts there. A
-    label already defined keeps its first definition."""
+def parse_reference(content: str, refmap: dict[str, tuple[str, str]], position: int, deep: list[int]
+                    ) -> Reference | None:
+    """Parse one link reference definition of `content` at `position`, a line's start, None when none starts there
+    (`deep`: `_link_destination`). A label already defined keeps its first definition."""
     while content.startswith(" ", position):
         position += 1
     label_at = position
@@ -1361,7 +1368,7 @@ def parse_reference(content: str, refmap: dict[str, tuple[str, str]], position: 
     position += 1
     position = _SPNL.match(content, position).end()
     destination_at = position
-    destination = _link_destination(content, position)
+    destination = _link_destination(content, position, deep)
     if destination is None:
         return None
     dest, after_dest = destination
@@ -1439,12 +1446,14 @@ class InlineLink:
 @dataclass(frozen=True)
 class Inline:
     """The reduced inline content: its plain text, the code spans' character ranges in the subject, its inline links
-    and images in subject order of their closing bracket, and its raw HTML tags as written."""
+    and images in subject order of their closing bracket, its raw HTML tags as written, and where each link and image
+    begins that passes `MAX_DEPTH`, and so is none."""
 
     plain: str
     code_spans: tuple[tuple[int, int], ...]
     links: tuple[InlineLink, ...] = ()
     html: tuple[str, ...] = ()
+    too_deep: tuple[int, ...] = ()
 
 
 def _plain_of(piece: _Piece) -> str | None:
@@ -1476,6 +1485,7 @@ class _InlineParser:
         """The closers of raw HTML (`_HTML_SPAN_CLOSE`) that the rest of the subject does not hold."""
         self.marks: list[_Delimiter] = []
         """The delimiter runs that emphasis took marks of: an opener's from its end, a closer's from its start."""
+        self.too_deep: list[int] = []
 
     def _add(self, kind: str, text: str, start: int, end: int) -> int:
         self.pieces.append(_Piece(kind, text, start, end))
@@ -1501,7 +1511,7 @@ class _InlineParser:
             elif piece.kind == "break":
                 out.append(" ")
         html = tuple(self.subject[piece.start:piece.end] for piece in self.pieces if piece.kind == "html")
-        return Inline("".join(out), tuple(self.code_spans), tuple(self.links), html)
+        return Inline("".join(out), tuple(self.code_spans), tuple(self.links), html, tuple(self.too_deep))
 
     def _parse_one(self) -> None:
         char = self._peek()
@@ -1712,18 +1722,21 @@ class _InlineParser:
         if opener is None:
             self._add("text", "]", start, self.pos)
             return
-        if opener.images == MAX_DEPTH if opener.image else opener.piece < self.linked:
+        if not opener.image and opener.piece < self.linked:
             self._add("text", "]", start, self.pos)
             self._pop_bracket(opener.images)
             return
         matched = False
         saved = self.pos
         written: InlineLink | None = None
+        begins = self.pieces[opener.piece].start
         if self._peek() == "(":
             self.pos += 1
             self._spnl()
             destination_at = self.pos
-            destination = _link_destination(self.subject, self.pos)
+            deep: list[int] = []
+            destination = _link_destination(self.subject, self.pos, deep)
+            self.too_deep += [begins for _ in deep]
             if destination is not None:
                 self.pos = destination[1]
                 before_title = self.pos
@@ -1734,7 +1747,7 @@ class _InlineParser:
                 if self._peek() == ")":
                     self.pos += 1
                     matched = True
-                    written = InlineLink(self.pieces[opener.piece].start, destination_at, destination[1],
+                    written = InlineLink(begins, destination_at, destination[1],
                                          destination[0], self.pos)
             if not matched:
                 self.pos = saved
@@ -1748,6 +1761,9 @@ class _InlineParser:
                 label = self.subject[opener.index:start + 1]
             self.pos = saved if length == 0 else before_label + length
             matched = label is not None and normalize_reference(label) in self.refmap
+        if matched and opener.image and opener.images == MAX_DEPTH:
+            self.too_deep.append(begins)
+            matched = False
         if matched:
             if written is not None:
                 self.links.append(written)
@@ -1780,9 +1796,10 @@ class WrittenLink:
     end_column: int
 
 
-def written_links(document: Document) -> list[WrittenLink]:
+def written_links(document: Document, deep: list[int] | None = None) -> list[WrittenLink]:
     """Every link of a parsed document outside code, in source order: each paragraph's, heading's and table cell's
-    inline links and images (a cell parsed on its own, as GFM splits cells first), and every reference definition."""
+    inline links and images (a cell parsed on its own, as GFM splits cells first), and every reference definition. The
+    line where each inline link and image begins that passes `MAX_DEPTH` is added to `deep`."""
     out: list[WrittenLink] = []
 
     def paragraph(block: Block) -> None:
@@ -1791,7 +1808,10 @@ def written_links(document: Document) -> list[WrittenLink]:
         def at(position: int) -> tuple[int, int]:
             return _source_position(block.lines, starts, position)
 
-        for link in inline("\n".join(line.text for line in block.lines), document.refmap).links:
+        read = inline("\n".join(line.text for line in block.lines), document.refmap)
+        if deep is not None:
+            deep.extend(at(position)[0] for position in read.too_deep)
+        for link in read.links:
             line, start = at(link.destination_start)
             out.append(WrittenLink(*at(link.start), line, start, start + link.destination_end - link.destination_start,
                                    link.destination, *at(link.end)))
@@ -1799,7 +1819,10 @@ def written_links(document: Document) -> list[WrittenLink]:
     def table(block: Block) -> None:
         for content in block.lines:
             for cell in split_row(content.text):
-                for link in inline(cell.text, document.refmap).links:
+                read = inline(cell.text, document.refmap)
+                if deep is not None:
+                    deep.extend(content.line for _ in read.too_deep)
+                for link in read.links:
                     start = content.column + cell.offsets[link.destination_start]
                     end = content.column + cell.offsets[link.destination_end - 1] + 1
                     out.append(WrittenLink(content.line, content.column + cell.offsets[link.start], content.line, start,

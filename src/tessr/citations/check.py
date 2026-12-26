@@ -909,7 +909,7 @@ def _kept_under(old: list[str], new: list[str], moves: list[tuple[str, str]]) ->
     """The patterns of `old` the judged list `new` keeps as written under a relocated storage path (`moves`, each old
     path and new): once the files move such a pattern matches nothing, so it counts as removed, a tightening, and
     leaves the desired list for the relocation's comparison (ADR-8.2)."""
-    return {pattern for pattern in new if pattern in old and rewrite_prefix_all(pattern, moves) != pattern}
+    return {pattern for pattern in set(new) & set(old) if rewrite_prefix_all(pattern, moves) != pattern}
 
 
 def relocation_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]], keys: list[str]) -> list[str]:
@@ -1188,10 +1188,13 @@ def widened_patterns(desired: dict[str, dict[str, Any]], judged: dict[str, dict[
     for name in PATTERN_LISTS:
         old = desired[REGISTRIES_FILE].get("citations", {}).get(name, [])
         new = judged[REGISTRIES_FILE].get("citations", {}).get(name, [])
+        rewritten: dict[str, list[str]] = {}
+        for was in old:
+            rewritten.setdefault(rewrite_prefix_all(was, forward), []).append(was)
         for now in new:
-            values = [was for was in old if rewrite_prefix_all(was, forward) == now]
+            values = tuple(rewritten.get(now, ()))
             more = [path for path in tracked if wildmatch.matches(now, path)
-                    and not any(wildmatch.matches(was, was_at(path)) for was in values)]
+                    and wildmatch.first(values, was_at(path)) is None]
             if more:
                 out.append(f"citations.{name} so that {now} matches {', '.join(more)}")
     return out
@@ -1237,7 +1240,9 @@ def tightened_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[st
             continue
         rewrites = list(moves) if table == "citations" else []
         if (table, name) == DEBT_KEY:
-            if set(now) <= {rewrite_prefix_all(path, [*rewrites, *moved_debt]) for path in was} and \
+            moved = dict(moved_debt)
+            if set(now) <= {again if (again := rewrite_prefix_all(path, rewrites)) != path else moved.get(path, path)
+                            for path in was} and \
                     sorted(now) != sorted(was):
                 out.append(DEBT_KEY)
             continue
@@ -1355,22 +1360,19 @@ def moved_debt_files(git: Git, tree: Tree, desired: dict[str, dict[str, Any]], j
     old path's at the judged tree's base (`base_commit`): the same text at a new place is the same debt. A move that
     also edits pairs nothing."""
     was, now = _patterns(desired, *DEBT_KEY) or [], _patterns(judged, *DEBT_KEY) or []
-    gone = [path for path in was if isinstance(path, str) and path not in now]
-    added = [path for path in now if isinstance(path, str) and path not in was]
+    held_was, held_now = ({path: None for path in listed if isinstance(path, str)} for listed in (was, now))
+    gone = [path for path in held_was if path not in held_now]
+    added = [path for path in held_now if path not in held_was]
     base = base_commit(git, tree) if gone and added else None
     if base is None:
         return []
     before = CommitTree(git, "base", base).read_many(gone)
     after = tree.read_many([*gone, *added])
-    pairs = []
-    for old in gone:
-        if after[old] is not None or before[old] is None:
-            continue
-        new = next((path for path in added if after[path] == before[old] and path not in {pair[1] for pair in pairs}),
-                   None)
-        if new is not None:
-            pairs.append((old, new))
-    return pairs
+    free: dict[bytes | None, list[str]] = {}  # The paths added that no pair holds, by their bytes, the first one last.
+    for path in reversed(added):
+        free.setdefault(after[path], []).append(path)
+    return [(old, free[before[old]].pop()) for old in gone
+            if after[old] is None and before[old] is not None and free.get(before[old])]
 
 
 FORM_TABLES = ("document", "rows")
@@ -2573,6 +2575,7 @@ def named_draft_errors(state: DesiredState, named: NamesJudgement, moves: moving
                                       for _, _, member in moves.named_drafts):
         return [], set()
     head = named.head
+    bound = {name.name for name in head.names} if head is not None else set()
     rows = {f"{row.path}#{name_key(row.names[0].name, state.slugs)}": row for row in named.rows if row.registry is None}
     errors: list[Diagnostic] = []
     drafted_rows: set[str] = set()
@@ -2586,7 +2589,7 @@ def named_draft_errors(state: DesiredState, named: NamesJudgement, moves: moving
                                      "a declaring row of the Global registry, <file>#<key>", member, moving.MOVES_NEXT,
                                      path=moving.MOVES_FILE))
             continue
-        taken = [declared.name for declared in row.names if head is not None and head.binding(declared.name) is not None]
+        taken = [declared.name for declared in row.names if declared.name in bound]
         if member in shielded:
             taken = [row.names[0].name]
         if taken:
@@ -3738,7 +3741,8 @@ def refused_error(refused: Refused) -> Diagnostic:
     location = f"{refused.path}:{refused.line}:1"
     if refused.code == "E-CHECK-DEPTH":
         return Diagnostic(refused.code, location, "the file is nested too deep to be read as a page shows it",
-                          f"at most {MAX_DEPTH} block quotes and list items inside one another", f"more than {MAX_DEPTH}",
+                          f"at most {MAX_DEPTH} block quotes and list items, images, or parentheses of a link "
+                          "destination, inside one another", f"more than {MAX_DEPTH}",
                           "nest it less, or, if nothing in the file should cite, list it in citations.exclude and land "
                           "that change on main first", path=refused.path)
     return Diagnostic(refused.code, location,
@@ -4428,11 +4432,11 @@ def relink_conflict_nexts(state: DesiredState, moves: moving.Moves, judgements: 
 def recorded_locators(state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> Callable[[str], str | None]:
     """For an id of a declared registry, the path a `relink` line names when it names the entry's recorded locator in
     `heads` (`entries.recorded_at`): such a line is what `sync` recorded, and is inert."""
+    of = {registry.prefix: recorded_at(registry, heads.get(registry.key)) for registry in state.registries.values()}
+
     def recorded(entry_id: str) -> str | None:
         parsed = grammar.parse(entry_id)
-        registry = next((reg for reg in state.registries.values() if parsed is not None
-                         and reg.prefix == parsed.prefix), None)
-        return recorded_at(registry, heads.get(registry.key))(entry_id) if registry is not None else None
+        return of[parsed.prefix](entry_id) if parsed is not None and parsed.prefix in of else None
     return recorded
 
 
@@ -5830,7 +5834,8 @@ def outcomes_before(own: DesiredState, judging: DesiredState, base: Tree, tree: 
             listed[judged] = {REGISTRIES_FILE: {}}
 
     def removed(name: str) -> tuple[str, ...]:
-        was, now = (_patterns(listed[judged], "citations", name) or [] for judged in (base, tree))
+        was, now = ({entry for entry in _patterns(listed[judged], "citations", name) or [] if isinstance(entry, str)}
+                    for judged in (base, tree))
         judges = {"exclude": own.citation_exclude, "history": own.citation_history, "debt": own.citation_debt}[name]
         return tuple(entry for entry in judges if entry in was and entry not in now)
 

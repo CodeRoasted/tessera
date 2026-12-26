@@ -7273,11 +7273,12 @@ class Service:
         judged = naming_rows.judge_names(self.git, state, head, tree, self.index)
         rows = {f"{row.path}#{naming_rows.name_key(row.names[0].name, state.slugs)}": row for row in judged.rows
                 if row.registry is None}
+        bound = {name.name for name in head.names}
         return {f"{rows[member].path}#{rows[member].names[0].name}": (member, provisional)
                 for _, provisional, member in listed
                 if drafts.given(head, provisional, member, state.as_declared) is None and member in rows
                 and state.names.declares_in(member.partition("#")[0])
-                and all(head.binding(declared.name) is None for declared in rows[member].names)}
+                and bound.isdisjoint(declared.name for declared in rows[member].names)}
 
     def _planned_names(self, state: DesiredState, refs: dict[str, str]) -> list[dict[str, Any]]:
         """The names sync would bind against the Ledgers among `refs`, in the order it binds them (ADR-34.2.9): under a
@@ -7430,8 +7431,9 @@ class Service:
             return [], {}
         judgement = judge(self.git, registry, head, tree, self.index)
         moved = adoption.moves_of(judgement, tree.files(registry.path), states)
+        held = head.by_number()
         return moved, {row.number: judgement.entries[row.number].followed_from
-                       or self._recorded(registry, head.row(row.number).locator) for row in moved}
+                       or self._recorded(registry, held[row.number].locator) for row in moved}
 
     def _record_moved(self, allocator: Allocator, tree: CommitTree, state: DesiredState, states: tuple[str, ...],
                       verb: str) -> dict[str, list[dict[str, Any]]]:
@@ -7462,7 +7464,8 @@ class Service:
                       ) -> tuple[ledger.BuiltCommit | None, list[ledger.Row]]:
         """The commit recording `moved`, rows of `registry` whose locator stood at `origin` (by number), on `head`
         (`_record_moved`): the rows still active there at that locator; none when none is."""
-        still = [row for row in moved if (current := head.row(row.number)) is not None
+        held = head.by_number()
+        still = [row for row in moved if (current := held.get(row.number)) is not None
                  and current.state == ledger.ACTIVE and current.locator == origin[row.number]]
         if not still:
             return None, []
@@ -7509,8 +7512,9 @@ class Service:
                         ) -> tuple[ledger.BuiltCommit | None, list[ledger.Row]]:
         """The commit recording the removal of `gone`, rows of `registry`, on `head` (`_record_removals`): the rows
         still as they were there; none when none is."""
+        held = head.by_number()
         still = [replace(row, state=ledger.REMOVED) for row in gone
-                 if (current := head.row(row.number)) is not None and current == row]
+                 if (current := held.get(row.number)) is not None and current == row]
         if not still:
             return None, []
         op = "remove " + " ".join(str(row.number) for row in still) + "\n"
@@ -8445,13 +8449,13 @@ class Service:
             reading = self._worktree_reading()
             head = checking.names_head(self.git, state, self.allocator(state).local_view())
             judged = naming_rows.judge_names(self.git, reading.judging, head, reading.tree, self.index)
-            members = []
+            members, bound = [], {name.name for name in head.names}
             for path in paths:
                 file, _, written = path.partition("#")
                 members += [f"{row.path}#{naming_rows.name_key(row.names[0].name, state.slugs)}" for row in judged.rows
                             if row.registry is None and row.path == file
                             and (not written or any(declared.name == written for declared in row.names))
-                            and all(head.binding(declared.name) is None for declared in row.names)]
+                            and bound.isdisjoint(declared.name for declared in row.names)]
             held = {member for _, _, member in movesfile.read(reading.tree, state.as_declared).named_drafts}
             lines = [self._name_draft(names, member) for member in dict.fromkeys(members) if member not in held]
             return {"provisional": True, "lines": lines, "names": list(paths)}
@@ -10867,7 +10871,7 @@ class Service:
                     and not registry.is_file and not registry.named
                     and registry.template.parse(registry.locator(path)).kind != NUMBERED
                     and not registry.included(path)
-                    and not any(wildmatch.matches(pattern, registry.locator(path)) for pattern in declared)]
+                    and wildmatch.first(declared, registry.locator(path)) is None]
         if not reserved:
             return registry, included, evidence, withheld
         readings = readings if readings is not None else _Readings(self, self._candidate_paths(), [])
