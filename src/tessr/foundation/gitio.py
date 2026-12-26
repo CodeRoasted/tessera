@@ -23,7 +23,7 @@ from functools import cache, cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, NamedTuple, TypeVar
 
-from .errors import Diagnostic, TesseraError, fail, literal, operand
+from .errors import Diagnostic, TesseraError, fail, in_next, literal, operand
 from .runtime import Runtime, read_bytes, read_regular, remove, remove_tree, write_atomic
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
 
@@ -702,7 +702,7 @@ def push_refusal(result: Completed, remote: str | None, ref: str | None = None) 
         return PushRefusal("E-ALLOC-REMOTE-RULESET", words, "ask a repository admin to let refs/tessera/* pushes pass")
     if "archived" in words and "read-only" in words:
         return PushRefusal("E-ALLOC-REMOTE-ARCHIVED", words, "unarchive the repository")
-    return PushRefusal("E-ALLOC-REMOTE", words, f"check that the remote {remote} accepts refs/tessera/*")
+    return PushRefusal("E-ALLOC-REMOTE", words, f"check that the remote {in_next(remote, 'named above')} accepts refs/tessera/*")
 
 
 _NAMED_DATA = re.compile(r"\bpack-(?:[0-9a-f]{64}|[0-9a-f]{40})\.pack\b")

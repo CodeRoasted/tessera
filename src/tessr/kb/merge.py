@@ -45,7 +45,7 @@ from .refusal import refused
 from .trust import Trust, load, vouched
 from .verify import signature_path
 from .. import product_version
-from ..foundation.errors import TesseraError, command as suggested, file_in_next, in_next, operand
+from ..foundation.errors import TesseraError, command as suggested, file_in_next, in_next, operand, toml_in_next
 
 OUT = "merged.kb.zip"
 LINKED = "link"
@@ -150,19 +150,19 @@ def _pieces(trust: Trust, name: str, held: Held | Merged, signature: bytes | Non
             raise _merge_refused([name], "the trust file renames parts of a file that holds one repository's part",
                                  f"[files.\"{name}\"] scope, to rename its part {exported}",
                                  "[files.\"" + name + "\".parts." + ", ".join(sorted(rules.parts)) + "]",
-                                 f"rename its part with [files.\"{name}\"] scope")
+                                 f"rename its part with [files.{toml_in_next(name, 'its name')}] scope")
         return [(piece, rules.scope if rules else None, bool(rules and rules.same_repository), name)]
     held_scopes = [piece.scope for piece in held.parts]
     if rules is not None and (rules.scope is not None or rules.same_repository):
         raise _merge_refused([name], "the trust file sets one part's scope or same_repository on a merged file",
                              f"[files.\"{name}\".parts.<scope>], one of {', '.join(held_scopes)}",
                              f"[files.\"{name}\"] " + ("scope" if rules.scope is not None else "same_repository"),
-                             f"set it under [files.\"{name}\".parts.<scope>] for the part it is meant for")
+                             f"set it under [files.{toml_in_next(name, 'its name')}.parts.<scope>] for the part it is meant for")
     unknown = sorted(set(rules.parts) - set(held_scopes)) if rules is not None else []
     if unknown:
         raise _merge_refused([name], "the trust file renames a part the merged file does not hold",
                              "a part among " + ", ".join(held_scopes), "parts." + ", parts.".join(unknown),
-                             f"name a part {name} holds, by the scope it holds there")
+                             f"name a part {file_in_next(name)} holds, by the scope it holds there")
     out = []
     for piece in held.parts:
         rule = rules.parts.get(piece.scope) if rules is not None else None
@@ -208,7 +208,7 @@ def rename_key(part: Placed) -> str:
     """The trust file's table that renames `part` (ADR-38.2.2): its file's, or its file's part by the scope it holds
     there."""
     parts = "" if part.piece.scope is None else f".parts.{part.piece.scope}"
-    return f"[files.{in_next(part.file, '"<its name>"', quotes=True)}{parts}]"
+    return f"[files.{toml_in_next(part.file, 'its name')}{parts}]"
 
 
 def checked(trust: Trust, parts: list[Placed]) -> list[Placed]:
@@ -322,12 +322,13 @@ def bindings(parts: list[Placed]) -> tuple[list[dict[str, Any]], list[str]]:
                                      f"system fetch; then export that part again: tessr kb export "
                                      f"{operand(part.stamp['view']['name'])} --policy <its policy file>")
             if named is not None and named not in targets:
+                said = in_next(written, "the scope named above")
                 raise _merge_refused(sorted({part.file, named.file}, key=_by_bytes),
                                      f"{part.where}: the citation {citation['span']} in {citation['root']} writes the "
                                      f"scope {written}, which names the part of {named.where}, not its target",
                                      f"the part of fingerprint {wanted}", f"{named.where}, fingerprint "
                                      f"{named.fingerprint}", f"rename the part of {file_in_next(named.where)} in the trust file, so "
-                                     f"{written} names no other part than {written}'s target")
+                                     f"{said} names no other part than {said}'s target")
             if citation["verdict"] != VERIFIED:
                 continue
             cited_commit = coordinate["tip"]

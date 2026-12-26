@@ -78,7 +78,7 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Blank, Diagnostic, Rewrite,
                                  TesseraError, adoption, branch_in_next, command, file_in_next, files_in_next, in_next,
-                                 key_in_next, listed_in_next, literal, name_in_next, operand, quoted, renaming, title_in_next)
+                                 key_in_next, listed_in_next, literal, name_in_next, operand, place_in_next, quoted, renaming, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, named_file, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
@@ -2261,12 +2261,12 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
                          f"{registry.key}, exclude it ({excluded}); if it is: {adopts}")
     if registry.is_file:
         return Undecided(found, adopts,
-                         f"land the declaration without the unnumbered rows of {registry.path}, or with each row "
+                         f"land the declaration without the unnumbered rows of {file_in_next(registry.path)}, or with each row "
                          f"stating its number; {then}",
                          bump=f"take the unnumbered rows of {file_in_next(registry.path)} out of the tree and land the schema bump; then put them back "
                          f"and adopt them: {adopts}")
     return Undecided(found, adopts,
-                     f"land the declaration without {member}, or with a name stating its number; {then}",
+                     f"land the declaration without {file_in_next(member)}, or with a name stating its number; {then}",
                      bump=f"take {file_in_next(registry.path if registry.is_file else member)} out of the tree and land the schema bump; then put it back and adopt it: {adopts}")
 
 
@@ -2849,12 +2849,12 @@ class RefusedForm:
             return Diagnostic("E-CITE-SECTION", citation.location,
                               f"{citation.address}: {entry_id} resolves, its section is not one{refused}two of its "
                               f"headings hold {segment}", f"one node at {citation.address}", citation.address,
-                              f"repair the form at {file_in_next(self.location)}, then check again: tessr check",
+                              f"repair the form at {place_in_next(self.location)}, then check again: tessr check",
                               path=citation.path)
         return Diagnostic("E-CITE-SECTION", citation.location,
                           f"{citation.address}: {entry_id} resolves, its section does not{refused}a heading its repair "
                           "labels may hold it", f"an address of {entry_id}", citation.address,
-                          f"repair the form at {file_in_next(self.location)}, then check again: tessr check; if no heading is meant to "
+                          f"repair the form at {place_in_next(self.location)}, then check again: tessr check; if no heading is meant to "
                           f"hold {segment}, correct the address", path=citation.path)
 
 

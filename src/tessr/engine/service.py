@@ -63,7 +63,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
                                  branch_in_next, cause_of, declaration, fail, file_in_next, file_operand, from_folder, in_next, key_in_next,
-                                 listed_in_next, literal, name_in_next, operand, quoted, sent, visible)
+                                 listed_in_next, literal, name_in_next, operand, place_in_next, quoted, sent, visible)
 from ..foundation.errors import command as suggested, flagged, renaming
 from ..foundation import gitio, landing as landings, wire
 from ..foundation import hooksfolder, objectview, ownfiles
@@ -1133,10 +1133,10 @@ def _row_edit(judgement: naming_rows.NamesJudgement, name: str, by: str | None, 
         return None
     at = f"{declared.path}:{declared.line}"
     if not declared.primary:
-        return f'remove {name_in_next(name)} from the aliases of its row at {file_in_next(at)}'
+        return f'remove {name_in_next(name)} from the aliases of its row at {place_in_next(at)}'
     if by is not None:
-        return f'write {name_in_next(by)} in place of {name_in_next(name)} as the name of its row at {file_in_next(at)}'
-    return f'write another active name of {entry_id} in place of {name_in_next(name)} as the name of its row at {file_in_next(at)}'
+        return f'write {name_in_next(by)} in place of {name_in_next(name)} as the name of its row at {place_in_next(at)}'
+    return f'write another active name of {entry_id} in place of {name_in_next(name)} as the name of its row at {place_in_next(at)}'
 
 
 def _keyed_prefixes(state: DesiredState) -> list[str]:
@@ -9377,7 +9377,7 @@ class Service:
                     f'the working tree still declares "{name}" at {where}: a release lands with the commit that '
                     "removes it", f'a working tree no declaring row or registry of which holds "{name}"',
                     f'"{name}" declared at {where}',
-                    f'delete {name_in_next(name)} from its declaration at {file_in_next(where)}, then release it, then commit')
+                    f'delete {name_in_next(name)} from its declaration at {place_in_next(where)}, then release it, then commit')
 
     def _release_plan(self, state: DesiredState, judgement: naming_rows.NamesJudgement, held: CitationTable,
                       left: CitationTable, name: str, successor: str, act: str) -> tuple[naming.Preview, dict[str, Any]]:
@@ -12586,7 +12586,7 @@ class Service:
                      else f"tessr ledger restore {found.entry_id}")
             raise fail("E-RESTORE-TREE", f"{found.registry.key}#{first}", f'your working tree declares no row of '
                        f'"{first}", so the restored name would cite nowhere', f'a row declaring "{first}"',
-                       "no such row", f'put back the row that declares {name_in_next(first)} in {file_in_next(where)}, then plan the restore '
+                       "no such row", f'put back the row that declares {name_in_next(first)} in {place_in_next(where)}, then plan the restore '
                        f"again: {asked} --plan")
         after_head = replace(found.head, rows=tuple(found.rows()), superseded=found.superseded(),
                              names=found.bindings(default))

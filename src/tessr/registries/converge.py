@@ -15,7 +15,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, fail, in_next, key_in_next, operand, renaming
+from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, fail, in_next, key_in_next, operand, renaming, toml_in_next
 from ..foundation.gitio import Git, overlaid, stripped
 from ..foundation.runtime import no_room
 from . import ledger
@@ -621,7 +621,7 @@ def declaring_table(key: str, head: ledger.LedgerHead) -> str:
     `[global]`, with its `key` unless the default, for the global registry's ledger, else `[registries.<key>]`, which
     holds the registry's storage."""
     if head.binds_names:
-        return "[global]" + ("" if key == GLOBAL_KEY else f" with key = {in_next(key, '"<the key named above>"', quotes=True)}")
+        return "[global]" + ("" if key == GLOBAL_KEY else f" with key = {toml_in_next(key, 'the key named above')}")
     return f"[registries.{key_in_next(key)}]"
 
 

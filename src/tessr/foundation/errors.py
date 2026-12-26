@@ -1672,7 +1672,7 @@ def _repeated(text: str) -> bool:
     return True
 
 
-_NO_WORD = re.compile("[ ,?'()&]")
+_NO_WORD = re.compile("[ ,?'()&:]")
 """What no single word holds: a plain text with one of these is bounded by its quotes, or its reader takes it for ours."""
 
 
@@ -1684,16 +1684,28 @@ def in_next(text: str, otherwise: str, quotes: bool = False) -> str:
     return pattern_in_next(text, [text], otherwise, quotes)
 
 
-def pattern_in_next(shown: str, literals: Iterable[str], otherwise: str, quotes: bool = False) -> str:
+def pattern_in_next(shown: str, literals: list[str], otherwise: str, quotes: bool = False) -> str:
     """`in_next` of `shown`, made from a template or a syntax of the configuration, whose braces are ours, which is plain where
     each of its `literals` is."""
     if not all(map(_repeated, literals)):
         return otherwise
-    return f'"{shown}"' if quotes or _NO_WORD.search(shown) else shown
+    return f'"{shown}"' if quotes or any(map(_NO_WORD.search, literals)) else shown
 
 
 def file_in_next(path: str, quotes: bool = False) -> str:
     return in_next(path, "the file named above", quotes)
+
+
+def place_in_next(place: str) -> str:
+    """A place in a file: the file as `file_in_next` writes it, then the line and the column, which are ours."""
+    path, at = re.fullmatch(r"(.*?)((?::\d+)*)", place, re.DOTALL).groups()
+    said = file_in_next(path)
+    return said + at if path in said else said
+
+
+def toml_in_next(text: str, otherwise: str) -> str:
+    """A string of a TOML file, whole, its quotes included: `<otherwise>` in them where `text` is not plain."""
+    return in_next(text, f'"<{otherwise}>"', quotes=True)
 
 
 NAMED_CLONE = "which its answers name as clone"

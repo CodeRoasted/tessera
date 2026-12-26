@@ -22,7 +22,7 @@ from .refusal import quoted, refused
 from .container import Piece
 from .kbfolder import SUFFIX, files
 from .signature import fingerprint, public_key, verifies
-from ..foundation.errors import TesseraError, in_next, key_in_next
+from ..foundation.errors import TesseraError, in_next, key_in_next, toml_in_next
 from ..foundation.scope import SCOPE_NAME
 
 SCHEMA = 1
@@ -168,7 +168,7 @@ def _full_name(location: str, key: str) -> str:
         found = []
     exact = key + SUFFIX
     names = sorted(found, key=lambda name: (name != exact, name.encode("utf-8", "surrogateescape"))) or [exact]
-    return " or ".join(f"[files.{in_next(name, '"<its name>"', quotes=True)}]" for name in names)
+    return " or ".join(f"[files.{toml_in_next(name, 'its name')}]" for name in names)
 
 
 def _scope(reading: _Reading, path: tuple[str, ...], value: Any) -> str | None:
