@@ -55,7 +55,7 @@ def test_a_group_of_remotes_that_holds_hers_is_refused(two, group):
             two.kill_engines()
             said = two.tessr(ROOT, clone, *CONTACTING[verb], env=gits.environment(name))
             assert lines(opened) == [], f"with {name}, {verb} opened hers: {said}"
-            is_refused_the_remote(two, said, hers)
+            is_refused_the_remote(two, said, hers, at="hers")
     two.as_root("rm", "-rf", str(clone / ".git/refs/remotes/hers"))
     if group == "beside root's own":  # with one member, git keeps to the address of `origin`
         two.run(ROOT, two.git_program, "-c", "safe.directory=*", "fetch", "origin", cwd=clone)

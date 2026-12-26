@@ -221,7 +221,8 @@ class Accounts:
         """A clone of `uid`'s in `folder`, its own by default, of a bare remote of `uid`'s: `DEC-1` minted, landed, and
         an untracked document that `check` refuses for a citation of `DEC-999`. No engine runs in it, and `DEC-2` is the
         next number. Its remote is a `file://` one: by a plain path, git links the clone's objects to the remote's, and
-        a change of owner in one would be one in the other."""
+        a change of owner in one would be one in the other. Root names its own in its `safe.directory`, without which root is
+        refused a remote on this machine (ADR-3.2.2, "Nor for a remote")."""
         folder = folder or self.root / f"clones-{uid}"
         home = self.root / f"clones-{uid}"
         remote, seed, clone = home / f"{name}.git", home / f"{name}-seed", folder / name
@@ -236,6 +237,8 @@ class Accounts:
         git(seed, "commit", "-q", "-m", "configuration")
         git(seed, "push", "-q", str(remote), "main")
         git(home, "clone", "-q", f"file://{remote}", str(clone))
+        if uid == ROOT:
+            self.trusts(remote)
         keys = [part for key in re.findall(r"^\[registries\.(\w+)\]$", registries, re.M) for part in ("--new-ledger", key)]
         begun = self.tessr(uid, clone, "setup", "converge", *keys, umask=umask)
         assert begun.code == 0, f"the clone's first Ledger: {begun}"
@@ -258,6 +261,9 @@ class Accounts:
         """Root's `safe.directory` naming `folders`."""
         for folder in folders:
             self.ok(ROOT, self.git_program, "config", "--global", "--add", "safe.directory", str(folder))
+
+    def trusts_no_longer(self, folder: Path) -> None:
+        self.ok(ROOT, self.git_program, "config", "--global", "--unset-all", "safe.directory", f"^{re.escape(str(folder))}$")
 
     def trusts_with_remote(self, clone: Path) -> None:
         """Root's `safe.directory` naming `clone` and the repository that its `origin` is: a command that contacts it asks

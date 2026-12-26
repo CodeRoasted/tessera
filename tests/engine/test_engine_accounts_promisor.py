@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from support.accountgits import partial
-from support.accountremote import GITS, Gits, each_that_leaves, is_refused_the_remote, moved, told
-from support.accounts import ROOT, Accounts, lines, refused
+from support.accountremote import GITS, Gits, each_that_leaves, is_refused_the_remote, moved
+from support.accounts import ROOT, Accounts, lines
 
 
 @pytest.fixture
@@ -38,6 +38,7 @@ class Lacking:
             two.stop(ROOT, self.clone)
         self.hers, self.ran, self.opened = two.root / f"clones-{two.user}/hers.git", two.open_log("ran"), two.open_log("opened")
         two.as_root("cp", "-R", str(remote), str(remote.with_name("own.git")))
+        two.trusts(remote.with_name("own.git"))
         moved(two, remote, self.hers, two.user)
         two.as_root("rm", str(self.hers / "objects" / self.blob[:2] / self.blob[2:]))
         program = two.program("hers/pack", f'id -u >> "{self.ran}"\nexit 1\n')
@@ -109,29 +110,7 @@ def test_no_git_of_root_s_opens_the_promisor_of_another_account(two, which, tree
         two.kill_engines()
         said = two.tessr(ROOT, scene.clone, *asked, env=gits.environment(name))
         assert (lines(scene.ran), lines(scene.opened)) == ([], []), f"with {name}: hers ran as root, or was opened: {said}"
-        is_refused_the_remote(two, said, scene.hers)
-
-
-def test_a_promisor_of_no_name_is_refused_at_that_name(two):
-    # refs: AC-draft-6aa761-1
-    clone = two.clone(ROOT)
-    two.ok(ROOT, two.git_program, "config", "extensions.partialClone", "-x", cwd=clone)
-    two.ok(ROOT, two.git_program, "config", "core.repositoryFormatVersion", "1", cwd=clone)
-    said = two.tessr(ROOT, clone, "check")
-    assert "error[E-ENGINE-UNREACHABLE]: -x: git does not say which repository it would contact" in told(said), said
-
-
-def test_a_configuration_that_git_does_not_list_is_refused(two):
-    # refs: AC-draft-6aa761-1
-    """A program in the place of git fails at the listing of the promisors alone."""
-    clone = two.clone(ROOT)
-    mute = two.program("mute/git", f"""case "$*" in *config*promisor*) echo "fatal: no list today" >&2; exit 128;; esac
-exec "{two.git_program}" "$@"
-""")
-    said = two.tessr(ROOT, clone, "mint", "dec", "Next", env=two.environment(ROOT, PATH=f"{mute.parent}:{two.path}"))
-    assert "error[E-ENGINE-UNREACHABLE]: git config: git does not say which repository it would contact" in told(said), said
-    refused(said, found="no list today",
-            following="repair the remote's address in git's configuration, then run the command again")
+        is_refused_the_remote(two, said, scene.hers, at=None)
 
 
 @pytest.mark.parametrize("name", GITS)

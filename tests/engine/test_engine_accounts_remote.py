@@ -1,5 +1,5 @@
-"""A remote that git refuses root because another account owns it (ADR-3.2.2, "Nor for a remote"): to trust it is to run its
-hooks as root at the next push, so root is told whose it is, and no output gives the command that trusts it."""
+"""A remote on this machine, which root is refused (ADR-3.2.2, "Nor for a remote"): to trust it is to run its hooks as root at
+the next push, so root is told where it is, and no output gives the command that trusts it."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def two(world):
 
 @pytest.mark.parametrize("address", ["path", "file://"])
 @pytest.mark.parametrize("holds", ["bare", "a working tree"])
-def test_root_is_told_whose_the_remote_is_and_not_how_to_trust_it(two, holds, address):
+def test_root_is_told_where_the_remote_is_and_not_the_command_that_trusts_it(two, holds, address):
     # refs: AC-draft-6aa761-1
     clone, theirs, folder, log = of_another(two, holds, address)
     refs = two.tree(folder / "refs")
@@ -90,7 +90,7 @@ exec "{two.git_program}" "$@"
     text = (said.out + said.err).decode("utf-8", "replace")
     assert "dubious ownership" in text or "E-ENGINE-UNREACHABLE" in text, f"the premise: git refuses its owner: {said}"
     assert lines(log) == [] and "git ls-remote" not in text, f"root is sent to the command whose answer trusts it: {said}"
-    assert "E-ENGINE-UNREACHABLE" in text and f"as {two.user}, run it in a clone that {two.user} owns" in text, said
+    assert "E-ENGINE-UNREACHABLE" in text and "run the command as that account" in text, said
 
 
 @pytest.mark.parametrize("checks", ["a git that checks a remote at a push", "a git that checks none"])

@@ -1,4 +1,5 @@
-"""Root's clone whose remote is a repository of the user's on the same machine (ADR-3.2.2, "Nor for a remote")."""
+"""Root's clone whose remote is a repository on the same machine that root's `safe.directory` does not name (ADR-3.2.2, "Nor for
+a remote")."""
 
 from __future__ import annotations
 
@@ -9,7 +10,9 @@ from support.accounts import ROOT, Accounts, lines, refused
 
 HOOKS = ("pre-receive", "update", "post-receive", "reference-transaction")
 TRUSTS = b"git config --global --add"
-REFUSED = "a remote of this clone is a repository that another account owns"
+REFUSED = "the remote is a folder of this machine, and git would run its programs with root's rights"
+FOLLOWING = ("if another account can do this: run the command as that account; if root trusts each account that can write in that "
+             "folder: name it in root's safe.directory")
 REFUSAL = """fatal: detected dubious ownership in repository at '{0}'
 To add an exception for this directory, call:
 
@@ -127,14 +130,14 @@ def told(said) -> str:
     return " ".join((said.out + said.err).decode("utf-8", "replace").split())
 
 
-def is_refused_the_remote(two: Accounts, said, *places: Path) -> None:
-    """The refusal names the repository, at one of `places`, and its owner, and never the command that trusts it."""
+def is_refused_the_remote(two: Accounts, said, *places: Path, at: str | None = "origin") -> None:
+    """The refusal is located at the remote's name, `at`, any where None, and names one of `places`, never with a command."""
     text = told(said)
-    assert TRUSTS not in said.out + said.err and "safe.directory" not in text, f"root is given the command that trusts it: {said}"
-    place = next((one for one in map(shown, places) if f"error[E-ENGINE-UNREACHABLE]: {one}: " in text), None)
-    assert place is not None, f"located at the repository, one of {places}: {said}"
-    assert REFUSED in text, said
-    refused(said, found=(place, str(two.user)), following=f"as {two.user}, run it in a clone that {two.user} owns")
+    assert TRUSTS not in said.out + said.err, f"root is given the command that trusts it: {said}"
+    assert "error[E-ENGINE-UNREACHABLE]: " + (f"{at}: " if at else "") in text and REFUSED in text, said
+    place = next((one for one in map(shown, places) if f"found {one}." in text), None)
+    assert place is not None, f"it names one of {places}: {said}"
+    refused(said, found=place, following=FOLLOWING)
 
 
 def shown(place: Path) -> str:

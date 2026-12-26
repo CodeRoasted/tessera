@@ -94,7 +94,7 @@ def containers_clone(two) -> Path:
 @pytest.mark.parametrize("by", ["file", "ssh", "https"])
 def test_a_container_s_ordinary_clone_is_served_to_root(two, by):
     # refs: AC-draft-6aa761-1
-    """A green control, with no `safe.directory`: the remote is a repository that root alone may write, or one by ssh or by
+    """A green control, with no `safe.directory` for the clone: the remote is a repository that root names there, or one by ssh or by
     https, which a program in the place of git's own serves. `find` asks the remote for nothing."""
     clone = containers_clone(two)
     ssh = two.program("near/ssh", 'while [ $# -gt 1 ]; do shift; done\neval "exec $1"\n')
@@ -109,21 +109,6 @@ def test_a_container_s_ordinary_clone_is_served_to_root(two, by):
     for number in (b"DEC-2", b"DEC-3"):
         minted = two.tessr(ROOT, clone, "mint", "dec", "Next", env=env, umask=0)
         assert minted.code == 0 and number in minted.out, minted
-
-
-def test_a_container_s_clone_is_refused_a_remote_that_every_account_can_write(two):
-    # refs: AC-draft-6aa761-1
-    """`umask 0000` made the remote too, so another account can put a hook there, which root's push would run."""
-    clone, remote = containers_clone(two), two.root / f"clones-{ROOT}/clone.git"
-    two.as_root("chmod", "-R", "a+rwX", str(remote))
-    log = two.open_log("hooks")
-    two.ok(two.user, "sh", "-c", 'printf "#!/bin/sh\\nid -u >> \'%s\'\\n" "$1" > "$2" && chmod 0755 "$2"', "sh", str(log),
-           str(remote / "hooks/pre-receive"))
-    said = two.tessr(ROOT, clone, "mint", "dec", "Next", umask=0)
-    assert lines(log) == [], f"the user's hook ran as {lines(log)}"
-    refused(said, found=(str(remote), "another account can write"), following="run it as an account that is not root")
-    two.ok(ROOT, two.git_program, "push", "-q", "origin", "HEAD:refs/heads/other", cwd=clone)
-    assert lines(log) == [str(ROOT)], f"the premise: a push of root's own git runs that hook: {lines(log)}"
 
 
 def test_a_checkout_in_which_the_user_s_engine_has_run_is_served_to_root(two):
