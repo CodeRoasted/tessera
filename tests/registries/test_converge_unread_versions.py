@@ -4,19 +4,22 @@ its way out runs as printed. A number that a file's name states is read whatever
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
 from support.drafted import drafted_fixture
-from support.lacking import forgotten
+from support.lacking import ended, forgotten
 from support.oddfiles import (CONFIG, FILES, HEADINGS, MASKED, PARSER, ROW_KEYS, ROWS, UNREADABLE, committed,
                               failing_reader, held, odd_repo)
 from support.restore import LEXICON
 from support.view import ok
-from support.world import World, write_lf
+from support.world import World, index_root, write_lf
 
 INTERNAL = "E-ENGINE-INTERNAL"
+MADE_AGAIN = "the Derived index was deleted"
+"""What the engine's log says when it deletes the index and reads again."""
 JOBS = "docs/jobs.md"
 SEED = "# Jobs\n\n## JOB-1 — Seed\n\nOpen.\n"
 REGISTRIES = """\
@@ -214,6 +217,18 @@ def test_the_names_are_not_reset_beside_a_branch_whose_names_file_fails(world):
     assert error["next"].startswith(f"commit a version of {LEXICON} that reads on ") and "other" in error["next"], error
 
 
+def test_of_two_old_versions_that_fail_the_newest_is_named(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    """The way out of the newest passes both."""
+    fails = armed(world, HEADINGS)
+    repo, commits = unstarted(world, {JOBS: SEED}, {JOBS: f"{SEED}\n## JOB-7 — Gone\n\n{UNREADABLE}\n"}, {JOBS: SEED},
+                              {JOBS: f"{SEED}\n## JOB-9 — Gone too\n\n{UNREADABLE}\n"}, {JOBS: SEED})
+    write_lf(fails, "RuntimeError")
+    error = refused_at(world, repo, START, [f"{JOBS} at {commits[3][:12]}"])
+    past_it(world, repo, error, commits[4])
+    ok(world.tessr(repo, *START), "converge, past both")
+
+
 @pytest.mark.parametrize("plan", [True, False], ids=["the-plan", "the-act"])
 def test_the_horizon_moved_past_a_version_that_fails_never_says_that_it_frees_no_number(world, plan):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-352
@@ -222,3 +237,49 @@ def test_the_horizon_moved_past_a_version_that_fails_never_says_that_it_frees_no
     write_lf(fails, "RuntimeError")
     moved = ok(world.tessr(repo, "setup", "horizon", mended, *(("--plan",) if plan else ())), "horizon")
     assert "frees no number" not in moved.out + moved.err, moved.out + moved.err
+
+
+@pytest.mark.parametrize("row", ["", "\n## Next\n\nOpen.\n"], ids=["nothing-to-adopt", "a-row-to-adopt"])
+def test_an_adoption_and_its_plan_answer_alike_beside_a_tip_that_fails(world, row):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-30
+    fails = armed(world, HEADINGS)
+    repo, tip = beside_a_tip_that_fails(world)
+    if row:
+        write_lf(repo / JOBS, FILES[JOBS] + row)
+    write_lf(fails, "RuntimeError")
+    said = []
+    for argv in (("adopt", JOBS, "--plan"), ("adopt", JOBS)):
+        before = held(world, repo)
+        answered = world.tessr(repo, *argv)
+        said.append((answered.code, f"error[{INTERNAL}]: {JOBS} at {tip[:12]}" in answered.err))
+        assert held(world, repo) == before, f"{' '.join(argv)} wrote"
+    assert said[0] == said[1] and said[0] in ((0, False), (2, True)), said
+    assert not row or said[0] == (2, True), f"a number would be given: {said}"
+
+
+def damaged(repo: Path, row: str) -> int:
+    """How many records of the Derived index hold `row`, one of an old version alone; each is whole and wrong from here
+    on."""
+    count = 0
+    for path in index_root(repo).glob("*/*.json"):
+        record = json.loads(path.read_text("utf-8"))
+        if row in json.dumps(record["value"]):
+            record["value"] = dict.fromkeys(record["value"], "damaged")
+            write_lf(path, json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
+            count += 1
+    return count
+
+
+def test_a_damaged_record_of_an_old_version_is_no_version_that_nobody_can_read(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-29.2.5
+    """The version is read again without its record: the Ledger starts with every number, and the index stays."""
+    repo, _ = a_row_gone(world)
+    planned = ok(world.tessr(repo, *START, "--plan"), "the plan").out
+    ended(world, repo)
+    assert damaged(repo, "JOB-7"), "the index holds nothing of the old version"
+    log = repo / ".git/tessera/engine.log"
+    before = log.read_text("utf-8").count(MADE_AGAIN)
+    assert ok(world.tessr(repo, *START, "--plan"), "the plan, beside a damaged record").out == planned
+    ok(world.tessr(repo, *START), "converge")
+    assert ok(world.tessr(repo, "mint", "jobs", "Next", "--json"), "mint").json()["id"] == "JOB-8"
+    assert log.read_text("utf-8").count(MADE_AGAIN) == before, "the index was deleted for an old version"

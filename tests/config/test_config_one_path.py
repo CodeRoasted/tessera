@@ -57,6 +57,25 @@ def test_a_registry_inside_a_path_that_several_hold_is_refused_once_naming_the_f
     assert all("registries.r1.storage.path" in said for _, _, said in found), found
 
 
+def test_a_folder_around_that_of_an_earlier_registry_is_refused_at_its_own_key(world):
+    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2, UGD-15.8
+    found = errors(validated(world, "repo", f'path = "{PATH}/inner"\n', f'path = "{PATH}"\n'))
+    assert [(code, place) for code, place, _ in found] == [(SEMANTIC, "registries.r2.storage.path")], found
+    assert "contains registries.r1.storage.path" in found[0][2], found
+
+
+def test_a_folder_that_leaves_an_earlier_registry_its_own_is_no_finding(world):
+    # refs: ADR-draft-32c1f8-13.2.2, UGD-15.8
+    repo = world.repo("repo")
+    write_lf(repo / "README.md", "# Paths\n")
+    world.commit_all(repo, "a readme")
+    world.write_config(repo, configuration(
+        'path = "docs/rulings"\n',
+        'path = "."\ncandidates = "named"\nfile_name = "adr-{n:03}-{title}.md"\n'), remote="")
+    valid = world.tessr(repo, "setup", "validate", "--worktree")
+    assert valid.code == 0, valid.err
+
+
 @pytest.mark.parametrize("count", [2, 3, 5])
 def test_each_registry_after_the_first_that_lists_one_file_is_refused_once_naming_the_first(world, count):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2, UGD-15.8

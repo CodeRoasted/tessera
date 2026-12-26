@@ -83,7 +83,7 @@ def toml(value: Any) -> str:
         return "{" + ", ".join(f"{json.dumps(key)} = {toml(held)}" for key, held in value.items()) + "}"
     if isinstance(value, list):
         return "[" + ", ".join(map(toml, value)) + "]"
-    return json.dumps(value, ensure_ascii=False)
+    return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")  # TOML takes no raw U+007F
 
 
 def written(path: Path, value: Any) -> bytes:
@@ -160,3 +160,62 @@ def test_every_command_refuses_a_value_of_another_type_at_its_key(world, before,
         said[argv[0]] = (result.code, [(error["code"], error["location"].split("#")[-1])
                                        for error in (errors if isinstance(errors, list) else [errors])][:1])
     assert said == dict.fromkeys(("check", "brief", "status"), (1, [("E-CONFIG-SCHEMA", key)]))
+
+
+CONTROLS = {"NUL": "\0", "an escape": "\x1b", "a delete": "\x7f", "a C1 control": "\x9b"}
+SPACING = {"a tab": "\t", "a line feed": "\n", "a carriage return": "\r"}
+"""What a description may hold, and no name for git or for the disk, nor what is matched against one."""
+TEXTS = [path for path in PLACES if PLACES[path]["type"] == "string"]
+NAMING = [path for path in TEXTS if path[-1] in ("default_branch", "url", "remote", "prefix", "path", "file_name")
+          or path[-2] in ("exclude", "include", "files", "history", "debt", "untracked")]
+
+
+def value_at(path: Path) -> Any:
+    inside: Any = FULL
+    for key in path:
+        inside = inside[key]
+    return inside
+
+
+def in_schema_error(found: list, path: Path) -> bool:
+    return ("E-CONFIG-SCHEMA", f"{REGISTRIES_FILE}#{dotted(path)}") in [(each.code, each.location) for each in found]
+
+
+@pytest.mark.parametrize("path", TEXTS, ids=dotted)
+def test_a_text_that_holds_a_control_character_is_a_finding_at_its_key(context, path):
+    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4
+    """Whether it stands inside the text or ends it."""
+    sound, missed = value_at(path), []
+    for name, control in {**CONTROLS, **(SPACING if path in NAMING else {})}.items():
+        for value in (f"{sound[:1]}{control}{sound[1:]}", sound + control):
+            try:
+                _, found = validate_documents({REGISTRIES_FILE: written(path, value)}, context)
+            except Exception as error:  # any exception is the defect, and each value is tried
+                missed.append((name, repr(error)))
+                continue
+            if not in_schema_error(found, path):
+                missed.append((name, [(each.code, each.location) for each in found]))
+    assert missed == []
+
+
+def test_a_description_written_over_several_lines_is_accepted(context):
+    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4
+    path = ("registries", "records", "description")
+    _, found = validate_documents({REGISTRIES_FILE: written(path, "What was decided:\n\n\t- by whom\r\n\t- why.\n")},
+                                  context)
+    assert not in_schema_error(found, path)
+
+
+@pytest.mark.parametrize("argv", [("check",), ("brief", "REC-1"), ("init",)], ids=" ".join)
+def test_every_command_refuses_a_control_character_at_its_key(world, argv):
+    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4
+    repo = world.repo("controls", started=False)
+    missed = {}
+    for path in TEXTS:
+        put(world, repo, {CONFIG: written(path, f"{value_at(path)[:1]}\0{value_at(path)[1:]}")})
+        world.git(repo, "commit", "-q", "--no-verify", "-m", "a control character")
+        refused = world.tessr(repo, *argv)
+        said = refused.out + refused.err
+        if refused.code != 1 or f"error[E-CONFIG-SCHEMA]: {CONFIG}#{dotted(path)}: " not in said:
+            missed[dotted(path)] = (refused.code, said[:160])
+    assert missed == {}

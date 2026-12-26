@@ -20,7 +20,7 @@ from support.rewritten import CITING, UNHOOKED, forked
 from support.rewritten import NOTES as WORK
 from support.scopes import ENGINE, landed, scopes_fixture, spelled
 from support.view import ok
-from support.world import Result, World, run_bounded, write_lf
+from support.world import Result, World, index_root, run_bounded, write_lf
 
 INTERNAL = "E-ENGINE-INTERNAL"
 JOBS = "docs/jobs.md"
@@ -287,3 +287,52 @@ def test_a_file_that_fails_at_the_tip_of_a_scope_refuses_nothing_and_is_named(wo
         assert unchecked(f"pub::{entry}", tip) in found.err.splitlines(), found.err[-900:]
     for argv in (("brief", spelled("@-1")), ("status",)):
         ok(world.tessr(scopes.priv, *argv), " ".join(argv))
+
+
+MADE_AGAIN = "the Derived index was deleted"
+"""What the engine's log says when it deletes the index and reads again."""
+
+
+def records(repo: Path) -> dict[str, tuple[int, int]]:
+    """Each record of the Derived index, and when it was written: one read again is another file."""
+    root = index_root(repo)
+    return {path.relative_to(root).as_posix(): (path.stat().st_ino, path.stat().st_mtime_ns)
+            for path in root.glob("*/*.json")}
+
+
+@pytest.mark.parametrize(("built", "reader"), [(an_entry, PARSER), (the_names, PARSER), (the_rows, HEADINGS)],
+                         ids=["an-entry", "the-names", "the-rows"])
+def test_an_old_version_that_fails_costs_no_engine_the_index(world, built, reader):
+    # refs: ADR-draft-32c1f8-13.2.5, ADR-29.2.5
+    """The next engine reads again what the failure kept out of the index, and none of what it holds."""
+    fails = failing_reader(world, readers=(reader,))
+    fails.unlink()
+    repo, path = built(world)
+    forgotten(world, repo)
+    write_lf(fails, "RuntimeError")
+    log = repo / ".git/tessera/engine.log"
+    before = log.read_text("utf-8").count(MADE_AGAIN)
+    first = world.tessr(repo, "check")
+    assert named(world, repo, path, first.err), first.err[-600:]
+    kept = records(repo)
+    ended(world, repo)
+    world.tessr(repo, "check")
+    now = records(repo)
+    again = sorted(name for name, written in kept.items() if now.get(name) != written)
+    assert kept and again == [], f"{len(again)} of {len(kept)} records read again: {again[:5]}"
+    assert log.read_text("utf-8").count(MADE_AGAIN) == before
+
+
+@pytest.mark.parametrize("command", ["brief", "resolve"])
+def test_an_entry_whose_version_fails_is_never_said_to_wait_on_a_branch(world, command):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    """What the failure hides is that the document was here, and is gone: no branch holds it."""
+    fails = failing_reader(world, readers=(HEADINGS,))
+    fails.unlink()
+    repo, path = the_rows(world)
+    forgotten(world, repo)
+    write_lf(fails, "RuntimeError")
+    refused = world.tessr(repo, command, "JOB-2")
+    assert refused.code == 1 and INTERNAL not in refused.err, refused.err[-600:]
+    assert "merge the branch" not in refused.err and "the history could not be read" in refused.err, refused.err[-600:]
+    assert named(world, repo, path, refused.err), refused.err[-600:]
