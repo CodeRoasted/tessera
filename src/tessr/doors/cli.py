@@ -3908,7 +3908,7 @@ def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
     if node.get("superseded_by"):
         lines += [f"superseded by: {_hop(hop)} · {hop['state']}" for hop in node["superseded_by"]]
         last = node["superseded_by"][-1]
-        lines.append(paint.next(f"tessr brief {last.get('name') or last['address']}"))
+        lines.append(paint.next(f"tessr brief {operand(last.get('name') or last['address'])}"))
     heading = _text_heading(node)
     if "outline" in node:
         lines += ["", f"== outline ({quantity(len(node['outline']) - 1, 'section', 'sections')}) =="]

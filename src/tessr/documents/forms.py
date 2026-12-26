@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from ..foundation.errors import pattern_in_next
 from ..foundation.slug import DEFAULT_POLICY, slug
 from .markdown import Block, Document, front_matter_title, parse, plain_text
 
@@ -262,7 +263,11 @@ def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:
     holds it, in the order the form declares them, joined by `, ` and the last by ` or `; `{{` and `}}` as single
     braces, the identity fields as that entry's and the label field as `<label>`, so a reader copies the syntax rather
     than the configuration's escape."""
-    written = [f'"{render_label(rule, "<label>", entry_id)}" ({rule.shape})' for rule in rules]
+    written = []
+    for rule in rules:
+        literals = [part for part in parse_syntax(rule.syntax) if isinstance(part, str)]
+        shown = pattern_in_next(f'"{render_label(rule, "<label>", entry_id)}"', literals, "its rule's syntax says")
+        written.append(f"{shown} ({rule.shape})")
     listed = written[0] if len(written) == 1 else f"{', '.join(written[:-1])} or {written[-1]}"
     return f"write the label as {listed} in this heading"
 

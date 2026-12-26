@@ -62,7 +62,7 @@ from typing import Any, Callable, Iterable, Mapping, Protocol
 from .. import quantity
 from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
-                             DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, describe, head_pointers,
+                             DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, head_pointers,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
                              in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
                              worktree_files,
@@ -115,7 +115,7 @@ from .links import Untracked, judge_links, unjudged
 from .rewritten import Rewriting, Told
 from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
-                         superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
+                         superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_found, vacant_next)
 
 ARMS = ("C1", "C2", "C3", "C4", "C5", "C6")
 UNFINISHED_CODES = frozenset({"E-ENTRY-UNREGISTERED", "E-NAME-UNREGISTERED", "E-SHAPE-SECTION", "E-SHAPE-FIELD",
@@ -1855,7 +1855,7 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
         return [Diagnostic("E-CONFIG-SOURCE", f"{REGISTRIES_FILE}#project.default_branch",
                            f"{moving} names another default branch than the remote's HEAD", old.default_branch,
                            str(now["project"].get("default_branch")),
-                           f"set project.default_branch to {describe(old.default_branch)}, the branch "
+                           f"set project.default_branch to {branch_in_next(old.default_branch, quoted)}, the branch "
                            f"{head_ref(old.remote)} names", path=REGISTRIES_FILE)]
     return old
 
@@ -4108,7 +4108,7 @@ def former_error(state: DesiredState, citation: Citation, granted: Callable[[], 
                                                identity.STALE_NEXT, rewrites=(citation.rewritten(new),),
                                                path=citation.path))
     choices = [f"rewrite it as {new} if it means that of registry {key}" for key, new in reading.rewrites]
-    choices += [f"write it as code if it means {address} of registry {key}, no longer declared"
+    choices += [f"write it as code if it means {address} of registry {in_next(key, 'named above')}, no longer declared"
                 for key in reading.undeclared]
     granted_by = [ledger.ledger_ref(key) for key in sorted([*(key for key, _ in reading.owners), *reading.undeclared])]
     return as_written(citation, Diagnostic(
@@ -4157,8 +4157,9 @@ class Drafts:
     granted: dict[str, str]
     choices: dict[str, tuple[str, ...]]
     """The final ids of each Provisional id two documents had, the tree stating no draft of it (`drafts.choices`)."""
-    meaning: Callable[[str], str]
-    """What names the document that such a final id was given to: its title in quotes, or the place it was adopted at."""
+    meaning: Callable[[str], tuple[str, str]]
+    """What names the document that such a final id was given to, its title in quotes or the place it was adopted at: as a
+    message says it, then as a `next:` does."""
     stated: frozenset[str]
     declared: frozenset[tuple[str, int]]
     document: Callable[[str], DraftDocument]
@@ -4268,13 +4269,17 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
         was = held.adopted(stated_number(draft), registry.locator(draft.member)) if draft.member is not None else None
         return errors if was is None else judged(held.sizes([was])[was])
 
-    def meaning(final: str) -> str:
+    def meaning(final: str) -> tuple[str, str]:
         parsed = grammar.parse(final)
         registry = next(registry for registry in state.registries.values() if registry.prefix == parsed.prefix)
         under = ledger.granted_under(git, heads[registry.key].commit, {parsed.number}).get(parsed.number)
         if not under:
-            return final
-        return literal(under[0].title) if under[0].title is not None else registry.repo_path(under[0].place)
+            return final, final
+        otherwise = f"the document of {final}"
+        if under[0].title is not None:
+            return literal(under[0].title), title_in_next(under[0].title, otherwise)
+        path = registry.repo_path(under[0].place)
+        return path, in_next(path, otherwise)
 
     return Drafts(granted, {draft: finals for key, registry in state.registries.items()
                             for draft, finals in choices(registry, heads.get(key)).items()}, meaning, frozenset(by_id),
@@ -4670,13 +4675,13 @@ def draft_error(code: str, citation: Citation, drafted: Drafts) -> Diagnostic:
     `E-CITE-PROVISIONAL`."""
     head = citation.address.split(".", 1)[0]
     if code == "E-CITE-STALE" and head in drafted.choices:
-        meant = [(final, drafted.meaning(final)) for final in drafted.choices[head]]
+        meant = [(final, *drafted.meaning(final)) for final in drafted.choices[head]]
         return Diagnostic("E-CITE-STALE", citation.location,
                           f"{head} is a provisional id {count_word(len(meant))} documents had: "
-                          + "; ".join(f"{final}, {document}" for final, document in meant),
+                          + "; ".join(f"{final}, {document}" for final, document, _ in meant),
                           "an id of one document", head,
                           "; or ".join(f"rewrite it as {final}{citation.address[len(head):]} if it means {document}"
-                                       for final, document in meant), path=citation.path)
+                                       for final, _, document in meant), path=citation.path)
     if code == "E-CITE-STALE":
         final = drafted.granted[head] + citation.address[len(head):]
         message = f"{head} is a provisional id that tessr sync granted {drafted.granted[head]}"
@@ -4882,7 +4887,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
             near = nears[registry.key, parsed.number]
             out.append(fetch_dependent(lambda fetched: Diagnostic(
                 "E-CITE-UNKNOWN", citation.location,
-                unknown_message(state, registry, current, parsed.number, fetched, vacant), highest, parsed.entry_id,
+                unknown_message(state, registry, current, parsed.number, fetched, vacant), highest, vacant_found(registry, parsed.entry_id, vacant),
                 unknown_next(state, registry, current, parsed.number, fetched, vacant, tree.label),
                 suggestions=near, path=citation.path), fetched))
         elif code == "E-CITE-RELEASED":

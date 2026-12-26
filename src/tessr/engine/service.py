@@ -63,7 +63,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
                                  branch_in_next, cause_of, fail, file_in_next, file_operand, from_folder, in_next,
-                                 literal, name_in_next, operand, valued, quoted, sent, visible)
+                                 listed_in_next, literal, name_in_next, operand, valued, quoted, sent, visible)
 from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, wire
 from ..foundation import objectview, ownfiles
@@ -5706,7 +5706,7 @@ class Service:
         if not files:
             citing = sorted({item.path for item in padded}, key=lambda path: path.encode("utf-8", "surrogateescape"))
             return (f"if they cite another numbering kept elsewhere, add the files that cite them to citations.history "
-                    f"in {REGISTRIES_FILE} ({', '.join(citing)}), then mint again: {again}")
+                    f"in {REGISTRIES_FILE} ({listed_in_next(citing, 'file')}), then mint again: {again}")
         outside = [path for path in files if (posixpath.dirname(path) or ROOT) != reg.path]
         folders = {posixpath.dirname(path) or ROOT for path in outside}
         home = reg.path

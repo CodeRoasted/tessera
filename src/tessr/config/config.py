@@ -496,7 +496,7 @@ class SchemaValidator:
             return f"move {key} into [{dotted(path + ('storage',))}]: a registry's storage is its storage table"
         if path == () and key == "storage":
             return "move each storage.<key> entry to [registries.<key>.storage]"
-        return f"remove {key} from {self._section(path)}"
+        return f"remove {in_next(key, 'the key named above')} from {self._section(path)}"
 
 
 # -- parsing --------------------------------------------------------------------------

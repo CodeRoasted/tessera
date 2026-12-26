@@ -1857,14 +1857,29 @@ def squash_waiting(git: Git) -> Squash | None:
     if text is None or text.split(b"\n", 1)[0] != SQUASHED:
         return None
     listed = [commit.decode("ascii") for commit in dict.fromkeys(_LISTED.findall(text))]
-    found = git.stored_objects([f"{commit}^{{commit}}" for commit in listed])
-    absent = [commit for commit, item in zip(listed, found) if item is None]
-    held = {item[0]: git.parents(item) for item in found if item is not None}
+    held, absent = serve(lambda: _listed_parents(git, listed))
     parents = {parent for before in held.values() for parent in before}
     heads = [commit for commit in held if commit not in parents]
     if len(heads) > MOST_WORKS:
         return Squash([], absent, kept, len(heads))
     return Squash(git.heads(heads), absent, kept)
+
+
+def _listed_parents(git: Git, listed: list[str]) -> tuple[dict[str, list[str]], list[str]]:
+    """The parents of each commit of `listed`, whose text a stranger may have written, and those the clone does not hold: from
+    its header, else from git, one commit at a time, so that no more than one message is ever held."""
+    files = StoredCommits(git.objects_dir().parent)
+    held, absent = {}, []
+    for commit in listed:
+        parents = files.parents(commit)
+        if parents is None:
+            [found] = git.stored_objects([f"{commit}^{{commit}}"])
+            if found is None:
+                absent.append(commit)
+                continue
+            commit, parents = found[0], git.parents(found)
+        held[commit] = parents
+    return held, absent
 
 
 class StoredCommits:

@@ -59,7 +59,7 @@ def _chain_error(source: str, start: str, newest: str, key: str | None) -> Diagn
                       f"descends from {newest[:12]} nor precedes it",
                       "the configuration's key, every Ledger's start and the witness of the clears on one chain of "
                       "descendants", f"{start[:12]} beside {newest[:12]}",
-                      f"tessr ledger reset {key} --plan" if key is not None else FIX_NEXT, path=REGISTRIES_FILE,
+                      f"tessr ledger reset {operand(key)} --plan" if key is not None else FIX_NEXT, path=REGISTRIES_FILE,
                       exit=EXIT_ENVIRONMENT)
 
 

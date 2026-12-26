@@ -15,7 +15,7 @@ from ..config.config import ROOT, DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
 from ..foundation import wire
 from ..foundation.gitio import Git, failed
-from ..foundation.errors import Blank, Diagnostic, TesseraError, command, fail, operand, valued
+from ..foundation.errors import Blank, Diagnostic, TesseraError, command, fail, in_next, literal, operand, valued
 from ..registries import drafts, ledger
 from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW,
                                   UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, shallow_error, sole_candidate, stated_numbers,
@@ -129,7 +129,7 @@ def former_refusal(state: DesiredState, text: str, verb: str,
     keys = sorted([*(key for key, _ in reading.owners), *reading.undeclared])
     choices = [f"tessr {verb} {operand(rewritten)}{after} if it means that of registry {key}"
                for key, rewritten in reading.rewrites]
-    choices += [f"none if it means {text} of registry {key}, no longer declared" for key in reading.undeclared]
+    choices += [f"none if it means {text} of registry {in_next(key, 'named above')}, no longer declared" for key in reading.undeclared]
     return _address_error(text, f"{prefix} is a former prefix under which the ledgers of registries "
                           f"{', '.join(keys[:-1])} and {keys[-1]} granted numbers",
                           " or ".join(rewritten for _, rewritten in reading.rewrites), "; or ".join(choices))
@@ -365,9 +365,19 @@ def vacant_next(state: DesiredState, registry: Registry, judgement: Judgement) -
         return None
     folders = [folder.path for folder in discovered(judgement.tree.git, state)
                if folder.recognised is not None and folder.recognised[0] == registry.key]
-    return (f"registry {registry.key} holds no entry at {registry.path}: if {registry.prefix} documents live in "
+    return (f"registry {registry.key} holds no entry at {_storage_in_next(registry)}: if {registry.prefix} documents live in "
             f"another folder, move the registry there: tessr registry move {operand(registry.key)} "
             f"{valued('--path', folders[0]) if len(folders) == 1 else f'--path {FOLDER}'}")
+
+
+def _storage_in_next(registry: Registry) -> str:
+    return in_next(registry.path, f"the {'file' if registry.is_file else 'folder'} named above")
+
+
+def vacant_found(registry: Registry | GlobalRegistry, entry_id: str, vacant: str | None) -> str:
+    """The `found` of an unknown id: with the storage that `vacant_next` does not repeat."""
+    held = vacant is None or _storage_in_next(registry).strip('"') == registry.path
+    return entry_id if held else f"{entry_id}; registry {registry.key} is stored at {literal(registry.path)}"
 
 
 def undeclared_error(state: DesiredState, git: Git, text: str, prefix: str) -> TesseraError:

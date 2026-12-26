@@ -1622,7 +1622,7 @@ class Allocator:
             return "converge again: tessr setup converge"
         prefix = f"{RESET_PREFIX}{registry}/"
         parts = ["the registry is published"]
-        pushes = [f"git push {operand(self.remote)} {mine[name]}:{name}" for name in mine if name in missing and read[name] is None]
+        pushes = [f"git push {operand(self.remote)} {operand(f'{mine[name]}:{name}')}" for name in mine if name in missing and read[name] is None]
         if pushes:
             parts.append("; to publish its reset refs too, run " + "; ".join(pushes))
         items: dict[str, tuple[str, str]] = {}

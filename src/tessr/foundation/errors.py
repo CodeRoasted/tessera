@@ -1494,9 +1494,10 @@ def one_line(text: str) -> str:
     return text if len(lines) == 1 else " ".join(line.strip() for line in lines if line.strip())
 
 
-_SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~]|^$")
+_SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~=]|=.*~|^$")
 """What a POSIX shell reads as more than one literal word: a blank, an operator, a quote, an expansion, a glob, a brace,
-bash's history `!`, a word-initial `#` (a comment) or `~` (the home directory), and the empty word."""
+bash's history `!`, a word-initial `#` (a comment), `~` (the home directory, after a `=` too) or `=` (a program's path, for
+zsh), and the empty word."""
 _DOUBLE_QUOTED_SPECIAL = re.compile(r'["$`\\!]')
 """What stays special between double quotes: the quote itself, an expansion, the escape and bash's history `!`."""
 
@@ -1585,21 +1586,25 @@ def as_written(text: str) -> str:
     return text.of if isinstance(text, _Shown) else text
 
 
+_TYPED = frozenset({"next", "apply", "command"})
+"""The fields of an answer that hold what is to be typed."""
 _ON_ONE_LINE = frozenset({"path", "paths", "worktree", "log", "folder", "folders", "file", "files", "clone", "locator", "location",
                           "target", "source", "name", "title", "remote", "branch", "url", "prefix", "key", "registry", "id", "address",
-                          "next", "apply", "command", "meaning", "now"})
-"""The fields of an answer that hold a path, a name, a title, an address or a command."""
+                          "meaning", "now"})
+"""The fields of an answer that hold a path, a name, a title or an address."""
 _DOCUMENT = ("text", "table_header")
 """The fields of a brief's node that hold the text of its document."""
 
 
 def shown_answer(answer: Any, field: str = "") -> Any:
-    """An answer of the engine as its text is made of it: each string `visible`, on one line in a field that holds a path, a
-    name or a command. The text of a document that a brief shows is as it is written, and the JSON form prints the answer
+    """An answer of the engine as its text is made of it: each string `visible`, on one line in a field that holds a path or
+    a name, and what is to be typed `worded`, before anything escapes a name in it. The text of a document that a brief shows is as it is written, and the JSON form prints the answer
     itself."""
     if isinstance(answer, str):
         if answer.isprintable() or isinstance(answer, _Shown):
             return answer
+        if field in _TYPED:
+            return worded(answer)
         seen = visible(answer, field not in _ON_ONE_LINE)
         if seen == answer:
             return answer
@@ -1619,12 +1624,31 @@ def shown_answer(answer: Any, field: str = "") -> Any:
 
 TITLE_LENGTH = 80
 """The most code points of a title that a `next:` repeats: read in haste, a long one is an order."""
+_IGNORABLE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")
+"""The letters and the marks that Unicode calls default-ignorable, blank or unseen: Python does not give that property."""
+_MARKS = 3
+"""The most marks that one letter bears in a text that a `next:` repeats."""
+
+
 def _repeated(text: str) -> bool:
     """Whether the words of a `next:` may repeat `text`, which a stranger may have written (ADR-draft-32c1f8-13.2.10): what it
     holds is listed, since nobody lists every character that looks like a quote, a colon or a space."""
-    return not any(run in text for run in ("''", "&&", ": ")) and not text.endswith(":") and all(
-        char in " ,.?'-_/()&:" or unicodedata.category(char)[0] in "LM" and not "\u02b0" <= char <= "\u02ff"
-        or unicodedata.category(char) == "Nd" for char in text)
+    if any(run in text for run in ("''", "&&", ": ")) or text.endswith(":") or _IGNORABLE.search(text):
+        return False
+    marks = _MARKS
+    for char in text:
+        kind = unicodedata.category(char)
+        if kind[0] == "M":
+            marks += 1
+            if marks > _MARKS:
+                return False
+        elif kind in ("Lu", "Ll", "Lt", "Lo") or char in "\u3005\u30fc":
+            marks = 0
+        elif kind == "Nd" or char in " ,.?'-_/()&:":
+            marks = _MARKS
+        else:
+            return False
+    return True
 
 
 def in_next(text: str, otherwise: str, form: Callable[[str], str] | None = None) -> str:
@@ -1634,6 +1658,13 @@ def in_next(text: str, otherwise: str, form: Callable[[str], str] | None = None)
     if not _repeated(text):
         return otherwise
     return form(text) if form is not None else f'"{text}"' if " " in text else text
+
+
+def pattern_in_next(shown: str, literals: Iterable[str], otherwise: str) -> str:
+    """`shown`, made from a template or a syntax of the configuration, whose signs are its own: its `literals`, and of them
+    those that hold a word or a double quote, are plain, else `otherwise`."""
+    said = (part for part in literals if '"' in part or any(map(str.isalpha, part)))
+    return shown if all(map(_repeated, said)) else otherwise
 
 
 def file_in_next(path: str, form: Callable[[str], str] | None = None) -> str:

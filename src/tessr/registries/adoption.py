@@ -17,7 +17,7 @@ from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Blank, Diagnostic, TesseraError, command, fail, file_in_next, operand
+from ..foundation.errors import Blank, Diagnostic, TesseraError, command, fail, file_in_next, operand, pattern_in_next
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
 from .held_head import Head, Held
@@ -771,8 +771,14 @@ def name_notice(registry: Registry, judgement: Judgement, path: str, stated: Off
     return {"path": path, "registry": registry.key, "template": registry.template.source, "target": target,
             "holder": held,
             "next": _renamed_to(move, path, target) if target is not None else
-                    f"rename it as {registry.template.source} names a record, then adopt it: {command(move, [path, NEW_PATH])} && "
+                    f"rename it as {_template_in_next(registry)} names a record, then adopt it: {command(move, [path, NEW_PATH])} && "
                     "tessr adopt <new path> --plan"}
+
+
+def _template_in_next(registry: Registry) -> str:
+    source, parts = registry.template.source, registry.template.template.parts
+    return pattern_in_next(f'"{source}"' if " " in source else source, [part for part in parts if isinstance(part, str)],
+                           "its registry's file_name")
 
 
 def holder(registry: Registry, judgement: Judgement, path: str, number: int) -> dict[str, str | None] | None:
@@ -836,7 +842,7 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
     move = _move(judgement, path)
     remedy = (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: "
               f"{_renamed_to(move, path, target)}" if target is not None else
-              f"rename it as {registry.template.source} names a record, then adopt it there: {command(move, [path, NEW_PATH])} "
+              f"rename it as {_template_in_next(registry)} names a record, then adopt it there: {command(move, [path, NEW_PATH])} "
               "&& tessr adopt <new path> --plan")
     return _outside(path, f"registry {registry.key} holds only the files its template, {registry.template.source}, "
                           "names", remedy)
