@@ -102,7 +102,7 @@ NAMES = ("Falcon Wing", "Falcon Wing Team", "Vault", "Entry", "Entry shape", "Ad
 ENDED = "Iron Strongroom"
 """An alias `Vault` had and has no more."""
 WITHHELD = (*(key for key, _, _ in (*FOLDERS, *FILES) if key not in SHOWN), "Falcon Wing", "Vault", "Entry", "Address",
-            "HOME", "withheld", "Architecture decision records", "catalogue", "ADR-1.2", "ADR-1.3", "ADR-1.4")
+            "HOME", "withheld", "Architecture decision records", "catalogue", "ADR-1.2", "ADR-1.3", "ADR-1.4", f"ADR-1.{7}")
 
 
 def one_file(prefix: str, title: str) -> str:
@@ -116,7 +116,8 @@ def entry(address: str, title: str) -> str:
 ENTRIES = {
     f"docs/adr/ADR-{1:03}.md": "# ADR-1 — Public decision\n\n## 1. Shown part\n\nText.\n\n## 2. Hidden terms\n\nPrivate.\n"
                                "\n## 3. Décision d'achat\n\nPrivate.\n\n## 4. Alternatives rejected\n\nPrivate.\n"
-                               "\n## 5. Acquire initech\n\nText.\n",
+                               "\n## 5. Acquire initech\n\nText.\n"
+                               "\n## 6. Phase\n\nText.\n\n## 7. Phase 2\n\nPrivate.\n",
     "docs/priv/001-acquire-initech.md": entry("PRIV-1", "Acquire Initech"),
     "docs/priv/002-see-the-plan.md": entry("PRIV-2", "See [the plan](https://example.invalid/x)"),
     "docs/priv/003-wedgewood.md": entry("PRIV-3", "Wedgewood"),
@@ -266,6 +267,10 @@ CATALOGUE = (
           "See https://example.invalid/page#5-acquire-initech-1 there."),
     *said(EVERY, "a longer anchor or another than a shown heading has", "See `#5-acquire-initech-old` there.",
           "See `#6-acquire-initech` there."),
+    *said(EVERY, "a withheld anchor that a shown one and a repeat's number spell", "See `#phase-2` there.",
+          "See `#7-phase-2` there."),
+    *said(NONE, "a shown anchor with a repeat's number", "See `#phase` there.", "See `#phase-1` there.",
+          "See `#6-phase-1` there."),
     *said(REDACT, "the slug of a withheld section's title", "See `hidden-terms`.", "See `décision-dachat`.",
           "See `#hidden-terms-old` there."),
     *said(REDACT, "a withheld section's Address and title", "See `ADR-1.2`.", "See `adr 1.2`.", "The Hidden terms are told."),
@@ -277,7 +282,7 @@ CATALOGUE = (
     *said(REDACT, "an Address in a former prefix", f"See `{FORMER}-2`.", f"See `{FORMER.lower()}-002`."),
     *said(BLOCK, "a Citation of an Address", "It says RULE-1 of it.", redacted="It says [withheld] of it."),
     *said(NONE, "an Address with a letter joined to it", "See `PRIV-1a`.", "It is PRIV-1st of them.", "See PRIV-001b there.",
-          "See `aPRIV-1`.", f"See `{FORMER}-2x`.", "See `ADR-1.2" + "a`."),
+          "See `aPRIV-1`.", "See `ROW-1.PRIV-1st` draft.", "See `HOME-9.PRIV-2Acquire`.", f"See `{FORMER}-2x`.", "See `ADR-1.2" + "a`."),
     *said(NONE, "an Address with a letter joined to it, which is another's or in another case", "See `priv-1a`.",
           f"See `lib{SEP}PRIV-1a`.", "See `PRIV 1a`.", "See `2PRIV-1`."),
     *said(NONE, "a withheld file's name that a shown one equals but for what parts its words", "See trade_log.md there.",
@@ -288,7 +293,8 @@ CATALOGUE = (
           "It says how we pay."),
     *said(REDACT, "a title that holds a colon", "It says Close Malaga: how we pay."),
     *said(NONE, "a longer number or a longer word", "See `PRIV-100`, `XPRIV-1` and `Vaults`."),
-    *said(NONE, "another repository's Address or name", f"See `lib{SEP}PRIV-1`.", f"See `lib{SEP}Falcon Wing`."),
+    *said(NONE, "another repository's Address or name", f"See `lib{SEP}PRIV-1`.", f"See `lib{SEP}Falcon Wing`.",
+          f"See `owner{SEP}PRIV-1`."),
     *said(REDACT, "a name", "See `Falcon Wing`.", "The `Vault` is a name of one word.", "It is `withheld`, we say.",
           "The `Iron Strongroom` is what we called it.", "The `Entry` is a name."),
     *said(REDACT, "a name with markup in it", "See Falcon *Wing* there.", "See Fal**con** Wing there.",
@@ -307,7 +313,9 @@ CATALOGUE = (
           "Ask the Falcon Wing\nTeam of it.", "> Ask the Falcon Wing\n> Team of it.", "The `Entry shape` holds.", "The `Buy Vigo Fund` holds."),
     *said(REDACT, "a longer name that is shown, parted otherwise", "`Falcon Wing`: Team lunch.", "Ask `Falcon-Wing-Team` of it.",
           "See `Falcon Wing | Team`.", "Ask `Falcon Wing/Team` of it.",
-          "We will Acquire Initech. Board members agree.", "| Acquire Initech | Board |\n|---|---|\n| a | b |"),
+          "We will Acquire Initech. Board members agree.",
+          "We Acquire Initech\n\nBoard members agree.", "> We Acquire Initech\n>\n> Board members agree.",
+          "See Falcon *Wing*\n\nTeam of it.", "| Acquire Initech | Board |\n|---|---|\n| a | b |"),
     *said(REDACT, "a longer shown name shields no slug", "See `buy-vigo-fund`."),
     *said(NONE, "a name that starts an Address", "See `HOME-9`."),
     *said(REDACT, "a name that is a withheld prefix", "See `HOME` there."),
@@ -333,6 +341,8 @@ CATALOGUE = (
     *said(REDACT, "this repository's scope after a letter that is no ASCII one",
           f"`計画catalogue{SEP}PRIV-1`", f"`計画catalogue{SEP}ADR-1.2`", f"`のcatalogue{SEP}Falcon Wing`",
           f"`écatalogue{SEP}PRIV-1`"),
+    *said(REDACT, "no scope, or this repository's in another case", f"See `{SEP}PRIV-1`.", f"See `CATALOGUE{SEP}PRIV-1`.",
+          f"See `Catalogue{SEP}Falcon Wing`."),
     *said(NONE, "a longer scope that ends as this repository's", f"See `my-catalogue{SEP}PRIV-1`.",
           f"See `acme.catalogue{SEP}PRIV-1`.",
           f"See `my_catalogue{SEP}PRIV-1`.", f"See `mycatalogue{SEP}Falcon Wing`."),

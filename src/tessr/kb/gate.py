@@ -37,14 +37,15 @@ RUN, LETTER = re.compile(rf"[0-9A-Za-z{character_class('LdNo')}]+"), re.compile(
 LINE_BREAK = r"\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029"
 BLANKS = re.compile(rf"{BLANK.pattern}*[{LINE_BREAK}](?:{BLANK.pattern}|>)*|{BLANK.pattern}+")
 """A run of blanks, any `>` after a line break in it included."""
+BREAKS = re.compile(rf"\r\n|[{LINE_BREAK}]")
 TAKEN_OUT = re.compile(r"[*`~\[\]]")
 CASED_LETTER = re.compile(f"[A-Za-z{character_class('L')}]")
-SEGMENT = rf"(?:[0-9]+|[{character_class('LdNo')}-]+)"
+PART = re.compile(rf"\.([0-9]+|[{character_class('LdNo')}-]+)")
 """A section's part of an Address, a number read apart from the letters joined to it."""
-PARTS = re.compile(rf"\.{SEGMENT}")
 ANCHORED = re.compile(rf"(?<=#)[A-Za-z0-9_{character_class('LdNonce')}-]+")
 """A whole anchor: the run of letters, marks, digits, `-` and `_` just after a `#`."""
 REPEATED = re.compile(r"-[0-9]+\Z")
+"""The number a repeated heading's anchor takes."""
 IN_SCOPE = re.compile(r"[A-Za-z0-9._-]")
 ASCII_WORD = re.compile(r"[0-9A-Za-z]+")
 BEYOND_ASCII = re.compile(r"[^\x00-\x7f]+")
@@ -244,15 +245,20 @@ class Words:
         return [match.span() for match in self.pattern.finditer(self.text)]
 
     @cached_property
-    def anchors(self) -> list[tuple[int, int, frozenset[str]]]:
-        """Each whole anchor, where it starts and ends, in one case, as it is and without a repeated heading's number."""
-        return [(*match.span(), frozenset((anchor := folded(match[0]), REPEATED.sub("", anchor))))
-                for match in ANCHORED.finditer(self.text)]
+    def anchors(self) -> list[tuple[int, tuple[tuple[int, str], ...]]]:
+        """Each whole anchor: where it starts, then where it ends and what it says in one case, as it is and without a
+        repeated heading's number."""
+        found = []
+        for match in ANCHORED.finditer(self.text):
+            number = REPEATED.search(self.text, *match.span())
+            ends = (match.end(), *([number.start()] if number else []))
+            found.append((match.start(), tuple((end, folded(self.text[match.start():end])) for end in ends)))
+        return found
 
     def anchored(self, start: int, end: int, shown: frozenset[str]) -> bool:
-        """Whether `[start, end)` stands inside a whole anchor that is one of `shown`."""
+        """Whether `[start, end)` stands inside a whole anchor that is one of `shown`, before the number of a repeat."""
         at = bisect_right(self.anchors, start, key=lambda anchor: anchor[0]) - 1
-        return at >= 0 and end <= self.anchors[at][1] and not shown.isdisjoint(self.anchors[at][2])
+        return at >= 0 and any(end <= stop and anchor in shown for stop, anchor in self.anchors[at][1])
 
     def between(self, at: int) -> str:
         """What parts the word `at` from the one before it; nothing where there is none before, or no word `at`."""
@@ -283,7 +289,12 @@ class Words:
 def parting(between: str, path: bool) -> str:
     """What stands between two words, as a longer shown thing's is compared: a doubt shields nothing."""
     between = TAKEN_OUT.sub("", between)
-    return between.replace("\\", "/") if path else BLANKS.sub(" ", between)
+    return between.replace("\\", "/") if path else BLANKS.sub(blank_of, between)
+
+
+def blank_of(run: re.Match[str]) -> str:
+    """The one blank a run of them is; a run of two line breaks or more is none, and like nothing a name holds."""
+    return " " if len(BREAKS.findall(run[0])) < 2 else "\n\n"
 
 
 def words_of(read: Traced) -> list[Words]:
@@ -376,9 +387,11 @@ class Thing:
 
 
 def scoped(text: str, end: int, scope: str | None) -> bool:
-    """Whether the longest run of a scope's characters that ends at `end` is this repository's `scope`."""
-    start = end - len(scope or "")
-    return start >= 0 and text[start:end] == scope and (start == 0 or IN_SCOPE.match(text, start - 1) is None)
+    """Whether a `::` at `end` names this repository: the longest run of a scope's characters before it is its `scope`,
+    in any case, or there is none."""
+    own = (scope or "").lower()
+    return any(end >= len(one) and text[end - len(one):end].lower() == one
+               and (end == len(one) or IN_SCOPE.match(text, end - len(one) - 1) is None) for one in ("", own))
 
 
 class Said:
@@ -432,33 +445,38 @@ class Joined:
 
     def __init__(self, addresses: Iterable[tuple[str, tuple[str, ...]]], registered: Iterable[str], scope: str | None):
         self.scope = scope
-        self.held = {(prefix, unpadded(address.partition("-")[2])): address
+        self.held = {(prefix, *map(unpadded, address.partition("-")[2].split("."))): address
                      for address, prefixes in addresses for prefix in prefixes}
+        self.deepest = max(map(len, self.held), default=0)
         written = "|".join(map(re.escape, sorted(registered, key=len, reverse=True)))
-        self.pattern = re.compile(rf"({written})-([0-9]+)((?:\.{SEGMENT})*)") if self.held else None
+        self.pattern = re.compile(rf"({written})-([0-9]+)") if self.held else None
 
     def standing(self, said: Said) -> set[tuple[int, str]]:
         """The line and the Address of each."""
         found = set()
         for number, words in enumerate(said.read if self.pattern is not None else ()):
-            for match in self.pattern.finditer(words.text):
-                start, end = match.span()
-                before = CASED_LETTER.match(words.text, start - 1) if start else None
-                run = start
-                while run and RUN.match(words.text, run - 1):
+            text = words.text
+            for match in self.pattern.finditer(text):
+                start = run = match.start()
+                while run and RUN.fullmatch(text[run - 1]):
                     run -= 1
-                if any(words.text.endswith("::", 0, at) and not scoped(words.text, at - 2, self.scope) for at in (start, run)):
+                if any(text.endswith("::", 0, at) and not scoped(text, at - 2, self.scope) for at in (start, run)):
                     continue
-                ends = [match.end(2), *(match.start(3) + one.end() for one in PARTS.finditer(match[3]))]
-                for end in ends:
-                    address = self.held.get((match[1], unpadded(words.text[match.start(2):end])))
-                    if address is not None and (before or words.text[end - 1] in DIGITS and CASED_LETTER.match(words.text, end)):
+                before = start and CASED_LETTER.match(text, start - 1)
+                key, end = (match[1], unpadded(match[2])), match.end()
+                while True:
+                    address = self.held.get(key)
+                    if address is not None and (before or text[end - 1] in DIGITS and CASED_LETTER.match(text, end)):
                         found.add((said.traced[number].lines[start], address))
+                    part = PART.match(text, end) if len(key) < self.deepest else None
+                    if part is None:
+                        break
+                    key, end = (*key, unpadded(part[1])), part.end()
         return found
 
 
-def unpadded(number: str) -> str:
-    return ".".join(part.lstrip("0") or "0" for part in number.split("."))
+def unpadded(part: str) -> str:
+    return part.lstrip("0") or "0"
 
 
 def longest(found: dict[Any, Thing], place: Any, thing: Thing) -> None:

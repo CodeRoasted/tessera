@@ -17658,13 +17658,13 @@ the withheld things alone, each form below written at each place below gives equ
   whether the withheld Entry is removed, retired or followed; and under `redact`, the title of a withheld Entry the
   tree no longer holds is its last text's.
 - **Under `redact`, a word too**: the withheld Address, padded or not and in any case, in a former prefix of its
-  Registry, as `priv 1`, `PRIV  1`, `PRIV #1` and `PRIV1`, and in `feature-PRIV-1` and `fix_PRIV-1`; the withheld name
-  `Falcon Wing`, a name it had and has no more, and `#falcon-wing`; the title `Acquire Initech` and its slug
-  `acquire-initech`. Each as written, and as `Falcon *Wing*`, `Fal**con** Wing`,
-  `Falcon <b>Wing</b>`, `Falcon<br>Wing`, `Falcon [Wing](https://example.org)`, `[Falcon](https://example.org) Wing`,
-  `[Falcon][r] Wing`, `Falcon&#32;Wing`, `A["Falcon\nWing"]` in a diagram's fence, `PRIV-<b>1</b>`, over two lines, over
-  two lines of a quote, and in code over two lines. A withheld title that holds markup, `See [the plan](x.md)`, is found
-  written `See the plan`, as itself, and as its anchor `#see-the-plan`.
+  Registry, as `priv 1`, `PRIV  1`, `PRIV #1` and `PRIV1`, in `feature-PRIV-1` and `fix_PRIV-1`, and as `::PRIV-1`, and
+  `ACME::PRIV-1` where this repository's scope is `acme`; the withheld name `Falcon Wing`, a name it had and has no
+  more, and `#falcon-wing`; the title `Acquire Initech` and its slug `acquire-initech`. Each as written, and as
+  `Falcon *Wing*`, `Fal**con** Wing`, `Falcon <b>Wing</b>`, `Falcon<br>Wing`, `Falcon [Wing](https://example.org)`,
+  `[Falcon](https://example.org) Wing`, `[Falcon][r] Wing`, `Falcon&#32;Wing`, `A["Falcon\nWing"]` in a diagram's fence,
+  `PRIV-<b>1</b>`, over two lines, over two lines of a quote, and in code over two lines. A withheld title that holds
+  markup, `See [the plan](x.md)`, is found written `See the plan`, as itself, and as its anchor `#see-the-plan`.
 - **Under `redact`, a Registry the view shows nothing of**: `Secret deals`, the title of the Registry `deals` stored in
   `docs/deals`, and `docs/deals/` are refused; `deals` in a sentence exports, and so does `Secret deals archive`, the
   title of a shown Registry.
@@ -17686,8 +17686,8 @@ the withheld things alone, each form below written at each place below gives equ
   `docs/pub/notes.md`: `priv/notes` and `priv\notes` in a sentence are refused, and `priv-notes` exports.
 - **Both slugs of a title**: for a withheld section titled `Décision d'achat`, `#decision-d-achat`, `#décision-dachat`
   and `#décision-dachat-1` are refused under every policy, and for one headed `## 2. Hidden terms`, `#hidden-terms` and
-  `#2-hidden-terms`, unless a shown heading has that anchor; for a withheld Entry so titled, both slugs are, under
-  `redact`.
+  `#2-hidden-terms`, unless a shown heading has that anchor; for one titled `Phase 2` beside a shown heading `Phase`,
+  `#phase-2` is refused, and `#phase-1` exports; for a withheld Entry so titled, both slugs are, under `redact`.
 - **A path no tail of which is its own**: a withheld `notes.md` at the root beside a shown `docs/notes.md`: `notes.md`
   in a sentence is refused, and `docs/notes.md` and `release-notes.md` export. A withheld `docs/priv/plan.md` beside a
   shown `docs/pub/2026.plan.md`: `2026.plan.md` exports. A withheld `docs/priv/001-acquire-initech.md` beside a shown
@@ -17699,10 +17699,11 @@ the withheld things alone, each form below written at each place below gives equ
     `docs/security/audit.md` in a code span, as the end of an `https` URL and as `<a href="../security/audit.md">` is
     refused; `docs/guide/security-audit.md`, `docs\guide\security-audit.md` and `security-**audit**.md` export.
   - Under `redact`, with the title `Acquire Initech` withheld and the name `Acquire Initech Board` shown,
-    `We will Acquire Initech. Board members agree.` is refused. With the name `Falcon Wing` withheld and
-    `Falcon Wing Team` shown, `` `Falcon Wing`: Team lunch ``, `Falcon-Wing-Team` and `| Falcon Wing | Team |` in a code
-    span are refused, that row out of code being a Citation, which is cut; `Falcon *Wing* Team`,
-    `` `Falcon Wing` Team ``, the name over two lines, and over two lines of a quote, export.
+    `We will Acquire Initech. Board members agree.` is refused, and so is `Acquire Initech` with a blank line, or a
+    quote's empty line, between it and `Board`. With the name `Falcon Wing` withheld and `Falcon Wing Team` shown,
+    `` `Falcon Wing`: Team lunch ``, `Falcon-Wing-Team` and `| Falcon Wing | Team |` in a code span are refused, that
+    row out of code being a Citation, which is cut; `Falcon *Wing* Team`, `` `Falcon Wing` Team ``, the name over two
+    lines, and over two lines of a quote, export.
 - **Each string is read, whatever another holds.** Under `history = true`, the reason `Replaced by PRIV-1` is refused
   under `redact` where the text of its Entry holds `PRIV-12`, and so is the name `Falcon Wing` in a reason where that
   text holds `Falcon Wing Team`; under every policy, so is `notes.md` in a reason where it holds `release-notes.md`.
@@ -17726,9 +17727,9 @@ the withheld things alone, each form below written at each place below gives equ
     `Status`;
   - under `redact`, a withheld title of one word, `nodejs` in a sentence for a withheld title `Node.js`, which `#nodejs`
     still refuses, `falcon wing` and `falcon-wing` in lower case, a title that a shown node has too, the shown name
-    `Falcon Wing Team`, `lib::PRIV-1` and `lib::Falcon Wing` of another repository, `AC-5` where a withheld name is
-    `AC`, a withheld name `withheld`, and the words `Address` and `Entry` in the fixed paragraphs of `README.md` where a
-    withheld Global entry has that name.
+    `Falcon Wing Team`, `lib::PRIV-1` and `lib::Falcon Wing` of another repository, `owner::PRIV-1`, though no
+    repository has that scope, `AC-5` where a withheld name is `AC`, a withheld name `withheld`, and the words `Address`
+    and `Entry` in the fixed paragraphs of `README.md` where a withheld Global entry has that name.
 - **What the plan names and does not refuse.** Under `redact`, with the withheld titles `Wedgewood` and
   `Acquire Initech`, `Wedgewood` on two lines and `acquire Initech` on one line of shown text, `--plan` names each title
   once with its Address and its count, 2 and 1, and under `--json` in `unrefused`, each item with the keys `address`,
