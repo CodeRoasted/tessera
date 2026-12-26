@@ -125,7 +125,7 @@ fetched from origin: default branch main b0e0fbd35400..8b39aa85ac22
 configuration: default branch at 8b39aa85ac22
 granted DEC-draft-2b3cca-1 -> DEC-2 docs/decisions/DEC-002-cache-with-redis.md
   rewritten in docs/decisions/DEC-001-use-postgres.md
-next: git add docs/decisions/DEC-001-use-postgres.md docs/decisions/DEC-002-cache-with-redis.md docs/decisions/DEC-draft-2b3cca-1.md && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)
+next: git add docs/decisions/DEC-001-use-postgres.md docs/decisions/DEC-002-cache-with-redis.md docs/decisions/DEC-draft-2b3cca-1.md && git commit -m "Record what tessr sync wrote" -- docs/decisions/DEC-001-use-postgres.md docs/decisions/DEC-002-cache-with-redis.md docs/decisions/DEC-draft-2b3cca-1.md; land that commit on main (merge or pull request)
 ```
 
 The fetch line shows each Ledger as the fetch found it, before the grant: `decisions` reads `unchanged`, and the

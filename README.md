@@ -31,7 +31,7 @@ Python 3.12 or later and git 2.34.1 or later, on Linux, macOS or Windows (with G
 uv tool install tessr
 git remote set-head origin --auto
 tessr init
-git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr init
+git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr init
 tessr mint adr "Use PostgreSQL"
 tessr check
 ```

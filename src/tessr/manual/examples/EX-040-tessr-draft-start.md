@@ -28,7 +28,7 @@ $ tessr draft start
 drafting: every act of this tree is drafted from now on
 wrote .tessera/moves (not committed)
 wrote .tessera/.gitattributes (not committed)
-next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act"
+next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act" -- .tessera/moves .tessera/.gitattributes
 ```
 
 ## 3. Start again: the line is written once
@@ -36,7 +36,7 @@ next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft eve
 ```console
 $ tessr draft start
 drafting: .tessera/moves already holds the line "drafting"
-next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act"
+next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act" -- .tessera/moves .tessera/.gitattributes
 ```
 
 ## 4. Leave the mode before the branch lands, and the next branch starts afresh
@@ -63,7 +63,7 @@ git checkout -q -b expiry
 $ tessr draft start
 drafting: every act of this tree is drafted from now on
 wrote .tessera/moves (not committed)
-next: git add .tessera/moves && git commit -m "Draft every act"
+next: git add .tessera/moves && git commit -m "Draft every act" -- .tessera/moves
 ```
 
 ## 5. An agent's branch
@@ -84,5 +84,5 @@ git switch -q -c agent-work
 $ tessr draft start
 drafting: every act of this tree is drafted from now on
 wrote .tessera/moves (not committed)
-next: git add .tessera/moves && git commit -m "Draft every act"
+next: git add .tessera/moves && git commit -m "Draft every act" -- .tessera/moves
 ```

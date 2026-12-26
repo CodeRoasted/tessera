@@ -2573,6 +2573,9 @@ Its `next:` names the order that passes:
 
 `to keep the move git proves, commit it alone, then the edit: git commit -m "Move DEC-1"; to bind it to the new path instead: tessr relink DEC-1 docs/decisions/DEC-1-one.md`
 
+Run that `git commit` before you stage anything else. It names no file, so that your edit stays out of it, and takes
+everything that is staged.
+
 #### 3.4.6. A commit that adds to a debt file passes and says so
 
 The findings a file adds are counted by identity, the ignore list's (section 3.7), against the commit's base. The base is

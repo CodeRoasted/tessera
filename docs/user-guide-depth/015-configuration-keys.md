@@ -445,7 +445,7 @@ $ tessr setup converge
 wrote union merge lex docs/glossary.md
 wrote union merge risk docs/risks.md
 wrote union merge lexicon docs/names.md
-next: git add .gitattributes && git commit -m "Merge registry rows by union" && git push origin main
+next: git add .gitattributes && git commit -m "Merge registry rows by union" -- .gitattributes && git push origin main
 ```
 
 It writes the block at the end of `.gitattributes`, after one empty line when the file does not end with one. It
