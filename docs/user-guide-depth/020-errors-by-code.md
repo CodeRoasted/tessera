@@ -30,9 +30,17 @@ Locator, a Registry's title, a declared name, a remote, a ref or an operand you 
 | The operand | Written |
 |---|---|
 | No character of it is special to the shell | as it is |
-| It holds a blank, an operator (`\|`, `&`, `;`, `<`, `>`, parentheses), a single quote, a glob or brace character (`*`, `?`, brackets, braces), starts with `#` or `~`, or is empty | between double quotes: `tessr adopt ".tessera/registries.toml#Field notes" --plan` |
+| It holds a blank, an operator (`\|`, `&`, `;`, `<`, `>`, parentheses), a single quote, a glob or brace character (`*`, `?`, brackets, braces), starts with `#`, `~` or `=`, or is empty | between double quotes: `tessr adopt ".tessera/registries.toml#Field notes" --plan` |
 | A declared name given as an operand of its own | between double quotes, whatever it holds: `tessr fix name "Ledger" "Allocation ledger" --plan` |
 | It holds `"`, `$`, a backtick, `\` or `!` | in the single-quoted form of Python's `shlex.quote`: `'Say "hi"'` |
+
+A name that begins with `-` stands after `--`, with every option before that.
+
+**A `next:` repeats a title or a name only where it is plain**: letters, digits and a few ASCII marks, and for a title
+80 characters at most. Elsewhere it says which one is meant, as in `if you meant what DEC-1.1 cited before` or `the file
+named above`, and the message or `found` holds the text. There, a control character is written as its escape, such as
+`\x1b`. Where a command would need a name so written, the `next:` is `rename what is written above with an escape, then
+run the command again`. `--json` holds each text unchanged, but for a byte that is no UTF-8.
 
 **No warnings.** No verdict holds a warning. `tessr status`'s notices (UG-13.4, UGD-7.1, UGD-14, UG-10.2) carry no
 code and are not diagnostics.
@@ -92,7 +100,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-ROOT-CLONES` | a command that needs a clone, run in a folder that is no Tessera clone, finds several 1 or 2 levels below it (UG-19.5); location = the folder; `found` their paths from the folder in byte order, at most 10, then `(+<k> more)`; `next` `run the command inside the clone it is about, one of: <the same names>` | 1 |
 | `E-ROOT-WIDE` | a command that needs a clone, run in a folder that is no Tessera clone, reads more than 10 000 directory entries searching below it (UG-19.5); location = the folder; nothing is read; `next` `run the command inside the project's clone` | 1 |
 | `E-ROOT-WRITE` | a command other than `brief`, `resolve`, `status`, `check`, `system hint` and `system mcp`, run in a folder that is no Tessera clone, above the one clone it reads (UG-19.5), or a request carrying `X-Tessera-Clone` to an endpoint that is no read (UGD-21); nothing is written; location = the command; `next` `cd <clone> && tessr <the same arguments>`, each quoted for a POSIX shell where it needs it | 1 |
-| `E-GIT` | a git invocation failed for a reason no other code names; git's text is quoted (a refused local-mode Ledger update: as UGD-18 states for a refused push); or the clone lacks a git object, or cannot read a ref, that an answer needs: the object's id, or the ref, is named, and `next:` gives the command that brings it back, or names section 5 | 2 |
+| `E-GIT` | a git invocation failed for a reason no other code names; git's text is quoted (a refused local-mode Ledger update: as UGD-18 states for a refused push); or the clone lacks a git object, or cannot read a ref, that an answer needs: the object's id, or the ref, is named, and `next:` gives the command that brings it back, or names section 5; or a file of the git directory, such as `SQUASH_MSG`, is a link, a folder or a pipe, or cannot be read: its path is named | 2 |
 | `E-ENGINE-UNREACHABLE` | no engine answers within 15 s of the request's first engine start, the time spent waiting for an answer or a stop not counted; `found` names how many engines were started and, when answers came that did not prove the engine's key, how many and from which port; `next` the engine log (UG-19.1); or, at once, this process cannot create a socket: `found` the OS's refusal, `next` what to change; or, at once, a file of the clone's `.git/tessera/` cannot be written, the disk not being full: location = that file, `found` the OS error; or, at once, a file that Tessera names itself (its configuration, `.tessera/moves`, `.gitattributes`, a file `tessr setup agents` manages) is a link, wherever it leads, or a link in the place of a folder above it ends outside the clone or in its git directory: location = that file, `found` the link and its text, `next` to put the text at that name, or to make the folder one of the clone; nothing of the target is read or shown, nothing is written and no number is taken; or, at once, a directory stands in place of `engine.json`: `next` its removal and, while an engine runs, the step that finds the lock's holder (section 4) | 2 |
 | `E-ENGINE-LOST` | the answer to a side effect was lost after its body was sent, so it may have been served, and the client did not send it again; or the answer to any request was not given within the answer bound; `found` says how the answer was lost, `next` the state to read before sending it again, with `tessr system engine stop` first at the bound (UG-19.1) | 2 |
 | `E-ENGINE-VERSION` | the engine is of another API version or build and did not stop when asked; `next` the step that finds the lock's holder, naming the clone's lock path and no pid (section 4) | 2 |

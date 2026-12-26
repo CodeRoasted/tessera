@@ -17657,9 +17657,10 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
   `E-CITE-UNKNOWN` and that notice, and no `E-CITE-STALE`. The command of the notice then gives the finding again, and
   `tessr fix --was <O sha12>` repairs it. The next `git commit --no-edit` still has git's message;
 - **several lines**: on the second fixture each `next:` is `to repair all 2 lines: tessr fix; to keep all 2 as written,
-  DEC-1.1 being "New." now: ` and the same `mv` and words, with each line's own Address and title. One notice follows:
-  `tessr: notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first write
-  the expected address in each line to repair, and stage it`. With the first row corrected so and staged, the next `git
+  DEC-1.1 being "New." now: ` and the same `mv` and words, with each line's own Address and title, or for a title that
+  is not plain the words of AC-draft-f3c4e1-1, here as in every `next:` of this criterion. One notice follows: `tessr:
+  notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first write the
+  expected address in each line to repair, and stage it`. With the first row corrected so and staged, the next `git
   commit` names the second alone, in the words for one line, and the commit after the `mv` holds `- DEC-1.2` twice;
 - **a number's finding beside it**: where the squash also holds a second document of `<id>`, no `next:` holds
   the `mv`, and its second half is `settle the finding of <id> first, then commit again`. With the lines kept already,
@@ -17734,7 +17735,8 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
   traceback. So it does where the commit left, or its tree, is no longer in the clone, and where git or the engine fails
   while it reads the commits left, the `next:` then naming `<O sha12>`. A clone with no reflog prints nothing;
 - where the reflog holds no step back, the hook starts no git process for it, whatever the number of commits, but in a
-  clone whose refs are a `reftable`;
+  clone whose refs are a `reftable`, and but for one question to git after a pull of more than 1,000 commits, or after a
+  reset to a commit of another line of history where the commit left has more than 1,000 ancestors;
 - **cost after a reset**, in git processes, each commit compared with the same one on a branch never reset, in a clone
   whose refs are files. The counts are the same after ten resets as after one:
   - a commit of other work, and the commit of the same lines where no document moved, start at most 10 more;
@@ -17756,3 +17758,94 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
 - the same is told, and stops nothing, where git's ids are those of a plain commit after the reset: after `git reset`,
   then `git switch main`, `main` being the very commit reset to; and where an amend of that commit writes the line. A
   later amend that does not write it prints nothing.
+
+## AC-draft-f3c4e1-1 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
+
+On the fixture of AC-640, with `git merge --squash topic` on `main` and the hooks installed, unless a clause says
+otherwise.
+
+- **A plain title.** Each `next:` of AC-640 to AC-642 is, word for word, the one that they give. So is `if it meant
+  "<title>": tessr fix confirm <address>; else cite the section it meant` of `E-CITE-HISTORY`. Plain too are a title of
+  80 code points, one whose letter has three marks, `It's A & B (C/D), E:F - G_h?`, and these, in Thai, Hindi, Hebrew
+  and Japanese: `ที่นี่มีน้ำ`, `हिन्दी में खोज`, `שָׁלוֹם עוֹלָם` and `サーバーの人々`.
+- **A title that is not.** Such are one of 81 code points, and one that holds one of these. No `next:` holds the title:
+  - a space that is not the ASCII one, `''`, `&&`, a colon before a space or at the end;
+  - a character of ASCII that is no letter, no digit, no space and none of `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`,
+    `&` and `:`, each in turn, and one punctuation mark that is not of ASCII;
+  - a modifier letter (Unicode's Lm) other than U+30FC and U+3005, a mark that follows neither a letter nor a mark of
+    one, a fourth mark on one letter, and a character that Unicode calls default-ignorable, a letter or a mark among
+    them.
+- **What the `next:` says then:**
+  - with it in place of `Alpha.`, the first half is `if you meant what DEC-1.1 cited before: `, and with it in place of
+    `New.`, the second is `if you meant what DEC-1.1 cites now: `, each followed by the action of AC-642. The other half
+    is as before. After a rebase (AC-641) and after a `git reset`, so it is;
+  - on the second fixture, with it in place of `New.`, the `next:` of line 1 is `to repair all 2 lines: tessr fix; to
+    keep all 2 as written, DEC-1.1 being what it cites now: ` and the words of AC-642. That of line 2 still says `DEC-1.2 being
+    "Alpha." now`;
+  - the first half of `E-CITE-HISTORY` is `if it meant what <address> holds there: `;
+  - of `E-ENTRY-UNREGISTERED` for a document that states a pending id (AC-30), the first half is `if it is <id>: `, and
+    `found` ends `; <id> was granted as "<title>"`.
+- **Where such a title stands.** For `Say "go" \ now` in place of `New.`, `found` ends `; DEC-1.1 cites "Say \"go\" \\
+  now" now`. The old title is in the message, written so, or, where no other part of the finding holds it, in `found` as
+  `; DEC-1.1 cited "<title>" before`, ahead of the new one. Both are in the notice after a `git reset` as before, and a
+  title is written so there, in the notices of AC-640 and on the line under `did you mean:`.
+- **Another text.** For an unbound Entry that the Default branch does not hold, and whose file's name is not plain, the
+  `next:` says `put the file named above back`. Where the name is plain and holds a space, it says `put "<path>" back`,
+  and any other plain name stands as before, a path of 200 characters too. So it is, each with its words, for a key that
+  the schema of `.tessera/registries.toml` or `.tessera/ignore.toml` does not know, at the top and in a table, `remove
+  the key named above from `; for the folder of a Registry that holds no Entry, `the folder named above`; and for the
+  title of one of two documents that had one Provisional id, `if it means the document of <id>`.
+- **The source.** Each value that a `next` of the package's source interpolates passes through a helper of
+  `foundation/errors.py`, or is on the test's list with a reason. The judge is proven first on planted lines: a value
+  alone, one joined from several, and one in a variable, each refused; one of each kind that a helper wrote, passed.
+- **Each command that a `next:` names**, split as a shell does, is the same words for these titles as for those of
+  AC-640. An operand that holds a space, a quote, `$`, `;`, `&` or a backquote is one word, a declared name that
+  succeeds a retired one among them, and one that begins with `=` or `~` is quoted. Where a file's name begins with `-`,
+  it stands after `--`, with every option before that, and as `:(literal)<path>` where git reads patterns. The `git
+  diff` of the notice of the lines alike, run as printed, compares the citing file alone among the files of its folder,
+  whatever its name begins with and whatever pattern the name could be.
+- **A character that is escaped.** With U+001B, U+0007, U+009B, U+2028, U+2029 or U+202E in a title, and with U+001B, a
+  line feed or, on Linux, the byte 0x9B in the name of the citing file, no output of `check` or of the hooks holds one
+  but the line feeds that end its lines and the colours of AC-300. Each is written `\x1b`, `\x07`, `\x9b`, `\u2028`,
+  `\u2029`, `\u202e`, `\n` or, for the byte, `\udc9b`. A title that holds a no-break space, or an emoji of one code
+  point, is printed as it is in the message, in `found` and in a notice. The location in `--json`, once parsed, is the
+  name itself, with the code point U+DC9B in the place of the byte 0x9B.
+- **A name that no command holds.** Where the file of the notice of the lines alike (AC-640) is `a`, U+001B, `b.md`,
+  the notice names it `a\x1bb.md`, and its `next:` is `rename what is written above with an escape, then run the command
+  again`. So is the last `next:` of a `tessr fix` that rewrote that file, and no output of it holds a command with the
+  escaped name.
+- **The CI annotation.** For a finding in a file whose name holds U+001B, a line feed and, on Linux, the byte 0x9B,
+  `ci/annotate.py` prints one line, with the `line` and the `col` of the finding and each of the three escaped as above,
+  under an output of strict UTF-8 too, and then the annotation of the next finding.
+- **A file's name.** On Linux, for each byte from 1 to 255 but `/`, as the first of the citing file's name, between two
+  letters of it, and just before its `.md`, the finding is the one that `notes.md` gets: in `tessr check --tree staged`
+  after the squash, in `tessr check --was <O>` after a rebase, and in the `post-rewrite` hook. So it is where the
+  history of `topic` holds a merge, and where the line is one that git brought back (AC-640). No command ends in
+  `E-ENGINE-INTERNAL`.
+- **Time.** Four times the size takes at most 8 times the processor time, that of the git processes included, each time
+  the least of three runs, for:
+  - a squash of 5,000 commits and of 20,000;
+  - a `SQUASH_MSG` that names 25,000 ids that the clone lacks, and 100,000;
+  - a `MERGE_MSG` that names 2,000 commits that the clone holds, none an ancestor of another, and 8,000;
+  - the commit hook after a `git reset`, over a packed commit with a message of 4 MB, and of 16 MB.
+- **Many names.** On Linux, with 1,000 files whose paths are 2,500 characters long, each holding a line that a rebase
+  brought back (AC-640), `tessr check --was <O>` gives the finding for each.
+- **Git processes.** `tessr check --tree staged` starts as many for a squash of 5,000 commits as for one of 5.
+- **Heads.** A squash of 32 branches is judged. For one of 33, `check` and the hooks print `tessr: notice[squash]: this
+  squash takes 33 separate works, more than 32: neither the citations it moved nor the documents of its numbers are
+  checked against them`, then `  next: ask for each branch that you squashed: tessr check --tree staged --was <branch>`.
+  The exit code is that of a check told nothing, and that command, for a branch that moved a line, gives the finding. So
+  it is with that text in `MERGE_MSG`.
+- **Commits that the clone lacks.** With seven, the notice of AC-642 names the first five, in the order of the list,
+  then `and 2 more`. With five it names each.
+- **The way out stays.** The `mv` line of AC-642 does what that criterion says, under each title and name above.
+- **A message that opens as a squash does**, in `MERGE_MSG` with no `SQUASH_MSG`: every finding of the same tree with no
+  `MERGE_MSG` is given, with the same exit code or a greater one.
+- **What stands at `SQUASH_MSG`, or at `MERGE_MSG` alone.** For an account that is not root, a link, whatever it leads
+  to, a folder and a pipe are each refused at once `E-GIT`, exit 2, at the path of that file, `found` `a symbolic link`,
+  `a folder` or `a named pipe`, `next:` `make it a file that you can read: <path>`. What the link leads to is not read.
+- **A date.** After a `git reset` of three commits, the commit hook tells the moved line, and starts as many git
+  processes, whatever dates those commits and the one reset to have: ordinary, out of order, or no number that git would
+  write. It prints no `what a git reset may have moved is not checked`.
+- **A pull and a switch.** After a pull of 900 commits, and after a switch to another branch, the commit hook starts as
+  many git processes as with no reflog (AC-642).
