@@ -68,8 +68,7 @@ name, a key or an address that somebody else wrote stands there as one bare word
 our words say which one is meant. In a command it is always quoted. A check reads the text that git keeps of a squash
 once and with a limit, and a very large squash is checked in seconds.
 
-**What was proved.** One judge, who wrote none of it, read each version, refused it four times and accepted it at
-a41adafd. Hostile texts were tried in every position of the configuration, in titles, names, ledgers and knowledge
+**What was proved.** Two judges, who wrote none of it, refused it five times in all; the second accepted it at a41adafd. Hostile texts were tried in every position of the configuration, in titles, names, ledgers and knowledge
 files. A test reads each place of the source that builds such a line, 1,194 of them, and finds none that forgets the
 rule. Honest use: 312 commands of random histories against main, 308 answers the same to the byte, the four others as the
 rule says; then 46 more, all the same.
@@ -80,7 +79,7 @@ still shows it.
 
 **What was not proved.** The editor and Windows by hand; clones that use reftable; partial clones.
 
-**First open risk.** The test that reads the source trusts a list of exemptions, each with its reason. Four judges'
+**First open risk.** The test that reads the source trusts a list of exemptions, each with its reason. The last
 rounds found some of those reasons false. All were read again; a new one must be read as code is.
 
 ## Questions for the owner
