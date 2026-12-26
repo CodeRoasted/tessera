@@ -129,7 +129,7 @@ jobs:
   # `linux` job checks the parts it finds against MARKS.
   part:
     name: part ${{ matrix.part }}
-    needs: [drafting, preflight]
+    needs: [drafting]
     if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -419,7 +419,7 @@ jobs:
   # that ships them (3.13 ships 15.1.0, 3.14 16.0.0). The parts run them too on the floor, 3.12, and skip them by
   # design on a dispatch of 3.13 or 3.14; this job runs them on 3.12 whatever the event's Python. A skip here fails.
   unicode-15:
-    needs: [drafting, preflight]
+    needs: [drafting]
     if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
