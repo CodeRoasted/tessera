@@ -10,7 +10,8 @@ import pytest
 
 from support.drafted import drafted_fixture
 from support.lacking import forgotten
-from support.oddfiles import CONFIG, FILES, UNREADABLE, committed, failing_reader, held, odd_repo
+from support.oddfiles import (CONFIG, FILES, HEADINGS, MASKED, PARSER, ROW_KEYS, ROWS, UNREADABLE, committed,
+                              failing_reader, held, odd_repo)
 from support.restore import LEXICON
 from support.view import ok
 from support.world import World, write_lf
@@ -82,9 +83,10 @@ def past_it(world, repo: Path, error: dict, commit: str) -> None:
     world.commit_all(repo, "the horizon past a version that nobody can read")
 
 
-@pytest.fixture
-def fails(world) -> Path:
-    flag = failing_reader(world)
+def armed(world, *readers: str) -> Path:
+    """The file whose presence makes `readers` fail (`failing_reader`), not there yet. Each case names the reader that
+    its version goes through: another one's failure would change nothing."""
+    flag = failing_reader(world, readers=readers)
     flag.unlink()
     return flag
 
@@ -94,9 +96,11 @@ def a_row_gone(world) -> tuple[Path, list[str]]:
     return unstarted(world, {JOBS: SEED}, {JOBS: SEED + f"\n## JOB-7 — Gone since\n\n{UNREADABLE}\n"}, {JOBS: SEED})
 
 
+@pytest.mark.parametrize("reader", [HEADINGS, ROWS], ids=["the-headings", "the-rows"])
 @pytest.mark.parametrize("argv", [START, ("setup", "converge"), ("setup", "converge", "--plan")], ids=" ".join)
-def test_no_ledger_starts_beside_an_old_version_of_a_file_registry_that_fails(world, fails, argv):
+def test_no_ledger_starts_beside_an_old_version_of_a_file_registry_that_fails(world, argv, reader):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-2.2
+    fails = armed(world, reader)
     repo, (_, old, mended) = a_row_gone(world)
     write_lf(fails, "RuntimeError")
     error = refused_at(world, repo, argv, [f"{JOBS} at {old[:12]}"])
@@ -104,8 +108,9 @@ def test_no_ledger_starts_beside_an_old_version_of_a_file_registry_that_fails(wo
     ok(world.tessr(repo, *START), "converge, past it")
 
 
-def test_counter_start_keeps_the_numbers_that_the_version_states(world, fails):
+def test_counter_start_keeps_the_numbers_that_the_version_states(world):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    fails = armed(world, HEADINGS)
     repo, (_, old, mended) = a_row_gone(world)
     write_lf(fails, "RuntimeError")
     past_it(world, repo, refused_at(world, repo, START, [f"{JOBS} at {old[:12]}"]), mended)
@@ -117,8 +122,9 @@ def test_counter_start_keeps_the_numbers_that_the_version_states(world, fails):
     assert ok(world.tessr(repo, "mint", "jobs", "Next", "--json"), "mint").json()["id"] == "JOB-8"
 
 
-def test_init_says_the_refusal_and_does_the_rest(world, fails):
+def test_init_says_the_refusal_and_does_the_rest(world):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    fails = armed(world, HEADINGS)
     repo, (_, old, _) = a_row_gone(world)
     write_lf(fails, "RuntimeError")
     done = ok(world.tessr(repo, "init"), "init")
@@ -132,8 +138,9 @@ def document(title: str, more: str = "") -> str:
 
 
 @pytest.mark.parametrize("side", ["before", "after"])
-def test_no_ledger_starts_where_a_document_beside_a_numbers_gap_fails(world, fails, side):
+def test_no_ledger_starts_where_a_document_beside_a_numbers_gap_fails(world, side):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    fails = armed(world, MASKED)
     path, bad = "docs/adr/DEC-3.md", f"\n{UNREADABLE}\n"
     first, second = (document("Three", bad if side == one else "") for one in ("before", "after"))
     repo, commits = unstarted(world, {JOBS: SEED, path: first}, {path: None}, {path: second}, {path: None})
@@ -144,8 +151,9 @@ def test_no_ledger_starts_where_a_document_beside_a_numbers_gap_fails(world, fai
     ok(world.tessr(repo, *START), "converge, past it")
 
 
-def test_any_other_deleted_document_that_fails_keeps_its_number_and_stops_nothing(world, fails):
+def test_any_other_deleted_document_that_fails_keeps_its_number_and_stops_nothing(world):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    fails = armed(world, PARSER, HEADINGS, ROWS, ROW_KEYS, MASKED)
     path = "docs/adr/DEC-5.md"
     repo, _ = unstarted(world, {JOBS: SEED, path: f"# DEC-5 — Five\n\n{UNREADABLE}\n"}, {path: None})
     write_lf(fails, "RuntimeError")
@@ -166,8 +174,9 @@ def beside_a_tip_that_fails(world) -> tuple[Path, str]:
 
 @pytest.mark.parametrize("argv", [("mint", "jobs", "Next"), ("mint", "jobs", "Next", "--plan"),
                                   ("ledger", "reset", "jobs", "--plan")], ids=" ".join)
-def test_no_number_is_given_beside_a_file_that_fails_at_the_default_branch(world, fails, argv):
+def test_no_number_is_given_beside_a_file_that_fails_at_the_default_branch(world, argv):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    fails = armed(world, HEADINGS)
     repo, tip = beside_a_tip_that_fails(world)
     write_lf(fails, "RuntimeError")
     error = refused_at(world, repo, argv, [f"{JOBS} at {tip[:12]}"])
@@ -180,8 +189,9 @@ def test_no_number_is_given_beside_a_file_that_fails_at_the_default_branch(world
     ok(world.tessr(repo, *argv), "the command again")
 
 
-def test_a_reset_planned_before_the_tip_failed_is_refused_when_it_is_applied(world, fails):
+def test_a_reset_planned_before_the_tip_failed_is_refused_when_it_is_applied(world):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-13.2
+    fails = armed(world, HEADINGS)
     repo, tip = beside_a_tip_that_fails(world)
     plan = ok(world.tessr(repo, "ledger", "reset", "jobs", "--plan", "--json"), "the plan, read").json()
     forgotten(world, repo)
@@ -190,8 +200,9 @@ def test_a_reset_planned_before_the_tip_failed_is_refused_when_it_is_applied(wor
                [f"{JOBS} at {tip[:12]}"])
 
 
-def test_the_names_are_not_reset_beside_a_branch_whose_names_file_fails(world, fails):
+def test_the_names_are_not_reset_beside_a_branch_whose_names_file_fails(world):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    fails = armed(world, PARSER)
     remote, repo = drafted_fixture(world)
     world.git(repo, "switch", "-q", "-c", "other")
     tip = committed(world, repo, {LEXICON: (repo / LEXICON).read_text("utf-8") + f"\n{UNREADABLE}\n"})

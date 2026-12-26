@@ -10,13 +10,15 @@ from pathlib import Path
 
 import pytest
 
+from support.check import located
 from support.drafted import drafted_fixture, rows
 from support.lacking import ended, forgotten
-from support.oddfiles import (FILES, HEADINGS, NOTES, ROW_KEYS, TWO, UNREADABLE, committed, failing_reader,
-                              item, odd_repo, put, unchecked)
+from support.oddfiles import (FILES, HEADINGS, NODES, NOTES, PARSER, ROW_KEYS, TWO, UNREADABLE, committed,
+                              failing_reader, item, odd_repo, put, unchecked)
 from support.restore import LEXICON, land
 from support.rewritten import CITING, UNHOOKED, forked
 from support.rewritten import NOTES as WORK
+from support.scopes import ENGINE, landed, scopes_fixture, spelled
 from support.view import ok
 from support.world import Result, World, run_bounded, write_lf
 
@@ -259,3 +261,29 @@ def test_the_hook_of_a_rewrite_names_the_old_tip_that_fails(world, warm):
     assert "E-CITE-STALE" in healthy.out + healthy.err, "the premise: the hook tells the section that moved"
     assert found.code in (0, healthy.code) and INTERNAL not in said, (found.code, said[-600:])
     assert "E-CITE-STALE" in said or named(world, repo, WORK, said), f"silent: {said[-600:]}"
+
+
+@warmths
+@pytest.mark.parametrize("reader", [PARSER, NODES], ids=["the-parser", "the-nodes"])
+def test_a_file_that_fails_at_the_tip_of_a_scope_refuses_nothing_and_is_named(world, reader, warm):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-33.2.5
+    """Who cites a Scope cannot edit it: a section that no Entry there holds is a finding while the file reads, and not
+    checked while it fails."""
+    fails = failing_reader(world, readers=(reader,))
+    fails.unlink()
+    scopes = scopes_fixture(world)
+    entry = spelled("docs/adr/@-1.md")
+    landed(world, scopes.pub, {entry: f"{ENGINE}\n{UNREADABLE}\n"}, "a version that fails")
+    landed(world, scopes.priv, {"docs/more.md": "See pub::@-1.7.\n"}, "a section that no Entry holds")
+    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
+    tip = world.git(scopes.pub, "rev-parse", "HEAD")
+    write_lf(fails, "RuntimeError")
+    healthy, found = compared(world, scopes.priv, fails, warm, ("check",))
+    dead = ("E-CITE-SECTION", "docs/more.md:1:5")
+    said = located(found)
+    assert dead in located(healthy) and found.code == healthy.code == 1 and INTERNAL not in found.err, found.err[-900:]
+    assert said in (located(healthy), [one for one in located(healthy) if one != dead]), (said, located(healthy))
+    if not warm or dead not in said:
+        assert unchecked(f"pub::{entry}", tip) in found.err.splitlines(), found.err[-900:]
+    for argv in (("brief", spelled("@-1")), ("status",)):
+        ok(world.tessr(scopes.priv, *argv), " ".join(argv))
