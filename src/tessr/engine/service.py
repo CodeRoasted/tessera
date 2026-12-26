@@ -10074,6 +10074,7 @@ class Service:
         """Every line of a tracked text file of the working tree that names one of `paths` literally, listed,
         never rewritten: a line whose every such name lies in a link destination the move rewrites, or in one of the
         configuration's `strings` it rewrites (`detect.moved_strings`), is no mention."""
+        paths = [path for path in paths if "\n" not in path]  # no line names one, and git reads it as two patterns
         if not paths:
             return []
         rewritten: dict[tuple[str, int], list[tuple[int, int]]] = {}
@@ -10102,12 +10103,11 @@ class Service:
                        f"exit status {found.returncode}: {found.stderr.decode('utf-8', 'replace').strip()}",
                        "run the command by hand in this clone to see why git refuses it")
         out = []
-        for record in found.stdout.split(b"\n"):
-            fields = record.split(b"\0")
-            if len(fields) >= 3:
-                path, line = fields[0].decode("utf-8", "surrogateescape"), int(fields[1])
-                if not covered(path, line, fields[2].decode("utf-8", "replace").replace("\0", "\ufffd")):
-                    out.append({"path": path, "line": line})
+        # A record is its file's name, whole up to its NUL byte, the line's number up to another, then the line.
+        for record in re.finditer(rb"([^\0]+)\0([0-9]+)\0([^\n]*)\n?", found.stdout):
+            path, line = record[1].decode("utf-8", "surrogateescape"), int(record[2])
+            if not covered(path, line, record[3].decode("utf-8", "replace").replace("\0", "\ufffd")):
+                out.append({"path": path, "line": line})
         return sorted(out, key=lambda item: (item["path"].encode("utf-8", "surrogateescape"), item["line"]))
 
     def _prune(self, directory: Path) -> None:

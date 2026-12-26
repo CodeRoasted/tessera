@@ -387,6 +387,8 @@ class _BlockParser:
     def __init__(self, lines: list[SourceLine], tables: bool = False):
         self.source = lines
         self.tables = tables
+        self.extended = False
+        """Whether `tables` changed the reading of a line: without it, the same lines may read otherwise."""
         self.doc = Block("document", 1)
         self.tip = self.doc
         self.oldtip = self.doc
@@ -514,6 +516,7 @@ class _BlockParser:
         taken = 0
         while taken < len(lines) and lines[taken].text.lstrip(" ").startswith("["):
             if self.tables and lines[taken].text.lstrip(" ").startswith("[^"):
+                self.extended = True
                 break
             reference = parse_reference(content, self.refmap, starts[taken])
             if reference is None:
@@ -682,6 +685,7 @@ class _BlockParser:
             columns = delimiter_columns(rest)
             header = container.lines[-1]
             if columns is not None and len(split_row(header.text)) == columns:
+                self.extended = True
                 self.close_unmatched_blocks()
                 container.lines = container.lines[:-1]
                 container.end_line = container.lines[-1].line if container.lines else container.start_line
@@ -944,28 +948,29 @@ _CUT_CANDIDATE = re.compile(r" {0,3}#")
 
 
 class _Segments:
-    """The segments `top_headings` keeps, each segment's headings by its key: whether it ends at a cut (else it runs to
-    the end of its document) and its text, its lines' texts with the terminators between them as the document writes
-    them (LF for a document read from its list of lines), which names the lines, since no line's text holds a
-    terminator; the least recently read dropped first past `SEGMENT_BUDGET` characters of segment text. A store that
-    outlives a request (ADR-29.2.2): nothing is kept once the request's object reader has failed."""
+    """The segments `top_headings` keeps, each segment's headings by its key: whether it ends at a cut (else it runs
+    to the end of its document), with the `tables` it was read by, None where both read it alike, and its text, its
+    lines' texts with the terminators between them as the document writes them (LF for a document read from its list
+    of lines), which names the lines, since no line's text holds a terminator; the least recently read dropped first
+    past `SEGMENT_BUDGET` characters of segment text. A store that outlives a request (ADR-29.2.2): nothing is kept
+    once the request's object reader has failed."""
 
     def __init__(self) -> None:
-        self._items: OrderedDict[tuple[bool, str], tuple[tuple[Any, ...], ...]] = OrderedDict()
+        self._items: OrderedDict[tuple[tuple[bool, bool | None], str], tuple[tuple[Any, ...], ...]] = OrderedDict()
         self.held = 0
         self._lock = threading.Lock()
 
     def __len__(self) -> int:
         return len(self._items)
 
-    def get(self, key: tuple[bool, str]) -> tuple[tuple[Any, ...], ...] | None:
+    def get(self, key: tuple[tuple[bool, bool | None], str]) -> tuple[tuple[Any, ...], ...] | None:
         with self._lock:
             found = self._items.get(key)
             if found is not None:
                 self._items.move_to_end(key)
             return found
 
-    def keep(self, key: tuple[bool, str], found: tuple[tuple[Any, ...], ...]) -> None:
+    def keep(self, key: tuple[tuple[bool, bool | None], str], found: tuple[tuple[Any, ...], ...]) -> None:
         size = len(key[1]) + 1
         if failed() or size > SEGMENT_BUDGET:
             return
@@ -1038,18 +1043,21 @@ class SourceLines(Sequence[SourceLine]):
 @dataclass(frozen=True)
 class TopHeadings:
     """A document's source lines as `parse` keeps them, and its top-level heading blocks in order, each as
-    `parse(data, tables=True).root.children` holds it (detached: no parent)."""
+    `parse(data, tables).root.children` holds it (detached: no parent)."""
 
     source: Sequence[SourceLine]
     headings: list[Block]
+    texts: "_ListedTexts | _ByteTexts | None" = field(default=None, repr=False, compare=False)
+    """What the segments were read from, for the other reading of the same document (`top_headings`, `known`)."""
 
 
-_CUT_LINE = re.compile(rb"^ {0,3}#", re.MULTILINE)
+_CUT_LINE = re.compile(rb"\n {0,3}#")
 _CUT_LINE_CR = re.compile(rb"(?:^|(?<=\r)) {0,3}#", re.MULTILINE)
 """Where a line that can open a top-level ATX heading starts (`_CUT_CANDIDATE`), in a document's bytes: a line starts
 at the document's start or after a terminator, CR LF, LF or CR, and the run of spaces and `#` is ASCII, which no
-decoding changes. `^` reads LF alone as a terminator, so a document holding a CR is searched with the slower
-`_CUT_LINE_CR`, which also starts a line after a CR."""
+decoding changes. `_CUT_LINE` finds the lines after an LF, and `_FIRST_CUT` the document's first; a document holding a CR
+is searched with the slower `_CUT_LINE_CR`, which also starts a line after a CR."""
+_FIRST_CUT = re.compile(rb" {0,3}#")
 _OPENING_LINE = re.compile(rb"^<{7}(?: |\r|\n|\Z)", re.MULTILINE)
 _OPENING_LINE_CR = re.compile(rb"(?<=\r)<{7}(?: |\r|\n|\Z)")
 """A line that can open a merge conflict (`OPENING`), in a document's bytes, searched only in a document holding
@@ -1093,8 +1101,11 @@ class _ByteTexts:
 
     def __init__(self, lines: SourceLines):
         self.lines = lines
-        found = (_CUT_LINE_CR if b"\r" in lines.data else _CUT_LINE).finditer(lines.data)
-        self.cuts = [lines.line_at(match.start()) for match in found]
+        if b"\r" in lines.data:
+            starts = [match.start() for match in _CUT_LINE_CR.finditer(lines.data)]
+        else:
+            starts = [0] * bool(_FIRST_CUT.match(lines.data)) + [match.start() + 1 for match in _CUT_LINE.finditer(lines.data)]
+        self.cuts = [lines.line_at(start) for start in starts]
 
     def __len__(self) -> int:
         return len(self.lines)
@@ -1114,9 +1125,8 @@ class _ByteTexts:
         return _decode(lines.data[lines.starts[begin]:lines.ends[end - 1]])
 
 
-def top_headings(data: bytes) -> TopHeadings:
-    """The top-level headings of the document `data` holds, read with tables as `parse(data, tables=True)` reads them,
-    without reading again a segment an earlier document already held.
+def top_headings(data: bytes, tables: bool = True, known: TopHeadings | None = None) -> TopHeadings:
+    """The top-level headings of the document `data` holds, as `parse(data, tables)` reads them, without reading again a segment an earlier document already held.
 
     The block parser reads a line from its state and the line alone. A line that opens a top-level ATX heading (a cut)
     closes every other block and leaves that heading the tip, and a heading holds nothing, so the next line closes it
@@ -1127,13 +1137,16 @@ def top_headings(data: bytes) -> TopHeadings:
     made only when asked for (`SourceLines`, `_ByteTexts`). A document that opens with a line that can open front
     matter is split into lines first and its front matter blanked, as `parse` does; a document holding a line that
     can open a merge conflict (`OPENING`) is parsed whole, since `parse` then blanks the conflict's markers from a
-    reading of the whole document."""
+    reading of the whole document. `known`, the same document read with the other `tables`: its lines are not cut again."""
     if _can_conflict(data):
-        document = parse(data, tables=True)
+        document = parse(data, tables)
         return TopHeadings(document.source, [block for block in document.root.children if block.kind == "heading"])
+    source: Sequence[SourceLine]
     texts: _ListedTexts | _ByteTexts
-    if _FRONT_MATTER_LINE.match(data):
-        source: Sequence[SourceLine] = split_lines(data)
+    if known is not None and known.texts is not None:
+        source, texts = known.source, known.texts
+    elif _FRONT_MATTER_LINE.match(data):
+        source = split_lines(data)
         front = front_matter_end(source)
         texts = _ListedTexts(["" if line.number <= front else line.text for line in source])
     else:
@@ -1142,24 +1155,40 @@ def top_headings(data: bytes) -> TopHeadings:
     headings: list[Block] = []
     begin = 0
     while begin < len(texts):
-        found, end = _segment(texts, begin)
+        found, end = _segment(texts, begin, tables)
         headings.extend(Block("heading", start + begin, open=False, end_line=last + begin, level=level, setext=setext,
                               lines=[ContentLine(line + begin, column, text) for line, column, text in content])
                         for start, last, level, setext, content in found)
         begin = end
-    return TopHeadings(source, headings)
+    return TopHeadings(source, headings, texts)
 
 
-def _segment(texts: _ListedTexts | _ByteTexts, begin: int) -> tuple[tuple[Any, ...], int]:
+def _segment(texts: _ListedTexts | _ByteTexts, begin: int, tables: bool) -> tuple[tuple[Any, ...], int]:
     """The headings of the segment of `texts` starting at index `begin`, each as (start line, end line, level,
     setext, content lines (line, column, text)) numbered from 1 at `begin`, and the index after the segment's last
     line. From the memo when it holds the segment that ends at the next line that can be a cut (`_CUT_CANDIDATE`) and
-    is one, or that runs to the end with none; else read, and kept by the lines read."""
+    is one, or that runs to the end with none; else read, and kept by the lines read: for both values of `tables` where it
+    changes nothing in them (`_BlockParser.extended`)."""
     candidate = texts.candidate(begin)
-    found = _SEGMENTS.get((candidate < len(texts), texts.joined(begin, candidate + 1)))
-    if found is not None:
-        return found, min(candidate + 1, len(texts))
-    parser = _BlockParser([], True)
+    text = texts.joined(begin, candidate + 1)
+    for reading in (None, tables):
+        found = _SEGMENTS.get(((candidate < len(texts), reading), text))
+        if found is not None:
+            return found, min(candidate + 1, len(texts))
+    parser, end, cut = _read_segment(texts, begin, True)
+    if parser.extended and not tables:
+        parser, end, cut = _read_segment(texts, begin, False)
+    found = tuple((block.start_line, block.end_line, block.level, block.setext,
+                   tuple((line.line, line.column, line.text) for line in block.lines))
+                  for block in parser.doc.children if block.kind == "heading")
+    _SEGMENTS.keep(((cut, tables if parser.extended or not parser.tables else None), texts.joined(begin, end)), found)
+    return found, end
+
+
+def _read_segment(texts: _ListedTexts | _ByteTexts, begin: int, tables: bool) -> tuple[_BlockParser, int, bool]:
+    """The parser that read the segment of `texts` starting at index `begin`, the index after its last line, and whether it
+    ends at a cut."""
+    parser = _BlockParser([], tables)
     end = begin
     cut = False
     while end < len(texts) and not cut:
@@ -1167,11 +1196,7 @@ def _segment(texts: _ListedTexts | _ByteTexts, begin: int) -> tuple[tuple[Any, .
         parser.incorporate(SourceLine(number, texts.text(end), 0, 0, 0))
         end += 1
         cut = parser.tip.kind == "heading" and parser.tip.parent is parser.doc and parser.tip.start_line == number
-    found = tuple((block.start_line, block.end_line, block.level, block.setext,
-                   tuple((line.line, line.column, line.text) for line in block.lines))
-                  for block in parser.doc.children if block.kind == "heading")
-    _SEGMENTS.keep((cut, texts.joined(begin, end)), found)
-    return found, end
+    return parser, end, cut
 
 
 # -- inline content --------------------------------------------------------------------------------

@@ -417,7 +417,8 @@ def test_the_scan_reads_the_templates_it_was_written_against():
                   "write the command first and its options after it; to list the commands: tessr --help",
                   WAITING_BUMP,
                   "move {}'s configuration to schema {} in its own repository, then fetch it: tessr system fetch",
-                  "tessr fix name --plan", "; if it is the same section renamed: tessr fix confirm --plan {}"):
+                  "tessr fix name --plan", "; if it is the same section renamed: tessr fix confirm --plan {}",
+                  "; if it was taken out: take this citation out"):
         assert known in texts, (known, sorted(texts))
     assert len(texts) > 150, len(texts)
 
@@ -470,6 +471,9 @@ CHOICES = ("if the section moved: ", "if it is that entry: ", "if it is one of t
 """How the `next:` of each code of ADR-26.2.24.7's table of named choices starts: `E-CITE-IDENTITY`,
 `E-ENTRY-UNREGISTERED` beside one unbound entry and beside several, `E-RETIRE-STATE` for a relinked entry,
 `E-AGENTS-ASK`, `E-INIT-ASK`, and `E-ENTRY-UNREGISTERED` for a candidate `citations.debt` lists."""
+MOVED_CHOICE, TAKEN_OUT = CHOICES[0], "if it was taken out: take this citation out"
+"""How the choice of a section that is not proven to be itself starts, and its last clause, which names no command: the
+edit is the author's."""
 AFTER_A_COMMA = re.compile(r", (?:tessr|git) ")
 
 
@@ -500,8 +504,11 @@ def clause_defects(clause: str, opening: str = "") -> list[str]:
 
 def choice_defects(text: str) -> list[str]:
     """How a named choice departs from its form: two clauses joined by `; `, each passing alone (`clause_defects`),
-    or the one clause left when the tree rules the other route out (`E-CITE-IDENTITY` for a section that is gone)."""
+    or the one clause left when the tree rules the other route out (`E-CITE-IDENTITY` for a section that is gone). The
+    choice of a section that is not proven may hold `TAKEN_OUT` after them, and nothing after it."""
     clauses = text.split("; ")
+    if text.startswith(MOVED_CHOICE) and clauses[-1] == TAKEN_OUT:
+        clauses.pop()
     if len(clauses) > 2:
         return [f"{len(clauses)} clauses, where a named choice holds two: {text!r}"]
     opening = RECORD_CHOICE if text.startswith(RECORD_CHOICE) else ""
@@ -515,6 +522,9 @@ def choice_defects(text: str) -> list[str]:
     ("if the section moved: read the ledgers first; if it is the same section renamed: tessr fix confirm --plan {}",
      "prose after the last `: `"),
     ("if it is that entry: tessr relink {} {}; if it is a new document: tessr adopt {}; else leave it", "3 clauses"),
+    ("if the section moved: tessr fix renumber --plan {}=<its new address>; if it was taken out: take this citation out; "
+     "if it is the same section renamed: tessr fix confirm --plan {}", "3 clauses"),
+    ("if it is that entry: tessr relink {} {}; if it was taken out: take this citation out", "prose after the last `: `"),
 ])
 def test_the_judge_of_a_named_choice_names_each_shape_of_defect(text, defect):
     found = choice_defects(text)
@@ -552,10 +562,13 @@ def test_the_judge_passes_the_adoption_or_the_exclusion_as_printed():
 @pytest.mark.parametrize("text", [
     "if the section moved: tessr fix renumber --plan {}=<its new address>; if it is the same section renamed: tessr fix "
     "confirm --plan {}",
+    "if the section moved: tessr fix renumber --plan {}=<its new address>; if it is the same section renamed: tessr fix "
+    "confirm --plan {}; if it was taken out: take this citation out",
+    "if the section moved: tessr fix renumber --plan {}=<its new address>; if it was taken out: take this citation out",
     "to keep {}, retire the name --by the name that replaces it; to retire the entry with its names: tessr retire {}",
     "to answer at a terminal: {}; to answer in writing, read what it would add: {} --plan, then answer each file: {} {}",
 ])
-def test_the_judge_passes_a_choice_of_two_clauses_each_ending_with_its_command(text):
+def test_the_judge_passes_a_choice_whose_clauses_each_end_with_their_action(text):
     assert choice_defects(text) == []
 
 
@@ -574,8 +587,8 @@ def test_no_next_names_a_command_after_a_comma():
 
 
 def test_each_named_choice_is_two_clauses_and_each_ends_with_its_command():
-    """The `next:` of each code of the table of named choices holds exactly one `; `, and each of its two clauses is
-    `<prose>: <command>` or prose alone. The collector reads a text of every row of the table; the clause
+    """The `next:` of each code of the table of named choices holds two clauses, and `TAKEN_OUT` where its section is not proven,
+    each `<prose>: <command>` or prose alone. The collector reads a text of every row of the table; the clause
     `E-CITE-IDENTITY` adds where the section still stands is added to its text at run time, and
     tests/citations/test_identity.py holds the whole line, byte for byte."""
     texts = sorted({template.text.split("\n", 1)[0] for template in next_templates()})
