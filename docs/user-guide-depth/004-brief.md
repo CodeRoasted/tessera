@@ -581,7 +581,8 @@ left out until the answer fits its bytes.
 ### 8.7. The `--json` output
 
 `{"registry": {"key", "prefix", "title"}, "stages", "total": {"entries", "parts", "passages"}, "hits", "bounds",
-"coordinate", "configuration", "ledger_digest"}`. With `--every-registry`, `registry` is `null`.
+"coordinate", "configuration", "ledger_digest", "fetched"}`. With `--every-registry`, `registry` is `null`. `fetched` is
+`"earlier"` where the stamp says `fetched earlier` (UGD-7.2), else `null`.
 
 - A stage is `{"stage", "filter", "entries", "parts", "passages"}` with what its row adds: `"by_state"` at stage 0,
   `"not_written"` and `"off_shape"` at stage 3, `"any_word"` and `"per_word"` at stage 4.

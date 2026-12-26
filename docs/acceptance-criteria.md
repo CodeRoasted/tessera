@@ -714,11 +714,11 @@ it is for a key of `registries.toml` in the MCP door's `initialize` error and in
 untracked file in the plan of `tessr registry move`, for the folder of a hook in `tessr setup hooks`, for a title in the
 `systemMessage` of the Prompt hint and in a hover, and for a line of `engine.log` and of `mcp.log`. A field added to an
 answer, under a name that no code knows, is written so too. `tessr status` answers on a branch whose name holds U+2028
-or U+0085.
-Read line by line, no output has a `next:` that Tessera did not write. A `next:` that would name such a path in a
-command is `rename <the path, so written> to a name with none of the characters written here as an escape, then run the
-command again`, and holds no command. The text of a document that `tessr brief` prints is as it is written. An
-answer of `--json` parses to the value itself, and holds none of these characters raw.
+or U+0085. Read line by line, no output has a `next:` that Tessera did not write. A `next:` that would name such a path
+in a command is `rename <the path, so written> to a name with none of the characters written here as an escape, then run
+the command again`, and holds no command. The text of a document that `tessr brief` prints is as it is written, and each
+line of a passage that `tessr find` prints is escaped. An answer of `--json` parses to the value itself, and holds none
+of these characters raw.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
@@ -7531,8 +7531,8 @@ On a fixture with two File registries and a Global registry, the ledgers fetched
 - `check`, `brief` and `resolve` with `--verbose` print, byte for byte, the output of the build before this criterion;
   `tessr status <registry> --verbose` prints that output followed by one line, `ledgers: <d>`;
 - `--json` is byte-identical with and without `--verbose`; it is byte-identical to the build before this criterion
-  for `check`, `brief` and `resolve`, and `tessr status <registry> --json` differs from it by one field alone,
-  `"ledger_digest": "<d>"`;
+  for `check`, `brief` and `resolve`, and `tessr status <registry> --json` differs from it by two fields
+  alone, `"ledger_digest": "<d>"` and `"fetched": null`;
 - after a mint in another clone is fetched, `tessr status <registry>` shows the new counter and another `<d>`;
 - `tessr status --verbose`, `tessr mint --verbose` and `tessr sync --verbose` are refused `E-CLI-USAGE`;
 - a refused `git commit` prints the one line as the last line of the hook's standard output;
@@ -17755,8 +17755,8 @@ number that was never allocated.
   first on `PATH` records each fetch.
   - `tessr check` in one environment fetches once. After it, in another, with another `HOME` that gives the remote the
     same URL, a hover of the language server and a Prompt hint answer as in the first. `check`, `status`, `brief` of a
-    number that the files state, five commits, a merge commit and a session start fetch nothing. Each stamp ends
-    `(fetched earlier)`, and `"fetched"` is `"earlier"`.
+    number that the files state, five commits, a merge commit and a session start fetch nothing. The stamp of `check`,
+    `brief`, `resolve`, `find` and `status <registry>` ends `(fetched earlier)`, and their `"fetched"` is `"earlier"`.
   - A commit that cites a number that no file states fetches once, then is refused. Where another clone has started the
     Ledger and granted that number meanwhile, the same commit fetches once more and is refused `E-CITE-PENDING`, since no
     document of the number has landed.
@@ -17831,14 +17831,17 @@ number that was never allocated.
   - No `next:` line in the code holds `safe.directory`, save the one that lists root's own values where git cannot read
     them.
 - **A remote that another account owns.** Root's clone has as its remote a repository of the user's on this machine,
-  with git 2.56.1, 2.43.0 and Ubuntu 22.04's 2.34.1 in turn. Root's `tessr mint`, `tessr system fetch` and `tessr check
-  --fetched` are each refused `E-ENGINE-UNREACHABLE`, located at the repository, `found` naming it and the user, and
-  `next` being `as <owner>, run it in a clone that <owner> owns`. A `git` on `PATH` records no `fetch`, `push` or
-  `ls-remote`. No number is granted and no hook of the remote runs.
+  with git 2.56.1, 2.43.0 and Ubuntu 22.04's 2.34.1 in turn. Root's `tessr mint`, `tessr system fetch` and, where the
+  clone cites a number above its Ledgers, `tessr check` are each refused `E-ENGINE-UNREACHABLE`, located at the
+  repository, `found` naming it and the user, and `next` being `as <owner>, run it in a clone that <owner> owns`. A
+  `git` on `PATH` records no `fetch`, `push` or `ls-remote`. No number is granted and no hook of the remote runs.
   - So it is for each form of the address: the full path; `../../<folder>/kb`; `~/kb`; a path that holds a line feed;
-    `file://` with a `%20`; a link of root's to it; `kb` for `kb.git`; a file `.git` that leads to it; a `pushurl`
-    alone, the second of two; and a `url.<base>.insteadOf`. So it is for a bare repository and for one with a working
-    tree, and for the repository of a Scope.
+    `file://` with a `%20`; a link of root's to it; `kb` for `kb.git`; a file `.git` that leads to it; and a
+    `url.<base>.insteadOf`. So it is for a bare repository and for one with a working tree, and for the repository of a
+    Scope.
+  - Where a push alone leads to it, by a `pushurl`, by the second of two or by a `pushInsteadOf`, `tessr mint` is
+    refused so, no `push` starts and no number is granted. `tessr system fetch` exits 0, and so does a `tessr check`
+    that fetches.
   - A repository of root's in a folder of the user's, a link there to one that lies elsewhere, and one in a folder of
     root's of mode 0777 are each refused, `found` naming the folder. In a folder of mode 1777, it is served.
   - Once root's `safe.directory` names the repository, the mint is granted. A program in the place of ssh serves the

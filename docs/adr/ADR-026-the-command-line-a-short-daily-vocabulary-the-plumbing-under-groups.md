@@ -559,17 +559,19 @@ may filter on and what each filter leaves, with no text.
   with it, at most once a minute.
 - **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched by
   this run)` after a lazy fetch, ` (stated fetched)` under `--fetched`, where ADR-8.2 takes that statement, and `
-  (fetched earlier)` where the view lacks a declared Ledger and the clone's last fetch answers for it; `check` computes
-  it from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by
+  (fetched earlier)` where the view lacks a declared Ledger and the clone's last fetch answers for it. It is so for each
+  command whose stamp holds that part: `check`, `brief`, `resolve`, `find` and `status <registry>`. `check` computes it
+  from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by
   this run` after a lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, `ledgers: fetched earlier` in
-  the third case, and stays `ledgers:` otherwise, the heads below it those the answer was judged at; `brief` and
-  `resolve` end their block with one line, `ledgers: <12 hex>`, with the same words after it. The 12 hex digits are the
-  first of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes,
-  `<head>` the full head the answer read, empty when the view holds none: two clones holding the same heads print the
-  same digest.
+  the third case, and stays `ledgers:` otherwise, the heads below it those the answer was judged at; `brief`, `resolve`
+  and `status <registry>` end their block with one line, `ledgers: <12 hex>`, with the same words after it. The 12 hex
+  digits are the first of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order
+  by bytes, `<head>` the full head the answer read, empty when the view holds none: two clones holding the same heads
+  print the same digest.
 - **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` and `"earlier"` where the stamp says
-  so, else `null`. `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"`,
-  `"earlier"` or `null`. Every door answers these fields; the MCP door makes no lazy fetch, so it never answers `"run"`.
+  so, else `null`. `brief`, `resolve`, `find` and `status <registry>` answer `"ledger_digest"`, the 12 hex digits, and
+  `"fetched"`, `"run"`, `"earlier"` or `null`. Every door answers these fields; the MCP door makes no lazy fetch, so it
+  never answers `"run"`.
 - **The argument.** Tessera's determinism is a property of the stamp, never of the command line: every answer is a
   function of the inputs its stamp names, so equal stamps mean equal answers. The command line never fixed the
   answer, since a mint or a fetch moves the Ledger view between two runs. The lazy fetch keeps the property because:
@@ -1805,7 +1807,7 @@ UG-7.1, UGD-4, UG-4.3, UG-19.4 and the `POST /v1/registry` row of UG-21 rewritte
   |---|---|
   | `<tree>` | `commit <12 hex>`; `worktree <12 hex>` or `staged <12 hex>`, the first 12 hex digits of `HEAD` (twelve `0` with no commit), followed, when paths differ, by `, <k> paths differ (<12 hex>)`, `1 path differs` for one, the digest of UG-4.3; then, under `--propose`, `, proposed <path> <12 hex>`, the blob's first digits. `resolve` prints none, as today. |
   | `<configuration>` | `default branch <12 hex>`, followed by ` (your working tree differs)` when today's line names the files that differ, ` (your working tree differs, read once on <default branch>)` when they include `.tessera/registries.toml` (built on 2026-11-18; the CLI writes `<default branch>` from the `"branch"` key the default form of `--json`'s `configuration` carries, `{"source": "default", "commit", "branch", "worktree_differs"}`, filled by the engine from the Desired state's default branch, and in that form only); or the Judged tree's own configuration as today's line writes it: `staged (declares notes)`, `staged (relocates adr)`, `staged (reforms adr)`, `staged (default branch at schema <n>, this tool reads schema <m>)`. Absent when the run stopped before choosing one. |
-  | `ledgers <digest>` | the 12 hex digits of section 2.8, over every Ledger the configuration declares, an absent one with an empty head; then ` (fetched by this run)` after a lazy fetch, ` (stated fetched)` under `--fetched`. `check` computes it from the heads its answer carries, so its `--json` is unchanged. `ledgers none read` when today's block says `ledgers: none read`. |
+  | `ledgers <digest>` | the 12 hex digits of section 2.8, over every Ledger the configuration declares, an absent one with an empty head; then ` (fetched by this run)` after a lazy fetch, ` (stated fetched)` under `--fetched`, ` (fetched earlier)` as section 2.8 says. `check` computes it from the heads its answer carries, so its `--json` is unchanged. `ledgers none read` when today's block says `ledgers: none read`. |
 
   The clause naming a tightening read from the tree, and the one naming the list-only ignore list, are printed under
   `--verbose` alone: each is a function of the Judged tree and the default branch's commit, both in the line.
@@ -1831,11 +1833,10 @@ UG-7.1, UGD-4, UG-4.3, UG-19.4 and the `POST /v1/registry` row of UG-21 rewritte
 
   `38519b3f8bc3` is the digest `tessr brief` printed at the same four Ledger heads, recomputed from the four heads
   `tessr check` printed: one digest, whichever command reads the heads.
-- **`status <registry>` names the Ledger heads it read** (decided on 2026-11-15). Its counter and its
-  states are read from the Ledger, and its stamp named no head, so two runs at one stamp could show two counters.
-  Its `--json` gains `"ledger_digest"`, the digest above, its one addition to `--json` here; its line ends with
-  `ledgers <digest>`, and its `--verbose` block with the line `ledgers: <12 hex>`, as `brief`'s does. It never
-  fetches, so the line never says `fetched by this run`.
+- **`status <registry>` names the Ledger heads it read** (decided on 2026-11-15). Its counter and its states are read
+  from the Ledger, and its stamp named no head, so two runs at one stamp could show two counters. Its `--json` gains
+  `"ledger_digest"`, the digest above, and `"fetched"`; its line ends with `ledgers <digest>`, and its `--verbose` block
+  with the line `ledgers: <12 hex>`, each with the words that say how it was fetched, as `brief`'s does.
 - **`--verbose` prints the block of today, byte for byte, in the same place**, `status <registry>`'s with its
   `ledgers:` line added. It is an option of these four
   commands alone, of `status` only with a Registry, as `--tree` and `--offset` are (section 2.4); on any other
@@ -1851,7 +1852,7 @@ UG-7.1, UGD-4, UG-4.3, UG-19.4 and the `POST /v1/registry` row of UG-21 rewritte
   digest of the paths that differ, the configuration by its source and commit, the heads by their digest, and the
   statement of freshness that changes `next:` lines. Two runs whose lines are equal read the same inputs, as two
   equal blocks do, unless two 48-bit prefixes collide; a reader who compares full ids reads `--verbose` or `--json`.
-  `--json` is unchanged but for `status <registry>`'s `ledger_digest`.
+  `--json` is unchanged but for `status <registry>`'s `ledger_digest` and `fetched`.
   The line is uncoloured, as the block is.
 - **Why.** A clean `check` printed five lines for one of verdict, one more per declared Registry, and `brief` three
   before its content (the second lazy-user audit). **What breaks if this is wrong:** a line without the Ledger
@@ -3623,7 +3624,9 @@ or that the build stood.
     each line of a log. A field that the code does not know is escaped on one line. No list says what to escape. The
     list below says what is not, and why:
     - **The text of a document that a command is asked for**, `text` and `table_header` in `tessr brief`, or a file that
-      a plan shows whole. It is what the reader asked to see, and its lines are its own.
+      a plan shows whole. It is what the reader asked to see, and its lines are its own. A passage that `tessr find`
+      prints is not one: an agent reads it among others that it did not choose. So each of its lines is escaped, and
+      `tessr` indents it by four spaces.
     - **An answer in JSON**, that of `--json`, of a tool of the MCP door and of the engine. A program opens the path or
       compares the title that it reads there. So a field parses to the value itself, and the characters above are
       written there in JSON's own escapes, `\u202e` for U+202E.

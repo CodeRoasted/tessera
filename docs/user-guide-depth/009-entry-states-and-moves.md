@@ -126,14 +126,14 @@ were fetched (UGD-17.2): after a mint in another clone, run `tessr system fetch`
 |---|---|
 | `--tree` | judges the tree it names. Without it, `tessr status <registry>` judges your working tree |
 | `--offset <n>` | starts the list at position `n`, counted from 0 |
-| `--verbose` | prints the stamp in full: its `coordinate:` and `configuration:` lines as UGD-7.2 describes them, then `ledgers: <12 hex>` |
+| `--verbose` | prints the stamp in full: its `coordinate:` and `configuration:` lines as UGD-7.2 describes them, then `ledgers: <12 hex>`, followed as the one line is by the words that say how the ledgers were fetched |
 | `--json` | prints the Tessera engine's answer (UGD-21) |
 
-In the JSON, `kind` holds the Registry's line, and `ledger_digest` the 12 hex digits. Each item of `entries` holds
-`address`, `title`, `state`, `path` and `line`, with `null` where the text line prints none. A Global entry also
-holds `names`, one `{"name", "state", "successor", "restored_from"}` for each line printed under it. `successor` is
-`null` when none is recorded. `restored_from` is the state a returned name is read in while its restore is not in
-effect, and `null` otherwise.
+In the JSON, `kind` holds the Registry's line, `ledger_digest` the 12 hex digits, and `fetched` what `tessr brief`'s
+holds (UGD-4). Each item of `entries` holds `address`, `title`, `state`, `path` and `line`, with `null` where the text
+line prints none. A Global entry also holds `names`, one `{"name", "state", "successor", "restored_from"}` for each line
+printed under it. `successor` is `null` when none is recorded. `restored_from` is the state a returned name is read in
+while its restore is not in effect, and `null` otherwise.
 
 Three uses are refused:
 
