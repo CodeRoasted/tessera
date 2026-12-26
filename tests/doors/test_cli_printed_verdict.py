@@ -1,5 +1,7 @@
-"""A verdict on the printed lines: a path that git reads as a pattern, a path that starts with a dash, an advice
-that its command does not take; then a file in the place of a folder, and a series of reverts committed by hand."""
+"""A verdict on the printed lines: a path that git reads as a pattern, a path that starts with a dash, an advice that
+its command does not take. Then a file in the place of a folder, a series of reverts stopped between two, a file with
+both of the marks that hide its changes, a move staged alone in a merge that brings no file, and a clear run on another
+branch than the default one."""
 
 from __future__ import annotations
 
@@ -10,8 +12,8 @@ from pathlib import Path
 import pytest
 
 from support.drafted import drafted_fixture
-from support.printed import ACTS, TOKEN, Scene, commands, printed
-from support.restore import decisions_fixture, land
+from support.printed import ACTS, CONFIG, TOKEN, Scene, commands, printed
+from support.restore import DEC3, decisions_fixture, land
 from support.view import ok
 from support.world import write_lf
 
@@ -155,3 +157,55 @@ def test_the_line_waits_for_a_series_of_reverts_between_two_of_them(world, tmp_p
     assert (folder / "sequencer/todo").exists() and not (folder / "REVERT_HEAD").exists(), "the premise: a series between two"
     line = printed(ok(at.tessr(*ACTS["horizon"].argv(at)), "horizon"))
     assert line.startswith("finish the revert first; then: git add "), line
+
+
+def test_the_line_takes_both_marks_off_one_file(world, tmp_path):
+    # refs: AC-462, ADR-26.2.24.2
+    _, repo = decisions_fixture(world)
+    at = Scene(world, tmp_path, repo, strangers=False)
+    path = "docs/decisions/DEC-1.md"
+    for mark in ("--assume-unchanged", "--skip-worktree"):
+        world.git(repo, "update-index", mark, "--", path)
+    assert world.git(repo, "ls-files", "-v", "--", path) == f"s {path}", "the premise: both marks"
+    refused = at.tessr("registry", "move", "decisions", "--path", "docs/adr")
+    first, *rest = commands(next(text for text in refused.err.splitlines() if "next: " in text).split("next: ")[1])
+    assert at.run(first).returncode == 0, at.story()
+    assert world.git(repo, "ls-files", "-v", "--", path) == f"H {path}", at.story()
+    assert rest and all(at.run(command).returncode == 0 for command in rest), at.story()
+
+
+def test_a_move_staged_alone_in_a_merge_that_brings_no_file_ends_no_merge(world, tmp_path):
+    # refs: AC-383, ADR-8.2, ADR-26.2.24.2
+    _, repo = drafted_fixture(world)
+    world.git(repo, "switch", "-q", "-c", "side")
+    write_lf(repo / "side.md", "# Side\n")
+    world.commit_all(repo, "side")
+    world.git(repo, "switch", "-q", "main")
+    at = Scene(world, tmp_path, repo, strangers=False)
+    world.git(repo, "merge", "-q", "--no-commit", "--no-ff", "-s", "ours", "side")
+    stood = world.git(repo, "rev-parse", "HEAD", "MERGE_HEAD")
+    assert world.git(repo, "status", "--porcelain") == "", "the premise: the merge brings nothing"
+    new = "docs/decisions/DEC-3-three.md"
+    world.git(repo, "mv", DEC3, new)
+    write_lf(repo / new, f"# Another body entirely\n\n{TOKEN}\n")
+    line = next_line(at.tessr("check"), "E-ENTRY-UNBOUND")
+    assert line.startswith("to keep the move git proves, commit it alone, then the edit; "), line
+    for command in commands(line):
+        at.run(command)
+    assert world.git(repo, "rev-parse", "HEAD", "MERGE_HEAD") == stood, at.story()
+
+
+def test_a_clear_run_on_another_branch_prints_its_commit_and_pushes_nothing(world, tmp_path):
+    # refs: AC-450, ADR-26.2.24.2
+    _, repo = drafted_fixture(world)
+    world.git(repo, "commit", "-q", "--allow-empty", "-m", "a commit of main that nobody pushed")
+    world.git(repo, "switch", "-q", "-c", "topic")
+    at = Scene(world, tmp_path, repo, strangers=False)
+    remote = world.git(repo, "ls-remote", "origin", "refs/heads/main")
+    plan = world.tessr(repo, "setup", "clear", "--plan", "--json").json()
+    line = printed(ok(at.tessr("setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear"))
+    assert "; then land that commit on main (merge or pull request)" in line and "git push" not in line, line
+    first = commands(line)[0]
+    assert at.run(first).returncode == 0, at.story()
+    assert [CONFIG] == [path for paths in at.commits() for path in paths if path == CONFIG], at.story()
+    assert world.git(repo, "ls-remote", "origin", "refs/heads/main") == remote, at.story()
