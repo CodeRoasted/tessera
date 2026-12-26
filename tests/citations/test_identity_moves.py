@@ -434,7 +434,8 @@ def test_ac276_sync_rewrites_a_stale_citation_and_one_a_move_moved_as_fix_does(w
     assert (text.code, text.out.splitlines()) == (0, [
         "rewrote stale SPEC-1.4.1 -> SPEC-1.5.3 at docs/other.md:1:13",
         "rewrote stale DEC-3.decision -> DEC-3.outcome at docs/plan.md:5:6",
-        'next: git add docs/other.md docs/plan.md && git commit -m "Record what tessr sync wrote"; land that commit on '
+        'next: git add docs/other.md docs/plan.md && git commit -m "Record what tessr sync wrote"'
+        ' -- docs/other.md docs/plan.md; land that commit on '
         "main (merge or cherry-pick)"]), text.out + text.err
 
     synced = world.tessr(repo, "sync", "--json")
@@ -510,7 +511,7 @@ def test_ac276_the_next_of_a_rewrite_stages_the_moves_file_line_it_follows(world
     answer = world.tessr(repo, act, "--json")
     assert answer.code == 0, answer.out + answer.err
     staged = "git add .tessera/moves docs/plan.md"
-    assert answer.json()["next"] == (staged + ' && git commit -m "Record what tessr sync wrote"; land that commit on '
+    assert answer.json()["next"] == (staged + ' && git commit -m "Record what tessr sync wrote" -- .tessera/moves docs/plan.md; land that commit on '
                                      "main (merge or cherry-pick)" if act == "sync" else staged), answer.out
     ran = run_bounded(["sh", "-c", staged + ' && git commit -q -m "Record the rewrite"'], cwd=repo, env=world.env,
                       capture_output=True, encoding="utf-8")

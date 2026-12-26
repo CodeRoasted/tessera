@@ -23,7 +23,7 @@ AGENT_PATHS = ["AGENTS.md", "CLAUDE.md", "llms.txt", ".claude/skills/tessera/SKI
                ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md", ".claude/plugins/tessera/hooks/hooks.json",
                ".claude/plugins/.claude-plugin/marketplace.json"]
 WRITTEN_PATHS = [*AGENT_PATHS, CONFIG]
-COMMIT = f'git add {" ".join(WRITTEN_PATHS)} && git commit -m "Set up Tessera for agents"'
+COMMIT = f'git add {" ".join(WRITTEN_PATHS)} && git commit -m "Set up Tessera for agents" -- {" ".join(WRITTEN_PATHS)}'
 TABLE = b'\n[mcp]\nclients = ["claude-code"]\n'
 ADMITS = "[mcp] admits claude-code once this commit lands on main"
 DRAFTS = ('an agent that handles Tessera should draft: the block tells it to, and policy.draft = "all" on main makes '
@@ -225,14 +225,17 @@ NOTICE = f"notice[agents]: {', '.join(STALE)} name another configuration"
 AGENTS_NEXT = "next: tessr setup agents"
 MOVED = "technical_docs/adr"
 STAGE_NEXT = f'next: git add {" ".join(STALE)}'
-MOVE_NEXT = f'{AGENTS_NEXT} && git add {" ".join(STALE)} && git commit -m "Move adr to {MOVED}" && git push origin main'
+THE_MOVE = f"{MOVED}/0001-use-postgres.md .tessera/registries.toml docs/adr/0001-use-postgres.md"
+MOVE_NEXT = (f'{AGENTS_NEXT} && git add {" ".join(STALE)} && git commit -m "Move adr to {MOVED}" -- {" ".join(STALE)} '
+             f"{THE_MOVE} && git push origin main")
 ORDER = ["CLAUDE.md", "llms.txt", ".claude/skills/tessera/SKILL.md", ".claude/skills/tessera-map/SKILL.md",
          ".claude/plugins/tessera/.claude-plugin/plugin.json", ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md",
          ".claude/plugins/tessera/hooks/hooks.json", ".claude/plugins/.claude-plugin/marketplace.json"]
 """Every file `tessr setup agents` manages in AC-348's fixture, in the order it prints them."""
 SPECS_FILE = "docs/specs/wire-format.md"
 DECLARE_NEXT = ("next: tessr setup agents && git add .tessera/registries.toml CLAUDE.md llms.txt "
-                '.claude/skills/tessera/SKILL.md && git commit -m "Declare Tessera registries" && git push origin main && '
+                '.claude/skills/tessera/SKILL.md && git commit -m "Declare Tessera registries" -- '
+                '.tessera/registries.toml CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md && git push origin main && '
                 "tessr setup converge && tessr adopt docs/specs --plan")
 
 
@@ -359,7 +362,7 @@ def test_a_file_setup_agents_never_wrote_names_no_configuration(world):
         assert not (repo / path).exists(), path
     moved = world.tessr(repo, "registry", "move", "adr", "--path", MOVED, "--json")
     assert moved.code == 0, shown(moved)
-    assert moved.json()["next"] == f'git commit -m "Move adr to {MOVED}" && git push origin main', shown(moved)
+    assert moved.json()["next"] == f'git commit -m "Move adr to {MOVED}" -- {THE_MOVE} && git push origin main', shown(moved)
     assert not [line for line in notices(world, repo) if line.startswith("notice[agents]")]
 
 

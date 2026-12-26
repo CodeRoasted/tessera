@@ -223,7 +223,8 @@ def test_ac28_sync_on_a_branch_writes_the_line_a_squash_needs(world):
     assert synced.code == 0 and synced.json()["relinks"] == [{"id": "DEC-1", "path": NEW}], synced.out
     assert moves_of(a) == LINE
     assert synced.json()["next"] == ('git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what '
-                                     'tessr sync wrote"; land that commit on main (merge or pull request)'), \
+                                     'tessr sync wrote"'
+                                     ' -- .tessera/.gitattributes .tessera/moves; land that commit on main (merge or pull request)'), \
         "the line it appended, committed on the branch, then landed"
     world.commit_all(a, "the line sync wrote")
     land(world, a, "refactor", "squash")
@@ -1049,7 +1050,7 @@ def test_ac28_sync_record_and_deletion_texts_as_the_criterion_writes_them(world)
     same("the plan says it has work", "nothing to sync" in plan, False)
     synced = world.tessr(b, "sync").out.splitlines()
     same("the applied sync's next, last", synced[-1:],
-         ['next: git add .tessera/moves && git commit -m "Record what tessr sync wrote" && git push '
+         ['next: git add .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/moves && git push '
           'origin main'])
     same("the applied sync's records, before it", synced[-6:-1],
          [f"recorded move DEC-1 {OLD} -> {NEW}", f"recorded move DEC-2 {TWO} -> {TWO_NEW}",

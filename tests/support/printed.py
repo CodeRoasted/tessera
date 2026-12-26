@@ -123,34 +123,39 @@ AGENT_FILES = ("AGENTS.md", "CLAUDE.md", "llms.txt", ".claude/skills/tessera/SKI
 NAMING = ("AGENTS.md", "llms.txt", ".claude/skills/tessera/SKILL.md")
 """The agent files that name where a Registry's documents are."""
 MOVED = tuple(f"docs/{folder}/DEC-{number}.md" for folder in ("decisions", "moved") for number in range(1, 6))
+_THE_MOVE = " ".join((*MOVED[5:], CONFIG, *MOVED[:5]))
+"""What a line names of a move that is staged: the new names, the configuration, the old names."""
 PUSH = " && git push origin main"
 
 ACTS = {
     "sync": Act(_merged_lines, _typed("sync"), (MOVES,),
-                f'git add {MOVES} && git commit -m "Record what tessr sync wrote"{PUSH}'),
+                f'git add {MOVES} && git commit -m "Record what tessr sync wrote" -- {MOVES}{PUSH}'),
     "draft-start": Act(lambda world: cache(world, start=False)[1], _typed("draft", "start"), (ATTRIBUTES, MOVES),
-                       f'git add {MOVES} {ATTRIBUTES} && git commit -m "Draft every act"'),
+                       f'git add {MOVES} {ATTRIBUTES} && git commit -m "Draft every act" -- {MOVES} {ATTRIBUTES}'),
     "draft-stop": Act(_drafted, _validated, (MOVES, "docs/decisions/DEC-6.md", "docs/decisions/DEC-draft-<draft>-1.md"), "?"),
     "restore": Act(lambda world: cache(world)[1], _typed("ledger", "restore", "DEC-2"), (MOVES,),
-                   f'git add {MOVES} && git commit -m "Restore DEC-2"; land that commit on main (merge or pull request)'),
+                   f'git add {MOVES} && git commit -m "Restore DEC-2"'
+                   f' -- {MOVES}; land that commit on main (merge or pull request)'),
     "converge": Act(_without_attributes, _typed("setup", "converge"), (".gitattributes",),
-                    f'git add .gitattributes && git commit -m "Merge registry rows by union"{PUSH}'),
+                    f'git add .gitattributes && git commit -m "Merge registry rows by union" -- .gitattributes{PUSH}'),
     "horizon": Act(lambda world: drafted_fixture(world)[1], _horizon, (CONFIG,),
-                   f'git add {CONFIG} && git commit -m "Move the horizon to <sha>"{PUSH}'),
+                   f'git add {CONFIG} && git commit -m "Move the horizon to <sha>" -- {CONFIG}{PUSH}'),
     "clear": Act(lambda world: drafted_fixture(world)[1], _clear, (".gitattributes", CONFIG),
-                 f'git commit -m "Clear Tessera"{PUSH} && tessr setup clear --plan'),
+                 f'git commit -m "Clear Tessera" -- {CONFIG} .gitattributes{PUSH} && tessr setup clear --plan'),
     "declare": Act(_numbered_document, _declare, (CONFIG, SPEC),
-                   f'git add {CONFIG} {SPEC} && git commit -m "Declare Tessera registries"{PUSH} && tessr setup converge '
+                   f'git add {CONFIG} {SPEC} && git commit -m "Declare Tessera registries"'
+                   f' -- {CONFIG} {SPEC}{PUSH} && tessr setup converge '
                    "&& tessr adopt docs/specs --plan"),
     "agents": Act(lambda world: drafted_fixture(world)[1], _typed("setup", "agents"), (*AGENT_FILES, CONFIG),
-                  f'git add {" ".join((*AGENT_FILES, CONFIG))} && git commit -m "Set up Tessera for agents"{PUSH}'),
+                  f'git add {" ".join((*AGENT_FILES, CONFIG))} && git commit -m "Set up Tessera for agents"'
+                  f' -- {" ".join((*AGENT_FILES, CONFIG))}{PUSH}'),
     "move": Act(lambda world: drafted_fixture(world)[1],
                 _typed("registry", "move", "decisions", "--path", "docs/moved"), (CONFIG, *MOVED),
-                f'git commit -m "Move decisions to docs/moved"{PUSH}'),
+                f'git commit -m "Move decisions to docs/moved" -- {_THE_MOVE}{PUSH}'),
     "move-with-agents": Act(with_agents, _typed("registry", "move", "decisions", "--path", "docs/moved"),
                             (CONFIG, *MOVED, *NAMING),
                             f'tessr setup agents && git add {" ".join(NAMING)} && git commit -m '
-                            f'"Move decisions to docs/moved"{PUSH}'),
+                            f'"Move decisions to docs/moved" -- {" ".join(NAMING)} {_THE_MOVE}{PUSH}'),
 }
 
 

@@ -22,7 +22,7 @@ from support.routes import run_route
 from support.world import run_bounded, write_lf
 
 CONFIG = ".tessera/registries.toml"
-COMMIT = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries"'
+COMMIT = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml'
 PUSH = "git push origin main"
 ADR_TABLE = """\
 [registries.adr]
@@ -707,7 +707,7 @@ def test_ac415_global_creates_the_file_appends_the_tables_and_its_next_lands_the
                         "names column Name, aliases column Aliases"), shown(result)
     next_line = lines[-1].removeprefix("next: ")
     assert next_line == ('git add .tessera/registries.toml docs/lexicon.md && git commit -m "Declare the global '
-                         'registry" && git push origin main'), shown(result)
+                         'registry" -- .tessera/registries.toml docs/lexicon.md && git push origin main'), shown(result)
     run_next(world, repo, tmp_path, next_line)
     clean(world, repo)
     alone = run_bounded([sys.executable, "-m", "tessr", "mint", "lexicon", "Ledger"], cwd=repo, env=world.env,
@@ -782,14 +782,16 @@ def test_a_global_declaration_with_no_hook_ends_on_init_with_a_row_or_none(world
     world.git(repo, "push", "-q", "origin", "main")
     result = declare(world, repo, tmp_path, LEXICON, "--global")
     assert result.code == 0, shown(result)
-    assert last_line(result) == (f'next: git add .tessera/registries.toml && git commit -m "Declare the global registry" '
+    assert last_line(result) == (f'next: git add .tessera/registries.toml && git commit -m "Declare the global registry"'
+                                 ' -- .tessera/registries.toml '
                                  f"&& {PUSH} && tessr init"), shown(result)
     world.git(repo, "checkout", "-q", "--", CONFIG)
     write_lf(repo / LEXICON, NEW_TABLE)
     world.commit_all(repo, "an empty lexicon")
     world.git(repo, "push", "-q", "origin", "main")
     empty = declare(world, repo, tmp_path, LEXICON, "--global")
-    assert last_line(empty) == (f'next: git add .tessera/registries.toml && git commit -m "Declare the global registry" '
+    assert last_line(empty) == (f'next: git add .tessera/registries.toml && git commit -m "Declare the global registry"'
+                                ' -- .tessera/registries.toml '
                                 f"&& {PUSH} && tessr init"), shown(empty)
 
 
@@ -801,7 +803,8 @@ def test_a_landing_off_the_default_branch_with_nothing_after_it_ends_on_its_word
     result = declare(world, repo, tmp_path, LEXICON, "--global")
     assert result.code == 0, shown(result)
     assert last_line(result) == (f'next: git add .tessera/registries.toml {LEXICON} && git commit -m "Declare the global '
-                                 'registry"; land that commit on main (merge or pull request)'), shown(result)
+                                 'registry"'
+                                 f' -- .tessera/registries.toml {LEXICON}; land that commit on main (merge or pull request)'), shown(result)
 
 
 def test_a_declaration_committed_off_the_default_branch_with_no_hook_names_init_after_the_plan(world, tmp_path):

@@ -116,7 +116,7 @@ DRAFTS = {f"docs/adr/PROP-00{n}-x{n}.md": f"# P{n}\n\n## 1. Topic {n}\n\nText.\n
 TITLED = "{PREFIX}-{n:03}-{title}.md"
 DOCUMENT = ('{"kind": "markdown", "labels": [{"on": "heading", "shape": "number", "syntax": "{label}. ", '
             '"required": true}]}')
-PART_NEXT = 'git add .tessera/registries.toml && git commit -m "Land a part of tessr setup detect adr"'
+PART_NEXT = 'git add .tessera/registries.toml && git commit -m "Land a part of tessr setup detect adr" -- .tessera/registries.toml'
 
 
 def parts_repo(world, tmp_path: Path, remote: bool) -> Path:

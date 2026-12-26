@@ -484,7 +484,7 @@ def test_ac478_the_tree_drafts_from_the_validation_until_its_commit(world):
     before = untouched(world, remote, a)
     third = ok(world.tessr(a, "draft", "stop"), "nothing drafted since")
     assert third.out.splitlines()[0] == "drafting: validated, not committed", third.out
-    assert third.out.splitlines()[-1].startswith("next: git add ") and 'git commit -m "Validate the draft"' in \
+    assert third.out.splitlines()[-1].startswith("next: git add ") and 'git commit -m "Validate the draft" -- ' in \
         third.out.splitlines()[-1], third.out
     assert untouched(world, remote, a) == before, "it writes nothing"
     committed_as_named(world, a, third.out.splitlines()[-1])
@@ -1115,7 +1115,7 @@ def test_ac482_draft_start_ends_with_its_commit(world):
 
     remote, a = cache(world, start=False)
     started = ok(world.tessr(a, "draft", "start"), "draft start").out.splitlines()
-    commit = 'next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act"'
+    commit = 'next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act" -- .tessera/moves .tessera/.gitattributes'
     assert started[-1] == commit, started
     again = ok(world.tessr(a, "draft", "start"), "draft start again").out.splitlines()
     assert again == ["drafting: .tessera/moves already holds the line \"drafting\"", commit], again
@@ -1127,7 +1127,7 @@ def test_ac482_draft_start_ends_with_its_commit(world):
     write_lf(a / ".tessera/moves", "")
     world.commit_all(a, "the line deleted, the file kept")
     restarted = ok(world.tessr(a, "draft", "start"), "a start with the attributes committed").out.splitlines()
-    assert restarted[-1] == 'next: git add .tessera/moves && git commit -m "Draft every act"', restarted
+    assert restarted[-1] == 'next: git add .tessera/moves && git commit -m "Draft every act" -- .tessera/moves', restarted
 
 
 def test_ac482_a_drafted_ending_another_clone_recorded_meanwhile_is_no_ending(world):

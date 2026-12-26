@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +23,9 @@ from support.recovery import cleared, diff_state, first_run, git_state, next_lin
 from support.world import write_lf
 from support.terminal import interrupted_at_prompt
 from tessr.foundation.gitio import Git
+
+CLEARING = re.compile(r'git commit -m "Clear Tessera" -- (\S.*?) && git push origin main && tessr setup clear --plan')
+"""The line that lands the first run, and the files that it names."""
 
 CLEARED = "refs/tessera/cleared"
 CONFIG = """\
@@ -222,7 +227,8 @@ def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_t
     named = clear_undo(world, a, undo.removeprefix("if this clear was a mistake: "), hooks=True)
     assert named == sorted(line.split("\t", 1)[1] for line in staged), undo
     then = next_line(applied.out)
-    assert then == 'git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan', applied.out
+    then_named = CLEARING.fullmatch(then)
+    assert then_named and sorted(shlex.split(then_named[1])) == named, applied.out
     shell(world, a, then)
 
     second = planned(world, a, remote)
@@ -498,7 +504,8 @@ def test_ac354_in_local_mode_the_remote_part_is_one_transaction_and_the_witness_
     assert {item["ref"]: item["head"] for item in first["waiting"]} == heads, first["waiting"]
     applied = ok(world.tessr(repo, "setup", "clear", "--confirm", "acme", "--digest", first["digest"]),
                  "the first run in local mode")
-    assert next_line(applied.out) == 'git commit -m "Clear Tessera" && tessr setup clear --plan', applied.out
+    assert next_line(applied.out) == \
+        'git commit -m "Clear Tessera" -- .tessera/registries.toml && tessr setup clear --plan', applied.out
     assert world.remote_refs(repo, "refs/tessera/") == heads, "the first run deletes no ledger"
     shell(world, repo, next_line(applied.out))
     plan = planned(world, repo, None)
@@ -622,7 +629,7 @@ def test_ac354_interactive_prompt(world):
             assert b"E-CLEAR-CONFIRM" in err and world.remote_refs(fixture.remote) == before, err
         else:
             assert world.remote_refs(fixture.remote) == before, "the first run moves nothing on the remote"
-            assert b'next: git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan' in out, out
+            assert CLEARING.fullmatch(next_line(out.decode("utf-8"))), out
 
 
 def test_ac354_an_edited_block_or_file_is_kept_whole_and_left_byte_unchanged(world):
