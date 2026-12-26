@@ -1548,14 +1548,9 @@ def sent(value: object) -> str:
 
 
 def rendered(errors: dict[str, Any] | list[dict[str, Any]], command: str | None = None) -> str:
-    """The wire's errors, one error or a list, rendered in the one message shape, one after another; a `next:` that
-    several `E-CHECK-LEDGER` in a row share is written once, after the last (ADR-23.2.6)."""
-    listed = errors if isinstance(errors, list) else [errors]
-    texts = [Diagnostic.from_json(error).render(command) for error in listed]
-    for at, (error, later) in enumerate(zip(listed, listed[1:])):
-        if error["code"] == later["code"] == "E-CHECK-LEDGER" and error["next"] == later["next"]:
-            texts[at] = texts[at].removesuffix(f"\n  next: {error['next']}")
-    return "\n".join(texts)
+    """The wire's errors, one error or a list, rendered in the one message shape, one after another."""
+    return "\n".join(Diagnostic.from_json(error).render(command)
+                     for error in (errors if isinstance(errors, list) else [errors]))
 
 
 RETIRED_SUGGESTION = "; retired"

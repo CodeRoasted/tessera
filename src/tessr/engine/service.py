@@ -2379,7 +2379,7 @@ class Service:
         counted, parsed = reach.counted, parse_address(relaxed_reading(state, address) or address)
         if counted is not None and key == counted.names.key and parsed is not None and all(
                 row.number != parsed.number for row in heads[key].rows):
-            raise TesseraError(counted.refusal(read))
+            raise TesseraError(counted.refusal(self._drafting() is not None, read))
         return heads
 
     def _needed_view(self, reach: checking.Reach, keys: Iterable[str], read: Callable[[str], str]
@@ -3822,7 +3822,7 @@ class Service:
         if self.git.is_shallow():
             raise TesseraError(checking.shallow_refusal(self.git, tree_label, None).errors)
         if reach.counted is not None:
-            raise TesseraError(reach.counted.refusal())
+            raise TesseraError(reach.counted.refusal(self._drafting() is not None))
         tree, state, configuration = self._configured(reach)
         coordinate = outcome.coordinate
         projection = reach.projection

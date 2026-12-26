@@ -2098,19 +2098,23 @@ def prefix_errors(git: Git, state: DesiredState, refs: dict[str, str]) -> list[D
 def ledger_errors(git: Git, index: DerivedIndex, state: DesiredState, view: "LedgerView",
                   undo: dict[str, str] | None = None, refreshed: bool = False,
                   declares: tuple[str, ...] = ()) -> list[Diagnostic]:
-    """`E-CHECK-LEDGER` for each declared ledger the clone lacks: both ways out (`ways_out`, one line for all, `declares`
-    the keys that have not landed), after the way back from a purge of it
+    """`E-CHECK-LEDGER` for each declared ledger the clone lacks, the Global registry's that of every reader
+    (`Counted.refusal`, `declares` as `counted` reads it): its fetch, after the way back from a purge of it
     this clone can put back (`undo`, ADR-34.2.6). For a Registry whose history shows a Ledger granted its numbers
     (`converge.absent_evidence`, ADR-2.2), the request's own fetch having brought no ref of it, the `next:` is
     `E-ALLOC-ABSENT`'s, which no fetch can replace: in a run that follows that fetch (`refreshed`), or as the
     after-fetch form a lazy fetch that moved nothing gives (`Diagnostic.after_fetch`). A `--fetched` that states the
     fetch alone keeps the fetch, since this clone may never have fetched the Ledger its remote holds."""
     out = []
+    names = counted(state, view.refs, declares)
     for key in sorted(state.ledger_keys()):
         if key in view.refs:
             continue
+        if names is not None and key == names.names.key:
+            out.append(names.refusal(drafts_here(git, state)))
+            continue
         held = (undo or {}).get(key)
-        fetching = ledger.undo_first(key, held, ways_out(key not in declares, state.local_mode))
+        fetching = ledger.undo_first(key, held, fetch_next(state))
         registry = state.registries.get(key)
         evidence = (absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
                                     cleared_counter(git, state, registry.prefix)) if registry is not None else None)
@@ -2123,17 +2127,6 @@ def ledger_errors(git: Git, index: DerivedIndex, state: DesiredState, view: "Led
                               absent if absent is not None and refreshed else fetching, path=NOWHERE,
                               after_fetch=after))
     return out
-
-
-def ways_out(landed: bool, local: bool, read: str | None = None) -> str:
-    """The `next:` of a refusal for want of a Ledger that nobody may have started (ADR-23.2.6), both ways out: the
-    fetch, then `read`, the read as typed; and the start of the numbers by their owner. `landed`, whether the default
-    branch declares its Registry."""
-    start = "whoever owns these numbers: tessr setup converge"
-    if local:
-        return f"if another clone holds the ledger, work there; if none does, {start}"
-    fetching = count_next(landed, True) if not landed else f"with a network: {FETCH_NEXT}" + (f" && {read}" if read else "")
-    return f"{fetching}; if a fetch finds no ledger, {start}"
 
 
 @dataclass(frozen=True)
@@ -2219,11 +2212,19 @@ class Counted:
         """The `next:` of the notice beside a count."""
         return count_next(self.landed, self.fetchable)
 
-    def refusal(self, read: str | None = None) -> Diagnostic:
-        """`E-CHECK-LEDGER` where a count is no answer, its `next:` both ways out (`ways_out`)."""
+    def refusal(self, drafting: bool, read: str | None = None) -> Diagnostic:
+        """`E-CHECK-LEDGER` where a count is no answer, its `next:` both ways out: the fetch, then `read`, the read as
+        typed; and the start of the numbers by their owner, who validates the draft where the clone drafts every act
+        (`drafting`, `drafts_here`)."""
         key = self.names.key
+        start = "whoever owns these numbers" + (" validates the draft: tessr draft stop --plan" if drafting else
+                                                ": tessr setup converge")
+        fetching = (self.next() if not self.landed else
+                    f"with a network: {FETCH_NEXT}" + (f" && {read}" if read is not None else ""))
         return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), f"the ledger of registry {key} is not in this clone",
-                          "a fetched ledger", "no ref", ways_out(self.landed, self.local, read), path=NOWHERE)
+                          "a fetched ledger", "no ref",
+                          f"if another clone holds the ledger, work there; if none does, {start}" if self.local else
+                          f"{fetching}; if a fetch finds no ledger, {start}", path=NOWHERE)
 
     def held(self, answer: Any) -> bool:
         """Whether an object of `answer` holds a count."""
@@ -2254,6 +2255,11 @@ class Counted:
         texts = (text for value in item.values() for text in (value if isinstance(value, list) else (value,)))
         return sorted({text for text in texts if isinstance(text, str) and text.startswith(lead)
                        and text[len(lead):].isdecimal()})
+
+
+def drafts_here(git: Git, state: DesiredState) -> bool:
+    """Whether the working tree drafts every act, so that `tessr setup converge` starts no numbers from it."""
+    return moving.worktree_drafting(git, state.default_branch if state.draft_all else None).on
 
 
 def counted(state: DesiredState, refs: Mapping[str, str], declares: tuple[str, ...] = (),
@@ -2905,7 +2911,7 @@ class Reach:
         if self.never_fetched(key):
             names = self.counted
             if names is not None and key == names.names.key:
-                return names.refusal(read)
+                return names.refusal(drafts_here(self.git, state), read)
             message = f"the ledger of registry {key} is not in this clone"
             return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), message, "a fetched ledger", "no ref",
                               ledger.undo_first(key, undo, f"{fetch_next(state)} && {read}"), path=NOWHERE)
