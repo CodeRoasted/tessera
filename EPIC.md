@@ -6,7 +6,7 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
-**Orders read: up to E9, A6** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+**Orders read: up to E10, A6** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
 ## Pieces
 
@@ -45,7 +45,9 @@ A withheld file's name inside a longer shown one stays a hit (E8), on her condit
 
 Under `redact`, an Address with a letter joined to it, `ADR-12a`, is not refused, and is listed before the file is written, with the question (E9).
 
-**Open, and it stops nothing:** where a shown `audit-log.md` stands beside a withheld `audit_log.md`, the last name alone stays in the file, as it does for two files of one name; the folder with it is refused. Recommendation: accept, stated in the record.
+Where a withheld thing may stand in the text and a refusal would hit honest names, no refusal: a line in the list before the file is written, and a sentence in the record (E10, a rule for all that follow). First case: a shown `audit-log.md` beside a withheld `audit_log.md`.
+
+Nothing is open.
 
 ## Found beside the pieces
 
@@ -53,7 +55,7 @@ Under `redact`, an Address with a letter joined to it, `ADR-12a`, is not refused
 
 ## Next step
 
-2026-12-26 04:20 UTC: the gate and the stray copy are repaired after their judges, each by a fresh builder, then judged again; the last case of the unwritable names waits for its tests.
+2026-12-26 04:18 UTC: the gate and the stray copy are repaired after their judges, each by a fresh builder, then judged again; the last case of the unwritable names waits for its tests.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
