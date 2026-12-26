@@ -130,7 +130,7 @@ jobs:
   part:
     name: part ${{ matrix.part }}
     needs: [drafting, preflight]
-    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    if: ${{ !cancelled() && needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
@@ -420,7 +420,7 @@ jobs:
   # design on a dispatch of 3.13 or 3.14; this job runs them on 3.12 whatever the event's Python. A skip here fails.
   unicode-15:
     needs: [drafting, preflight]
-    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    if: ${{ !cancelled() && needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
