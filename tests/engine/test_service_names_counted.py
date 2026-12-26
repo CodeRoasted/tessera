@@ -196,10 +196,10 @@ def standing(world, place: str):
     return me
 
 
-def export(world, me):
+def export(world, me, *tree: str):
     policy, file = world.root / "views.toml", world.root / "records.kb.zip"
     write_lf(policy, VIEW)
-    result = world.tessr(me, "kb", "export", "records", "--policy", str(policy), "--out", str(file))
+    result = world.tessr(me, "kb", "export", "records", "--policy", str(policy), "--out", str(file), *tree)
     return result, sorted(path.name for path in world.root.glob("records.kb*"))
 
 
@@ -209,7 +209,7 @@ def test_no_graph_and_no_export_is_written_from_a_count(world, place):
     me = standing(world, place)
     graph = world.tessr(me, "system", "graph")
     coded = world.tessr(me, "system", "graph", "--json")
-    exported, written = export(world, me)
+    exported, written = export(world, me, *(("--tree", "HEAD") if place == "unlanded" else ()))
     assert names.refused(graph, names.NO_FILE[place]), graph
     assert coded.code == 2 and coded.json().get("error", {}).get("code") == "E-CHECK-LEDGER", coded.out[:300]
     assert names.refused(exported, names.NO_FILE[place]) and written == [], (exported, written)
