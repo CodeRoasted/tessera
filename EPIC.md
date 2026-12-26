@@ -6,7 +6,7 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
-**Orders read: up to E11, A7** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+**Orders read: up to E12, A7** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
 ## Pieces
 
@@ -20,7 +20,7 @@ Status: running
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `28b34602b` |
 | 6. Code of the stray copy | accepted at `abc993812`; its judge refuses one small commit made since: a part of it is taken out, a part repaired, then he looks again | `--stray-repair` | `9a148229a` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; two printed answers repaired since, with their tests | `--names-build` | `0967d27ca` |
-| 8. The join of the three pieces | all in but the last commit of the stray copy; the whole suite runs on it: kb 1,545 green, engine 975 green and one red, which that commit is thought to cause | `--join` | `bcd7492ab` |
+| 8. The join of the three pieces | main merged with #438, six conflicts resolved by hand, both sides kept; the tests nearest to them are queued; the last commit of the stray copy is still to come | `--join` | `4971447e4` |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
 
@@ -61,7 +61,7 @@ Nothing is open.
 
 A trial join of the three pieces stands on `epic/safe-exports--join`: one conflict, two criteria added at one place. Before the last join, the words "Decided, not built" leave the texts that this epic builds.
 
-2026-12-26 08:27 UTC: the three pieces are joined on `epic/safe-exports--join`, and the whole suite runs on the join in the container, folder by folder. One small commit of the stray copy is repaired and judged once more. Then: the commits grouped on a branch of its own name, one whole run on GitHub, the owner's page.
+2026-12-26 09:05 UTC: the join holds main with #438. The builder of the stray copy runs the tests of its last commit, which its judge then reads. Then: the commits grouped on a branch of its own name, one whole run on GitHub, the owner's page.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
