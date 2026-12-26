@@ -1798,8 +1798,9 @@ def _named(item: dict[str, Any]) -> str:
     double quotes, then its state in parentheses when it is retired, removed or released; a global entry, suggested
     by its name alone and never its number (ADR-23.2.10), has no title, so its state alone; empty with neither. It
     stands on a line of its own because a title is a document's text: on the command's line a shell would read it,
-    whatever quotes it, as zsh at a prompt reads the words after a `#`."""
-    said = [literal(item["title"])] if item["title"] is not None and item.get("name") is None else []
+    whatever quotes it, as zsh at a prompt reads the words after a `#`. Alone there, a double quote in it ends nothing, so
+    none is escaped."""
+    said = [f'"{item["title"]}"'] if item["title"] is not None and item.get("name") is None else []
     if item.get("superseded_by"):
         last = item["superseded_by"][-1]
         said.append(f"(retired; superseded by {last.get('name') or last['address']})")
