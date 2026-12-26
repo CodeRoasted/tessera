@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from support.printed import SECOND_MISTAKE, clear_undo
 from support.view import ok
 from support.world import TESSR_SHIM, command_shim, git_shell, path_first, run_bounded, write_lf
 from tessr.config.config import SCHEMA_VERSION
@@ -178,7 +179,9 @@ def test_ac450_a_clear_run_by_mistake_is_put_back_by_the_restore_and_the_push_it
     plan = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "clear plan").json()
     first = ok(world.tessr(a, "setup", "clear", "--confirm", "undo", "--digest", plan["digest"]), "clear").out
     undo = next(line for line in first.splitlines() if line.startswith("if this clear was a mistake: "))
-    assert undo == "if this clear was a mistake: git restore --staged --worktree . && tessr setup hooks", first
+    assert clear_undo(world, a, undo.removeprefix("if this clear was a mistake: "), hooks=False) == [
+        ".gitattributes", ".tessera/registries.toml"], \
+        f"each file the run changed, and no hook where it removed none:\n{first}"
     printed(world, a, undo.split(": ", 1)[1])
     assert world.git(a, "status", "--porcelain") == "", "the first run's way back leaves the tree as it was"
     assert read() == before, "status, each registry's status and check print what they printed before the clear"
@@ -191,7 +194,7 @@ def test_ac450_a_clear_run_by_mistake_is_put_back_by_the_restore_and_the_push_it
     second = ok(world.tessr(a, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]),
                 "the second run").out
     lines = second.splitlines()
-    undo = next(line for line in lines if line.startswith("if this clear was a mistake: "))
+    undo = next(line for line in lines if line.startswith(SECOND_MISTAKE))
     command = undo.split(": ", 1)[1]
     pushed = {item["ref"]: item["head"] for item in plan["remote_refs"]}
     assert command == (f"git push origin {' '.join(f'{oid}:{name}' for name, oid in sorted(pushed.items()))} && git "
@@ -239,7 +242,7 @@ def test_ac450_in_local_mode_a_clear_is_put_back_by_the_update_ref_lines_it_prin
     plan = ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), "the second run's plan").json()
     second = ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]),
                 "the second run").out
-    undo = next(line for line in second.splitlines() if line.startswith("if this clear was a mistake: "))
+    undo = next(line for line in second.splitlines() if line.startswith(SECOND_MISTAKE))
     command = undo.split(": ", 1)[1]
     assert all(f"git update-ref {name} {oid} ''" in command for name, oid in heads.items()), command
     assert command.endswith(f" && git revert --no-edit {removed}"), command

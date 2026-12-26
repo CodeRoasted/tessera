@@ -23,5 +23,5 @@ tessr init > /dev/null
 $ tessr setup horizon HEAD
 the horizon 203da6d45812 frees no number
 wrote the working-tree configuration (not committed)
-next: git add .tessera/registries.toml && git commit -m "Move the horizon to 203da6d45812" && git push origin main
+next: git add .tessera/registries.toml && git commit -m "Move the horizon to 203da6d45812" -- .tessera/registries.toml && git push origin main
 ```

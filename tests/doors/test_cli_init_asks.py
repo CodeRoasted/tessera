@@ -64,7 +64,8 @@ ENDED_REFUSAL = ("tessr: error[E-INIT-ASK]: .tessera/registries.toml: the input 
                  "answered, and nothing was written; expected an answer to pattern, found the end of input.\n"
                  + ASK_REFUSAL.split("\n", 1)[1])
 """An end of input at AC-366's last question (ADR-26.2.24.2): its own message, the `next:` unchanged."""
-LANDING_NEXT = ('git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && '
+LANDING_NEXT = ('git add .tessera/registries.toml && git commit -m "Declare Tessera registries"'
+                ' -- .tessera/registries.toml && git push origin main && '
                 "tessr init")
 NOTHING_NEXT = ("next: to run it again: tessr init; to declare a folder: tessr setup declare <folder> --prefix "
                 "<PREFIX>")

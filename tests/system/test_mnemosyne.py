@@ -241,7 +241,7 @@ class Desk:
         contexts = {"vars": names, "github": {"token": JOB_TOKEN}}
         env = {name: filled(value, contexts) for name, value in {**job()["env"], **steps[0]["env"]}.items()}
         return {**env, "GITHUB_EVENT_NAME": "issue_comment", "GITHUB_EVENT_PATH": str(self.root / "event.json"),
-                "GITHUB_REPOSITORY": "o/r", "GITHUB_API_URL": self.stand.url, "GITHUB_RUN_ID": "44",
+                "GITHUB_REPOSITORY": "o/r", "GITHUB_API_URL": self.stand.url, "GITHUB_RUN_ID": "44", "GITHUB_RUN_ATTEMPT": "1",
                 "GITHUB_SERVER_URL": "https://github.com", "GITHUB_ACTOR_ID": str(given["sender"]["id"]),
                 "GITHUB_TRIGGERING_ACTOR": given["sender"]["login"], "GITHUB_WORKSPACE": str(self.workspace),
                 "RUNNER_TEMP": str(self.root), "ANTHROPIC_BASE_URL": self.stand.url,

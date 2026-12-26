@@ -309,8 +309,8 @@ commit, the line stops before `;`.
 ## 7. The rename lines
 
 After each Registry's coverage, `tessr setup detect` prints one `rename:` line per file that needs one, with or
-without `--plan`. It moves nothing: each line is a command you run from the root of your repository. A second `--plan`
-then lists only the withheld files.
+without `--plan`. It moves nothing: each line is a command for you to run. A second `--plan` then lists only the
+withheld files.
 
 Here are the lines of three registries: `decisions` under the default template `{PREFIX}-{n}.md`, `notes` under
 `{n:04}-{title}.md` and `rfc` under `{PREFIX}-{n}/README.md`.
@@ -340,7 +340,7 @@ printf '# DEC-6 — Auth flow\n' > docs/decisions/DEC-0006-auth-flow.md
 
 ```
 $ tessr setup detect --plan | grep '^  rename:'
-  rename: mv -- docs/decisions/DEC-0006-auth-flow.md docs/decisions/DEC-6.md
+  rename: mv -n -- docs/decisions/DEC-0006-auth-flow.md docs/decisions/DEC-6.md
   rename: git mv -- docs/decisions/DEC-012.md docs/decisions/DEC-12.md
   rename: docs/decisions/DEC-07-replay-order.md: states 7; duplicate
   rename: docs/decisions/DEC-7.md: states 7; duplicate
@@ -349,8 +349,8 @@ $ tessr setup detect --plan | grep '^  rename:'
 ```
 
 - A file the git index holds gets `git mv -- <from> <to>`.
-- An untracked file gets `mv -- <from> <to>`, since `git mv` refuses it. It stays untracked under its new name, and is
-  adopted as any other untracked candidate (UGD-9).
+- An untracked file gets `mv -n -- <from> <to>`, since `git mv` refuses it. `-n` never replaces a file. It stays
+  untracked under its new name, and is adopted as any other untracked candidate (UGD-9).
 - When the target's folder does not exist, the command starts with `mkdir -p -- <folder> && `, as under a template
   with a folder part, `{PREFIX}-{n}/README.md`.
 - Paths are relative to the repository root. A path holding a character other than `A` to `Z`, `a` to `z`, `0` to

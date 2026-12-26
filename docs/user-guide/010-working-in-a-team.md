@@ -64,17 +64,18 @@ back.
 <commit>` with the tip your branch had: `ORIG_HEAD` just after a rebase, and else a line of `git reflog`.
 
 `git merge --squash` gives the same message as soon as the squash is staged, with the same choice. `tessr fix` repairs
-every line named. The commit is refused until you choose. If you meant what the lines name now, this commits them as
-written, with git's message and its co-authors:
+every line named. The commit is refused until you choose. If you meant what the lines name now, this keeps them as
+written:
 
 <!-- replay: not run: a command for a squash the hook refused -->
 
 ```
-mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" && git commit --no-edit
+mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)"
 ```
 
-The commit takes git's message, not one you gave with `-m`. To give your own, put `-m "<your message>"` in place of
-`--no-edit`.
+Then commit the squash: `git commit --no-edit` takes git's message and its co-authors, and `-m "<your message>"` in
+place of `--no-edit` gives your own. Either commits everything that is staged. So first take out each file that is not
+part of the squash, with `git restore --staged -- <file>`.
 
 It keeps every line that you have not repaired, so repair the others first. The hook then says how many it kept, and
 every other check still runs.

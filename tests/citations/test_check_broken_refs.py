@@ -77,7 +77,7 @@ def named_files(repo: Path, line: str) -> set[str]:
     """The files of the git directory that `line` names, by their path in it, those it makes aside."""
     words = (word.strip("'\"") for word in re.split(r"[\s;]+", line))
     return {Path(word).relative_to(repo / ".git").as_posix() for word in words
-            if Path(word).is_relative_to(repo / ".git") and not word.endswith(".aside")}
+            if Path(word).is_relative_to(repo / ".git") and not word.rstrip("/").endswith(".aside")}
 
 
 BROKEN = (*CHECKS, STATUS)
@@ -106,7 +106,7 @@ def test_a_broken_branch_under_head_is_the_file_named_and_never_head_s_own(world
     (written,) = [command for command in commands(error["next"]) if "update-ref" in command]
     assert written.endswith(" <id>" if logged == "no reflog" else f" {oid}"), "not the last commit that a reflog holds"
     ran = repaired(world, repo, error["next"])
-    assert (repo / ".git/refs-heads-topic.aside").read_bytes() == b"word\n", ran
+    assert (repo / ".git/refs-heads-topic.aside/topic").read_bytes() == b"word\n", ran
     assert (repo / ".git/HEAD").read_bytes() == head and world.git(repo, "rev-parse", "HEAD") == oid, ran
     assert ask(world, repo, BROKEN) == wanted, ran
 

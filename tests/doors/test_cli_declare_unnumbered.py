@@ -17,8 +17,8 @@ from support.check import shim
 from support.declaring import CONFIG, DRAFTS, Reader, adopted, project
 from support.world import write_lf
 
-ADD = 'git add docs/specs/auth-handshake.md docs/specs/wire-format.md && git commit -m "Add the documents"'
-COMMIT = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries"'
+ADD = 'git add docs/specs/auth-handshake.md docs/specs/wire-format.md && git commit -m "Add the documents" -- docs/specs/auth-handshake.md docs/specs/wire-format.md'
+COMMIT = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml'
 ADOPTION = "tessr setup converge && tessr adopt docs/specs --plan"
 
 
@@ -121,7 +121,7 @@ def test_a_folder_that_mixes_numbered_and_unnumbered_documents_lands_whole(world
         world.git(repo, "switch", "-q", "-c", branch)
     drafts(repo, {"docs/specs/SPEC-4.md": "# Retry budget\n"})
     line = declare(world, repo, tmp_path)
-    assert line.startswith("git add docs/specs/SPEC-4.md " + ADD.removeprefix("git add ")), line
+    assert line.startswith(ADD.replace("docs/specs/auth", "docs/specs/SPEC-4.md docs/specs/auth")), line
     reader = Reader(world, tmp_path, repo, True, False)
     reader.follow(line)
     ended(world, tmp_path, reader, ["4", "5", "6"])
@@ -148,7 +148,8 @@ def test_untracked_documents_that_all_state_a_number_go_in_the_declarations_comm
     (repo / "docs/specs").mkdir(parents=True)
     write_lf(repo / "docs/specs/SPEC-1.md", "# Wire format\n")
     line = declare(world, repo, tmp_path)
-    assert line.startswith('git add .tessera/registries.toml docs/specs/SPEC-1.md && git commit -m "Declare Tessera registries" && '), line
+    assert line.startswith('git add .tessera/registries.toml docs/specs/SPEC-1.md && git commit -m "Declare Tessera registries"'
+                           ' -- .tessera/registries.toml docs/specs/SPEC-1.md && '), line
     reader = Reader(world, tmp_path, repo, True, False)
     reader.follow(line)
     assert adopted(world, repo, True) == ["1"], "\n".join(reader.told)

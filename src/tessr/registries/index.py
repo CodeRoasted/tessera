@@ -672,8 +672,10 @@ class InFlight:
         self._lock = threading.Lock()
         self._running: dict[tuple[str, bytes], threading.Event] = {}
 
-    def claim(self, kind: str, keys: list[dict[str, Any]]) -> tuple[list[int], list[threading.Event]]:
-        """Of `keys`, the positions now this caller's to derive, and the ends of those another caller derives."""
+    def claim(self, kind: str, keys: list[dict[str, Any]], made: Callable[[dict[str, Any]], bool]
+              ) -> tuple[list[int], list[threading.Event]]:
+        """Of `keys`, the positions now this caller's to derive, and the ends of those another caller derives. A key whose
+        record is `made` once it is taken, by a derivation that ended since the caller looked, is in neither."""
         own: list[int] = []
         others: list[threading.Event] = []
         with self._lock:
@@ -685,7 +687,12 @@ class InFlight:
                     own.append(at)
                 else:
                     others.append(running)
-        return own, others
+        ended = own
+        try:
+            ended = [at for at in own if made(keys[at])]
+        finally:
+            self.release(kind, [keys[at] for at in ended])
+        return sorted(set(own).difference(ended)), others
 
     def release(self, kind: str, keys: list[dict[str, Any]]) -> None:
         """`keys`, claimed by this caller, derived or given up: whoever waits on them reads the index again."""
