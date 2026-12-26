@@ -6,7 +6,7 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
-**Orders read: up to E8, A6** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+**Orders read: up to E9, A6** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
 ## Pieces
 
@@ -43,7 +43,9 @@ The notice before an export is built in this epic, with the gate's code: two sen
 
 A withheld file's name inside a longer shown one stays a hit (E8), on her condition, now in the contract: the refusal shows the longer name and the withheld one in it, gives both ways out, and lists all such places at once.
 
-**Open, and it stops nothing:** under `redact`, an Address with a letter joined to it, `ADR-12a` or `xADR-12`, is read as another word and exports. Recommendation: accept it as a limit stated in ADR-30.2.9, since cutting a word between a digit and a letter would refuse ordinary names of files and versions; not measured. The same question for a file name: where a shown `audit-log.md` stands beside a withheld `audit_log.md`, the last name alone stays, as it does for two files of one name. Recommendation: accept, the folder with it is refused.
+Under `redact`, an Address with a letter joined to it, `ADR-12a`, is not refused, and is listed before the file is written, with the question (E9).
+
+**Open, and it stops nothing:** where a shown `audit-log.md` stands beside a withheld `audit_log.md`, the last name alone stays in the file, as it does for two files of one name; the folder with it is refused. Recommendation: accept, stated in the record.
 
 ## Found beside the pieces
 
