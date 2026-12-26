@@ -1,6 +1,6 @@
-"""A markdown file that nests block quotes and list items more than 32 deep: `check` refuses it once, at the first line
-that passes the limit, in every tree, and no other command stops at it. The parentheses of a link destination have the
-same limit, past which there is no link."""
+"""A markdown file that passes a limit of 32, of block quotes and list items, of images or of the parentheses of a link
+destination, inside one another: `check` refuses it once, at the first line that passes one, in every tree, and no other
+command stops at it. What stands past the limit is read as text, and never makes the file pass."""
 
 from __future__ import annotations
 
@@ -9,13 +9,15 @@ import random
 import pytest
 
 from support.oddfiles import FILES, IGNORE, NOTES, TWO, citers, in_each_tree, judged, odd_repo, put
+from support.readings import drawn
 from support.union import git_run
 
 DEPTH = "E-CHECK-DEPTH"
 UNKNOWN = "E-CITE-UNKNOWN"
 SHAPES = {"quotes": ">" * 1_000 + " ", "items": "* " * 600, "quotes and items": "> * " * 300}
 """What opens each deep line."""
-EXPECTED = "at most 32 block quotes and list items inside one another"
+EXPECTED = ("at most 32 block quotes and list items, images, or parentheses of a link destination, inside one "
+            "another")
 NEXT = ("nest it less, or, if nothing in the file should cite, list it in citations.exclude and land that change on "
         "main first")
 shapes = pytest.mark.parametrize("opens", SHAPES.values(), ids=SHAPES)
@@ -208,25 +210,104 @@ def nested(count: int) -> str:
     return "(" * count + "b" + ")" * count
 
 
+def imaged(count: int, text: str = "a") -> str:
+    """`count` images inside the text of one another, `text` the innermost's."""
+    return "![" * count + text + "](b)" * count
+
+
 LINK = "E-LINK-TARGET"
 DESTINATIONS = {
     "32": (f"[a](a{nested(32)})\n", [LINK]),
-    "33": (f"[a](a{nested(33)})\n", []),
+    "33": (f"[a](a{nested(33)})\n", [DEPTH]),
     "32, an id in the text": (f"[a DEC-999](a{nested(32)})\n", [UNKNOWN, LINK]),
-    "33, an id in the text": (f"[a DEC-999](a{nested(33)})\n", [UNKNOWN]),
-    "33, an id where the destination would be": (f"[a](DEC-999{nested(33)})\n", [UNKNOWN]),
-    "1,000": (f"[a](a{nested(1_000)})\n", []),
+    "33, an id in the text": (f"[a DEC-999](a{nested(33)})\n", [DEPTH, UNKNOWN]),
+    "33, an id where the destination would be": (f"[a](DEC-999{nested(33)})\n", [DEPTH, UNKNOWN]),
+    "33 never closed": (f"[a](a{'(' * 33}\n", [DEPTH]),
+    "32 never closed": (f"[a](a{'(' * 32}\n", []),
+    "1,000": (f"[a](a{nested(1_000)})\n", [DEPTH]),
     "32 in an image": (f"![a](a{nested(32)})\n", [LINK]),
-    "33 in an image": (f"![a](a{nested(33)})\n", []),
+    "33 in an image": (f"![a](a{nested(33)})\n", [DEPTH]),
     "32 in a definition": (f"[a][r]\n\n[r]: a{nested(32)}\n", [LINK]),
-    "33 in a definition": (f"[a][r]\n\n[r]: a{nested(33)}\n", []),
+    "33 in a definition": (f"[a][r]\n\n[r]: a{nested(33)}\n", [DEPTH]),
     "40 between angle brackets": (f"[a](<a{nested(40)}>)\n", [LINK]),
     "40 side by side": (f"[a](a{'()' * 40})\n", [LINK]),
+    "33 in a code span": (f"`[a](a{nested(33)})`\n", []),
+    "33 in a code block": (f"```\n[a](a{nested(33)})\n```\n", []),
 }
 
 
-def test_a_destination_past_32_parentheses_is_no_link(world):
+def test_a_destination_past_32_parentheses_is_no_link_and_refuses_the_file(world):
     # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
     found = found_in(world, odd_repo(world), {name: text for name, (text, _) in DESTINATIONS.items()})
-    assert {name: [code for code, _ in each] for name, each in found.items()} == {
-        name: codes for name, (_, codes) in DESTINATIONS.items()}
+    assert {name: sorted(code for code, _ in each) for name, each in found.items()} == {
+        name: sorted(codes) for name, (_, codes) in DESTINATIONS.items()}
+
+
+FIRST_LINES = {
+    "a link": (f"One.\n\nTwo\n[a](a{nested(33)})\n\n[a](a{nested(40)})\n", 4),
+    "a link that goes on over a line": (f"One [a\nb](a{nested(33)})\n", 1),
+    "an image": (f"One.\n\nTwo\n{imaged(33)}\n\n{imaged(40)}\n", 4),
+    "an image that goes on over lines": ("One ![\n" + imaged(32) + "\n](b)\n", 1),
+    "a link, then an image": (f"[a](a{nested(33)})\n\n{imaged(33)}\n", 1),
+    "an image, then block quotes": (f"{imaged(33)}\n\n{'>' * 33} a\n", 1),
+    "block quotes, then a link": (f"One.\n\n{'>' * 33} a\n\n[a](a{nested(33)})\n", 3),
+    "a definition": (f"One.\n\n[r]: a{nested(33)}\n", 3),
+    "an image in a heading": (f"One.\n\n# {imaged(33)}\n", 3),
+    "a link in a cell": (f"| a |\n|---|\n| [a](a{nested(33)}) |\n", 3),
+}
+"""Texts that pass a limit once or more, and the line where the first image, link or block that passes one begins."""
+
+
+def test_a_file_past_any_limit_is_refused_once_at_the_first_line_past_one(world):
+    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    found = found_in(world, odd_repo(world), {name: text for name, (text, _) in FIRST_LINES.items()})
+    assert {name: [place for place in each if place[0] == DEPTH] for name, each in found.items()} == {
+        name: [(DEPTH, line)] for name, (_, line) in FIRST_LINES.items()}
+
+
+SIBLINGS = {"nothing": "", "an image": "![a](b)", "a link": "[a](b)", "brackets": "[a]", "a text": "a"}
+"""What stands after 32 images inside one another, in the text of the image around them."""
+
+
+def test_images_are_counted_whatever_stands_after_the_deepest(world):
+    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    """The image around begins at the first column: the one finding there is the file's, never one of its target."""
+    repo = odd_repo(world)
+    put(world, repo, {f"case-{number}.md": f"![{imaged(32)} {after}](gone)\n"
+                      for number, after in enumerate(SIBLINGS.values())})
+    _, findings = judged(world, repo)
+    assert {name: [code for code, place in findings if place == f"case-{number}.md:1:1"]
+            for number, name in enumerate(SIBLINGS)} == dict.fromkeys(SIBLINGS, [DEPTH])
+
+
+AFTER = ("`", "`", "`", "``", " DEC-999 ", " DEC-999 ", " DEC-999 ", " ", "a", "*", "[", "](b)", "](", ")", "<", ">", "\n",
+         "\n\n", "\n> ", "\n- ", "<!--", "-->", "&", "\\")
+INSIDE = ("`", "`a", "a`b", "``", "a", "*", "&", "<", "\\")
+TEXTS = 400
+
+
+def past_a_limit(number: int) -> str:
+    """Text `number`: what passes one of the limits, pieces drawn before it, inside what is past the limit, and after."""
+    depth = 33 + number % 7
+    before, inside, after = ("".join(drawn(f"past {place} {number}", list(pieces), most)) for place, pieces, most in
+                             (("before", AFTER, 3), ("inside", INSIDE, 2), ("after", AFTER, 12)))
+    opened = (">" * depth + f" {inside}", "* " * depth + inside,
+              "![" * depth + "a" + "](b)" * (depth - 1) + f"]({inside})",
+              "[a](" + "(" * depth + inside + ")" * depth + ")")[number % 4]
+    return before + opened + after + ("" if number % 3 else " DEC-999 `a") + "\n"
+
+
+DEAD_BEFORE = int("49cb78d93bffb4ebc6ff7f791752a3dfcbe5ff51fefef8249d"
+                  "9f3f9ddf75eff36fe419e7d6ff6efb7f999da97f16574f5314", 16)
+"""A bit for each text, set where the reader that knew no limit, `support.readings.RECORDED_AT`, read a Citation in it."""
+
+
+def test_no_text_past_a_limit_passes_that_was_refused_when_there_was_none(world):
+    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    repo = odd_repo(world)
+    dead = [number for number in range(TEXTS) if DEAD_BEFORE >> number & 1]
+    assert len(dead) > TEXTS // 4
+    put(world, repo, {f"past/{number}.md": past_a_limit(number) for number in dead})
+    _, findings = judged(world, repo)
+    refused = {place.split(":")[0] for _, place in findings}
+    assert [number for number in dead if f"past/{number}.md" not in refused] == []
