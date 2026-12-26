@@ -64,7 +64,7 @@ FORMS = {
 }
 """Each command that writes, its one form, and why it destroys no work and takes no file unnamed."""
 
-REPAIR, GITIO = "foundation/repair.py", "foundation/gitio.py"
+REPAIR, GITIO, DENIED = "foundation/repair.py", "foundation/gitio.py", "foundation/denied.py"
 HELD = {
     (REPAIR, ""): {
         "git init": (r"-q --bare \{\}(?:\{\})?", "the repair's own repository; in one that stands it changes no file"),
@@ -91,6 +91,22 @@ HELD = {
     },
     (GITIO, "_rewritten"): {"git symbolic-ref": (r"HEAD refs/heads/<branch>\{\}", "only for a HEAD that git cannot read; it writes "
                                                                               "no other file")},
+    ("foundation/cloneowner.py", "trusting"): {"git config": ("", "where the refusal is located: the name of git's command alone")},
+    (DENIED, "_swapped"): {
+        "mkdir": (r"tessera\.\{\}\.new", "with no -p it stops the line where the folder stands: test_engine_accounts_copy.py"),
+        "cp": (r"-RP \{\} tessera\.\{\}\.new", "into the folder that the command before it has made"),
+        "mv": (r"tessera tessera\.\{\}|tessera\.\{\}\.new tessera \)", "to a name that nothing held when it was printed, then to the "
+                                                                       "name that this move has freed: test_engine_accounts_copy.py"),
+    },
+    (DENIED, "writable"): {
+        "cp": (r'-RP "\$p" "\$p\.\{\}\.new"', "only where nothing stands at that name: the line asks it first"),
+        "mv": (r'"\$p" "\$p\.\{\}"|"\$p\.\{\}\.new" "\$p"', "to a name that nothing held when it was printed, then to the name that this "
+                                                             "move has freed: test_engine_accounts_killed.py"),
+    },
+    (DENIED, "killed"): {"mv": (r"\{\} \{\}", "only where nothing stands at the place, a folder of git's or a file that its next "
+                                               "command writes again: test_engine_accounts_killed.py")},
+    (DENIED, "_left"): {"git worktree": ("repair", "it writes where the worktrees and their repository find each other")},
+    (DENIED, "last_answer"): {"git worktree": (r"repair \{\}", "it writes where the worktrees and their repository find each other")},
     (GITIO, "merge_heads"): {"git merge": (r"--quit", "it keeps the index and every file: test_cli_printed_during_a_merge.py")},
 }
 """The forms of the lines about git's own files, those that repair its store among them (ADR-29.2.5), each admitted in its module, or its function,
@@ -102,6 +118,10 @@ JOINED = {("recovery/clear.py", "_undo", "git push {}"): "one remote, then one r
 PROSE = ("git restore could not", "git apply applies", "git fetch and git pull", "git pull bring", "git fetch it would",
          "git fetch from fetching", "git branch name", "git commit would", "git merge would", "git reset may", "git rm --cached ")
 """Sentences that name a git command and print none."""
+
+TIED = {(DENIED, "last_answer", r"printf 'gitdir: %s\n' {} > {}"): "the link of a worktree, which git worktree repair writes too",
+        (DENIED, "last_answer", r"printf '%s\n' {} > {}"): "the mark of the clone that the copy replaces, a file of tessr's own"}
+"""Each redirection that ties a copy of the clone to what names the old one: test_engine_accounts_copy.py runs them."""
 
 FISH = "tessr system completion fish > "
 """The one redirection printed: it writes the completion file that its own line names, which `tessr` alone writes."""
@@ -131,7 +151,7 @@ def unjudged(modules: dict[str, str]) -> list[str]:
     for name, source in modules.items():
         for function, text in printed(source):
             place = f"{name}: in {function}"
-            if REDIRECTS.search(FILLED.sub("", text)) and FISH not in text:
+            if REDIRECTS.search(FILLED.sub("", text)) and FISH not in text and (name, function, text) not in TIED:
                 found.append(f"{place}: a file written over by a redirection: {text!r}")
             for read in COMMAND.finditer(text):
                 program, tail = read[1], read[3]

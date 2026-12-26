@@ -138,11 +138,13 @@ def opened(line: str, opening: str) -> str:
 
 def by_itself(text: str) -> bool:
     """Whether `text` can be a whole line. A `cd` with nothing after it runs nothing: it is the start of a line that its
-    writer joins, and that goes to the top by it."""
-    return bool(text) and text == text.strip() and text[0].isalnum() and re.fullmatch(r"cd \S+", text) is None
+    writer joins, and that goes to the top by it. Nor is a line of the Moves file, whose fields a tab parts, or a colour of the
+    painter's: a `next:` shows such a character by its escape."""
+    return bool(text) and text.isprintable() and text == text.strip() and text[0].isalnum() and re.fullmatch(r"cd \S+", text) is None
 
 
-@pytest.mark.parametrize("text, whole", [("cd x1", False), ("cd x1 && git push origin x1", True), ("git push origin x1", True)])
+@pytest.mark.parametrize("text, whole", [("cd x1", False), ("cd x1 && git push origin x1", True), ("git push origin x1", True),
+                                         ("x1\tx1", False), ("x1\x1b[0m", False)])
 def test_a_cd_that_runs_nothing_is_the_start_of_a_line(text, whole):
     # refs: ADR-26.2.24.2
     assert by_itself(text) is whole
