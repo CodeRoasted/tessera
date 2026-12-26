@@ -44,14 +44,19 @@ def test_the_finding_names_no_name_for_a_number_that_only_counts(world, place, a
         assert fetched == [0], fetched
 
 
-@pytest.mark.parametrize("place", PLACES)
-def test_fix_writes_no_name_in_its_place(world, place):
+@pytest.mark.parametrize("place, fetched, following", [
+    ("offline", False, FETCH), ("fork", False, FETCH), ("fork", True, names.EXPLAIN), ("local", False, names.EXPLAIN),
+    ("unlanded", False, names.UNLANDED)], ids=["offline", "fork", "fork-fetched", "local", "unlanded"])
+def test_fix_writes_no_name_in_its_place(world, place, fetched, following):
     # refs: AC-draft-636865-1, ADR-23.2.6, ADR-23.2.10
-    """The plan prints the full stamp, which holds a count; the act prints no number."""
+    """The plan prints the full stamp, which holds a count; the act prints no number. `fix` fetches nothing, so only a
+    fetch made before it tells a fork from a clone that is offline."""
     me = names.numbered(world, place)
+    if fetched:
+        ok(world.tessr(me, "system", "fetch"))
     plan, act = world.tessr(me, "fix", "--plan"), world.tessr(me, "fix")
     assert "adopted WORD-1" in plan.out and "Keel" not in plan.out + act.out, (plan, act)
-    assert names.notices(plan) == names.noticed(names.COUNTED, NEXTS[place]), plan
+    assert names.notices(plan) == names.noticed(names.COUNTED, following), plan
     assert names.numbers(act.out + act.err) == set() and names.notices(act) == [], act
     assert (me / "n.md").read_text("utf-8") == names.NUMBERED
 
