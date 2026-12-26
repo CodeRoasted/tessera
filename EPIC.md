@@ -20,7 +20,8 @@ Status: running
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `28b34602b` |
 | 6. Code of the stray copy | **closed: accepted by its judge** at `abc993812`, then its last commit `fff513920` | `--stray-repair` | `3f0a03f08` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; two printed answers repaired since, with their tests | `--names-build` | `0967d27ca` |
-| 8. The join of the three pieces | holds everything, and main with #438; the tests nearest to the conflicts: 1,200 green, 6 red for two small reasons, being repaired | `--join` | `27616664c` |
+| 8. The join of the three pieces | complete, main with #438 in it | `--join` | `8fb43a9c7` |
+| 9. The branch to land | two commits on main `51d66bde`, the same tree as the join without this file; the preflight runs in the container, then the whole run on GitHub | `--ready` | `1898814b7` |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
 
@@ -68,9 +69,7 @@ Nothing is open.
 
 ## Next step
 
-A trial join of the three pieces stands on `epic/safe-exports--join`: one conflict, two criteria added at one place. Before the last join, the words "Decided, not built" leave the texts that this epic builds.
-
-2026-12-26 09:18 UTC, one subagent at a time (A8): the import that breaks the layering; the test of main that lists each printed command, which is to admit our two leased deletions; the judge's word on the last commit. Then: the commits grouped on a branch of its own name, one whole run on GitHub, the owner's page, `Status: done`.
+2026-12-26 09:29 UTC: no subagent runs. The preflight of `tests.yml` runs in the container on `--ready`; when it is green, the one whole run on GitHub; then the owner's page and `Status: done`.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
