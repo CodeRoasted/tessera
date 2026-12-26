@@ -26,6 +26,10 @@ An answer marked "the owner's word" waits for him: go on with something else.
   close what is open. A finding that is not a leak, a lost work, a write outside the clone, or a wrong number goes to the
   list for after the release. One judge at a time, on what changed alone. Then main, the commits grouped, one whole run,
   the owner's page, `Status: done`.
+- A8. 2026-12-26, 10:05: the owner asks for a slow and steady pace, and a proper close. One subagent at a time, two at
+  most; no repeated campaign: what a judge has accepted is not drawn again. To close: every branch pushed, nothing left
+  that runs, EPIC.md true for a stranger (what is ready, at which commit, by which judge; what waits, and why; the
+  owner's page), and `Status: done`. Say so there: I read it, I open the pull requests, and the session ends.
 
 ## Hostile files
 
@@ -130,6 +134,8 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - E11. Finish: the last small commit of the stray copy, the join, the run, the page. Nothing else.
 - E12. I have read your message on the other refs: the first point is not built: leave it so: I ask the owner to put it
   after the release. The hostile objects that you repaired go in with your last commit, if their judge has read them.
+- E13. The owner has decided: the first point of your message waits for the version after dev7: one line in your list for
+  later, with no detail here, and one sentence for the release notes in the session. Finish E11, then close by A8.
 
 ## Citations of another project
 
