@@ -181,7 +181,7 @@ def test_a_git_that_does_not_know_a_form_sends_root_to_the_exact_path(two):
     premise = two.run(ROOT, "git", "status", cwd=clone, env=env)
     assert premise.code != 0 and b"dubious ownership" in premise.err, f"the premise: this git refuses the clone: {premise}"
     told_the_owner(two, two.tessr(ROOT, clone, "check", env=env), clone)
-    trusted(two, clone)
+    trusted(two, clone, clone.with_name("clone.git"))
     assert refuses_the_document(two.tessr(ROOT, clone, "check", env=env)), "root's own answer, once it ran the command"
 
 

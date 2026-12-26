@@ -208,8 +208,10 @@ def test_a_tmpdir_of_the_user_s_receives_nothing_of_root_s(two):
 
 
 def readable_knowledge(two, tmp_path: Path) -> Path:
-    """A knowledge folder of root's that everyone may read, whose one file is trusted."""
+    """A knowledge folder of root's that everyone may read, whose one file is trusted. In a namespace, root's own tessr exports
+    it, from a clone whose remote is on this machine."""
     box = Sandbox(tmp_path / "box")
+    box.git(tmp_path, "config", "--global", "safe.directory", "*")
     try:
         file = kbimport.exported(box, scoped_fixture(box), tmp_path / "out")
         made = kbimport.folder(tmp_path / "reader/kb", [file], kbimport.trust(trusted=(file.name,)))

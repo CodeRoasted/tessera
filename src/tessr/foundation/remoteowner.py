@@ -76,11 +76,12 @@ class Contacts(NamedTuple):
     groups: dict[str, list[str]]
 
     def beside(self, repository: str | None) -> list[str]:
-        """Each remote that a git given `repository` can contact by itself."""
+        """Each remote that a git given `repository` can contact by itself, a name that is a group's after the others: what it
+        holds is what a refusal names."""
         found = [*([] if repository is None else [repository]), *self.promisors]
         for name in found:  # grows as it is read: a member can be a group
             found += [member for member in self.groups.get(name.lower(), ()) if member not in found]
-        return [name for name in dict.fromkeys(found) if name != repository]
+        return sorted((name for name in dict.fromkeys(found) if name != repository), key=lambda name: name.lower() in self.groups)
 
 
 def _contacts(git: Git) -> Contacts:

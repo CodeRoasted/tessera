@@ -807,7 +807,7 @@ def _answered(proc: subprocess.Popen, stdout: bytes, stderr: bytes, finding: boo
     return Completed(proc.returncode, stdout, unrepeated(stderr))
 
 
-def _disowned(folder: str, said: str, at: str) -> TesseraError | None:
+def _disowned(folder: str, said: str, at: str = "") -> TesseraError | None:
     """The refusal of the repository whose owner git refused, by its words `said`: the folder that this git of root's started
     in, or another one of this machine that it read as a remote. None where git said nothing of the kind, or named no
     folder here that another account owns, as a git on a remote's machine does."""
@@ -1168,15 +1168,17 @@ class Git:
     def _whole_urls(self, remotes: list[Repository]) -> dict[str, str]:
         """The whole path of each of `remotes` whose URL is a relative one, by the URL as the configuration writes it: root's
         git, which starts in a folder of its own, would count that path from there (ADR-29.2.5)."""
+        from . import remoteowner  # root's alone
+
         found = {}
         for remote in remotes:
             url = self.check("ls-remote", "--get-url", remote).text.removesuffix("\n")
             if not _relative(url):
                 continue
             written = self._run(("config", "-z", "--get-all", f"remote.{remote}.url"), None).text.split("\0")[:-1]
-            whole = os.path.join(os.path.realpath(self.worktree), url)
-            if "\n" not in whole:
-                found[next((one for one in written if one), str(remote))] = whole
+            path = remoteowner.whole(url, os.path.realpath(self.worktree))
+            if "\n" not in path:
+                found[next((one for one in written if one), str(remote))] = path
         return found
 
     def promisors(self) -> list[Repository]:
