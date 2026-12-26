@@ -50,7 +50,7 @@ from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.errors import NOWHERE, Diagnostic, fail
 from ..foundation.gitio import Git, failed
 from ..foundation.wire import canonical_json
-from ..registries.entries import EntryState, Judgement, judge
+from ..registries.entries import EntryState, Judgement, judge, recorded_file
 from ..registries.history import BlobForms, first_parent_reaches, follow_targets
 from ..registries.index import DerivedIndex
 from ..registries import drafts, moves as moving
@@ -2502,13 +2502,16 @@ class CitationJudge:
         """The entry's (path, document id) in `tree`, and that tree's own declaration of the registry it is read
         under, its storage and its Document form (`_reader`); (None, None) when the tree holds no such entry."""
         declared = self._declared(tree, registry)
-        judged = (self.judge_tree(registry, tree) if declared is registry
-                  else judge(self.git, declared, self.heads[registry.key], tree, self.index))
-        entry = judged.entries.get(number)
-        if entry is None or not entry.resolves:
-            return None, None
+        path, key = recorded_file(declared, self.heads[registry.key], number, tree), None
+        if path is None:
+            judged = (self.judge_tree(registry, tree) if declared is registry
+                      else judge(self.git, declared, self.heads[registry.key], tree, self.index))
+            entry = judged.entries.get(number)
+            if entry is None or not entry.resolves:
+                return None, None
+            path, key = entry.path, entry.key
         owner = declared if declared is not registry else self._reader(registry, self._declarations[tree])
-        return (entry.path, self._doc_id(declared, tree.files(declared.path)[entry.path], entry.key)), owner
+        return (path, self._doc_id(declared, tree.files(declared.path)[path], key)), owner
 
     def _locators(self, ledger: Registry, declaration: Registry) -> Locators:
         """The repository paths, under `declaration`, of every live row locator of `ledger`'s ledger (a row member
