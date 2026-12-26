@@ -360,16 +360,17 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
         return bool(title) and title == recorded.title(row) or recorded.holds(number, blob) or recorded.has_title(number, title)
 
     def shown_own(number: int, path: str) -> bool:
-        """Whether the file as the disk holds it is the entry's document, or states its id, asked with no git process."""
+        """Whether the file as the disk holds it is the entry's document, asked with no git process."""
         data = tree.shown(path)
-        return data is not None and (first_line_number(registry, data) == number
-                                     or its_own(number, git.object_oid("blob", data), lambda: data))
+        return data is not None and its_own(number, git.object_oid("blob", data), lambda: data)
 
     bound = {number: entry.path for number, entry in judgement.entries.items() if entry.state == BOUND}
     held = CommitTree(git, "HEAD", tree.commit).listed(registry.path) if tree.commit is not None else {}
-    changed = {number: held[path] for number, path in bound.items() if path in held and held[path] != judgement.entries[number].row.blob}
-    recorded.read_titles([*changed.values(), *(judgement.entries[number].row.blob for number in changed)])  # in one read
-    unproven = {number: path for number, path in bound.items() if not its_own(number, held.get(path))
+    asked = {number: path for number, path in bound.items() if held.get(path) != judgement.entries[number].row.blob
+             and first_line_number(registry, tree.shown(path)) != number}
+    recorded.read_titles([blob for number, path in asked.items() if path in held  # in one read
+                          for blob in (held[path], judgement.entries[number].row.blob)])
+    unproven = {number: path for number, path in asked.items() if not its_own(number, held.get(path))
                 and not shown_own(number, path)}
     if not unproven:
         return frozenset()

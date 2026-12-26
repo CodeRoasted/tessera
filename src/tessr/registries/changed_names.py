@@ -336,7 +336,10 @@ class ChangedNames:
         here = {path: reading.blobs[path] for path in judgement.unregistered if path not in self.documents
                 and path not in judgement.stated_pending and path not in judgement.earlier_files
                 and path not in self.inherited}
-        return {} if not here else {**self._recorded_beside(here), **self._landed_beside(here)}
+        if not here or judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate \
+                and not judgement.elsewhere and not _untold(judgement):
+            return {}
+        return {**self._recorded_beside(here), **self._landed_beside(here)}
 
     def _recorded_beside(self, here: dict[str, str]) -> dict[str, int]:
         """Those of the files `here` whose text is recorded for one entry that stands at another document, where the
