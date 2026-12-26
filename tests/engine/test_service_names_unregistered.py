@@ -77,8 +77,8 @@ def test_offline_what_was_not_asked_for_the_name_answers_and_says_nothing(world)
     """`REC-1`, edited, writes the name; `Keel` is read from the Ledger."""
     me = names.offline(world, "older")
     names.edited(me, lambda text: text + "\nThe Quill too.\n", "docs/adr/REC-1.md")
-    for argv in (("find", "words", "Keel"), ("brief", "Keel"), ("brief", "REC-1"), ("resolve", "WORD-2"), ("find", "adr"),
-                 ("system", "hint", "The Quill of REC-1")):
+    for argv in (("find", "words", "Keel"), ("find", "words", "--n", "2"), ("brief", "Keel"), ("brief", "REC-1"), ("resolve", "WORD-2"),
+                 ("find", "adr"), ("system", "hint", "The Quill of REC-1")):
         shown, answer = ok(world.tessr(me, *argv)), ok(world.tessr(me, *argv, "--json"))
         assert names.notices(shown) == [] and not {"unregistered", "uncertain"} & set(answer.json()), (argv, shown, answer)
         assert names.numbers(answer.out) <= {"WORD-2"}, (argv, answer.out)
@@ -109,6 +109,57 @@ def test_several_names_are_counted_past_the_third_and_listed_whole_in_json(world
     assert re.search(r'holds no number for "Quill", "Tide", "Berth" and 1 more, which ', notice), notice
     answer = ok(world.tessr(me, *names.STATUS, "--json")).json()
     assert answer.get("unregistered") == names.left_out(names.FETCH_OR_ADOPT, "Quill", "Tide", "Berth", "Anchor"), answer
+
+
+def test_past_the_twentieth_the_names_are_counted_in_json(world):
+    # refs: AC-draft-636865-1, ADR-23.2.6
+    me = names.offline(world, "older")
+    declare(world, me, *(more := [f"Reed {number}" for number in range(1, 25)]))
+    told = names.left_out(names.FETCH_OR_ADOPT, "Quill", *more)
+    assert told["more"] == 5
+    assert ok(world.tessr(me, *names.STATUS, "--json")).json().get("unregistered") == told
+    door = Mcp(world, me)
+    for tool in ("list", "find"):
+        assert door.data(tool, {"registry": "words"}).get("unregistered") == told, tool
+    assert door.close() == 0
+
+
+def crowded(world):
+    """An older Ledger, and 2,000 rows more of 40 characters each that it does not hold."""
+    me = names.offline(world, "older")
+    declare(world, me, *(f"Reed {number:04} {'x' * 30}" for number in range(2000)))
+    return me
+
+
+def test_the_door_answers_however_many_names_the_ledger_lacks(world):
+    # refs: AC-draft-636865-1, ADR-23.2.6
+    door = Mcp(world, crowded(world))
+    for tool, arguments in (("list", {}), ("find", {}), ("find", {"words": "Reed"})):
+        answer = door.data(tool, {"registry": "words", **arguments})
+        assert len(answer["unregistered"]["names"]) == 20 and answer["unregistered"]["more"] > 1900, (tool, answer)
+    assert door.close() == 0
+
+
+def test_where_twenty_names_pass_the_door_s_bound_it_lists_fewer_and_counts_the_rest(world):
+    # refs: AC-draft-636865-1, ADR-23.2.6
+    me = names.offline(world, "older")
+    declare(world, me, *(f"Reed {number} {'x' * 3000}" for number in range(24)))
+    door = Mcp(world, me)
+    for tool in ("list", "find"):
+        told = door.data(tool, {"registry": "words"})["unregistered"]
+        assert told["names"][0] == "Quill" and len(told["names"]) < 20, (tool, len(told["names"]))
+        assert len(told["names"]) + told["more"] == 25, told["more"]
+    assert door.close() == 0
+
+
+def test_a_query_that_passes_its_budget_only_by_the_rows_left_out_answers(world):
+    # refs: AC-draft-636865-1, ADR-23.2.6
+    me = crowded(world)
+    query = ("find", "words", "--regex", "x{255}y{255}z{255}")
+    shown = ok(world.tessr(me, *query))
+    assert names.notices(shown) == names.noticed(names.INCOMPLETE, names.FETCH_OR_ADOPT), shown.err
+    told = ok(world.tessr(me, *query, "--json")).json().get("unregistered")
+    assert told == {"registry": "words", "names": [], "next": names.FETCH_OR_ADOPT}, told
 
 
 def test_in_local_mode_the_adoption_is_the_one_way_out(world):
