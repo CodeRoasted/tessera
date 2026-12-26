@@ -58,8 +58,9 @@ FILE = "file"
 ROOT = "."
 """The storage path of a directory Registry at the repository root (ADR-5.2), which declares `candidates = "named"`."""
 LIST_MAX = 128_000
-"""The most characters that a list of patterns or paths holds in all, its strings alone: each of them is compared with
-many paths, and those of two lists with one another."""
+"""The most characters that a list of patterns or paths holds in all, its strings alone, since each is compared with
+many paths; and that the two lists of a storage (`PAIRED_LISTS`) hold together, since they are compared with one another."""
+PAIRED_LISTS = ("include", "exclude")
 LIST_RULE = "maxCharacters"
 RESERVED_FOLDERS = (".git", ".tessera")
 """The folders whose content is no document a registry may hold: git's, and Tessera's configuration."""
@@ -116,6 +117,11 @@ def dotted(path: tuple[str | int, ...]) -> str:
         else:
             out += ("." if out else "") + (part if _BARE_KEY.match(part) else json.dumps(part))
     return out
+
+
+def _characters(listed: list[Any]) -> int:
+    """The characters that the strings of `listed` hold."""
+    return sum(len(element) for element in listed if isinstance(element, str))
 
 
 def describe(value: Any) -> str:
@@ -403,12 +409,8 @@ class SchemaValidator:
             yield from self._validate_array(node, value, path)
 
     def _validate_array(self, node: dict[str, Any], value: list[Any], path: tuple[str | int, ...]) -> Iterator[Diagnostic]:
-        held = sum(len(element) for element in value if isinstance(element, str)) if "format" in node.get("items", {}) else 0
-        if held > LIST_MAX:  # Nothing in it is read: neither each pattern, nor what the rules compare it with.
-            yield self._diag(path, LIST_RULE, f"the list {dotted(path)} is too long",
-                             f"at most {quantity(LIST_MAX, 'character', 'characters')} in all its strings",
-                             quantity(held, "character", "characters"),
-                             f"shorten {dotted(path)}: one pattern can stand for many files, or remove what matches none")
+        if "format" in node.get("items", {}) and _characters(value) > LIST_MAX:
+            yield self._too_long([path], _characters(value))
             return
         if "minItems" in node and len(value) < node["minItems"]:
             yield self._diag(path, "minItems", "array has too few elements",
@@ -431,6 +433,16 @@ class SchemaValidator:
         if "items" in node:
             for index, element in enumerate(value):
                 yield from self.validate(node["items"], element, path + (index,))
+
+    def _too_long(self, lists: list[tuple[str | int, ...]], held: int) -> Diagnostic:
+        """The finding of `lists`, whose strings hold `held` characters, more than `LIST_MAX`, at the first of them.
+        Nothing in them is read: neither each pattern, nor what the rules compare it with."""
+        named = " and ".join(map(dotted, lists))
+        return self._diag(lists[0], LIST_RULE,
+                          f"the list {named} is too long" if len(lists) == 1 else f"the lists {named} are too long together",
+                          f"at most {quantity(LIST_MAX, 'character', 'characters')} in all "
+                          f"{'its' if len(lists) == 1 else 'their'} strings", quantity(held, "character", "characters"),
+                          f"shorten {dotted(lists[0])}: one pattern can stand for many files, or remove what matches none")
 
     def _validate_string(self, node: dict[str, Any], value: str, path: tuple[str, ...],
                          name: str | None) -> Iterator[Diagnostic]:
@@ -474,7 +486,15 @@ class SchemaValidator:
                              f"[{dotted(path)}]")
         names = node.get("propertyNames")
         additional = node.get("additionalProperties", True)
+        paired = [key for key in PAIRED_LISTS if key in properties and isinstance(value.get(key), list)]
+        paired.sort(key=lambda key: -_characters(value[key]))
+        held = sum(_characters(value[key]) for key in paired)
+        unread = paired if len(paired) == 2 and held > LIST_MAX else []
+        if unread:
+            yield self._too_long([path + (key,) for key in unread], held)
         for key, child in value.items():
+            if key in unread:
+                continue
             child_path = path + (key,)
             if names is not None:
                 names_node = self._resolve(names)
