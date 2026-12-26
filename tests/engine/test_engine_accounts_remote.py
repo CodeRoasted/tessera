@@ -7,14 +7,10 @@ import os
 
 import pytest
 
-from support.accounts import ROOT, Accounts, lines, refused
+from support.accountremote import REFUSAL, TRUSTS, is_refused_the_remote, of_another
+from support.accounts import ROOT, Accounts, lines
 
-TRUSTS = b"git config --global --add"
 UNREPEATED = b"(a command that tessr does not repeat)"
-REFUSAL = """fatal: detected dubious ownership in repository at '{0}'
-To add an exception for this directory, call:
-
-	git config --global --add safe.directory {0}"""
 
 
 @pytest.fixture
@@ -22,34 +18,6 @@ def two(world):
     accounts = Accounts(world)
     yield accounts
     accounts.end()
-
-
-def of_another(two: Accounts, holds: str, address: str):
-    """Root's clone, its remote given to the user with a hook that says that it ran; the remote, and that log."""
-    clone = two.clone(ROOT)
-    remote, log = clone.with_name("clone.git"), two.open_log("hooks")
-    theirs = two.root / f"clones-{two.user}" / "theirs"
-    folder = theirs if holds == "bare" else theirs / ".git"
-    two.as_root("sh", "-c", 'mkdir -p "$(dirname "$2")" && mv "$1" "$2"', "sh", str(remote), str(folder))
-    if holds != "bare":
-        two.as_root("git", "--git-dir", str(folder), "config", "core.bare", "false")
-    for hook in ("pre-receive", "update", "post-receive", "reference-transaction"):
-        two.write(ROOT, folder / "hooks" / hook, f'#!/bin/sh\necho "$(id -u) {hook}" >> "{log}"\n')
-        two.as_root("chmod", "0755", str(folder / "hooks" / hook))
-    two.as_root("chown", "-R", f"{two.user}:{two.user}", str(theirs))
-    url = f"file://{theirs}" if address == "file://" else str(theirs)
-    two.ok(ROOT, two.git_program, "remote", "set-url", "origin", url, cwd=clone)
-    return clone, theirs, folder, log
-
-
-def is_refused_the_remote(two: Accounts, said, theirs, folder) -> None:
-    who = f"{two.user}"
-    text = " ".join((said.out + said.err).decode("utf-8", "replace").split())
-    assert TRUSTS not in said.out + said.err and "safe.directory" not in text, f"root is given the command that trusts it: {said}"
-    place = next((str(one) for one in (folder, theirs) if f"error[E-ENGINE-UNREACHABLE]: {one}: " in text), None)
-    assert place is not None, f"located at the repository: {said}"
-    assert "git refused a remote of this clone, whose repository another account owns" in text, said
-    refused(said, found=(place, who), following=f"as {who}, run it in a clone that {who} owns")
 
 
 @pytest.mark.parametrize("address", ["path", "file://"])
@@ -102,7 +70,6 @@ def test_what_the_git_of_another_machine_says_of_its_owner_is_not_repeated(two, 
     assert not (clone / "docs/dec/DEC-2.md").exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="git names such a remote by its relative path, which `tessr` does not look up")
 @pytest.mark.parametrize("argv", [("system", "fetch"), ("mint", "dec", "Next")], ids=["fetch", "mint"])
 def test_a_remote_that_the_clone_names_by_a_relative_path_is_refused_as_any_other(two, argv):
     # refs: AC-draft-6aa761-1
@@ -111,7 +78,7 @@ def test_a_remote_that_the_clone_names_by_a_relative_path_is_refused_as_any_othe
     clone, theirs, folder, log = of_another(two, "bare", "path")
     address = os.path.relpath(theirs, clone)
     two.ok(ROOT, two.git_program, "remote", "set-url", "origin", address, cwd=clone)
-    git = two.program("checking/git", f"""case " $* " in *" fetch "*|*" ls-remote "*)
+    git = two.program("checking/git", f"""case " $* " in *" --get-url "*) ;; *" fetch "*|*" ls-remote "*)
 cat >&2 <<'SAID'
 {REFUSAL.format(address)}
 fatal: Could not read from remote repository.
@@ -126,8 +93,7 @@ exec "{two.git_program}" "$@"
     assert "E-ENGINE-UNREACHABLE" in text and f"as {two.user}, run it in a clone that {two.user} owns" in text, said
 
 
-@pytest.mark.parametrize("checks", ["a git that checks a remote at a push", pytest.param("a git that checks none", marks=pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="`tessr` leaves the check of a remote's owner to git, and 2.43.0 makes none"))])
+@pytest.mark.parametrize("checks", ["a git that checks a remote at a push", "a git that checks none"])
 def test_no_hook_of_a_remote_that_another_account_owns_runs_as_root(two, checks):
     # refs: AC-draft-6aa761-1
     """In root's own clone, with nothing trusted. Git 2.43.0, which is Ubuntu 24.04's, checks the owner of a clone and never
