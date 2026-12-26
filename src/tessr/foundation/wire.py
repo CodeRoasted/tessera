@@ -454,6 +454,13 @@ def level_next(behind: dict[str, str], local_mode: bool) -> str:
 
 
 FETCH_NEXT = "tessr system fetch"
+
+
+def count_next(landed: bool, fetchable: bool) -> str:
+    """The `next:` beside a name's number that only counts the rows (ADR-23.2.6): `landed`, whether the default branch
+    declares the Global registry; `fetchable`, whether a fetch could bring its Ledger."""
+    return (f"if the declaration has landed: {FETCH_NEXT}; if not, land it" if not landed else
+            FETCH_NEXT if fetchable else "tessr explain E-ALLOC-ABSENT")
 """The refresh every `next:` names (ADR-26.2.24.3, RUL-167.8): `tessr system fetch`, which fetches and never grants,
 never a bare `tessr sync`, which would grant a draft as a side effect of following unrelated advice, nor `tessr sync
 --plan`, which reads the remote and moves no ref; the engine writes it into findings and the client into the sync

@@ -62,7 +62,7 @@ from ..foundation.gitio import Git
 from ..foundation.numbers import number_of
 from ..foundation.runtime import is_terminal
 from ..foundation.wire import UNANSWERED, build_digest, canonical_json
-from .cli import UNPAINTED, brief_text
+from .cli import UNPAINTED, brief_text, names_notices
 from .client import Client, declares, find_worktree
 from .doorlog import (ANSWERED, CANCELLED, FAILED, REFUSED, SLOW_MS, DoorLog, Interrupt, bare, milliseconds,
                       outcome_text, quoted)
@@ -329,8 +329,12 @@ def _card_markdown(card: dict[str, Any]) -> str:
     """The hover card: address and title, registry key and title, path:line, state, then the lead
     paragraph (labelled: the markerless summary) or a table row's fields. A global
     entry's card is headed by its name alone, never its number (ADR-23.2.10), and shows the name's meaning under its
-    header line, as `tessr explain` prints it. A foreign node's card that no local clone opens ends with the setting
+    header line, as `tessr explain` prints it. A name's number that this clone only counts (`counted`) says so in place of
+    a name (ADR-23.2.6). A foreign node's card that no local clone opens ends with the setting
     that would (`clone_setting`, ADR-33.2.5)."""
+    if card.get("counted"):
+        return (f"**{card['address']}**\n\nthis clone holds no ledger of {card['registry']}, so it cannot say which name "
+                "this number is")
     if card.get("global") and card["title"]:
         head = f"**{card['title']}**"
     else:
@@ -1201,7 +1205,8 @@ class Server:
         else:
             raise ResponseError(INVALID_REQUEST, f"{BRIEF_COMMAND} takes [{{\"address\": string}}] or "
                                                  f"[uri string, {{\"line\": int, \"character\": int}}]")
-        return brief_text(payload, UNPAINTED, False)
+        text = brief_text(payload, UNPAINTED, False)
+        return "\n".join([text, *names_notices(payload, text, UNPAINTED)])
 
     # -- notifications and diagnostics -----------------------------------------------------------------
 

@@ -302,6 +302,8 @@ FINDING_LISTS = ("errors", "ignored", "unfinished", "debt")
 """The lists of findings a judgement's answer holds, which `tessr fix`'s answer drops (ADR-26.2.5, AC-368): it prints
 the plan, and `tessr check` lists the findings."""
 TITLE_MAX = 200
+UNREGISTERED_MAX = 20
+"""The names an answer's `unregistered` lists (ADR-23.2.6): they stand outside its paging, so a door's bound holds them."""
 
 
 _RECORDED = (((FOLLOWED, OTHER_KIND), "record-move"), ((RELINKED,), "relink"))
@@ -3107,8 +3109,7 @@ class Service:
                                                   editor=editor, looked=fetched and self.runtime.has_fetched(),
                                                   was=told))
         asked = judged.errors
-        wants = (checking.only_asks_fetch(judged.errors) or any(item["landed"] is None for item in judged.missing)
-                 if tree_label == STAGED else
+        wants = (checking.only_asks_fetch(judged.errors) if tree_label == STAGED else
                  checking.asks_fetch(judged.errors) or judged.foreign is not None and judged.foreign.wants_fetch
                  or judged.projected_rows or bool(judged.missing) or run.fetched is not None)
         fetch = run.fetch() if judged.snapshot is not None and wants else None
@@ -3697,21 +3698,24 @@ class Service:
                    ) -> list[naming_rows.DeclaringRow]:
         """The rows of which the Ledger at hand holds no name (`NamesJudgement.unnumbered`), those a `draft` line of the
         tree names aside: a draft is told as one. None where there is no Ledger, whose names are counted instead."""
-        rows = judged.unnumbered() if judged.head is not None and not judged.head.projected else []
+        rows = judged.unnumbered() if judged.head is not None and not judged.counted else []
         if not rows:
             return rows
         drafted_rows = {member for _, _, member in movesfile.read(tree, state.as_declared).named_drafts}
         return [row for row in rows if not any(
             f"{row.path}#{naming_rows.name_key(declared.name, state.slugs)}" in drafted_rows for declared in row.names)]
 
-    def _left_out(self, state: DesiredState, rows: list[naming_rows.DeclaringRow]) -> dict[str, Any]:
-        """`unregistered`, what a read that leaves out `rows` says of them (ADR-23.2.6): their names, and the way to
-        their numbers, the fetch of a newer Ledger, then the adoption; nothing for none."""
+    def _left_out(self, state: DesiredState, rows: list[naming_rows.DeclaringRow], named: bool = True) -> dict[str, Any]:
+        """`unregistered`, what a read that leaves out `rows` says of them (ADR-23.2.6): their first names and how many
+        `more`, none where it could not search which it leaves out (`named`), and the way to their numbers, the fetch
+        of a newer Ledger, then the adoption; nothing for none."""
         if not rows:
             return {}
         adopts = f"tessr adopt {' '.join(operand(path) for path in dict.fromkeys(row.path for row in rows))} --plan"
+        names = list(dict.fromkeys(row.names[0].name for row in rows)) if named else []
+        more = len(names) - UNREGISTERED_MAX
         return {"unregistered": {
-            "registry": state.names.key, "names": list(dict.fromkeys(row.names[0].name for row in rows)),
+            "registry": state.names.key, "names": names[:UNREGISTERED_MAX], **({"more": more} if more > 0 else {}),
             "next": adopts if state.local_mode else f"{checking.OLDER_LEDGER}if this notice stays: {adopts}"}}
 
     def _entries(self, tree: Tree, state: DesiredState, configuration: dict[str, Any], key: str,
@@ -3783,8 +3787,9 @@ class Service:
             if not named and (state.names is None or not query.every):
                 return answer
             rows = self._undrafted(tree, state, source.graph.names)
-            left = {entry.number for entry in finder.left_out(query, answer, source.unnumbered(rows))}
-            return {**answer, **self._left_out(state, [row for at, row in enumerate(rows, 1) if -at in left])}
+            left = finder.left_out(query, answer, source.unnumbered(rows))
+            return {**answer, **self._left_out(state, rows if left is None else [rows[-entry.number - 1] for entry in left],
+                                               left is not None)}
 
         return find_answer(body, declarations, state.slugs, source,
                            lambda: _with_highest(self._kind_rows_in(state, source.graph.heads), source.graph),
@@ -4022,7 +4027,7 @@ class Service:
         if graph is None:
             return {UNANSWERED: True}
         located = self._foreign_located(*self._at(graph, body))
-        return {**(located if located is not None else navigation.locate(*self._at(graph, body))),
+        return {**(located if located is not None else _counting(reach.counted, navigation.locate(*self._at(graph, body)))),
                 "unreadable_configuration": not reach.readable}
 
     def _foreign_located(self, graph: briefing.Graph, path: str, line: int, column: int,
@@ -4096,7 +4101,7 @@ class Service:
             return {UNANSWERED: True}
         text = hints.judged_text(str(body.get("text", "")))
         links = [] if text is None else navigation.text_links(graph, text, _units(body.get("units")), reach)
-        return {"links": links}
+        return _counting(reach.counted, {"links": links})
 
     def citers(self, body: dict[str, Any], stamped: bool) -> dict[str, Any]:
         """`POST /v1/citers`: the citers of an address, or of the node or resolving citation at a position
@@ -4123,7 +4128,7 @@ class Service:
             if token is not None:
                 found = self._foreign_citers(graph, token, bool(body.get("include_declaration", False)), units)
                 return _counting(reach.counted, {"coordinate": checking.stamp(self.git, graph.tree, graph.state),
-                                                 **found}) if stamped else found
+                                                 **found} if stamped else found)
             target = navigation.reference_target(graph, path, line, column)
             address = None if target is None else target.address
         foreign = foreign_scopes.foreign_argument(address, graph.state) if address is not None else None
@@ -4135,7 +4140,7 @@ class Service:
                      else navigation.citers(graph, foreign_scopes.own_argument(address, graph.state),
                                             bool(body.get("include_declaration", False)), units))
         return _counting(reach.counted, {"coordinate": checking.stamp(self.git, graph.tree, graph.state),
-                                         **found}) if stamped else found
+                                         **found} if stamped else found)
 
     def cites(self, address: str) -> dict[str, Any]:
         """`POST /v1/cites` (UGD-21): the brief's cites of the node at `address`, in the working tree, stamped
@@ -4162,8 +4167,8 @@ class Service:
         if "kind" in body:
             return self._shell_complete(graph, str(body["kind"]), str(body.get("word", "")))
         if "card" in body:
-            return {"card": navigation.completion_card(graph, str(body["card"])),
-                    "unreadable_configuration": not reach.readable}
+            return _counting(reach.counted, {"card": navigation.completion_card(graph, str(body["card"])),
+                                             "unreadable_configuration": not reach.readable})
         return navigation.complete(*self._at(graph, body))
 
     def _shell_complete(self, graph: briefing.Graph, kind: str, word: str) -> dict[str, Any]:
@@ -8304,13 +8309,14 @@ class Service:
     def _plan_counting(self, desired: DesiredState, plan: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         """The plan of an adoption of names, which fetches nothing, with what it says of numbers only counted
         (ADR-23.2.6), and `missing_next`, the `next:` of that notice, which nothing else in a plan tells."""
-        names = desired.names if desired.names is not None else self._worktree_global()
+        names = desired.names or self._worktree_global()
         refs = self.allocator(desired).local_view()
         if names is None or names.key in refs:
             return plan()
-        counted = checking.Counted(names, desired.names is not None, self._answered(desired, refs), desired.local_mode)
-        answer = plan()
-        return {**counted.told(answer), "missing_next": counted.next()} if counted.held(answer) else answer
+        counted = checking.counted(replace(desired, names=names), refs, () if names is desired.names else (names.key,),
+                                   self._answered(desired, refs))
+        answer = _counting(counted, plan())
+        return {**answer, "missing_next": counted.next()} if "missing" in answer else answer
 
     def adopt(self, paths: list[str], plan_only: bool, provisional: bool = False) -> dict[str, Any]:
         """`tessr adopt <path>… [--plan | --provisional]`: record files in place, in one ledger commit per

@@ -222,6 +222,10 @@ class Imported:
         parsed = grammar.parse(address)
         return parsed is not None and bool(self.by_prefix.get(parsed.prefix, {}).get("global"))
 
+    def only_counts(self, address: str) -> bool:
+        """Never: no Knowledge base is exported with a number that only counts the rows (ADR-23.2.6)."""
+        return False
+
     def owner(self, address: str) -> str | None:
         parsed = grammar.parse(address)
         row = self.by_prefix.get(parsed.prefix) if parsed is not None else None

@@ -366,6 +366,11 @@ class Graph:
         parsed = grammar.parse(address)
         return parsed is not None and self.state.names is not None and parsed.prefix == self.state.names.prefix
 
+    def counts(self, citation: Any) -> bool:
+        """Whether `citation` writes a name's number that this clone only counts (`NamesJudgement.counted`), so that
+        nothing says which name it is; never a Citation by a name, whose count is read back from that name alone."""
+        return self.numbers_a_name(citation) and self.names.counted
+
     def retirement_reasons(self, registry: Any) -> dict[int, str]:
         """The reasons the registry's ledger records for its retirements, read from its history once per graph: a
         graph the LSP door keeps answers its later requests with no git process beyond its key's (AC-225)."""
@@ -810,7 +815,7 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
             return None
         written = declared[unbound]
         adopts = f"tessr adopt {operand(f'{written.path}#{unbound}')} --plan"
-        older = not state.local_mode and graph.names.head is not None and not graph.names.head.projected
+        older = not state.local_mode and graph.names.head is not None and not graph.names.counted
         raise fail("E-ENTRY-UNREGISTERED", written.location,
                    f'the name "{unbound}" is declared and no ledger act binds it, so it has no address',
                    "a declared name bound by tessr mint or tessr adopt", f'the unregistered name "{unbound}"',

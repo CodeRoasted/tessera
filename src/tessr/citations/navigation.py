@@ -196,11 +196,17 @@ def resolution(graph: Graph, address: str) -> dict[str, Any] | None:
         return None
 
 
+def count_card(graph: Graph, address: str) -> dict[str, Any]:
+    """The card of a name's number that this clone only counts (`Graph.counts`): the number, `counted`, and no name."""
+    return {"address": address, "registry": graph.state.names.key, "counted": True}
+
+
 def reference_target(graph: Graph, path: str, line: int, column: int) -> Target | None:
     """What references answer on at a position: the node of its line (`at`), or a citation that resolves
     (`resolution`); a citation that does not resolve answers nothing (AC-83)."""
     found = at(graph, path, line, column)
-    if found is None or (found.citation is not None and resolution(graph, found.address) is None):
+    if found is None or (found.citation is not None and (graph.counts(found.citation)
+                                                         or resolution(graph, found.address) is None)):
         return None
     return found
 
@@ -304,7 +310,9 @@ class Classes:
 
     def of(self, citation: Citation | NameCitation) -> tuple[str | None, str | None]:
         """The class of a citation of this file, before the ignore list (`settled`), and for `REFUSED` the code C4
-        gives it (`check.ROUTED` for a routed section address)."""
+        gives it (`check.ROUTED` for a routed section address). A name's number only counted opens no row."""
+        if self.graph.counts(citation):
+            return (None, None) if self.historic else (REFUSED, check.NAME_NUMBER)
         slot = (citation.address, self._place(citation))
         if slot not in self._by_address:
             self._by_address[slot] = self._decide(citation)
@@ -431,16 +439,18 @@ def locate(graph: Graph, path: str, line: int, column: int, units: str) -> dict[
     position, its token's range, the cited node's location (on a citation of a retired id, its tombstone) and its card.
     Off a citation, a node's own line included, the address is None; on a citation with no location (it does not
     resolve, its retired id's declaration site is gone, or it writes a retired name the tree no longer declares), the
-    definition and the card are None, so the token, the definition and the card are decided by `opening`, the one
+    definition and the card are None (a name's number only counted keeps `count_card`), so the token, the definition and the card are decided by `opening`, the one
     routine `citations` reads."""
     target = at(graph, path, line, column)
     if target is None or target.citation is None:
         return {"address": None}
     lines = Lines(graph.tree)
     token = lines.token(target.citation, units)
-    found = None if graph.withdrawn(target.citation) else opening(graph, target.address)
+    counted = graph.counts(target.citation)
+    found = None if counted or graph.withdrawn(target.citation) else opening(graph, target.address)
     if found is None:
-        return {"address": target.address, "range": token, "card": None, "definition": None}
+        return {"address": target.address, "range": token, "card": count_card(graph, target.address) if counted else None,
+                "definition": None}
     resolved, site = found
     return {"address": target.address, "range": token,
             "card": card(graph, resolved, isinstance(target.citation, NameCitation)), "definition": definition(site)}
@@ -864,6 +874,8 @@ def completion_card(graph: Graph, label: str) -> dict[str, Any] | None:
     answers nothing on."""
     parsed = grammar.parse(label)
     if parsed is not None:
+        if graph.is_global(label) and graph.names.counted:
+            return count_card(graph, label)
         found = opening(graph, label)
         return None if found is None else card(graph, found[0])
     if graph.names is None:

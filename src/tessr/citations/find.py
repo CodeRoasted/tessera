@@ -1143,14 +1143,18 @@ def unmatched(query: Query, done: _Run) -> str | None:
     return None
 
 
-def left_out(query: Query, answer: dict[str, Any], unnumbered: list[Entry]) -> list[Entry]:
+def left_out(query: Query, answer: dict[str, Any], unnumbered: list[Entry]) -> list[Entry] | None:
     """Those of `unnumbered`, rows that no number names, that `answer` leaves out though `query` asks for them
-    (ADR-23.2.6): its filters keep them, `--n` aside, which asks for one only where the answer finds nothing."""
+    (ADR-23.2.6): its filters keep them, `--n` aside, which asks for one only where the answer finds nothing. None where
+    the budget does not allow the search, made for a notice alone, which refuses no query."""
     if not unnumbered or query.numbers is not None and answer["total"]["entries"]:
         return []
     asked = replace(query, numbers=None)
     registries = [("", unnumbered)]
-    _budget(asked, registries)
+    try:
+        _budget(asked, registries)
+    except TesseraError:
+        return None
     kept = {id(entry) for entry, _ in _Run(asked, registries, dry=False).run()}
     return [entry for entry in unnumbered if id(entry) in kept]
 

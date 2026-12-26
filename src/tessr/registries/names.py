@@ -29,6 +29,7 @@ from typing import Any
 
 from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, GlobalRegistry
 from ..config.positions import string_positions
+from ..documents import address as grammar
 from ..documents.markdown import (TableCell, cells_under, parse, plain_text, plain_text_sources, split_lines,
                                   table_rows)
 from ..foundation import leftout, toml
@@ -38,7 +39,7 @@ from ..foundation.slug import nfc, slug, word_character
 from . import moves as moving
 from .entries import BOUND, PENDING, UNBOUND
 from .index import DerivedIndex
-from .ledger import ACTIVE, RELEASED, RETIRED, BuiltCommit, LedgerHead, NameBinding, Row, with_names
+from .ledger import ACTIVE, RELEASED, RETIRED, BuiltCommit, LedgerHead, NameBinding, Row, successors, with_names
 from .shown import History, drafted_places
 from .trees import DEFAULT, CommitTree, Tree, index_beneath, merge_heads, parse_raw
 
@@ -310,6 +311,12 @@ class NamesJudgement:
     split: dict[str, tuple[bytes, list[Any]]] = field(default_factory=dict, repr=False, compare=False)
     """Each declaring file's lines as `resolution.global_row` last split them, with the bytes they were split from:
     reused only for those very bytes, so a file is split once per judgement however many rows are read in it."""
+
+    @property
+    def counted(self) -> bool:
+        """Whether its numbers only count the rows (`check.Counted`): its head is the creation's, not a Ledger's. What
+        puts a name beside a number asks this first."""
+        return self.head is not None and self.head.projected
 
     def declared(self) -> dict[str, DeclaredName]:
         """Each name the tree declares, at its first declaration."""
@@ -954,6 +961,27 @@ def declared_at(git: Git, commit: str | None, registry: GlobalRegistry) -> froze
     for path, reader in readers:
         names.extend(declared.name for row in _rows_at(commit, path, files.get(path), reader) for declared in row.names)
     return frozenset(names)
+
+
+def named_by_number(named: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
+    """What a Citation of the Global registry's number `number` stands for (ADR-23.2.10), as `(name, address)`, one of
+    them or neither: the name of an active entry, its primary one, as the row that declares it in the judged tree
+    writes it first; a retired entry's successor's, the one its Ledger records, or that successor's address where it is
+    an entry of another registry, whose number is no number of this one; neither for a retired entry with none, a
+    released one, a number never granted, an entry no row of the tree declares, and every number that only counts the
+    rows (`NamesJudgement.counted`)."""
+    if named.counted:
+        return None, None
+    status = named.entries.get(number)
+    if status == RETIRED:
+        successor = successors(named.head, state.as_declared).get(number)
+        parsed = grammar.parse(successor) if successor is not None else None
+        if parsed is not None and parsed.prefix not in named.registry.prefixes:
+            return None, successor
+        number = parsed.number if parsed is not None else None
+        status = named.entries.get(number) if number is not None else None
+    row = named.row_of(number) if status == BOUND else None
+    return (row.names[0].name if row is not None else None), None
 
 
 def projected_only(git: Git, state: DesiredState, judgement: NamesJudgement) -> bool:
