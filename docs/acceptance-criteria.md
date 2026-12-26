@@ -709,11 +709,16 @@ one-action text, passed. A `next:` whose action is a command that runs as printe
 No value opens a line. In a clone and in a knowledge folder whose own folder is named `x`, a line feed, `next: rm y`, an
 escape character, U+009B, U+2028, U+202E and, on Linux, the byte 0xFF, each refusal, notice, plan and answer that holds
 the path writes that name as `x\nnext: rm y\x1b\u009b\u2028\u202e\xff`. So it is for a file, a title and a branch that
-hold those of them that git takes there, and for words of git's that quote such a name, their lines joined by ` | `.
+hold those of them that git takes there, and for words of git's that quote such a name, their lines joined by ` | `. So
+it is for a key of `registries.toml` in the MCP door's `initialize` error and in the `error` of `--json`, for an
+untracked file in the plan of `tessr registry move`, for the folder of a hook in `tessr setup hooks`, for a title in the
+`systemMessage` of the Prompt hint and in a hover, and for a line of `engine.log` and of `mcp.log`. A field added to an
+answer, under a name that no code knows, is written so too. `tessr status` answers on a branch whose name holds U+2028
+or U+0085.
 Read line by line, no output has a `next:` that Tessera did not write. A `next:` that would name such a path in a
 command is `rename <the path, so written> to a name with none of the characters written here as an escape, then run the
-command again`, and holds no command. The text of a document that `tessr brief` prints is as it is written, and `--json`
-parses to the value itself.
+command again`, and holds no command. The text of a document that `tessr brief` prints is as it is written. An
+answer of `--json` parses to the value itself, and holds none of these characters raw.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
@@ -17763,6 +17768,9 @@ number that was never allocated.
     ended.
   - In a clone that never fetched, a read is held between the answer and the view, then before the answer, while a fetch
     brings the Ledger. It never says that the Ledger does not exist.
+  - `tessr system fetch` brings the Ledger, then a plain `git fetch --prune` of `refs/tessera/*` from an empty repository
+    takes it away. No read says that a number of it was never allocated, and the next `check` fetches. So it is where the
+    engine's fetch found no Ledger, a plain `git fetch` brought it, and `tessr status` ran before the prune.
 - **At once.** Two loops of 50 commands, each in its environment, give each its own answers, from one engine.
 - **Nothing is shown.** With a distinct random value in each variable, none is in a file under `.git/tessera/`, the
   engine's log included, in the engine's command line or in the output of a command of another environment. A command's
@@ -17823,10 +17831,18 @@ number that was never allocated.
   - No `next:` line in the code holds `safe.directory`, save the one that lists root's own values where git cannot read
     them.
 - **A remote that another account owns.** Root's clone has as its remote a repository of the user's on this machine,
-  given by its path, then by a `file://` address, bare, then with a working tree. Root's `tessr mint` is refused
-  `E-ENGINE-UNREACHABLE`, located at the repository, `found` naming it and the user, and `next` being `as <owner>, run
-  it in a clone that <owner> owns`. So is `tessr system fetch` with Ubuntu 22.04's git 2.34.1. No number is granted and
-  no hook of the remote runs. Once root's `safe.directory` names the repository, the mint is granted.
+  with git 2.56.1, 2.43.0 and Ubuntu 22.04's 2.34.1 in turn. Root's `tessr mint`, `tessr system fetch` and `tessr check
+  --fetched` are each refused `E-ENGINE-UNREACHABLE`, located at the repository, `found` naming it and the user, and
+  `next` being `as <owner>, run it in a clone that <owner> owns`. A `git` on `PATH` records no `fetch`, `push` or
+  `ls-remote`. No number is granted and no hook of the remote runs.
+  - So it is for each form of the address: the full path; `../../<folder>/kb`; `~/kb`; a path that holds a line feed;
+    `file://` with a `%20`; a link of root's to it; `kb` for `kb.git`; a file `.git` that leads to it; a `pushurl`
+    alone, the second of two; and a `url.<base>.insteadOf`. So it is for a bare repository and for one with a working
+    tree, and for the repository of a Scope.
+  - A repository of root's in a folder of the user's, a link there to one that lies elsewhere, and one in a folder of
+    root's of mode 0777 are each refused, `found` naming the folder. In a folder of mode 1777, it is served.
+  - Once root's `safe.directory` names the repository, the mint is granted. A program in the place of ssh serves the
+    user's repository: the mint is granted with no `safe.directory`.
   - A program in the place of ssh fails with git's refusal of an owner, for a folder that does not exist here, then for
     one of root's. Root's `tessr mint` is `E-ALLOC-REMOTE`, and no output holds `git config --global --add`.
 - **What names a clone.** With the newest git, root is served where the value is the clone's path, a link to it, `*`,
@@ -17900,6 +17916,11 @@ number that was never allocated.
     link. In the place of `logs/HEAD`, or of the branch's reflog, the hook prints `tessr: notice[rewrite]: what a git
     reset may have moved is not checked: <path>: ` and what stands there, and its exit code is the one without it. No
     output holds a line of the file.
+  - **And for those that git quotes.** The file has three lines. A link to it stands in turn at `packed-refs`, `shallow`,
+    `info/grafts`, `objects/info/alternates` and, where the last one names a folder, at that folder's `info/alternates`.
+    Root's `tessr status`, `tessr check` and `tessr brief` are refused `E-ENGINE-UNREACHABLE`, `found` naming the path,
+    and no output holds a line of the file. So it is in a Scope's store, for a command that reads the Scope. A clone of
+    root's made by `git clone --shared` is served.
   - A document of root's that everyone may read is read. So is one of a third account, of mode 0660, whose group is that
     of the clone's folder. One of mode 0640 with another group is refused.
   - In a clone of root's, a commit holds `.tessera/registries.toml` as a link to the file. Root's `tessr check` is

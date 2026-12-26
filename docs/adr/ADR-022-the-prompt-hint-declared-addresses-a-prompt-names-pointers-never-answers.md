@@ -843,11 +843,19 @@ with addresses and names instead of the `unfetched` line.
   it did not bring does not exist yet, and its Registry is read from the files (ADR-8.2), in a fork as in a team that
   has not converged it. A read is refused, or leaves out, the Registry of such a Ledger alone.
   - **What tells that a fetch answered:** the engine keeps in memory one answer for the clone, that of its last fetch of
-    the ledgers that succeeded: the remote's name, the URL that git fetched from, and the commit of the default branch.
-    Nothing is written. The answer belongs to the view of the ledgers, which that same fetch wrote, so every environment
-    reads it (ADR-3.2.2). It holds for a command while the three are those that the command's own git gives. After a
-    change of the remote or of its URL, after a pull that moves the default branch, in a new engine, or in an
-    environment whose git gives another URL, a fetch could bring the Ledger again, and one more fetch answers.
+    the ledgers that succeeded: the remote's name, the URL that git fetched from, and the commit of the default branch,
+    with the names of the Ledgers that the view held once that fetch had ended. Nothing is written. The answer belongs
+    to the view of the ledgers, which that same fetch wrote, so every environment reads it (ADR-3.2.2). It holds for a
+    command while the three are those that the command's own git gives. After a change of the remote or of its URL,
+    after a pull that moves the default branch, in a new engine, or in an environment whose git gives another URL, a
+    fetch could bring the Ledger again, and one more fetch answers.
+    - **It answers for a Ledger that it does not name.** A plain `git fetch --prune` from an empty mirror takes a Ledger
+      out of the view, and the engine sees no fetch. The answer names that Ledger, so the read does not say that it
+      never existed. A read that meets in the view a Ledger that the answer does not name adds the name. One case is
+      left: after a fetch that found no Ledger, a plain git brings it and another takes it away, with no read of
+      `tessr`'s between the two. The refs are then those that the fetch left, and `tessr system fetch` repairs it. To
+      see it, the answer would keep the times of the folders of refs, which each mint changes: a hover would then be
+      refused after a mint, since the language server never fetches.
     - **One for the clone, not one for each environment.** The language server never fetches. With an answer for each, a
       hover is refused in an editor until a command of the editor's own environment fetches, and none does. An answer
       for each can also be wrong: a fetch from another URL writes the view anew, and the answer kept from before then
@@ -863,7 +871,8 @@ with addresses and names instead of the `unfetched` line.
       proxy, a `git` of their own, or a relative path from two working trees. A server can also hide refs from one login
       and not from another. A Ledger that the last fetch did not find then reads as not started in both. The view has
       the same limit, since one fetch writes it for all. No side effect reads the answer, so no number is given by it.
-      It tells the account nothing that it could not read in its own clone.
+      Beyond what the clone's refs show, it tells one thing: that the remote, when it was last asked, held no such
+      Ledger. It tells it to the commands of one account, since no account's `tessr` asks the engine of another.
     - **The URL** is the one that `git remote get-url <name>` prints: the first that the clone's git configuration
       records for the remote, with its `url.<base>.insteadOf` rules applied. The engine reads it before the fetch
       begins, so a URL changed during the fetch is asked again.
