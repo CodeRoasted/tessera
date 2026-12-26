@@ -15,7 +15,7 @@ or makes a command write outside the clone.
 | 2 | Linear readers, depth, digits, TOML, one file's failure | both halves refused by their judges, repaired and joined (`--unread-3`, 736395f3); second judge and the run of four whole test directories at work | `--unread-3` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | refused twice; third build (`--kb-3`, 5168524d): the red tests green, 35,212 honest exports merged and served with none refused; third judge at work | `--kb-tests`, `--kb-3` |
-| 5 | Writes through links | refused by its judge for eight defects, repaired, its tests green (`--writes-2`, 9f5b0046); second judge at work | `--writes-tests`, `--writes-2` |
+| 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | built (`--names`); refused by its judge: `brief` of a number, `check`, the hook and the editor could still name the wrong entry; fresh builder, tester and designer at work | `--names-tests`, `--names-2` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | seven of eight defects closed (`--rewritten-build`); refused by its judge: the rule on `next:` lines still fails in five other places, all on main; fresh builder, tester and designer at work | `--rewritten-tests`, `--rewritten-2` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
@@ -98,6 +98,8 @@ documents.
   answer in 2 s, is on its way and then serves. Main does it; the harness of clones already waits for it.
 - Where `.tessera` is a link to a folder of the clone, a drafted act and three other places print `.tessera/moves`, and
   not the true path. Main does it. The file is written at the right place.
+- An ordinary file that stands where the folder of a new document should be: `mint`, `sync` and `draft stop` spend a
+  number, then refuse. Main does it.
 - `registry move` still moves a submodule that stands in a storage by `git mv`, since `.gitmodules` must follow: a folder
   swapped for a link at that instant is not covered there.
 - `tessr mint` of a name such as `__init__` writes a table cell that is not escaped. It reads back as `init`, and
