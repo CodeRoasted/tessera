@@ -12,11 +12,11 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | built and joined (`--unread`, 0baa54ef); the readers refused by their judge, repaired and their tests green (`--readers-2`), one more slow case being closed, then a second judge; one file's failure refused by its judge too, repaired (`--unread-2`, 2e9631b7), one test file being corrected; the wide run of the older tests waits for a quieter machine | `--unread` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | both halves refused by their judges, repaired and joined (`--unread-3`, 736395f3); second judge and the run of four whole test directories at work | `--unread-3` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | the five defects of its first judge are closed (`--kb-2`); refused by a second judge, above all since the new check refused files that our exporter writes; fresh builder and tester at work | `--kb-tests`, `--kb-3` |
 | 5 | Writes through links | refused by its judge for eight defects, repaired, its tests green (`--writes-2`, 9f5b0046); second judge at work | `--writes-tests`, `--writes-2` |
-| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (101 red, 33 guards) ; built (`--names`, 29f0016b), the 101 green; judge at work | `--names-tests`, `--names` |
+| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | built (`--names`); refused by its judge: `brief` of a number, `check`, the hook and the editor could still name the wrong entry; fresh builder, tester and designer at work | `--names-tests`, `--names-2` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | seven of eight defects closed (`--rewritten-build`); refused by its judge: the rule on `next:` lines still fails in five other places, all on main; fresh builder, tester and designer at work | `--rewritten-tests`, `--rewritten-2` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
