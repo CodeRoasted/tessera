@@ -351,12 +351,18 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
     is known to be, and no history here ever held its own there."""
     registry, tree, recorded = judgement.registry, judgement.tree, judgement.recorded
 
-    def its_own(number: int, blob: str | None) -> bool:
-        return blob is not None and (recorded.holds(number, blob) or recorded.has_title(number, recorded.title(blob)))
+    def its_own(number: int, blob: str | None, read: Callable[[], bytes | None] | None = None) -> bool:
+        return blob is not None and (recorded.holds(number, blob) or recorded.has_title(number, recorded.title(blob, read)))
+
+    def shown_own(number: int, path: str) -> bool:
+        """Whether the file as the disk holds it is the entry's document, asked with no git process."""
+        data = tree.shown(path)
+        return data is not None and its_own(number, git.object_oid("blob", data), lambda: data)
 
     bound = {number: entry.path for number, entry in judgement.entries.items() if entry.state == BOUND}
     held = CommitTree(git, "HEAD", tree.commit).listed(registry.path) if tree.commit is not None else {}
-    unproven = {number: path for number, path in bound.items() if not its_own(number, held.get(path))}
+    unproven = {number: path for number, path in bound.items() if not its_own(number, held.get(path))
+                and not shown_own(number, path)}
     if not unproven:
         return frozenset()
     blobs = tree.blobs(judgement.candidates)
