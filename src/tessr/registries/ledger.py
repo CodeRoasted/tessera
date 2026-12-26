@@ -72,13 +72,13 @@ import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from collections.abc import Callable, Iterable
-from functools import cached_property, wraps
+from functools import wraps
 from typing import ParamSpec, TypeVar
 
 from ..config.declare import PREFIX as _PREFIX
 from ..documents.address import parse as parse_address
 from ..foundation.errors import TesseraError, fail, literal, operand
-from ..foundation.gitio import END_OF_OPTIONS, Git, failed, named_lines, remembered
+from ..foundation.gitio import END_OF_OPTIONS, Git, failed, kept_property, named_lines, remembered
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
                                FETCHED_RESET_PREFIX, LEDGER_PREFIX)
 
@@ -384,7 +384,7 @@ class LedgerHead:
     stated: tuple[DraftState, ...] = ()
     """The drafts of the judged tree whose Provisional id a line of `drafts` holds (ADR-2.2)."""
 
-    @cached_property
+    @kept_property
     def giving(self) -> tuple[DraftPair, ...]:
         """The lines of `drafts` that give a number: each but those whose number the Ledger released, which names no document
         (ADR-13.2), and those whose second field is no id, which a push can hold and `parse_map` lets pass."""

@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from support.strangers import Bench
+from support.world import WAIT_SECONDS
 
 ON_LINUX = pytest.mark.skipif(sys.platform != "linux", reason="the time of another process is read in /proc")
 MOST_TIMES = 8
@@ -74,7 +75,7 @@ def seconds_of(bench: Bench, *argv: str, code: int | None = None, limit: float) 
         time.sleep(0.02)
         if spent(engine) - before + spent(proc.pid) > limit:
             _killed(engine, *below(engine), *below(proc.pid), proc.pid)
-            proc.wait()
+            proc.wait(timeout=WAIT_SECONDS)
             return limit
     if code is not None and proc.returncode != code:
         _killed(engine, *below(engine))  # a client that gave up leaves it at work
