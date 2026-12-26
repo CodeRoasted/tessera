@@ -315,9 +315,11 @@ def relinks(registry: Registry, tree: Tree, head: LedgerHead | None) -> dict[int
 def recorded_at(registry: Registry, head: LedgerHead | None) -> Callable[[str], str | None]:
     """What a `relink` line names for an id of `registry` when it names the entry's recorded locator in `head`: its
     repository path, `<file>#<key>` for a row; None for an id of another registry or an entry `head` does not hold."""
+    rows = head.by_number() if head is not None else {}  # Asked for each line of the Moves file.
+
     def recorded(entry_id: str) -> str | None:
         number = registry.id_number(entry_id) if entry_id.startswith(f"{registry.prefix}-") else None
-        row = head.row(number) if head is not None and number is not None else None
+        row = rows.get(number)
         return None if row is None else relink_path(registry, row.locator)
     return recorded
 

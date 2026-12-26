@@ -577,10 +577,13 @@ def classification(graph: Graph, path: str, units: str, reach: check.Reach) -> l
             found.extend((line, start, end, modifier, None) for line, start, end in item.pieces)
         else:
             found.append((item.line, item.start, item.end, modifier, None))
+    withdrawn: dict[str, bool] = {}  # One question a name, however often the file writes it.
     for named in graph.table.names:
         if named.path != path or named.address is None:
             continue
-        kind = RETIRED_GONE if graph.withdrawn(named) else classes.of(named)[0]
+        if named.name not in withdrawn:
+            withdrawn[named.name] = graph.withdrawn(named)
+        kind = RETIRED_GONE if withdrawn[named.name] else classes.of(named)[0]
         if kind not in (OPENS, RETIRED_GONE):
             continue
         for line, start, end in named.pieces:

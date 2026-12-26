@@ -989,10 +989,10 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                         "reused on directory registries only", "a reused table",
                         f"remove [registries.{key}.reused]")
             elif isinstance(where.get("include"), list) and isinstance(where.get("exclude"), list):
-                patterns = [pattern for pattern in where["exclude"] if isinstance(pattern, str)]
+                patterns = tuple(pattern for pattern in where["exclude"]
+                                 if isinstance(pattern, str) and wildmatch.check(pattern) is None)
                 for index, listed in enumerate(where["include"]):
-                    covering = next((pattern for pattern in patterns
-                                     if isinstance(listed, str) and wildmatch.matches(pattern, listed)), None)
+                    covering = wildmatch.first(patterns, listed) if isinstance(listed, str) else None
                     if covering is not None:
                         sem(REGISTRIES_FILE, (*_storage_path(key, "include"), index), "S21",
                             "a path include lists is one exclude leaves out",
@@ -1426,7 +1426,7 @@ class Registry:
                                         or self.included(path))
 
     def excluded(self, locator: str) -> bool:
-        return any(wildmatch.matches(pattern, locator) for pattern in self.exclude)
+        return wildmatch.first(self.exclude, locator) is not None
 
     def is_candidate(self, path: str) -> bool:
         """A candidate document that is no draft and no file `never_entry` leaves out: an entry document,
@@ -1789,7 +1789,7 @@ class DesiredState:
 
     def citation_excluded(self, path: str) -> bool:
         """Whether `citations.exclude` puts a repository path outside the citation scope."""
-        return any(wildmatch.matches(pattern, path) for pattern in self.citation_exclude)
+        return wildmatch.first(self.citation_exclude, path) is not None
 
     @property
     def declares_history(self) -> bool:
@@ -1798,13 +1798,12 @@ class DesiredState:
     def untracked_pattern(self, path: str) -> str | None:
         """The first pattern of `links.untracked`, in the order written, that matches a repository path; None when
         none does (UGD-7.1)."""
-        return next((pattern for pattern in self.links_untracked or () if wildmatch.matches(pattern, path)), None)
+        return wildmatch.first(self.links_untracked or (), path)
 
     def in_history(self, path: str) -> bool:
         """Whether `citations.history` makes a repository path history (ADR-7.2): its citations are resolved
         and listed, never a finding, never rewritten. A path `citations.exclude` also matches is excluded."""
-        return (not self.citation_excluded(path)
-                and any(wildmatch.matches(pattern, path) for pattern in self.citation_history))
+        return not self.citation_excluded(path) and wildmatch.first(self.citation_history, path) is not None
 
     @property
     def declares_debt(self) -> bool:
