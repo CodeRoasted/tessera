@@ -138,7 +138,7 @@ written `<scope>::<path>`.
   item, `commit` the whole id. An old tip has its own id, though no branch holds it. A staged version below the working
   tree has none: `the index` stands there, in both. The text names five at most, the newest first, then `tessr:
   notice[unread]: and <k> more (--json lists every one)`.
-- **Nothing is concluded from it**, neither a finding nor that one is old.
+- **The verdict and the answer are as if that version were not there**, and the notice names it.
 - **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
   asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
   refused, its `--plan` too, before it asks any question and with nothing written: `E-ENGINE-INTERNAL` at `<path> at
