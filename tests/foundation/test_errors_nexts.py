@@ -114,6 +114,8 @@ REFUSED = {
     "in-a-pattern-with-no-text": ('def f(name: str):\n    return {"next": f"write {pattern_in_next(name, [], \'it\')}"}\n', 3,
                                   "pattern_in_next(name, [], 'it')"),
     "in-a-blank-of-a-command": ('def f(name: str):\n    return {"next": command("tessr brief", [Blank(name)])}\n', 3, "name"),
+    "in-the-instructions-of-a-door": ('ABOVE = "this door reads {clone}"\n\ndef instructions(clone: str) -> str:\n    said = ["Hello"]\n'
+                                      '    said.append(ABOVE.format(clone=clone))\n    return " ".join(said)\n', 6, "clone"),
     "in-two-loops-of-one-name": ('def f(names):\n    said = [(name, 1) for name in names]\n'
                                  '    return {"next": "; or ".join(f"read {name}" for name, _ in said)}\n', 4, "name"),
     "in-a-template": ('WORDS = "remove {name}"\n\ndef f(name: str):\n    return {"next": WORDS.format(name=name)}\n', 5, "name"),

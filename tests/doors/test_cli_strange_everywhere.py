@@ -169,6 +169,21 @@ def test_no_word_of_the_prefix_that_a_pushed_ledger_records_is_a_word_of_a_next(
     judged(world, repo, (*commands, ("setup", "converge"), ("mint", "dec", "Another")), 4)
 
 
+@pytest.mark.parametrize("text", [f"$({MARK});{MARK}", f"{MARK},{MARK}", f"{MARK}'{MARK}&{MARK}'{MARK}"], ids=["expansion", "comma", "single"])
+def test_the_purge_of_a_pushed_ledger_with_an_odd_prefix_is_made_and_no_word_of_it_is_a_word_of_its_next(world, repo, text):
+    # refs: AC-130, AC-draft-f3c4e1-1, ADR-26.2.24.14
+    """In Local mode, where the purge writes the floor itself: a prefix that a ref can hold, whatever else it holds."""
+    commit = world.git(repo, "rev-parse", "refs/tessera/alloc/dec")
+    world.git(repo, "update-ref", "refs/tessera/alloc/gone", amended(world, repo, commit, registry="gone\n", prefixes=f"{text}\n"))
+    planned = world.tessr(repo, "ledger", "purge", "gone", "--plan", "--json")
+    assert planned.code == 0, planned
+    done = world.tessr(repo, "ledger", "purge", "gone", "--confirm", "gone", "--digest", planned.json()["digest"], "--json")
+    assert done.code == 0, done
+    step = done.json()["next"]
+    assert "move the horizon" in step and not loose(step), step
+    assert "refs/tessera/alloc/gone" not in world.git(repo, "for-each-ref", "--format=%(refname)")
+
+
 @pytest.mark.parametrize("finals", [("{}",), ("{}-1", "{}-2")], ids=["one", "two"])
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_no_word_of_the_ids_that_a_pushed_ledger_gives_a_draft_is_a_word_of_a_next_and_none_stops_a_check(world, text, finals):

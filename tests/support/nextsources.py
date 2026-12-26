@@ -28,6 +28,9 @@ CARRIED = frozenset({*FIELDS, "next_action"})
 """The names under which a class or a function is given a `next:`: whatever declares one of them carries one."""
 PRINTED = re.compile(r"next: [^\n]*\Z")
 """The end of the words that write a `next:` in a text: each value after them, up to a line feed, stands in one."""
+SPOKEN = ("remedy", "next", "instructions", "header")
+"""The functions, beside those that end in `_next`, whose text an agent acts on: a door's instructions and the header of the
+hint's note are read as a `next:` is."""
 OTHERWISE = {"in_next": 1, "title_in_next": 1, "toml_in_next": 1, "listed_in_next": 1, "pattern_in_next": 2}
 """By helper, the place of the words it gives where its text is not plain: they are ours."""
 KNOWN = frozenset({*dir(str), *dir(dict), *dir(list), *dir(Path), "line"})
@@ -803,7 +806,7 @@ class Sources:
                 continue
             for node in module.nodes:
                 if isinstance(node, Function) and ast.unparse(node.returns or ast.Constant("str")).strip("'") in ("str", "str | None", "list[str]") \
-                        and (node.name.endswith(("_next", "_route", "_nexts")) or node.name in ("remedy", "next")):
+                        and (node.name.endswith(("_next", "_route", "_nexts")) or node.name in SPOKEN):
                     count += 1
                     inner = self._scope(node, module)
                     owner = self.parents.get(id(node))

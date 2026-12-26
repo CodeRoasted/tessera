@@ -41,7 +41,7 @@ EXEMPTIONS = {
    _restore = key
  @ foundation/wire.py: level_next = behind['registry']
  @ kb/policy.py: read = match['prefix']
- @ recovery/purge.py: _remote = request.registry; plan = key; route = key; apply = name
+ @ recovery/purge.py: plan = key; route = key; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
  @ recovery/restore.py: of_entry = registry.key; of_name = registry.key
  @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; _name_number_error =
@@ -50,7 +50,7 @@ EXEMPTIONS = {
  @ registries/converge.py: _scan_files = registry.key; reused_error = registry.key; prefix_error = key | prefix;
    require_word = key; _ledger_actions = key
  @ registries/drafted.py: errors = line.key
- @ registries/ledger.py: ledger_ref = registry; foreign_head = registry; undo_first = key; floor_ref = prefix
+ @ registries/ledger.py: ledger_ref = registry; undo_first = key; floor_ref = prefix
 """),
     "an id, an Address or a part of one, or a day: its grammar holds letters, digits, `-` and `.`":
         listed("""
