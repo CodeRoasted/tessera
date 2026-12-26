@@ -254,9 +254,12 @@ stopped for editing a section nobody cites.
     - A git process for one list, or for one side of a merge. The one listing of the history gives each commit's
       parents, and each write of a citing file and of a cited Entry on every side.
 
-    Measured on this repository on 2026-12-25, 749 citing files: the changes are 43 MB, listed in 1.8 seconds of
-    processor time and searched in 0.2; the 2,229 versions they stand for are 484 MB, 401 of them in files where no
-    version holds two rows alike, read in 0.7 seconds and searched in 2.1.
+    Measured on this repository on 2026-12-26, medians of five runs: the first check takes 27.9 seconds of processor
+    time, 667 MB and 877 git processes, against 26.0 seconds, 617 MB and 876 for `main` without this rule. The rule
+    alone costs about 4.4 seconds: the same change reads the documents' headings faster, which gives 2.5 back. The next
+    check takes 2.3 seconds and 33 git processes with the rule and without it. The rule reads 476 of the 832 citing
+    files that blame reads, and compares 3,770 changes: they stand for 3,567 versions, 760 MB, 426 of them in
+    `docs/acceptance-criteria.md`.
   - **Not chosen.**
     - **A trace of what `tessr fix` wrote,** in the clone, the index or the Moves file. The answer would depend on more
       than the state, and a trace in the clone is unknown to CI.
