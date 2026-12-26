@@ -298,6 +298,22 @@ def test_a_link_of_the_clone_that_leads_outside_is_refused_by_whatever_name_its_
     assert (away / "b.md").read_text("utf-8") == "# Away\n" and adopted(world, repo) == []
 
 
+@pytest.mark.parametrize("folder, typed, code", [
+    ("", "docs/specs/named.md", "SYMLINK"), ("docs/specs", "named.md", "SYMLINK"), ("docs", "specs/named.md", "SYMLINK"),
+    ("", "docs/way/a.md", "OUTSIDE"), ("docs/specs", "../way/a.md", "OUTSIDE")],
+    ids=["a link", "a link beside", "a link below", "through a link", "up and through a link"])
+def test_a_link_that_a_typed_path_names_is_met_and_not_followed(world, reached, folder, typed, code):
+    """The document that the link leads to is one that `tessr adopt` takes by its own path."""
+    # refs: AC-187, ADR-5
+    repo, other = reached
+    (repo / "docs/specs/named.md").symlink_to("a.md")
+    linked(repo / "docs/way", repo / "docs/specs")
+    assert said(world, repo, "adopt", "docs/specs/a.md", "--plan")[0] == 0
+    for at in (repo, other):
+        refused = said(world, at / folder, "adopt", typed, "--plan")
+        assert refused[0] == 1 and f"error[E-ADOPT-{code}]" in refused[2], (at, refused)
+
+
 @pytest.mark.parametrize("lead", LEADS)
 def test_a_path_typed_in_a_folder_that_a_link_of_the_clone_leads_to_is_that_folders(world, tmp_path, lead):
     # refs: AC-187

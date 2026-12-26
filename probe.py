@@ -15,10 +15,11 @@ def run(*argv, **env):
 
 
 def pytest(*argv, **env):
-    return run("-m", "pytest", "-p", "no:cacheprovider", "-q", "-s", "-n", "0", "-rfEXs", "--tb=short", *argv, **env)
+    return run("-m", "pytest", "-p", "no:cacheprovider", "-q", "-s", "-n", "4", "-rfEXs", "--tb=short", *argv, **env)
 
 
 def keep(name, text):
+    print("done", len(out), flush=True)
     out.append(f"##### {name}\n{text}")
 
 
@@ -35,10 +36,10 @@ for tree in ("82999ea1", "HEAD", "planted"):
         source.write_text(held.replace(line, "full, top = os.path.realpath(full), Path(os.path.realpath(worktree))"), "utf-8")
     else:
         typed = here / f"typed-{tree}.json"
-        said = pytest("tests/doors/test_probe_typed.py", TYPED_OUT=str(typed))
+        said = "" if NT else pytest("tests/doors/test_probe_typed.py", TYPED_OUT=str(typed))
         keep(f"typed {tree}", (typed.read_text("utf-8") if typed.exists() else said[-6000:]))
         if NT:
-            text = pytest("tests/doors/test_probe_places.py")
+            text = pytest("tests/doors/test_probe_places.py", "-n", "0")
             keep(f"places {tree}", "\n".join(re.findall(r"^(?:ROW|E  |FAILED|ERROR|\d+ ).*", text, re.M)))
     text = pytest(SPELLING)
     keep(f"tests {tree}", "\n".join(re.findall(r"^(?:E  |FAILED|XPASS|ERROR|SKIPPED|\d+ ).*", text, re.M)))
