@@ -145,3 +145,14 @@ def test_a_side_that_adopts_the_documents_is_judged_from_there(world, onto):
     scene.git("commit", "-q", "--no-verify", "-m", "merged")
     assert said(scene, "HEAD") == []
     assert not scene.fix()
+
+
+def test_a_row_by_the_old_numbers_is_asked_about_where_the_adopting_side_merges_it(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """`work` wrote 3 for `Gamma.`, which is at 4 now, and `main` holds 3 for `Beta.`: one of the two rows 3 is wrong."""
+    scene = adopting(world, "main")
+    scene.write("list.md", bare(2, 3, 3))
+    scene.add()
+    assert said(scene, "staged") == ["asked", "asked"]
+    scene.git("commit", "-q", "--no-verify", "-m", "merged")
+    assert said(scene, "HEAD") == ["asked", "asked"]
