@@ -149,13 +149,14 @@ class Main:
         names.land("squash")
 
 
-def followed(names: Names) -> None:
-    """Every printed line run on the branch until nothing is found, for the author who says that the files changed names."""
+def followed(names: Names, titles: dict[int, str]) -> None:
+    """Every printed line run on the branch until nothing is found, for the author who says that the files changed names.
+    `titles` tells the documents apart; with an empty one, no line is judged by the title of its file."""
     for _ in range(9):
         errors = names.errors()
         if not errors:
             return
-        assert names.wrong_offers() == []
+        assert "" in titles.values() or names.wrong_offers(titles=titles) == []
         error = errors[0]
         line = choice[0] if (choice := asked(error["next"])) else error["next"]
         if "edit or delete the line in .tessera/moves" in line:
@@ -182,7 +183,7 @@ def test_after_several_changes_with_no_sync_main_is_refused_until_each_number_is
     names.commit("what sync wrote")
     assert refused and refused_ids(names, "default") == refused, f"after the sync, {astray(names)} on another's document"
     names.git("checkout", "-q", "-B", "work", "main")
-    followed(names)
+    followed(names, SUBJECTS)
     active = {number: name for number, name in main.stands.items() if number not in main.retired}
     ends = {f"DEC-{number}": (at(name), SUBJECTS[number]) for number, name in sorted(active.items())}
     assert names.ends(*sorted(active)) == ends
@@ -194,12 +195,9 @@ def test_after_several_changes_with_no_sync_main_is_refused_until_each_number_is
 
 ONE_EDITED = {"no-title": ("The cold store keeps it.\n", document(6)),
               "one-title": ("# Untold\n\nThe cold store keeps it.\n", "# Untold\n\nA night shift is two people.\n")}
-UNKNOWN = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "check of the default branch finds nothing though DEC-5 names DEC-6's document and DEC-6 the edited one: the landed line "
-    "of the one that moved first, which no sync has recorded, hides the exchange"))
 
 
-@pytest.mark.parametrize("synced", [pytest.param(False, marks=UNKNOWN), True], ids=["unrecorded", "recorded"])
+@pytest.mark.parametrize("synced", [False, True], ids=["unrecorded", "recorded"])
 @pytest.mark.parametrize("mover", [("DEC-6", "other", "old"), ("DEC-5", "old", "other")], ids=["the-other", "the-edited"])
 @pytest.mark.parametrize("kind", ONE_EDITED)
 def test_one_edited_page_exchanged_over_a_landed_line_leaves_main_refused(world, kind, mover, synced):
@@ -224,3 +222,57 @@ def test_one_edited_page_exchanged_over_a_landed_line_leaves_main_refused(world,
     assert refused_ids(names, "HEAD") == {"DEC-5", "DEC-6"}, "the branch is refused for both"
     names.land("squash")
     assert refused_ids(names, "default") == {"DEC-5", "DEC-6"}, names.ends(5, 6, tree="default")
+
+
+LANDINGS = {
+    "one-moved-twice": [{"other": "third"}, {"third": "fourth"}, {"old": "fourth", "fourth": "old"}],
+    "each-moved": [{"other": "third"}, {"old": "fourth"}, {"third": "fourth", "fourth": "third"}],
+    "exchanged-then-moved": [{"old": "other", "other": "old"}, {"old": "third"}, {"other": "third", "third": "other"}]}
+"""Three landings of `main`: two with their lines, then an exchange that nobody answered."""
+
+
+@pytest.mark.parametrize("synced", [False, True], ids=["never-recorded", "recorded-between"])
+@pytest.mark.parametrize("landings", LANDINGS.values(), ids=list(LANDINGS))
+@pytest.mark.parametrize("kind", ONE_EDITED)
+def test_after_three_landings_one_edited_page_is_refused_the_same_recorded_or_not(world, kind, landings, synced):
+    # refs: AC-28, ADR-5.2
+    """DEC-5's document is edited with the last exchange. The answer puts each number on its own text, whatever its title."""
+    texts = dict(zip((5, 6), ONE_EDITED[kind]))
+    names = Names(world, texts={"old": texts[5], "other": texts[6]})
+    stands, recorded = {5: "old", 6: "other"}, {5: "old", 6: "other"}
+    for renames in landings:
+        names.git("checkout", "-q", "-B", "work", "main")
+        swapped(names, renames)
+        moved = {number: renames[name] for number, name in stands.items() if name in renames}
+        stands.update(moved)
+        if renames is landings[-1]:
+            names.append(stands[5])
+        else:
+            names.untyped(*moved)
+            for number, name in moved.items():
+                if name != recorded[number]:
+                    names.service.relink(f"DEC-{number}", at(name))
+        names.commit("a landing")
+        if renames is not landings[-1]:
+            assert names.errors("HEAD") == [], "the premise: the branch is answered"
+        names.land("squash")
+        if synced and renames is not landings[-1]:
+            names.recorded()
+            recorded.update(stands)
+    assert refused_ids(names, "default") == {"DEC-5", "DEC-6"}, names.ends(5, 6, tree="default")
+    names.git("checkout", "-q", "main")
+    lines = names.moves()
+    names.service.sync()
+    assert names.moves() == lines, "sync deletes no line of theirs"
+    names.commit("what sync wrote")
+    assert refused_ids(names, "default") == {"DEC-5", "DEC-6"}, names.ends(5, 6, tree="default")
+    names.git("checkout", "-q", "-B", "work", "main")
+    followed(names, {5: "", 6: ""})
+    names.commit("answered")
+    names.land("squash")
+    for state in ("landed", "recorded"):
+        assert names.errors("default") == [], state
+        for number, text in texts.items():
+            path, _ = names.ends(number, tree="default")[f"DEC-{number}"]
+            assert (path, text.strip() in names.held(path, "default")) == (at(stands[number]), True), (state, number)
+        names.recorded()

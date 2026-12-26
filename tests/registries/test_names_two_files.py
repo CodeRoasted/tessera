@@ -54,7 +54,7 @@ def edited(names: Names, name: str, title: str) -> None:
         names.retitle(name, "Warm store")
 
 
-def asking(world, tree: tuple[str, str, bool], **options) -> tuple[Names, str, str, str]:
+def asking(world, tree: tuple[str, str, bool], page_text: str = new_text("Arrivals"), **options) -> tuple[Names, str, str, str]:
     """The tree, staged; the file that no entry holds, the one DEC-5 is bound at, and the one that is its document. DEC-5 is
     bound at its recorded place, where a file stands: at `old.md` until `tessr sync` has recorded the line."""
     act, title, recorded = tree
@@ -68,7 +68,7 @@ def asking(world, tree: tuple[str, str, bool], **options) -> tuple[Names, str, s
         if act == "back":
             names.renamed([("fresh", "old")])
     edited(names, own_file, title)
-    names.write(page, new_text("Arrivals"))
+    names.write(page, page_text)
     names.git("add", "-A")
     held, asked = ("fresh", "old") if recorded else ("old", "fresh")
     return names, asked, held, own_file
@@ -119,7 +119,8 @@ def answers(names: Names, asked: str, held: str, own_file: str, page: str) -> di
             names.git("rm", "-q", "-f", at(held))
         names.run(relink(5, asked))
         if page == "renamed":
-            assert names.lines() == {(UNREGISTERED, at("spare")): plan("spare")}
+            [((code, place), line)] = names.lines().items()
+            assert (code, place) == (UNREGISTERED, at("spare")) and line.endswith(plan("spare")), line
             names.run(plan("spare"))
             page = "spare"
     else:
@@ -128,7 +129,7 @@ def answers(names: Names, asked: str, held: str, own_file: str, page: str) -> di
         names.untyped(5)
     ends = {"DEC-5": (at(own_file), title_of(names.text(own_file))), **own(_6="other")}
     if page != "deleted":
-        ends["DEC-7"] = (at(page), "Arrivals")
+        ends["DEC-7"] = (at(page), title_of(names.text(page)))
     assert (names.errors(), names.ends(*(int(entry[4:]) for entry in ends))) == ([], ends)
     return ends
 
@@ -165,6 +166,71 @@ def test_landed_with_no_check_sync_records_nothing_of_the_entry_until_the_answer
     names.commit("answered")
     names.lands("squash", ends)
     assert names.row(5) != row or at(own_file).endswith(row.split("\t")[2]), "once landed, sync records it"
+
+
+# -- the title of the new page --------------------------------------------------------------------------------------------
+
+NO_TITLE = "Written today, with no title.\n"
+
+
+LINED = [tree for tree in TREES if tree[1:] == ("untitled", False)]
+"""Neither file has a title: the line holds though a file stands at the recorded place (ADR-5.2)."""
+
+
+@pytest.mark.parametrize("tree", [tree for tree in TREES if tree not in LINED], ids=ids)
+def test_a_new_page_with_no_title_is_asked_about_as_one_with_a_title(world, tree):
+    # refs: AC-28, ADR-5.2
+    names, asked, held, own_file = asking(world, tree, NO_TITLE)
+    question(names, asked, held, said_of(tree[1]))
+    ends = answers(names, asked, held, own_file, "renamed")
+    names.commit("answered")
+    names.lands("squash", ends)
+
+
+@pytest.mark.parametrize("tree", LINED, ids=ids)
+def test_where_neither_file_has_a_title_the_line_holds_and_the_question_stands_at_the_other_one(world, tree):
+    # refs: AC-28, ADR-5.2
+    names, _, _, own_file = asking(world, tree, NO_TITLE)
+    assert names.lines() == {(UNREGISTERED, at("old")): (
+        "if it is DEC-5, moved: edit or delete the line of .tessera/moves that says where it is; "
+        f"if it is a new document: {plan('old')}")}
+    if own_file == "old":
+        names.untyped(5)
+        assert plan("fresh") in names.lines()[UNREGISTERED, at("fresh")], names.lines()
+        page = adopted(names, "fresh", "spare")
+        assert relink(5, "old") in names.lines()[UNBOUND, at("fresh")], names.lines()
+        names.run(relink(5, "old"))
+    else:
+        page = adopted(names, "old", "spare")
+    ends = {"DEC-5": (at(own_file), title_of(names.text(own_file))), **own(_6="other"),
+            "DEC-7": (at(page), NO_TITLE.strip())}
+    assert (names.errors(), names.ends(5, 6, 7)) == ([], ends)
+    names.commit("answered")
+    names.lands("squash", ends)
+
+
+SAME = f"# {SUBJECTS[5]}\n\nAnother page, under the title that the document had.\n"
+
+
+@pytest.mark.parametrize("tree", [("stays", "retitled", True), ("back", "retitled", False)], ids=ids)
+def test_a_new_page_under_the_title_the_document_had_is_asked_about_where_no_entry_holds_it(world, tree):
+    # refs: AC-28, ADR-5.2
+    names, asked, held, own_file = asking(world, tree, SAME)
+    assert own_file == held, "the premise: DEC-5 is bound at its document"
+    question(names, asked, held, TITLED)
+    ends = answers(names, asked, held, own_file, "renamed")
+    names.commit("answered")
+    names.lands("squash", ends)
+
+
+@pytest.mark.parametrize("tree", [("back", "retitled", True), ("moves", "kept", False)], ids=ids)
+def test_a_new_page_under_the_documents_title_in_the_entrys_own_file_is_taken_for_an_edit_of_it(world, tree):
+    # refs: AC-28, ADR-5.2
+    """A limit: DEC-5's file has DEC-5's title, so nothing says that it is another document."""
+    names, asked, held, own_file = asking(world, tree, SAME)
+    assert own_file == asked, "the premise: DEC-5 is bound at the new page"
+    assert names.lines() == {(UNREGISTERED, at(asked)): plan(asked)}
+    assert names.ends(5) == {"DEC-5": (at(held), SUBJECTS[5])}
 
 
 # -- what the message says that the Entry was -------------------------------------------------------------------------------
@@ -297,15 +363,8 @@ def test_the_commit_hook_withholds_the_file_it_asks_about(world, tmp_path, tree)
 
 # -- a number that another branch gave ------------------------------------------------------------------------------------
 
-GIVEN = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "once a branch that has not landed gave the new page its number, its text is recorded, the question is asked no more, "
-    "and check offers DEC-5's document its adoption alone"))
-HIDDEN = [("back", "retitled", True), ("back", "kept", True), ("stays", "retitled", False), ("stays", "kept", False),
-          ("moves", "kept", False)]
 
-
-@pytest.mark.parametrize("tree", [pytest.param(tree, marks=GIVEN) if tree in HIDDEN else tree for tree in TREES
-                                  if tree[1] != "untitled"], ids=ids)
+@pytest.mark.parametrize("tree", [tree for tree in TREES if tree[1] != "untitled"], ids=ids)
 def test_a_page_numbered_by_an_answer_that_has_not_landed_hides_the_question_from_nobody(world, tree):
     # refs: AC-28, ADR-5.2
     names, asked, held, own_file = asking(world, tree)
@@ -323,10 +382,7 @@ def test_a_page_numbered_by_an_answer_that_has_not_landed_hides_the_question_fro
     assert plan(own_file) not in offered, offered
 
 
-@pytest.mark.parametrize("given", [False, pytest.param(True, marks=pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="DEC-5 names the new page and DEC-7, given on another branch at that path, "
-    "names DEC-5's document, though its text is the recorded one, and check finds nothing"))],
-    ids=["no-other-branch", "given-there-by-another-branch"])
+@pytest.mark.parametrize("given", [False, True], ids=["no-other-branch", "given-there-by-another-branch"])
 def test_a_new_page_at_the_old_name_leaves_the_document_that_main_moved_its_number(world, given):
     # refs: AC-28, ADR-5.2
     """`main` renamed `old.md` to `fresh.md`, unedited. A branch writes a new page at `old.md`; another one had moved the
@@ -345,3 +401,146 @@ def test_a_new_page_at_the_old_name_leaves_the_document_that_main_moved_its_numb
     names.write("old", new_text("Arrivals"))
     names.git("add", "-A")
     assert names.errors() != [], names.ends(5, 6, *([7] if given else []))
+
+
+# -- that number, for a third author ----------------------------------------------------------------------------------------
+
+def a_branch_of(names: Names, name: str) -> Names:
+    """A colleague's clone, on a branch from `main` with a commit of its own."""
+    other = names.colleague(name)
+    other.write("docs/apart.md", "# Apart\n")
+    other.commit("work beside")
+    return other
+
+
+def settled(names: Names, ends: dict[str, tuple[str, str]]) -> None:
+    assert (names.errors(), names.ends(*(int(entry[4:]) for entry in ends))) == ([], ends)
+    names.commit("answered")
+    names.lands("squash", ends)
+
+
+@pytest.mark.parametrize("fate", ["landed", "abandoned"])
+@pytest.mark.parametrize("tree", [("back", "retitled", True), ("stays", "retitled", True), ("stays", "kept", False),
+                                  ("moves", "kept", False)], ids=ids)
+def test_a_third_author_is_asked_as_before_whether_the_branch_that_gave_the_number_lands_or_not(world, tree, fate):
+    # refs: AC-28, ADR-5.2
+    """Where the page takes its number at the very path that `main` holds it at, the adoption itself is the answer."""
+    names, asked, held, own_file = asking(world, tree, remote=True)
+    names.commit("the two files, with no check")
+    names.land("squash")
+    names.git("checkout", "-q", "-B", "work", "main")
+    third, was = a_branch_of(names, "third"), said_of(tree[1])
+    for judged in ("default", "HEAD"):
+        question(third, asked, held, was, judged)
+    ends = answers(names, asked, held, own_file, "renamed")
+    names.commit("answered, not landed")
+    assert names.row(7), "the premise: the Ledger holds the number"
+    third.fetch()
+    left = {(UNREGISTERED, at(asked)): beside(5, held, asked)} if own_file == asked else {}
+    assert [third.lines(judged) for judged in ("default", "HEAD")] == [left] * 2
+    if fate == "landed":
+        names.lands("squash", ends)
+        third.fetch()
+        third.git("merge", "-q", "--no-edit", third.main)
+        assert (third.errors("HEAD"), third.ends(5, 6, 7, tree="HEAD")) == ([], ends)
+        return
+    names.git("checkout", "-q", "main")
+    names.git("branch", "-q", "-D", "work")
+    if own_file == asked:
+        third.renamed([(held, "aside")])
+        third.run(relink(5, asked))
+        [((code, place), line)] = third.lines().items()
+        assert (code, place) == (UNREGISTERED, at("aside")) and line.endswith(relink(7, "aside")), line
+        third.run(relink(7, "aside"))
+        ends["DEC-7"] = (at("aside"), "Arrivals")
+    settled(third, ends)
+
+
+@pytest.mark.parametrize("fate", ["landed", "abandoned"])
+def test_a_number_given_at_the_documents_name_is_pending_for_a_third_author_until_it_lands(world, fate):
+    # refs: AC-28, ADR-5.2
+    """`main` renamed `old.md` to `fresh.md`. One author moves it on to `far.md` and numbers a page at `fresh.md`; the third
+    writes a page at `old.md`. Abandoned, the Ledger still has that number at `fresh.md`, and DEC-5's landed line stays in the moves file."""
+    names = Names(world, remote=True)
+    names.on_main(lambda: names.renamed([("old", "fresh")]))
+    third = a_branch_of(names, "third")
+    third.holds({"old": new_text("Arrivals")})
+    left = {(UNREGISTERED, at("fresh")): beside(5, "old", "fresh")}
+    assert third.lines() == left, "the premise: what is asked with no such number"
+    names.renamed([("fresh", "far")])
+    names.write("fresh", new_text("Tide table"))
+    names.git("add", "-A")
+    names.run(relink(5, "far"))
+    names.run(plan("fresh"))
+    names.commit("the document moved on, and a page at its name")
+    third.fetch()
+    assert third.lines() == left
+    assert third.ends(7)["DEC-7"][0] == "E-RESOLVE-PENDING"
+    third.commit("a page at the old name")
+    if fate == "landed":
+        ends = {**own(_5="far", _6="other"), "DEC-7": (at("fresh"), "Tide table")}
+        names.lands("squash", ends)
+        third.fetch()
+        third.git("merge", "-q", "--no-edit", third.main)
+        assert third.lines("HEAD") == {(UNREGISTERED, at("old")): plan("old")}
+        third.run(plan("old"))
+        third.git("branch", "-q", "-f", "main", third.main)
+        settled(third, {**ends, "DEC-8": (at("old"), "Arrivals")})
+        return
+    names.git("checkout", "-q", "main")
+    names.git("branch", "-q", "-D", "work")
+    third.renamed([("old", "aside")])
+    third.run(relink(5, "fresh"))
+    assert third.lines() == {(UNREGISTERED, at("aside")): plan("aside")}
+    third.run(plan("aside"))
+    ends = {**own(_5="fresh", _6="other"), "DEC-8": (at("aside"), "Arrivals")}
+    assert (third.errors(), third.ends(5, 6, 8)) == ([], ends)
+    third.commit("answered")
+    third.land("squash")
+    for state in ("landed", "after a sync"):
+        assert (third.errors("default"), third.ends(5, 6, 8, tree="default")) == ([], ends), state
+        third.on_main(lambda: third.service.sync(), "what sync wrote")
+
+
+@pytest.mark.parametrize("committed", [False, True], ids=["before-its-commit", "committed"])
+@pytest.mark.parametrize("act", ["moved", "moved-and-edited", "retitled", "edited"])
+def test_a_page_numbered_on_the_branch_and_changed_there_is_never_offered_a_second_number_alone(world, act, committed):
+    # refs: AC-28, ADR-5.2
+    names = Names(world)
+    names.holds({"page": new_text("Arrivals")})
+    names.run(plan("page"))
+    if committed:
+        names.commit("a page, with its number")
+    name = "elsewhere" if act.startswith("moved") else "page"
+    if act.startswith("moved"):
+        names.renamed([("page", name)])
+    if act.endswith("edited"):
+        names.append(name)
+    if act == "retitled":
+        names.retitle(name, "Departures")
+    names.git("add", "-A")
+    lines = names.lines()
+    assert plan(name) not in lines.values(), lines
+    if name == "page":
+        assert lines == {}
+        assert names.ends(7)["DEC-7"][0] == at("page")
+
+
+def test_a_new_file_at_the_path_of_a_number_that_has_not_landed_reads_as_that_number(world):
+    # refs: AC-28, ADR-5.2
+    """A limit that ADR-5.2 states: nothing says that the file may be another Entry's. Git's merge conflicts there."""
+    names = Names(world)
+    names.git("checkout", "-q", "-b", "another")
+    names.holds({"page": new_text("Tide table")})
+    names.run(plan("page"))
+    names.commit("a page, with its number, not landed")
+    names.git("checkout", "-q", "work")
+    names.holds({"page": new_text("Arrivals")})
+    assert (names.errors(), names.ends(5, 6, 7)) == (
+        [], {**own(_5="old", _6="other"), "DEC-7": (at("page"), "Arrivals")})
+    names.holds({"page": None, "beside": new_text("Arrivals")})
+    assert names.lines() == {(UNREGISTERED, at("beside")): plan("beside")}, "the pair: at a path of its own it is new"
+    names.holds({"beside": None, "page": new_text("Arrivals")})
+    names.commit("another page at that name")
+    names.world.git(names.repo, "merge", "-q", "--no-edit", "another", check=False)
+    assert names.git("diff", "--name-only", "--diff-filter=U") == at("page")
