@@ -168,7 +168,7 @@ def _full_name(location: str, key: str) -> str:
         found = []
     exact = key + SUFFIX
     names = sorted(found, key=lambda name: (name != exact, name.encode("utf-8", "surrogateescape"))) or [exact]
-    return " or ".join(f'[files."{name}"]' for name in names)
+    return " or ".join(f'[files."{in_next(name, "<its name>", str)}"]' for name in names)
 
 
 def _scope(reading: _Reading, path: tuple[str, ...], value: Any) -> str | None:
