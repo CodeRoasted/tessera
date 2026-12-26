@@ -155,7 +155,7 @@ The fix is in your environment: fetch, unshallow, reach the remote. When the cod
 
 ## 5. The hooks
 
-`tessr init` installs three hooks, and `tessr setup hooks` installs them in a clone that lacks them. git never copies
+`tessr init` installs four hooks, and `tessr setup hooks` installs them in a clone that lacks them. git never copies
 hooks, so each new clone runs it once. Until then, a command that writes, and at a terminal a command that reads,
 says so:
 
@@ -171,6 +171,8 @@ tessr: notice[hook]: this clone has no pre-commit hook: its commits are not chec
   next: tessr setup hooks
 ```
 
+The hooks judge each commit and each merge, and tell you what a rebase moved (UG-10.2).
+
 When a hook manager such as husky or lefthook owns your pre-commit hook, `tessr setup hooks` leaves it alone and names
 the one line to add to it.
 
@@ -185,8 +187,8 @@ not stop your commit when it was there before. When the hook names such a file, 
 - A merge brought a move or a number your clone has not fetched.
 - `check` could not judge everything. The `next:` line says what your clone lacks.
 
-To remove the hooks from a clone: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Your
-commits are then unchecked there, and CI still judges your pull requests (UG-11).
+To remove the hooks from a clone: `cd "$(git rev-parse --git-path hooks)" && rm -f pre-commit pre-merge-commit post-merge post-rewrite`.
+Your commits are then unchecked there, and CI still judges your pull requests (UG-11).
 
 More: `tessr explain UC-3` answers twenty-seven refusals one by one. `tessr explain <CODE>`, `tessr help check`,
 `tessr help fix`.
