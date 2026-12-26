@@ -24,7 +24,7 @@ from ..citations.citations import citation_table, scan_bytes, token_pattern
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, adoption, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
@@ -332,7 +332,6 @@ class Reset:
                 raise fail("E-RESET-INCLUDE", commit, f"the {source} is not a ledger commit of registry {key}",
                            f"a ledger commit whose `registry` file names {key}", found,
                            "name a ledger commit of this registry")
-            commit = head.commit if head is not None else commit
             if any(commit == chosen or self.git.is_ancestor(commit, chosen) for chosen, _, _ in parents):
                 continue
             parents.append((commit, source, head))
@@ -429,7 +428,7 @@ class Reset:
         copied = ledger.copies(self.git, {key: remote_head}).get(key) if remote_head is not None else None
         if copied is not None:
             raise Allocator(self.git, self.runtime, self.state).copy_refusal(copied)
-        if remote_head is not None and not self.git.has_commit(remote_head):
+        if remote_head is not None and ledger.commitless(self.git, remote_head):
             raise ledger.foreign_head(self.git, self.state.remote, key, remote_head, None)
         if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
             check_unaccepted(self.git, self.state, key, remote_head)
@@ -539,7 +538,7 @@ class Reset:
             "already_released": [registry.entry_id(number) for number in carried],
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
             "next": ([raising or (self._put_back(key, parents[0][0]) if restorable else "nothing to do")] if empty else
-                     ([f"tessr adopt {operand(registry.path)} --plan"] if any(rows[number].locator
+                     ([adoption(registry.path)] if any(rows[number].locator
                                                                              for number, _ in released) else [])
                      + ["tessr check --tree default"]),
             "steps": self._steps(registry, documents,

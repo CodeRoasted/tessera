@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from support.printed import clear_undo
 from support.question import at_a_console
 from support.recovery import first_run
 from support.view import ok
@@ -534,9 +535,11 @@ def test_ac462_the_first_run_moves_nothing_on_the_remote_and_a_mint_meanwhile_gr
                if line.startswith("to also free"))
     first = ok(world.tessr(a, "setup", "clear", "--confirm", "acme", "--digest", plan["digest"]), "first run")
     assert world.remote_refs(remote) == before and (a / ".git/tessera").is_dir()
-    assert first.out.splitlines()[-2:] == [
-        "if this clear was a mistake: git restore --staged --worktree . && tessr setup hooks",
-        'next: git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan'], first.out
+    undo, then = first.out.splitlines()[-2:]
+    assert clear_undo(world, a, undo.removeprefix("if this clear was a mistake: "), hooks=False) == [
+        ".tessera/registries.toml"], first.out
+    assert then == (
+        'next: git commit -m "Clear Tessera" -- .tessera/registries.toml && git push origin main && tessr setup clear --plan'), first.out
     world.git(a, "commit", "-q", "-m", "Clear Tessera")
     between = world.tessr(a, "setup", "clear", "--plan")
     assert (between.code, between.out.strip()) == (0, "nothing to clear until main declares no registry: the commit "

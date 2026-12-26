@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -16,10 +18,14 @@ from pathlib import Path
 import pytest
 
 from support.mcp import engine_post
+from support.printed import clear_undo
 from support.recovery import cleared, diff_state, first_run, git_state, next_line, planned, raw_commit, shell
 from support.world import write_lf
 from support.terminal import interrupted_at_prompt
 from tessr.foundation.gitio import Git
+
+CLEARING = re.compile(r'git commit -m "Clear Tessera" -- (\S.*?) && git push origin main && tessr setup clear --plan')
+"""The line that lands the first run, and the files that it names."""
 
 CLEARED = "refs/tessera/cleared"
 CONFIG = """\
@@ -217,9 +223,12 @@ def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_t
     assert not any(line.startswith(("??", " M", " D")) for line in world.git(
         a, "status", "--porcelain", "--untracked-files=all").splitlines()), "every change is staged"
     assert applied.out.splitlines()[0] == "clear: staged", "nothing landed: the first run stages"
-    assert "if this clear was a mistake: git restore --staged --worktree . && tessr setup hooks" in applied.out.splitlines()
+    [undo] = [line for line in applied.out.splitlines() if line.startswith("if this clear was a mistake: ")]
+    named = clear_undo(world, a, undo.removeprefix("if this clear was a mistake: "), hooks=True)
+    assert named == sorted(line.split("\t", 1)[1] for line in staged), undo
     then = next_line(applied.out)
-    assert then == 'git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan', applied.out
+    then_named = CLEARING.fullmatch(then)
+    assert then_named and sorted(shlex.split(then_named[1])) == named, applied.out
     shell(world, a, then)
 
     second = planned(world, a, remote)
@@ -246,6 +255,35 @@ def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_t
     ok(world.tessr(a, "setup", "clear", "--confirm", "a", "--digest", quiet["digest"], "--json"), "a third apply")
     assert not diff_state(held, git_state(world, a, remote)), "a third apply wrote"
     assert world.remote_refs(remote) == after
+
+
+@pytest.mark.skipif(os.name == "nt" or not os.geteuid(), reason="this account deletes from every folder")
+def test_ac354_a_clear_that_landed_prints_its_answer_though_its_runtime_folder_cannot_be_deleted(world):
+    """The remote's part is done, so what it deleted and each Ledger's way back are printed; the folder left is named."""
+    fixture = installed(world)
+    a, remote = fixture.a, fixture.remote
+    shell(world, a, next_line(ok_text(world, a, planned(world, a, remote))))
+    second = planned(world, a, remote)
+    returns = [f"if {second['branch']} declares {item['registry']} again: {item['command']}" for item in second["returns"]]
+    assert returns, "the premise: a Ledger has a way back"
+    kept = a / ".git/tessera/kept"
+    kept.mkdir()
+    write_lf(kept / "note", "Of the account.\n")
+    kept.chmod(0o500)
+    try:
+        applied = world.tessr(a, "setup", "clear", "--confirm", second["project"], "--digest", second["digest"])
+    finally:
+        kept.chmod(0o755)
+    assert sorted(world.remote_refs(remote)) == [CLEARED], "the premise: the clear landed"
+    assert "Traceback" not in applied.err, applied.out + applied.err
+    assert {"clear: landed", *returns} <= set(applied.out.splitlines()), applied.out + applied.err
+    assert ".git/tessera" in applied.err and "deleted the runtime state" not in applied.out, applied.out + applied.err
+
+
+def ok_text(world, repo: Path, plan: dict) -> str:
+    result = world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"])
+    assert result.code == 0, result.out + result.err
+    return result.out
 
 
 def test_ac354_a_reinstall_starts_from_the_witness_and_reopens_no_number(world):
@@ -497,7 +535,8 @@ def test_ac354_in_local_mode_the_remote_part_is_one_transaction_and_the_witness_
     assert {item["ref"]: item["head"] for item in first["waiting"]} == heads, first["waiting"]
     applied = ok(world.tessr(repo, "setup", "clear", "--confirm", "acme", "--digest", first["digest"]),
                  "the first run in local mode")
-    assert next_line(applied.out) == 'git commit -m "Clear Tessera" && tessr setup clear --plan', applied.out
+    assert next_line(applied.out) == \
+        'git commit -m "Clear Tessera" -- .tessera/registries.toml && tessr setup clear --plan', applied.out
     assert world.remote_refs(repo, "refs/tessera/") == heads, "the first run deletes no ledger"
     shell(world, repo, next_line(applied.out))
     plan = planned(world, repo, None)
@@ -621,7 +660,7 @@ def test_ac354_interactive_prompt(world):
             assert b"E-CLEAR-CONFIRM" in err and world.remote_refs(fixture.remote) == before, err
         else:
             assert world.remote_refs(fixture.remote) == before, "the first run moves nothing on the remote"
-            assert b'next: git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan' in out, out
+            assert CLEARING.fullmatch(next_line(out.decode("utf-8"))), out
 
 
 def test_ac354_an_edited_block_or_file_is_kept_whole_and_left_byte_unchanged(world):

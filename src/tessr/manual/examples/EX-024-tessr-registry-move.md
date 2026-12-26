@@ -31,6 +31,7 @@ $ tessr registry move decisions --path docs/adr
 +path = "docs/adr"
 git mv docs/decisions/DEC-1.md docs/adr/DEC-1.md
 staged .tessera/registries.toml (not committed)
+next: git commit -m "Move decisions to docs/adr" -- docs/adr/DEC-1.md .tessera/registries.toml docs/decisions/DEC-1.md && git push origin main
 ```
 
 ## 3. See a move to another folder, writing nothing

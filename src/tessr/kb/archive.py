@@ -16,14 +16,26 @@ from typing import Any
 
 from .container import FORMAT, MANIFEST, README, TEXT
 from .readme import readme
+from ..config.template import is_utf8
+from ..foundation.errors import escaped
 
 DATE = (1980, 1, 1, 0, 0, 0)
 MODE = 0o100644
 UNIX = 3
 
 
+def shown(value: Any) -> Any:
+    """`value` with each string that no UTF-8 holds, a path or what quotes one, written by its escape, as `tessr` prints
+    it (`escaped`)."""
+    if isinstance(value, dict):
+        return {key: shown(held) for key, held in value.items()}
+    if isinstance(value, list):
+        return [shown(held) for held in value]
+    return escaped(value) if isinstance(value, str) and not is_utf8(value) else value
+
+
 def canonical(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+    return json.dumps(shown(value), sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
 
 
 def lines(values: list[dict[str, Any]]) -> bytes:

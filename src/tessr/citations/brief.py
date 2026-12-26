@@ -44,7 +44,7 @@ from ..documents import destinations
 from ..documents.anchors import heading_anchors
 from ..documents.markdown import Block, line_bytes, parse, split_lines, split_row
 from ..documents.rows import LOCATOR_MARK, TABLE
-from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, adoption, fail, operand
 from ..foundation.gitio import Git, Memo, failed, kept_property
 from ..foundation.slug import slug, word_character
 from ..foundation.words import found as explained_word, shipped_words
@@ -177,6 +177,8 @@ class Graph:
         self._removals: Memo[tuple[str, int], str | None] = Memo()
         self._deletions: Memo[tuple[str, int], str | None] = Memo()
         self._ignore_lists: Memo[str, check.IgnoreLists] = Memo()
+        self.last_titles: Memo[str, str | None] = Memo()
+        """The title each Entry the tree no longer holds has in its last text, by its Address, once `node_of` read it."""
         self._routed: Memo[tuple[Citation, ...], list[Diagnostic]] = Memo()
         self._classifications: Memo[tuple[str, str], list[dict[str, Any]]] = Memo()
         self._anchors: Memo[str, list[tuple[int, str]]] = Memo()
@@ -604,6 +606,10 @@ class Graph:
     def row_node(self, key: str) -> bool:
         return row_node(self.state, key)
 
+    def extent(self, span: Span) -> tuple[int, int]:
+        """The bytes a node of an Entry covers, comparable with the others of that Entry."""
+        return span.start, span.end
+
     def spans_holding(self, address: str) -> list[Span]:
         """The spans of the Entry holding `address`, its root first; none for an Address of no Entry."""
         found = self.entry_of(address)
@@ -804,7 +810,7 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
         raise fail("E-ENTRY-UNREGISTERED", written.location,
                    f'the name "{unbound}" is declared and no ledger act binds it, so it has no address',
                    "a declared name bound by tessr mint or tessr adopt", f'the unregistered name "{unbound}"',
-                   f"tessr adopt {operand(f'{written.path}#{unbound}')} --plan")
+                   adoption(f"{written.path}#{unbound}"))
     found = graph.resolve(names.addresses[name])
     named = {"argument": argument, "by": NAMED, "address": found["address"], "row": found.get("row"), "name": name}
     bound = graph.names.bindings().get(name)
@@ -1093,10 +1099,18 @@ def _last_text(graph: Graph, registry: Registry, entry: EntryState, address: str
         return out
     key = entry.row.locator[len(LOCATOR_MARK):] if registry.is_file else None
     table = graph.index.entry_addresses(registry, last.data, entry.entry_id, key)
+    graph.last_titles[entry.entry_id] = graph.index.rows(last.data, registry).find(key).title if key is not None else \
+        root_title(entry.entry_id, table["root"][6], registry.former)
     found = next((node for node in [table["root"], *table["nodes"]] if node[0] == address), None)
     if found is not None:
         out["text"] = last.data[found[4]:found[5]].decode("utf-8", "replace")
     return out
+
+
+def ranges_of(span: Span) -> dict[str, list[int] | None]:
+    """A located node's line and byte ranges, each null where its source withholds it (ADR-30.2.5)."""
+    return {"lines": [span.line, span.last_line] if span.line is not None and span.last_line is not None else None,
+            "bytes": [span.start, span.end] if span.start is not None and span.end is not None else None}
 
 
 def outline(graph: Any, address: str, node: dict[str, Any]) -> list[dict[str, Any]] | None:
@@ -1113,16 +1127,19 @@ def outline(graph: Any, address: str, node: dict[str, Any]) -> list[dict[str, An
     own = next((span for span in spans if span.address == address), None)
     if own is None:
         return None
-    lines = [{"address": own.address, "title": own.title, "depth": 0, "lines": [own.line, own.last_line],
-              "bytes": [own.start, own.end]}]
+    lines = [{"address": own.address, "title": own.title, "depth": 0, **ranges_of(own)}]
     holding = [own]
+
+    def holds(outer: Span, inner: Span) -> bool:
+        (start, end), (first, last) = graph.extent(outer), graph.extent(inner)
+        return start <= first and last <= end
+
     for span in spans:
-        if span.kind != "heading" or span is own or not (own.start <= span.start and span.end <= own.end):
+        if span.kind != "heading" or span is own or not holds(own, span):
             continue
-        while not (holding[-1].start <= span.start and span.end <= holding[-1].end):
+        while not holds(holding[-1], span):
             holding.pop()
-        lines.append({"address": span.address, "title": span.title, "depth": len(holding),
-                      "lines": [span.line, span.last_line], "bytes": [span.start, span.end]})
+        lines.append({"address": span.address, "title": span.title, "depth": len(holding), **ranges_of(span)})
         holding.append(span)
     return lines
 

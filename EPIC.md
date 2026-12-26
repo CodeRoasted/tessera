@@ -6,18 +6,21 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
+**Orders read: up to E10, A6** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+
 ## Pieces
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 0. Compare main with the contract, then decide: join or build again | running | `--compare` | |
-| 1. Contract of the residue gate, on main | designer running | `--gate-contract` | |
-| 2. Tests of the gate | after 0 | `--gate-tests` | |
-| 3. Code of the gate | after 2 | `--gate-build` | |
-| 4. Contract of the stray copy of a Ledger, on main | designer running | `--stray-contract` | |
-| 5. Tests of the stray copy | after 4 | `--stray-tests` | |
-| 6. Code of the stray copy | after 5 | `--stray-build` | |
-| 7. Judges: one per piece | | `--judges` | |
+| 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `ac7b19918`, frozen |
+| 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f2222432` |
+| 3. Code of the gate | refused by its judge, repaired; tests of his findings and the last run under way, then he judges again | `--gate-repair` | `d5aa88f81` |
+| 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `dc877b1d` |
+| 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
+| 6. Code of the stray copy | **refused by its judge** for one crash that a pushed ref causes; 185 random histories gave no number twice; tests and a fresh builder repair it | `--stray-repair` | |
+| 7. A file name that is no UTF-8: tests, then code | **accepted by its judge** at `7c40ed3a`; one commit since for a case he found beside it, 229 tests green; he looks at that commit | `--names-build` | `f8a7a512d` |
+| 8. Judges: one per piece | | `--judges` | |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
 
@@ -25,18 +28,36 @@ Order for each: designer, reviewer of the knowledge, tester, builder, judge; fiv
 
 1. **The quoting of commands stays out of this epic.** The record on values in suggested commands (section 2.24.14 of ADR-26) and `AC-draft-dce5e6-3` stand on `contract/nothing-withheld` alone. `contract/engine-environment-3` holds another rule: a character that a line cannot show is written as its escape, and a `next:` that would need one is words. We follow that one, print with the writers main has (`operand`, `command`), and bring neither the record nor its tests.
 2. `heph/stray-refs` and `contract/stray-refs` are on main already; nothing is left to do there.
+3. **The old code of the gate is joined to main file by file; it is not built again, and its branch is not merged.** The evidence, by the tests of `kleio/nothing-withheld` adapted to main (273 tests in 11 files): main's code gives 152 red and 121 green; with `src/tessr/kb` of `heph/nothing-withheld` put over main's, 1 conflict in all and 16 hunks elsewhere that apply cleanly, 368 of 369 green, these files and their nearest neighbours together. The one red is a golden file to write again. Main changed `src/tessr/kb` little since the branch began; most of the branch's 17 conflicts are in what we leave out, the quoting of commands. What the contract gained since is still to build, and nobody has judged that code on main: its judge reads it as new.
+4. **The contract of the stray copy covers a copy and nothing more:** a ref whose head names another key than the ref's. A Ledger pushed under its own key behaves as on main, declared or not, since it cannot be told from a Registry's own. Nothing reads the history to say whether a key was declared before.
 
 ## Changes outside the files of this epic
 
-None yet.
+Stray copy: `engine/service.py` (status names the copies, plans refuse as the act does), `doors/cli.py` (the line of status), `citations/horizon.py` (the check of a reinstall leaves copies out).
 
 ## Questions for the owner
 
-None yet.
+**Answered by the orders:** the three limits of a stray copy are accepted, one sentence each in the guide (E1, done); `epic/numbers--wrong-ref` does not land in dev7, ADR-1.2 stands as we write it (E2); a withheld Registry's title, key and folder stay looked for under `redact` (E4); the other refs of Tessera are answered in the session (E5).
+
+The notice before an export is built in this epic, with the gate's code: two sentences always printed when a view withholds something, the question only where a title of one word or in another case was seen, and with no terminal the same text, then the file (E3, E6, E7).
+
+A withheld file's name inside a longer shown one stays a hit (E8), on her condition, now in the contract: the refusal shows the longer name and the withheld one in it, gives both ways out, and lists all such places at once.
+
+Under `redact`, an Address with a letter joined to it, `ADR-12a`, is not refused, and is listed before the file is written, with the question (E9).
+
+Where a withheld thing may stand in the text and a refusal would hit honest names, no refusal: a line in the list before the file is written, and a sentence in the record (E10, a rule for all that follow). First cases: a shown `audit-log.md` beside a withheld `audit_log.md`, and under `redact` the part of a withheld title before its `:`. Left as limits, since they would list too much: the same last name in two folders, and a path parted by a blank or a line break.
+
+Nothing is open.
+
+## Found beside the pieces
+
+- `tessr registry move` can stop half way on main where a file stands in the place of a folder at the destination, or where a moved file is marked skip-worktree and absent: files are moved, the configuration and the links are not. Recommendation: a small piece of its own that reads the destination before the first write.
 
 ## Next step
 
-Read the three subagents of the first wave, then decide on join or rebuild and write the reason here.
+2026-12-26 05:06 UTC: both contracts are settled; the gate and the stray copy are repaired and run their tests, then their judges look again; the judge of the unwritable names looks at one last commit.
+
+Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
 ## For a successor
 

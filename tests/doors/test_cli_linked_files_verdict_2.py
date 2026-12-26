@@ -98,9 +98,6 @@ def test_each_hook_of_the_tree_that_is_a_link_is_refused_unread(world, hook):
     assert [name.name for name in (clone.path / "hk").iterdir()] == [hook]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="setup hooks answers E-ENGINE-INTERNAL, a traceback and "
-                   "`report this defect`, where the folder that core.hooksPath names cannot be made: a share off the network "
-                   "or an absent drive on Windows, a folder closed to the account, a file on the way")
 def test_a_hooks_folder_that_cannot_be_made_is_no_defect_of_tessera(world):
     # refs: AC-320
     clone = stranger(world)

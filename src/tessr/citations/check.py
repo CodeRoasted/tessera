@@ -69,7 +69,7 @@ from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLO
                              readable_at, reads_schema, registries_at, rewrite_prefix, rules_changed_since, state_from, unreadable, untracked_links,
                              validate_documents, validate_worktree, worktree_pointers)
 from ..config import detect, wildmatch
-from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
+from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded, is_utf8
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
@@ -77,9 +77,9 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, operand, quoted)
+                                 TesseraError, adoption, operand, quoted, renaming)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.landing import after_fetch, land
+from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, literal, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
@@ -784,12 +784,14 @@ class Landing:
     """Where the user stands, for the `next:` of a refusal that splits a configuration change (ADR-8.2, the rows of
     ADR-26.2.19's table): the allocator `remote` ("" in Local mode), the default `branch`, whether it is checked out,
     and the configuration of the commit beneath the judged tree, flattened (`_flat`), empty for a commit judged
-    itself or for none: a part that commit holds is committed, and lands by its push alone."""
+    itself or for none: a part that commit holds is committed, and lands by its push alone; and the git `operation`
+    under way whose commit a staged tree would be (ADR-26.2.24.2), empty for none."""
 
     remote: str
     branch: str
     on_default: bool
     head: dict[tuple[str, ...], Any]
+    operation: str = ""
 
 
 def landing(git: Git, tree: Tree, remote: str, branch: str) -> Landing:
@@ -798,7 +800,8 @@ def landing(git: Git, tree: Tree, remote: str, branch: str) -> Landing:
     checked_out = current.text.strip() if current.returncode == 0 else None
     beneath = tree.commit if tree.kind in ("index", "worktree") and tree.commit is not None else None
     head = _flat(plain_config(git, beneath)[REGISTRIES_FILE]) if beneath is not None else {}
-    return Landing(remote, branch, checked_out == branch, head)
+    return Landing(remote, branch, checked_out == branch, head,
+                   index_changes(git).operation if tree.kind == "index" else "")
 
 
 def _changed_key(change: str) -> str:
@@ -843,10 +846,24 @@ def lands_first(key: str, was: dict[tuple[str, ...], Any], now: dict[tuple[str, 
 def lands_as(where: Landing, name: str) -> str:
     """What landing `name` is where the user stands (ADR-8.2): committed and pushed to the default branch with a remote,
     committed in Local mode, merged into it from another branch."""
-    branch = operand(where.branch)
-    if not where.on_default:
-        return land(name, where.remote, where.branch)
-    return f"commit {name} and push it to {operand(where.remote)} {branch}" if where.remote else f"commit {name}"
+    return _committed(where, name) if where.on_default else land(name, where.remote, where.branch)
+
+
+def _committed(where: Landing, name: str) -> str:
+    """`lands_as` on the default branch."""
+    return f"commit {name} and push it to {operand(where.remote)} {operand(where.branch)}" if where.remote \
+        else f"commit {name}"
+
+
+def out_of_operation(where: Landing, split: str) -> str:
+    """`split`, the `next:` of a refusal that splits a change, after the way out of the git operation under way, if any:
+    git commits no part of one (ADR-26.2.24.2)."""
+    operation = where.operation
+    if not operation:
+        return split
+    return (f"if you staged a change of your own in this {operation}: take it out of the index, keep what the {operation} "
+            f"brought, finish the {operation}, then commit that change alone; if the {operation} brought it all: undo "
+            f"the {operation}, then {split}")
 
 
 def split_next(where: Landing, parts: list[tuple[str, frozenset[tuple[str, ...]]]],
@@ -856,13 +873,14 @@ def split_next(where: Landing, parts: list[tuple[str, frozenset[tuple[str, ...]]
     already holds is landed by its push alone, since a part lands once the Desired state holds it."""
     names = [name + (" alone" if position < len(parts) - 1 else "") for position, (name, _) in enumerate(parts)]
     if not where.on_default or not where.remote:
-        return ", then ".join([lands_as(where, names[0]), *names[1:]])
+        return out_of_operation(where, ", then ".join([lands_as(where, names[0]), *names[1:]]))
     later = ", then ".join(f"commit {name} and push it" for name in names[1:])
     now = _flat(judged[REGISTRIES_FILE])
     first, keys = parts[0]
     if keys and all(where.head.get(path) == now.get(path) for path in keys):
-        return f"land {first}, already committed: git push {operand(where.remote)} {operand(where.branch)}; {later}"
-    return f"{lands_as(where, names[0])}, then {later}"
+        return out_of_operation(
+            where, f"land {first}, already committed: git push {operand(where.remote)} {operand(where.branch)}; {later}")
+    return out_of_operation(where, f"{lands_as(where, names[0])}, then {later}")
 
 
 def _flat(node: Any, path: tuple[str, ...] = ()) -> dict[tuple[str, ...], Any]:
@@ -1316,9 +1334,10 @@ def outcome_differs(desired: dict[str, dict[str, Any]], judged: dict[str, dict[s
 def _outcome_held(listed: list[str], where: Landing) -> tuple[tuple[str, ...], str]:
     """The outcome notice (UGD-7.1.10.1): the outcome lists of `listed`, which a tree changes beside other files and
     so judges with the Default branch's lists until the configuration lands alone, and the `next:` that lands it alone
-    where the user stands (`split_next`), the other files after it."""
-    return tuple(listed), split_next(where, [(REGISTRIES_FILE, frozenset()), ("the other files", frozenset())],
-                                     {REGISTRIES_FILE: {}})
+    where the user stands (`split_next`), the other files after it, whatever git operation is under way, since the
+    notice refuses nothing."""
+    return tuple(listed), split_next(replace(where, operation=""), [
+        (REGISTRIES_FILE, frozenset()), ("the other files", frozenset())], {REGISTRIES_FILE: {}})
 
 
 TREE_NAMES = {"index": "staged", "worktree": "worktree", "commit": "commit"}
@@ -2225,8 +2244,9 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
     whose name states an id of another numbering (`states_foreign`, ADR-5.2) says so, and its `next:` names both ways
     out, the exclusion and the adoption by its own path. In a tree that drafts (`drafting`), the adoption is drafted, and
     no `next:` names the convergence, refused there."""
-    path = operand(registry.path if registry.is_file else member)
-    adopts = f"tessr adopt {path} --plan" if drafting else f"tessr setup converge && tessr adopt {path} --plan"
+    named = registry.path if registry.is_file else member
+    path, adopts = operand(named), adoption(named)
+    adopts = adopts if drafting else f"tessr setup converge && {adopts}"
     then = f"then adopt it: {adopts}" if drafting else f"then converge and adopt it: {adopts}"
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
     foreign = None if registry.is_file else states_foreign(registry, member)
@@ -2859,7 +2879,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
         entry = judgement.entries[number]
         if entry.state == UNBOUND:
             landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
-            unbound = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
+            unbound = unbound_error(tree.git, registry, entry, tree.label, sole_candidate(registry, judgement, entry),
                                     state.default_ref if landed else None, judgement.staged_moves.get(number))
             conflict = (relinking or {}).get(entry.entry_id)
             out.extend(replace(diagnostic, about=(diagnostic.code, registry.key, number),
@@ -2914,12 +2934,15 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
     path, the template's rendering, since a reader of the folder tells a record from the files beside it by its
     name alone."""
     recorded = registry.repo_path(entry.row.locator)
-    move = "mv" if isinstance(tree, WorktreeTree) and not tree.tracked(entry.path) else "git mv"
+    if not is_utf8(entry.path):
+        return portability_error(registry, entry.path)
+    move = renaming(not isinstance(tree, WorktreeTree) or tree.tracked(entry.path),
+                    f"{operand(entry.path)} {operand(recorded)}")
     return Diagnostic("E-ENTRY-NAME", entry.path,
                       f"the file of {entry.entry_id} has a name the template of registry {registry.key}, "
                       f"{registry.template.source}, does not name, so a reader of the folder cannot tell it from the "
                       "files beside it", f"a name {registry.template.source} names",
-                      posixpath.basename(entry.path), f"move it back: {move} {operand(entry.path)} {operand(recorded)}",
+                      posixpath.basename(entry.path), f"move it back: {move}",
                       path=entry.path)
 
 
@@ -3069,11 +3092,11 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             entry = by_number.get(stated)
             if entry is None and not registry.is_file and stated in released:
                 return renaming_next(member)
-            return f"tessr relink {entry.entry_id} {path}" if entry is not None else f"tessr adopt {path} --plan"
+            return f"tessr relink {entry.entry_id} {path}" if entry is not None else adoption(member)
         named = None if registry.is_file else \
             detect.stated_number(registry.template.source, registry.prefix, registry.locator(member))
         words, adopt = renamed(registry, judgement, member, named) if named is not None else \
-            ("", f"tessr adopt {path} --plan")
+            ("", adoption(member))
         if not unbound:
             return f"{words}: {adopt}" if words else adopt
         if len(unbound) == 1:
@@ -3094,7 +3117,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         of another numbering (`states_foreign`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
         older material: the named choice of the exclusion or the adoption (ADR-26.2.24.7)."""
         plain = remedy(member, stated)
-        if plain != f"tessr adopt {operand(member)} --plan":
+        if plain != adoption(member):
             return plain
         if stated is None and states_foreign(registry, member) is not None:
             return foreign_next(registry, member)
@@ -3115,7 +3138,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             return adoption_said(Diagnostic("E-ENTRY-UNREGISTERED", location, message, expected, found,
                                             offered(member, stated), path=registry.path if registry.is_file else member))
         entry_id = registry.entry_id(stated)
-        if remedy(member, stated) == f"tessr adopt {operand(member)} --plan" and fresh(stated):
+        if remedy(member, stated) == adoption(member) and fresh(stated):
             return adoption_said(Diagnostic(
                 "E-ENTRY-UNREGISTERED", location, f"{message}; {above_view_fresh(entry_id, counter)}", expected,
                 found, offered(member, stated), path=registry.path if registry.is_file else member))
@@ -3256,10 +3279,12 @@ def in_flight_registries(git: Git, tree: Tree) -> dict[str, Registry]:
 class Placed:
     """Where a staged tree's candidates of the route stand (ADR-8.2 as amended on 2026-12-08): whether a path's index
     bytes differ from `HEAD`'s, or `HEAD` lacks it (`staged`), and, by Registry, the candidates `HEAD`'s tree holds
-    (`held`), read once asked."""
+    (`held`), read once asked; and whether the index holds the configuration's change and nothing else, the paths given
+    aside, with no git operation under way (`alone`), so that a commit of the whole index holds that change alone."""
 
     staged: Callable[[str], bool]
     held: Callable[[Registry], frozenset[str]]
+    alone: Callable[[list[str]], bool]
 
 
 def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, str]], where: Landing | None,
@@ -3301,7 +3326,7 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
         staged = [member for member in members if placed.staged(registry.path if registry.is_file else member)]
         restored = ([registry.path] if staged else []) if registry.is_file else staged
         carried = [member for member in members if member in placed.held(registry) and member not in landed(registry)]
-        routes[key] = in_flight_route(key, restored, carried, adopted, where)
+        routes[key] = in_flight_route(key, restored, carried, adopted, where, placed.alone(restored))
     out = []
     for error in errors:
         if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown:
@@ -3318,7 +3343,7 @@ def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
     """Where the staged tree `tree`'s candidates stand against `HEAD` (`Placed`): with no `HEAD`, every path is staged
     and `HEAD` holds no candidate."""
     if tree.commit is None:
-        return Placed(lambda path: True, lambda registry: frozenset())
+        return Placed(lambda path: True, lambda registry: frozenset(), lambda restored: False)
     staged = changed_paths(git, tree, tree.commit) or set()
     held: dict[str, frozenset[str]] = {}
 
@@ -3328,7 +3353,8 @@ def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
                                                  index).candidates)
         return held[registry.key]
 
-    return Placed(staged.__contains__, at_head)
+    return Placed(staged.__contains__, at_head, lambda restored: staged - {*restored} == {REGISTRIES_FILE}
+                  and not under_way(git, True))
 
 
 def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
@@ -3358,7 +3384,8 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
                  and (entry := judgement.entries[bound[member]]).resolves]
         if taken:
             renames = " and of ".join(f"{operand(member)}, whose place {operand(place)} takes," for member, place in taken)
-            out[key] = f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, then make this change again"
+            out[key] = out_of_operation(where, f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, "
+                                               "then make this change again")
             continue
         held = judge(git, registry, None, beneath, index).candidates
         alone = [member for member in members if member in held and (own is None or member not in own.candidates)]
@@ -3370,9 +3397,9 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
             rows = ", ".join(registry.locator(member)[1:] for member in alone)
             noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
             change = f"this change without the {noun} {rows} of {operand(registry.path)}"
-            said, adopt = f"then write {them} back and adopt {them}", f"tessr adopt {' '.join(map(operand, alone))} --plan"
-            out[key] = f"{lands_as(where, change)}, {said}: {adopt}" if where.on_default else \
-                land(change, where.remote, where.branch, adopt, said)
+            said, adopt = f"then write {them} back and adopt {them}", adoption(*alone)
+            out[key] = out_of_operation(where, f"{_committed(where, change)}, {said}: {adopt}" if where.on_default else
+                                        land(change, where.remote, where.branch, adopt, said))
             continue
         patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
         out[key] = split_next(where, [(f"the patterns {patterns} added to registries.{key}.storage.exclude", frozenset()),
@@ -3398,19 +3425,25 @@ def committed_route(key: str, members: list[str], adopted: list[str], remote: st
     so the storage change lands without `members` first, then the adoption of `adopted`, those of them the change
     keeps candidates, is planned (ADR-26.2.24.7); none, and the route ends at the landing."""
     route = f"land the change to registries.{key}.storage without {', '.join(operand(member) for member in members)}"
-    adopt = f"tessr adopt {' '.join(operand(member) for member in adopted)} --plan"
+    adopt = adoption(*adopted)
     return f"{route} first, then adopt again: {after_fetch(remote, adopt)}" if adopted else route
 
 
-def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: list[str], where: Landing) -> str:
+def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: list[str], where: Landing,
+                    alone: bool) -> str:
     """The route of `in_flight_nexts` for Registry `key` in a staged tree (ADR-8.2 as amended on 2026-12-08): unstage
     `restored`, when it names any, and commit the storage change; then land it: without `carried`, the candidates
     `HEAD` holds that no restore can leave out, first, as a commit's route reads; else pushed to the default branch
     with a remote, committed in Local mode, merged into it from another branch; then plan the adoption of `adopted`,
-    whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it."""
-    restore = "git restore --staged -- " + " ".join(operand(path) for path in restored) + " && " if restored else ""
-    commit = f'{restore}git commit -m "Change the storage of {key}"'
-    adopt = "tessr adopt " + " ".join(operand(member) for member in adopted) + " --plan" if adopted else None
+    whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it. Where the index holds anything
+    else, or a git operation is under way (not `alone`), a commit of the whole index would take it, so the landing is
+    words (ADR-26.2.24.2)."""
+    if not alone:
+        route = f"land the change to registries.{key}.storage alone"
+        return f"{route} first, then adopt again: {after_fetch(where.remote, adoption(*adopted))}" if adopted else route
+    restore = "git restore --staged -- " + " ".join(operand(literal(path)) for path in restored) + " && " if restored else ""
+    commit = f"{restore}{commit_staged(f'Change the storage of {key}')} -- {REGISTRIES_FILE}"
+    adopt = adoption(*adopted) if adopted else None
     if carried:
         route = (f"{commit}; land the change to registries.{key}.storage without "
                  f"{', '.join(operand(member) for member in carried)} first")
@@ -3680,7 +3713,7 @@ def conflict_error(state: DesiredState, conflict: Conflict) -> Diagnostic:
                    f"else {resolve}")
     return Diagnostic("E-CHECK-CONFLICT", f"{path}:{conflict.line}:1", "the file holds an unresolved merge conflict",
                       "no conflict marker", f"<<<<<<< at line {conflict.line}, ======= at line {conflict.middle}, "
-                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: git add {operand(path)}", path=path)
+                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: {stage([path])}", path=path)
 
 
 def directive_error(directive: Directive) -> Diagnostic | None:

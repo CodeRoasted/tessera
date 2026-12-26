@@ -20,7 +20,7 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
             if path.is_file() and ".git" not in path.relative_to(root).parts}
 
 
-COMMIT_NEXT = 'git add .tessera && git commit -m "Declare Tessera registries"'
+COMMIT_NEXT = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml'
 
 
 def declare_and_commit(world, repo, *paths: str):

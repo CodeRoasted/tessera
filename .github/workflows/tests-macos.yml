@@ -14,12 +14,13 @@
 # The runner is macos-26, the image `macos-latest` names on 2026-12-06 (macOS 26, arm64, 3 M1 vCPUs, 7 GB), pinned as
 # the other legs pin ubuntu-24.04 and windows-2025, so that GitHub moving `-latest` to another macOS never changes,
 # unannounced, what a green run of this leg says. A standard runner is free and unlimited on a public repository, and
-# an account on any plan below Enterprise runs at most 5 macOS jobs at once. The parallel half is cut in 9 slices, which
-# with the slow part make two rounds of 5.
+# an account on any plan below Enterprise runs at most 5 macOS jobs at once. The parallel half is cut in 13 slices, which
+# with the two slow parts make three rounds of 5.
 # Measured in 5 slices on 2026-12-25 (run 51742883680): 21 452 s of pytest in all, the longest part 86 min, the slow one
-# 27 min, each job's tools about 1 min. In 9, a slice has 40 min on average, and the longest 1.2 times that. Each part
-# gives itself `PART_SECONDS`, 75 min, and then the test that runs fails by its name (tests/support/limit.py); its job
-# has 10 min more, for its tools and for the end of the tests it names.
+# 27 min, each job's tools about 1 min. In 13, by the seconds of run 51835846560, a slice has 33 min on average and the
+# longest 38; the slow half, whose tests have grown by two thirds on Linux since, is in two parts. Each part gives
+# itself `PART_SECONDS`, 75 min, and then the test that runs fails by its name (tests/support/limit.py); its job has 10
+# min more, for its tools and for the end of the tests it names.
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
 name: tests-macos
 # What ci/nightly.py knows a whole run by.
@@ -44,6 +45,8 @@ permissions:
 env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
+  SHARDS: "13"
+  SLOW_SHARDS: "2"
   PART_SECONDS: "4500"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
   TESSERA_TESTS_REQUIRE: claude pre-commit
@@ -66,10 +69,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "slow"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "slow-1", "slow-2"]') }}
     env:
       PART: ${{ matrix.part }}
-      SHARDS: "9"
       DISABLE_AUTOUPDATER: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -174,14 +176,13 @@ jobs:
           git remote set-head "$remote" --auto
           export PATH="$PATH:$RUNNER_TEMP/node-old/bin"
           test "$(node --version)" = "v$NODE_VERSION"
-          echo "tests: macos $(sw_vers -productVersion) $(uname -m), python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), bash ${BASH_VERSION}, claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), fish $(fish --version | cut -d' ' -f3), zsh $(zsh --version | cut -d' ' -f2), marks ${MARKS}, part ${PART} (shards ${SHARDS}), cores $(sysctl -n hw.ncpu), open files $(ulimit -Sn)/$(ulimit -Hn)"
+          echo "tests: macos $(sw_vers -productVersion) $(uname -m), python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), bash ${BASH_VERSION}, claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), fish $(fish --version | cut -d' ' -f3), zsh $(zsh --version | cut -d' ' -f2), marks ${MARKS}, part ${PART} (shards ${SHARDS}, slow ${SLOW_SHARDS}), cores $(sysctl -n hw.ncpu), open files $(ulimit -Sn)/$(ulimit -Hn)"
           while IFS= read -r program; do echo "node on the PATH: $program $("$program" --version)"; done < <(which -a node)
 
-          if [ "$PART" = slow ]; then
-            set -- -m slow --limit "$PART_SECONDS"
-          else
-            set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS" --limit "$PART_SECONDS"
-          fi
+          case "$PART" in
+            slow-*) set -- -m slow --shard "${PART#slow-}/$SLOW_SHARDS" --limit "$PART_SECONDS" ;;
+            *) set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS" --limit "$PART_SECONDS" ;;
+          esac
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
       # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
       # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
@@ -221,8 +222,6 @@ jobs:
     needs: [macos-part]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      SHARDS: "9"
     steps:
       - name: every part passed
         shell: bash

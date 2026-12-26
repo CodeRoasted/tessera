@@ -911,11 +911,20 @@ DEBT_GROWN = re.compile(r"^tessr: notice\[debt\]: (this commit|the working tree|
 """A debt file a judged tree's debt grows in (ADR-8.2): printed by `tessr check` on standard error, after the findings,
 the unfinished notices and the debt list, one line per file."""
 
+EXPORT_NOTICE = re.compile(r"^tessr: notice\[export\]: .+$|^withheld titles, addresses and files the text may still show:$|^  \S.*$")
+"""What `tessr kb export` alone prints before it writes the file of a view that withholds something (AC-2,
+AC-draft-dce5e6-1), on standard error where no terminal reads it: its notice, the notice's second line, and the list."""
+
+
 HOOK_NOTICE = "tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked"
 """The line a command that writes what a commit carries prints on standard error in a clone with no pre-commit hook,
 whatever standard error is (AC-303, ADR-26.2.24.5), its `next:` after it: a notice, which AC-2 sets aside."""
 REWRITE_HOOK_NOTICE = "tessr: notice[hook]: this clone has no post-rewrite hook: what a rebase moves is not checked"
 """What the same commands print where the hooks are an earlier build's (AC-320): its `pre-commit` hook, and no fourth."""
+
+RUNTIME_KEPT = re.compile(r"tessr: notice\[clear\]: \S.* could not be deleted: \S.*$")
+"""What `tessr setup clear` prints on standard error, after its answer, where the clear landed and `$GIT_DIR/tessera/` could
+not be deleted (AC-354)."""
 
 
 NAME_NOTICE = "tessr: notice[name]: "
@@ -994,6 +1003,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 or line in (HOOK_NOTICE, REWRITE_HOOK_NOTICE)
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)
+                or argv[:2] == ("kb", "export") and EXPORT_NOTICE.match(line)
+                or argv[:2] == ("setup", "clear") and RUNTIME_KEPT.match(line)
                 or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)), \
             f"{told}: non-error diagnostic on stderr: {line!r}"
     allowed = {"error", "notice"} if argv[:1] == ("status",) else {"error"}

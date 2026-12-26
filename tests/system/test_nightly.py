@@ -344,8 +344,8 @@ def test_the_release_asks_of_the_very_head_that_its_step_before_compared_with_th
 
 
 def test_the_legs_give_what_the_issue_reads_and_hold_no_right_to_write():
-    """The names, the `run-name` and the artifacts that ci/nightly.py reads; a red part leaves its list; and each part's
-    own limit, in words, comes before its job's."""
+    """The names, the `run-name` and the artifacts that ci/nightly.py reads; a red part leaves its list; and each part
+    gives itself its limit, in words (which parts, and the limit's length: tests/harness/test_shards.py)."""
     nightly = loaded((REPO / ".github/workflows/nightly.yml").read_text("utf-8"))
     assert set(nightly["on"]) == {"workflow_run"} and nightly["permissions"] == {}, nightly
     assert sorted(nightly["on"]["workflow_run"]["workflows"]) == ["tests-macos", "tests-windows"]
@@ -355,14 +355,10 @@ def test_the_legs_give_what_the_issue_reads_and_hold_no_right_to_write():
         assert workflow["name"] == f"tests-{leg}" and workflow["permissions"] == {"contents": "read"}
         assert filled(workflow["run-name"], {"inputs": {}}) == f"tests-{leg}: all, Python 3.12"
         assert filled(workflow["run-name"], {"inputs": {"marks": "slow", "python": "3.13"}}).endswith("slow, Python 3.13")
-        job, verdict = workflow["jobs"][f"{leg}-part"], workflow["jobs"][leg]
+        job = workflow["jobs"][f"{leg}-part"]
         assert job["name"].startswith(f"{leg} part "), job["name"]
-        parts = json.loads(job["strategy"]["matrix"]["part"].split("'")[-2])
-        assert parts == [*(str(n) for n in range(1, len(parts))), "slow"]
-        assert job["env"]["SHARDS"] == verdict["env"]["SHARDS"] == str(len(parts) - 1)
-        assert int(workflow["env"]["PART_SECONDS"]) <= 60 * (job["timeout-minutes"] - 10)
         [pytest_step] = [step for step in job["steps"] if step.get("id") == "pytest"]
-        assert pytest_step["run"].count('--limit "$PART_SECONDS"') == 2, "the slices and the slow part"
+        assert pytest_step["run"].count('--limit "$PART_SECONDS"') == 2, "the slices and the slow parts"
         record, upload = job["steps"][-2:]
         assert "tests_ran.py record" in record["run"] and upload["with"]["name"] == f"ran-{leg}-part-${{{{ matrix.part }}}}"
         assert upload["with"]["retention-days"] == 7

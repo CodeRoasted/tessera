@@ -380,16 +380,24 @@ def after_lead(rest: str, prefixed: bool) -> str | None:
     return None
 
 
+def is_utf8(name: str) -> bool:
+    """Whether `name`, as Python reads a path or an argument, holds no byte that is no UTF-8: a lone surrogate."""
+    return re.search("[\ud800-\udfff]", name) is None
+
+
 def oversized_component(locator: str) -> str | None:
     """The first `/`-separated component of `locator` longer than 255 bytes in UTF-8, or None."""
-    return next((part for part in locator.split("/") if len(part.encode("utf-8")) > COMPONENT_MAX_BYTES), None)
+    return next((part for part in locator.split("/") if len(part.encode("utf-8", "surrogateescape")) > COMPONENT_MAX_BYTES), None)
 
 
 def unportable(path: str) -> str | None:
     """Why `path` is not a portable name (UGD-16.1), naming its first offending `/`-separated component, or None: a
-    component holding `< > : " | ? *`, a backslash or a control character, ending with `.` or a space, or whose stem
-    (its text before the first `.`, trailing spaces removed) is a Windows device name, ASCII case ignored."""
+    component holding `< > : " | ? *`, a backslash, a control character or a byte that is no UTF-8, ending with `.` or a
+    space, or whose stem (its text before the first `.`, trailing spaces removed) is a Windows device name, ASCII case
+    ignored."""
     for component in path.split("/"):
+        if not is_utf8(component):
+            return f"the component {literal(component)} holds a byte that is no UTF-8"
         reserved = next((char for char in component if char in _RESERVED_CHARACTERS), None)
         if reserved is not None:
             shown = f"U+{ord(reserved):04X}" if ord(reserved) < 0x20 else reserved

@@ -14,10 +14,10 @@ from typing import Any, Callable, Iterable
 from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
 from ..config.declare import declaring_next, undeclarable
 from ..config.detect import Stated, stated_number
-from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
-                               unportable)
+from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_utf8, is_year,
+                               parse_template, unportable)
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, operand, renaming
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
 from .held_head import Head, Held
@@ -128,7 +128,7 @@ class AdoptionPlan:
                     f"{entry_id} at {where}, {holder.state}",
                     f"give the row another title, then adopt it under its new key: tessr adopt {operand(registry.path)}#<its "
                     "new key> --plan" if registry.is_file else
-                    f"rename it and adopt it there: {'git mv' if tracked else 'mv'} {operand(path)} <new name> && tessr adopt "
+                    f"rename it and adopt it there: {renaming(tracked, operand(path))} <new name> && tessr adopt "
                     "<new name> --plan")
 
 
@@ -171,7 +171,7 @@ def known_next(registry: Registry, path: str, number: int, retired: bool, tracke
     """The `next:` of `E-ADOPT-KNOWN` (AC-25), true of the file or row it names, `path`, which its move names: a
     retired entry's file takes a new number by a move, an adoption, the move landed and the retirement's successor
     recorded (left out when the ledger already names one, the move then landed last); any other entry's file is
-    already that entry (`where` it is), and another document moves to a name of its own; `mv` in place of `git mv`
+    already that entry (`where` it is), and another document moves to a name of its own; `mv -n` in place of `git mv`
     for a file the git index does not hold. A row changes its key."""
     entry_id = registry.entry_id(number)
     if registry.is_file:
@@ -180,7 +180,7 @@ def known_next(registry: Registry, path: str, number: int, retired: bool, tracke
                     "its new key")
         return (f"nothing to adopt: the row is {entry_id}; if it is another entry, change its key and adopt the row "
                 "under its new key")
-    move = f"{'git mv' if tracked else 'mv'} {operand(path)}"
+    move = renaming(tracked, operand(path))
     if retired:
         steps = (f"rename it and adopt it under its new name: {move} <new name> && tessr adopt <new name> "
                  f"--plan; then land the move, and name its successor: tessr retire {entry_id} --by <its new id>"
@@ -219,7 +219,7 @@ def _where(entry: EntryState) -> str:
     return " at its recorded path" if entry.state == BOUND else ""
 
 
-def portability_error(registry: Registry, path: str, files: Folded) -> Diagnostic | None:
+def portability_error(registry: Registry, path: str, files: Folded = Folded(())) -> Diagnostic | None:
     """`E-FORM-PORTABLE` (UGD-16.1) for a candidate or a bound entry at `path`: its locator is not a portable name, or
     `path` equals another of `files`, its storage's tracked paths (`Tree.folded`), under full case folding and NFC;
     else None."""
@@ -280,7 +280,7 @@ def config_error(argument: str, changes: list[str], landing: Callable[[str], str
     return _error("E-ADOPT-CONFIG", argument,
                   f"your working tree's configuration changes {', '.join(changes)}, and an adoption grants for good",
                   "the configuration of the default branch", "a change in flight",
-                  landing(f"tessr adopt {' '.join(operand(item) for item in arguments)} --plan"))
+                  landing(adoption(*arguments)))
 
 
 def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement],
@@ -353,7 +353,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
         owner = judgement.owner_of(path)
         if owner is not None and path in created.get(registry.key, frozenset()):
             continue
-        if owner is not None:
+        if owner is not None and is_utf8(path):  # any other name is refused with the names (`_check_names`)
             head = judgement.head
             errors.append(_error("E-ADOPT-KNOWN", path, f"the file already resolves to {owner.entry_id}",
                                  "an unregistered file", f"{owner.entry_id} ({owner.state})",
@@ -633,11 +633,11 @@ def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated)
     declared template's rendering of the number the name states, with the `{title}` text it read, when no row of the
     Ledger holds that number, no candidate of the Registry states or holds it, it is no year, and the target is free;
     else to that `{title}` text alone, a name stating no number, which adoption gives the counter's next number;
-    `mv` for a file of the working tree the index does not hold, else `git mv`. A target the tree holds, folded, or one that is no portable name,
+    `mv -n` for a file of the working tree the index does not hold, else `git mv`. A target the tree holds, folded, or one that is no portable name,
     or a name the declared template or a candidate still numbers, falls to the next; with none left, the rename to a
     name of the reader's choice. A tree other than the working tree holds the file in a commit or the index, so its
     move is `git mv`."""
-    move = "mv" if isinstance(judgement.tree, WorktreeTree) and not judgement.tree.tracked(path) else "git mv"
+    move = _move(judgement, path)
     held = judgement.tree.files(registry.path)
     folded = Folded(held)
     title = parse_template(stated.template).bind(registry.prefix, registry.former).title_text(registry.locator(path))
@@ -655,13 +655,13 @@ def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated)
 
     if free(kept) and registry.template.parse(registry.locator(kept)).number == stated.number:
         return (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states",
-                f"{move} {operand(path)} {operand(kept)} && tessr adopt {operand(kept)} --plan")
+                f"{move} {operand(kept)} && {adoption(kept)}")
     if free(unnumbered) and registry.template.parse(registry.locator(unnumbered)).kind == NOT_NUMBERED and \
             stated_number(registry.template.source, registry.prefix, registry.locator(unnumbered)) is None:
         return ("to adopt it under the counter's next number, its name stating none",
-                f"{move} {operand(path)} {operand(unnumbered)} && tessr adopt {operand(unnumbered)} --plan")
+                f"{move} {operand(unnumbered)} && {adoption(unnumbered)}")
     return ("rename it to a name stating no number, then adopt it there",
-            f"{move} {operand(path)} <new path> && tessr adopt <new path> --plan")
+            f"{move} <new path> && tessr adopt <new path> --plan")
 
 
 @dataclass(frozen=True)
@@ -702,7 +702,7 @@ def foreign_next(registry: Registry, path: str) -> str:
     """The `next:` of a candidate whose name states an id of another numbering (`states_foreign`, ADR-5.2): both
     ways out, the exclusion first, then the adoption's plan by its own path, never its folder's."""
     return (f"if it is no record of {registry.key}, exclude it (registries.{registry.key}.storage.exclude); "
-            f"if it is: tessr adopt {operand(path)} --plan")
+            f"if it is: {adoption(path)}")
 
 
 def leading_number(path: str) -> OffTemplate | None:
@@ -764,10 +764,11 @@ def name_notice(registry: Registry, judgement: Judgement, path: str, stated: Off
     `next:` is the rename to a path the owner chooses, `<new path>`, then the adoption's plan there."""
     held = holder(registry, judgement, path, stated.number)
     target = _rendering(registry, judgement, path, stated)
-    move = f"{_move(judgement, path)} {operand(path)}"
+    move = _move(judgement, path)
     return {"path": path, "registry": registry.key, "template": registry.template.source, "target": target,
             "holder": held,
-            "next": f"{move} {operand(target)} && tessr adopt {operand(target)} --plan" if target is not None else
+            "next": f"rename it as {registry.template.source} names a record, then adopt it under its new name"
+                    if not is_utf8(path) else f"{move} {operand(target)} && {adoption(target)}" if target is not None else
                     f"rename it as {registry.template.source} names a record, then adopt it: {move} <new path> && "
                     "tessr adopt <new path> --plan"}
 
@@ -802,8 +803,10 @@ def off_template_error(registry: Registry, judgement: Judgement, path: str, stat
     """`E-FORM-NAME` of a file that states the prefix off a `"named"` template (ADR-5.2, RUL-183.2): the file is no
     record, and its `next:` renames it to the template's rendering of the number it states with the title its name
     held, adopting it there, while no Ledger row, Entry or other candidate holds that number and the target is free
-    and portable (`mv` for a file the index does not hold), else to a name the template names or one that states no
-    prefix; then its exclusion."""
+    and portable (`mv -n` for a file the index does not hold), else to a name the template names or one that states no
+    prefix; then its exclusion. A name that is no UTF-8 is `E-FORM-PORTABLE`."""
+    if not is_utf8(path):
+        return portability_error(registry, path)
     name = posixpath.basename(path)
     template = registry.template.source
     return _error("E-FORM-NAME", path,
@@ -819,7 +822,7 @@ def _renaming(registry: Registry, judgement: Judgement, path: str, stated: OffTe
     target = _rendering(registry, judgement, path, stated)
     if target is not None:
         return (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: "
-                f"{_move(judgement, path)} {operand(path)} {operand(target)} && tessr adopt {operand(target)} --plan")
+                f"{_move(judgement, path)} {operand(target)} && {adoption(target)}")
     return f"rename it to a name {registry.template.source} names, or to one that states no {registry.prefix}"
 
 
@@ -827,21 +830,24 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
     """`E-ADOPT-OUTSIDE` of a file of a `"named"` storage its template does not name (ADR-5.2): its `next:` the rename to
     the template's rendering of the number its name states, with the prefix (`states_prefix`) or as its leading number
     (`leading_number`), and the adoption there, when the rename may take it (`_rendering`), else the rename to a name of
-    the reader's choice."""
+    the reader's choice. A name that is no UTF-8 is `E-FORM-PORTABLE`."""
+    if not is_utf8(path):
+        return portability_error(registry, path)
     stated = states_prefix(registry, path) or leading_number(path)
     target = _rendering(registry, judgement, path, stated) if stated is not None else None
     move = _move(judgement, path)
-    remedy = (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: {move} {operand(path)} "
-              f"{operand(target)} && tessr adopt {operand(target)} --plan" if target is not None else
-              f"rename it as {registry.template.source} names a record, then adopt it there: {move} {operand(path)} "
+    remedy = (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: {move} "
+              f"{operand(target)} && {adoption(target)}" if target is not None else
+              f"rename it as {registry.template.source} names a record, then adopt it there: {move} "
               "<new path> && tessr adopt <new path> --plan")
     return _outside(path, f"registry {registry.key} holds only the files its template, {registry.template.source}, "
                           "names", remedy)
 
 
 def _move(judgement: Judgement, path: str) -> str:
-    """`mv` for a file of the working tree the index does not hold, else `git mv`."""
-    return "mv" if isinstance(judgement.tree, WorktreeTree) and not judgement.tree.tracked(path) else "git mv"
+    """The rename of `path`, its new name still to write: `mv -n` for a file of the working tree the index does not hold,
+    else `git mv`."""
+    return renaming(not isinstance(judgement.tree, WorktreeTree) or judgement.tree.tracked(path), operand(path))
 
 
 def _rendering(registry: Registry, judgement: Judgement, path: str, stated: OffTemplate) -> str | None:
@@ -897,7 +903,7 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> 
     errors: list[Diagnostic] = []
     numbers: dict[int, list[str]] = {}
     head = judgement.head
-    for path in paths:
+    for path in filter(is_utf8, paths):  # any other name is `E-FORM-PORTABLE`'s alone
         outcome = registry.template.parse(registry.locator(path))
         if outcome.kind == REFUSED:
             errors.append(refused_name_error(registry, path, outcome))
@@ -948,7 +954,7 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
     if entry is not None and entry.state == RELEASED:
         raise fail("E-RELINK-STATE", entry_id, "a released entry never binds again", "an unbound or pending entry",
                    f"{entry_id} released",
-                   f"adopt the document, which receives a new id: tessr adopt {operand(path)} --plan")
+                   f"adopt the document, which receives a new id: {adoption(path)}")
     if entry is None or not (entry.state in (UNBOUND, PENDING) or given_back and entry.resolves):
         state = "unknown" if entry is None else entry.state
         raise fail("E-RELINK-STATE", entry_id, "only an unbound or pending entry can be relinked",
@@ -1022,7 +1028,7 @@ def moves_of(judgement: Judgement, tree_blobs: dict[str, str], states: tuple[str
     moved = []
     for number in sorted(judgement.entries):
         entry = judgement.entries[number]
-        if entry.state not in states:
+        if entry.state not in states or not is_utf8(entry.path or ""):  # no row can hold such a name (ADR-4.2)
             continue
         if entry.key is not None and entry.state == RELINKED:
             row = judgement.rows.find(entry.key)
