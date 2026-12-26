@@ -1618,24 +1618,25 @@ def as_written(text: str) -> str:
 
 _TYPED = frozenset({"next", "apply", "command"})
 """The fields of an answer that hold what is to be typed."""
-_ON_ONE_LINE = frozenset({"path", "paths", "worktree", "log", "folder", "folders", "file", "files", "clone", "locator", "location",
-                          "target", "source", "name", "title", "remote", "branch", "url", "prefix", "key", "registry", "id", "address",
-                          "meaning", "now"})
-"""The fields of an answer that hold a path, a name, a title or an address."""
+_OF_LINES = frozenset({"diff", "draft", "text", "asks", "found", "after"})
+"""The fields of an answer that hold a text of several lines: a diff, the configuration that `init` drafts, a passage of a
+document, the questions of a plan, one a line, what a refusal found, whose lines `render` joins, and the list after its `next:`."""
+_OF_COLUMNS = frozenset({"line", "lines", "moves", "drafted"})
+"""The fields that hold lines of the Moves file, each one line whose own fields tabs part."""
 _DOCUMENT = ("text", "table_header")
 """The fields of a brief's node that hold the text of its document."""
 
 
 def shown_answer(answer: Any, field: str = "") -> Any:
-    """An answer of the engine as its text is made of it: each string `visible`, on one line in a field that holds a path or
-    a name, and what is to be typed `worded`, before anything escapes a name in it. The text of a document that a brief shows
-    is as it is written, and the JSON form prints the answer itself."""
+    """An answer of the engine as its text is made of it: each string `visible`, on one line in every field but those of
+    `_OF_LINES`, and what is to be typed `worded`, before anything escapes a name in it. The text of a document that a brief
+    shows is as it is written, and the JSON form prints the answer itself."""
     if isinstance(answer, str):
         if answer.isprintable() or isinstance(answer, _Shown):
             return answer
         if field in _TYPED:
             return worded(answer)
-        seen = visible(answer, field not in _ON_ONE_LINE)
+        seen = _columns(answer) if field in _OF_COLUMNS else visible(answer, field in _OF_LINES)
         if seen == answer:
             return answer
         shown = _Shown(seen)
