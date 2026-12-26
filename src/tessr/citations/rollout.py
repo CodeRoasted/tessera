@@ -25,6 +25,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
@@ -264,17 +265,22 @@ def _unedited(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[st
     out = {citation for citation in citations if table.blobs[citation.path] in blobs}
     files = {registry.path: registry for registry in state.registries.values() if registry.is_file}
     helds: dict[str, Held] = {}
+    kept: dict[tuple[str, int], bool] = {}
     for citation in citations:
         registry = files.get(citation.path)
         if registry is None or citation in out:
             continue
         judgement = judge_tree(registry, tree)
-        row = next((row for row in judgement.rows.rows if row.line <= citation.line <= row.last_line), None)
-        if row is None:
+        rows = judgement.rows.rows
+        at = bisect_right(rows, citation.line, key=lambda row: row.line) - 1
+        if at < 0 or citation.line > rows[at].last_line:
             continue
+        row = rows[at]
         if registry.key not in helds:
             helds[registry.key] = held_at(git, index, registry, heads.get(registry.key), base)
-        if helds[registry.key].unchanged(judgement.data[row.start:row.end]):
+        if (registry.key, row.line) not in kept:
+            kept[registry.key, row.line] = helds[registry.key].unchanged(judgement.data[row.start:row.end])
+        if kept[registry.key, row.line]:
             out.add(citation)
     left = {citation.path for citation in citations if citation not in out}
     if left:

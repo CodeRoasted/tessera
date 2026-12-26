@@ -1356,22 +1356,19 @@ def moved_debt_files(git: Git, tree: Tree, desired: dict[str, dict[str, Any]], j
     old path's at the judged tree's base (`base_commit`): the same text at a new place is the same debt. A move that
     also edits pairs nothing."""
     was, now = _patterns(desired, *DEBT_KEY) or [], _patterns(judged, *DEBT_KEY) or []
-    gone = [path for path in was if isinstance(path, str) and path not in now]
-    added = [path for path in now if isinstance(path, str) and path not in was]
+    held_was, held_now = ({path: None for path in listed if isinstance(path, str)} for listed in (was, now))
+    gone = [path for path in held_was if path not in held_now]
+    added = [path for path in held_now if path not in held_was]
     base = base_commit(git, tree) if gone and added else None
     if base is None:
         return []
     before = CommitTree(git, "base", base).read_many(gone)
     after = tree.read_many([*gone, *added])
-    pairs = []
-    for old in gone:
-        if after[old] is not None or before[old] is None:
-            continue
-        new = next((path for path in added if after[path] == before[old] and path not in {pair[1] for pair in pairs}),
-                   None)
-        if new is not None:
-            pairs.append((old, new))
-    return pairs
+    free: dict[bytes | None, list[str]] = {}  # The paths added that no pair holds, by their bytes, the first one last.
+    for path in reversed(added):
+        free.setdefault(after[path], []).append(path)
+    return [(old, free[before[old]].pop()) for old in gone
+            if after[old] is None and before[old] is not None and free.get(before[old])]
 
 
 FORM_TABLES = ("document", "rows")
