@@ -395,3 +395,30 @@ def test_a_merge_of_three_branches_hears_each_of_them(world):
     assert scene.fix()
     assert (scene.text("more.md"), numbers_of(scene.text("list.md"))) == (f"Written here: {at(3)}.\n", (2, 3))
     assert scene.found() == []
+
+
+@pytest.mark.parametrize("onto, other", [("side", "main"), ("main", "side")])
+def test_a_row_of_two_addresses_gets_one_answer_staged_and_committed(world, onto, other):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """`main` takes Beta out with the list; the branch adds the row of Beta and Beta, and the merge keeps that row alone.
+    `DEC-1.2` is Gamma now."""
+    def pairs(*rows: tuple[int, int]) -> str:
+        return "# List\n\n" + "".join(f"- DEC-1.{one} beats DEC-1.{two}\n" for one, two in rows)
+
+    scene = Scene(world, {"list.md": pairs((1, 2), (2, 3))})
+    scene.git("switch", "-q", "-c", "side")
+    scene.write("list.md", pairs((1, 2), (2, 3), (2, 2)))
+    scene.commit("a row for Beta")
+    scene.git("switch", "-q", "main")
+    scene.items(ALPHA, GAMMA)
+    scene.write("list.md", pairs())
+    scene.commit("without Beta")
+    scene.git("switch", "-q", onto)
+    world.git(scene.repo, "merge", "--no-ff", "--no-commit", other, check=False)
+    scene.items(ALPHA, GAMMA)
+    scene.write("list.md", pairs((2, 2)))
+    scene.git("add", "-A")
+    staged = [(one.code, one.location) for one in scene.found("staged")]
+    assert ("E-CITE-IDENTITY", "list.md:3:3") in staged
+    scene.commit("the merge")
+    assert [(one.code, one.location) for one in scene.found("HEAD")] == staged

@@ -53,11 +53,12 @@ BY_BRANCH = "a row written by the numbers of another branch"
 BACK = "an item taken out, taken back or exchanged, beside a repair"
 OVER = "another row takes the address that a row had in `HEAD`"
 OLD = "a conflict answered with the old row of the branch, over the repair of the other"
+LEFT = "an item taken out with its row left, and the row out whose repair it reads as"
 PAST = "a line with no other alike, committed past the hook while it is asked about"
-NAMED = {JOINED, BY_BRANCH, BACK, OVER, PAST}
-"""The silent cases of ADR-6.2 that a join of one change by commit can meet: the first in a merge, the others in a
-squash or a rebase, which keeps no trace of the branch. `OLD` is none of them: ADR-6.2 speaks of a row that the branch
-writes, and this one it never touched."""
+NAMED = {JOINED, BY_BRANCH, BACK, OVER, PAST, OLD, LEFT}
+"""The silent cases of ADR-6.2 that a join of one change by commit can meet: the first in each, for the check told the
+branch gives the verdict of the merge (AC-640), the others in a squash or a rebase, which keeps no trace of the branch.
+`excuses` gives none of these others to a merge."""
 
 
 @dataclass(frozen=True)
@@ -341,7 +342,7 @@ class Join:
             return False
         others = [state for state in (self.ours, self.theirs) if len(mine) != 1 or state is not mine[0]]
         return any(self.history.cited(row) in map(self.history.cited, (other, self.righted(other, items) or other))
-                   and not any(one.means & two.means for one, two in zip(other.cites, row.cites))
+                   and not all(one.means & two.means for one, two in zip(other.cites, row.cites))
                    for state in others for other in state.rows)
 
     def whole(self, state: State, rows: tuple[Row, ...]) -> bool:
@@ -695,15 +696,22 @@ class Campaign:
         """The case of ADR-6.2 that covers each row, if it ends wrong with nothing said."""
         if self.how in ("merge", "cross"):
             return {row.id: JOINED for row in state.rows if way != "git" and one.excused(row, state.rows, state.items)}
-        out, before = {}, {row.id: row for row in one.ours.rows}
+        out = {row.id: JOINED for row in state.rows if way != "git" and one.excused(row, state.rows, state.items)}
+        before = {row.id: row for row in one.ours.rows}
         branch = {row.id: row for row in one.theirs.rows}
         orders = [[item for item in side.items if item in state.items] for side in (one.base, one.ours, one.theirs, state)]
         back = any(set(side.items) - set(state.items) for side in (one.base, one.ours, one.theirs)) or any(
             [item for item in two if item in first] != [item for item in first if item in two]
             for first in orders for two in orders)
+        kept = {history.twins.get(row.id, row.id) for row in state.rows}
         for row in state.rows:
             ident = history.twins.get(row.id, row.id)
             head, his = before.get(ident), branch.get(ident)
+            if head is not None and any(not cite.means & set(state.items) for cite in row.cites) and any(
+                    gone.id not in kept and history.cited(one.righted(gone, state.items) or gone) == history.cited(row)
+                    for gone in one.ours.rows):
+                out[row.id] = LEFT
+                continue
             if his is None or not any(one.theirs.place(cite) != state.place(cite) for cite in his.cites):
                 continue
             if head is None or head.word != row.word or any(mine.means != other.means
@@ -840,7 +848,7 @@ def main() -> None:
     for seed in map(int, sys.argv[5:]):
         (root / f"{how}-{seed}").mkdir(parents=True)
         world = World(root / f"{how}-{seed}")
-        campaign = Campaign(world, seed, histories, how)
+        campaign = Campaign(world, seed, histories, how, shapes=tuple(ALL))
         try:
             campaign.run(rounds)
         finally:
