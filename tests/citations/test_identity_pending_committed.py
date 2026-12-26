@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import pytest
 
-from support.pending import ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, lines_of, numbers_of
+from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, cited_in_head, lines_of, next_of_rows,
+                             numbers_of)
 
 START = (ALPHA, BETA, GAMMA)
 INSERTED = (NEW, *START)
 SENTENCE = "See {} for the cache.\n"
-NEXT = "on each of these 3 lines, write the address you mean and a word that no such line holds, in a new commit"
+NEXT = next_of_rows(3, committed=True)
 
 
 def squashed(world) -> tuple[Scene, str]:
@@ -229,7 +230,7 @@ def still_asked(scene: Scene, name: str, text, commit: str, tree: str) -> None:
     assert (question.line, question.found) == (*lines_of(text(1), 1), at(1))
     assert question.message == (f'{at(1)} is "{NEW}" now, and nothing tells whether commit {commit[:12]} (Test) '
                                 "repaired this line")
-    assert question.next == "on this line, write the address you mean and a word that no such line holds, in a new commit"
+    assert question.next == next_of_rows(1, committed=True)
     assert not scene.fix(), f"`tessr fix` moved the row of {NEW}"
 
 
@@ -332,11 +333,13 @@ def test_the_rows_that_two_authors_wrote_alike_in_a_merge_are_both_asked_about(w
     # refs: AC-draft-e3d8c0-1, ADR-6.2, AC-243
     """One of the two rows 3 is `Beta.`'s, repaired, and the other is `Gamma.`'s, as its author left it."""
     scene = two_authors(world, onto, 2, 3, 3)
-    said = "on each of these 2 lines, write the address you mean and a word that no such line holds"
-    assert [(one.line, one.next) for one in scene.asked("staged")] == [(4, said), (5, said)]
+    asked = scene.asked("staged")
+    assert [(one.line, one.next) for one in asked] == [(line, next_of_rows(2)) for line in (4, 5)]
+    assert [cited_in_head(one.message) for one in asked] == [([], 0)] * 2, "a merge has two sides: it names neither's rows"
     assert not scene.fix()
     scene.git("commit", "-q", "-m", "merged")
-    assert [(one.line, one.next) for one in scene.asked("HEAD")] == [(line, f"{said}, in a new commit") for line in (4, 5)]
+    assert [(one.line, one.next) for one in scene.asked("HEAD")] == [
+        (line, next_of_rows(2, committed=True)) for line in (4, 5)]
     assert not scene.fix()
     scene.write("list.md", f"# List\n\n- {at(2)}\n- {at(3)}, Beta\n- {at(4)}, Gamma\n")
     assert scene.found() == []
@@ -412,8 +415,7 @@ def test_a_repair_by_hand_to_the_bytes_of_a_row_whose_item_is_out_is_asked_about
     scene.items(BETA, GAMMA)
     scene.write("list.md", bare(1, 1))
     asked = scene.asked()
-    assert [(one.line, one.next) for one in asked] == [(line, (
-        "on each of these 2 lines, write the address you mean and a word that no such line holds")) for line in (3, 4)]
+    assert [(one.line, one.next) for one in asked] == [(line, next_of_rows(2)) for line in (3, 4)]
     assert not scene.fix()
     scene.write("list.md", bare(1))
     assert scene.found() == []
