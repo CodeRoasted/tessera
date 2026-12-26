@@ -361,6 +361,8 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
 
     bound = {number: entry.path for number, entry in judgement.entries.items() if entry.state == BOUND}
     held = CommitTree(git, "HEAD", tree.commit).listed(registry.path) if tree.commit is not None else {}
+    changed = {number: held[path] for number, path in bound.items() if path in held and not recorded.holds(number, held[path])}
+    recorded.read_titles([*changed.values(), *(judgement.entries[number].row.blob for number in changed)])  # in one read
     unproven = {number: path for number, path in bound.items() if not its_own(number, held.get(path))
                 and not shown_own(number, path)}
     if not unproven:
