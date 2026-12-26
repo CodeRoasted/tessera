@@ -10640,7 +10640,7 @@ On the names fixture, with `ADR-1`'s file and a file `src/x.py` writing, in this
 - `tessr check`, `tessr check --tree staged` once staged, and the commit hook each refuse `E-CITE-NAME-NUMBER`, exit 1,
   at each of the first five tokens in both files, located at the whole token, and nowhere in the code span or the
   block; no other code is given at those tokens;
-- their `next:` lines are, in order, `write the name Ledger in its place` (twice), `write the name Engine room in its
+- their `next:` lines are, in order, `write the name Ledger in its place` (twice), `write the name "Engine room" in its
   place`, and `write the words you mean: a name is never cited by a number` (twice);
 - `tessr fix --plan` proposes no rewrite for them, and `tessr fix` writes no file for them;
 - an entry of `.tessera/ignore.toml` whose `code` is `E-CITE-NAME-NUMBER` is refused `E-IGNORE-CODE`, exit 1, at its
