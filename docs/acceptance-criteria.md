@@ -17629,8 +17629,8 @@ each `section` line records its body.
     `.2`, which is deleted later, whether that line records its body or none;
   - `Second` has its body edited, then moves to `.3` with a line that records no body;
   - a branch merged into `pub`'s default branch held another section at `.2`, in one commit of its own;
-  - another section stood at `.2` in the document's earlier path, which `pub`'s Ledger recorded, or which an exact move
-    left;
+  - another section stood at `.2` in the document's earlier path, which `pub`'s Ledger recorded, which an exact move left,
+    or which a `relink` line named that a later commit reverted or deleted;
   - a version of the document gives `.2` to two sections, or one of a File registry's file gives the Row key to two
     rows, one of which holds `.2`;
   - `First` stood at `.2` in a row of a File registry whose heading then, a text, is an id under a prefix that `pub`
@@ -17703,10 +17703,10 @@ moved to `ADR-1.3` with its line, `priv` having fetched `pub` and citing `pub::A
 - With the remote gone, the refusal holds `pub's history cannot be read whole (` and git's first line of error, with the
   user and the password of a URL removed; with an object of the history missing, `pub's history cannot be read whole (an
   object of it is missing)`; with a list of its Ledger that does not parse, `pub's history cannot be read whole (its
-  read failed, as the engine log says)`; with a version of the document of more than 8 MB, or an earlier path of it with
-  a carriage return, `pub's history cannot be read whole (it is past the limits of fix)`; with a history that takes more
-  than 60 s, `pub's history takes longer to read than fix waits (60 s)`; with one rewritten, `pub's history was
-  rewritten after ` and the previous tip. Where the line records no body and `First` stood at `ADR-1.2` with two
-  bodies, it holds `its line does not say which "First" left ADR-1.2`.
+  read failed, as the engine log says)`; with a version of the document of more than 8 MB or 100,000 lines, or an
+  earlier path of it with a carriage return, `pub's history cannot be read whole (it is past the limits of fix)`; with a
+  history that takes more than 60 s, `pub's history takes longer to read than fix waits (60 s)`; with one rewritten,
+  `pub's history was rewritten after ` and the previous tip. Where the line records no body and `First` stood at
+  `ADR-1.2` with two bodies, it holds `its line does not say which "First" left ADR-1.2`.
 - A title of more than 200 characters is printed as its first 200, then `…`, by `tessr check` and by `tessr fix`. Titles
   of more than 1,000 characters in all end with ` and <n> more`.
