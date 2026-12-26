@@ -12,12 +12,12 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); numbers, TOML, Moves file and patterns built (`--limits`), four small repairs under way, markdown readers built (`--markdown`), 542,987 random texts read as on main; one file's failure being built (`--unread`) | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | both halves refused by their judges, repaired and joined (`--unread-3`, 736395f3); second judge and the run of four whole test directories at work | `--unread-3` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
-| 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects; fresh builder and tester at work | `--kb-tests`, `--kb`, `--kb-2` |
-| 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder at work | `--writes-tests`, `--writes` |
-| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (105 red, 33 guards); its builder starts when piece 2 is joined | `--names-contract` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6) | in this release (H18), the two defects of security first, one reader that other branches can call; contract written from reading (9ac76c96), reviewed and corrected, merged here; red tests of the two defects of security pushed (33 red), the rest being written; builder at work; H19: the reader of root for every account | `--rewritten-tests`, `--rewritten-build` |
+| 4 | The knowledge folder | the five defects of its first judge are closed (`--kb-2`); refused by a second judge, above all since the new check refused files that our exporter writes; fresh builder and tester at work | `--kb-tests`, `--kb-3` |
+| 5 | Writes through links | refused by its judge for eight defects, repaired, its tests green (`--writes-2`, 9f5b0046); second judge at work | `--writes-tests`, `--writes-2` |
+| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (101 red, 33 guards) ; built (`--names`, 29f0016b), the 101 green; judge at work | `--names-tests`, `--names` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | seven of eight defects closed (`--rewritten-build`); refused by its judge: the rule on `next:` lines still fails in five other places, all on main; fresh builder, tester and designer at work | `--rewritten-tests`, `--rewritten-2` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -40,13 +40,25 @@ The short branch names above begin with `epic/hostile-files`.
   The test timed the two sizes one after the other. It now times them in turn, in processor time, and still turns red
   under a planted fault (`--linear-tests`, 4c38756b).
 - H21, a title of repeated link openers: linear on the new reader (`--markdown`, 217a450d). Processor time of the whole
-  scan of the file: 0.51 s at 40 KB, 2.05 s at 160 KB, 7.96 s at 640 KB, one run each on a loaded machine. Not judged yet:
-  the commit of the closed piece follows.
+  scan of the file: 0.51 s at 40 KB, 2.05 s at 160 KB, 7.96 s at 640 KB, one run each on a loaded machine. The
+  judge measured it too: linear, 3.9 times for 4 times the bytes. The commit of the closed piece follows.
 - Images inside one another take the limit of 32 too.
 - H20: no text of a stranger stands in a `next:` unless it is plain. Root's branch lands first; piece 7 lands second and
   changes that line there, its tests, ADR-26.2.24.11 and UGD-20.1.
 - RUL-212, point 3, first sentence, is changed in the words that the owner agreed to (H10).
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
+
+## Files that piece 5 changes, beside root's protection
+
+All under `src/tessr`. A trial merge with `heph/engine-root-5`, which lands first, conflicts in 19 files, six of them
+documents.
+
+- `foundation/ownfiles.py`: the one writer of the working tree, the judgement of a folder, the true path;
+- `foundation/walk.py`, `foundation/runtime.py`: missing folders made, and files named, from the opened folder;
+- `engine/service.py`: each write goes through the writer, and a Registry's storage is checked before a number;
+- `registries/converge.py`, `registries/trees.py`, `registries/agents.py`: that check, a refusal before a rewrite, the
+  true paths of the skills;
+- `recovery/clear.py`, `kb/export.py`, `kb/merge.py`: deletions, `--out` inside the tree, the path printed.
 
 ## Questions for the owner
 
@@ -61,6 +73,18 @@ None.
   `citers` answers nothing. The record or the commands should change.
 - A commit whose false date is not in the future can still silence the notice after a `git reset`. To close it would
   cost a git process at ordinary commits, which AC-642 forbids.
+- A provisional mint into a folder that the account cannot write to ends in `E-ENGINE-INTERNAL`. Read in the code of main
+  too, not run there.
+- A label syntax that writes a literal digit beside a number field, such as `{label}1{n:02}`, is still read in time that
+  grows as the square of a heading. It takes a small matcher, 40 to 60 lines, or a rule that refuses such a syntax.
+- The text that an adoption prints in the terminal still grows as the square: up to 50 lines for each name, each whole.
+  Its JSON is linear.
+- On a slow machine, `tessr system engine stop` can say stopped while a second engine, asked for when the first did not
+  answer in 2 s, is on its way and then serves. Main does it; the harness of clones already waits for it.
+- Where `.tessera` is a link to a folder of the clone, a drafted act and three other places print `.tessera/moves`, and
+  not the true path. Main does it. The file is written at the right place.
+- `registry move` still moves a submodule that stands in a storage by `git mv`, since `.gitmodules` must follow: a folder
+  swapped for a link at that instant is not covered there.
 - `tessr mint` of a name such as `__init__` writes a table cell that is not escaped. It reads back as `init`, and
   `check` refuses it.
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and
@@ -91,5 +115,4 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-When `--limits` and `--markdown` are done: join them, build one file's failure on top, then a judge of piece 2. The
-underscores follow on the new markdown parser. Merge the newer main (72030e9c) at the end of a piece.
+The judges of pieces 2, 4 and 5; then the join of all pieces with main, once root's protection has landed there.
