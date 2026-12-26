@@ -272,7 +272,7 @@ class _Commits:
             "log", "--no-patch", "--format=%H", "--first-parent", "--diff-merges=first-parent",
             "--root", "--no-renames", "--no-ext-diff", "--no-textconv", "--text",
             *([f"-G{ids}"] if registry.is_file else []), self.default, "--",
-            *(f":(literal){path}" for path in paths)).text.split()
+            *paths).text.split()
         return {number: tuple(document for commit in commits for document in self.at(commit, number))
                 for number in numbers}
 

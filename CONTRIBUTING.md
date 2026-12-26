@@ -326,7 +326,7 @@ waiting at the head of the queue when the worker reaches the first of them run a
 request and every push to the Default branch; its verdict `linux` is a required check.
 `.github/workflows/tests-windows.yml`, the Windows leg, and `.github/workflows/tests-macos.yml`, the macOS leg, run
 every 6 hours on the Default branch (from 00:17 UTC for Windows and 00:37 UTC for macOS) and on a dispatch, never on a
-pull request or a push: their parts, 10 on Windows and 9 on macOS, of up to an hour each, held the
+pull request or a push: their parts, 16 on Windows and 15 on macOS, over half an hour each, held the
 runners every pull request waited for. Their verdicts `windows` and `macos` are not required checks, and `verdict` never
 waits for them: a rule that requires either one makes `verdict` fail, naming the check to remove from the rule. To test
 a pull request's branch on Windows or macOS before it lands, dispatch the leg on it,
@@ -445,10 +445,10 @@ every slow test runs when the change names a path that can change their outcome:
 every dispatch by default and every night at 03:23 UTC, as `tools/suite.py --full` runs them. There the slow half is
 divided over four runners, `slow-1` to `slow-4`, by the seconds of `SLOWEST` (`tests/support/order.py`), each test still
 alone on its machine. A new slow test joins with no list to edit: it counts as the mean of the others. The parallel half
-is cut in eight parts, `1` to `8`. Any part that reaches 40 min fails the test that runs on each of its workers, by its
-name, with the seconds it took (`--limit`, `tests/support/limit.py`), before the job's limit of 50 min cancels it without
-a word. Do what its `next:` line says: split a test that fills the part alone, or raise `SHARDS` or `SLOW_SHARDS` and name
-one more part in the matrix.
+is cut in fourteen parts, `1` to `14`. Any part that reaches 40 min fails the test that runs on each of its workers, by
+its name, with the seconds it took (`--limit`, `tests/support/limit.py`), before the job's limit of 50 min cancels it
+without a word. Do what its `next:` line says: split a test that fills the part alone, or raise `SHARDS` or
+`SLOW_SHARDS` and name one more part in the matrix.
 
 **The full suite runs every 20 commits or 4 hours, and a red one stops the landings.** The full run is both halves
 over every test, its scratch on disk, the filesystem users have. `tools/suite.py` records its verdict, by the commit

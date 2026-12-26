@@ -352,14 +352,17 @@ with, including on the commits that change the configuration itself.
     tree's configuration changes against the Desired state cannot be cleared by `tessr adopt`, which refuses
     `E-ADOPT-CONFIG` until that change lands. Its `next:` lands the change without the file, then adopts it, in the
     rows of ADR-26.2.19's table, the message `Change the storage of <key>`: on the default branch with a remote,
-    `git restore --staged -- <path> && git commit -m "Change the storage of <key>" && git push <remote> <branch> &&
-    tessr adopt <path>`; in Local mode, without the push; on another branch, `git restore --staged -- <path> && git
-    commit -m "Change the storage of <key>", then land that commit on <branch> (merge or pull request), then tessr
-    adopt <path>`; in Local mode on another branch, `(merge or cherry-pick)`. Several such candidates are named in
-    one `git restore --staged --`, in path order, and adopted in one `tessr adopt`; a File registry's candidate rows
-    name its storage file once. This route is the staged tree's: the restore has nothing to unstage in a commit, so
-    for a commit, as CI judges one, the `next:` is `land the change to registries.<key>.storage without <path>
-    first, then tessr adopt <path>`. Any other `E-ENTRY-UNREGISTERED` keeps its `next:`.
+    `git restore --staged -- <path> && git commit -m "Change the storage of <key>" -- .tessera/registries.toml && git
+    push <remote> <branch> && tessr adopt <path> --plan`, only while the index holds nothing else than that change and
+    no git operation is under way, and in words elsewhere (ADR-26.2.24.2); in Local mode, without the push; on another
+    branch, `git restore --staged -- <path> && git commit -m "Change the storage of <key>" -- .tessera/registries.toml;
+    then land that commit on <branch> (merge or pull request), and adopt again: git fetch <remote> && tessr adopt <path>
+    --plan`; in Local mode on another branch, `(merge or cherry-pick)` and no fetch. The line ends on the plan, which
+    writes nothing and names the adoption: a grant is for good. Several such candidates are named in one `git restore
+    --staged --`, in path order, and adopted in one `tessr adopt`; a File registry's candidate rows name its storage
+    file once. This route is the staged tree's: the restore has nothing to unstage in a commit, so for a commit, as CI
+    judges one, the `next:` is `land the change to registries.<key>.storage without <path> first, then tessr adopt
+    <path> --plan`. Any other `E-ENTRY-UNREGISTERED` keeps its `next:`.
     - *Amended* on 2026-12-08 (to sign): **the restore names only what the staged tree brings.** From the
       build of the adoption audit's fixes, where a staged change of `exclude` alone gave a candidate the Default branch
       already held `git restore --staged -- <that file>`, a restore with nothing to unstage, read as "this file is part of
@@ -370,12 +373,13 @@ with, including on the commits that change the configuration itself.
       the landing reads as a commit's, `land the change to registries.<key>.storage without <path> first`, after
       the commit; a carried candidate edited and staged is in both. Any other, which the Default branch
       holds and `HEAD`'s own configuration already refuses, needs nothing: it was there before the change.
-      The route is `[git restore --staged -- <staged> && ]git commit -m "Change the storage of <key>"`, then the landing (the push, the merge, or the carried form), then `tessr adopt <path>… --plan` of
-      every candidate of the three the changed storage keeps, in path order; with none, the landing ends it. A File
-      registry's storage file is restored once when any of its candidate rows is staged. A commit's route is
-      unchanged. **What breaks if this is wrong:** with the restore kept for a file `HEAD` already holds, the reader
-      is told the file belongs to the change, and on another branch the route lands that file with the change, which
-      the landing's check then refuses with the commit's route: the `next:` leads to a second refusal.
+      The route is `[git restore --staged -- <staged> && ]git commit -m "Change the storage of <key>" --
+      .tessera/registries.toml`, then the landing (the push, the merge, or the carried form), then `tessr adopt <path>…
+      --plan` of every candidate of the three the changed storage keeps, in path order; with none, the landing ends it.
+      A File registry's storage file is restored once when any of its candidate rows is staged. A commit's route is
+      unchanged. **What breaks if this is wrong:** with the restore kept for a file `HEAD` already holds, the reader is
+      told the file belongs to the change, and on another branch the route lands that file with the change, which the
+      landing's check then refuses with the commit's route: the `next:` leads to a second refusal.
     - **A file that the change alone makes a candidate is kept out of the Registry first.** `HEAD` holds the file, and
       its own configuration does not make it one: the new path, template or `candidates` does. No restore can leave it
       out, `tessr adopt` waits for the landing, and a protected default branch refuses the tree that would land. So the
@@ -415,7 +419,7 @@ with, including on the commits that change the configuration itself.
       side effect, writes the projection as the Ledger's next commit, adopting from the landed commit, as it writes
       an absent Ledger's first commit (ADR-5.2). It is a grant like any other, by compare-and-swap (ADR-2.2). When the
       Ledger has granted a number since this clone fetched, the projection no longer applies: the Ledger is read as
-      it stands, and each candidate is judged as any unregistered candidate is, its `next:` `tessr adopt <path>`,
+      it stands, and each candidate is judged as any unregistered candidate is, its `next:` `tessr adopt <path> --plan`,
       which refuses `E-ADOPT-NUMBER-TAKEN` for a number another clone took. While the change is in flight, a mint
       in the clone that holds it is refused `E-MINT-NUMBERING`, since the new storage's files are another numbering
       of the prefix outside the Desired state's storage. The identity of a cited section is judged as ADR-6.2 says
@@ -1156,9 +1160,9 @@ with, including on the commits that change the configuration itself.
   changes in one commit. Convergence publishes the ledgers once it lands (UG-17.4). The `next:` of `E-CONFIG-SOURCE`
   for a working tree that locates the Desired state otherwise than the default branch no longer starts with the
   command that undoes the user's change: `if you are moving to remote origin, change allocator.remote and remove
-  project.default_branch in one commit; to undo the change: git checkout refs/remotes/origin/main -- .tessera`.
-  **What breaks if this is wrong:** UG-17.4's route was refused by the hook in either order; AC-19 passed only because
-  its fixture committed with no hook.
+  project.default_branch in one commit; to undo the change, put allocator.remote and project.default_branch back as
+  refs/remotes/origin/main has them`. **What breaks if this is wrong:** UG-17.4's route was refused by the hook in
+  either order; AC-19 passed only because its fixture committed with no hook.
 - **The working tree is judged from `HEAD` to its bytes, as `git commit -a` records them** (built on 2026-11-18;
   RUL-167.2). An Entry's binding in the working tree is proven by the one step from `HEAD`'s tree to the working tree's
   bytes, the untracked candidates added (ADR-26.2.17): a move the index holds, then an edit the index does not, is no

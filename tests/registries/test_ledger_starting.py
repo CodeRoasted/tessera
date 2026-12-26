@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import shutil
 import sys
@@ -508,6 +509,26 @@ def test_an_init_with_ledgers_that_wait_does_all_the_rest_and_says_who_starts_th
         assert fetch_lines(world, clone) == fetch_lines(world, settled), name
     assert world.remote_refs(copy) == {}
     assert "waiting" not in ok(world.tessr(settled, "init", "--json"), "nothing waits").json()
+
+
+@pytest.mark.skipif(os.name == "nt" or not os.geteuid(), reason="this account enters every folder")
+@pytest.mark.parametrize("mode", [0o000, 0o500])
+def test_an_init_refused_after_a_ledger_that_waits_says_that_refusal(world, mode):
+    # refs: AC-627
+    copy, clone = copied(world, numbered(world))
+    shut = clone.parent / "shut"
+    shut.mkdir()
+    world.git(clone, "config", "core.hooksPath", str(shut))
+    shut.chmod(mode)
+    try:
+        told, as_json = world.tessr(clone, "init"), world.tessr(clone, "init", "--json")
+    finally:
+        shut.chmod(0o755)
+    assert told.code == 1 and f"error[E-CONVERGE-PATH]: {shut.as_posix()}: " in told.err, told.out + told.err
+    answer = as_json.json()
+    assert (as_json.code, answer["refused"], answer["error"]["code"]) == (1, "hooks", "E-CONVERGE-PATH"), as_json
+    assert world.remote_refs(copy) == {}
+    assert noticed(world.tessr(clone, "init"), "adr", "notes") is None, "the premise: two ledgers wait"
 
 
 def test_a_teammates_init_beside_a_lost_ledger_goes_on_and_its_mints_do(world):

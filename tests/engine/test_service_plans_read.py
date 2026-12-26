@@ -130,7 +130,7 @@ def dirty_plan(world, repo: Path, argv: tuple[str, ...], then: str, same: bool =
 def test_ac376_a_move_plan_over_a_modified_file_prints_the_plan_then_the_refusal(world):
     repo = local_repo_with(world, {"docs/adr/DEC-1.md": ENTRY}, REGISTRIES, adopt=("docs/adr",))
     dirty_plan(world, repo, ("registry", "move", "adr", "--path", "docs/decisions", "--plan"),
-               "commit those changes, then run it again: tessr registry move adr --path docs/decisions")
+               "commit those changes, then run it again: tessr registry move adr --path docs/decisions --plan")
 
 
 def test_ac376_a_migrate_plan_over_a_modified_file_prints_the_plan_then_the_refusal(world):

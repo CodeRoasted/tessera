@@ -1,7 +1,7 @@
 # UGD-18 — Recovery: what a reset writes, its witnesses and its floor
 
 In depth for UG-18: the commit and refs a reset writes, its plan line by line, the witnesses that set its floor, what
-happens to entries and citations, and the reset in Local mode.
+happens to entries and citations, the reset in Local mode, and the undo of a clear that git stops.
 
 ## 1. The reset commit and its parents
 
@@ -615,3 +615,27 @@ Read this section when a plan surprises you.
 | no Ledger anywhere | an empty plan; the apply refuses `E-RESET-CONFIRM` with `nothing to reset`, and writes no Ledger. `tessr init` creates the first one, once you answer `y` (UG-1.2) |
 | two witnesses of equal value | the plan names the newest commit, then the first ref in sorted order, so two clones name the same witness |
 | a reset made in another clone | every clone sees it at its next fetch, which maps `refs/tessera/reset/*` to `refs/tessera/fetched-reset/<remote>/*`. An apply that lands writes those views and the High-water mark itself |
+
+## 14. When git stops the undo of a clear
+
+Each run of `tessr setup clear` prints a line that undoes it, beginning `if this clear was a mistake`. Where git stops
+that line, no work is lost.
+
+The first run's line puts the files back with `git apply`:
+
+- **git refuses it whole.** You edited one of its files since, and nothing changed. Take that edit out, keeping a copy,
+  then run the line again.
+- **git says `Directory not empty`.** A folder stands where the clear deleted a file, and git stopped partway.
+
+  1. Move that folder aside, and each file that `git status` shows as modified and not staged.
+  2. Run the line with `--cached` in place of `--index`.
+  3. Run `git checkout-index -- <each file of the line>`, which writes the missing files. It says `already exists` of
+     each other one, and writes over none.
+
+The second run's line pushes the ledgers back, then reverts the clear on your Default branch. Run it there, up to date
+and with nothing uncommitted:
+
+- **`git revert` refuses to start.** Commit your changes, or finish the merge or the rebase under way, then run the line
+  again.
+- **`git revert` stops on a conflict.** Resolve it, then run `git revert --continue` and push that branch. Do not run
+  the line again: its revert would find nothing left to do.

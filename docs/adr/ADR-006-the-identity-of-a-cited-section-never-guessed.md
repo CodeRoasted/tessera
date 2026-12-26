@@ -281,14 +281,18 @@ stopped for editing a section nobody cites.
     what keeps the line. After a rebase or an amend, nothing keeps it but leaving it. In a squash, this keeps it:
 
     ```
-    mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" && git commit --no-edit
+    mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)"; then commit the squash
     ```
 
-    - **It keeps git's text.** `MERGE_MSG` is where git reads the message of any commit it prepares, so the commit has
-      the text and the co-authors of the squash, and no editor opens. Under that name, `check` reads the text as the
-      author's word that he keeps the lines as written. The text counts so only where he put it there: while a
-      cherry-pick, a revert or a rebase is in progress, git itself writes in that file the message of the commit it
-      applies, which can be a squash's, and nothing is told.
+    - **The commit is in words.** A commit of the whole index would take a file that the author staged for something
+      else, which no printed command does (ADR-26.2.24.2). The `mv` alone is the choice.
+    - **It keeps git's text.** `MERGE_MSG` is where git reads the message of any commit it prepares, so the author's
+      commit has the text and the co-authors of the squash, and `git commit --no-edit` opens no editor.
+      Under that name, `check` reads the text as the author's word that he keeps the lines as written. The text counts
+      so only where he put it there: while a cherry-pick, a revert or a rebase is in progress, git itself writes in that
+      file the message of the commit it applies, which can be a squash's, and nothing is told.
+    - **What the `mv` replaces.** Where the squash stopped on a conflict, git had written in `MERGE_MSG` its list of the
+      files in conflict, and nothing else. That list alone is lost, and the commit's message no longer ends with it.
     - **It silences nothing but the choice he made.** Every other verdict stands, and the old commits are still read
       there by the rule of a number's document (below).
     - **He is told, and can be asked again.** While the lines are kept, the commit hook and `check` print `tessr:

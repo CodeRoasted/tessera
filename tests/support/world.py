@@ -917,6 +917,10 @@ whatever standard error is (AC-303, ADR-26.2.24.5), its `next:` after it: a noti
 REWRITE_HOOK_NOTICE = "tessr: notice[hook]: this clone has no post-rewrite hook: what a rebase moves is not checked"
 """What the same commands print where the hooks are an earlier build's (AC-320): its `pre-commit` hook, and no fourth."""
 
+RUNTIME_KEPT = re.compile(r"tessr: notice\[clear\]: \S.* could not be deleted: \S.*$")
+"""What `tessr setup clear` prints on standard error, after its answer, where the clear landed and `$GIT_DIR/tessera/` could
+not be deleted (AC-354)."""
+
 
 NAME_NOTICE = "tessr: notice[name]: "
 """A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
@@ -997,6 +1001,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 or line in (HOOK_NOTICE, REWRITE_HOOK_NOTICE)
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)
+                or argv[:2] == ("setup", "clear") and RUNTIME_KEPT.match(line)
                 or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)), \
             f"{told}: non-error diagnostic on stderr: {line!r}"
     allowed = {"error", "notice"} if argv[:1] == ("status",) else {"error"}

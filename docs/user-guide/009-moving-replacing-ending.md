@@ -99,7 +99,7 @@ configuration: default branch at 6ffca31554e3
 recorded retire	DEC-4	0	DEC-5	jobs moved to Kafka in decisions
 recorded move DEC-1 docs/decisions/DEC-1.md -> docs/decisions/DEC-1-postgres.md
 deleted drafted line retire	DEC-4	0	DEC-5	jobs moved to Kafka (recorded)
-next: git add .tessera/moves && git commit -m "Record what tessr sync wrote" && git push origin main
+next: git add .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/moves && git push origin main
 ```
 
 From then on every read of the old id names the new one:

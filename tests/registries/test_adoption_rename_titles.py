@@ -31,7 +31,7 @@ def test_ac174_a_title_that_states_a_number_itself_is_never_the_name_offered(wor
     refused = world.tessr(repo, "adopt", f"docs/dec/{name}", "--json")
     assert refused.error()["code"] == "E-ADOPT-NAME-NUMBER", refused.out
     assert refused.error()["next"].split("; ")[0] == (
-        f"rename it to a name stating no number, then adopt it there: mv docs/dec/{name} <new path> && tessr adopt "
+        f"rename it to a name stating no number, then adopt it there: mv -n docs/dec/{name} <new path> && tessr adopt "
         "<new path> --plan"), refused.out
 
 

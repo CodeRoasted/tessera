@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
 
 from support.damage import alone, asked, spoilt_end, spoilt_start
 from support.hiding import hiding_fixture, partial_clone, whole_clone
-from support.lacking import CHECKS, ask, commands, egit, ended, forgotten, loose, repaired
+from support.lacking import CHECKS, ask, commands, egit, emptied, ended, forgotten, loose, repaired
+from support.view import ok
 from support.world import World, run_bounded, write_lf, deletable
 
 
@@ -34,7 +36,8 @@ def changed(path: Path, turn: int) -> bytes:
 
 
 @pytest.mark.parametrize("what, first, second", [
-    ("object", "*.aside", "*.aside-2"), ("multi-pack-index", "multi-pack-index.aside", "multi-pack-index.aside-2"),
+    ("object", "*.aside/*", "*.aside-2/*"),
+    ("multi-pack-index", "multi-pack-index.aside/*", "multi-pack-index.aside-2/*"),
     ("pack", "repair/pack/*.pack", "repair-2/pack/*.pack")])
 def test_a_second_repair_keeps_what_the_first_one_kept(world, what, first, second):
     # refs: AC-638
@@ -78,8 +81,65 @@ def test_two_refs_written_alike_are_kept_apart(world):
         assert tip in line, line
         repaired(world, repo, line)
         assert world.git(repo, "rev-parse", branch) == tip
-    assert kept(repo, "refs-heads-a-b.aside*") == {"refs-heads-a-b.aside": b"spoilt 0\n",
-                                                   "refs-heads-a-b.aside-2": b"spoilt 1\n"}
+    assert kept(repo, "refs-heads-a-b.aside*/*") == {"refs-heads-a-b.aside/b": b"spoilt 0\n",
+                                                     "refs-heads-a-b.aside-2/a-b": b"spoilt 1\n"}
+
+
+def pasted(world: World, repo: Path, line: str) -> int:
+    """The exit status of the one command that `line` prints, pasted as it stands."""
+    [command] = commands(line)
+    return run_bounded(["sh", "-c", command], cwd=repo, env=world.env, capture_output=True).returncode
+
+
+def everything(world: World, repo: Path) -> tuple:
+    """Each ref, the index and the files of the reader, and each file that a line has kept."""
+    git = world.git
+    return (git(repo, "for-each-ref"), git(repo, "rev-parse", "HEAD"), git(repo, "ls-files", "-s"),
+            git(repo, "status", "--porcelain"), {**kept(repo, "*.aside*"), **kept(repo, "*.aside*/**/*")},
+            kept(repo, "repair*/pack/*"))
+
+
+def of_a_commit(world: World, repo: Path) -> None:
+    write_lf(repo / "docs/later.md", "# Later\n")
+    world.git(repo, "add", "docs/later.md")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "later")
+
+
+def of_a_mint(world: World, repo: Path) -> None:
+    ok(world.tessr(repo, "mint", "spec", "Later"), "mint")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the line is a POSIX shell's")
+@pytest.mark.parametrize("what, then", [("refs/heads/main", of_a_commit), ("refs/tessera/alloc/spec", of_a_mint),
+                                        ("a pack", of_a_commit), ("an object", of_a_commit)],
+                         ids=["a branch", "a Ledger", "a pack", "an object"])
+def test_a_line_pasted_a_second_time_takes_no_later_work_back(world, what, then):
+    # refs: ADR-29.2.5, AC-638
+    """What came between the two pastes stands, and so does what the first one kept."""
+    source = hiding_fixture(world)
+    repo = source if what.startswith("refs/") else whole_clone(world, source, "lossy")
+    if what == "a pack":
+        world.git(repo, "repack", "-q", "-a", "-d")
+        (path,) = (repo / ".git/objects/pack").glob("*.pack")
+    elif what == "an object":
+        path = loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]
+    else:
+        path = repo / ".git" / what
+    forgotten(world, repo)
+    if what.startswith("refs/"):
+        write_lf(path, "word\n")
+    elif what == "a pack":
+        changed(path, 0)
+    else:
+        emptied(path)
+    line = refused(world, repo)["next"]
+    assert pasted(world, repo, line) == 0, line
+    then(world, repo)
+    before = everything(world, repo)
+    assert before[4] or before[5], f"nothing was kept by: {line}"
+    assert pasted(world, repo, line) != 0, f"the second paste goes to its end: {line}"
+    assert everything(world, repo) == before, line
+    world.git(repo, "fsck")
 
 
 # -- no fetch for an object in a damaged pack ----------------------------------------------------------------------
@@ -198,7 +258,7 @@ def test_the_line_of_a_damaged_pack_first_moves_the_multi_pack_index_that_names_
         capture_output=True, check=True).stdout.decode()]
     changed(pack, 0)
     ran = repaired(world, repo, refused(world, repo)["next"])
-    assert (repo / ".git/multi-pack-index.aside").read_bytes() == held, ran
+    assert (repo / ".git/multi-pack-index.aside/multi-pack-index").read_bytes() == held, ran
     assert ask(world, repo, CHECKS) == wanted, ran
 
 

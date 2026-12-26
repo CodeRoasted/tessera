@@ -23,7 +23,7 @@ from typing import Iterable
 from ..config.config import ROOT
 from ..config.template import NUMBERED, REFUSED
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, operand, quoted
+from ..foundation.errors import Diagnostic, adoption, operand, quoted, renaming
 from ..foundation.gitio import Git, committed_at, remembered
 from . import history
 from . import moves as moving
@@ -445,7 +445,7 @@ class ChangedNames:
         """The choice of the unregistered file at `path` that holds an entry's text (`beside`), None for any other."""
         if path not in self.beside:
             return None
-        return f"{self._if_moved(self.beside[path], path)}; if it is a new document: tessr adopt {operand(path)} --plan"
+        return f"{self._if_moved(self.beside[path], path)}; if it is a new document: {adoption(path)}"
 
     def _if_moved(self, number: int, path: str) -> str:
         """The action that binds entry `number` to the file at `path`, under its condition: the relink, once the entry's own
@@ -549,8 +549,7 @@ class ChangedNames:
     def _renames(self, path: str) -> str:
         """The command that renames the file at `path`, up to its new name."""
         tree = self.judgement.tree
-        verb = "mv" if isinstance(tree, WorktreeTree) and not tree.tracked(path) else "git mv"
-        return f"{verb} {operand(path)}"
+        return renaming(not isinstance(tree, WorktreeTree) or tree.tracked(path), operand(path))
 
     def _put_over(self, turn: Turn) -> int | None:
         """The active entry whose file the one moved document of `turn` replaced, a new version or a mistake that only

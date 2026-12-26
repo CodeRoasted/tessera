@@ -904,8 +904,8 @@ def test_ac200_sync_records_the_followed_move_with_its_own_blob(world):
 
 RETRY = "docs/dec/DEC-5-retry-budget.md"
 TITLED = "{PREFIX}-{n}-{title}.md"
-RETRY_KEPT = ("to adopt it as DEC-5, the number its name states: mv docs/dec/DEC-5-retry-budget.md docs/dec/DEC-5.md && "
-              "tessr adopt docs/dec/DEC-5.md --plan")
+RETRY_KEPT = ("to adopt it as DEC-5, the number its name states: mv -n docs/dec/DEC-5-retry-budget.md docs/dec/DEC-5.md "
+              "&& tessr adopt docs/dec/DEC-5.md --plan")
 """The first choice of `E-ADOPT-NAME-NUMBER`'s `next:` for `RETRY` while no row holds 5 (ADR-5.2): the rename to the
 declared template's rendering of the number its name states, then the adoption there."""
 EXCLUDE_DEC = "if it is no record: exclude it in registries.dec.storage.exclude"
@@ -1007,7 +1007,7 @@ def test_ac174_the_hook_refuses_the_same_way(world, tmp_path):
 
 DATED_DEC = ("docs/dec/2026-08-18-v1.md", "docs/dec/2026-09-01-v2.md")
 ROADMAP = "docs/dec/2024-roadmap.md"
-NO_TEMPLATE_NEXT = ("to adopt it under the counter's next number, its name stating none: mv docs/dec/2024-roadmap.md "
+NO_TEMPLATE_NEXT = ("to adopt it under the counter's next number, its name stating none: mv -n docs/dec/2024-roadmap.md "
                     f"docs/dec/roadmap.md && tessr adopt docs/dec/roadmap.md --plan; {EXCLUDE_DEC}")
 """The `next:` of `ROADMAP`, whose number is a year: no template, and the rename to its title alone."""
 
