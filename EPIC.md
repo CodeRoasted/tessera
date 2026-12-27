@@ -241,7 +241,10 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    ([52043327469](https://github.com/CodeRoasted/tessera/actions/runs/52043327469)) and the 113 changed test files on Windows
    ([52043362853](https://github.com/CodeRoasted/tessera/actions/runs/52043362853)): 3,671 passed and 56
    failed, sorted: four by the product, repaired at c1b1a650; the others by
-   premises of the tests, at work; nothing private came out. The
+   premises of the tests, at work; nothing private came out. A trial on a real Windows then ([52048068231](https://github.com/CodeRoasted/tessera/actions/runs/52048068231)):
+   where git makes a true link, the knowledge folder and its trust file behind it are refused, eight cases of eight, by the
+   door already open; where git writes the link as a plain file, they are refused too, by another code; the manual's
+   example replays, and git can take away a folder that the engine served. The
    judge of the join refuses a76afd00 for now: a finding can be lost where an older version of a file cannot be read; a
    notice that takes a path out of a printed line; requests at once over a failing file. Honest use is main's, line for
    line. Repairs at work (`--join-5-repairs`).
