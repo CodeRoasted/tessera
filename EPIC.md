@@ -230,7 +230,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 1. **Piece 7 lands first, alone (H28)**: `--next-lines-final`, 5a57feaa, is ready for the pull request that the
    Product Owner opens. Its new criterion holds a draft id, `AC-draft-f3c4e1-1`; the plan of
    `tessr draft stop` would grant `AC-647`, and only the owner validates it. It joins today's main (#442) with no conflict.
-2. The rest (A7, A8, H29): `--join-5` (5c1a3126) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
+2. The rest (A7, A8, H29): `--join-5` (1b9ee6d3) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
    lists, and the final content of piece 7, whose rule now holds for their lines too. Its first whole Linux run
    ([52024087912](https://github.com/CodeRoasted/tessera/actions/runs/52024087912), at 7727653a) stopped at the preflight:
    15 failed of 1,997: words that the rule changed, exemptions to bring up to date, five measures of time that pass here
@@ -255,8 +255,10 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    of 2,469, being repaired, and the changed files on Windows
    ([52060490843](https://github.com/CodeRoasted/tessera/actions/runs/52060490843)): 56 reds became 15: six by
    the put-back of a move, the product's; seven where a test reads a Windows path; two by the trial's workflow. The judge
-   read 5c1a3126: his first point is closed in every form, over some 1,180 drawn histories; three smaller ones are new with
-   the repairs, one of them a right line refused. All at work.
+   read 5c1a3126: his first point is closed in every form, over some 1,180 drawn histories; three smaller ones were new with
+   the repairs. All repaired at 1b9ee6d3; on it, at work: the whole Linux run
+   ([52068247462](https://github.com/CodeRoasted/tessera/actions/runs/52068247462)), the changed files on Windows
+   ([52068292461](https://github.com/CodeRoasted/tessera/actions/runs/52068292461)) and the judge.
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
    136af528), and what the join repaired (its list is in the messages of its commits).
    Then, once piece 7 and the names that change hands are on main: that main merged, one whole Linux run and the changed
