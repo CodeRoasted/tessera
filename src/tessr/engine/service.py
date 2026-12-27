@@ -70,7 +70,7 @@ from ..foundation import landing as landings
 from ..foundation import hooksfolder, objectview, ownfiles
 from ..foundation.gitio import Git, Memo, ReaderFailed, failed
 from ..foundation.numbers import number_of
-from ..foundation.runtime import Runtime, Unwritten, no_room, read_regular, regular, said, write_atomic
+from ..foundation.runtime import Runtime, Unwritten, no_room, read_regular, regular, said, temporary_name, write_atomic
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
 from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
@@ -10234,9 +10234,9 @@ class Service:
         return f"{AGENTS_NEXT} && {line}" if stale else line
 
     def _carry(self, planned: list[moving.Move], staged: dict[str, str], rewrites: dict[str, tuple[bytes, int | None]]) -> None:
-        """Move the files `planned`, write `rewrites`, the bytes and the mode of each by its new path, then tell the index,
-        whose record of each file moved, `staged`, goes to its new name as it is. A step that fails puts back each file
-        written or moved and removes the folders made; one that cannot go back is named, with where it is. What the system
+        """Move the files `planned`, tell the index, whose record of each file moved, `staged`, goes to its new name as it is,
+        then write `rewrites`, the bytes and the mode of each by its new path. A step that fails puts back each file
+        written or moved, and the index, and removes the folders made; one that cannot go back is named, with where it is. What the system
         refuses is `E-GIT`, in its words. No file is marked `--assume-unchanged` or `--skip-worktree` here: `_refuse_dirty`
         refused it."""
         def carried(source: str, target: str, held: str) -> None:
@@ -10246,29 +10246,46 @@ class Service:
                 ownfiles.entered(self.worktree, posixpath.dirname(target), make=True).close()
                 self.git.check("mv", "--", source, target)
 
-        told = [(move, staged[move.source]) for move in planned if not staged[move.source].startswith(SUBMODULE)]
-        records = [f"0 {'0' * len(held.split()[1])}\t{move.source}\0" for move, held in told]
-        records += [f"{held}\t{move.target}\0" for move, held in told]
+        def tell(moved: list[tuple[str, str, str]]) -> None:
+            records = [f"0 {'0' * len(held.split()[1])}\t{old}\0" for old, _, held in moved]
+            records += [f"{held}\t{new}\0" for _, new, held in moved]
+            if records:
+                self.git.check("update-index", "-z", "--index-info",
+                               input_bytes="".join(records).encode("utf-8", "surrogateescape"))
+
+        listed = [(move.source, move.target, staged[move.source]) for move in planned
+                  if not staged[move.source].startswith(SUBMODULE)]
         folders = {folder.as_posix() for move in planned for folder in Path(move.target).parents}
         made = {folder for folder in folders if not os.path.lexists(self.worktree / folder)}
         begun: dict[moving.Move, int] = {}
-        before: dict[str, bytes] = {}
+        before: dict[str, str] = {}
+        path, changed = "", []
         try:
             for move in planned:
                 begun[move] = os.lstat(self.worktree / move.source).st_ino
                 carried(move.source, move.target, staged[move.source])
                 ownfiles.prune(self.worktree, posixpath.dirname(move.source))
+            tell(listed)
             for path, (data, mode) in rewrites.items():
-                before[path] = (self.worktree / path).read_bytes()
-                ownfiles.put(self.worktree, path, data, mode)
-            if records:
-                self.git.check("update-index", "-z", "--index-info",
-                               input_bytes="".join(records).encode("utf-8", "surrogateescape"))
+                # The old text stands beside it first: a full disk that refuses a write would refuse the one that puts it back.
+                file, kept = self.worktree / path, temporary_name(Path(f"{path}.old")).as_posix()
+                try:
+                    ownfiles.put(self.worktree, kept, file.read_bytes(), stat.S_IMODE(file.stat().st_mode))
+                    ownfiles.put(self.worktree, path, data, mode)
+                except BaseException as refusal:  # the file holds its text still, and is the one to name
+                    with contextlib.suppress(OSError, TesseraError):
+                        ownfiles.remove(self.worktree, kept)
+                    if isinstance(refusal, Unwritten):
+                        refusal.filename = os.fspath(file)
+                    raise
+                before[path] = kept
         except BaseException as refused:
-            at, to, left = (path, None, {}) if before else (move.source, move.target, {})
-            for path, held in before.items():
-                with contextlib.suppress(OSError, TesseraError):  # the one refused holds these bytes already
-                    ownfiles.put(self.worktree, path, held)
+            at, to, left = (path, None, {}) if path else (move.source, move.target, {})
+            for path, kept in before.items():
+                try:
+                    ownfiles.move(self.worktree, kept, path, over=True)
+                except (OSError, TesseraError):
+                    changed.append(f"the text of {visible(path)} is at {visible(kept)}")
             for move in begun:
                 if move.target in before:  # written, so another file of the disk
                     with contextlib.suppress(OSError):
@@ -10280,23 +10297,30 @@ class Service:
                     left[move] = begun[move]
                 with contextlib.suppress(OSError, TesseraError):
                     ownfiles.prune(self.worktree, posixpath.dirname(move.target), made)
+            if to is None:  # the index was told
+                with contextlib.suppress(TesseraError):
+                    tell([(new, old, held) for old, new, held in listed])
             places = self._places() if left else {}
             left = {move: places.get(inode) for move, inode in left.items() if places.get(inode) != move.source}
             if isinstance(refused, FileExistsError):
                 refused = _occupied([to])
-            elif isinstance(refused, OSError) and (left or limits.refusal(refused) is None and not no_room(refused)):
+            elif isinstance(refused, OSError) and (left or changed or limits.refusal(refused) is None and not no_room(refused)
+                                                   and (to or isinstance(refused, PermissionError))):
                 refused = fail("E-GIT", at, "the system refuses the " + (f"move of this file to {to}" if to else "change of this file"),
                                "a file of the disk, in folders that this account can write", said(refused),
                                "fix that cause, or bring back the file that a sparse checkout leaves out, then run the "
                                "command again")
-            if left and isinstance(refused, TesseraError):
-                told, places = refused.diagnostics[0], ", ".join(
+            if (left or changed) and isinstance(refused, TesseraError):
+                told, places = refused.diagnostics[0], ", ".join([*changed, *(
                     f"{visible(move.source)} is {f'at {visible(place)}' if place else 'nowhere in the working tree'}"
-                    for move, place in left.items())
+                    for move, place in left.items())])
                 refused = TesseraError(replace(told, found=f"{told.found}; and what could not be put back: {places}",
                                                next="put back each file that found names, never over a file that stands at its "
                                                     f"old name now, which another program may have written; then {told.next}"))
             raise refused
+        for kept in before.values():
+            with contextlib.suppress(OSError, TesseraError):
+                ownfiles.remove(self.worktree, kept)
 
     def _places(self) -> dict[int, str]:
         """Where the file or folder of each inode stands in the working tree."""

@@ -414,11 +414,11 @@ def create(worktree: Path, path: str, data: bytes) -> bool:
         return write_new(spot, data)
 
 
-def move(worktree: Path, source: str, target: str) -> None:
+def move(worktree: Path, source: str, target: str, over: bool = False) -> None:
     """The file `source` renamed to `target`, whose folders are made; `FileExistsError`, and nothing moved, where something
-    stands at `target`."""
+    stands at `target`, which `over` replaces."""
     with _spot(worktree, source) as (old, _), _spot(worktree, target, make=True) as (new, folder):
-        if folder.stat(new.name) is not None:
+        if not over and folder.stat(new.name) is not None:
             raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(new))
         rename(old, new)
 
