@@ -177,6 +177,9 @@ Windows taken away. `src` has not changed since. Nothing more is looked for on `
   who writes in `.git` can put one there. A repair of a few lines, to come with the pieces that follow.
 - `setup declare` stops where a file that states a number twice given has a line break in its name and another file is
   chosen; the answer `neither` works. `init --plan` ends in an internal error on a folder with such a name.
+- A document mended and renamed in one commit, whose version on the Default branch cannot be read: the refusal's first
+  way out brings that version back beside the new file; its second, the `relink` line, is the right one.
+- Each file whose version at the Default branch's tip cannot be read costs a `check` about ten git processes.
 - `registry move` killed in the middle leaves half a move and the kept copies of the files, `.<name>.old.….tmp`, which
   nothing removes later; a second move is refused until the files are restored from git. Main leaves half a move too.
 - Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
