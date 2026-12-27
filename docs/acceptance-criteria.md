@@ -18369,7 +18369,7 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
   A line written in that version's own commit has a verdict only where the versions that read, before and after it, give
   its Address the same section. Where a version fails on a merged branch alone, a finding that stood stays, `tessr fix`
   included, and the lines written in that version's own commit get no verdict, even where the versions around it agree.
-  Each has the notice.
+  Where such a line has no verdict, nor does a change of it, or a row added alike to it. Each has the notice.
 - **An older version that states numbers.** `jobs` is a File registry declared in the first commit, with no Ledger. Its
   file fails in the second commit, where `JOB-7` stands, and reads in the third, C, where it does not. `tessr setup
   converge` and its `--plan` exit 2 with `E-ENGINE-INTERNAL` at `docs/jobs.md at <commit12>`, ask nothing and write

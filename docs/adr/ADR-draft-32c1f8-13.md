@@ -145,7 +145,7 @@ is judged as one, its path written `<scope>::<path>`.
   notice[unread]: and <k> more (--json lists every one)`.
 - **The history is read as if that version were not there**, that of the citing file and that of the cited document
   alike: the versions before and after it are compared with one another, and the findings and the answer are those of
-  the same history without it. The notice names it. Four limits:
+  the same history without it. The notice names it. Five limits:
   - A line written in the commit of that version has a verdict only where the versions that read, before and after it,
     give its Address the same section.
   - No rewrite is offered that the version could change. The finding stands, its `next` begins `a version that could
@@ -153,6 +153,7 @@ is judged as one, its path written `<scope>::<path>`.
   - Rows alike beside it may be asked about.
   - Where it fails on a merged branch alone, a finding that stood stays, with its command. The lines written in that
     version's own commit get no verdict, even where the versions around it agree.
+  - Where a line of that commit has no verdict, nor does a change of such a line, or a row added alike to it.
 - **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
   asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
   refused, its `--plan` too, before it asks any question and with nothing written: `E-ENGINE-INTERNAL` at `<path> at
@@ -205,7 +206,11 @@ rules the folders that a command writes in, wherever their names come from.
   as a plain file, as where `core.symlinks` is false, is refused `E-CONVERGE-PATH` before the number. Its `next` takes
   the link out of the index and puts the rows in the file itself.
 - **A command so refused creates and moves no Ledger.** Where a move is refused after it began, it puts each file back,
-  and names each that it could not, with the place where it stands.
+  and names each that it could not, with the place where it stands. Two limits:
+  - Where git refuses the last `git add`, once the files and the index have moved, the move stands whole, and the
+    refusal names that `git add`.
+  - A process that is killed leaves half a move, and beside a file that it was changing its kept copy,
+    `.<name>.old.….tmp`, which git shows as untracked.
 - **A refusal names the link**, and no file that is not there.
 - **On Windows**, a program that already runs on the machine, with the right to change the clone, can swap a folder for
   a link at the instant of a write, and lead it out (waits for the owner's word: EPIC.md, question 1).
