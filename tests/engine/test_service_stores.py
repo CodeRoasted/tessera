@@ -397,6 +397,8 @@ NOT_STORES = {
     "tessr.foundation.gitio._REPORT": "the engine's log, named once at the engine's start; no git",
     "tessr.foundation.gitio._LATE_READERS": "the engine's log of readers ended late, named once at the engine's "
                                             "start; no git",
+    "tessr.foundation.gitio._TOLD": "the binary of each launcher that the engine's log already told; it decides the "
+                                    "log's line alone; no git",
     "tessr.foundation.gitio._SKIPPED": "the remotes the engine's log already names as skipped (ADR-29.2.4): read from "
                                        "`git remote`, it decides only whether a log line is written again, never an "
                                        "answer",
