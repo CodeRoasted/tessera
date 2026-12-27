@@ -21,7 +21,8 @@ pytestmark = pytest.mark.skipif(os.name != "nt", reason="the SYN retransmissions
 
 REFUSED_WITHIN_SECONDS = 0.5
 """The bound on a refusal through the client's connection: a quarter of Windows' default 2 s, which three refusals of
-0.2 ms each stayed far under on the desk, and which a refusal after two SYNs sent again cannot meet."""
+0.2 ms each stayed far under on the desk, and which a refusal after two SYNs sent again cannot meet. The least of
+`ATTEMPTS` is read: the machine's load only adds to one, and a SYN sent again is late at each."""
 ATTEMPTS = 3
 
 
@@ -56,6 +57,6 @@ def test_a_connection_to_a_loopback_port_nothing_listens_on_is_refused_within_th
             connection.close()
     finally:
         holder.close()
-    assert max(took) < REFUSED_WITHIN_SECONDS, (
+    assert min(took) < REFUSED_WITHIN_SECONDS, (
         f"refusals took {', '.join(f'{seconds:.3f}' for seconds in took)} s to port {port}, beyond "
         f"{REFUSED_WITHIN_SECONDS} s: the SYN was sent again, so SIO_TCP_INITIAL_RTO did not take effect")

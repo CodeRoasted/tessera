@@ -471,10 +471,11 @@ def windows_launcher(source: str) -> bytes:
 ENGINE_STARTS_ENV = "TESSR_TEST_ENGINE_STARTS"
 """The directory where every engine process a world's environment starts records itself (`ENGINE_STARTS_SHIM`)."""
 LAZY_FETCH_ENV = "TESSR_TEST_LAZY_FETCH_SECONDS"
-"""The deadline, in seconds, that every engine process a world's environment starts gives a lazy fetch in place of the
-product's `LAZY_FETCH_SECONDS` (`ENGINE_STARTS_SHIM`): set to `WAIT_SECONDS` in every world but one whose test is marked
-`lazy_fetch_deadline`, whose engines keep the product's 5 s. The product reads no such variable: the harness's own
-`sitecustomize` rebinds the constant before the engine imports it."""
+"""The deadline, in seconds, that every engine process a world's environment starts gives a lazy fetch and a session's
+fetch, in place of the product's `LAZY_FETCH_SECONDS` and `SESSION_FETCH_SECONDS` (`ENGINE_STARTS_SHIM`): set to
+`WAIT_SECONDS` in every world but one whose test is marked `lazy_fetch_deadline`, whose engines keep the product's 5 s of
+each. The product reads no such variable: the harness's own `sitecustomize` rebinds the constants before the engine
+reads them."""
 SPAWNS_RECORDED = """import os as _os, subprocess as _subprocess, uuid as _uuid
 
 
@@ -506,6 +507,7 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
     if _os.environ.get("TESSR_TEST_LAZY_FETCH_SECONDS"):
         import tessr.engine.service as _service
         _service.LAZY_FETCH_SECONDS = float(_os.environ["TESSR_TEST_LAZY_FETCH_SECONDS"])
+        _service.SESSION_FETCH_SECONDS = _service.LAZY_FETCH_SECONDS
     import tessr.foundation.lock as _lock
     _start = [_lock.open_lock(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{_os.getpid()}.lock"))]
     _lock.try_lock(_start[0])
@@ -551,10 +553,11 @@ ADR-31.2.7) can exit, and a stop run after it, before then. The engine deletes i
 engine's start is in flight from its spawn until it takes its clone's engine lock or exits, with no instant uncounted
 (`starts_in_flight`). Any other process, or one that runs outside a world's environment, records nothing.
 
-An engine process first takes, as its lazy fetch's deadline, the seconds `LAZY_FETCH_ENV` names, when it names any. The
-product's fixed 5 s is a property AC-287's tests of the deadline prove, with the product's own value; any other test
-needs the fetch to succeed, and its verdict must not depend on how loaded the runner is (hosted Windows, 8 workers:
-AC-314's fetch test, run 40 times beside tests/citations, once answered as a run whose fetch passed its 5 s)."""
+An engine process first takes, as the deadline of its lazy fetch and of its session's fetch, the seconds `LAZY_FETCH_ENV`
+names, when it names any. The product's fixed 5 s is a property that the tests of each deadline prove (AC-287, AC-560),
+with the product's own value; any other test needs the fetch to succeed, and its verdict must not depend on how loaded
+the runner is (hosted Windows, 8 workers: AC-314's fetch test, run 40 times beside tests/citations, once answered as a
+run whose fetch passed its 5 s; the first read of a fresh clone, once in 240, as one whose session's fetch did)."""
 
 
 def _spawns_recorded() -> type[subprocess.Popen]:
@@ -589,6 +592,21 @@ def shortened_client_waits(directory: Path, seconds: float) -> dict[str, str]:
     AC-183's tests of the deadline keep the real one, and test_client_waits.py proves both lengths."""
     directory.mkdir(parents=True, exist_ok=True)
     write_sitecustomize(directory, CLIENT_WAITS_SHIM.format(seconds=float(seconds)))
+    return {"PYTHONPATH": path_first(directory, str(SRC))}
+
+
+ONE_START_SHIM = """if _sys.orig_argv[1:3] == ["-m", "tessr"]:
+    import tessr.doors.client as _client
+    _client.START_TIMEOUT_SECONDS = _client.START_INTERVAL_SECONDS = {seconds!r}
+"""
+
+
+def one_start(directory: Path, engine: str = "") -> dict[str, str]:
+    """The environment in which a `tessr` command starts its engine once, however late that engine takes its lock: a
+    `sitecustomize` in `directory`, first on its `PYTHONPATH`, gives the client's wait before another start, 2 s, and its
+    start deadline, `WAIT_SECONDS`. For a test that counts what a command starts: on a slow machine the client starts a
+    second engine, which finds the lock taken and ends, having run git (ADR-3.2). `engine`: what else each process runs."""
+    write_sitecustomize(directory, ONE_START_SHIM.format(seconds=float(WAIT_SECONDS)) + engine)
     return {"PYTHONPATH": path_first(directory, str(SRC))}
 
 

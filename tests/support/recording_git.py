@@ -19,7 +19,7 @@ from collections import Counter
 from pathlib import Path
 
 from support.appending import APPEND
-from support.world import run_bounded, write_lf
+from support.world import one_start, run_bounded, write_lf
 
 SHIM = APPEND + """import json, os, subprocess, sys
 _append({log!r}, json.dumps(sys.argv[1:]) + "\\n")
@@ -53,6 +53,18 @@ def recording(world, name: str = "recording") -> tuple[dict[str, str], Path]:
         write_lf(program, f"#!{sys.executable}\n" + SHIM.format(log=str(log), real=real))
         program.chmod(0o755)
     return {"PATH": f"{directory}{os.pathsep}{world.env.get('PATH', os.environ.get('PATH', ''))}"}, log
+
+
+def counting(world, name: str = "recording") -> tuple[dict[str, str], Path]:
+    """`recording`, for a test that counts every git: the command starts one engine (`one_start`)."""
+    env, log = recording(world, name)
+    return {**env, **one_start(world.root / name / "one-start")}, log
+
+
+def told(argv: list[str]) -> str:
+    """What a git was asked, the options git takes before its subcommand left out; the whole of a call with none."""
+    at = subcommand_at(argv)
+    return " ".join(argv[at:] if at is not None else argv)[:100]
 
 
 def recorded(log: Path) -> list[list[str]]:
