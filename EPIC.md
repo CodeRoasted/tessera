@@ -180,6 +180,8 @@ Windows taken away. `src` has not changed since. Nothing more is looked for on `
 - A document mended and renamed in one commit, whose version on the Default branch cannot be read: the refusal's first
   way out brings that version back beside the new file; its second, the `relink` line, is the right one.
 - Each file whose version at the Default branch's tip cannot be read costs a `check` about ten git processes.
+- A number given by a branch that has not landed, at a place whose file main deleted: the refusal does not say the true
+  way out, to wait for that branch and merge main. Main answers so too.
 - Two lines still grow with the number of documents: the commands that put a whole round of names back, and the list of
   the unbound entries.
 - `registry move` killed in the middle leaves half a move and the kept copies of the files, `.<name>.old.….tmp`, which
@@ -240,11 +242,12 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 18:04 UTC: `--join-6` is at ab063fba, with the judge's two last points and a third face of them
-repaired, and a test that draws such histories by chance. **The whole Linux run on it is green: 19,226 tests passed**
-([52142938074](https://github.com/CodeRoasted/tessera/actions/runs/52142938074)). Corrected: the 21,741 written here for 8dda743c
-counted the first stage twice, whose tests run again in the parts: there it was 19,210. The judge is at work; the whole runs on Windows and macOS follow his
-word.
+Last look: 2026-12-27 18:25 UTC: `--join-6` is at ab063fba. The whole Linux run on it is green: 19,226 tests passed
+([52142938074](https://github.com/CodeRoasted/tessera/actions/runs/52142938074)); an earlier 21,741 written here counted the first stage
+twice. The judge holds all of it for sound but one rare part: names that change hands beside a merge commit whose own
+version cannot be read. Decided by the owner's rule, that Tessera asks where one state can mean two things: it chooses no side
+there and refuses with its ways out, for a branch that touches that document alone. In work on `--join-6-merges`. The whole runs on
+Windows and macOS follow the judge's word.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
