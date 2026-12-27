@@ -86,6 +86,15 @@ class Held:
     def ask(self, door: Mcp, tool: str, arguments: dict) -> dict:
         return within(lambda: door.tool(tool, arguments), f"answer to {tool} {json.dumps(arguments)}", BOUND)
 
+    def asked_until_paused(self, door: Mcp) -> None:
+        """The prompt again until one has met a build in its pause, the premise: none starts one before the session's fetch
+        has answered (ADR-22.2.5). Each is answered."""
+        until = time.monotonic() + BOUND
+        while not self.mark.exists():
+            assert time.monotonic() < until, f"no prompt met a build in its pause for {BOUND:g} s"
+            self.ask(door, "hint", PROMPT)
+            time.sleep(0.01)
+
 
 @contextmanager
 def held(world, tmp_path: Path, clone: Path, prompts: int = 1):
@@ -144,7 +153,7 @@ def test_the_first_request_is_answered_and_a_prompt_after_it(world, tmp_path, sc
         door = engine.door()
         engine.ask(door, *FIRST[first])
         if (scene, first) == ("not-converged", "hint"):
-            assert engine.mark.exists(), "the premise: the prompt met a build in its pause"
+            engine.asked_until_paused(door)
         engine.ask(door, "hint", PROMPT)
 
 
@@ -155,6 +164,7 @@ def test_a_prompt_that_meets_the_paused_build_is_answered(world, tmp_path):
     clone = declared_here(world)
     with held(world, tmp_path, clone, prompts=2) as engine:
         one, two = engine.door(), engine.door()
+        engine.ask(one, "resolve", {"address": "DOC-1"})  # which waits for the session's fetch: no prompt starts a build before
         one.post("first", "tools/call", {"name": "hint", "arguments": PROMPT})
         within(lambda: wait_for(engine.mark), "pause of the build, the premise", BOUND)
         engine.ask(two, "hint", PROMPT)

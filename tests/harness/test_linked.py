@@ -4,10 +4,11 @@ missed a place would call a leak a pass."""
 from __future__ import annotations
 
 import os
+import sys
 
 import pytest
 
-from support.linked import KEPT, SECRET, stranger
+from support.linked import IGNORED, KEPT, SECRET, stranger
 from support.world import SYMLINKS, write_lf
 
 pytestmark = SYMLINKS
@@ -83,3 +84,32 @@ def test_a_file_of_the_clone_that_holds_the_word_is_no_leak_and_its_copy_and_its
     assert (clone.holding(), clone.reads(), SECRET in (clone.path / name).read_text("utf-8")) == ([], [], True)
     clone.shell("python3 -c \"open('copy', 'w').write(open('AGENTS.md').read())\"")
     assert (clone.holding(), clone.reads()) == (["landed/copy"], ["the command"]), clone.said
+
+
+OPENED = {
+    "a-folder-as-one": ("os.mkdir({kept!r}); os.open({kept!r}, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)", []),
+    "a-folder-as-a-file": ("os.mkdir({kept!r}); os.open({kept!r}, os.O_RDONLY)", ["the command"]),
+    "a-file-as-a-folder": ("open({kept!r}, 'w').close(); clear(); os.open({kept!r}, os.O_RDONLY | os.O_DIRECTORY)", ["the command"]),
+    "a-file-with-no-link-followed": ("open({kept!r}, 'w').close(); clear(); os.open({kept!r}, os.O_RDONLY | os.O_NOFOLLOW)",
+                                     ["the command"]),
+    "a-file-by-its-name-below-an-open-folder": (
+        "open({kept!r}, 'w').close(); clear(); above = os.open('.', os.O_RDONLY | os.O_DIRECTORY); os.chdir('/'); "
+        "os.open({kept!r}, os.O_RDONLY, dir_fd=above)", ["the command"]),
+    "another-below-an-open-folder": (
+        "open('other', 'w').close(); above = os.open('.', os.O_RDONLY | os.O_DIRECTORY); os.chdir('/'); "
+        "os.open('other', os.O_RDONLY, dir_fd=above)", []),
+}
+"""What a process does, and who is recorded: an opening that can give a byte of a file, by whatever flags and from wherever."""
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the folder of a descriptor is read in /proc")
+@pytest.mark.parametrize("does, recorded", OPENED.values(), ids=OPENED)
+def test_an_opening_is_recorded_but_that_of_a_folder_as_one(world, does, recorded):
+    clone = stranger(world)
+    kept = KEPT[IGNORED]
+    (clone.path / kept).unlink(missing_ok=True)
+    clear = "clear = lambda: os.path.exists(os.environ['TESSR_TEST_OPENED']) and os.unlink(os.environ['TESSR_TEST_OPENED'])"
+    script = clone.world.root / "opens.py"
+    write_lf(script, f"import contextlib, os\n{clear}\nwith contextlib.suppress(OSError):\n    {does.format(kept=kept)}\n")
+    clone.shell(f'python3 "{script.as_posix()}"')
+    assert clone.reads() == recorded, clone.said

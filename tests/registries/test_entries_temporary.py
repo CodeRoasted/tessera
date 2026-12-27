@@ -497,6 +497,45 @@ def replace_tasks_file(world, repo: Path, kind: str) -> str:
     return replaced
 
 
+def taken(world, repo: Path, kind: str) -> str:
+    """Commit a `kind` in the place of the tasks file, where it stays: a link whose text is that of the file itself, rows and
+    all, a folder, or a submodule; its commit. Git's index alone is told of the first and the last, on any system."""
+    (repo / "docs/tasks.md").unlink()
+    world.git(repo, "rm", "-q", "--cached", "docs/tasks.md")
+    if kind == "folder":
+        (repo / "docs/tasks.md").mkdir()
+        write_lf(repo / "docs/tasks.md/tasks.md", TASKS)
+        world.git(repo, "add", "docs/tasks.md/tasks.md")
+    else:
+        write_lf(world.root / "text", TASKS)
+        held = ("120000", world.git(repo, "hash-object", "-w", "--no-filters", str(world.root / "text"))) if kind == "link" else \
+            ("160000", world.git(repo, "rev-parse", "HEAD"))
+        world.git(repo, "update-index", "--add", "--cacheinfo", f"{held[0]},{held[1]},docs/tasks.md")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", f"a {kind} takes the place of the tasks file")
+    return world.git(repo, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize("landed", [True, False], ids=["landed", "on-a-branch"])
+@pytest.mark.parametrize("kind", ["link", "folder", "submodule"])
+def test_ac127_what_stands_in_the_place_of_a_registry_s_file_holds_no_row_of_it(world, kind, landed):
+    # refs: AC-127
+    """Each row is removed by the commit that took the file's place, but for one that an earlier commit had removed: no text of
+    what stands there gives a row back."""
+    repo = temporary_repo(world)
+    write_lf(repo / "docs/tasks.md", TASKS.replace(TASK_2, ""))
+    world.git(repo, "commit", "-q", "--no-verify", "-am", "ITEM-2 is done")
+    before = world.git(repo, "rev-parse", "HEAD")
+    if not landed:
+        world.git(repo, "switch", "-q", "-c", "work")
+    replaced = taken(world, repo, kind)
+    for number, commit in ((1, replaced), (2, before), (3, replaced)):
+        for tree in ((), ("--tree", "HEAD")):
+            refused = world.tessr(repo, "resolve", f"ITEM-{number}", *tree, "--json")
+            error = error_of(refused)
+            assert (refused.code, error["code"], error["found"]) == (1, "E-RESOLVE-REMOVED", f"ITEM-{number} removed by {commit[:12]}"), \
+                (number, tree, error)
+
+
 @pytest.mark.parametrize("kind", [pytest.param("symlink", marks=SYMLINKS), "gitlink"])
 def test_ac127_a_registry_file_that_stops_being_a_file_removes_its_rows(world, kind):
     """A registry file that becomes a symbolic link or a gitlink holds no row from that commit on: the removal is the
