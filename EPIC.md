@@ -238,10 +238,10 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 14:13 UTC: the judge read the repair at 4fae32ce: his point is closed; he would refuse two others,
-one of them new with the repair. Both are being repaired on `--join-6-round`, with the wording of H38. The whole Linux
-run on 85ceae62, before them, passed its first stage and goes on
-([52117422887](https://github.com/CodeRoasted/tessera/actions/runs/52117422887)).
+Last look: 2026-12-27 14:42 UTC: the whole Linux run on 85ceae62 has ended with one red
+([52117422887](https://github.com/CodeRoasted/tessera/actions/runs/52117422887)): `check` reads an older Ledger commit where the head
+tells all. It is repaired with the judge's two points and H38 on `--join-6-round`. An early Windows run of the changed
+tests on 85ceae62 is at work ([52123606048](https://github.com/CodeRoasted/tessera/actions/runs/52123606048)).
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
