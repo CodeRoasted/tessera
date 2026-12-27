@@ -26,13 +26,14 @@ from ..config.template import NUMBERED, Field
 from ..documents.forms import document_title
 from ..documents.markdown import plain_text
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, read_rows
+from ..foundation import leftout
 from ..foundation.errors import Diagnostic, command, literal, title_in_next
 from ..foundation.gitio import Git, remembered
 from . import moves as moving
-from .index import DerivedIndex
+from .index import UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, Row, granted_titles, title_line
 from .states import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND
-from .trees import history_cut, merge_heads, tree_records
+from .trees import Tree, history_cut, merge_heads, tree_records
 
 if TYPE_CHECKING:
     from .entries import Judgement
@@ -64,8 +65,13 @@ class Document:
         return self.data.rstrip(b"\r\n") == other.data.rstrip(b"\r\n")
 
 
-def _file_document(registry: Registry, data: bytes) -> Document:
-    return Document(data, title_line(entry_title(registry, document_title(data))))
+def _file_document(registry: Registry, tree: Tree, data: bytes, path: str) -> Document:
+    """The document of the file at `path` of `tree`: with no title, which judges nothing, where a reader fails on
+    it (`leftout.reading`)."""
+    title = ""
+    with leftout.of(tree), leftout.reading(path, data):
+        title = document_title(data)
+    return Document(data, title_line(entry_title(registry, title)))
 
 
 def _row_document(data: bytes, row: FileRow) -> Document:
@@ -200,8 +206,8 @@ class _Commits:
         self.git, self.index, self.judgement, self.default = git, index, judgement, default
         self._folders: dict[tuple[str, str], str | None] = {}
         self._names: dict[str, dict[str, str]] = {}
-        self._rows: dict[tuple[str, str], dict[int, tuple[Document, ...]]] = {}
-        self._files: dict[str, Document] = {}
+        self._versions: dict[tuple[str, str], dict[int, tuple[Document, ...]] | Document | None] = {}
+        self._before: dict[tuple[str, str, str], str | None] = {}
 
     @cached_property
     def former(self) -> Registry | None:
@@ -241,21 +247,47 @@ class _Commits:
         return self._documents_of(self.former, commit, number) or found
 
     def _documents_of(self, registry: Registry, commit: str, number: int) -> tuple[Document, ...]:
-        blob = self.blob(commit, self.file_of(registry, number))
+        path = self.file_of(registry, number)
+        blob = self.blob(commit, path)
         if blob is None:
             return ()
-        if not registry.is_file:
-            if blob not in self._files:
-                self._files[blob] = _file_document(registry, self.git.read_paths([blob])[blob])
-            return (self._files[blob],)
-        slot = registry.prefix + registry.path, blob
-        if slot not in self._rows:
-            data = self.git.read_paths([blob])[blob]
+        slot = registry.prefix + path, blob
+        if slot not in self._versions:
+            self._versions[slot] = self._read(registry, commit, path, blob)
+        found = self._versions[slot]
+        if found is None:
+            before = self._read_before(registry, commit, path)
+            return () if before is None else self._documents_of(registry, before, number)
+        return (found,) if isinstance(found, Document) else found.get(number, ())
+
+    def _read(self, registry: Registry, commit: str, path: str, blob: str) -> dict[int, tuple[Document, ...]] | Document | None:
+        """What the version `blob` of the file at `path`, that of `commit`, holds: its document, or its rows by number; None
+        where a reader fails on it, which is said (`leftout.reading`)."""
+        data = self.git.read_paths([blob])[blob]
+        with leftout.older(commit), leftout.reading(path, data):
+            if not registry.is_file:
+                return Document(data, title_line(entry_title(registry, document_title(data))))
             # Only the default branch's own version is worth a record: the walk's versions are read for a suspect alone.
             table = self.index.rows(data, registry) if commit == self.default else read_rows(
                 data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
-            self._rows[slot] = _rows_by_number(data, table)
-        return self._rows[slot].get(number, ())
+            return None if table is UNREAD_ROWS else _rows_by_number(data, table)
+        return None
+
+    def _read_before(self, registry: Registry, commit: str, path: str) -> str | None:
+        """The newest commit that `commit` stands on whose version of the file at `path`, or whose lack of one, reads: a
+        history is read as if a version that a reader fails on were not there (ADR-draft-32c1f8-13.2.5). None for none."""
+        slot = registry.prefix, commit, path
+        if slot not in self._before:
+            self._before[slot] = None
+            for older in self.git.check("log", "--format=%H", "--first-parent", "--diff-merges=first-parent", "--no-renames",
+                                        commit, "--", path).text.split():
+                blob = self.blob(older, path)
+                if blob is not None and (registry.prefix + path, blob) not in self._versions:
+                    self._versions[registry.prefix + path, blob] = self._read(registry, older, path, blob)
+                if blob is None or self._versions[registry.prefix + path, blob] is not None:
+                    self._before[slot] = older
+                    break
+        return self._before[slot]
 
     def held(self, numbers: list[int], keys_seen: KeysSeen) -> dict[int, tuple[Document, ...]]:
         """Every document that the first-parent history of the default branch has held at each place, the newest first:
@@ -492,17 +524,17 @@ def _standing(git: Git, judgement: Judgement, commits: _Commits, standing: dict,
     differing = set(tree.differing_from({entry.path: commits.blob(commits.default, entry.path)
                                          for entry in standing.values()}))
     changed = {number: entry.path for number, entry in standing.items() if entry.path in differing
-               and suspect(number, _file_document(registry, tree.shown(entry.path) or b""))}
+               and suspect(number, _file_document(registry, tree, tree.shown(entry.path) or b"", entry.path))}
     texts = tree.read_many(list(changed.values())) if changed else {}
-    documents = {number: _file_document(registry, texts[path] or b"") for number, path in changed.items()}
+    documents = {number: _file_document(registry, tree, texts[path] or b"", path) for number, path in changed.items()}
     return {number: document for number, document in documents.items() if suspect(number, document)}
 
 
 def _followed_own(judgement: Judgement, commits: _Commits, number: int) -> bool:
     """Whether the file git follows entry `number` to has the title of the document the default branch holds at its
     place, so it is the Entry's, with no history read."""
-    data = judgement.tree.read(judgement.entries[number].path) or b""
-    title = _file_document(judgement.registry, data).title
+    path = judgement.entries[number].path
+    title = _file_document(judgement.registry, judgement.tree, judgement.tree.read(path) or b"", path).title
     return bool(title) and title in [document.title for document in commits.at(commits.default, number)]
 
 
@@ -570,7 +602,7 @@ class LastTitles:
         judgement, registry = self.judgement, self.judgement.registry
         if registry.is_file:
             return title_line(self._row(member).title)
-        return _file_document(registry, judgement.tree.read(member) or b"").title
+        return _file_document(registry, judgement.tree, judgement.tree.read(member) or b"", member).title
 
     def _row(self, member: str) -> FileRow:
         return self.judgement.rows.find(self.judgement.registry.locator(member)[len(LOCATOR_MARK):])
@@ -603,4 +635,6 @@ def holds(git: Git, index: DerivedIndex, registry: Registry, default: str, membe
     if data is None or not registry.is_file:
         return data is not None
     number = registry.id_number(key)
-    return any(row.key == key or number is not None and row.number == number for row in index.rows(data, registry).rows)
+    with leftout.older(default):
+        rows = index.rows(data, registry).rows
+    return any(row.key == key or number is not None and row.number == number for row in rows)
