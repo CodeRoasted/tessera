@@ -301,3 +301,136 @@ def test_a_branch_left_at_a_version_that_fails_is_judged_as_without_it_once_name
     without, beside = said
     assert ("git merge main" in str(without["untouched, recorded"])) and without["untouched, landed"] == SILENT, f"the premise: {without}"
     assert not (wrong := differing(beside, without)), wrong
+
+
+# -- what follows from an answer ---------------------------------------------------------------------------------------------
+
+OTHER = "docs/adr/other.md"
+MOVES = ".tessera/moves"
+Histories = Callable[[Path, bool], dict[str, object]]
+
+
+def each_in_its_own(world: World, judged: Histories, more: Callable[[bool], str] = lambda failing: "") -> tuple[dict[str, object], dict[str, object]]:
+    """What `judged` answers in a repository of its own without the versions that fail, then with them."""
+    fails = reading(world)
+    repos = [adopted(world, NAMED, more(failing), called) for called, failing in (("without", False), ("beside", True))]
+    write_lf(fails, "RuntimeError")
+    without, beside = (judged(repo, failing) for repo, failing in zip(repos, (False, True)))
+    return without, beside
+
+
+def landed(world: World, repo: Path, how: str) -> None:
+    world.git(repo, "switch", "-q", "main")
+    world.git(repo, "merge", "-q", *(("--squash",) if how == "squash" else ("--no-ff", "--no-verify", "-m", "landed")), "work")
+    if how == "squash":
+        commit(world, repo)
+
+
+def test_a_document_mended_then_renamed_is_recorded_as_from_a_version_that_reads(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    """The default branch's tip holds the version, so its landing alone folds the two commits into one step, whose move git
+    cannot prove: a line has to say it, whether that version reads or not."""
+    def judged(repo: Path, failing: bool) -> dict[str, object]:
+        told: dict[str, object] = {}
+        start = committed(world, repo, {NAMED[0]: page("Alpha", FAILS if failing else "\nA text that reads.\n")})
+        on_branch(world, repo, start, Tip(titles=FIRST), lambda at, had: {})
+        commit(world, repo)
+        world.git(repo, "mv", NAMED[0], OTHER)
+        commit(world, repo)
+        told["branch"] = answer(world, repo, *HEAD)
+        told["sync"] = world.tessr(repo, "sync").code
+        told["lines"] = (repo / MOVES).read_text("utf-8") if (repo / MOVES).exists() else ""
+        world.git(repo, "add", "-A")
+        commit(world, repo)
+        for how in ("merge", "squash"):
+            landed(world, repo, how)
+            told[how] = answer(world, repo, *HEAD)
+            world.git(repo, "reset", "-q", "--hard", start)
+        return told
+
+    without, beside = each_in_its_own(world, judged)
+    assert without == {"branch": SILENT, "sync": 0, "lines": f"relink\tDEC-1\t{OTHER}\n", "merge": SILENT, "squash": SILENT}, "the premise"
+    assert not (wrong := differing(beside, without)), wrong
+
+
+def test_a_citation_follows_its_document_through_an_exchange_over_a_version_that_fails(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2, ADR-6.2
+    """The exchange has its lines, and the citations were written before that version: one just before, one earlier."""
+    def judged(repo: Path, failing: bool) -> dict[str, object]:
+        told: dict[str, object] = {}
+        committed(world, repo, {"older.md": "See DEC-1.2.\n"})
+        committed(world, repo, {"other.md": "Another.\n"})
+        committed(world, repo, {"before.md": "See DEC-1.2.\n"})
+        committed(world, repo, {"other.md": "The tip.\n", **({NAMED[0]: page("Alpha", FAILS)} if failing else {})})
+        on_branch(world, repo, "HEAD", Tip(titles=FIRST), lambda at, had: {
+            at[0]: page(had[1]), at[1]: edited(had[0]), **lines((1, at[1]), (2, at[0]))})
+        commit(world, repo)
+        told["branch"] = answer(world, repo, *HEAD)
+        confirmed = world.tessr(repo, "fix", "confirm", "--plan", "DEC-1.2")
+        told["confirm"] = (confirmed.code, [line for line in (confirmed.out + confirmed.err).splitlines() if "confirm\t" in line])
+        landed(world, repo, "merge")
+        told["landed"] = answer(world, repo, *HEAD)
+        return told
+
+    without, beside = each_in_its_own(world, judged)
+    assert (without["branch"], without["landed"]) == (SILENT, SILENT), f"the premise: {without}"
+    assert not (wrong := differing(beside, without)), wrong
+
+
+def test_the_way_out_of_a_lost_document_looks_past_the_version_that_fails(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    """The default branch put the second document over the first, with no check: its file gives the first one back to
+    nobody, though its last version does not read."""
+    def judged(repo: Path, failing: bool) -> dict[str, object]:
+        told, base = {}, world.git(repo, "rev-parse", "HEAD")
+        world.git(repo, "rm", "-q", NAMED[0])
+        world.git(repo, "mv", NAMED[1], NAMED[0])
+        commit(world, repo)
+        committed(world, repo, {"other.md": "The tip.\n", **({NAMED[0]: page("Beta", FAILS)} if failing else {})})
+        for name, start in (("level", "main"), ("behind", base)):
+            world.git(repo, "switch", "-q", "-C", "work", start)
+            world.git(repo, "rm", "-q", NAMED[0])
+            commit(world, repo)
+            told[name] = answer(world, repo, *HEAD)
+        return told
+
+    without, beside = each_in_its_own(world, judged)
+    assert "DEC-1" in str(without["level"]) and "git checkout main -- docs/adr/alpha.md" not in str(without["level"]), "the premise"
+    assert not (wrong := differing(beside, without)), wrong
+
+
+def test_a_number_given_at_a_place_that_a_failing_version_held_is_pending_where_its_branch_has_not_landed(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    def judged(repo: Path, failing: bool) -> dict[str, object]:
+        committed(world, repo, {"other.md": "Since.\n", **({NAMED[0]: page("Alpha", FAILS)} if failing else {})})
+        committed(world, repo, {NAMED[0]: page("Alpha"), "other.md": "Mended.\n"})
+        world.git(repo, "mv", NAMED[0], OTHER)
+        commit(world, repo)
+        assert world.tessr(repo, "sync").code == 0
+        world.git(repo, "switch", "-q", "-C", "work")
+        committed(world, repo, {NAMED[0]: page("Newer")})
+        given = world.tessr(repo, "adopt", NAMED[0])
+        assert given.code == 0 and "DEC-4" in given.out, given
+        world.git(repo, "switch", "-q", "-C", "elsewhere", "main")
+        return {"check": answer(world, repo, *HEAD), "resolve": answer(world, repo, "resolve", "DEC-4")}
+
+    without, beside = each_in_its_own(world, judged)
+    assert without["check"] == SILENT, f"the premise: {without}"
+    assert not (wrong := differing(beside, without)), wrong
+
+
+def test_an_exchange_is_refused_by_the_ledger_s_titles_where_no_version_of_a_document_reads(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    """The first document reads in no version since its adoption, but the Ledger holds the title it was adopted under."""
+    def judged(repo: Path, failing: bool) -> dict[str, object]:
+        told = {}
+        for name, act in {"exchange": swapped, "one-replaced": WRONG["one-replaced"]}.items():
+            on_branch(world, repo, "main", Tip(titles=FIRST), act)
+            commit(world, repo)
+            code, errors, _ = answer(world, repo, *HEAD)
+            told[name] = code, [(each, at) for each, at, _ in errors]
+        return told
+
+    without, beside = each_in_its_own(world, judged, lambda failing: FAILS if failing else "")
+    assert without["exchange"] == (1, [("E-ENTRY-UNBOUND", NAMED[0]), ("E-ENTRY-UNBOUND", NAMED[1])]), "the premise"
+    assert not (wrong := differing(beside, without)), wrong
