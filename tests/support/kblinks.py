@@ -30,6 +30,7 @@ class Tree:
 
     def __init__(self, world, files: Files):
         self.world, self.files, self.path, self.said = world, files, world.repo("plain"), []
+        world.git(self.path, "config", "core.symlinks", "true")  # Git for Windows writes a link as a plain file otherwise
         write_lf(self.path / ".git/info/exclude", "/kept/\n")
         self.before: set[str] = set()
 

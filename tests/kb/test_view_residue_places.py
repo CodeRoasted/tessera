@@ -21,6 +21,7 @@ from support.kbrepos import CONFIG, TESSR, Sandbox
 from support.paste import grammar_defects, printed_nexts
 from support.planned import GROUPS, KEYS, listed
 from support.withheld import A, TABLE, declared
+from support.world import shell_path
 
 TITLED = "The Acquire Initech decisions"
 SLUG = "acquire-initech"
@@ -93,7 +94,7 @@ def holding(tmp_path_factory: pytest.TempPathFactory):
         box.write(clone / CONFIG, config.replace(f'title = "{title}"', f'title = "{TITLED}"', 1))
         landed(box, clone, "the registry's title")
         box.tessr(clone, "system", "fetch")
-        box.write(box.root / "home/bin/tessr", f'#!/bin/sh\nexec "{TESSR[0]}" -m tessr "$@"\n')
+        box.write(box.root / "home/bin/tessr", f'#!/bin/sh\nexec "{Path(TESSR[0]).as_posix()}" -m tessr "$@"\n')
         (box.root / "home/bin/tessr").chmod(0o755)
         yield box, clone
     finally:
@@ -231,7 +232,8 @@ class Reader:
 
     def plan(self, command: str) -> list:
         """The places the plan `command` lists, run in a shell as printed."""
-        ran = self.box.run(self.clone, ["bash", "-c", f'PATH="{self.box.root}/home/bin:$PATH"; {command} --json'], check=False)
+        ours = shell_path(str(self.box.root / "home/bin"))
+        ran = self.box.run(self.clone, ["sh", "-c", f'PATH="{ours}:$PATH"; {command} --json'], check=False)
         assert ran.returncode == 0, (command, ran.stderr)
         return listed(json.loads(ran.stdout)["residue"])
 

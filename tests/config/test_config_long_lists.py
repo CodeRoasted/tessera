@@ -98,8 +98,9 @@ def test_each_command_reads_a_list_as_long_as_the_longest_known_and_refuses_one_
 
 def test_a_debt_list_has_no_limit(world):
     # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4
-    """It names files one by one, as `tessr init` writes it: here 129, each with a finding that is its debt."""
-    repo, held = odd_repo(world), paths(MOST + 1, 129)
+    """It names files one by one, as `tessr init` writes it: here 1,600 of 80 characters,
+    which every system can make, each with a finding that is its debt."""
+    repo, held = odd_repo(world), paths(MOST + 1, 1600)
     put(world, repo, {CONFIG: configured(f"{REGISTRIES}\n[citations]\ndebt = {held}\n", ""),
                       **dict.fromkeys(json.loads(held), "See DEC-999.\n")})
     world.git(repo, "commit", "-q", "--no-verify", "-m", "a long debt list")

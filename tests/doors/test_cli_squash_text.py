@@ -9,13 +9,13 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from support.rewritten import CITING, DEC_1, KEEP, NOTES, REGISTRIES, STALE, UNHOOKED, anchor, kept, listing, moved
 from support.strangers import Bench, shown
 from support.world import local_repo_with, on_its_path, WAIT_SECONDS, write_lf
-from tessr.foundation.errors import operand
 
 HEADER = "Squashed commit of the following:\n"
 MOST = 32
@@ -251,7 +251,7 @@ def test_what_is_no_ordinary_file_at_the_name_is_refused_at_once_and_not_read(wo
     assert where.endswith(file), out
     assert lines[0] == (f"tessr: error[E-GIT]: {where}: a file of the git directory cannot be read; expected its bytes, found "
                         f"{named}.")
-    assert lines[1] == f"  next: make it a file that you can read: {operand(where)}"
+    assert lines[1] == f"  next: make it a file that you can read: {Path(where).as_posix()}"
     code, out = at_once(bench, ["git", "commit", "-m", "work"], pipes)
     assert code != 0 and "error[E-GIT]" in out and bench.here.at() == before, out
 

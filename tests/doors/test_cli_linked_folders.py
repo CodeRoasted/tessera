@@ -116,7 +116,8 @@ _sys.addaudithook(_swap)
 after whatever judged the folder, and by whatever name the file is then opened."""
 
 
-@pytest.mark.skipif(os.open not in os.supports_dir_fd, reason="this system names no file from an open folder")
+@pytest.mark.skipif(os.open not in os.supports_dir_fd, reason="this system names no file from an open folder: a folder "
+    "swapped for a link while the file is written is followed there, and nothing refuses it")
 def test_a_folder_that_becomes_a_link_as_its_file_is_created_leads_nothing_out(world):
     # refs: AC-draft-32c1f8-6
     clone = landing_place(world)
@@ -200,7 +201,9 @@ def test_a_file_written_through_a_folder_of_the_clone_is_named_where_it_stands(w
     ran = clone.run("kb", "export", "all", "--out", "docs/again/all.kb.zip")
     assert (ran.code, sorted(os.listdir(clone.path / "docs/kept"))) == \
         (0, ["all.kb.manifest.json", "all.kb.zip", "ours.md"]), outcome(ran)
-    assert ("docs/kept/all.kb.zip" in ran.out, "docs/again" in outcome(ran)) == (True, False), outcome(ran)
+    said = outcome(ran)
+    assert (str(Path("docs/kept/all.kb.zip")) in ran.out, "docs/again" in said, str(Path("docs/again")) in said) == \
+        (True, False, False), said
 
 
 def named(value: object) -> list[str]:

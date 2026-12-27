@@ -418,8 +418,10 @@ def pytest_configure(config: pytest.Config) -> None:
     if not _entries:
         _entries = tracked_entries()
         sys.addaudithook(_audit)
+        from_a_folder = os.open in os.supports_dir_fd
         os.open = _telling(os.open)
-        os.supports_dir_fd.add(os.open)
+        if from_a_folder:
+            os.supports_dir_fd.add(os.open)
 
 
 def _imported(module: types.ModuleType) -> list[Read]:

@@ -196,6 +196,7 @@ PASSING = {"test_reads_a_document_marked", "test_runs_a_script_marked_for_script
            "test_imports_lists_and_removes_from_within_the_repository_reading_nothing_unmarked"}
 if os.name != "nt":
     PASSING |= {f"test_opens_its_own_docs_from_a_folder_unmarked[{by_open}]" for by_open in (False, True)}
+SKIPPED = "" if os.name != "nt" else "7 skipped, "
 
 
 @pytest.mark.parametrize("workers", [[], ["-n", "1"]], ids=["serial", "xdist"])
@@ -218,7 +219,18 @@ def test_an_unmarked_test_that_reads_the_repository_fails_and_a_marked_one_passe
         assert f"is not marked `@pytest.mark.{mark}`" in failure and read in failure, failure
     for name in PASSING:
         assert f"test_planted.py::{name} reads" not in output, output
-    assert f"{len(PASSING) + len(wanted)} passed, {len(wanted)} errors" in output, output
+    assert f"{len(PASSING) + len(wanted)} passed, {SKIPPED}{len(wanted)} errors" in output, output
+
+
+@pytest.mark.parametrize("named", [True, False], ids=["a-system-that-does", "one-that-does-not"])
+def test_the_audit_says_that_the_system_names_a_file_from_an_open_folder_only_where_it_does(named):
+    """The product asks `os.supports_dir_fd` which way to write a file: told wrongly, it takes one that the system lacks."""
+    ask = (f"import os; (os.supports_dir_fd.{'add' if named else 'discard'})(os.open); from support import reads; "
+           "reads.pytest_configure(type('Config', (), {'addinivalue_line': print})); print(os.open in os.supports_dir_fd)")
+    env = {"PATH": os.environ["PATH"], "PYTHONPATH": os.pathsep.join([str(REPO / "tests"), str(REPO / "src")]),
+           **windows_environment()}
+    run = subprocess.run([sys.executable, "-c", ask], env=env, capture_output=True, encoding="utf-8", timeout=COMMAND_SECONDS)
+    assert (run.returncode, run.stdout.splitlines()[-1:]) == (0, [str(named)]), run
 
 
 def test_the_audit_exempts_exactly_what_selects_every_test():

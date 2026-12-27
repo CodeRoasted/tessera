@@ -15,7 +15,7 @@ from support.kbfolders import FILE, OURS, PRIVATE, TRUST, Files, ended, holding,
 from support.kbimport import trust
 from support.kblinks import (FOUND, KINDS, NAMED, OUTSIDE, SIGNATURE, TO_A_FILE, UNREACHABLE, Tree, left_out,
                              refused, text_way_out)
-from support.world import SYMLINKS, write_lf
+from support.world import SYMLINKS, removed, write_lf
 
 pytestmark = SYMLINKS
 
@@ -224,7 +224,7 @@ def of_another_account(tree: Tree) -> dict[str, str]:
 
 def broken(tree: Tree) -> dict[str, str]:
     """A `.git` that git opens nothing by."""
-    shutil.rmtree(tree.path / ".git")
+    removed(tree.path / ".git")
     (tree.path / ".git").mkdir()
     return {}
 
