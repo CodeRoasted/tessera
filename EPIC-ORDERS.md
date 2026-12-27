@@ -173,6 +173,14 @@ An answer marked "the owner's word" waits for him: go on with something else.
   the slow tests on Windows and macOS): merge it before your whole runs, or the slow half passes its limit there.
   Root's last judge found in his join what yours may look for: `--json` that no longer gave a text as it is (`AC-647`),
   a reading asked item by item that main asks at once, sentences of main's records dropped in a conflict.
+- H40. **Stop now.** The owner accepts the limit of your question. He has no tokens left: this epic ends tonight.
+  1. Start nobody and no run. Let each one who works now commit and push what he has, finished or not, on his own branch;
+     what is not finished goes on no branch that lands.
+  2. On `--join-6`, from ab063fba: the limit's sentence in the decision record, if it takes one commit; nothing else.
+  3. In EPIC.md, short: the head that lands and what it holds; what is proven and what is not (Windows and macOS whole);
+     each leftover in one line, with its branch: I make tasks of them; what a user sees change. Then `Status: done`.
+  4. I join main, open the pull request and follow it. Do not wait for me.
+  The branches stay; the sessions will be deleted. Thank you: this was the hardest of the three, and it was done well.
 
 ## Safe exports
 
