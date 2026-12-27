@@ -21,14 +21,14 @@ def state(undeclared: str = "gone") -> SimpleNamespace:
 
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_what_was_typed_is_an_operand_of_each_command_of_the_choice_and_nothing_else(text):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     step = former_refusal(state(), f"{DRAFT}.{text}", "brief").diagnostics[0].next
     assert not loose(step), step
 
 
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_the_name_of_a_ledger_that_nothing_declares_is_no_word_of_the_choice(text):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     step = former_refusal(state(text), "OLD-3", "resolve").diagnostics[0].next
     assert not loose(step), step
 

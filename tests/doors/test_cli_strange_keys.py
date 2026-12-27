@@ -52,7 +52,7 @@ def with_key(text: str, table: str, key: str) -> str:
 
 @pytest.mark.parametrize("place", TABLES)
 def test_a_key_that_the_schema_does_not_know_is_named_in_its_next_only_where_it_is_plain(world, place):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     file, table, called = TABLES[place]
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — First\n\nBody.\n"}, REGISTRIES)
     path = repo / file
@@ -86,7 +86,7 @@ column = "Name"
 
 @pytest.mark.parametrize("name", ["Vault", "Engine room", "New&Key", "It's here"])
 def test_the_brief_of_a_retired_name_gives_its_successor_as_one_operand(world, tmp_path, name):
-    # refs: AC-draft-f3c4e1-1, ADR-23.2.4, ADR-26.2.24.14
+    # refs: AC-647, ADR-23.2.4, ADR-26.2.24.14
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — First\n\nBody.\n", "docs/names.md":
                                    f"# Names\n\n| Name | Meaning |\n|---|---|\n| Older | a thing |\n| {name} | a thing |\n"}, NAMED)
     ended = world.tessr(repo, "retire", "--now", "WORD-1", "--by", "WORD-2")
@@ -107,7 +107,7 @@ def test_the_brief_of_a_retired_name_gives_its_successor_as_one_operand(world, t
                                            ("docs/a\u201db", "the folder named above"), ("docs/a&&b", "the folder named above")],
                          ids=["plain", "space", "words", "typographic", "operator"])
 def test_the_folder_of_a_registry_with_no_entry_is_named_in_a_next_only_where_it_is_plain(world, folder, named):
-    # refs: AC-draft-f3c4e1-1, AC-341, ADR-26.2.24.14
+    # refs: AC-647, AC-341, ADR-26.2.24.14
     registries = REGISTRIES.replace('path = "docs/dec"', f'path = "{folder}"')
     repo = local_repo_with(world, {"notes.md": "See DEC-4.\n"}, registries)
     lines = printed(world, repo, "check")
@@ -126,7 +126,7 @@ def test_the_folder_of_a_registry_with_no_entry_is_named_in_a_next_only_where_it
     pytest.param(name, id=kind, marks=pytest.mark.skipif(os.name == "nt" and kind != "plain", reason="Windows keeps no such name"))
     for kind, name in (("escape", "a\x1bb.md"), ("line-feed", "a\nb.md"), ("plain", "plain.md"))])
 def test_the_repair_of_such_a_file_ends_on_no_command_that_holds_its_escape(world, name):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     bench = Bench(world)
     bench.squashed(notes={name: CITING})
     output = bench.tessr("fix")
@@ -146,7 +146,7 @@ def test_the_repair_of_such_a_file_ends_on_no_command_that_holds_its_escape(worl
 
 @pytest.mark.parametrize("name", ["=ls.md", "~root.md", "~.md", "==.md"], ids=["equals", "home-of-another", "home", "two"])
 def test_an_operand_that_begins_with_a_mark_a_shell_expands_stands_in_quotes(world, tmp_path, name):
-    # refs: AC-draft-f3c4e1-1, AC-640, ADR-26.2.24.14
+    # refs: AC-647, AC-640, ADR-26.2.24.14
     bench = Bench(world)
     old = bench.squashed(notes={name: "- DEC-1.1\n- DEC-1.2\n"})
     bench.write(name, "- DEC-1.1\n- DEC-1.2\n- DEC-1.1\n")

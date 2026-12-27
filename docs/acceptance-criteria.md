@@ -17683,7 +17683,7 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
   `tessr fix --was <O sha12>` repairs it. The next `git commit --no-edit` still has git's message;
 - **several lines**: on the second fixture each `next:` is `to repair all 2 lines: tessr fix; to keep all 2 as written,
   DEC-1.1 being "New." now: ` and the same `mv` and words, with each line's own Address and title, or for a title that
-  is not plain the words of AC-draft-f3c4e1-1, here as in every `next:` of this criterion. One notice follows: `tessr:
+  is not plain the words of AC-647, here as in every `next:` of this criterion. One notice follows: `tessr:
   notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first write the
   expected address in each line to repair, and stage it`. With the first row corrected so and staged, the next `git
   commit` names the second alone, in the words for one line, and the commit after the `mv` holds `- DEC-1.2` twice;
@@ -18191,7 +18191,7 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   Where a branch holds a list and has merged 40 times a `main` without that file, or with it under its former name, the
   check gives its verdict.
 
-## AC-draft-f3c4e1-1 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
+## AC-647 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
 
 On the fixture of AC-640, with `git merge --squash topic` on `main` and the hooks installed, unless a clause says
 otherwise.

@@ -42,7 +42,7 @@ required = true
 
 
 def test_a_citation_older_than_the_readable_history_names_its_title_only_where_it_is_plain(world):
-    # refs: AC-draft-f3c4e1-1, AC-125, ADR-26.2.24.14
+    # refs: AC-647, AC-125, ADR-26.2.24.14
     titles = [PLAIN, *STRANGE]
     repo = world.repo("old")
     for folder in (".tessera", "docs/dec"):
@@ -67,7 +67,7 @@ def test_a_citation_older_than_the_readable_history_names_its_title_only_where_i
 @pytest.mark.parametrize("title", ["Shard", PLAIN, *STRANGE],
                          ids=["word", "plain", "quotes", "semicolon", "typographic", "escape", "long"])
 def test_a_document_that_states_a_pending_id_names_the_title_granted_only_where_it_is_plain(world, title):
-    # refs: AC-draft-f3c4e1-1, AC-30, ADR-26.2.24.14
+    # refs: AC-647, AC-30, ADR-26.2.24.14
     repo = local_repo_with(world, {"docs/dec/DEC-1-first.md": "# DEC-1 — First\n\nBody.\n"}, TITLED, adopt=("docs/dec",))
     world.git(repo, "switch", "-q", "-c", "work")
     minted = world.tessr(repo, "mint", "dec", title, "--json")
@@ -85,7 +85,7 @@ def test_a_document_that_states_a_pending_id_names_the_title_granted_only_where_
 
 
 def test_the_line_below_did_you_mean_holds_the_title_with_its_own_quotes_as_they_are(world):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.8, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.8, ADR-26.2.24.14
     """It stands there alone between its quotes, so only what a line cannot show is escaped."""
     titles = [PLAIN, *STRANGE, "One\u00a0two"]
     repo = local_repo_with(world, {f"docs/dec/DEC-{number}.md": f"# DEC-{number} — {title}\n\nBody.\n"
@@ -109,7 +109,7 @@ NAMES = {"docs/dec/plain.md": "docs/dec/plain.md", "docs/dec/two words.md": '"do
 
 
 def test_an_entry_whose_file_is_gone_names_it_only_where_the_name_is_plain(world):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     repo = local_repo_with(world, {name: f"# Document {number}\n\nBody {number}.\n" for number, name in enumerate(NAMES)},
                            REGISTRIES, adopt=("docs/dec",))
     for name in NAMES:

@@ -72,7 +72,7 @@ def repo(world):
 
 
 def test_no_word_of_a_text_in_the_moves_file_or_the_ignore_list_is_a_word_of_a_next(world, repo):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     kept = [text for text in WRITTEN if text.isprintable()]
     write_lf(repo / ".tessera/moves", "".join(line.replace("{}", text) + "\n" for text in kept for line in MOVES))
     judged(world, repo, (("check",), ("status",), ("fix", "--plan"), ("sync",)), 20)
@@ -85,7 +85,7 @@ def test_no_word_of_a_text_in_the_moves_file_or_the_ignore_list_is_a_word_of_a_n
 
 
 def test_no_word_of_a_text_in_a_name_a_heading_or_a_link_is_a_word_of_a_next(world, repo):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     for number, text in enumerate(NAMEABLE, start=2):
         write_lf(repo / f"docs/dec/{text}.md", f"# {text}\n\n## {text}\n\nSee DEC-1.9, DEC-77 and [a]({text}.md).\n")
         write_lf(repo / f"docs/dec/DEC-{number}-{text}.md", f"# DEC-{number} — {text}\n\n- {text}\n\nSee DEC-{number}.4.\n")
@@ -99,7 +99,7 @@ def test_no_word_of_a_text_in_a_name_a_heading_or_a_link_is_a_word_of_a_next(wor
 
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_no_word_of_an_operand_is_a_word_of_a_next(world, repo, text):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     judged(world, repo, (("brief", text), ("resolve", text), ("find", text), ("adopt", text, "--plan"), ("relink", ID, text),
                          ("retire", text), ("fix", "confirm", text), ("fix", "renumber", "--plan", f"{text}={text}"), ("mint", text, "A"),
                          ("mint", "names", text, "--plan"), ("explain", text), ("check", "--was", text), (text,)), 8)
@@ -107,7 +107,7 @@ def test_no_word_of_an_operand_is_a_word_of_a_next(world, repo, text):
 
 @pytest.mark.parametrize("text", [WRITTEN[0], WRITTEN[2], WRITTEN[3], ORDER], ids=["words", "single", "expansion", "order"])
 def test_no_word_of_an_operand_of_a_rarer_command_is_a_word_of_a_next(world, repo, text):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     judged(world, repo, (
         ("registry", "move", text), ("registry", "move", text, "--path", text), ("registry", "migrate", text, "--plan"),
         ("setup", "detect", text), ("setup", "declare", text), ("setup", "declare", "docs", "--key", text, "--prefix", text),
@@ -141,7 +141,7 @@ if os.name == "nt":
 
 @pytest.mark.parametrize("held", ["its-own-ledger", "another-s-ledger", "a-commit-that-is-none"])
 def test_no_word_of_the_name_of_a_ledger_that_was_pushed_is_a_word_of_a_next(world, repo, held):
-    # refs: AC-draft-f3c4e1-1, AC-610, ADR-26.2.24.14
+    # refs: AC-647, AC-610, ADR-26.2.24.14
     commit = world.git(repo, "rev-parse", "HEAD" if held == "a-commit-that-is-none" else "refs/tessera/alloc/dec")
     for number, name in enumerate(PUSHED):
         world.git(repo, "update-ref", f"refs/tessera/alloc/{name}",
@@ -156,7 +156,7 @@ def test_no_word_of_the_name_of_a_ledger_that_was_pushed_is_a_word_of_a_next(wor
 
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_no_word_of_the_prefix_that_a_pushed_ledger_records_is_a_word_of_a_next(world, repo, text):
-    # refs: AC-draft-f3c4e1-1, AC-610, ADR-26.2.24.14
+    # refs: AC-647, AC-610, ADR-26.2.24.14
     """And it stops nothing that the same Ledger with a prefix of the usual kind does not: a push that is odd is no lock."""
     commands = (("check",), ("status",), ("brief", ID), ("setup", "converge", "--plan"), ("mint", "dec", "Another", "--plan"),
                 ("ledger", "purge", "gone", "--plan"), ("system", "fetch"))
@@ -171,7 +171,7 @@ def test_no_word_of_the_prefix_that_a_pushed_ledger_records_is_a_word_of_a_next(
 
 @pytest.mark.parametrize("text", [f"$({MARK});{MARK}", f"{MARK},{MARK}", f"{MARK}'{MARK}&{MARK}'{MARK}"], ids=["expansion", "comma", "single"])
 def test_the_purge_of_a_pushed_ledger_with_an_odd_prefix_is_made_and_no_word_of_it_is_a_word_of_its_next(world, repo, text):
-    # refs: AC-130, AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-130, AC-647, ADR-26.2.24.14
     """In Local mode, where the purge writes the floor itself: a prefix that a ref can hold, whatever else it holds."""
     commit = world.git(repo, "rev-parse", "refs/tessera/alloc/dec")
     world.git(repo, "update-ref", "refs/tessera/alloc/gone", amended(world, repo, commit, registry="gone\n", prefixes=f"{text}\n"))
@@ -187,7 +187,7 @@ def test_the_purge_of_a_pushed_ledger_with_an_odd_prefix_is_made_and_no_word_of_
 @pytest.mark.parametrize("finals", [("{}",), ("{}-1", "{}-2")], ids=["one", "two"])
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_no_word_of_the_ids_that_a_pushed_ledger_gives_a_draft_is_a_word_of_a_next_and_none_stops_a_check(world, text, finals):
-    # refs: AC-draft-f3c4e1-1, ADR-2.2, ADR-26.2.24.14
+    # refs: AC-647, ADR-2.2, ADR-26.2.24.14
     """The Ledger's `map`, whose second field is asked nothing: a page that cites the Provisional id reads it."""
     draft = "DEC-" + "draft-0a1b2c-1"
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 \u2014 First\n", "notes.md": f"# Notes\n\nSee {draft}.\n"}, REGISTRIES,
@@ -201,7 +201,7 @@ def test_no_word_of_the_ids_that_a_pushed_ledger_gives_a_draft_is_a_word_of_a_ne
 
 @pytest.mark.parametrize("text", WRITTEN[:4] + (ORDER,), ids=(*KINDS[:4], "order"))
 def test_no_word_of_two_lines_of_the_moves_file_that_conflict_is_a_word_of_a_next(world, repo, text):
-    # refs: AC-draft-f3c4e1-1, AC-28, ADR-26.2.24.14
+    # refs: AC-647, AC-28, ADR-26.2.24.14
     write_lf(repo / ".tessera/moves", "".join(f"{line}\n" for line in (
         f"relink\t{text}\tdocs/dec/DEC-1.md", f"relink\t{text}\tdocs/dec/a.md", f"retire\t{text}\t1", f"retire\t{text}\t1\tDEC-1",
         f"section\t{text}\tA\tDEC-1.2\tA\t{BODY}", f"section\t{text}\tA\tDEC-1.3\tA\t{BODY}", f"released\t{text}\tDEC-1",
@@ -239,7 +239,7 @@ HONEST = (
 
 
 def test_a_value_of_one_word_stands_bare_in_the_lines_that_users_see_most(world, repo):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     write_lf(repo / "docs/dec/draft.md", "# A draft\n")
     path = repo / ".tessera/registries.toml"
     kept = path.read_text("utf-8")

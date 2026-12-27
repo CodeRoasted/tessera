@@ -359,7 +359,7 @@ def test_a_citation_of_an_id_with_two_numbers_is_a_choice_and_nothing_rewrites_i
 
 @pytest.mark.parametrize("title", ["Say; go", 'Say "go" now', "It: go", "\u201cGo\u201d now"], ids=["operator", "quotes", "colon", "typographic"])
 def test_the_choice_between_two_documents_names_the_one_whose_title_is_not_plain_by_its_id(world, title):
-    # refs: AC-625, AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-625, AC-647, ADR-26.2.24.14
     two = begun(world)
     second(two, title=title)
     third = world.clone(two.remote, "third")

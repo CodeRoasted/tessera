@@ -44,7 +44,7 @@ def peak(world, name: str, size: int) -> int:
 
 
 def test_the_memory_of_a_text_that_lists_commits_does_not_grow_with_their_messages(world):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     small, large = peak(world, "small", 100), peak(world, "large", SIZE)
     print(f"{small // 1024 ** 2} MB, then {large // 1024 ** 2} MB")
     assert large - small < MOST_MORE, f"{COMMITS} messages of {SIZE} bytes hold {(large - small) // 1024 ** 2} MB more"

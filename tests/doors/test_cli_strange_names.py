@@ -69,7 +69,7 @@ def brought_back(bench: Bench) -> str:
 
 @pytest.mark.parametrize("history", ["one-commit", "a-merge"])
 def test_a_squash_judges_a_citation_in_a_file_of_any_name(world, history):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
+    # refs: AC-647, AC-642, ADR-6.2
     bench = Bench(world)
     if history == "a-merge":
         with_a_merge(bench)
@@ -82,7 +82,7 @@ def test_a_squash_judges_a_citation_in_a_file_of_any_name(world, history):
 
 @pytest.mark.parametrize("history", ["one-commit", "a-merge", "brought-back"])
 def test_after_a_rebase_a_check_told_the_old_work_judges_a_file_of_any_name(world, history):
-    # refs: AC-draft-f3c4e1-1, AC-640, ADR-6.2
+    # refs: AC-647, AC-640, ADR-6.2
     bench = Bench(world)
     old = {"one-commit": lambda bench: bench.forked(notes=everywhere(CITING)), "a-merge": with_a_merge,
            "brought-back": brought_back}[history](bench)
@@ -92,7 +92,7 @@ def test_after_a_rebase_a_check_told_the_old_work_judges_a_file_of_any_name(worl
 
 @pytest.mark.parametrize("history", ["one-commit", "brought-back"])
 def test_the_hook_of_a_rebase_tells_a_file_of_any_name(world, history):
-    # refs: AC-draft-f3c4e1-1, AC-641, ADR-6.2
+    # refs: AC-647, AC-641, ADR-6.2
     """The names are read back from the lines printed, each written as its escape."""
     bench = Bench(world)
     if history == "brought-back":
@@ -108,7 +108,7 @@ def test_the_hook_of_a_rebase_tells_a_file_of_any_name(world, history):
 
 @pytest.mark.parametrize("name", [b"\npq.md", b"r\x01s.md", b"tu\xff.md", b"-pq.md"], ids=["first", "inside", "last", "dash"])
 def test_a_commit_goes_through_the_hook_with_a_file_of_any_name(world, name):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
+    # refs: AC-647, AC-642, ADR-6.2
     """A squash that moves nothing, of a branch that holds a merge; then a commit after a `git reset`, told and made."""
     bench = Bench(world)
     bench.forked(notes={name: "- DEC-2.reach\n"})
@@ -137,7 +137,7 @@ PRINTED = {"a\x1b[2J": "a\\x1b[2J", "a\nb": "a\\nb", "a\u2028b": "a\\u2028b", "a
 
 
 def test_no_output_holds_a_character_of_a_name_that_is_not_printable_and_json_holds_the_name(world):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     bench = Bench(world)
     names = {**{f"{name}.md".encode("utf-8"): f"{written}.md" for name, written in PRINTED.items()}, b"a\x9bb.md": "a\\udc9bb.md"}
     bench.forked(notes={name: CITING for name in names})
@@ -162,7 +162,7 @@ def rows_alike(bench: Bench, name: bytes) -> tuple[str, str, bytes]:
 @pytest.mark.parametrize("name, written", [(b"a\x1bb.md", "a\\x1bb.md"), (b"\nb.md", "\\nb.md"), (b"a\xffb.md", "a\\udcffb.md")],
                          ids=["escape", "line-feed", "no-utf-8"])
 def test_a_name_that_no_command_holds_is_to_be_changed_first(world, name, written):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     _, notice, step = rows_alike(Bench(world), name)
     assert notice.startswith(f"tessr: notice[rewrite]: {written}: ") and step == RENAME.encode("ascii")
 
@@ -177,7 +177,7 @@ SIBLING = b"axc.md"
                          ids=["plain", "space", "dash", "option", "magic", "exclusion", "star", "question", "class", "quotes",
                               "expansions", "operators", "hash", "tilde", "backslash", "no-break-space"])
 def test_the_command_that_compares_the_lines_alike_compares_that_file_alone(world, tmp_path, name):
-    # refs: AC-draft-f3c4e1-1, AC-640, ADR-26.2.24.14
+    # refs: AC-647, AC-640, ADR-26.2.24.14
     """Pasted at each shell of the machine, beside a file of the same folder that changed as well."""
     bench = Bench(world)
     bench.base = bench.commit({SIBLING: "One.\n"})
@@ -206,7 +206,7 @@ MARK = "Zqx"
 
 
 def test_a_random_name_is_one_word_of_the_command_that_takes_it_or_no_word_of_it(world, tmp_path):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     """Each is a document of the Registry's folder that is no Entry. `check` tells to adopt it, or that its name is one that
     another system refuses."""
     draw = random.Random("names of a stranger")
@@ -234,7 +234,7 @@ def test_a_random_name_is_one_word_of_the_command_that_takes_it_or_no_word_of_it
 
 
 def test_a_document_whose_name_holds_a_line_feed_is_refused_as_any_other_that_no_system_shares(world):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     bench = Bench(world)
     names = [b"docs/dec/a\x01b.md", b"docs/dec/a\nb.md", b"docs/dec/\nb.md"]
     for name in names:

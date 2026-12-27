@@ -55,7 +55,7 @@ def branches(bench: Bench, count: int) -> str:
 
 
 def test_a_squash_of_thirty_two_works_is_judged(world):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     bench = Bench(world)
     old = branches(bench, MOST)
     lines = shown(bench.git("commit", "--no-edit", code=1))
@@ -64,7 +64,7 @@ def test_a_squash_of_thirty_two_works_is_judged(world):
 
 @pytest.mark.parametrize("file", ["SQUASH_MSG", "MERGE_MSG"])
 def test_a_squash_of_more_works_is_told_not_judged_and_each_branch_can_be_asked_about(world, file):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     bench = Bench(world)
     old = branches(bench, MOST + 1)
     git_dir = bench.here.repo / ".git"
@@ -79,7 +79,7 @@ def test_a_squash_of_more_works_is_told_not_judged_and_each_branch_can_be_asked_
 
 
 def test_the_hook_of_the_squash_itself_tells_that_more_works_are_not_judged(world):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     bench = Bench(world)
     branches(bench, MOST + 1)
     bench.git("reset", "-q", "--hard")
@@ -88,7 +88,7 @@ def test_the_hook_of_the_squash_itself_tells_that_more_works_are_not_judged(worl
 
 
 def test_a_branch_is_asked_about_while_the_text_of_its_squash_stands(world):
-    # refs: AC-642, AC-draft-f3c4e1-1
+    # refs: AC-642, AC-647
     bench = Bench(world)
     old = bench.squashed()
     assert (bench.here.repo / ".git/SQUASH_MSG").is_file()
@@ -99,7 +99,7 @@ def test_a_branch_is_asked_about_while_the_text_of_its_squash_stands(world):
 
 @pytest.mark.parametrize("count, more", [(5, ""), (7, " and 2 more")])
 def test_of_the_commits_that_the_clone_lacks_five_are_named(world, count, more):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
+    # refs: AC-647, AC-642, ADR-6.2
     bench = Bench(world)
     lost = [f"{number}" * 40 for number in (7, 3, 9, 1, 5, 2, 8)[:count]]
     old = bench.squashed()
@@ -115,7 +115,7 @@ def test_of_the_commits_that_the_clone_lacks_five_are_named(world, count, more):
 # -- a message that reads as a squash's ---------------------------------------------------------------------------------------------------------
 
 def test_a_message_that_opens_as_a_squash_does_takes_no_finding_away(world):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
+    # refs: AC-647, AC-642, ADR-6.2
     """The tree holds a citation of nothing, and a line of an earlier commit whose section moves in what is staged; the
     message lists the commit that wrote that line, one that the clone lacks, or both."""
     bench = Bench(world)
@@ -135,7 +135,7 @@ def test_a_message_that_opens_as_a_squash_does_takes_no_finding_away(world):
 
 
 def test_a_squash_committed_and_picked_without_a_commit_takes_no_finding_away(world):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     """Git itself leaves the message of the commit picked, and nothing that says a cherry-pick goes on."""
     bench = Bench(world)
     bench.forked(notes={NOTES: CITING + "See DEC-9.\n"})
@@ -155,7 +155,7 @@ def test_a_squash_committed_and_picked_without_a_commit_takes_no_finding_away(wo
 
 
 def test_a_line_whose_address_holds_nothing_stays_refused_beside_such_a_message(world):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
+    # refs: AC-647, AC-642, ADR-6.2
     """The message lists the work that wrote the line, which the clone holds, and `main` has dropped the item since."""
     bench = Bench(world)
     bench.git("switch", "-q", "-c", "topic")
@@ -233,7 +233,7 @@ def at_once(bench: Bench, argv: list[str], pipes: list) -> tuple[int, str]:
 @pytest.mark.parametrize("what", [pytest.param(what, marks=pytest.mark.skipif(
     os.name == "nt" and what != "a-folder", reason="Windows has no pipe at a path, and asks a right of who makes a link")) for what in STANDING])
 def test_what_is_no_ordinary_file_at_the_name_is_refused_at_once_and_not_read(world, file, what):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2, ADR-29.2.5
+    # refs: AC-647, ADR-6.2, ADR-29.2.5
     bench = Bench(world)
     bench.squashed()
     git_dir = bench.here.repo / ".git"
@@ -267,7 +267,7 @@ NAMED = {"operators": "a;b.md", "space": "two words.md", "dash": "-O.md", **({"l
     *(pytest.param(title, NOTES, id=f"title-{kind}") for kind, title in TITLED.items()),
     *(pytest.param("New.", name, id=f"name-{kind}") for kind, name in NAMED.items())])
 def test_the_line_that_keeps_the_text_as_written_makes_the_commit_whatever_the_title_and_the_name(world, title, name):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
+    # refs: AC-647, AC-642, ADR-6.2
     bench = Bench(world)
     old = bench.squashed(new=title, notes={name: CITING})
     before = bench.here.at()
