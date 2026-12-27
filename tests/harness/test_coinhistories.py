@@ -25,7 +25,7 @@ def test_his_document_passes_by_a_limit_alone():
 
 
 def test_her_document_is_refused_only_where_her_squash_erased_its_title():
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     refused = collections.Counter((shape.squashed, act.she, shape.landing) for shape, act in EVERY
                                   if model.hers(shape, act).verdict == "refused")
     assert set(refused) == {(True, "retitle", "")}

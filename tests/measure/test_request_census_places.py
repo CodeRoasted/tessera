@@ -41,7 +41,7 @@ def over(counts: dict[str, tuple[int, ...]], kind: str, more: int, beside: tuple
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_check_starts_no_git_process_more_where_no_title_changed(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind, rows=TWENTY).b
     b.branch("work")
     counts = {"nothing": counted(b)}
@@ -57,7 +57,7 @@ def test_a_check_starts_no_git_process_more_where_no_title_changed(world, kind):
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_branch_behind_a_main_that_changed_titles_starts_three_more_at_most(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind, rows=TWENTY).b
     b.branch("work")
     for number in range(13):

@@ -1335,6 +1335,6 @@ guessing which file a vanished one became.
 - AC-512 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
 - AC-513 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
 - AC-619 — A path belongs to the innermost Registry whose storage holds it, whatever the order of the keys
-- AC-draft-753603-1 — A number never passes to a second document that takes its place in a file or a table: check refuses it, whichever lands first
-- AC-draft-753603-2 — A document that keeps its number under a changed title is told in one notice, and its author answers once where his squash or his amend erased the first title
-- AC-draft-753603-3 — An adoption records the title of each document it numbers, which every build of schema 15 reads
+- AC-648 — A number never passes to a second document that takes its place in a file or a table: check refuses it, whichever lands first
+- AC-649 — A document that keeps its number under a changed title is told in one notice, and its author answers once where his squash or his amend erased the first title
+- AC-650 — An adoption records the title of each document it numbers, which every build of schema 15 reads

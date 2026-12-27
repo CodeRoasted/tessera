@@ -58,7 +58,7 @@ LANDED = {
 @pytest.mark.parametrize("act", LANDED)
 @every_kind
 def test_an_edit_of_a_landed_document_keeps_its_number(world, kind, act):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind).b
     b.branch("work")
     does, now = LANDED[act]
@@ -70,7 +70,7 @@ def test_an_edit_of_a_landed_document_keeps_its_number(world, kind, act):
 
 @every_kind
 def test_a_new_title_is_told_in_the_staged_tree_and_in_the_working_tree(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind).b
     b.branch("work")
     b.put(2, "Omega", "b")
@@ -81,7 +81,7 @@ def test_a_new_title_is_told_in_the_staged_tree_and_in_the_working_tree(world, k
 
 @pytest.mark.parametrize("text", ("", "No heading at all.\n", "---\ntitle: Alpha\n---\n# COIN-1 — Alpha\n\nbody\n"))
 def test_a_landed_file_emptied_or_left_without_its_title_gives_no_finding_of_the_rule(world, text):
-    # refs: AC-draft-753603-1, AC-draft-753603-2
+    # refs: AC-648, AC-649
     b = Coins(world, "file").b
     b.branch("work")
     b.write(place("file", 1), text)
@@ -91,7 +91,7 @@ def test_a_landed_file_emptied_or_left_without_its_title_gives_no_finding_of_the
 
 
 def test_a_template_filled_in_and_copied_again_asks_only_for_the_copys_number(world):
-    # refs: AC-draft-753603-2, ADR-5.2
+    # refs: AC-649, ADR-5.2
     """COIN-3 is granted under the template's title; `main` holds it filled in, then the blank is copied anew."""
     blank = "# Title\n\nFill me in.\n"
     a = Coins(world, "file").a
@@ -117,7 +117,7 @@ def test_a_template_filled_in_and_copied_again_asks_only_for_the_copys_number(wo
 @pytest.mark.parametrize("how", ("merge", "squash"))
 @every_kind
 def test_a_minted_document_filled_in_then_retitled_keeps_its_number(world, kind, how):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = minting(world, kind)
     a.did(3, "Gamma", "Filled in.")
     assert said(a) == ([], [])
@@ -128,7 +128,7 @@ def test_a_minted_document_filled_in_then_retitled_keeps_its_number(world, kind,
 
 @every_kind
 def test_a_rebase_of_the_two_commits_keeps_the_number(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     """Each commit is replayed onto a `main` that has moved, its row beside the others."""
     a = minting(world, kind)
     a.did(3, "Renamed", HERS)
@@ -140,7 +140,7 @@ def test_a_rebase_of_the_two_commits_keeps_the_number(world, kind):
 
 @every_kind
 def test_a_cherry_pick_commit_by_commit_keeps_the_number(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = minting(world, kind)
     a.did(3, "Renamed", HERS)
     a.branch("picked")
@@ -151,7 +151,7 @@ def test_a_cherry_pick_commit_by_commit_keeps_the_number(world, kind):
 
 @every_kind
 def test_a_merge_of_main_keeps_the_number(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = minting(world, kind)
     a.did(3, "Renamed", HERS)
     a.on_main(lambda: a.put(1, "Alpha", "edited on main"))
@@ -161,7 +161,7 @@ def test_a_merge_of_main_keeps_the_number(world, kind):
 
 @every_kind
 def test_a_branch_stacked_on_it_keeps_the_number_before_and_after_the_squash(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = minting(world, kind)
     a.git("checkout", "-q", "-b", "stacked")
     a.did(3, "Renamed", HERS)
@@ -177,7 +177,7 @@ def test_a_branch_stacked_on_it_keeps_the_number_before_and_after_the_squash(wor
 
 @every_kind
 def test_the_branch_of_a_landed_squash_is_told_its_next_title_as_one_of_a_landed_document(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = minting(world, kind)
     a.did(3, "Renamed", HERS)
     a.land("squash")
@@ -220,7 +220,7 @@ ERASED = {"his own squash": squashed, "an amend": amended, "a title changed befo
 @pytest.mark.parametrize("act", ERASED)
 @every_kind
 def test_a_first_title_that_no_commit_shows_is_asked_about(world, kind, act):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = Coins(world, kind).a
     a.branch("work")
     ERASED[act](a)
@@ -229,7 +229,7 @@ def test_a_first_title_that_no_commit_shows_is_asked_about(world, kind, act):
 
 @every_kind
 def test_a_draft_retitled_before_its_validation_is_never_asked_about(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     """The validation reads the title at the grant, so the author's own squash after it erases nothing."""
     a = Coins(world, kind).a
     a.branch("work")
@@ -264,7 +264,7 @@ BEHIND = {"left as it was": lambda b: None,
 @pytest.mark.parametrize("act", BEHIND)
 @every_kind
 def test_a_title_that_main_alone_changed_is_not_told(world, kind, act):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind).b
     b.branch("work")
     b.on_main(lambda: b.put(2, "Omega", "b"))
@@ -281,7 +281,7 @@ def test_a_title_that_main_alone_changed_is_not_told(world, kind, act):
 
 @every_kind
 def test_a_merge_by_hand_that_keeps_the_branchs_title_tells_the_one_main_holds(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind).b
     b.branch("work")
     b.did(2, "Psi", "b")
@@ -293,7 +293,7 @@ def test_a_merge_by_hand_that_keeps_the_branchs_title_tells_the_one_main_holds(w
 
 @every_kind
 def test_a_merge_of_a_retitled_main_changes_nothing_and_is_told_nothing(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind).b
     b.branch("work")
     b.write("beside.md", "# Beside\n")
@@ -305,7 +305,7 @@ def test_a_merge_of_a_retitled_main_changes_nothing_and_is_told_nothing(world, k
 
 @every_kind
 def test_local_mode_tells_a_new_title_on_its_own_main(world, kind):
-    # refs: AC-draft-753603-2, ADR-5.2
+    # refs: AC-649, ADR-5.2
     clone = local(world, kind)
     clone.branch("work")
     clone.did(2, "Omega", "b")
@@ -348,7 +348,7 @@ CONFIGURED = [*[(kind, act) for act in (moved_path, moved_prefix) for kind in KI
 
 @pytest.mark.parametrize("kind, act", CONFIGURED, ids=lambda value: getattr(value, "__name__", value))
 def test_a_configuration_that_changes_takes_no_document_from_its_number(world, kind, act):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     """The change and a new title in one commit."""
     b = Coins(world, kind).b
     b.branch("work")
@@ -372,7 +372,7 @@ def synced(b: Clone) -> None:
 
 
 def test_files_renamed_with_the_prefix_are_each_relinked_once(world):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     """A move and an edit in one step, which git does not follow: refused, and each line is run as printed."""
     b = Coins(world, "file").b
     b.branch("work")
@@ -400,7 +400,7 @@ def test_files_renamed_with_the_prefix_are_each_relinked_once(world):
 
 @every_kind
 def test_the_relink_asked_under_a_new_prefix_runs_as_printed_to_its_landing(world, kind):
-    # refs: AC-draft-753603-2, ADR-5.2
+    # refs: AC-649, ADR-5.2
     a = minting(world, kind)
     a.put(3, "Renamed", HERS)
     prefixed(a)

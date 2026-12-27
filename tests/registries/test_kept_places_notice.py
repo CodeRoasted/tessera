@@ -43,7 +43,7 @@ def lined(clone: Clone, number: int = 3) -> None:
 
 @every_kind
 def test_a_landed_document_is_told_on_one_line(world, kind):
-    # refs: AC-draft-753603-2, ADR-26.2.24.7
+    # refs: AC-649, ADR-26.2.24.7
     b = Coins(world, kind).b
     b.branch("work")
     b.put(2, "Omega", "b")
@@ -57,7 +57,7 @@ def test_a_landed_document_is_told_on_one_line(world, kind):
 
 @every_kind
 def test_a_document_that_has_not_landed_is_told_on_two_lines(world, kind):
-    # refs: AC-draft-753603-2, ADR-26.2.24.7
+    # refs: AC-649, ADR-26.2.24.7
     a = minting(world, kind)
     a.did(3, "Renamed", HERS)
     item, lines = told(kind, 3, "Gamma", "Renamed", "asks")
@@ -67,7 +67,7 @@ def test_a_document_that_has_not_landed_is_told_on_two_lines(world, kind):
 
 @every_kind
 def test_a_document_beside_its_relink_line_is_told_on_one_line(world, kind):
-    # refs: AC-draft-753603-2, ADR-26.2.24.7
+    # refs: AC-649, ADR-26.2.24.7
     a = minting(world, kind)
     a.did(3, "Renamed", HERS)
     lined(a)
@@ -78,7 +78,7 @@ def test_a_document_beside_its_relink_line_is_told_on_one_line(world, kind):
 
 @every_kind
 def test_two_documents_are_told_in_the_order_of_their_numbers(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind).b
     b.branch("work")
     b.put(2, "Omega", "b")
@@ -90,7 +90,7 @@ def test_two_documents_are_told_in_the_order_of_their_numbers(world, kind):
 
 @every_kind
 def test_another_text_written_beside_the_line_passes_and_is_named(world, kind):
-    # refs: AC-draft-753603-2, ADR-5.2
+    # refs: AC-649, ADR-5.2
     """A limit that ADR-5.2 states: the line answers for the place, not for a text."""
     a = minting(world, kind)
     a.did(3, "Renamed", HERS)
@@ -101,7 +101,7 @@ def test_another_text_written_beside_the_line_passes_and_is_named(world, kind):
 
 @every_kind
 def test_another_text_beside_a_landed_line_whose_document_main_deleted_is_named(world, kind):
-    # refs: AC-draft-753603-2, ADR-5.2
+    # refs: AC-649, ADR-5.2
     a = minting(world, kind)
     a.did(3, "Renamed", HERS)
     lined(a)
@@ -117,7 +117,7 @@ def test_another_text_beside_a_landed_line_whose_document_main_deleted_is_named(
 @pytest.mark.parametrize("line", (False, True), ids=("no line", "the line in the tree"))
 @every_kind
 def test_a_title_put_back_is_told_no_more(world, kind, line):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = minting(world, kind)
     a.did(3, "Renamed", HERS)
     if line:
@@ -129,7 +129,7 @@ def test_a_title_put_back_is_told_no_more(world, kind, line):
 
 @every_kind
 def test_a_commit_of_mains_own_is_told_nothing(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind).b
     b.branch("work")
     b.did(2, "Omega", "b")
@@ -141,7 +141,7 @@ def test_a_commit_of_mains_own_is_told_nothing(world, kind):
 
 @every_kind
 def test_an_entry_that_a_finding_names_is_told_nothing_beside_it(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     """One tree holds a second document at COIN-3 and a new title at COIN-2: the finding alone, and the notice alone."""
     _, b = two_numbers(world, kind)
     b.did(2, "Omega", "b")
@@ -162,7 +162,7 @@ def hooked(clone: Clone, tmp_path) -> tuple[int, list[str]]:
 @pytest.mark.parametrize("landed", (True, False), ids=("landed", "not landed"))
 @every_kind
 def test_the_commit_hook_tells_the_titles_of_the_files_it_judges_and_no_other(world, kind, landed, tmp_path):
-    # refs: AC-draft-753603-2, ADR-26.2.24.7
+    # refs: AC-649, ADR-26.2.24.7
     a = Coins(world, kind).a if landed else minting(world, kind)
     if landed:
         a.branch("work")
@@ -178,7 +178,7 @@ def test_the_commit_hook_tells_the_titles_of_the_files_it_judges_and_no_other(wo
 
 @every_kind
 def test_a_check_of_the_changed_files_tells_their_titles_alone(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     b = Coins(world, kind).b
     b.branch("work")
     b.did(2, "Omega", "b")
@@ -196,7 +196,7 @@ def test_a_check_of_the_changed_files_tells_their_titles_alone(world, kind):
 
 @every_kind
 def test_a_rebase_that_keeps_its_own_side_is_told_as_a_new_title(world, kind):
-    # refs: AC-draft-753603-2, ADR-5.2
+    # refs: AC-649, ADR-5.2
     a, b = two_numbers(world, kind)
     a.land()
     b.fetch()
@@ -213,7 +213,7 @@ def test_a_rebase_that_keeps_its_own_side_is_told_as_a_new_title(world, kind):
 
 @every_kind
 def test_one_commit_that_writes_a_document_over_a_landed_one_is_told_as_a_new_title(world, kind):
-    # refs: AC-draft-753603-2, ADR-5.2
+    # refs: AC-649, ADR-5.2
     b = Coins(world, kind).b
     b.branch("work")
     b.did(2, "Delta", HIS)
@@ -231,7 +231,7 @@ def exchange(clone: Clone, first: str = "Alpha", second: str = "Beta") -> None:
 
 
 def test_two_files_that_exchange_their_documents_are_the_exchange_alone(world):
-    # refs: AC-draft-753603-2, AC-28
+    # refs: AC-649, AC-28
     b = Coins(world, "file").b
     b.branch("work")
     exchange(b)
@@ -241,7 +241,7 @@ def test_two_files_that_exchange_their_documents_are_the_exchange_alone(world):
 
 @pytest.mark.parametrize("first, second", (("Alpha, edited", "Beta"), ("Alpha, edited", "Beta, edited")))
 def test_two_files_exchanged_and_edited_are_two_new_titles(world, first, second):
-    # refs: AC-draft-753603-2, AC-28
+    # refs: AC-649, AC-28
     b = Coins(world, "file").b
     b.branch("work")
     exchange(b, first, second)
@@ -252,7 +252,7 @@ def test_two_files_exchanged_and_edited_are_two_new_titles(world, first, second)
 
 @pytest.mark.parametrize("commits", (1, 2))
 def test_a_file_moved_away_with_another_written_at_its_name_is_the_choice_of_names_alone(world, commits):
-    # refs: AC-draft-753603-2, AC-28
+    # refs: AC-649, AC-28
     b = Coins(world, "file").b
     b.branch("work")
     b.git("mv", place("file", 2), "docs/coins/beta.md")

@@ -48,13 +48,13 @@ def recorded(coins: Coins) -> list[str]:
 
 @every_kind
 def test_an_adoption_records_the_title_after_its_numbers(world, kind):
-    # refs: AC-draft-753603-3
+    # refs: AC-650
     assert recorded(adopting(world, kind)) == ["adopt 3", "title 3 Gamma"]
 
 
 @every_kind
 def test_each_number_of_one_adoption_has_its_line_and_a_document_with_no_title_has_none(world, kind):
-    # refs: AC-draft-753603-3
+    # refs: AC-650
     """Three documents in one commit, the second with no title: a heading row always has one."""
     coins = Coins(world, kind)
     a = coins.a
@@ -75,7 +75,7 @@ def test_each_number_of_one_adoption_has_its_line_and_a_document_with_no_title_h
 
 @every_kind
 def test_the_hooks_adoption_records_the_title(world, kind, tmp_path):
-    # refs: AC-draft-753603-3
+    # refs: AC-650
     coins = Coins(world, kind, configured=lambda text: text + "\n[policy]\nadopt_on_commit = true\n")
     a = coins.a
     a.branch("first")
@@ -90,7 +90,7 @@ def test_the_hooks_adoption_records_the_title(world, kind, tmp_path):
 
 @every_kind
 def test_the_validation_of_a_drafted_adoption_records_the_title_it_reads_then(world, kind):
-    # refs: AC-draft-753603-3
+    # refs: AC-650
     coins = Coins(world, kind)
     a = coins.a
     a.branch("first")
@@ -109,7 +109,7 @@ def test_the_validation_of_a_drafted_adoption_records_the_title_it_reads_then(wo
 
 @every_kind
 def test_a_ledger_that_is_created_records_no_title(world, kind):
-    # refs: AC-draft-753603-3
+    # refs: AC-650
     """The default branch holds its documents: the first Ledger of `Coins` adopted COIN-1 and COIN-2."""
     lines = recorded(Coins(world, kind))
     assert lines and not [line for line in lines if line.startswith("title")], lines
@@ -132,13 +132,13 @@ def second(coins: Coins) -> Clone:
 
 @pytest.mark.parametrize("kind", ("table", "heading"))
 def test_an_adopted_number_not_landed_takes_no_second_document(world, kind):
-    # refs: AC-draft-753603-3, AC-draft-753603-1
+    # refs: AC-650, AC-648
     b = second(adopting(world, kind))
     assert b.found() == [refusal(kind, 3, "given", "Gamma", "Delta")]
 
 
 def test_an_adopted_file_named_by_its_number_not_landed_takes_no_second_document(world):
-    # refs: AC-draft-753603-3, AC-draft-753603-1
+    # refs: AC-650, AC-648
     """Its name states the number, which the adoption takes as it stands."""
     coins = Coins(world, "file")
     a, b = coins.a, coins.b
@@ -154,7 +154,7 @@ def test_an_adopted_file_named_by_its_number_not_landed_takes_no_second_document
 
 
 def test_a_file_that_states_a_number_adopted_at_another_path_gets_the_choice_that_names_its_title(world):
-    # refs: AC-draft-753603-3, AC-30
+    # refs: AC-650, AC-30
     b = adopting(world, "file").b
     b.branch("second")
     b.did(3, "Delta", HIS)
@@ -181,7 +181,7 @@ def untitled(coins: Coins) -> None:
 
 @pytest.mark.parametrize("kind", ("table", "heading"))
 def test_a_number_adopted_with_no_title_is_judged_only_once_it_has_landed(world, kind):
-    # refs: AC-draft-753603-3, ADR-5.2
+    # refs: AC-650, ADR-5.2
     """A limit that ADR-5.2 states."""
     coins = adopting(world, kind, push=False)
     untitled(coins)
@@ -198,7 +198,7 @@ def test_a_number_adopted_with_no_title_is_judged_only_once_it_has_landed(world,
 
 
 def test_a_validation_does_not_read_the_title_of_a_file_drafted_for_adoption(world):
-    # refs: AC-draft-753603-3, ADR-2.2
+    # refs: AC-650, ADR-2.2
     """Another clone validated the draft; its title then changes here, its path kept: one number, no second."""
     coins = Coins(world, "file")
     a, b = coins.a, coins.b
@@ -227,7 +227,7 @@ SEPARATORS = {"a tab": "\t", "U+0085": "\x85", "U+2028": "\u2028", "U+2029": "\u
 @pytest.mark.parametrize("name", SEPARATORS)
 @every_kind
 def test_a_line_separator_in_an_adopted_title_is_one_space_in_the_ledger(world, kind, name):
-    # refs: AC-draft-753603-3
+    # refs: AC-650
     """The tail of the title reads as an act: COIN-1 stays active."""
     coins = adopting(world, kind, title=f"Gam{SEPARATORS[name]}retire 1")
     assert recorded(coins) == ["adopt 3", "title 3 Gam retire 1"]
@@ -239,7 +239,7 @@ def test_a_line_separator_in_an_adopted_title_is_one_space_in_the_ledger(world, 
 @pytest.mark.parametrize("name", ("a tab", "U+2028", "U+2029"))
 @every_kind
 def test_a_line_separator_in_a_minted_title_leaves_no_finding_and_no_notice(world, kind, name):
-    # refs: AC-draft-753603-3
+    # refs: AC-650
     a = Coins(world, kind).a
     a.branch("work")
     title = f"Gam{SEPARATORS[name]}retire 1"
@@ -258,7 +258,7 @@ def test_a_line_separator_in_a_minted_title_leaves_no_finding_and_no_notice(worl
 @pytest.mark.parametrize("title", ("Gamma", "Gam\u2028retire 1"))
 @every_kind
 def test_the_first_build_of_schema_15_reads_the_title_line_and_grants_on_top_of_it(world, kind, title):
-    # refs: AC-draft-753603-3
+    # refs: AC-650
     coins = adopting(world, kind, title)
     assert recorded(coins) == ["adopt 3", f"title 3 {title.replace(chr(0x2028), ' ')}"]
     older = {"PYTHONPATH": str(package_at(setting_commit(15), world.root / "older"))}

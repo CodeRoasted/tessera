@@ -48,7 +48,7 @@ def merge_main(clone: Clone) -> None:
 @pytest.mark.parametrize("how", ("merge", "squash"))
 @every_kind
 def test_a_number_of_its_own_taken_before_the_first_lands(world, kind, how):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     """In a second commit: the branch's own history held the key, and says nothing of whose it is."""
     a, b = two_numbers(world, kind)
     assert b.own_number(3, "Delta", printed(b)) == 4
@@ -65,7 +65,7 @@ def test_a_number_of_its_own_taken_before_the_first_lands(world, kind, how):
 
 @every_kind
 def test_a_number_of_its_own_taken_once_the_first_has_landed(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     a, b = two_numbers(world, kind)
     a.land()
     b.fetch()
@@ -82,7 +82,7 @@ def test_a_number_of_its_own_taken_once_the_first_has_landed(world, kind):
 
 @every_kind
 def test_a_number_of_its_own_taken_after_a_merge_that_kept_the_wrong_side(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     """The place is then empty, and the next finding says to restore the document that `main` holds there."""
     a, b = two_numbers(world, kind)
     a.land()
@@ -107,7 +107,7 @@ def test_a_number_of_its_own_taken_after_a_merge_that_kept_the_wrong_side(world,
 
 @pytest.mark.parametrize("kind", ("table", "heading"))
 def test_the_second_of_two_rows_takes_a_number_of_its_own(world, kind):
-    # refs: AC-draft-753603-1, ADR-9.2
+    # refs: AC-648, ADR-9.2
     a, b = two_numbers(world, kind)
     a.land()
     b.fetch()
@@ -123,7 +123,7 @@ def test_the_second_of_two_rows_takes_a_number_of_its_own(world, kind):
 
 @every_kind
 def test_a_title_of_several_words_is_printed_as_a_shell_reads_it(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     """A quote and a space in the title: the command gives the number to that title, whole."""
     _, b = two_numbers(world, kind)
     name = "Delta's  long $HOME" if kind == "file" else "Delta's long $HOME"
@@ -138,7 +138,7 @@ def test_a_title_of_several_words_is_printed_as_a_shell_reads_it(world, kind):
 
 @every_kind
 def test_a_citation_left_as_it_was_leads_to_the_first_document_and_the_line_says_to_change_it(world, kind):
-    # refs: AC-draft-753603-1, ADR-5.2
+    # refs: AC-648, ADR-5.2
     """A limit that ADR-5.2 states: no input says which document a citation means. So the words are asserted."""
     a, b = two_numbers(world, kind)
     line = printed(b)
@@ -173,7 +173,7 @@ def line_of(kind: str) -> list[str]:
 @pytest.mark.parametrize("how", ("merge", "squash"))
 @every_kind
 def test_the_relink_answers_the_question_once_and_goes_when_the_document_has_landed(world, kind, how):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = retitled(world, kind, squash=True)
     line = printed(a)
     assert line == choice(kind, 3, "Gamma", "Renamed")
@@ -201,7 +201,7 @@ def test_the_relink_answers_the_question_once_and_goes_when_the_document_has_lan
 
 @every_kind
 def test_the_line_run_on_the_notices_word_holds_before_the_squash_and_after_it(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = retitled(world, kind, squash=False)
     a.run(relink(kind, 3))
     a.save("the line")
@@ -213,7 +213,7 @@ def test_the_line_run_on_the_notices_word_holds_before_the_squash_and_after_it(w
 
 @every_kind
 def test_the_validation_of_a_drafting_branch_keeps_the_line(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     a = retitled(world, kind, squash=True)
     a.service.draft_start()
     a.run(relink(kind, 3))
@@ -230,7 +230,7 @@ def test_the_validation_of_a_drafting_branch_keeps_the_line(world, kind):
 
 @every_kind
 def test_a_line_that_landed_gives_the_number_to_no_second_document(world, kind):
-    # refs: AC-draft-753603-2
+    # refs: AC-649
     """Merged with its own side kept, while the line is still on `main`."""
     a, b = two_numbers(world, kind)
     a.did(3, "Renamed", HERS)
@@ -247,7 +247,7 @@ def test_a_line_that_landed_gives_the_number_to_no_second_document(world, kind):
 
 @every_kind
 def test_a_line_whose_path_is_the_recorded_place_is_no_moves_line_finding(world, kind):
-    # refs: AC-draft-753603-2, ADR-5.2
+    # refs: AC-649, ADR-5.2
     """On the branch, on `main` before `sync`, and beside a document that nobody retitled."""
     a = Coins(world, kind).a
     a.branch("work")
@@ -261,7 +261,7 @@ def test_a_line_whose_path_is_the_recorded_place_is_no_moves_line_finding(world,
 
 @pytest.mark.reads_repository
 def test_a_sync_of_an_older_build_deletes_the_line_and_the_question_comes_back(world):
-    # refs: AC-draft-753603-2, ADR-5.2
+    # refs: AC-649, ADR-5.2
     """A limit that ADR-5.2 states. The older build is the first of schema 15."""
     a = retitled(world, "table", squash=False)
     a.run(relink("table", 3))

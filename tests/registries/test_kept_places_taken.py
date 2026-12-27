@@ -49,7 +49,7 @@ def is_refused(clone: Clone, number: int, standing: str, was: str, title: str, t
 
 @every_kind
 def test_a_second_document_is_refused_before_the_first_one_lands(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     _, b = two_numbers(world, kind)
     is_refused(b, 3, "given", "Gamma", "Delta")
     assert [error["code"] for error in b.errors()].count("E-CITE-PENDING") == 1, "n.md cites it"
@@ -58,7 +58,7 @@ def test_a_second_document_is_refused_before_the_first_one_lands(world, kind):
 
 @every_kind
 def test_resolve_and_brief_give_the_same_message_and_the_same_next(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     _, b = two_numbers(world, kind)
     for ask in (lambda: b.service.resolve("COIN-3", "HEAD"), lambda: b.service.brief("COIN-3", "HEAD")):
         refused = b.refused(ask)
@@ -69,7 +69,7 @@ def test_resolve_and_brief_give_the_same_message_and_the_same_next(world, kind):
 @pytest.mark.parametrize("how", ("merge", "squash"))
 @every_kind
 def test_a_second_document_is_refused_once_the_first_one_has_landed(world, kind, how):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     a, b = two_numbers(world, kind)
     a.land(how)
     b.fetch()
@@ -79,7 +79,7 @@ def test_a_second_document_is_refused_once_the_first_one_has_landed(world, kind,
 
 @every_kind
 def test_a_second_document_is_refused_after_a_merge_that_kept_the_wrong_side(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     a, b = two_numbers(world, kind)
     a.land()
     b.fetch()
@@ -89,7 +89,7 @@ def test_a_second_document_is_refused_after_a_merge_that_kept_the_wrong_side(wor
 
 @every_kind
 def test_no_relink_gives_a_landed_number_to_the_second_document(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     a, b = two_numbers(world, kind)
     a.land()
     b.fetch()
@@ -103,7 +103,7 @@ def test_no_relink_gives_a_landed_number_to_the_second_document(world, kind):
 
 @every_kind
 def test_a_relink_line_written_by_hand_gives_no_landed_number_to_the_second_document(world, kind):
-    # refs: AC-draft-753603-1, AC-draft-753603-2
+    # refs: AC-648, AC-649
     """The line counts only while the default branch holds no document at the place."""
     a, b = two_numbers(world, kind)
     a.land()
@@ -117,7 +117,7 @@ def test_a_relink_line_written_by_hand_gives_no_landed_number_to_the_second_docu
 
 @every_kind
 def test_merging_the_first_branch_and_keeping_his_own_side_is_refused(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     _, b = two_numbers(world, kind)
     b.merge("origin/first", "ours")
     is_refused(b, 3, "given", "Gamma", "Delta")
@@ -125,7 +125,7 @@ def test_merging_the_first_branch_and_keeping_his_own_side_is_refused(world, kin
 
 @every_kind
 def test_merging_the_first_branch_and_keeping_her_side_passes_with_no_notice(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     _, b = two_numbers(world, kind)
     b.merge("origin/first", "theirs")
     assert b.verdict() == ([], [])
@@ -147,7 +147,7 @@ def two_rows(clone: Clone, number: int, own: str, other: str, tree: str = "HEAD"
 @pytest.mark.parametrize("first", ("Gamma", "Delta"))
 @rows_alone
 def test_two_rows_of_one_key_name_the_entrys_row_whichever_comes_first(world, kind, first):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     a, b = two_numbers(world, kind)
     b.did(3, "Delta", "His text, edited in a second commit.")
     b.write("n.md", "No citation.\n")
@@ -163,7 +163,7 @@ def test_two_rows_of_one_key_name_the_entrys_row_whichever_comes_first(world, ki
 
 
 def test_git_leaves_both_rows_of_a_table_and_the_finding_names_the_entrys(world):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     """The merge as git makes it, by the union line that `tessr setup converge` wrote."""
     a, b = two_numbers(world, "table")
     b.did(3, "Delta", "His text, edited in a second commit.")
@@ -178,7 +178,7 @@ def test_git_leaves_both_rows_of_a_table_and_the_finding_names_the_entrys(world)
 
 @rows_alone
 def test_two_rows_of_a_number_not_landed_name_the_one_it_was_given_to(world, kind):
-    # refs: AC-draft-753603-1, ADR-9.2
+    # refs: AC-648, ADR-9.2
     _, b = two_numbers(world, kind)
     b.write("n.md", "No citation.\n")
     b.save()
@@ -189,7 +189,7 @@ def test_two_rows_of_a_number_not_landed_name_the_one_it_was_given_to(world, kin
 @pytest.mark.parametrize("titles", (("Gamma", "Gamma"), ("Delta", "Epsilon")))
 @rows_alone
 def test_two_rows_that_both_have_the_title_or_neither_name_none(world, kind, titles):
-    # refs: AC-draft-753603-1, ADR-9.2
+    # refs: AC-648, ADR-9.2
     a, b = two_numbers(world, kind)
     a.land()
     b.fetch()
@@ -204,7 +204,7 @@ def test_two_rows_that_both_have_the_title_or_neither_name_none(world, kind, tit
 
 @rows_alone
 def test_two_rows_of_one_entry_are_made_one_and_no_number_is_given(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     """The branch retitled the row, `main` edited another cell of it."""
     coins = Coins(world, kind)
     b = coins.b
@@ -227,7 +227,7 @@ def test_two_rows_of_one_entry_are_made_one_and_no_number_is_given(world, kind):
 
 @every_kind
 def test_a_retired_number_takes_no_second_document(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     coins = Coins(world, kind)
     a, b = coins.a, coins.b
     a.branch("end")
@@ -258,7 +258,7 @@ def gone(world, kind: str) -> Clone:
 
 @every_kind
 def test_a_second_document_at_the_place_of_one_that_main_deleted_is_refused(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     b = gone(world, kind)
     b.did(2, "Zeta")
     is_refused(b, 2, "deleted", "Omega", "Zeta")
@@ -267,7 +267,7 @@ def test_a_second_document_at_the_place_of_one_that_main_deleted_is_refused(worl
 @pytest.mark.parametrize("title", ("Omega", "Beta"))
 @every_kind
 def test_a_deleted_document_written_again_under_a_title_main_held_passes(world, kind, title):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     b = gone(world, kind)
     b.did(2, title, "A body of its own.")
     assert b.verdict() == ([], [])
@@ -277,7 +277,7 @@ def test_a_deleted_document_written_again_under_a_title_main_held_passes(world, 
 @pytest.mark.parametrize("title", ("Gamma", "Omega", "Psi", "Zeta"))
 @every_kind
 def test_a_title_that_the_landed_document_has_left_counts_too(world, kind, title):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     """A branch forked before COIN-3 landed as "Gamma"; `main` has retitled it to "Omega", then to "Psi"."""
     a, b = two_numbers(world, kind)
     a.land()
@@ -294,7 +294,7 @@ def test_a_title_that_the_landed_document_has_left_counts_too(world, kind, title
 # -- a place left empty --------------------------------------------------------------------------------------------------
 
 def test_a_second_file_moved_with_its_bytes_unchanged_is_not_the_entrys(world):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     a, b = two_numbers(world, "file")
     b.git("mv", place("file", 3), "docs/coins/delta.md")
     b.save("moved")
@@ -315,7 +315,7 @@ def test_a_second_file_moved_with_its_bytes_unchanged_is_not_the_entrys(world):
 
 @every_kind
 def test_adopt_gives_the_second_document_no_number_while_it_states_the_first(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     a, b = two_numbers(world, kind)
     for standing in ("given", "landed"):
         printed = refusal(kind, 3, standing, "Gamma", "Delta")[2]
@@ -330,7 +330,7 @@ def test_adopt_gives_the_second_document_no_number_while_it_states_the_first(wor
 
 @every_kind
 def test_the_commit_hook_withholds_the_second_document_and_refuses_the_commit(world, kind, tmp_path):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     coins = Coins(world, kind, configured=lambda text: text + "\n[policy]\nadopt_on_commit = true\n")
     a, b = coins.a, coins.b
     a.branch("first")
@@ -357,7 +357,7 @@ def test_the_commit_hook_withholds_the_second_document_and_refuses_the_commit(wo
 
 @every_kind
 def test_the_staged_tree_and_the_working_tree_give_the_same_finding(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     _, b = two_numbers(world, kind)
     b.git("reset", "-q", "--soft", "HEAD~1")
     is_refused(b, 3, "given", "Gamma", "Delta", tree="staged")
@@ -366,7 +366,7 @@ def test_the_staged_tree_and_the_working_tree_give_the_same_finding(world, kind)
 
 @every_kind
 def test_a_tree_that_drafts_gives_the_same_finding(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     """Among its errors, not among what a draft has yet to finish."""
     _, b = two_numbers(world, kind)
     b.service.draft_start()
@@ -379,7 +379,7 @@ def test_a_tree_that_drafts_gives_the_same_finding(world, kind):
 
 @every_kind
 def test_local_mode_gives_the_same_finding_with_its_own_main(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     clone = local(world, kind)
     clone.branch("first")
     clone.minted()
@@ -394,7 +394,7 @@ def test_local_mode_gives_the_same_finding_with_its_own_main(world, kind):
 
 @every_kind
 def test_a_branch_that_moves_the_registry_gives_the_same_finding(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     _, b = two_numbers(world, kind)
     old, new = storage(kind), storage(kind).replace("coins", "money")
     b.git("mv", old, new)
@@ -408,7 +408,7 @@ def test_a_branch_that_moves_the_registry_gives_the_same_finding(world, kind):
 
 @every_kind
 def test_a_shallow_clone_gets_no_verdict(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     _, b = two_numbers(world, kind)
     b.did(1, "Alpha", "One more commit.")
     b.push("second")
@@ -427,7 +427,7 @@ def test_a_shallow_clone_gets_no_verdict(world, kind):
 # -- what is not judged ------------------------------------------------------------------------------------------------------
 
 def test_a_file_whose_name_holds_its_title_is_not_judged(world):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     coins = Coins(world, "file", at_root="titled", configured=lambda text: text.replace(
         "{PREFIX}-{n}.md", "{n}-{title}.md"), rows=[], files={"docs/coins/1-alpha.md": "# Alpha\n\na\n"})
     a, b = coins.a, coins.b
@@ -444,7 +444,7 @@ def test_a_file_whose_name_holds_its_title_is_not_judged(world):
 
 
 def test_a_table_keyed_by_its_text_is_not_judged(world):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     head = "# Coins\n\n| Name | Note |\n|---|---|\n"
     coins = Coins(world, "table", at_root="texts", rows=[], files={"docs/names.md": head}, configured=lambda text: text
                   .replace('column = "Id"\nkey = "id"\ntitle_column = "Name"', 'column = "Name"\nkey = "text"')
@@ -463,7 +463,7 @@ def test_a_table_keyed_by_its_text_is_not_judged(world):
 
 @pytest.mark.parametrize("kind", ("table", "file"))
 def test_a_document_with_no_title_is_not_judged(world, kind):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     """A heading row has none only by losing its id with it, so it is left out."""
     _, b = two_numbers(world, kind)
     if kind == "table":
@@ -475,7 +475,7 @@ def test_a_document_with_no_title_is_not_judged(world, kind):
 
 
 def test_a_heading_that_states_the_number_with_no_title_is_no_row_of_it(world):
-    # refs: AC-draft-753603-1
+    # refs: AC-648
     _, b = two_numbers(world, "heading")
     b.write(storage("heading"), b.text(storage("heading")).replace("## COIN-3 — Delta", "## COIN-3"))
     b.save("no title")

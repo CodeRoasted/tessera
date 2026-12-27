@@ -190,7 +190,7 @@ def assert_all(wrong: list[str], count: collections.Counter) -> None:
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_no_number_passes_to_a_second_document_in_the_plain_histories(world, kind):
-    # refs: AC-draft-753603-1, AC-draft-753603-2, ADR-5.2
+    # refs: AC-648, AC-649, ADR-5.2
     histories = Histories(world, kind)
     wrong, count = [], collections.Counter()
     for shape, contents in EVERY.items():
@@ -205,7 +205,7 @@ def test_no_number_passes_to_a_second_document_in_the_plain_histories(world, kin
 @pytest.mark.slow
 @pytest.mark.parametrize("kind", KINDS)
 def test_no_number_passes_to_a_second_document_in_any_history(world, kind):
-    # refs: AC-draft-753603-1, AC-draft-753603-2, ADR-5.2
+    # refs: AC-648, AC-649, ADR-5.2
     histories = Histories(world, kind)
     wrong, count = [], collections.Counter()
     deal = random.Random(753603)
