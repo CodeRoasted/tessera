@@ -168,8 +168,8 @@ is judged as one, its path written `<scope>::<path>`.
   - **Where only the version that fails could tell** whether the branch or the Default branch made an exchange, it is
     refused with its ways out. With the texts edited since, the notice of the changed titles is all that is sure.
   - **The limit.** Where a merge commit's own version of a document fails, and its two sides give the document different
-    names, a change of names on a branch can pass with the notice alone, and the Default branch turn red once it lands
-    (waits for the owner's word: EPIC.md, question 1).
+    names, a change of names on a branch can pass with the notice alone, and the Default branch turn red once it lands.
+    The owner accepts it.
   - **One question that compares two versions takes no step back**: whether a rename needs a `relink` line
     (`check.unfollowed`). It is asked of the commits as git holds them, since git compares those once the branch lands.
     With a step back, the branch would pass with no word, and the Default branch would turn red.
