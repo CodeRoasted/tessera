@@ -18,7 +18,7 @@ from typing import Any, Callable
 from ..config.config import DesiredState, Registry
 from ..documents.rows import LOCATOR_MARK
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, adoption, fail
+from ..foundation.errors import Diagnostic, adoption, fail, file_in_next, in_next, literal, operand
 from ..foundation.gitio import Git
 from ..registries import drafts, ledger
 from ..registries import moves as moving
@@ -49,14 +49,17 @@ class Reading:
     hand: bool = False
 
 
-def choice_next(address: str, new_id: str, hand: bool = False) -> str:
+ADOPTED = "the id its document was adopted under"
+
+
+def choice_next(address: str, new_id: str | None, hand: bool = False) -> str:
     """The choice a Citation with segments of a released id needs when no rewrite is proven: the section
     pairs `renumber` takes, or, where the released content is unreadable in this clone (`hand`), the hand rewrite,
-    never a `renumber` it would refuse."""
+    never a `renumber` it would refuse; `new_id` None, where no line gives it, for that rewrite alone."""
     if hand:
-        return f"rewrite {address} by hand to an address of {new_id}, or remove it"
+        return f"rewrite {address} by hand to an address of {in_next(new_id, ADOPTED) if new_id else ADOPTED}, or remove it"
     return (f"if a section holds it now: tessr fix renumber --plan {address}=<its address>; if only the Entry does: "
-            f"tessr fix renumber --plan {address}={new_id}; if nothing does: tessr fix renumber --plan {address}=-")
+            f"tessr fix renumber --plan {operand(f'{address}={new_id}')}; if nothing does: tessr fix renumber --plan {address}=-")
 
 
 def bound_to(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead, entry: EntryState, tree: Tree,
@@ -183,7 +186,7 @@ class Released:
         if reading.kind == DROPPED:
             return Diagnostic("E-CITE-DROPPED", citation.location,
                               f"{address} cites a section of a released id that the moves file records as dropped",
-                              f'a section that holds "{reading.title}"', "none",
+                              f'a section that holds {literal(reading.title)}', "none",
                               "cite the address that now holds what you meant, or remove the citation",
                               path=citation.path)
         return Diagnostic(refused.code, refused.location, refused.message, refused.expected, refused.found,
@@ -250,7 +253,7 @@ def renumber_pairs(reader: Released, heads: dict[str, LedgerHead | None], table:
         if cause is not None:
             raise fail("E-RENUMBER-SOURCE", source, f"{entry_id} was released, and this clone cannot read its released "
                        f"content, so the title {source} held is unknown", "released content this clone holds", cause,
-                       choice_next(source, current.get(entry_id, "the id its document was adopted under"), hand=True))
+                       choice_next(source, current.get(entry_id), hand=True))
         node = reader.released_node(registry, entry, source)
         if node is None:
             document = registry.repo_path(entry.row.locator) if entry.row.locator else "no document"
@@ -294,7 +297,7 @@ def _adoption(registry: Registry, entry: EntryState) -> str:
             return f"rewrite each citation of {entry.entry_id} by hand, or remove it"
         return (f"adopt the row: {adoption(f'{registry.path}#{key}')}; then, once adopted, rewrite its citations "
                 f"to the id it gives: tessr fix renumber {entry.entry_id}=<the id it gives> --plan")
-    return (f"adopt the file of {_last_document(registry, entry)}: tessr adopt <that file> --plan; then, once adopted, "
+    return (f"adopt the file of {file_in_next(_last_document(registry, entry))}: tessr adopt <that file> --plan; then, once adopted, "
             f"rewrite its citations to the id it gives: tessr fix renumber {entry.entry_id}=<the id it gives> --plan")
 
 

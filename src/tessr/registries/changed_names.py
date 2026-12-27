@@ -23,7 +23,7 @@ from typing import Iterable
 from ..config.config import ROOT
 from ..config.template import NUMBERED, REFUSED
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, adoption, is_utf8, operand, quoted, renaming
+from ..foundation.errors import Blank, Diagnostic, adoption, command, in_next, is_utf8, literal, operand, renaming
 from ..foundation.gitio import Git, committed_at, remembered
 from . import history
 from . import moves as moving
@@ -32,6 +32,9 @@ from .index import DerivedIndex
 from .kept_places import Retitled
 from .ledger import ACTIVE, RETIRED, VACATED
 from .trees import DEFAULT, CommitTree, WorktreeTree, merge_heads
+
+NEW_NAME = Blank("<a new name>")
+"""What the reader fills in a rename."""
 
 
 @dataclass(frozen=True)
@@ -185,7 +188,7 @@ class ChangedNames:
         holds the document of another at the entry's path, and the merge of that branch alone answers it."""
         return number in self.misplaced and self._behind(self.misplaced[number])
 
-    def asks(self, number: int, path: str) -> bool:
+    def needs(self, number: int, path: str) -> bool:
         """Whether the change of names needs the `relink` line of entry `number` to `path`, now or once the name it
         waits for is free."""
         return any(turn.moved.get(number) == path and (turn.filled is not None or self._obstacle(turn) is None)
@@ -198,7 +201,7 @@ class ChangedNames:
         if number in self.misplaced:
             turn = self.misplaced[number]
             return turn.moved[number] == path and self._obstacle(turn) is None and not self._behind(turn) \
-                and not self.again(number, path)
+                and not self.left_before(number, path)
         entry = self.judgement.entries.get(number)
         return entry is not None and entry.state == FOLLOWED \
             and (entry.path == path or path in self.questioned.get(number, ()))
@@ -284,7 +287,7 @@ class ChangedNames:
         written = first_line_number(judgement.registry, judgement.recorded.text(judgement.entries[number].row.blob))
         return written == number and first_line_number(judgement.registry, judgement.tree.read(path)) != number
 
-    def again(self, number: int, path: str) -> bool:
+    def left_before(self, number: int, path: str) -> bool:
         """Whether the Ledger had the entry at `path` before, and nothing says that it is there again
         (`entries.borne_out`)."""
         judgement = self.judgement
@@ -297,7 +300,7 @@ class ChangedNames:
     def renamed(self, path: str, chosen: bool = False) -> str:
         """The words, then the command, that give the file at `path` a name that no Entry had; the command alone as an
         action of a choice (`chosen`), whose condition stands in their place."""
-        return f"{'' if chosen else 'give the file a new name: '}{self._renames(path)} <a new name>"
+        return f"{'' if chosen else 'give the file a new name: '}{self._renames(path, NEW_NAME)}"
 
     @property
     def merge_next(self) -> str:
@@ -455,16 +458,23 @@ class ChangedNames:
             return None
         return f"{self._if_moved(self.beside[path], path)}; if it is a new document: {adoption(path)}"
 
+    def bound_said(self, path: str) -> str:
+        """What `found` ends with where the choice of the file at `path`, one of `beside`, does not repeat the name of the
+        entry's own file (ADR-26.2.24.14)."""
+        entry = self.judgement.entries[self.beside[path]]
+        return "" if entry.state == FOLLOWED or in_next(entry.path, "") else f"; {entry.entry_id} is bound to {literal(entry.path)}"
+
     def _if_moved(self, number: int, path: str) -> str:
         """The action that binds entry `number` to the file at `path`, under its condition: the relink, once the entry's own
         file is out of the way, unless a line of the tree takes the entry elsewhere."""
-        entry = self.judgement.entries[number]
-        relink = f"tessr relink {entry.entry_id} {operand(path)}"
+        entry, entry_id = self.judgement.entries[number], self._id(number)
+        relink = command("tessr relink", [entry_id, path])
         if self.judgement.lines.get(number, path) != path:
             act = moving.LINE_ELSEWHERE_NEXT
         else:
-            act = relink if entry.state == FOLLOWED else f"rename or delete {operand(entry.path)}, then: {relink}"
-        return f"if it is {entry.entry_id}, moved: {act}"
+            act = relink if entry.state == FOLLOWED else \
+                f"rename or delete {in_next(entry.path, f'the file that {entry_id} is bound to')}, then: {relink}"
+        return f"if it is {entry_id}, moved: {act}"
 
     def error(self, number: int) -> Diagnostic:
         """`E-ENTRY-UNBOUND` of the misplaced entry `number`, at the name its document left."""
@@ -479,7 +489,7 @@ class ChangedNames:
         held = left in self.judgement.tree.files(self.judgement.registry.path)
         texts = self.reading.base.texts
         title = self.judgement.recorded.title_of_entry(number, texts[number]) if number in texts else ""
-        stands = f"its document{f', {quoted(title)},' if title else ''} stands at {turn.moved[number]}"
+        stands = f"its document{f', {literal(title)},' if title else ''} stands at {turn.moved[number]}"
         if self._landed(turn):
             said = "" if self._obstacle(turn) is not None else ", and no relink line says it"
             stands += f"; {self.default_ref} holds this change{said}"
@@ -514,9 +524,10 @@ class ChangedNames:
         if turn.filled is not None:
             return self._emptied(turn, turn.filled)
         if self._two_readings(turn):
-            homes = [operand(path) for path in _ordered(turn.moved.values())]
+            homes = [in_next(path, "") for path in _ordered(turn.moved.values())]
+            files = f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
             return (f"if the files changed names: {self._way(turn, number, chosen=True)}; if each number is right where it stands: give "
-                    f"{', '.join(homes[:-1])} and {homes[-1]} each a new title")
+                    f"{files} each a new title")
         return self._way(turn, number)
 
     def _two_readings(self, turn: Turn) -> bool:
@@ -537,9 +548,9 @@ class ChangedNames:
                 number = next(other for other, its in self.misplaced.items() if its is turn and not self._written(other))
             if number in self.judgement.lines:
                 return moving.relink_conflict_next(self._id(number))
-            if self.again(number, turn.moved[number]):
+            if self.left_before(number, turn.moved[number]):
                 return self.renamed(turn.moved[number], chosen)
-            return f"tessr relink {self._id(number)} {operand(turn.moved[number])}"
+            return command("tessr relink", [self._id(number), turn.moved[number]])
         over = self._put_over(turn)
         if over is not None:
             return (f"to put the name back: {self._put_back(turn, chosen=True)}; if the text is {self._id(over)}'s new version: "
@@ -553,13 +564,13 @@ class ChangedNames:
         name = turn.left[first]
         if name != turn.homes[first]:
             return self.renamed(name)
-        return (f"if {name} is a new document: {self.renamed(name, chosen=True)}; if it is {self._id(first)} rewritten: "
+        return (f"if {in_next(name, 'the file that holds another text')} is a new document: {self.renamed(name, chosen=True)}; if it is {self._id(first)} rewritten: "
                 f"{self.renamed(turn.moved[first], chosen=True)}")
 
-    def _renames(self, path: str, now: str | None = None) -> str:
-        """The command that renames the file at `path`, up to its new name; `now`, the name that the line gave it before."""
+    def _renames(self, path: str, to: str, now: str | None = None) -> str:
+        """The command that renames the file at `path` as `to`; `now`, the name that the line gave it before."""
         tree = self.judgement.tree
-        return renaming(not isinstance(tree, WorktreeTree) or tree.tracked(path), operand(path) if now is None else now)
+        return renaming(not isinstance(tree, WorktreeTree) or tree.tracked(path), [path if now is None else now, to])
 
     def _put_over(self, turn: Turn) -> int | None:
         """The active entry whose file the one moved document of `turn` replaced, a new version or a mistake that only
@@ -578,16 +589,16 @@ class ChangedNames:
         files, names = self.judgement.tree.files(self.judgement.registry.path), {**turn.homes, **turn.left}
         for other, path in sorted(turn.moved.items()):
             if turn.homes[other] not in files:
-                return f"{self._renames(path)} {operand(turn.homes[other])}"
+                return self._renames(path, turn.homes[other])
         free = first = names[min(turn.moved)]
         if names.keys() != turn.moved.keys() or set(names.values()) != set(turn.moved.values()):
             return self.renamed(first if first in files else turn.moved[min(turn.moved)], chosen)
         owner = {name: number for number, name in names.items()}
         acts = [self.renamed(first, chosen=True)]
         while (path := turn.moved[owner[free]]) != first:
-            acts.append(f"{self._renames(path)} {operand(free)}")
+            acts.append(self._renames(path, free))
             free = path
-        acts.append(f"{self._renames(first, now='<that new name>')} {operand(free)}")
+        acts.append(self._renames(first, free, now=Blank("<that new name>")))
         return f"{'' if chosen else 'to put the names back: '}{' && '.join(acts)}"
 
     def _obstacle(self, turn: Turn) -> str | None:

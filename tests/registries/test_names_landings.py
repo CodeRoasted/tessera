@@ -111,8 +111,7 @@ class Landings:
         files = {each.path(name): each.text(mark) for each in self.all for name, mark in each.at.items()}
         self.world, self.fresh = world, 0
         self.repo: Path = local_repo_with(world, files, registries=registries, name=f"landings-{seed}")
-        for path in files:
-            self.service.adopt([path], False)
+        self.service.adopt(sorted(files), False)  # numbered in the order of their paths, that of `NAMES`
         self.git("checkout", "-q", "-B", "work")
 
     @property
@@ -143,13 +142,12 @@ class Landings:
 
     def judged(self, tree: str, histories: list[History], when: str) -> None:
         """Nothing is found of `histories`, and each number is on its own document."""
-        found = self.errors(tree)
+        found, service = self.errors(tree), self.service
         revision = {"HEAD": "HEAD", "default": "main"}[tree]
         for each in histories:
             if each.fault is None and found[each.key]:
                 each.fault = f"{when}: {found[each.key][0]['message']} / {found[each.key][0]['next']}"
             if each.fault is None:
-                service = self.service
                 ends = {number: service.resolve(f"{each.prefix}-{number}", tree)["path"] for number in each.owner}
                 held = {number: self.git("show", f"{revision}:{path}") for number, path in ends.items()}
                 away = [f"{each.prefix}-{number} is on {ends[number]}, and its document is {mark}"

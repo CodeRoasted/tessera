@@ -93,6 +93,7 @@ class Written:
     def __init__(self, git: Git, tips: tuple[str, ...]) -> None:
         self.git, self.tips = git, tips
         self.parents: dict[str, list[str]] = {}
+        self._trees: dict[str, str] = {}
         self._renames: dict[tuple[str, str], dict[str, str]] = {}
         self.files: dict[str, list[Write]] = {}
         self.held: dict[str, dict[str, str | None]] = {}
@@ -119,7 +120,7 @@ class Written:
 
     def _listed(self, tips: tuple[str, ...]) -> list[tuple[str, dict[str, list[Step]]]]:
         """Each commit, newest first, with what it changed from each parent, from no parent for a root."""
-        trees: dict[str, str] = {}
+        trees = self._trees
         changes: dict[str, list[list[Step]]] = {}
         commit, steps = "", []
         tokens = iter(self.git.check(*LOG, *tips).stdout.split(b"\0"))
@@ -225,15 +226,33 @@ class Written:
             held &= self.stands(credit)
         return held
 
-    def renames(self, parent: str, commit: str) -> dict[str, str]:
-        """The files that `commit` renames since `parent`, each by its new name; git is asked once, and only where one
-        is taken out."""
+    def renamed(self, path: str, parent: str, commit: str) -> str | None:
+        """The name in `parent` of the file `path` that `commit` renames, None where it renames none so; only a commit that
+        takes a file out is asked about. One git process for every commit that wrote the file under one of its names: whoever
+        writes a branch chooses how many times a file goes and comes back."""
+        if (parent, commit) not in self._without:
+            return None
         if (parent, commit) not in self._renames:
-            fields = self.git.check("diff-tree", *RENAMES, parent, commit).stdout.split(b"\0") \
-                if (parent, commit) in self._without else []
-            names = [name.decode("utf-8", "surrogateescape") for name in fields]
-            self._renames[(parent, commit)] = {names[at + 2]: names[at + 1] for at in range(0, len(names) - 2, 3)}
-        return self._renames[(parent, commit)]
+            asked = {(before, wrote) for name in self.every_name(path) for wrote in self.held.get(name, ())
+                     for before in self.parents[wrote]}
+            self._read_renames(({(parent, commit)} | asked & self._without) - self._renames.keys())
+        return self._renames[(parent, commit)].get(path)
+
+    def _read_renames(self, pairs: Iterable[tuple[str, str]]) -> None:
+        """What each commit of `pairs` renames since its parent, by the two trees, each file by its new name."""
+        trees = {pair: f"{self._trees[pair[0]]} {self._trees[pair[1]]}" for pair in pairs}
+        found: dict[str, dict[str, str]] = {asked: {} for asked in trees.values()}
+        fields = iter(self.git.check("diff-tree", "--stdin", *RENAMES, input_bytes="".join(
+            f"{asked}\n" for asked in sorted(found)).encode("ascii")).stdout.split(b"\0"))
+        asked = ""
+        for field_read in fields:
+            # The trees asked about end by a line feed, before a record: its status, then two names, whole.
+            *before, status = field_read.split(b"\n")
+            asked = before[-1].decode("ascii") if before else asked
+            if status:
+                former, name = (next(fields).decode("utf-8", "surrogateescape") for _ in range(2))
+                found[asked][name] = former
+        self._renames.update((pair, found[asked]) for pair, asked in trees.items())
 
     def names(self, paths: Iterable[str], credits: Iterable[str]) -> set[str]:
         """`paths`, and the names their files had since `credits`: where a commit adds one, the file it takes out with the
@@ -298,7 +317,7 @@ class Graph:
             name = self.path if parent in holders else self._former(holders, parent)
             if isinstance(name, tuple):
                 return name
-            out.append((parent, name or self.written.renames(parent, commit).get(self.path)))
+            out.append((parent, name or self.written.renamed(self.path, parent, commit)))
         self._sides[commit] = out
         return None
 

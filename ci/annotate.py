@@ -14,13 +14,17 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unicodedata
 
-LOCATION = re.compile(r"(.+?):([0-9]+)(?::([0-9]+))?")
+LOCATION = re.compile(r"(.+?):([0-9]+)(?::([0-9]+))?", re.DOTALL)
 
 
 def escaped(text: str, property_value: bool) -> str:
-    """The workflow command's escaping: `%`, CR and LF everywhere, `:` and `,` in a property's value too."""
-    text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    """The workflow command's escaping: `%` everywhere, `:` and `,` in a property's value too; each character that can act
+    on the reader's screen as the package escapes it (`errors.visible`), which this script does not import."""
+    text = "".join(char.encode("unicode_escape").decode("ascii")
+                   if unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp") else char for char in text)
+    text = text.replace("%", "%25")
     return text.replace(":", "%3A").replace(",", "%2C") if property_value else text
 
 
@@ -42,8 +46,9 @@ def missing_warning(item: dict) -> str:
 
 
 def main(argv: list[str]) -> int:
+    sys.stdout.reconfigure(errors="backslashreplace")
     try:
-        report = json.loads(sys.stdin.read())
+        report = json.loads(sys.stdin.buffer.read().decode("utf-8", "surrogateescape"))
     except ValueError:
         report = None
     findings = report.get("errors", []) if isinstance(report, dict) else []

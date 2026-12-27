@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
 from .. import API_VERSION, product_version, quantity
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, fail, in_next, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
 from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step,
@@ -454,7 +454,8 @@ def chosen(found: Located | Below, cwd: Path) -> Located:
         names = named_clones(found.clones)
         raise fail("E-ROOT-CLONES", str(cwd), f"this folder is no Tessera clone, and {len(found.clones)} lie below it: "
                    "none is chosen", "one Tessera clone below this folder", names,
-                   f"run the command inside the clone it is about, one of: {names}")
+                   "run the command inside the clone it is about, one of: "
+                   + named_clones([in_next(clone, "<its folder>") for clone in found.clones]))
     if found.top is None:
         raise _no_repository(cwd)
     return Located(found.top, git_dir=found.git_dir)
@@ -637,7 +638,7 @@ class Client:
                       if path.is_relative_to(root)), path).as_posix()
         if no_room(refusal):
             return no_room_refusal(shown, refusal, "before the request was sent, which changed nothing", resend=True)
-        step = f"repair the disk that holds {shown}" if refusal.errno == errno.EIO else f"let this command write {shown}"
+        step = ("repair the disk that holds " if refusal.errno == errno.EIO else "let this command write ") + operand(shown)
         return fail("E-ENGINE-UNREACHABLE", shown, "a file tessr needs to reach its engine cannot be written",
                     "the file written whole", said(refusal), f"{step}, then run the command again")
 
@@ -829,7 +830,7 @@ class Client:
                 os.close(ready[0])
             raise fail("E-ENGINE-UNREACHABLE", self.runtime.endpoint_path.as_posix(), "the engine cannot be started",
                        "an engine serving this clone", f"{type(exc).__name__}: {exc}",
-                       f"read {self.runtime.log_path.as_posix()} for each start's report") from None
+                       f"read {operand(self.runtime.log_path.as_posix())} for each start's report") from None
         self.engines_started += 1
         if ready is not None:
             waker.watch(ready[0])
@@ -865,7 +866,7 @@ class Client:
             return
         if running is None:
             running = self.engine_running()
-        remove = f"remove the directory {path.as_posix()}, then "
+        remove = f"remove the directory {operand(path.as_posix())}, then "
         raise fail("E-ENGINE-UNREACHABLE", path.as_posix(),
                    "a directory stands where tessr's engine, its background process, writes its state file",
                    "the file tessr's engine writes, or nothing at this path", "a directory",
@@ -1210,7 +1211,7 @@ class Client:
                            f"{quantity(starts, 'engine start', 'engine starts')}"
                            + "".join(f"; {quantity(count, 'answer', 'answers')} from port {port} did not prove the "
                                      "engine's key" for port, count in unproven.items()),
-                           f"read {self.runtime.log_path.as_posix()} for each start's report")
+                           f"read {operand(self.runtime.log_path.as_posix())} for each start's report")
             waker.pause()
 
 

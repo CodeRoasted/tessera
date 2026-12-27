@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable, Iterator, NamedTuple
 
 from .. import product_version
-from ..foundation.errors import TesseraError, fail, rendered, sent
+from ..foundation.errors import NAMED_CLONE, TesseraError, fail, in_next, rendered, sent
 from ..foundation.lock import exclusive
 from ..foundation.runtime import BINARY, is_terminal, write_all
 from ..foundation.wire import (BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, FIND_KINDS, FIND_ORDERS, MCP_DOOR, build_digest,
@@ -125,6 +125,8 @@ INSTRUCTIONS = (
 ABOVE = ("This session's folder is no Tessera clone: this door reads the one below it, {clone}, and every path in its "
          "answers is relative to this folder.")
 """The paragraph the instructions gain after their first when the door's folder lies above its clone (ADR-37.2.3)."""
+NAMED_TOP = "the top of the clone, which git rev-parse --show-toplevel prints there"
+"""What stands for the top of a clone that is not plain (ADR-26.2.24.14)."""
 
 
 IMPORTED = ("This door serves an imported knowledge base, not a clone: every answer's knowledge_base names the parts it "
@@ -153,9 +155,9 @@ def instructions(found: Located | Below, cwd: Path) -> str:
         return f"{INSTRUCTIONS}\n\n{IMPORTED}"
     said = [INSTRUCTIONS]
     if isinstance(found, Located) and found.clone is not None:
-        said.append(ABOVE.format(clone=found.clone))
+        said.append(ABOVE.format(clone=in_next(found.clone, NAMED_CLONE)))
     if isinstance(found, Located) and cwd.resolve() != found.worktree.resolve():
-        said.append(FROM_TOP.format(top=found.worktree.as_posix()))
+        said.append(FROM_TOP.format(top=in_next(found.worktree.as_posix(), NAMED_TOP)))
     return "\n\n".join(said)
 
 

@@ -17,7 +17,7 @@ from typing import Any, Callable
 from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredState, FormatContext, Registry,
                              current_spelling, reads_schema, state_from, unreadable, validate_documents)
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
+from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder, in_next, literal, name_in_next
 from ..foundation import gitio
 from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
 from ..foundation.runtime import remove_tree, write_atomic
@@ -838,16 +838,16 @@ class Trail:
         section taken away stands too."""
         step = self.steps[index]
         if step.clashing:
-            return frozenset({End(None, f"two lines give {step.source} \"{step.source_title}\" different targets")})
+            return frozenset({End(None, f"two lines give {step.source} {literal(step.source_title)} different targets")})
         if step.target is None:
-            return frozenset({End(None, f"{step.source} \"{step.source_title}\" was dropped")})
+            return frozenset({End(None, f"{step.source} {literal(step.source_title)} was dropped")})
         found = self._found(step)
         if found is not None:
-            return onward or frozenset({End(None, f"{step.source} \"{step.source_title}\" moved to {step.target} "
-                                                  f"\"{step.target_title}\", and the tip holds {found} there")})
+            return onward or frozenset({End(None, f"{step.source} {literal(step.source_title)} moved to {step.target} "
+                                                  f"{literal(step.target_title)}, and the tip holds {found} there")})
         if self._given_away(step.target, step.target_title, index + 1):
             return onward
-        here = frozenset({End(step.target, f"{step.source} \"{step.source_title}\" moved to {step.target}")})
+        here = frozenset({End(step.target, f"{step.source} {literal(step.source_title)} moved to {step.target}")})
         told = (self.view.body(step.target) == step.body if step.body is not None
                 else all(end.address is not None for end in onward))
         return here if not onward or told else here | onward
@@ -865,7 +865,7 @@ class Trail:
         if step.target not in titles:
             return "no section"
         title = self.granted(titles[step.target])
-        return None if step.target == entry.entry_id or title == step.target_title else f'"{title}"'
+        return None if step.target == entry.entry_id or title == step.target_title else literal(title)
 
 
 CLONE_SETTING = "tessera.scope.{scope}.clone"
@@ -1068,7 +1068,7 @@ def name_verdict(named: ForeignName, view: Foreign, statuses: dict[str, NameStat
         one_line = "\n" not in named.span
         return Diagnostic("E-CITE-NAME-RETIRED", named.location,
                           f"{named.written} is a retired name of {scope}, succeeded by {status.successor}, in scope "
-                          f"{scope} at {view.tip[:TIP_HEX]}", new, named.span, f"rewrite it to {new}"
+                          f"{scope} at {view.tip[:TIP_HEX]}", new, named.span, f"rewrite it to {in_next(new, 'the successor named above')}"
                           + (": tessr fix" if one_line else ""),
                           rewrites=(Rewrite(named.path, named.line, named.start, named.start + len(named.span),
                                             named.span, new),) if one_line else (), path=named.path)
@@ -1301,7 +1301,7 @@ def name_number(citation: ForeignCitation, view: Foreign, names: NamesJudgement,
     return Diagnostic("E-CITE-NAME-NUMBER", citation.location,
                       f"{citation.written} is a number of {citation.scope}'s Global registry {names.registry.key}; a "
                       "name is cited by writing it, never by its number", written or "the words you mean",
-                      citation.written, f"write the name {written} in its place" if name is not None
+                      citation.written, f"write the name {in_next(written, 'above')} in its place" if name is not None
                       else f"cite {written}" if written is not None
                       else "write the words you mean: a name is never cited by a number", path=citation.path)
 
@@ -1505,9 +1505,9 @@ def addressed(view: Foreign, written: str) -> str:
     names = view.names()
     bound = names.bindings().get(name) if name is not None and names is not None else None
     if bound is None:
-        raise fail("E-RESOLVE-UNKNOWN", f"{view.scope}::{written}", f'no name of scope {view.scope} is "{written}", at '
-                   f"{view.tip[:TIP_HEX]}", f"a name or an address of {view.scope}", f'"{written}"',
-                   f'if "{written}" was declared in {view.scope} after this clone\'s fetch at {view.tip[:TIP_HEX]}: '
+        raise fail("E-RESOLVE-UNKNOWN", f"{view.scope}::{written}", f'no name of scope {view.scope} is {literal(written)}, at '
+                   f"{view.tip[:TIP_HEX]}", f"a name or an address of {view.scope}", literal(written),
+                   f'if {name_in_next(written)} was declared in {view.scope} after this clone\'s fetch at {view.tip[:TIP_HEX]}: '
                    f"{UNFETCHED_NEXT}; if it was not: ask for a name or an address of {view.scope}")
     return names.registry.entry_id(bound.number)
 

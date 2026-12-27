@@ -15,7 +15,7 @@ from ..config.config import Registry
 from ..documents.forms import body_text
 from ..documents.forms import document_title
 from ..documents.markdown import front_matter_end, parse
-from ..foundation.errors import literal, quoted
+from ..foundation.errors import literal
 from ..foundation.gitio import Git, remembered
 from .index import DerivedIndex
 from .kept_places import entry_title, given_titles
@@ -149,7 +149,7 @@ class RecordedDocuments:
         """What a person can know the entry's recorded document `blob` by, said of the entry: its title, else its first
         line of text; empty where this clone lacks the text and the entry was given under no title."""
         if title := self.title_of_entry(number, blob):
-            return f"was {quoted(title)}"
+            return f"was {literal(title)}"
         data = self.text(blob)
         if data is None:
             return ""

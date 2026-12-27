@@ -26,7 +26,7 @@ from ..config.template import NUMBERED, Field
 from ..documents.forms import document_title
 from ..documents.markdown import plain_text
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, read_rows
-from ..foundation.errors import Diagnostic, operand, quoted
+from ..foundation.errors import Diagnostic, command, literal, title_in_next
 from ..foundation.gitio import Git, remembered
 from . import moves as moving
 from .index import DerivedIndex
@@ -103,8 +103,8 @@ def own_number(registry: Registry, entry_id: str, title: str) -> str:
     that mean it (ADR-26.2.24.7)."""
     cited = f"change each citation of {entry_id} that means it"
     if registry.is_file:
-        return (f"move its text into the row that this writes, delete it here, and {cited}: tessr mint "
-                f"{operand(registry.key)} {operand(title)}")
+        return (f"move its text into the row that this writes, delete it here, and {cited}: "
+                f"{command('tessr mint', [registry.key, title])}")
     return f"take {entry_id} out of its name and its first line, adopt it with this, then {cited}: tessr adopt <its path> --plan"
 
 
@@ -112,8 +112,14 @@ def relink_or_own(registry: Registry, number: int, was: str | None, member: str,
     """The choice of the author of the document `title` at `member`, which may be that of entry `number`, titled `was`,
     or a new one (ADR-26.2.24.7)."""
     entry_id = registry.entry_id(number)
-    return (f"if it is {entry_id}{f', {quoted(was)}' if was else ''}: tessr relink {entry_id} {operand(member)}; if it is "
+    shown = title_in_next(was, "") if was else ""
+    return (f"if it is {entry_id}{f', {shown}' if shown else ''}: {command('tessr relink', [entry_id, member])}; if it is "
             f"a new document: {own_number(registry, entry_id, title)}")
+
+
+def unrepeated(entry_id: str, was: str | None, how: str = "was granted as") -> str:
+    """What `found` ends with where the line of `relink_or_own` does not repeat the title `was`, `how` the entry had it."""
+    return f"; {entry_id} {how} {literal(was)}" if was and not title_in_next(was, "") else ""
 
 
 @dataclass(frozen=True)
@@ -145,17 +151,17 @@ class SecondDocument:
 
     def error(self, code: str, location: str, default_ref: str, path: str | None = None) -> Diagnostic:
         """The one message of the place, under the `code` of what met it."""
-        was = {HELD: f"is {quoted(self.was)} on {default_ref}", DELETED: f"was {quoted(self.was)} on {default_ref}",
-               GIVEN: f"was given to {quoted(self.was)}", ENDED: f"was {quoted(self.was)} and is retired"}[self.standing]
+        was = {HELD: f"is {literal(self.was)} on {default_ref}", DELETED: f"was {literal(self.was)} on {default_ref}",
+               GIVEN: f"was given to {literal(self.was)}", ENDED: f"was {literal(self.was)} and is retired"}[self.standing]
         return Diagnostic(code, location, f"{self.entry_id} {was}, and the {'row' if self.registry.is_file else 'file'} "
-                          "added at its place is another document", f"{self.entry_id}'s document", quoted(self.title),
+                          "added at its place is another document", f"{self.entry_id}'s document", literal(self.title),
                           self.next, path=path)
 
 
 @dataclass(frozen=True)
 class Retitled:
     """An Entry that keeps its document under a title the branch changed, from `was`: told, never refused. `landed`: `was`
-    is a title that the default branch holds or held; `asks`: a squash or an amend would make `check` ask whose document it
+    is a title that the default branch holds or held; `again`: a squash or an amend would make `check` ask whose document it
     is, which the `relink` line of the place answers; `of`: the Entry whose document's title it now is."""
 
     registry: Registry
@@ -164,7 +170,7 @@ class Retitled:
     was: str
     title: str
     landed: bool
-    asks: bool
+    again: bool
     of: str | None = None
 
     @property
@@ -177,8 +183,8 @@ class Retitled:
             out["of"] = self.of
         if self.landed:
             out["on"] = default_ref
-        if self.asks:
-            out["next"] = (f"if it is still that document: tessr relink {self.entry_id} {operand(self.member)}; if it is "
+        if self.again:
+            out["next"] = (f"if it is still that document: {command('tessr relink', [self.entry_id, self.member])}; if it is "
                            f"another: {own_number(self.registry, self.entry_id, self.title)}")
         return out
 
@@ -211,7 +217,7 @@ class _Commits:
         alike = all(getattr(declared, name) == getattr(ours, name) for name in ("path", "prefix", "rows"))
         return None if alike else declared
 
-    def path(self, registry: Registry, number: int) -> str:
+    def file_of(self, registry: Registry, number: int) -> str:
         """The file that holds the place of entry `number`, as `registry` declares it."""
         return registry.path if registry.is_file else registry.repo_path(self.judgement.head.row(number).locator)
 
@@ -229,13 +235,13 @@ class _Commits:
 
     def at(self, commit: str, number: int) -> tuple[Document, ...]:
         """The documents `commit` holds at the place of entry `number`: none, one, or two rows of one id."""
-        found = self._read(self.judgement.registry, commit, number)
+        found = self._documents_of(self.judgement.registry, commit, number)
         if any(document.title for document in found) or self.former is None:
             return found
-        return self._read(self.former, commit, number) or found
+        return self._documents_of(self.former, commit, number) or found
 
-    def _read(self, registry: Registry, commit: str, number: int) -> tuple[Document, ...]:
-        blob = self.blob(commit, self.path(registry, number))
+    def _documents_of(self, registry: Registry, commit: str, number: int) -> tuple[Document, ...]:
+        blob = self.blob(commit, self.file_of(registry, number))
         if blob is None:
             return ()
         if not registry.is_file:
@@ -261,7 +267,7 @@ class _Commits:
         if not numbers:
             return {}
         declared = [self.judgement.registry, *([self.former] if self.former is not None else [])]
-        paths = sorted({self.path(each, number) for each in declared for number in numbers})
+        paths = sorted({self.file_of(each, number) for each in declared for number in numbers})
         ids = f"({'|'.join(registry.prefixes)})-({'|'.join(map(str, numbers))})([^0-9]|$)"
         commits = self.git.check(
             "log", "--no-patch", "--format=%H", "--first-parent", "--diff-merges=first-parent",
@@ -524,10 +530,10 @@ def _twins(judgement: Judgement, commits: _Commits, given: dict[int, list[str]])
             continue
         out[key] = [Diagnostic(
             "E-FORM-ROWS", f"{registry.path}:{row.key_line}:{row.key_column}",
-            f"two rows have one key, and {entry.entry_id} is the one of line {own[0].line}, {quoted(last)}",
-            f"{entry.entry_id} on one row", quoted(title_line(row.title)),
-            f"if it is {entry.entry_id}, edited: make the two rows one; if it is a new document: "
-            f"{own_number(registry, entry.entry_id, title_line(row.title))}", path=registry.path,
+            f"two rows have one key, and {entry.entry_id} is the one of line {own[0].line}, {literal(last)}",
+            f"{entry.entry_id} on one row", literal(title_line(row.title)),
+            f"if it is {registry.entry_id(number)}, edited: make the two rows one; if it is a new document: "
+            f"{own_number(registry, registry.entry_id(number), title_line(row.title))}", path=registry.path,
             about=("E-FORM-ROWS", registry.key, number)) for row in rows if row is not own[0]]
     return out
 
@@ -578,12 +584,15 @@ class LastTitles:
         last = self.of(number) if title else None
         return not last or title == last
 
-    def relink(self, number: int, member: str) -> str:
-        """The `next:` of a candidate that states entry `number`: its relink, alone or in the choice."""
+    def relinking(self, number: int, member: str) -> tuple[str, str]:
+        """The `next:` of a candidate that states entry `number`, its relink, alone or in the choice, and what `found` then
+        ends with (`unrepeated`)."""
         registry = self.judgement.registry
+        entry_id, was = registry.entry_id(number), self.of(number)
         if self.admit(number, member):
-            return f"tessr relink {registry.entry_id(number)} {operand(member)}"
-        return relink_or_own(registry, number, self.of(number), member, self.title(member))
+            return command("tessr relink", [entry_id, member]), ""
+        return relink_or_own(registry, number, was, member, self.title(member)), \
+            unrepeated(entry_id, was, "was titled" if self.landed(number) else "was granted as")
 
 
 def holds(git: Git, index: DerivedIndex, registry: Registry, default: str, member: str) -> bool:
