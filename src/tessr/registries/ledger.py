@@ -1394,8 +1394,8 @@ def granted_titles(git: Git, registry: str, head: str) -> dict[int, list[str]]:
         for line in (ops[f"{commit}:op"] or b"").decode("utf-8", "replace").split("\n"):
             verb, _, rest = line.partition(" ")
             number, _, title = rest.partition(" ")
-            if verb in ("mint", "title") and number.isdigit() and title:
-                out.setdefault(int(number), []).append(title)
+            if verb in ("mint", "title") and title and (read := number_of(number)) is not None:
+                out.setdefault(read, []).append(title)
     return out
 
 
