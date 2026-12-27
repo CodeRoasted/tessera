@@ -14,7 +14,6 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterator
-from functools import partial
 from itertools import count as counted
 from math import isqrt
 from pathlib import Path
@@ -281,15 +280,6 @@ def assert_read_linear(read: Callable[[bytes], object], text: Text, head: str = 
                        judged: int = JUDGED) -> None:
     """`assert_linear` of `read`, called in this process on `head` and a text (`used_here`)."""
     assert_linear(used_here(read, head, mark), lambda size: text(size).encode("utf-8"), judged, HERE_SECONDS)
-
-
-def growth(reading: Callable[[int], Callable[[], object]], count: int) -> float:
-    """How many times as long `reading` of four times the count takes: of `count`, or of as many more as take
-    `FIRST_SECONDS`, both in processor time."""
-    while seconds_of(reading(count)) < FIRST_SECONDS:
-        count *= 2
-    few, many = least_of_each(*(partial(seconds_of, reading(some)) for some in (count, FACTOR * count)))
-    return many / few
 
 
 # -- The same measure through the engine -----------------------------------------------------------------------------

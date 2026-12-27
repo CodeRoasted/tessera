@@ -6,22 +6,21 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from support.linear import MOST, growth
+from support.growth import TIMES, in_proportion
 from tessr.citations.citations import scan_line
 
 LINK = "[l](REC-1.md) "
 
 
-def scanning(links: int) -> Callable[[], None]:
+def scan(links: int) -> Callable[[], None]:
     """A scan of a line of `links` links, their destinations excluded."""
     text = LINK * links
     excluded = [(at + 3, at + len(LINK) - 1) for at in range(0, len(text), len(LINK))]
 
-    def scan() -> None:
+    def scanned() -> None:
         assert scan_line(text, re.compile(r"REC-[0-9]+"), excluded) == []
-    return scan
+    return scanned
 
 
-def test_a_line_of_four_times_the_links_takes_about_four_times_as_long():
-    ratio = growth(scanning, 1000)
-    assert ratio < MOST, f"4 times the links on one line took {ratio:.1f} times as long"
+def test_the_time_to_scan_a_line_grows_with_its_links():
+    in_proportion(scan(500), scan(500 * TIMES))

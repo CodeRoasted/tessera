@@ -10,7 +10,7 @@ from collections.abc import Callable
 import pytest
 
 from support import linear as measuring
-from support.linear import FIRST_SECONDS, HERE_SECONDS, MOST, assert_linear, growth, seconds_of, used_here
+from support.linear import FIRST_SECONDS, HERE_SECONDS, assert_linear, seconds_of, used_here
 
 ROUND = 400
 """The bytes that a planted reader takes in one step."""
@@ -43,8 +43,6 @@ def test_a_linear_reader_passes_and_a_quadratic_one_fails():
     judge(linear)
     with pytest.raises(AssertionError, match="times as long"):
         judge(quadratic)
-    assert growth(lambda count: lambda: linear(b"a" * count), 40_000) < MOST
-    assert growth(lambda count: lambda: quadratic(b"a" * count), 4_000) > MOST
 
 
 def test_the_floor_of_the_measure_is_three_steps_of_this_system_s_clock_or_more():

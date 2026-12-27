@@ -4,24 +4,18 @@ paragraph's lines each hold a link."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from functools import partial
-
 import pytest
 
-from support.linear import MOST, growth
+from support.growth import TIMES, in_proportion
 from tessr.documents.markdown import parse, written_links
 
 
 @pytest.mark.parametrize("written", ["[r{}]: a.md\n", "Text.\n\n[r{}]: a.md\n\n"], ids=["in-a-row", "one-by-one"])
-def test_four_times_the_reference_definitions_take_about_four_times_as_long(written):
-    def reading(count: int) -> Callable[[], object]:
-        return partial(parse, "".join(map(written.format, range(count))).encode(), tables=True)
-
-    ratio = growth(reading, 1500)
-    assert ratio < MOST, f"4 times the definitions took {ratio:.1f} times as long"
+def test_the_time_to_parse_reference_definitions_grows_with_their_number(written):
+    short, long = ("".join(map(written.format, range(count))).encode() for count in (750, 750 * TIMES))
+    in_proportion(lambda: parse(short, tables=True), lambda: parse(long, tables=True))
 
 
-def test_the_links_of_a_paragraph_of_four_times_the_lines_take_about_four_times_as_long():
-    ratio = growth(lambda count: partial(written_links, parse(b"[l](a.md)\n" * count, tables=True)), 1000)
-    assert ratio < MOST, f"4 times the lines took {ratio:.1f} times as long"
+def test_the_time_to_find_the_links_of_a_paragraph_grows_with_its_lines():
+    short, long = (parse(b"[l](a.md)\n" * count, tables=True) for count in (500, 500 * TIMES))
+    in_proportion(lambda: written_links(short), lambda: written_links(long))

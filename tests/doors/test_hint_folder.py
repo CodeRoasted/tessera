@@ -16,7 +16,7 @@ from support.above import REGISTRIES, bare_clone, unread, widget
 from support.doorengine import engine_running
 from support.hint import hook_printed, unhurried_hint
 from support.mcp import Mcp, declare_mcp
-from support.strangers import KINDS, MARK, NAMEABLE, ORDER, WRITTEN, loose, unprinted
+from support.strangers import AS_A_NAME, MARK, ORDER, loose, unprinted
 from support.world import local_repo_with, run_bounded
 from tessr.doors import hint
 from tessr.doors.client import Located
@@ -106,7 +106,7 @@ def test_ac554_the_mcp_door_reads_the_clone_and_names_it(world):
         inside.close()
 
 
-@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
+@pytest.mark.parametrize("text", AS_A_NAME)
 def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_doors_instructions(world, text):
     # refs: AC-554, ADR-26.2.24.14
     """The folder of a submodule is named by the repository around it."""
@@ -126,7 +126,7 @@ def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_doors_instructions(wo
             door.close()
 
 
-@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
+@pytest.mark.parametrize("text", AS_A_NAME)
 def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_sessions_start_or_of_the_hints_note(world, text):
     # refs: AC-554, ADR-26.2.24.14, ADR-22.2
     ws = world.root / "ws"
@@ -138,7 +138,7 @@ def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_sessions_start_or_of_
         assert not loose(line) and not unprinted(line.encode("utf-8")), line
 
 
-@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
+@pytest.mark.parametrize("text", AS_A_NAME)
 def test_no_word_of_the_folders_of_two_clones_is_a_word_of_the_refusal_that_asks_for_one(world, text):
     # refs: ADR-37.2.3, ADR-26.2.24.14
     ws = world.root / "ws"

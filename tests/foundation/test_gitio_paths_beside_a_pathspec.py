@@ -9,7 +9,9 @@ import pytest
 from support.world import write_lf
 from tessr.foundation.gitio import Git, Pathspec
 
-NAMED = ["-x.md", "docs/[ab]/note.md"] + [":!a.md", ":^a.md", ":/a.md", ":(exclude)a.md"] * (os.name != "nt")
+NAMED = ["-x.md", "docs/[ab]/note.md"] + [
+    pytest.param(name, marks=pytest.mark.skipif(os.name == "nt", reason="Windows refuses a colon in a file's name"))
+    for name in (":!a.md", ":^a.md", ":/a.md", ":(exclude)a.md")]
 
 
 @pytest.mark.parametrize("name", NAMED)
