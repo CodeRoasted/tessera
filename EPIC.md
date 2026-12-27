@@ -231,8 +231,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    link on main too), one git process more (a76afd00). Two by the tests, repaired (b3222369); one of them had looked like a leak and is none:
    a folder is opened there, no file. At work on b3222369: the whole Linux run
    ([52043327469](https://github.com/CodeRoasted/tessera/actions/runs/52043327469)) and the 113 changed test files on Windows
-   ([52043362853](https://github.com/CodeRoasted/tessera/actions/runs/52043362853)): 3,159 passed and 50
-   failed in seven of its eight parts, being sorted: the product's on Windows, or a premise of the test. A judge reads the join since 02:00 UTC.
+   ([52043362853](https://github.com/CodeRoasted/tessera/actions/runs/52043362853)): 3,671 passed and 56
+   failed, being sorted: the product's on Windows, or a premise of the test. A judge reads the join since 02:00 UTC.
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
    136af528), and what the join repaired (its list is in the messages of its commits).
    Then, once piece 7 and the names that change hands are on main: that main merged, one whole Linux run and the changed
