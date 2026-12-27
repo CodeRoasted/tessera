@@ -33,14 +33,26 @@ def is_root() -> bool:
     return os.name != "nt" and os.geteuid() == ROOT
 
 
-def account(uid: int) -> str:
-    """The name of the account `uid`, its number where it has none that a line can hold."""
+def account_name(uid: int) -> str | None:
+    """The name of the account `uid`; None where the system knows none that a line can hold."""
     import pwd  # a refusal's alone, and Windows has none
 
     try:
-        return in_next(pwd.getpwuid(uid).pw_name, str(uid))
+        return in_next(pwd.getpwuid(uid).pw_name, "") or None
     except KeyError:
-        return str(uid)
+        return None
+
+
+def account_words(uid: int) -> str:
+    """The account `uid` between the parentheses of a sentence: `ana, user id 1001`, or `user id 1001`."""
+    name = account_name(uid)
+    return f"user id {uid}" if name is None else f"{name}, user id {uid}"
+
+
+def account(uid: int) -> str:
+    """The account `uid` as a refusal names it: `root`, `ana (1001)`, or `1001` where it has no name."""
+    name = account_name(uid)
+    return str(uid) if name is None else name if uid == ROOT else f"{name} ({uid})"
 
 
 class Folder:
@@ -252,7 +264,7 @@ def from_folder(path: str, folder: str) -> str:
 
 
 def _scratch() -> str:
-    return os.path.realpath(environments.temporary_folder() if environments.caller() else environments.system_temporary_folder()) + "/"
+    return (environments.temporary_folder() if environments.caller() else os.path.realpath(environments.system_temporary_folder())) + "/"
 
 
 def spot(path: str | os.PathLike[str], make: Callable[[str, int, str, Folder], None] | None = None) -> Spot:

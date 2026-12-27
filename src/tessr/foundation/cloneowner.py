@@ -15,10 +15,12 @@ from . import environment as environments
 from . import opened
 from .errors import TesseraError, fail, visible
 from .gitio import Git, remembered
-from .opened import ROOT, UNREACHABLE, Folder, account, is_root
+from .opened import ROOT, UNREACHABLE, Folder, account, account_words, is_root
 
 SETTING = "safe.directory"
 _SERVED = "a clone that root owns, or one that root's own git configuration trusts"
+_STORES = "/tessera/scopes/"
+"""What the path of a Scope's store holds."""
 _KNOWLEDGE = "a knowledge folder that root owns, or one that root's own git configuration trusts"
 LEAVE_SUDO = "run it from your own account's shell, without sudo; if this is a shell that sudo opened, leave it first"
 _NEEDED = ("open", "mkdir", "rename", "rmdir", "stat", "unlink")
@@ -89,14 +91,15 @@ def _names(value: str, place: str) -> bool:
     return os.path.realpath(value) == place
 
 
-def untrusted(place: str, found: str, owner: int, message: str = "root would run any program that this clone's git "
-              "configuration names, and another account owns the clone", served: str = _SERVED, owned: str = "clone") -> TesseraError:
-    """The refusal of the clone, the store or the knowledge folder `place`, whose folder `found` belongs to `owner`. A container
-    can have no name for that account, so its number is said to be one."""
-    who = account(owner)
-    named_so = f"user id {who}" if who == str(owner) else who
-    return fail(UNREACHABLE, place, message, served, f"{visible(found)}, which belongs to {who}",
-                f"run it as the account that owns the {owned} ({named_so}); in a container or a CI job, start the job as that user")
+def untrusted(place: str, found: str, owner: int, message: str | None = None, served: str = _SERVED,
+              owned: str | None = None) -> TesseraError:
+    """The refusal of the clone, the Scope's store or the knowledge folder `place`, whose folder `found` belongs to `owner`. A
+    container can have no name for that account, so its number is said to be one."""
+    thing, owned = ("store", "store of the scope") if _STORES in place else ("clone", owned or "clone")
+    why = f"root would run any program that this {thing}'s git configuration names, and another account owns the {owned}"
+    return fail(UNREACHABLE, place, message or why, served,
+                f"{visible(found)}, which belongs to {account(owner)}", f"run it as the account that owns the {owned} "
+                f"({account_words(owner)}); in a container or a CI job, start the job as that user")
 
 
 _TRUSTED_BY = re.compile(re.escape(SETTING) + r" ([^\r\n]+)")
@@ -269,7 +272,8 @@ def enter_knowledge(holder: Path, folder: str, files: Callable[[Path], list[Path
         return
     refuse_unchecked(environments.current().variables)
     if not named(str(holder)):
-        raise untrusted(str(holder / folder), *other, message="root's command in the knowledge folder of another account",
+        raise untrusted(str(holder / folder), *other, message="a file there could stop root's command or fill "
+                        "its memory, and another account owns the knowledge folder",
                         served=_KNOWLEDGE, owned="folder")
     top = opened.open_folder(os.path.realpath(holder))
     with opened.spot_below(top, f"{top.path.rstrip('/')}/{folder}/.") as spot:

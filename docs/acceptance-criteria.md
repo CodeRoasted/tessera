@@ -19023,7 +19023,8 @@ number that was never allocated.
   `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being `a clone that root owns, or one that root's own
   git configuration trusts`, `found` naming the clone and the user, and `next` being `run it as the account that owns
   the clone (<owner>); in a container or a CI job, start the job as that user`. They leave no file and no engine. So it
-  is with the store of a Scope that the user's `tessr` fetched, `found` naming the store. All of it holds with Ubuntu
+  is with the store of a Scope that the user's `tessr` fetched, `found` naming the store and `next` saying `the store of
+  the scope` for `the clone`. All of it holds with Ubuntu
   22.04's git 2.34.1 too. Once root has run `git config --global --add safe.directory <path>`, for a clone whose full
   path holds a space and a quote, the check gives its own answer.
   - Root's clone is replaced by one of the user's before a command, then just after each git of a command in turn, then

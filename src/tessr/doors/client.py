@@ -24,7 +24,7 @@ from .. import API_VERSION, product_version, quantity
 from ..foundation import environment as environments
 from ..foundation.errors import TesseraError, fail, in_next, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
-from ..foundation.lock import held
+from ..foundation.lock import held, open_lock, try_lock
 from ..foundation.opened import is_root, lent, open_private, read
 from ..foundation import clonefiles, denied, cloneowner
 from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step, nameless, no_room, no_room_refusal,
@@ -612,8 +612,6 @@ class Client:
         self._overlay: tuple[tuple[tuple[str, str], ...], bytes] | None = None
         # The account whose file `engine.json` was when it was last read, or refused (`_own`).
         self._whose: int | None = None
-        # The `engine.json` that another account's ended engine left, seen before the lock was found free (`_note_ended`).
-        self._ended: tuple[int, int, int] | None = None
         # This clone's id and its `$GIT_DIR` as `X-Tessera-Git-Dir` names it, which every proof carries (`_identity`,
         # ADR-3.2): read at the first request or engine start, which draws a copied clone's id.
         self._clone: tuple[str, str] | None = None
@@ -647,35 +645,33 @@ class Client:
 
     def _own(self, found: tuple[dict[str, Any] | None, bytes | None], running: bool) -> tuple[dict[str, Any] | None, bytes | None]:
         """`found`, what `_endpoint_read` has just read, `running` telling whether the lock is held. An engine of another account's is sent nothing, and
-        never stopped: refused at once. One that starts in the place of such an engine, ended, deletes its file once it
-        holds the lock (`denied.forget_engine`). Until then the file that this client saw left (`_note_ended`) names no
-        engine, and any other is looked at again for `TAKING_SECONDS`."""
+        never stopped: refused at once. The file of such an engine, ended, is deleted by who takes the lock after it
+        (`_forget_ended`, `denied.forget_engine`): so the file is looked at again for `TAKING_SECONDS`."""
         until = time.monotonic() + TAKING_SECONDS
         while running and self._whose is not None and hasattr(os, "geteuid") and self._whose != os.geteuid():
-            if self._ended is not None and self._ended == self._left_by_another():
-                return None, None
             if time.monotonic() > until:
                 raise denied.engine(self.runtime.dir, self._whose)
             time.sleep(POLL_SECONDS)
             running, found = self.engine_running(), self._endpoint_read()
         return found
 
-    def _left_by_another(self) -> tuple[int, int, int] | None:
-        """Which file `engine.json` is, where it is another account's; None where it is not, or there is none."""
+    def _forget_ended(self) -> None:
+        """The `engine.json` that another account's ended engine left is deleted before an engine is started in its place, with
+        the lock held, so that no command takes it for the file of the new one, however late that one starts."""
         if not hasattr(os, "geteuid"):
-            return None
+            return
         try:
-            found = os.lstat(self.runtime.endpoint_path)
+            if os.lstat(self.runtime.endpoint_path).st_uid == os.geteuid():
+                return
         except OSError:
-            return None
-        return (found.st_dev, found.st_ino, found.st_mtime_ns) if found.st_uid != os.geteuid() else None
-
-    def _note_ended(self) -> None:
-        """Another account's `engine.json` is noted as an ended engine's when the lock is free after it was seen: an engine
-        writes its file while it holds the lock, so one that starts later writes another."""
-        left = self._left_by_another()
-        if left is not None and not self.engine_running():
-            self._ended = left
+            return
+        with self._written(self.runtime.lock_path):
+            lock = open_lock(self.runtime.lock_path)
+            try:
+                if try_lock(lock):
+                    denied.forget_engine(self.runtime.endpoint_path)
+            finally:
+                os.close(lock)
 
     def _encoded(self, body: dict[str, Any]) -> bytes:
         """A request body's JSON, the bytes `json.dumps` writes. Its `overlay`, the open buffers a door resends with
@@ -895,7 +891,7 @@ class Client:
         if self.kb is None:
             denied.before_start(self.runtime.dir)
         engine_settings(os.environ)
-        self._note_ended()
+        self._forget_ended()
         self._room()
         self._identity()
         with self._written(self.runtime.log_path):

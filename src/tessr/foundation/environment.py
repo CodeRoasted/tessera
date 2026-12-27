@@ -190,9 +190,16 @@ def expanded(path: str) -> Path:
 
 def temporary_folder() -> str:
     """Where a request's scratch files go: the first folder its variables name that this process can write in, else the
-    system's. For root, the system's first: a variable can name another account's folder (ADR-3.2.2)."""
-    if os.name != "nt" and os.geteuid() == 0 and _writable(found := system_temporary_folder()):
-        return found
+    system's. For root, the system's first: a variable can name another account's folder (ADR-3.2.2). Root's holds no link,
+    as each path that root's process compares: macOS names `/private/tmp` by the link `/tmp`."""
+    if os.name != "nt" and os.geteuid() == 0:
+        return os.path.realpath(_first_writable(system_temporary_folder()))
+    return _first_writable()
+
+
+def _first_writable(system: str | None = None) -> str:
+    if system is not None and _writable(system):
+        return system
     variables = current().variables
     for name in TEMPORARY:
         folder = variables.get(name)

@@ -50,7 +50,7 @@ exit $code
 
 def told_the_owner(two, said, place: Path) -> None:
     """The refusal names `place` and the user, and says to run it as the user; nothing it prints names the setting."""
-    refused(said, found=(str(place), str(two.user)), following=as_owner(two.user))
+    refused(said, found=(str(place), str(two.user)), following=as_owner(two.user, "store of the scope" if "/tessera/scopes/" in str(place) else "clone"))
     text = (said.out + said.err).decode("utf-8", "replace")
     assert f"expected {EXPECTED}" in text, f"`expected` says whose clone root is served in: {said}"
     assert "safe.directory" not in text and "git config " not in text, f"no line gives root the setting: {said}"

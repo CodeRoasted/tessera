@@ -418,7 +418,7 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 - **A view belongs to no environment, and where a store lies belongs to one** (ADR-3.2.2). The digest covers every byte
   of a view, so all environments use it. One `git rev-parse`, in the clone or in the Scope's store, says where the
   objects, `shallow` and `info/grafts` lie, and the object format, once for each store in each environment that an
-  engine answers in. So a `git` that answers for another clone misleads its own environment alone, and no view is
+  engine answers in. An engine asks it once more for itself, in its own environment, before its first request. So a `git` that answers for another clone misleads its own environment alone, and no view is
   written there.
 - **A request keeps the view it chose first**, until it runs `fetch` or `gc`, which can rewrite `shallow`. So a `git
   fetch` that the user runs meanwhile changes nothing under it.

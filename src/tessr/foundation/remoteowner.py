@@ -12,7 +12,7 @@ from typing import Any, NamedTuple
 from urllib.parse import unquote_to_bytes
 
 from . import cloneowner
-from .errors import TesseraError, fail, visible
+from .errors import TesseraError, fail, in_next, visible
 from .gitio import FILE, PROMISING, Git, Repository, promised, settings
 from .opened import UNREACHABLE, owner_s
 
@@ -90,7 +90,8 @@ class Contacts(NamedTuple):
 def _contacts(git: Git) -> Contacts:
     asked = git.run("config", "--null", "--get-regexp", rf"{PROMISING}|^remotes\.")
     if asked.returncode not in (0, 1):  # 1: there is none
-        raise untold("git's configuration", asked.stderr.decode("utf-8", "replace").strip() or f"exit status {asked.returncode}")
+        raise untold("git's configuration", asked.stderr.decode("utf-8", "replace").strip() or f"exit status {asked.returncode}",
+                     "correct git's configuration, then run the command again")
     groups: dict[str, list[str]] = {}
     for key, value in settings(asked.name):
         if key.startswith("remotes."):
@@ -143,7 +144,9 @@ def named_beside(git: Git, repository: str | None, folder: str, home: str | None
             continue  # git contacts none
         paths = None if name.startswith("-") else _paths(git, (), False, name, folder, home)
         if paths is None:
-            raise untold(name, "no address of this remote")
+            raise untold(name, "no address of this remote",
+                         f"correct {in_next(f'remote.{name}.url', 'the address of this remote')} in git's configuration, which "
+                         "holds its address, then run the command again")
         for path in paths:
             here = True
             if (unnamed := _unnamed(path)) is not None:
@@ -151,10 +154,10 @@ def named_beside(git: Git, repository: str | None, folder: str, home: str | None
     return here
 
 
-def untold(at: str, found: str) -> TesseraError:
+def untold(at: str, found: str, following: str) -> TesseraError:
     """The refusal of a git that could contact, beside its remote, another that git fails to tell."""
     return fail(UNREACHABLE, at, "git does not say which repository it would contact", "the address of each remote", visible(found),
-                "correct the address of this remote in git's configuration, then run the command again")
+                following)
 
 
 def refused_protocol(at: str, said: str) -> TesseraError:

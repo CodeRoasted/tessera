@@ -627,7 +627,7 @@ setuid program of root's runs root's commands, whichever account started it.
   - **Where it does not, root is refused** `E-ENGINE-UNREACHABLE`, before `tessr` writes a file or starts an engine.
     `expected` is `a clone that root owns, or one that root's own git configuration trusts`, `found` names the folder
     and its owner, and `next` is `run it as the account that owns the clone (<owner>); in a container or a CI job, start
-    the job as that user`. So it is for a Scope's store.
+    the job as that user`. So it is for a Scope's store, which `next` calls `the store of the scope`.
   - **No line of `tessr`'s gives root a `safe.directory` command.** Nor does one name that setting to add a value, but
     for the refusal of a remote, after a condition (below). Another account can have put its own clone at the path a
     moment before, or before the command began. `tessr` cannot tell that clone from a checkout that root was meant to
@@ -874,7 +874,8 @@ setuid program of root's runs root's commands, whichever account started it.
     in the forms above. Otherwise the command fails `E-ENGINE-UNREACHABLE`, starts no engine and looks no further up.
     `expected` is `a knowledge folder that root owns, or one that root's own git configuration trusts`, `found` names
     the folder and its owner, and `next` is `run it as the account that owns the folder (<owner>); in a container or a
-    CI job, start the job as that user`. Where they are all root's, the files are read by their path, since a container
+    CI job, start the job as that user`. The message says that a file there could stop root's command or fill its memory.
+    Where they are all root's, the files are read by their path, since a container
     platform mounts them as links. Where `safe.directory` was needed, they are read as those of a clone of another
     account: from the open folder, through no link, and never one that is no regular file.
   - **What breaks if this is wrong.** With no trust given, a link at `trust.toml` to `/dev/zero` fills the memory of
@@ -883,12 +884,12 @@ setuid program of root's runs root's commands, whichever account started it.
   command fails `E-ENGINE-UNREACHABLE` at once. The account is the owner of the file that the command read, and not of
   what stands at its path before or after. Where the system refuses the read, as it does of root's, it is the owner of
   the file at the path. The command sends that engine nothing, and does not stop it. With the lock free, the command
-  starts its own engine, which replaces the file, whether it could read it or not. Until it has, the command takes the
-  file that it saw before it found the lock free for an ended engine's, however late its own engine is.
+  starts its own engine, which replaces the file, whether it could read it or not. It deletes
+  the file first, while it holds the lock itself, so no command takes it for the new engine's, however late that one is.
   - **A lock that the account may not open says nothing**: neither that it is held nor that it is free. It is a file
     that may not be opened, as any other under `$GIT_DIR/tessera/` but `engine.json`. The command is refused the same
     way as soon as it meets one that it may not open or write, and `next` is the second below.
-  - `found` names the other account, by its number where it has no name.
+  - `found` names the other account by its name with its number, `ana (1001)`, or by its number where it has no name.
 - **No `next` asks anyone to act as root.** The account can write the program `tessr` and the files of the clone, so
   root would run, or give away, what any process of the account had put there. For what lies under `$GIT_DIR/tessera/`,
   `next` is:

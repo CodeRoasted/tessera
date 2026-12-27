@@ -260,11 +260,7 @@ _environment.system_temporary_folder = lambda: {link!r}
 """
 
 
-@pytest.mark.parametrize("named", [
-    "the folder itself",
-    pytest.param("a link to it", marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-        "root's engine compares the path of its scratch file, as made, with the resolved path of the temporary folder: on "
-        "macOS, where /tmp is a link, each command of root's is refused E-ENGINE-INTERNAL")))])
+@pytest.mark.parametrize("named", ["the folder itself", "a link to it"])
 def test_root_is_served_whatever_names_the_system_s_temporary_folder(two, named):
     # refs: AC-draft-6aa761-1
     """`/tmp` is a link to `/private/tmp` on macOS."""
