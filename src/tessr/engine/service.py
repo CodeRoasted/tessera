@@ -7010,16 +7010,16 @@ class Service:
             returned = found.returned
         state = self.desired()
         floors = self._refuse_sync_floors(state)
-        self._scope_read(state)
+        read = self._scope_read(state)
         fetch = None if found is None else found.answer(state.ledger_keys())
         reach = {"fetch": fetch, "configuration": self._configuration(state), **ledger.floor_notices(floors),
                  **({"put_back": _put_back_json(returned)} if returned else {})}
-        _, fetched = self._converge(state, apply=True, fetched=fetch is not None, record=False,
-                                    starting=self._sync_starts(state, word), word=word)
+        made, fetched = self._converge(state, apply=True, fetched=fetch is not None, record=False,
+                                       starting=self._sync_starts(state, word), word=word)
         landed = self._record_landed(state)
         refs = self.allocator(state).local_view() if landed.wrote else fetched
         # note: judged before any number is granted, so what it is refused for refuses the sync whole (ADR-6.2).
-        tree, heads, layout = self._act_layout(state, refs)
+        tree, heads, layout = self._act_layout(state, refs, None if made else read)
         relinks, landing = self._branch_lines(
             state, heads if refs is fetched else self._granting_heads(state, fetched, tree), tree, layout)
         if relinks or landing:
@@ -7065,12 +7065,14 @@ class Service:
                                           self._heads(state, fetched)),
                 **reach, **self._passed_over(state)}
 
-    def _scope_read(self, state: DesiredState) -> None:
+    def _scope_read(self, state: DesiredState) -> WorktreeTree:
         """Every file of the working tree's Citation scope read, before a command that rewrites it moves a ref or a file:
         one that a reader fails on refuses it here (`leftout.Unread`), since the command would leave a dead id in it
-        (ADR-draft-32c1f8-13.2.5). Each scan is the record that the command reads again."""
-        citation_table(self.git, WorktreeTree(self.git, WORKTREE, head_commit(self.git)), state, self.index, {},
-                       list(state.former_prefixes()))
+        (ADR-draft-32c1f8-13.2.5). Each scan is the record that the command reads again. The tree so read, for a command that
+        has written nothing in it since."""
+        tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git))
+        citation_table(self.git, tree, state, self.index, {}, list(state.former_prefixes()))
+        return tree
 
     def _sync_read(self, located: DesiredState, again: str, word: converge.Word
                    ) -> tuple[FetchRead | None, dict[str, str | None], tuple[Absent, ...]]:
@@ -7750,10 +7752,11 @@ class Service:
             return locator
         return registry.repo_path(locator)
 
-    def _act_layout(self, state: DesiredState, refs: dict[str, str]
+    def _act_layout(self, state: DesiredState, refs: dict[str, str], tree: WorktreeTree | None = None
                     ) -> tuple[WorktreeTree, dict[str, ledger.LedgerHead | None], _Layout]:
-        """The working tree, the heads among `refs` a sync writes on, and its layout there (`_sync_layout`)."""
-        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
+        """The working tree, `tree` where the command has read it and written nothing in it since, the heads among `refs` a
+        sync writes on, and its layout there (`_sync_layout`)."""
+        tree = tree or WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._granting_heads(state, refs, tree)
         return tree, heads, self._sync_layout(state, tree, heads)
 
