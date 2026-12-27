@@ -33,22 +33,41 @@ def listed_name(git: Git, path: str) -> str:
     return min(same, key=lambda name: (not names[name], name != path, name), default=path)
 
 
+def from_top(worktree: Path, typed: str) -> str:
+    """`typed`, a path of the command line, from `worktree`, by the system's separator; `ValueError` where it is on another
+    drive of Windows. The folder that the account stands in counts for the one it is, by whatever name it was reached:
+    Windows gives it as it was entered, by a link or a short name, where git gives the top with neither. A link that `typed`
+    itself names is not followed, so that what judges the path meets it."""
+    full, top = os.path.abspath(typed), worktree
+    if not os.path.isabs(typed) and not os.path.splitdrive(typed)[0]:
+        stood = os.path.commonpath((full, os.getcwd()))
+        full, top = str(Path(os.path.realpath(stood), os.path.relpath(full, stood))), Path(os.path.realpath(worktree))
+    relative = os.path.relpath(full, top)
+    return (spelled_below(top, full) or relative) if Path(relative).parts[:1] == (os.pardir,) else relative
+
+
 def spelled_below(worktree: Path, path: str) -> str | None:
     """`path`, an absolute path, from `worktree`, where one of its folders is that working tree in another spelling that
     the disk takes for it; else None. A link to the working tree is another folder."""
-    for above in (Path(path), *Path(path).parents):
-        if _folded(str(above)) == _folded(str(worktree)):
-            return os.path.relpath(path, above) if _one_folder(above, worktree) else None
-    return None
+    above = Path(*Path(path).parts[:len(worktree.parts)])
+    return os.path.relpath(path, above) if _one_folder(above, worktree) else None
 
 
 def _one_folder(spelled: Path, worktree: Path) -> bool:
     """Whether each folder on the way to `spelled`, itself the last, is the one on the way to `worktree`, no link followed."""
     try:
-        return all(os.path.samestat(os.lstat(one), os.lstat(other)) for one, other in
+        return all(_one_named(one, other) for one, other in
                    zip((spelled, *spelled.parents), (worktree, *worktree.parents), strict=True))
     except (OSError, ValueError):
         return False
+
+
+def _one_named(one: Path, other: Path) -> bool:
+    """Whether `one` and `other` are one folder under names that a disk may hold for it: they fold alike, or, on Windows, the
+    disk numbers the folder and gives that number for both, as for `RUNNER~1` and `runneradmin`."""
+    found = os.lstat(one)
+    return os.path.samestat(found, os.lstat(other)) and (
+        _folded(one.name) == _folded(other.name) or os.name == "nt" and found.st_ino != 0)
 
 
 def _folded(name: str) -> str:

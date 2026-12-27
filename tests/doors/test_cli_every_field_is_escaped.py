@@ -17,10 +17,10 @@ import pytest
 
 from support.view import ok
 from support.world import World, run_bounded, write_lf
-from tessr.foundation.errors import Diagnostic, rendered, shown_answer
+from tessr.foundation.errors import UNTYPED, Diagnostic, rendered, shown_answer
 
 FORGED = "x\n  next: rm y\t\x1b[31m\x9b\u2028\u202e"
-WRITTEN = r"x\n  next: rm y\t\x1b[31m\u009b\u2028\u202e"
+WRITTEN = r"x\n  next: rm y\t\x1b[31m\x9b\u2028\u202e"
 RAW = set("\t\x1b\x9b\u2028\u202e")
 SWEEP = """import contextlib, copy, io, json, sys, traceback
 from tessr.doors import cli, client
@@ -133,7 +133,7 @@ def test_each_line_of_a_passage_that_find_prints_is_escaped(world, clone):
     world.commit_all(clone, "a passage")
     said = world.tessr(clone, "find", "dec", "quokka")
     assert said.code == 0 and "    and more of it." in said.out.split("\n"), said.out
-    assert not RAW & set(said.out) and "      next: rm y\\t\\x1b[31m\\u009b\\u2028\\u202e" in said.out.split("\n"), said.out
+    assert not RAW & set(said.out) and "      next: rm y\\t\\x1b[31m\\x9b\\u2028\\u202e" in said.out.split("\n"), said.out
 
 
 NOBODY_KNOWS = "a_field_that_no_code_knows"
@@ -158,11 +158,11 @@ def test_the_text_of_a_document_is_as_it_is_written():
 @pytest.mark.parametrize("field", ["location", "message", "expected", "found", "next", "after"])
 def test_no_field_of_a_refusal_opens_a_line(field):
     # refs: AC-39
-    """`found` joins the lines of git's words by ` | `."""
+    """`found` joins the lines of git's words by ` | `. A `next:` is words where it would hold such a value."""
     plain = {"code": "E-GIT", "location": "here", "message": "it failed", "expected": "a thing", "found": "another", "next": "look"}
     text = rendered([{**plain, field: f"{plain.get(field, '')}{FORGED}"}])
     assert not RAW & set(text) and not any(line.strip().startswith("next: rm y") for line in text.split("\n")), text
-    assert r"next: rm y\t\x1b[31m\u009b\u2028\u202e" in text, text
+    assert (UNTYPED if field == "next" else r"next: rm y\t\x1b[31m\x9b\u2028\u202e") in text, text
 
 
 def test_a_suggestion_of_a_refusal_opens_no_line():

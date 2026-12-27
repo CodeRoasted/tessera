@@ -35,6 +35,7 @@ from support.kb import raw_zip
 from support.kbimport import cli, key, manifest_of
 from support.kbmerge import LIB_URL, MergeFixture, merge_fixture
 from support.kbrepos import LIB, foreign
+from support.strangers import HOSTILE, ORDER, loose
 from support.world import run_bounded, write_lf
 from tessr.kb.archive import canonical, zipped
 from tessr.kb.cited import cited_digest
@@ -342,6 +343,33 @@ def test_ac571_amended_a_merged_files_part_is_renamed_by_the_scope_it_holds_ther
     out.unlink()
     line = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(out)), out).refused("E-KB-MERGE")
     assert "the trust file renames a part the merged file does not hold" in line, line
+
+
+@pytest.mark.parametrize("text", [HOSTILE[0], HOSTILE[3], ORDER], ids=["words", "expansion", "order"])
+def test_ac571_amended_no_word_of_the_scope_that_a_merged_files_record_gives_a_part_is_a_word_of_a_next(fx, tmp_path, text):
+    # refs: AC-571, ADR-26.2.24.14
+    """The record is whatever its maker wrote: a scope there is a text with no `/`, and its parts are kept in that order."""
+    with zipfile.ZipFile(inner_lib(fx, tmp_path / "inner")) as held:
+        members = {name: held.read(name) for name in held.namelist()}
+    record = json.loads(members.pop("merge.json"))
+    named = {part["scope"]: f"{text} {at}" for at, part in enumerate(record["merge"]["parts"])}
+
+    def renamed(name: str) -> str:
+        top, _, rest = name.partition("/")
+        scope, _, member = rest.partition("/")
+        return f"{top}/{named[scope]}/{member}" if top == "parts" else name
+
+    for part in record["merge"]["parts"]:
+        part["scope"] = named[part["scope"]]
+    for item in record["members"]:
+        item["name"] = renamed(item["name"])
+    folder = fx.folder(tmp_path / "kb", ("app",))
+    (folder / "inner.kb.zip").write_bytes(zipped({"merge.json": canonical(record), **{renamed(name): data for name, data in members.items()}}))
+    out = tmp_path / "merged.kb.zip"
+    run = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(out)), out)
+    run.refused("E-KB-MERGE")
+    step = run.done.stderr.partition("next: ")[2].rstrip("\n")
+    assert step.startswith("rename one in the trust file: ") and not loose(step), run.done.stderr
 
 
 def test_ac571_amended_a_trusted_merged_file_reads_every_part_unsigned_keeping_each_signature_member(fx, tmp_path):

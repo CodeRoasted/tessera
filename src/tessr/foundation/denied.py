@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from . import clonefiles
 from .environment import expanded, may
-from .errors import TesseraError, fail, operand
+from .errors import TesseraError, fail, file_in_next, operand
 from .opened import UNREACHABLE, account, is_root, make_folder
 from .runtime import remove
 
@@ -324,7 +324,7 @@ def _only_here(git: Git, common: Path, path: str) -> bool:
 def _alone(path: str, owner: int) -> TesseraError:
     who = account(owner)
     return fail("E-GIT", path, "the system denies a file that git needs", "a file that your account can read",
-                f"{path}, which belongs to {who}", f"commit nothing here, nor in a copy: {path} holds what only this "
+                f"{path}, which belongs to {who}", f"commit nothing here, nor in a copy: {file_in_next(path)} holds what only this "
                 f"clone has, and only {who} can read it. Once your account can read it, run the command again")
 
 

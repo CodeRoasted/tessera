@@ -179,10 +179,10 @@ def content(path: Name) -> bytes:
 
 def read_regular(path: Name) -> bytes | None:
     """The bytes of the regular file at `path`, asked of what was opened; None where a link or anything else stands, one put
-    there since the caller looked included. Root's is `content`, which refuses them."""
+    there since the caller looked included. An absent file is `FileNotFoundError` on every system. Root's is `content`, which refuses them."""
     if is_root():
         return content(path)
-    if not hasattr(os, "O_NOFOLLOW") and not regular(path):
+    if not hasattr(os, "O_NOFOLLOW") and not stat.S_ISREG(os.lstat(path).st_mode):
         return None
     try:
         fd = os.open(path, UNFOLLOWED)

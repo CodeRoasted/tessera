@@ -5,16 +5,21 @@ and the gate that a citation with segments keeps its identity-judge verdict acro
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import shlex
+import sys
 import tomllib
 from pathlib import Path
+
+import pytest
 
 from support.check import stamp_block
 from support.tense import assert_plan_then_write
 from support.move import (AC_14, AC_DIRECTORY, CITING, GUIDE_FILES, GUIDE_NEW, GUIDE_README, GUIDE_REGISTRIES, SPEC_DOC,
                           criteria_repo, criterion, declare_file, errors, guide_repo, relocation_repo, write)
-from support.world import local_repo_with, write_lf
+from support.strangers import MARK, unprinted
+from support.world import local_repo_with, run_bounded, write_lf
 from tessr.config.config import SCHEMA_VERSION
 
 DEFAULT_CONFIGURATION = re.compile(r"configuration: default branch at [0-9a-f]{12}")
@@ -520,7 +525,8 @@ def test_ac126_a_section_renamed_and_rewritten_in_the_step_that_changes_the_kind
     assert [(error["code"], error["location"], error["message"], error["next"]) for error in found] == [
         ("E-CITE-IDENTITY", "notes.md:3:16",
          f'CRIT-14.beta cites "Beta"; commit {step[:12]} (Test) removes it and no section is proven to be it',
-         "if the section moved: tessr fix renumber --plan CRIT-14.beta=<its new address>")], found
+         "if the section moved: tessr fix renumber --plan CRIT-14.beta=<its new address>; "
+         "if it was taken out: take this citation out")], found
     refused = world.tessr(repo, "fix", "confirm", "CRIT-14.beta")
     assert refused.code == 1 and "E-CONFIRM-STATE" in refused.err, refused.err
     assert world.tessr(repo, "fix", "renumber", "CRIT-14.beta=CRIT-14.gamma").code == 0
@@ -628,6 +634,28 @@ def test_gate_a_kind_change_during_a_merge_keeps_the_merged_citations_verdict(wo
 
 def tracked(world, repo: Path) -> list[str]:
     return world.git(repo, "ls-files").split("\n")
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="a file of such a name")
+@pytest.mark.parametrize("act", [("--plan",), ()], ids=["plan", "apply"])
+@pytest.mark.parametrize("name, shown", [(f"a\n{MARK} b.md", f"a\\n{MARK} b.md"), (f"a\n{MARK}:7:b.md", f"a\\n{MARK}:7:b.md"),
+                                         (f"a\x1b{MARK}.md", f"a\\x1b{MARK}.md"), (f"a\udc9b{MARK}.md", f"a\\udc9b{MARK}.md")],
+                         ids=["line-feed", "line-feed-and-a-number", "escape", "no-utf-8"])
+def test_a_file_that_names_an_old_path_is_told_whole_and_on_one_line_whatever_its_name_holds(world, act, name, shown):
+    # refs: AC-131, ADR-26.2.24.14
+    argv = ("registry", "move", "guide", "--path", GUIDE_NEW, *act)
+    told = []
+    for number, form in enumerate(((), ("--json",))):
+        repo = guide_repo(world, f"named-{number}")
+        write_lf(repo / name, "A page\n\nSee docs/registries/user-guide-001-overview.md there.\n")
+        world.commit_all(repo, "a page")
+        done = run_bounded(["tessr", *argv, *form], cwd=repo, env=world.env, capture_output=True)
+        assert done.returncode == 0, done
+        told.append(done)
+    lines = told[0].stdout.decode("utf-8").split("\n")
+    assert f"{shown}:3 names an old path (not rewritten)" in lines and not unprinted(told[0].stdout + told[0].stderr), lines
+    assert not [line for line in lines if line.startswith(MARK)], lines
+    assert {"path": name, "line": 3} in json.loads(told[1].stdout)["mentions"], json.loads(told[1].stdout)["mentions"]
 
 
 def test_ac131_move_plans_and_applies(world):

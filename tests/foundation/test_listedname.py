@@ -90,8 +90,6 @@ def test_a_command_takes_each_spelling_that_the_disk_takes(world, command):
     spellings = [name for name in (NFC, NFD) if os.path.lexists(repo / name)]
     argv = {"adopt": ("adopt", "{}", "--plan"), "check": ("check", "--path", "{}"), "fix": ("fix", "{}", "--plan")}[command]
     said = [world.tessr(repo, *(word.format(name) for word in argv)) for name in spellings]
-    for one, name in zip(said, spellings, strict=True):
-        one.out = one.out.replace(f"next: tessr adopt {name}", "next: tessr adopt <the name typed>")
     assert all((one.code, one.out, one.err) == (said[0].code, said[0].out, said[0].err) for one in said), said
     assert "E-ADOPT-OUTSIDE" not in said[0].err and "E-CLI-USAGE" not in said[0].err, said[0]
     if command != "fix":

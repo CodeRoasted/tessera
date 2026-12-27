@@ -9,15 +9,13 @@ are unchanged, and the one document there that each old Entry was.
   reads no Ledger.
 - **An Entry's document** (`Held.document`) is the one that alone states its number; else the one its own records give,
   the oldest first, each by its text, then by its place.
-- **The records** (`recorded`) are the rows of every commit of the Ledger, a join's every parent followed, ordered by
-  the longest path from a commit with no parent, then by commit id, so no parent order and no date changes them."""
+- **The records** are the rows of every commit of the Ledger (`recorded_documents.recorded`)."""
 
 from __future__ import annotations
 
 import hashlib
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
 
 from ..config.config import CANDIDATE_SUFFIX, ROOT, Registry
 from ..config.template import NUMBERED
@@ -25,12 +23,11 @@ from ..documents.forms import form_key, outline
 from ..documents.markdown import canonical_body
 from ..documents.rows import TABLE
 from ..documents.shapes import Sizes, measure, row_sizes
-from ..foundation.errors import TesseraError
-from ..foundation.gitio import Git, kept_property, recorded_parents
-from ..registries.entries import shallow_error
+from ..foundation.gitio import Git, kept_property
 from ..registries.index import DerivedIndex
-from ..registries.ledger import LedgerHead, former_of, ledger_ref, read_heads
-from ..registries.trees import Tree, shallow_commits
+from ..registries.ledger import LedgerHead, former_of
+from ..registries.recorded_documents import Record, recorded
+from ..registries.trees import Tree
 
 SIZES = "sizes"
 """The derived index's record of an entry's sizes (`shapes.Sizes`), by the blob of its document, or by the bytes of a
@@ -39,15 +36,8 @@ TEXTS = "baseline-texts"
 """The derived index's record of what each file of a storage in one commit compares by (`Text`)."""
 EVERY_TEXT = "baseline-every-text"
 """The derived index's record of what every file of one commit compares by (`every_text`)."""
-RECORDS = "ledger-records"
-"""The derived index's record of every row a Ledger recorded, by number, oldest first, up to the head it names."""
 FILES_READ = 256
 """How many files of a commit are held in memory at once while every one is read."""
-HEADS_READ = 64
-"""How many commits of a Ledger are held in memory at once while its records are read."""
-
-Record = tuple[str, str]
-"""What a Ledger commit records of one Entry: its locator and its blob."""
 
 
 @dataclass(frozen=True)
@@ -231,89 +221,3 @@ class Held:
         """What the Ledger recorded of each Entry, the oldest first; nothing where no Ledger is, or where one is
         projected from the files alone (ADR-8.2)."""
         return recorded(self.git, self.index, self.head) if self.head is not None and not self.head.projected else {}
-
-
-# -- the records of a Ledger -----------------------------------------------------------------------------------------
-
-def recorded(git: Git, index: DerivedIndex, head: LedgerHead) -> dict[int, list[Record]]:
-    """Every locator and blob the Ledger whose head is `head` recorded for each number, each once, in the order of the
-    Ledger's commits. A commit that is no Ledger commit records nothing. The record kept for an earlier head on the
-    same line of commits is continued, so each commit is read once."""
-    key = {"registry": head.registry}
-    kept = index.get(RECORDS, key)
-    if kept is not None and kept["head"] == head.commit:
-        return _by_number(kept["rows"])
-    commits, continued = _in_order(git, head, kept["head"] if kept is not None else None)
-    rows = {(number, locator, blob): None for number, locator, blob in (kept["rows"] if continued else ())}
-    for start in range(0, len(commits), HEADS_READ):
-        read = read_heads(git, commits[start:start + HEADS_READ])
-        for commit in commits[start:start + HEADS_READ]:
-            found = read[commit]
-            if found is not None and found.registry == head.registry:
-                rows.update(((row.number, row.locator, row.blob), None) for row in found.rows if row.locator)
-    index.put(RECORDS, key, {"head": head.commit, "rows": [list(row) for row in rows]})
-    return _by_number(rows)
-
-
-def _by_number(rows: Iterable[Any]) -> dict[int, list[Record]]:
-    out: dict[int, list[Record]] = {}
-    for number, locator, blob in rows:
-        out.setdefault(number, []).append((locator, blob))
-    return out
-
-
-def _in_order(git: Git, head: LedgerHead, kept: str | None) -> tuple[list[str], bool]:
-    """The commits of the Ledger in their order, and whether they continue the head `kept`: then only those after it.
-    On a line of commits each stands after every one before it, so `kept` is continued only when no join lies between."""
-    parents: dict[str, tuple[str, ...]] = {}
-    hidden: set[str] = set()
-    line = [head.commit]
-    while line[-1] != kept:
-        parents.update(_parents(git, head, line[-1:], hidden))
-        above = parents[line[-1]]
-        if len(above) != 1:
-            break
-        line.append(above[0])
-    if line[-1] == kept:
-        return line[-2::-1], True
-    asked = [parent for parent in dict.fromkeys(parents[line[-1]])]
-    while asked:
-        parents.update(_parents(git, head, asked, hidden))
-        asked = [parent for parent in dict.fromkeys(parent for commit in asked for parent in parents[commit])
-                 if parent not in parents]
-    depths = _depths(parents)
-    return sorted(depths, key=lambda commit: (depths[commit], commit)), False
-
-
-def _depths(parents: dict[str, tuple[str, ...]]) -> dict[str, int]:
-    """The length of the longest path to each commit from one with no parent."""
-    children: dict[str, list[str]] = {}
-    waiting = {commit: len(set(above)) for commit, above in parents.items()}
-    for commit, above in parents.items():
-        for parent in set(above):
-            children.setdefault(parent, []).append(commit)
-    depths = {commit: 0 for commit in parents}
-    ready = [commit for commit, count in waiting.items() if not count]
-    while ready:
-        commit = ready.pop()
-        for child in children.get(commit, ()):
-            depths[child] = max(depths[child], depths[commit] + 1)
-            waiting[child] -= 1
-            if not waiting[child]:
-                ready.append(child)
-    return depths
-
-
-def _parents(git: Git, head: LedgerHead, commits: list[str], hidden: set[str]
-             ) -> dict[str, tuple[str, ...]]:
-    """The parents of each of `commits`, read from its object; `hidden` gains those that the clone's shallow boundary
-    hides. Refused when one of `commits` is hidden: an order drawn from a part of the Ledger could give another document."""
-    if not hidden.isdisjoint(commits):
-        raise TesseraError(shallow_error(ledger_ref(head.registry), f"what the Ledger of {head.registry} recorded", "shallow"))
-    boundary = shallow_commits(git)
-    out = {}
-    for commit, found in zip(commits, git.objects([f"{commit}^{{commit}}" for commit in commits])):
-        out[commit] = tuple(recorded_parents(found))
-        if commit in boundary:
-            hidden.update(out[commit])
-    return out

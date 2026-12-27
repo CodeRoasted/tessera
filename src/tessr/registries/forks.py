@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..config.config import ASK_SECONDS, DesiredState
+from ..foundation.errors import operand
 from ..foundation.gitio import Git
 
 ABSENT_URL = "<the URL of the repository you forked>"
@@ -20,10 +21,11 @@ def holder_next(git: Git, state: DesiredState, *refs: str) -> str | None:
         answered = git.run_within(ASK_SECONDS, "ls-remote", other, *refs)
         if answered is not None and answered.returncode == 0 and any(
                 line.partition("\t")[2] in refs for line in answered.lines):
-            return f"git remote rename {state.remote} fork && git remote rename {other} {state.remote} && tessr system fetch"
+            return f"git remote rename {operand(state.remote)} fork && git remote rename {operand(other)} {operand(state.remote)} && tessr system fetch"
     return None
 
 
 def forked_next(remote: str) -> str:
+    remote = operand(remote)
     return (f"git remote rename {remote} fork && git remote add {remote} {ABSENT_URL} && git fetch {remote} && "
             f"git remote set-head {remote} --auto && tessr system fetch")

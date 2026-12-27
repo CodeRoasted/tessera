@@ -174,28 +174,40 @@ def refused(at: str, path: str) -> TesseraError:
 
 # -- what root is given to be typed ----------------------------------------------------------------------------------------
 
-COMMAND_FIELDS = frozenset({"next", "undo", "command", "unshallow", "behind_next", "form_next", "ends", "renumber"})
+COMMAND_FIELDS = frozenset({"next", "undo", "command", "unshallow", "behind_next", "form_next", "ends", "renumber", "rename"})
 """The fields of an answer that hold what its reader is to type, as one line or a list of them."""
 UNSHALLOW = "git fetch --unshallow"
 """What a door gives for a node whose text is in the history that a shallow clone lacks."""
 _WORD = re.compile(r"""(?:[^\s'"]*=)?(?:'[^']*'|"(?:\\.|[^"\\])*")+\S*|\S+""")
 _VALUED = frozenset({"-c", "-C"})
 _CONTACTING = frozenset({"fetch", "pull", "push", "ls-remote"})
+_READING_NONE = frozenset({"config", "init", "remote", "version"})
+"""The subcommands that need no object of the clone, those that repair its configuration among them."""
 _ENDS = frozenset({"&&", "||", "|", "<", ">"})
 
 
-def contacts(line: str) -> Iterator[tuple[bool, str | None]]:
-    """Each contact with a remote that a git of `line` makes: whether it pushes, and the remote it is given, None for git's own
-    choice. One to be filled in, such as `<remote>`, is none yet."""
+def _gits(line: str) -> Iterator[list[str]]:
+    """The words of each git command of `line`, its subcommand first."""
     words = _WORD.findall(line)
     for at, word in enumerate(words):
-        if word.lstrip("($") == "git":
-            verb, *rest = _command(words[at + 1:]) or [""]
-            if verb == "remote" and rest[:1] == ["set-head"] and {"--auto", "-a"} & set(rest):
-                verb, rest = "ls-remote", rest[1:]
-            given = next((one for one in rest if not one.startswith("-")), None)
-            if verb in _CONTACTING and not (given or "").startswith("<"):
-                yield verb == "push", given
+        if word.lstrip("($") == "git" and (found := _command(words[at + 1:])):
+            yield found
+
+
+def contacts(line: str) -> Iterator[tuple[bool, str | None]]:
+    """Each contact with a remote that a git of `line` is asked for: whether it pushes, and the remote it is given, None for
+    git's own choice. One to be filled in, such as `<remote>`, is none yet."""
+    for verb, *rest in _gits(line):
+        if verb == "remote" and rest[:1] == ["set-head"] and {"--auto", "-a"} & set(rest):
+            verb, rest = "ls-remote", rest[1:]
+        given = next((one for one in rest if not one.startswith("-")), None)
+        if verb in _CONTACTING and not (given or "").startswith("<"):
+            yield verb == "push", given
+
+
+def reads_objects(line: str) -> bool:
+    """Whether a git of `line` can need an object, which it fetches from a promisor by itself where the clone lacks it."""
+    return any(verb not in _READING_NONE for verb, *_ in _gits(line))
 
 
 def _command(words: list[str]) -> list[str]:
@@ -241,7 +253,7 @@ class Lines:
                 words = self.instead(push, one)
                 if words is not None:
                     return words
-        return line
+        return (self.instead(False, None) if reads_objects(line) else None) or line
 
     def instead(self, push: bool, remote: str | None) -> str | None:
         """The `next:` of the refusal of root's `tessr` at `remote`, and at each other that git contacts by itself beside it; None
@@ -257,15 +269,21 @@ class Lines:
     def _refuse(self, push: bool, remote: str | None) -> None:
         git, folder, home = self.git, str(self.git.worktree), self.git.environment.variables.get("HOME")
         if remote is not None:
-            addresses = _addresses(git, (), push, remote, folder, home)
-            if addresses is None:
-                raise untold(remote, "no address of this remote")
-            for address in addresses:
-                name = _protocol(address, home)
-                if name not in FILE and name not in git.root_s_protocols():
-                    raise refused_protocol(remote, name)
+            self._refuse_protocol(push, remote)
             refuse(git, (), push, remote, folder, home, remote)
         named_beside(git, remote, folder, home)
+        for name in filter(None, _contacts(git).beside(remote)):
+            self._refuse_protocol(False, name)
+
+    def _refuse_protocol(self, push: bool, remote: str) -> None:
+        home = self.git.environment.variables.get("HOME")
+        addresses = _addresses(self.git, (), push, remote, str(self.git.worktree), home)
+        if addresses is None:
+            raise untold(remote, "no address of this remote")
+        for address in addresses:
+            name = _protocol(address, home)
+            if name not in FILE and name not in self.git.root_s_protocols():
+                raise refused_protocol(remote, name)
 
     def _chosen(self) -> list[str]:
         """The remote that git takes where it is given none: that of the branch, else `origin`; every one where neither is."""

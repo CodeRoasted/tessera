@@ -13,11 +13,14 @@ document unaddressable (`E-FORM-ANCHOR`, `E-FORM-LABEL`), located at `<path>:<li
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from ..foundation.errors import literal, pattern_in_next
 from ..foundation.slug import DEFAULT_POLICY, slug
-from .markdown import Block, Document, front_matter_title, parse, plain_text
+from .markdown import (Block, Document, SourceLine, TopHeadings, front_matter_title, front_matter_title_lines, parse,
+                       plain_text, top_headings)
 
 ANCHOR_GRAMMAR = re.compile(r"[A-Za-z][A-Za-z0-9-]{0,31}\Z")
 _ANCHOR_SHAPED = re.compile(r"\{#\S*\}\Z")
@@ -257,12 +260,18 @@ MISSING_LABEL = "a heading lacks a required label"
 """The message of the `E-FORM-LABEL` a heading without its required label gets (AC-49)."""
 
 
+def _label_in_next(rule: LabelRule, entry_id: str) -> str:
+    """The label of `rule` as a heading of `entry_id` holds it, empty where a `next:` does not repeat its syntax."""
+    literals = [part for part in parse_syntax(rule.syntax) if isinstance(part, str)]
+    return pattern_in_next(render_label(rule, "<label>", entry_id), literals, "", quotes=True)
+
+
 def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:
     """That refusal's `next:` (AC-49, ADR-4.2): each required heading rule's label as a heading of `entry_id`
     holds it, in the order the form declares them, joined by `, ` and the last by ` or `; `{{` and `}}` as single
     braces, the identity fields as that entry's and the label field as `<label>`, so a reader copies the syntax rather
     than the configuration's escape."""
-    written = [f'"{render_label(rule, "<label>", entry_id)}" ({rule.shape})' for rule in rules]
+    written = [f"{_label_in_next(rule, entry_id) or 'the syntax named above'} ({rule.shape})" for rule in rules]
     listed = written[0] if len(written) == 1 else f"{', '.join(written[:-1])} or {written[-1]}"
     return f"write the label as {listed} in this heading"
 
@@ -369,6 +378,16 @@ def _heading_of(block: Block) -> _Heading:
     return _Heading(block, block.level, raw, first.line, first.column + leading)
 
 
+def _title_heading(headings: list[_Heading]) -> _Heading | None:
+    """The root title among a document's top-level headings: the first one, where it alone has the level 1."""
+    return headings[0] if headings and headings[0].level == 1 and sum(h.level == 1 for h in headings) == 1 else None
+
+
+def _title_text(title: _Heading | None, source: Sequence[SourceLine]) -> str:
+    """The text of the root title on one line, else the title the front matter states (UGD-8.1.6), else empty."""
+    return _one_line(title.text) if title is not None else front_matter_title(source) or ""
+
+
 def _structure(document: Document, row: bool = False) -> tuple[_Heading | None, list[_Heading], list[_Item]]:
     """The root title (if any), the top-level headings that are sections, and every addressable list item
     (top-level lists, and lists that are direct children of an item), in document order. A file registry's
@@ -378,7 +397,7 @@ def _structure(document: Document, row: bool = False) -> tuple[_Heading | None, 
         first = document.root.children[0] if document.root.children else None
         title = headings[0] if headings and first is headings[0].block else None
     else:
-        title = headings[0] if headings and headings[0].level == 1 and sum(h.level == 1 for h in headings) == 1 else None
+        title = _title_heading(headings)
     sections = [heading for heading in headings if heading is not title]
     items: list[_Item] = []
     current: _Heading | None = None
@@ -475,8 +494,7 @@ def _root(document: Document, entry_id: str, title: _Heading | None, row: bool) 
     if not document.source:
         return Node(entry_id, "root", 1, 0, 0, 0)
     root = Node(entry_id, "root", 1, len(document.source), 0, document.size)
-    stated = None if row or title is not None else front_matter_title(document.source)
-    root.title = _one_line(title.text) if title is not None else stated or ""
+    root.title = "" if row and title is None else _title_text(title, document.source)
     root.text_line = title.block.start_line if title is not None else 0
     return root
 
@@ -651,7 +669,21 @@ def _declared_spans(block: Block, start: int, end: int, leading: int = 0) -> tup
 
 
 def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, row: bool = False) -> NodeTable:
-    document = parse(data, tables=row)
+    return _declared(parse(data, tables=row), data, entry_id, form, slugs, row)
+
+
+def heading_table(data: bytes, entry_id: str, form: DocumentForm | None, known: TopHeadings | None = None) -> NodeTable | None:
+    """`node_table` of a document whose form reads its headings alone, its segments an earlier document held not read again
+    (`top_headings`, `known`); None under a form that reads more."""
+    if form is None or form.unlabelled != UNLABELLED_NONE or any(rule.on != "heading" for rule in form.labels):
+        return None
+    found = top_headings(data, tables=False, known=known)
+    root = Block("document", 1)
+    root.children = found.headings
+    return _declared(Document(found.source, root, {}), data, entry_id, form, DEFAULT_POLICY, False)
+
+
+def _declared(document: Document, data: bytes, entry_id: str, form: DocumentForm, slugs: str, row: bool) -> NodeTable:
     title, sections, items = _structure(document, row)
     compiled = [compile_rule(rule) for rule in form.labels]
     heading_rules = [rule for rule in compiled if rule.rule.on == "heading"]
@@ -706,7 +738,9 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
         match = chosen(heading.text, matches, heading.line, heading.column)
         if required and not any(rule.rule.required for rule, _ in matches):
             errors.append(_label_error(heading.line, heading.column + 1, MISSING_LABEL,
-                                       heading.text or "an empty heading", missing_label_next(required, entry_id)))
+                                       (heading.text or "an empty heading") + "".join(
+                                           f"; the label's syntax is {literal(rule.syntax)}" for rule in required
+                                           if not _label_in_next(rule, entry_id)), missing_label_next(required, entry_id)))
         if match is None:
             continue
         rule, found = match
@@ -847,6 +881,24 @@ def root_title(document: Document) -> str:
     """The root title of the entry `document` holds, parsed already, as `default_table` reads it: its root title
     heading's text on one line, else the title its front matter states, else empty."""
     return _root(document, "X-1", _structure(document)[0], False).title
+
+
+def document_title(data: bytes) -> str:
+    """`root_title` of the document that `data` holds, its headings read by the segments that its versions share
+    (`top_headings`)."""
+    document = top_headings(data)
+    return _title_text(_title_heading([_heading_of(block) for block in document.headings]), document.source) \
+        if len(document.source) else ""
+
+
+def body_text(data: bytes) -> str:
+    """A document's text less the lines of its root title (`root_title`), what is blank at the end of a line and around the
+    text left out."""
+    document = parse(data)
+    title = _structure(document)[0]
+    said = range(title.block.start_line - 1, title.block.end_line) if title is not None \
+        else front_matter_title_lines(document.source)
+    return "\n".join(line.text.rstrip() for at, line in enumerate(document.source) if at not in said).strip()
 
 
 def node_table(data: bytes, entry_id: str, form: DocumentForm | None, slugs: str = DEFAULT_POLICY,

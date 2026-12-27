@@ -212,6 +212,60 @@ def test_a_clone_too_shallow_to_prove_that_two_grants_are_one_document_releases_
     keeps(printed(world, tip), "DEC-1", "DEC-2")
 
 
+# -- one number, two documents at one path ------------------------------------------------------------------------------
+
+def given_twice(world, remotes: str, clones: str):
+    """DEC-3 minted by `author` in the remote's history, titled `remotes`, and by `old` in one of its own, titled
+    `clones`; both stand at `DEC-3.md`, and `main` holds the first."""
+    remote, author, old = stale(world)
+    both = world.remote_refs(remote)[ALLOC]
+    assert ok(world, old, "mint", "adr", clones, "--json").json()["path"] == "docs/adr/DEC-3.md"
+    set_ref(world, remote, ALLOC, both)
+    assert ok(world, author, "mint", "adr", remotes, "--json").json()["path"] == "docs/adr/DEC-3.md"
+    land(world, author, "A third decision")
+    return remote, author, old
+
+
+def said_twice(lines: list[str]) -> list[str]:
+    return [line for line in lines if "two histories gave it" in line]
+
+
+def test_a_number_that_two_histories_gave_under_two_titles_is_kept_and_told(world):
+    # refs: AC-637, ADR-13.2
+    _, _, old = given_twice(world, "Harbour gate", "Day shift")
+    lines = printed(world, old)
+    assert len([line for line in lines if line.startswith("parent ")]) == 2, "\n".join(lines)
+    keeps(lines, "DEC-1", "DEC-2", "DEC-3")
+    told = 'kept DEC-3: two histories gave it to docs/adr/DEC-3.md, as "Harbour gate" and as "Day shift"'
+    assert said_twice(lines) == [told], "\n".join(lines)
+    assert lines[lines.index("kept 3: DEC-1, DEC-2, DEC-3") + 1] == told, "under `kept`"
+    assert plan(world, old)["kept_twice"] == [
+        {"id": "DEC-3", "number": 3, "path": "docs/adr/DEC-3.md", "titles": ["Harbour gate", "Day shift"]}]
+
+
+@pytest.mark.parametrize("why", ["one title", "one grant"])
+def test_a_number_that_both_histories_mean_alike_is_kept_with_no_word(world, why):
+    # refs: AC-637, ADR-13.2
+    if why == "one title":
+        _, _, old = given_twice(world, "Harbour gate", "Harbour gate")
+    else:
+        remote, author, old = stale(world)
+        minted = ok(world, author, "mint", "adr", "Day shift", "--json").json()
+        land(world, author, "A third decision")
+        both = world.remote_refs(remote)[ALLOC]
+        synced(world, old)
+        and_back(world, old, "DEC-1")
+        set_ref(world, remote, ALLOC, both)
+        and_back(world, author, "DEC-2")
+        write_lf(author / minted["path"], "# Harbour gate\n\nThe text under its later title.\n")
+        land(world, author, "A new title")
+    lines = printed(world, old)
+    assert len([line for line in lines if line.startswith("parent ")]) == 2, "\n".join(lines)
+    keeps(lines, "DEC-1", "DEC-2", "DEC-3")
+    assert said_twice(lines) == [], "\n".join(lines)
+    assert "kept_twice" not in plan(world, old)
+
+
 # -- what is released, and what is kept by chance ---------------------------------------------------------------------
 
 def test_an_unnumbered_file_that_landed_is_released(world):

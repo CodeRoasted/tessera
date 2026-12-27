@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from support.recording_git import recorded, recording
+from support.recording_git import counting, recorded
 from support.view import ok
 from support.world import write_lf as _write_lf
 
@@ -58,7 +58,7 @@ def test_a_timestamp_is_adopted_with_one_line_and_the_work_of_a_near_number(worl
         planned = ok(world.tessr(clone, "adopt", path, "--plan"), "the plan")
         assert planned.out.count("skip") == 1 and f"would skip {skipped}" in planned.out.splitlines(), planned.out
         world.tessr(clone, "system", "engine", "stop")
-        env, log = recording(world, f"git-{number}")
+        env, log = counting(world, f"git-{number}")
         adopted = ok(world.tessr(clone, "adopt", path, env=env), "the adoption")
         world.tessr(clone, "system", "engine", "stop")
         assert f"adopted ZK-{number}\t{path}" in adopted.out.splitlines(), adopted.out

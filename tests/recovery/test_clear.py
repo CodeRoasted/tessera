@@ -361,7 +361,9 @@ def test_ac354_a_mark_this_clone_cannot_place_is_dropped_up_to_the_witness_count
     b = fixture.b
     path = b / ".git/tessera/high-water.json"
     held = {name: mark for name, mark in json.loads(path.read_text("utf-8")).items() if name != "adr"}
-    written_marks = {**held, key: {**seen["adr"], "counter": counter}}
+    of_other = {"counter": f"{counter}\n", "registry": "other\n", "prefixes": "OTH\n"}
+    head = seen["adr"]["ledger"] if key == "adr" else raw_commit(world, b, of_other, f"Ledger other at {counter}")
+    written_marks = {**held, key: {"ledger": head, "counter": counter}}
     write_lf(path, json.dumps(written_marks))
     viewed = world.git(b, "rev-parse", "refs/tessera/fetched/origin/adr")
     brought = {"ledger": viewed, "counter": int(world.ledger_file(b, viewed, "counter"))}

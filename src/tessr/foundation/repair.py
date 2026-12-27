@@ -236,7 +236,7 @@ def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
                          for suffix in sorted(held, key=lambda one: (FIRST.index(one) if one in FIRST else len(FIRST), one)))
         kept = places.path(f"{name_of_folder}/pack")
         line = places.line(f"mkdir -p {kept}", f"mv {files} {kept}/")
-        return git.fetched_again(f"move the damaged pack aside, which git fetches again: {unset.first}{line}{unset.last}")
+        return git.kept_from_promisors() or f"move the damaged pack aside, which git fetches again: {unset.first}{line}{unset.last}"
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
     folder = places.path(name_of_folder)

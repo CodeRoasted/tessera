@@ -503,7 +503,8 @@ guessing which file a vanished one became.
   committed starts from what `init` decided.
 - **States are derived per Judged tree** (a commit, the staged content, the working tree); the
   Ledger stores only active, retired or released (RUL-13):
-  - **bound**: the recorded locator exists in the tree, whatever its content;
+  - **bound**: the recorded locator exists in the tree, whatever its content, save where another document has taken the
+    place or names change hands (below);
   - **bound, followed**: the locator is absent and git proves an exact move (the same Entry at
     exactly one new path, step by step along first-parent history; bytes compared with every line
     terminator written as LF, the body hash's canonical form, ADR-6.2, and, only when no new path is
@@ -521,8 +522,10 @@ guessing which file a vanished one became.
   Citation through a refactor, and gives a number back to the landed document that states it, ADR-2.2); `retire <id>`
   (the number is never given to another unless the Horizon moves past it, ADR-6.2, the file is not touched, and only
   `tessr ledger restore` returns the Entry, to the same number: RUL-180, ADR-34.2.3); and the exact move, which git
-  proves. Nothing else is inferred: no similarity matching, no automatic retire. Proven moves on the default branch are
-  recorded by `sync` (RUL-29); a feature branch's moves stay derived.
+  proves. A document that a branch adds at a number's place is the Entry's when it has the text or the title recorded
+  for that number (RUL-13; *A place keeps its Entry's document*, below). Nothing else is inferred: no similarity
+  matching, no automatic retire. Proven moves on the default branch are recorded by `sync` (RUL-29); a feature branch's
+  moves stay derived.
 - **A relink travels with its branch** (decided on 2026-11-11, from the review of UG-2.1). `relink <id> <path>` writes the
   line `relink\t<id>\t<path>` in the tree's moves file, the Address map of ADR-6.2, and no Ledger.
   - In a tree that holds the line, the Entry is **bound, relinked** at that path while its recorded locator is
@@ -531,17 +534,57 @@ guessing which file a vanished one became.
   - `sync` records it, `op` `relink <n>`, once the line is on the default branch's commit, as it records the moves
     proven there: the Ledger's locators describe the default branch, and only what landed reaches them. A recorded
     line is inert, and `sync` deletes it from the working tree when it records it, or meets it already recorded:
-    the moves file keeps no line the Ledger holds (ADR-6.2).
+    the moves file keeps no line the Ledger holds (ADR-6.2). A line whose path is the Entry's recorded locator, which
+    says whose document stands there, records nothing: `sync`, and the validation of a draft, delete it once the default
+    branch's commit holds a document at that place, and keep it until then.
   - `sync` run on a branch also writes a `relink` line for each Entry the branch binds by a proven move to a file
     that is not the same Entry as its file at the recorded locator on the default branch: a squash merge folds the
     branch into one step, which the move rule cannot follow, and the line lands with it. It writes one too where the
     default branch still holds a file at the new path, whatever that file is: in one step that path is changed, not
-    added, and the move rule follows a move to an added path alone.
-  - Two lines that relink one Entry to two paths, as a union merge of two branches can leave them, are
+    added, and the move rule follows a move to an added path alone. A path the Ledger records for another Entry is
+    never such a move: names change hands there (below).
+  - **A line met again.** A document can go back to a path that it had. A branch can also still hold the line that took
+    it there the first time. The two lines have the same bytes, so the files say whether the line counts. The question
+    is asked only of a line to a path that the Ledger recorded for the Entry before, and does not record for it now. A
+    file is the Entry's document when the Ledger recorded its text for that Entry, or else its title.
+
+    | The Entry | The line counts where |
+    |---|---|
+    | is active, and no line takes it to a path that it never had | its document is at the line's path and not at the recorded one; or no file stands at the recorded path, and the line's file is no other Entry's document |
+    | is active, and another line takes it to a path that it never had | its document is at the line's path. The two lines then conflict, and the user keeps one |
+    | is a row of a File registry | its row stands at the line's key, and none stands at the recorded key |
+    | is retired | nowhere |
+
+    A line that does not count is an **old line**. It binds nothing, is no finding, and conflicts with no line. `check`
+    and the hook tell it, wherever it came from, and `sync` deletes it:
+
+    ```
+    tessr: notice[moves]: .tessera/moves:4 puts ADR-5 at docs/adr/old.md, where the Ledger had it before; ADR-5 is at docs/adr/other.md now, so the line counts for nothing, and tessr sync deletes it
+    ```
+
+    `relink` never writes an old line. It refuses one with `E-RELINK-TARGET`, and its `next:`, like that of the finding,
+    is `give the file a new name: git mv <path> <a new name>`, for a name that the Entry never had. This happens in one
+    case: the Ledger knows neither the text nor the title of the document, and another file stands at the recorded path.
+    The relink to the new name is then accepted: where neither file has a title or a recorded text, the line holds
+    though that other file stands.
+  - **Lines that answer again.** Lines met again can answer a whole exchange or turn (below). A branch still holds the
+    lines of an earlier exchange, and the same two files then exchange their names, or their texts are rewritten in
+    place. The files are the same in both cases, and nothing in a line says when it was written. So the lines count, and
+    each number follows its document. `check` and the hook name the lines and the numbers that they moved, in every tree
+    that holds them:
+
+    ```
+    tessr: notice[moves]: .tessera/moves:4 and .tessera/moves:5 take ADR-5 to docs/adr/other.md and ADR-6 to docs/adr/old.md, where the Ledger had them before; if nobody wrote these lines for this change, delete them, and tessr check asks
+    ```
+  - Two lines, neither an old one, that relink one Entry to two paths, as a union merge of two branches can leave them, are
     `E-MOVES-CONFLICT` and neither is followed; while they stand, every finding of that Entry or of a file a line
     names gives the conflict's `next:`, keep one line, never `relink`, which would add a third; a line whose Entry
-    is bound at its recorded locator, or retired, or whose path the tree lacks, is `E-MOVES-LINE` and inert.
+    is bound at its recorded locator, or retired, or whose path the tree lacks, is `E-MOVES-LINE` and inert, save a
+    line that a change of names needs, and a line whose path is that locator (below).
     `retire` refuses an Entry its working tree's moves file relinks.
+  - `relink` reads its id as the working tree's configuration does, else as the default branch's does, so the command
+    that `check` prints runs while a change of prefix has not landed. In the line's path, a row's id under a former
+    prefix is the same place (ADR-1.2).
   - A pending Entry may be relinked: since `relink` writes only a line, it can bind again an Entry an earlier
     build relinked straight into the Ledger from a branch that never landed, and `sync` records it once the line
     lands. `E-CITE-PENDING` names both causes of a pending Entry, an unlanded mint and such a relink.
@@ -551,6 +594,382 @@ guessing which file a vanished one became.
   - **What breaks if this is wrong.** A relink written to the Ledger at once moves the locator for every clone
     before its branch lands: every default branch reads the Entry pending, `E-CITE-PENDING` turns its citations
     red, and an abandoned branch leaves it pending for good.
+- **A number stays with its document when names change hands.** Take ADR-5 at `old.md` and ADR-6 at `other.md`. In a
+  **shift**, `other.md` is renamed `third.md`, and `old.md` takes the name `other.md`. In an **exchange**, each file
+  takes the other's name. In a **turn**, three files or more do so in a round. The Ledger records a path for each
+  number. With no rule, ADR-6 would name ADR-5's document, each Citation of it would lead there, and `check` would pass.
+  - **Whose a document is, the Ledger says.** A document is an Entry's **by the record** when its text is one that the
+    Ledger recorded for that Entry, else when its title is. The titles are those the number was given under and those of
+    its recorded texts. A text or a title recorded for two entries, as that of a retired page adopted again, says only
+    that the document is no third one's. No commit is asked: a commit says which file stood at a name, and here the
+    names move. A recorded text that this clone does not hold, as that of a page minted elsewhere, is compared by its
+    blob's id alone, and is never `E-GIT`.
+  - **One record, read by every step.** It gives each Entry one place, with its texts and its titles. The place is the
+    path of the landed `relink` line that holds, else the Ledger's. The texts and the titles are the Ledger's. Each step
+    of this rule reads that record for where an Entry is recorded and for whose a document is. So `check` refuses the
+    same entries before `tessr sync` records a landed line and after it. In a question on two files (below), the file
+    asked about can differ. Only the path at which the judged tree binds an Entry is asked of the Ledger and of the
+    tree's own lines, since the tree may hold or delete a landed line.
+  - **A number given on a branch that has not landed** changes nothing in what the default branch and the other authors
+    are asked. Its row is in the Ledger, and its document is neither in the judged tree nor on the default branch. No
+    text and no title of that row then says whose a document is. A file at the path of that row is not its document
+    where the file may be another Entry's: the record says so, or the Ledger or a line puts there an Entry that no file
+    known for its document holds. The number is then pending, and the file gets the finding it would get had the number
+    never been given. Where that finding is a question, its adoption is never offered alone, since that would give the
+    document a second number. A file that holds the recorded text of that number is offered the relink of the number in
+    place of an adoption. In a tree that holds its document, moved or edited too, the number keeps its text and its
+    title. The limits below name a page whose adoption is still offered alone there: one that no commit holds yet, moved
+    and changed too.
+  - **Where a document should be.** An Entry's **home** is the path where the default branch's commit binds it, and its
+    document is the text there. The place and the text of the record are read instead in three cases: another Entry's
+    document stands at that home by the record, while the other's own home has lost it; the default branch does not hold
+    the Entry; the Entry's document stands at another's home. The text of the record is read only where it is recorded
+    for that Entry alone. A retired Entry's home is its recorded path.
+  - **When a document has moved.** Its home no longer holds it, and exactly one file of its Registry does. The file is
+    known by the document's text, under the move rule's two forms, else by a text recorded for that Entry alone, else by
+    its title. The title counts where no other Entry's document has it, and where the file at the home neither has it
+    nor is the document under a new title. Where another Entry's document stands at its home, one more file is its
+    document: the only one that stands at a name that a moved document left, has a text recorded for no entry, and has
+    the same title, or none where the document has none. A document that its home still holds has moved too where the
+    tree binds its Entry elsewhere, as a line or a move that no `sync` has recorded leaves it.
+  - **When names have changed hands.** A moved document stands at another Entry's home, or at a path that the tree binds
+    another Entry to. The name it left is free, or another moved document has taken it. It may hold any other text only
+    where the document took the place of an Entry whose own document moved too. Everywhere else a new text at an Entry's
+    path is an edit of it, and the Entry stays. The default branch's own commit is judged as any tree is.
+  - **The finding.** Each active Entry whose document moved in a change of names, and that the tree binds elsewhere or
+    nowhere, is `E-ENTRY-UNBOUND`. It stands at the name that the document left. Its message gives the document's title
+    and its path. Where the default branch holds the change itself, it says so, for a reader who did not make it:
+
+    ```
+    tessr: error[E-ENTRY-UNBOUND]: docs/adr/old.md: ADR-5 is unbound in the default tree: names changed hands and its document, "Cold store", stands at docs/adr/other.md; main holds this change, and no relink line says it; expected ADR-5's document at docs/adr/old.md, or a relink line that says where it is, found another document at docs/adr/old.md.
+    ```
+
+  - **What the `next:` says.** Where the tree can mean two things, it is a choice, and `check` changes nothing. The
+    first row that applies answers:
+
+    | The tree | The `next:` | Why |
+    |---|---|---|
+    | the default branch made this change of names, and the branch holds a moved document where their fork held it | `git merge <default branch>` | a line written here would undo what landed |
+    | the first name of a shift holds another text | `if <the first name> is a new document: git mv <the first name> <a new name>; if it is <its Entry> rewritten: git mv <where that Entry's document stands> <a new name>` | no line can tell it, since the first Entry's recorded path stands |
+    | an exchange or a turn, with no relink line of its entries | `if the files changed names: <the row below that applies>; if each number is right where it stands: give <the paths> each a new title` | two titles exchanged in place, both bodies rewritten since, leave the same files, and an old exchange may have been cited as it stands |
+    | relink lines can bind each of its entries | `tessr relink <id> <its document's path>` | in a shift one number has no file where it stood, so only the names can have moved |
+    | one document alone moved, over another active Entry's, which no file holds any more | `to put the name back: git mv <path> <its home>; if the text is <the other>'s new version: tessr retire <id> --by <the other>` | a new version and a mistake leave the same files |
+    | any other | the names put back, by `git mv` | the message says why no line can hold |
+
+  - **After an answer.** One line written answers for the whole round: each other finding of it gives its relink alone.
+    New titles answer with no line: the record then gives no file to another number, and each number stays at its path.
+    The `next:` asks for a new title in each file, so that none keeps a title recorded for another number.
+  - **After the choice of a first name.** Once a new document has left that name, the two relinks hold. Once the
+    rewritten Entry's old text has left the other name, that text is one left beside its home (below). Where the first
+    name is no Entry's home any more, only a new document can stand there, and the `next:` is `give the file a new
+    name: git mv <path> <a new name>`.
+  - **After a document is put back from over another's.** In the table, one document alone stands over another Entry's,
+    and the choice is to put its name back or to retire its Entry. After the `git mv`, the other Entry is unbound, and
+    its own finding restores its file or retires it. Two trees get that `git mv` with no choice: one of a Temporary
+    Registry, and one with an unregistered file, which may be the document that was lost.
+  - **Where no line can hold.** A name states another number, a member is retired, the Registry is temporary, or a
+    document is not found or was adopted under another number. Where a home is free, the `next:` is the `git mv` that
+    brings its document back. Else it is one line that takes the whole round through a free name, `to put the names
+    back: git mv <a home> <a new name> && git mv <its document> <that home> && git mv <that new name> <the last home>`.
+    Inside a choice, the condition stands in place of those first words (AC-39: a line that starts with a command holds
+    no blank). It is never a `git checkout`, which would drop the edits that are not staged.
+  - **The lines are read together.** A `relink` line also holds while its Entry's recorded path stands, when another
+    line that holds gives that path to another Entry. A line to a path recorded for another Entry holds only when a line
+    that holds takes that Entry elsewhere. So one branch carries a whole change of names, and lands it by any merge. One
+    line alone binds nothing: it is no `E-MOVES-LINE`, its own Entry has no finding, and the entries whose lines are
+    missing keep the tree refused. `sync` records them together too: a move or a line to a path that the Ledger records
+    for another active Entry waits until that Entry's own is recorded. Else the Ledger would hold two entries at one
+    path.
+  - **What `relink` accepts here.** The line of a finding is accepted, though the recorded path stands or is another
+    Entry's. `--now` is refused `E-RELINK-BOUND` for each such line, landed or not. Another Entry's document is refused
+    `E-RELINK-TARGET`. Until the lines are written, `resolve` answers a bound Entry at its recorded path.
+  - **A move that git follows onto another document,** another Entry's, or, in a change of names, a new one while the
+    Entry's own stands elsewhere, is no move of that Entry. The file's own Entry gets its relink there. No move leads an
+    Entry to a file that a line gives another. The Entry whose move it is not is unbound, with the relink to its own
+    document, or the restore of its file, and the name it left is free. `sync` records no move, and no line, to a file
+    whose text is recorded for another Entry and not for its own: the text would then be recorded for both. Nor is that
+    file a retired Entry's, moved: `adopt` of it is accepted.
+  - **A text left beside its home.** An unregistered file holds the document of one active Entry, under the move rule's
+    two forms, while the Entry's own file holds another. A document renamed under a new text leaves that tree, and so
+    does a page rewritten, its old text kept elsewhere. The `next:` is `if it is <id>, moved: rename or delete <its
+    file>, then: tessr relink <id> <path>; if it is a new document: tessr adopt <path> --plan`. Where git already
+    follows the Entry elsewhere, the first action is the relink alone, and `relink` accepts it for the file that holds
+    the text and for the one git follows it to. Until the choice is made, `sync` writes no line for that Entry.
+  - **Two files for one Entry.** An Entry can be bound to a file whose text and title are recorded for no entry, while
+    an unregistered file can be its document too. That file has a text recorded for nobody. It has the Entry's title; or
+    its title is recorded for nobody either, and it stands where the Ledger has or had the Entry, or where a line of the
+    tree puts it. Such a tree is left by a document renamed and edited while a new page takes its name, and by one that
+    goes back to a name it had, edited, while a new page takes the one it left. So `check` asks, with the choice of a
+    text left beside its home. The message says what `ADR-5` was, so that a person who opens both files can answer:
+
+    ```
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/adr/old.md: the file may be ADR-5's document: ADR-5 was "Cold store", and its file docs/adr/fresh.md holds another text; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
+      next: if it is ADR-5, moved: rename or delete docs/adr/fresh.md, then: tessr relink ADR-5 docs/adr/old.md; if it is a new document: tessr adopt docs/adr/old.md --plan
+    ```
+
+    - What it was is the title of the last text that the Ledger recorded for it. With no title, it is the first line of
+      that text, its front matter left out: `ADR-5 began "The porter alone holds the key"`, cut after 60 characters with
+      `…`. With no line, it is `ADR-5 was a page with no text`. Where the clone lacks that text and the Ledger holds no
+      title, the message starts at `its file`. Only this refusal reads that text.
+    - Where an active Entry is unbound beside them, AC-30's choice stands in place of the last action. The finding of
+      that Entry, in `check` and in `resolve`, names `<its file>`, never the file asked about.
+    - Nothing is asked where the default branch holds the Entry's file as the tree does, and holds none of the others.
+  - **While one of these two questions stands,** a line that puts the Entry at either file is no `E-MOVES-LINE`, whose
+    `next:` would delete a true line. No notice names the Entry. No `sync` run in a working tree that asks records a
+    place for it, on any branch: neither `tessr sync` nor the one that `adopt`, the commit hook and other commands run
+    first. On the default branch, a false line, once recorded, could no longer be taken back by its deletion. On a
+    branch, the place of a landed line, recorded by the adoption that is the answer, would have that adoption refused. A
+    clone whose tree asks nothing still records it.
+  - **A blank gets no such question.** An empty file, a text that the default branch holds at two paths, or a text
+    recorded for two entries says nothing of whose it is: its copy is adopted as any new file. So is a branch's copy of
+    a text recorded for an Entry whose file the default branch has rewritten since, as a template filled in, then copied
+    again. Where the default branch holds that copy itself, under the same name or one the branch changed since, the
+    question stands.
+  - **What no `next:` offers.** None offers an Entry a file that holds another Entry's document and not its own, nor any
+    file but its own document where that stands. The record is enough to withhold a file. None offers the adoption alone
+    of a file that holds the recorded text of an active Entry that the tree binds nowhere.
+  - **A line that says otherwise.** Where the tree holds a relink line that takes the Entry elsewhere, `relink` is
+    refused, so a `next:` that would offer it says `edit or delete the line of .tessera/moves that says where it is`. A
+    landed line can name a place where another Entry's document stands now. Its Entry then has the finding, and `sync`
+    records nothing of the Entry while the finding stands.
+  - **What waits.** While a finding of this rule stands in a Registry, each of its unregistered files has the `next:` of
+    its own Entry's finding, else of the first one. A file that states a pending Entry's id keeps AC-30's answer.
+  - **A restore never brings back another Entry's document.** Where the default branch holds another Entry's document at
+    an unbound Entry's path, by the record, the finding offers no `git checkout` of it, and says to put the file back.
+    The old text is in the commit before the rename.
+  - **A branch that is behind.** A file that the branch did not create is never adopted there. The commit the branch
+    forked from holds a file at that path, and the default branch has changed, moved or deleted it since: the `next:` is
+    `git merge <default branch>`, whatever the text. No text says whose the file is, since the default branch may have
+    edited the document after moving it. Three findings more have that `next:`: a file that is, by the record, the
+    document of an Entry that the default branch has renamed since the fork, and the tree binds nowhere; an unbound
+    Entry whose document stands at a file that the branch did not create; and the first row of the table. A relink
+    accepted there would land, and git's own merge would then put one document's text at the other's name. Once that
+    merge is being made, or made with the file kept, no `next:` names it again. The file gets the relink of its Entry,
+    or, where its title alone says whose it is, the choice between that relink and its adoption. `resolve` of the Entry
+    names the same relink. A pending Entry's earlier file keeps its relink. A branch that never merges the default
+    branch takes the files alone, `git checkout <default branch> -- <their paths there>`, and deletes the file that a
+    shift left.
+  - **One file, one answer,** the first of these that applies: the act its branch drafted; the finding of a change of
+    names; `git merge`; the answer of another document at an Entry's place (below); the relink or the choice of a
+    pending Entry, and of a number whose document landed at another place (ADR-2.2); the choice of a text left beside
+    its home, or of two files for one Entry; the number its name states; AC-30's choice; its adoption. `relink` accepts
+    what that answer names, and no other file of these. The hook, and the adoption of a folder, withhold a moved
+    document, a file that waits for the merge, another document at an Entry's place, and a file of either question on
+    one Entry's document.
+  - **A change of names that landed with no check** is read from the record, long after and through later edits. The
+    default branch's `check` is then red, with the lines or the choice that a branch would have got. Either action, run
+    on a branch and landed, clears it. Where one of the two lines landed, the finding gives the other, and never says to
+    delete the one that is true. Where a landed line put an Entry at its home, the `next:` is to edit or delete that
+    line, and the finding then gives the one to write.
+  - **Its sections follow it, where the number does.** A step of the first-parent history can change names, a merge of
+    the default branch too. An Entry's history then goes on at the path that its document left, for the identity of its
+    sections too (ADR-6.2), but only where the Entry moved with its document. The record says which document of the step
+    was the Entry's before it. The Entry moved with that document where one of these holds:
+    - the document that stands at the Entry's path after the step is its own by the record;
+    - a `relink` line takes the Entry to the name that its document took. The step's commit adds the line, or a later
+      commit or the Judged tree does, before the Entry's next move;
+    - a `relink` line from before the step had the Entry at the name that its document left, and the Judged tree, or a
+      commit before the Entry's next move, has the Entry at the name that its document took;
+    - the name that its document took held no file before the step.
+
+    So a Citation whose file and section nobody edited is not questioned after a merge, whether `tessr sync` has
+    recorded and deleted the lines or not. The lines, read in the history of `.tessera/moves`, answer for a document
+    that the record does not know. Else the number stayed where it stands, and its history stays at its path. Each
+    Citation from before the step, of a section whose title differs, then asks for its `tessr fix confirm`.
+
+    Where the record knows no document of the step, the documents are the texts of the commit before it. A document
+    changes names there when the document whose name it took moved too, and so does that one. An edit squashed with the
+    change of names asks nothing of the sections it left alone, where the Ledger recorded the text from before it.
+  - **The limits.** The rule knows a document by a recorded text or by its title. In each tree below, that is not enough
+    to say where every document went. A number can then name another document with no finding, or a `next:` can leave
+    out one of two meanings:
+    - a document whose text and title have both changed since the Ledger recorded them. So exchange first, run the
+      lines, then retitle;
+    - two documents with no title, or with one title, that exchange names and are both edited: no finding. Landed so
+      after another change of names, their choice can leave out one of the two entries;
+    - a document with no title, edited too, in a shift. Its Entry is unbound with no word of where the document stands,
+      and AC-30's choice can offer that Entry another document;
+    - one document put over another's, active or retired, once it has landed, or with a new text at its old name. The
+      branch alone tells it, by the notice on a title that is another Entry's (below). Where neither the document nor
+      the new text has a title, the tree reads as an exchange with one file edited, and neither action of its choice is
+      true;
+    - a new document written in an Entry's file: it is an edit of it;
+    - a document renamed to a retired Entry's path, under a new text at its old name: the Entry stays with the new text,
+      and the file reads as the retired one's;
+    - two moved documents whose texts are equal, as two empty files are, and a document that stands at two paths, as a
+      merge can leave it. The rule cannot say that such a document moved, so a whole turn that takes it in is unseen;
+    - a document that the default branch holds at another path too, as an archived copy or as a file that a merge kept
+      twice. Renamed under a new text, it is offered its adoption alone;
+    - a document with no title or under a new one, edited, and renamed to a name that the Ledger never had for it, while
+      a new text takes its old name; and one renamed so, unedited, on a branch that is behind a default branch that
+      edited it: each is offered its adoption alone;
+    - an exchange landed with no check, then a move of one of the two files that a build without this rule recorded: the
+      Ledger holds that document's text for both numbers, and nothing says whose it is;
+    - a number that two histories of a Ledger gave to two documents at one path: once a reset has joined them, both
+      titles are the Entry's by the record. The plan of the reset names it (ADR-13.2), and nothing else does;
+    - a retired Entry's document adopted again under a new number, then exchanged and landed with no check: the branch
+      is refused, and the default branch is not;
+    - names changed again on a default branch that is red for a document renamed under a new text, its choice never
+      answered: the new text is taken for the Entry's document, and the document itself can be offered its adoption
+      alone, a second number. So answer a red default branch first, or run `tessr relink <id> <its document's path>`;
+    - an exchange that lines of an earlier one answer, though nobody wrote them for it: the notice alone tells it;
+    - an exchange made again while the landed lines of the first one are not recorded: the `next:` is to edit or delete
+      them, and does not say that a new title in each file answers too;
+    - an old line whose path holds a new text, while no file stands at its Entry's recorded path: the line takes that
+      text for the Entry's document;
+    - a new file at the path of a number given on a branch that has not landed, where nothing says that the file may be
+      another Entry's: it reads as that number's, and a later change of names offers it that number's relink. Give the
+      file a name of its own, `git mv <path> <a new name>`, and adopt it there. A number given in this clone and
+      retitled before its first commit leaves the same tree. When both branches land, git's own merge conflicts at that
+      path;
+    - a page given a number, then moved and retitled before any commit holds it, or moved and edited where it has no
+      title or shares one. Nothing ties the file to its number, and its adoption is offered alone: it would give the
+      page a second number, and each Citation of the first would stay refused. Run `tessr relink <id> <path>` in its
+      place, or commit the page before it changes;
+    - two documents with no title, or with one title, exchanged with their lines, one of them edited, then exchanged
+      back with no line before `tessr sync` records those lines, the same one edited again. The branch is refused.
+      Landed all the same, the default branch passes with each number on the other document, and `sync` keeps it so.
+      Before the landing, delete the two lines. After it, exchange the two files on a branch and give each a new title;
+    - a move landed with no line, which git alone follows, then an exchange of that file with another, landed with no
+      check before `tessr sync` records the move. The two documents have no title, or one title, and one of them is
+      edited. The default branch is refused, but it can offer a `git mv` or a `tessr retire` in place of the two relinks
+      that the branch had. Run the `git mv`: the retirement would end a number whose document stands;
+    - a document with no title, or that shares one, whose names change twice, each change recorded by `tessr sync`, and
+      that is edited with the second. A branch that cited one of its sections before both, then merges the default
+      branch, can get one `E-CITE-IDENTITY` for a section that nobody edited. No number is wrong: `tessr fix confirm`
+      of that Address answers it;
+    - a row written on a branch between two changes of names that both move the document it cites, then landed by a
+      merge commit: `check` is green on the branch and asks about the row on the default branch, though nobody edited
+      its section. Write a word more in that row, or land the branch by a squash or a rebase.
+  - **A File registry is outside this rule.** A row's key is its identity (UGD-9.5), so its `relink` lines are read one
+    by one.
+  - **The cost.** The record is read in one request for a Registry. It is kept in the Derived index under the Ledger's
+    head, with each title read from a text, and read again only when that head changes. A warm `check` with no name
+    changed runs no more git processes than without this rule, and reads no document again. The history of
+    `.tessera/moves` is read only where a step of the history changed names, in one log and one request.
+  - **What breaks if this is wrong.** Each Citation of the two numbers leads to the other document, and every check
+    passes. Refused too much, an honest author answers a question he does not need.
+- **A place keeps its Entry's document.** Two branches can each write `COIN-3`: one minted it, the other counted the
+  rows and typed it. Whichever lands second must not take the number. The rule judges the places that say only the
+  number: a file that a `file_name` with no `{title}` names, and a row keyed by its id. Any other name says the title
+  too, so a second document does not land on it by accident.
+  - **The rule.** (1) A document that the branch has from the default branch, from its fork or by a merge, is the
+    Entry's: left as it was, whatever the default branch made of it since, or edited in any way. (2) A document that the
+    branch added there itself is the Entry's when it has the text or the title recorded for the number, or had one of
+    them in a commit of that branch. Those recorded are the ones the number was granted under and those that the default
+    branch holds, or has held, at the place. (3) Any other is another document, and binds nothing.
+  - **The title** is the one every read gives the document, and the texts are compared as bytes. Titles are compared
+    with each run of blanks, control characters and line separators written as one space. Where one side has no title,
+    the rule cannot know, and nothing is judged.
+  - **The branch's history** is read back from the judged tree to the default branch's commit. This is the one point
+    where the rule reads a branch's commits, so it is where a judge is told the commits that a rebase, an amend or a
+    squash replaced. Told those commits, the walk reads them too, and rule (1) does not cover a document that they show
+    the branch added itself, under the text or the title it has in the judged tree. What the default branch has held is
+    read in its first-parent history. At a merge the walk follows the parent whose text the result kept, else the one
+    whose title it kept, else each parent that holds the place. A document that the branch deletes and writes again is
+    an edit, which is what its squash shows. The place is read in each commit as the judged tree's configuration gives
+    it, else as the default branch's does, so a change of path, of prefix or of row form takes no document from its
+    number.
+  - **The Entry's state** is the one it has with the place empty: retired; unbound, where the judged tree's history on
+    the default branch holds its document, or where that branch deleted it; else pending. The branch's own commits that
+    held another document there count for nothing. So a file that follows a second document by an exact move is not the
+    Entry's either.
+  - **The finding** is `E-ENTRY-UNREGISTERED`, at the second document. Its message names both titles, and every other
+    finding or refusal that the place causes gives the same message and the same `next:` (ADR-26.2.24.7): a Citation of
+    the Entry, `resolve` and `brief`. The Entry's own `E-ENTRY-UNBOUND` is not given beside it, since its restore would
+    write over the second document. The hook withholds the document, and `tessr adopt` of it or of its folder is refused.
+  - **The citations follow the document.** Once the second document has a number of its own, a Citation of the first
+    number that meant it would lead to the Entry's document, and every check would pass. No input says which document a
+    Citation means, so the `next:` tells the author to change each one that means his.
+  - **The line for an author whose own document it is.** `tessr relink <id> <its recorded place>` writes the relink line
+    there, and the Entry is bound, relinked. It is accepted for a second document, and for a document of rule (2) under
+    a changed title, only where the default branch holds no document at the place and the Entry is not retired. At any
+    other second document it is refused `E-RELINK-TARGET`, with the place's `next:`. Typed again, it adds no second
+    line. The line counts only while the default branch holds no document at the place. With `--now` it is refused
+    `E-RELINK-BOUND` in every case, writes nothing, and its `next:` is the same command without `--now`: a Ledger
+    written at once would give the number to a text that no review has seen, and every check would then pass.
+  - **A changed title is told, never refused.** `check` prints `notice[title]` where rule (1) or (2) keeps a document
+    whose title the branch changed, to one that is none of the recorded ones. A title that the branch left as it had it
+    from the default branch gets no notice, even where the default branch has changed its own since. The notice names
+    the title a reader can find: the one that the default branch holds at the place, else the last one it held there,
+    each `was "<title>" on <default branch>`. Only where that branch never held the document does it name the first
+    title recorded, `was given to "<title>"`. Where the default branch holds the document, the notice is one line:
+
+    ```
+    tessr: notice[title]: COIN-3 was "Gamma" on origin/main and is "Delta" here; if this is another document, it needs a number of its own
+    ```
+
+    Elsewhere it has two lines, the second a choice between the relink line and a number of its own:
+
+    ```
+    tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here: once a squash or an amend of yours erases the first title, check asks whose document it is
+      next: if it is still that document: tessr relink COIN-3 docs/coins.md#COIN-3; if it is another: move its text into the row that this writes, delete it here, and change each citation of COIN-3 that means it: tessr mint coins Renamed
+    ```
+
+    The author may run the first action at once or wait for the question. A squash by the host asks nothing: the default
+    branch then holds the document. The line answers the question and hides no title: in a tree that holds it, a title
+    that is none of the recorded ones is told in one line, with no `next:`.
+
+    ```
+    tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here; if this is another document, it needs a number of its own
+    ```
+
+    A retired Entry's notice is always one line, with no `next:`: `relink` is refused for a retired Entry.
+
+    The default branch's own commit gets no notice, nor does an Entry that an `E-ENTRY` finding names. The hook prints
+    the notice when it passes, and `--changed` keeps those of the files it judges. `--json` lists them under `retitled`,
+    `{"id", "path", "was", "title"}`, with `"on"`, the default branch, where `was` is a title that branch holds or held,
+    and `"next"` where the notice has one.
+  - **A title that is another Entry's is told whatever the names.** A branch can put one Entry's document over another
+    Entry's file: a retired page over an active one, a page copied as the start of another, two titles exchanged. An
+    honest act leaves each of these trees, so none is refused. The file of an active Entry, under any `file_name`, that
+    has on the branch the title of another Entry's document, and had another title on the default branch, gets the one
+    line. It names that Entry, and its `--json` item holds `"of": <id>`:
+
+    ```
+    tessr: notice[title]: DEC-6 was "Night shift" on origin/main and is "Cold store" here, the title of DEC-5; if this is another document, it needs a number of its own
+    ```
+  - **What an adoption records.** `tessr adopt`, the hook's adoption and a validated drafted one write, for each number,
+    the title of its document in the Ledger commit, as a mint does: one `op` line `title <n> <title>`. A document with
+    no title has no line. The creation of a Ledger writes none: the default branch holds its documents.
+  - **Two rows with one key.** Where one of the two has the title that the default branch gives the Entry's document,
+    else the one its number was given under, and the other does not, `E-FORM-ROWS` stands at the other and says which is
+    the Entry's (ADR-9.2). Its `next:` is a choice, since the other may be the Entry's row too, under a title that the
+    branch changed. This rule does not judge a key that two rows have.
+  - **Which rule speaks first.** The rule on names compares whole documents, and speaks first. An Entry that it names
+    gets neither the finding nor the notice of this one.
+  - **Where it holds.** A tree that drafts is judged the same, for the numbers typed in it; a Provisional id is no
+    number. In Local mode the default branch is the local one. A shallow clone gets no verdict at all
+    (`E-CHECK-SHALLOW`).
+  - **The limits.**
+    - Three trees are those of an honest retitle, so they are told and not refused: a rebase that keeps the second
+      author's side, where `check` is not told the commits it replaced; one commit that writes another document over a
+      landed one; and a second document merged, then put in place of the first.
+    - Two documents with one title are one to this rule.
+    - `tessr mint` reads the default branch's configuration. On a branch that changes a prefix, before it lands, it
+      writes the id under the former prefix. `check` then refuses that id `E-CITE-STALE`, and its `tessr fix` writes the
+      new prefix: one number, one document.
+    - A second document that lands with no check is the default branch's. The first author, whose branch still holds his
+      own, is told nothing before he merges.
+    - A number adopted with no `title` line, as builds that write none leave it, is not judged until its document lands,
+      and no output says so.
+    - The relink line names a place and no document. Until the default branch holds a document there, the line admits
+      any text at the place, and the notice tells its title. A landed line admits one again where the default branch
+      deletes the document before `sync` deletes the line.
+    - One Entry's document put over another's file is told on the branch alone. Once landed, it is what the default
+      branch holds, and nothing tells it there.
+    - A build older than this rule deletes the line at its first `sync` on the branch, since the place is the recorded
+      one. After a squash, `check` then asks the author again.
+  - **The cost.** A place is suspect when its title is not the default branch's, or, where that branch holds none, when
+    neither its title nor its text is one its number was granted under. With nothing suspect, a warm `check` runs no git
+    process for this rule. Else it runs at most six more, whatever the number of suspect places and the length of the
+    branch. A branch pays four of them at most at each `check`, from the retitle of a landed document on the default
+    branch until it merges it. What the default branch has held is read, for every place at once, only where it holds no
+    document at a suspect place, or where a document would else be refused. A file is read once per commit, whatever
+    the number of rows it holds.
+  - **What breaks if this is wrong.** Refused too little, a number passes to a second document, its citations lead
+    there, and every check passes. Refused too much, an edit is stopped, and an author learns to answer the question
+    unread.
 - **A link destination is not part of an Entry's identity** (RUL-125). Two blobs whose
   canonical forms are equal once every markdown link destination is replaced by one NUL byte (each inline link's,
   image's and reference definition's, outside code, as the reader with the table extension reads the file, the
@@ -592,12 +1011,13 @@ guessing which file a vanished one became.
   unbound Entry in the staged tree, since only a person can say which unbound Entry a file moved and edited in one step
   is, every candidate at a path the Ledger once recorded for an Entry now pending in the staged tree, which is that
   Entry's earlier file (a relink `sync` recorded in the Ledger before the default branch was rewound past it, or one an
-  earlier build wrote there from a branch that never landed), and every candidate git proves to be an exact move of the
-  file of an Entry of any declared Registry, a retired one's included, which is no new document. It prints each withheld
-  file with its reason, writes no row for it, and the check that follows refuses the commit, its `next:` naming `relink`
-  or the move back: for the pending Entry's earlier file, `tessr relink <id> <path>`, never `tessr adopt`, which would
-  give the document a second number. `tessr adopt` run by hand on such a file still adopts it. A pending Entry minted on
-  another branch withholds nothing: its recorded file is one no tree of this branch has held.
+  earlier build wrote there from a branch that never landed), every candidate git proves to be an exact move of the file
+  of an Entry of any declared Registry, a retired one's included, which is no new document, and every document that has
+  taken an Entry's place, or that can be the document of an Entry whose own file holds another text (above). It prints
+  each withheld file with its reason, writes no row for it, and the check that follows refuses the commit, its `next:`
+  naming `relink` or the move back: for the pending Entry's earlier file, `tessr relink <id> <path>`, never `tessr
+  adopt`, which would give the document a second number. `tessr adopt` run by hand on such a file still adopts it. A
+  pending Entry minted on another branch withholds nothing: its recorded file is one no tree of this branch has held.
 - **An argument refused in a former prefix keeps the rest of its command.** The `next:` of a verb whose id or
   address is typed in a former prefix (ADR-1.2) gives the whole command, the rewrite in place of that argument
   and every other argument as typed, after the lead every former-prefix refusal gives: `MEMO is a former prefix of
@@ -730,6 +1150,12 @@ guessing which file a vanished one became.
   Entry holds, so the document keeps two ids, joined at best by `retire --by`. The check refuses that commit anyway
   while the old Entry is unbound, so withholding costs nothing the commit could have kept. A retired Entry's file
   moved byte for byte is a superseded document, and a new active number would serve it as current.
+- **A place is judged by descent, then by a recorded title, never by its content alone.** Any edit changes the content,
+  so a rule on content would stop ordinary work. What the default branch holds is settled, and an edit of it is the
+  author's right. What a branch adds has one witness, the title its number was granted under, and a branch's own commits
+  tell a retitle from a second document. The one honest act they cannot tell is a new number whose title changes before
+  its first commit, or before its author's squash or amend erases that commit. He answers once, by the relink line. A
+  draft's title may change until its validation, which reads it at the grant.
 - **`may adopt` is not a refusal**: a refusal would never lift for a number written by hand, which stays above the
   counter after any fetch, and would end every plan of a numbered adoption in a view that is already current.
 
@@ -782,6 +1208,34 @@ guessing which file a vanished one became.
 - **Similarity matching** to follow a moved and edited file. A guess presented as a fact.
 - **Following a move onto a file that the same step replaces.** It would need no line. The walk of moves and the citation
   identity's reading of them would both change, for a branch that one line already lands.
+- **Landing each move of a shift alone, `sync` between two.** It works with no new rule, but takes two landings for a
+  shift and three for an exchange.
+- **`sync` writing the lines of a shift or an exchange.** In a tree that drafts, `sync` writes nothing, so the branch
+  could not commit before its validation.
+- **Staying silent on a shift whose first name holds another text,** since a page rewritten in place, its old text
+  put over a second page, gives the same tree. The second Entry loses its document in both stories, and `check` passed.
+- **`git merge` for every file at a path that the Ledger once recorded.** A name is free once its document has left it.
+  A new page written there on a branch that lacks the default branch's last commit would be refused.
+- **Reading in git's commits which document a number names.** A commit says what stood at a path. After an exchange with
+  no line, or a page put at a name that another left, the path holds another Entry's document. Each history of that kind
+  needed a rule of its own, and a longer one always came. The Ledger records whose each document is.
+- **A number on a relink line,** the times the Ledger had recorded that relink. It tells an old line from a new one with
+  no question, but nobody who edits the file by hand can know what to write, a line typed without it was dropped, and
+  each older build refused the longer line. The document at the path says the same.
+- **A relink line that is old as soon as the Ledger has recorded it.** A third exchange of the same two files needs the
+  line that the first one wrote, and its author could write none that counts.
+- **Giving an exchange its two relinks alone.** Two titles exchanged in place, the bodies rewritten since, leave the
+  same files, and the line would then move two numbers that were right.
+- **A line that says a number is right where it stands,** in place of new titles. Its bytes would be those of the line
+  that brought the document there once, which a branch may still hold.
+- **Putting names back with `git checkout`.** It takes the default branch's files whole, and drops the edits that are
+  not staged.
+- **Accepting the relink on a branch that is behind.** The branch passes, and git's own merge then puts one document's
+  text at the other's name.
+- **Refusing a file that has another Entry's title.** Two headings exchanged, a page begun as a copy, and a new page
+  under a retired one's title are honest work.
+- **Following each document wherever its text stands.** A template filled in and copied again would lead its number to
+  the blank copy.
 - **The hook relinking the one candidate beside the one unbound Entry.** A guess written to the Ledger, where
   `check`'s `next:` only proposes it to the person who knows.
 - **The hook adopting, and the two ids joined by `retire --by`.** Every Citation of the old id then reads retired,
@@ -835,6 +1289,16 @@ guessing which file a vanished one became.
 - **An `unretire` verb that gives an ended number to another holder.** A retired id would stop meaning one
   document. `tessr ledger restore` returns an ending to its same holder only (RUL-180, ADR-34.2.3), so a restored id
   cites what it always cited.
+- **Comparing a place with the text its number was granted for.** Every edit would be a finding.
+- **Refusing a second document only in a clone that did not grant the number.** CI is never that clone, and a clone with
+  no hook would land the document.
+- **A line in the tree for each grant**, saying which document it was given to. No honest act would be asked anything,
+  but every grant of every repository would write one. The relink line does the same work, for the one author who needs
+  it.
+- **Refusing a landed document that keeps none of its lines under a new title.** It would catch a rebase that keeps the
+  second author's side, and refuse a page rewritten whole, which is ordinary work.
+- **Judging what landed, and only telling the rest.** Two branches that each write one number are the most ordinary case
+  of all, and it would pass.
 
 ## 6. Acceptance criteria
 
@@ -871,3 +1335,6 @@ guessing which file a vanished one became.
 - AC-512 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
 - AC-513 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
 - AC-619 — A path belongs to the innermost Registry whose storage holds it, whatever the order of the keys
+- AC-648 — A number never passes to a second document that takes its place in a file or a table: check refuses it, whichever lands first
+- AC-649 — A document that keeps its number under a changed title is told in one notice, and its author answers once where his squash or his amend erased the first title
+- AC-650 — An adoption records the title of each document it numbers, which every build of schema 15 reads

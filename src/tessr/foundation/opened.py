@@ -13,7 +13,7 @@ from typing import BinaryIO
 from types import TracebackType
 
 from . import environment as environments
-from .errors import TesseraError, fail, operand, visible
+from .errors import TesseraError, fail, in_next, operand, visible
 
 ROOT = 0
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
@@ -34,11 +34,11 @@ def is_root() -> bool:
 
 
 def account(uid: int) -> str:
-    """The name of the account `uid`, its number where it has none."""
+    """The name of the account `uid`, its number where it has none that a line can hold."""
     import pwd  # a refusal's alone, and Windows has none
 
     try:
-        return pwd.getpwuid(uid).pw_name
+        return in_next(pwd.getpwuid(uid).pw_name, str(uid))
     except KeyError:
         return str(uid)
 

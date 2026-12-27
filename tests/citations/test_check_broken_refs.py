@@ -75,9 +75,9 @@ def test_a_ref_that_git_cannot_read_is_refused_and_its_next_line_repairs_it(worl
 
 def named_files(repo: Path, line: str) -> set[str]:
     """The files of the git directory that `line` names, by their path in it, those it makes aside."""
-    words = (word.strip("'\"") for word in re.split(r"[\s;]+", line))
+    words = (word.strip("'\"").rstrip("/'\"") for word in re.split(r"[\s;]+", line))
     return {Path(word).relative_to(repo / ".git").as_posix() for word in words
-            if Path(word).is_relative_to(repo / ".git") and not word.rstrip("/").endswith(".aside")}
+            if Path(word).is_relative_to(repo / ".git") and not word.endswith(".aside")}
 
 
 BROKEN = (*CHECKS, STATUS)

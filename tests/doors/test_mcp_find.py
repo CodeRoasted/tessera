@@ -82,7 +82,7 @@ REFUSED = [({"registry": "adr", "where": ["Phase = done"]}, "E-FIND-FIELD", "Sta
            ({"registry": "adr", "where": ["Status = done"]}, "E-FIND-VALUE", "proposed, accepted, superseded"),
            ({"registry": "adr", "where": ["Status > accepted"]}, "E-FIND-OP", "=, !=, in"),
            ({"registry": "adr", "where": ["Status is accepted"]}, "E-FIND-WHERE", "<name> <operator> <value>"),
-           ({"registry": "adr", "section": ["7"]}, "E-FIND-SECTION", "1 Context, 2 Decision"),
+           ({"registry": "adr", "section": ["7"]}, "E-FIND-SECTION", '"1 Context", "2 Decision"'),
            ({"registry": "glossary", "depth": "0"}, "E-FIND-SECTION", "a row is one node"),
            ({"registry": "docs/adr"}, "E-FIND-REGISTRY", "grep"),
            ({}, "E-FIND-REGISTRY", "adr (ADR), glossary (GLO), notes (NOTE), rulings (RULE)"),

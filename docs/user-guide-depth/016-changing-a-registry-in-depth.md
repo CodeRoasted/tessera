@@ -297,7 +297,8 @@ passes on a stale slug.
 Every name Tessera admits works on Linux, macOS and Windows alike, whatever OS checks it. A path is portable when none
 of its `/`-separated components:
 
-- holds `<`, `>`, `:`, `"`, `|`, `?`, `*`, a backslash, or a control character (U+0000 to U+001F);
+- holds `<`, `>`, `:`, `"`, `|`, `?`, `*`, a backslash, a control character (U+0000 to U+001F), or a byte that is no
+  UTF-8;
 - ends with `.` or a space;
 - has a stem equal, ASCII case ignored, to a Windows device name.
 
@@ -312,6 +313,8 @@ compares candidates the same way (`E-ADOPT-CASE`).
 | What | Refused as |
 |---|---|
 | a storage path | `E-CONFIG-SCHEMA` at its key; two storage paths that collide, `E-CONFIG-SEMANTIC` under rule S3 (UGD-15) |
+| the target of `tessr relink` | `E-RELINK-TARGET`, when its name holds a byte that is no UTF-8 |
+| a folder or a file given to `tessr setup declare`, its path holding a byte that is no UTF-8 | `E-DECLARE-PATH`, before anything is written |
 | a template | `E-CONFIG-SCHEMA`, naming T5 (section 1.1) |
 | a minted Locator | `E-MINT-TITLE` when not portable, `E-MINT-EXISTS` when it collides with a tracked path, before any number is allocated (section 1.3) |
 | a candidate or a bound Entry | `E-FORM-PORTABLE`, by `tessr check`, `tessr adopt`, and `tessr setup converge` when it creates a Ledger over files already there |
@@ -335,10 +338,22 @@ Ledger stays on your remote, at `refs/tessera/alloc/<key>`. What happens next de
 | holds an active row: an Entry minted or adopted, and not retired | refuses with `E-CONVERGE-REMOVED`, and so does every command that converges (UGD-15) | `undeclared ledger refs/tessera/alloc/decisions at counter 3` |
 | holds rows, and every one is retired, released or removed: the Registry is no longer declared | accepts it, and leaves it untouched | `ledger refs/tessera/alloc/decisions at counter 2, no longer declared (prefixes DEC)` |
 | owns no number | leaves it untouched; its prefix stays taken until you purge it | `undeclared ledger refs/tessera/alloc/design-notes at counter 0`, then `next: tessr ledger purge design-notes` |
+| names another key than its ref's: a copy of that key's Ledger | leaves it untouched, and goes on | `undeclared ref refs/tessera/alloc/dec-bak: it holds the ledger of dec` |
 | is no Ledger at all | leaves it untouched | `undeclared ref refs/tessera/alloc/junk: not a Tessera ledger, left untouched` |
 
-The refusal is located at the Ledger's ref. Its `found` lists the active ids, and its `next:` names the first of them.
-Here a mint in `wip` stops on `decisions`, which the configuration no longer declares:
+A copy can stand under the key of a declared Registry too. The line then starts with `ref`, and that Registry alone
+waits. Where the Ledger does not contain the copy, the line ends `at counter 4, which refs/tessera/alloc/dec does not
+contain`. Keep such a copy until you know whose numbers it holds. `tessr mint` passes over the numbers of the copies
+that its clone has fetched: one pushed since is not seen, which matters only where the Ledger was set back by hand. Two
+more acts wait for a copy: the start of a missing Ledger that it names, and the taking of a prefix that it records.
+
+`tessr ledger purge dec-bak --plan` deletes nothing, and prints the way out. Where nothing would be lost, that is `git
+push --force-with-lease=<ref>:<commit> origin :<ref>`, which git refuses if the ref moved since. No command brings a
+deleted ref back. Another repository's Ledger under its own key is no copy: under a key that you do not declare, it
+stops every command that converges while it holds an active row, until `tessr ledger purge` ends it (UG-18.3).
+
+The refusal of an active row is located at the Ledger's ref. Its `found` lists the active ids, and its `next:` names the
+first of them. Here a mint in `wip` stops on `decisions`, which the configuration no longer declares:
 
 <!-- replay
 cd ..
@@ -405,7 +420,8 @@ converge` prints `converged: no action`.
 ### 2.3. What a Registry no longer declared keeps
 
 Its numbers stay granted. Declare the same key again, and the Ledger resumes. The next mint is above its counter, and
-its retired ids resolve as retired again.
+its retired ids resolve as retired again. Declaring a key under which a Ledger already stands resumes that Ledger,
+whoever pushed it, with no question.
 
 Its ids stop being citations. Its prefix is no longer declared, so `DEC-1` in your files is plain text that `tessr
 check` does not judge. Write such ids as code before you remove the declaration. That is a search and replace across

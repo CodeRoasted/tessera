@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import Uninstalled, quantity, stated_version, version_witness
-from .errors import HELD_JSON, Diagnostic, TesseraError, ended, fail, json_escaped, operand
+from .errors import Diagnostic, TesseraError, command, fail, json_escaped, operand, visible
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 POLICY_FILE = "views.toml"
@@ -558,9 +558,10 @@ def moved_file(entry_id: str, recorded: str, retired: bool) -> str:
 
 def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
-    first line states (`"pending": [<id>]`), the pending entry whose earlier file it is, the unbound entries its
-    registry holds, the entry whose file it is, moved, the `storage` table the commit changes, or the history the
-    clone lacks to tell; or the id of another numbering its name states (`"states"`, ADR-5.2), with the way to adopt it.
+    first line states (`"pending": [<id>]`), the entry whose place it takes, the pending entry whose earlier file it is, the unbound entries its
+    registry holds, the entry whose file it is, moved, or can be while that entry's own file holds another text, the
+    `storage` table the commit changes, or the history the clone lacks to tell; or the id of another numbering its name
+    states (`"states"`, ADR-5.2), with the way to adopt it.
     Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
     if "states" in item:
         return (f"the name states {item['states']}, an id of another numbering; if it is a record of {item['registry']}, "
@@ -571,6 +572,12 @@ def withheld_reason(item: dict[str, Any]) -> str:
         return f"the file states {', '.join(item['pending'])}, pending"
     if "pending" in item:
         return f"the earlier file of {item['pending']}, pending"
+    if "place" in item:
+        return f"another document at the place of {item['place']}"
+    if "behind" in item:
+        return f"{item['behind']} changed it since this branch forked"
+    if "text" in item:
+        return f"it may be {item['text']}, whose file {item['file']} holds another text"
     if "unbound" in item:
         return f"{item['registry']} holds unbound {', '.join(item['unbound'])}"
     if "retired" in item or "moved" in item:
@@ -687,8 +694,6 @@ def package_witness() -> tuple[object, ...] | None:
 
 def canonical_json(value: Any) -> bytes:
     text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    if HELD_JSON in text:
-        text = json.dumps(ended(value), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return json_escaped(text).encode("utf-8")
 
 
@@ -835,7 +840,7 @@ def debt_candidate_lines(unit: dict[str, Any]) -> tuple[str, ...]:
     once the declaration lands or the exclusion."""
     return tuple(f"{item['path']} is a candidate of registry {item['registry']} that debt does not cover, so every "
                  "commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr "
-                 f"adopt {operand(item['path'])} --plan; if it is not: exclude it in "
+                 f"{command('adopt', [item['path']], '--plan')}; if it is not: exclude it in "
                  f"registries.{item['registry']}.storage.exclude" for item in unit.get("unregistered", ()))
 
 
@@ -858,7 +863,7 @@ def debt_answer_problem(value: str) -> str | None:
 
 def debt_plan_comment(unit: dict[str, Any]) -> str:
     """The comment `init --plan` writes above a unit's paths in `debt`, which the owner edits to his answer."""
-    return (f"# {unit['unit']}: {quantity(unit['findings'], 'finding', 'findings')} in "
+    return visible(f"# {unit['unit']}: {quantity(unit['findings'], 'finding', 'findings')} in "
             f"{quantity(unit['files'], 'file', 'files')}. For history, add \"{debt_default_pattern(unit)}\" to "
             "citations.history, or to exclude it, to citations.exclude, and delete these lines; to fix it, delete them.")
 

@@ -203,7 +203,7 @@ def test_no_copy_is_offered_where_it_would_hide_a_loss(two, name):
         said = two.tessr(two.user, made.tree, *argv)
         try:
             refused(said, found=(str(path), "root"), code="E-GIT", following=(
-                f"commit nothing here, nor in a copy: {path} holds what only this clone has, and only root can read it. "
+                f'commit nothing here, nor in a copy: "{path}" holds what only this clone has, and only root can read it. '
                 "Once your account can read it, run the command again"))
         except AssertionError as error:
             wrong.append(f"--- {argv[0]}: {error}")

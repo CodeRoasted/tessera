@@ -34,7 +34,9 @@ from support import kbimport
 from support.kbmerge import MergeFixture, merge_fixture
 from support.kb import manifest_with, raw_zip, unzipped
 from support.kbrepos import ADR_1_MOVED, CONFIG, LIB
+from support.strangers import KINDS, WRITTEN, loose
 from support.world import write_lf
+from tessr.engine import kbservice
 from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.errors import TesseraError, operand
 from tessr.kb import kbfolder
@@ -1382,3 +1384,11 @@ def test_ac581_a_part_of_no_scope_is_refused_beside_another_and_by_the_merge_and
     assert answer["node"]["address"] == "DEC-1" and "across" not in answer, answer
     assert answer["knowledge_base"]["identity"] == hashlib.sha256(unzipped(data)["manifest.json"]).hexdigest()
     assert answer["knowledge_base"]["sha256"] == hashlib.sha256(data).hexdigest(), answer["knowledge_base"]
+
+
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+def test_no_word_of_a_name_or_a_scope_that_a_file_declares_is_a_word_of_the_refusal_that_lists_them(text):
+    # refs: AC-578, ADR-26.2.24.14
+    """Asked in this process: the names and the scopes are those of a file that anybody made."""
+    for refusal in (kbservice._ambiguous(text, [f"a::{text}", f"b::{text}"], "a name"), kbservice._no_part("c", [text, "b"])):
+        assert not loose(refusal.diagnostics[0].next), refusal.diagnostics[0].next

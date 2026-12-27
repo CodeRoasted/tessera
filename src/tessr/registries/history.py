@@ -19,8 +19,10 @@ restarts the chain from it: the rule starts at the last first-parent commit hold
 
 from __future__ import annotations
 
+import hashlib
+import re
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Iterable
 
 from ..documents.markdown import canonical_body, masked_form
 from ..foundation.gitio import Git
@@ -46,6 +48,10 @@ class Step:
     added: dict[str, str]
 
 
+_DESTINATION = re.compile(rb"\](?=[(:])")
+"""Where a link destination can start (`masked_form`)."""
+
+
 class BlobForms:
     """Each blob's ids under the two forms a move is proven under, memoised by blob id: its canonical id, the
     blob id of its bytes under `canonical_body`, and its masked id, the blob id of `masked_form` (None for a blob
@@ -61,10 +67,14 @@ class BlobForms:
         self._masked: dict[str, str | None] = {} if masked is None else masked
         self._unstored = unstored
         self._held: dict[str, bytes] = {}
+        self._outlines: dict[str, tuple[bytes, int]] = {}
+        self._plain: dict[str, bytes | None] = {}
 
     def reading(self, unstored: Callable[[list[str]], dict[str, bytes]]) -> "BlobForms":
         """The same memos, reading first through `unstored`."""
-        return BlobForms(self.git, self._canonical, self._masked, unstored)
+        forms = BlobForms(self.git, self._canonical, self._masked, unstored)
+        forms._plain = self._plain
+        return forms
 
     def ids(self, blobs: list[str], keep: frozenset[str] = frozenset()) -> dict[str, str]:
         """The canonical ids of `blobs`. The bytes of each blob of `keep` whose masked id is not known are read in the
@@ -79,8 +89,10 @@ class BlobForms:
                 found.update((blob, item[1]) for blob, item in self.git.read_objects(stored).items())
             for blob in missing:
                 data = found[blob]
-                if blob not in self._canonical:
-                    self._canonical[blob] = self.git.object_oid("blob", canonical_body(data))
+                text = canonical_body(data)
+                self._canonical.setdefault(blob, self.git.object_oid("blob", text))
+                if blob in keep:
+                    self._plain[blob] = _plain_lines(text)
                 if blob in self._masked:
                     continue
                 if b"\0" not in data and b"](" not in data and b"]:" not in data:
@@ -88,6 +100,24 @@ class BlobForms:
                 elif blob in keep:
                     self._held[blob] = data
         return {blob: self._canonical[blob] for blob in blobs}
+
+    def outlines(self, blobs: Iterable[str]) -> dict[str, tuple[bytes, int]]:
+        """What two blobs that are the same under either form have in common, told with no parse: the text before the
+        first link destination, and how many lines there are."""
+        missing = sorted({blob for blob in blobs if blob not in self._outlines})
+        for blob, item in (self.git.read_objects(missing) if missing else {}).items():
+            self._outlines[blob] = _outline(canonical_body(item[1]) if item is not None else b"")
+        return {blob: self._outlines[blob] for blob in blobs}
+
+    def under_mask(self, blob: str, others: Iterable[str]) -> set[str]:
+        """Those of `others` that are `blob` under the masked form, each known or held by the last `ids` call that kept it:
+        only blobs whose lines with no destination are the same are parsed."""
+        mine = self._plain.get(blob)
+        alike = [other for other in dict.fromkeys(others) if mine is None or self._plain.get(other) in (None, mine)]
+        if not alike:
+            return set()
+        masked = self.masked_ids([blob, *alike])
+        return {other for other in alike if masked[blob] is not None and masked[other] == masked[blob]}
 
     def masked_ids(self, blobs: list[str]) -> dict[str, str | None]:
         """The masked ids of `blobs`, each known or held by the last `ids` call that kept it."""
@@ -98,6 +128,25 @@ class BlobForms:
         return {blob: self._masked[blob] for blob in blobs}
 
 
+def _outline(text: bytes) -> tuple[bytes, int]:
+    return hashlib.sha256(_DESTINATION.split(text, maxsplit=1)[0]).digest(), text.count(b"\n")
+
+
+def _plain_lines(text: bytes) -> bytes | None:
+    """What two texts of one masked form have in common: their lines that no link destination can stand on, each other one
+    left empty. A destination is on the line of its `](` or `]:`, or on the next one where nothing follows them. None where
+    the one that nothing follows, or one on that next line, may be of a destination itself: such a text tells nothing."""
+    kept, awaited = [], False
+    for line in text.split(b"\n"):
+        found = [each.end() for each in _DESTINATION.finditer(line)]
+        ends = bool(found) and not line[found[-1] + 1:].strip()
+        if found and awaited or ends and len(found) > 1:
+            return None
+        kept.append(b"" if found or awaited else line)
+        awaited = ends
+    return hashlib.sha256(b"\n".join(kept)).digest()
+
+
 def _utf8(data: bytes) -> bool:
     try:
         data.decode("utf-8")
@@ -106,31 +155,38 @@ def _utf8(data: bytes) -> bool:
     return True
 
 
-def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str], forms: BlobForms
-                   ) -> dict[str, str | None]:
-    """The move rule for every entry one step deletes, `moving` naming each by a key, with its (path, blob) before
-    the step: the one candidate (path to added blob, no row's locator) that is the same entry, under the canonical
-    form, or, when that form finds no copy and the entry's path ends in `.md`, under the masked form; None when no
-    form finds exactly one. A raw blob id equal is equal under both forms, so blobs are read only when a candidate's
-    raw id differs from a deleted entry's, all of the step's in one batch, and the masked ids are computed from the
-    bytes that batch read."""
+def same_entries(moving: dict[str, tuple[str, str]], candidates: dict[str, str], forms: BlobForms
+                 ) -> dict[str, list[str]]:
+    """For each document of `moving`, by its key its (path, blob), the candidates (path to blob) that are the same
+    entry: under the canonical form, or, when that form finds no copy and the document's path ends in `.md`, under the
+    masked form. A raw blob id equal is equal under both forms, so blobs are read only when a candidate's raw id
+    differs from a document's, all of them in one batch, and the masked ids are computed from the bytes that batch
+    read."""
     if not moving or not candidates:
-        return {key: None for key in moving}
+        return {key: [] for key in moving}
     ids: dict[str, str] = {}
     if any(added != blob for _, blob in moving.values() for added in candidates.values()):
         every = sorted({*(blob for _, blob in moving.values()), *candidates.values()})
         markdown = any(path.endswith(".md") for path, _ in moving.values())
         ids = forms.ids(every, frozenset(every) if markdown else frozenset())
-    out: dict[str, str | None] = {}
+    out: dict[str, list[str]] = {}
     for key, (path, blob) in moving.items():
         wanted = ids.get(blob, blob)
         targets = [name for name, added in candidates.items() if ids.get(added, added) == wanted]
         if not targets and path.endswith(".md"):
-            masked = forms.masked_ids([blob, *candidates.values()])
-            if masked[blob] is not None:
-                targets = [name for name, added in candidates.items() if masked[added] == masked[blob]]
-        out[key] = targets[0] if len(targets) == 1 else None
+            alike = forms.under_mask(blob, candidates.values())
+            targets = [name for name, added in candidates.items() if added in alike]
+        out[key] = targets
     return out
+
+
+def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str], forms: BlobForms
+                   ) -> dict[str, str | None]:
+    """The move rule for every entry one step deletes, `moving` naming each by a key, with its (path, blob) before
+    the step: the one candidate (path to added blob, no row's locator) that is the same entry (`same_entries`); None
+    when there is none or several."""
+    return {key: targets[0] if len(targets) == 1 else None
+            for key, targets in same_entries(moving, candidates, forms).items()}
 
 
 def apply_step(tracks: dict[str, Track], step: Step, is_candidate: Callable[[str], bool], forms: BlobForms) -> None:

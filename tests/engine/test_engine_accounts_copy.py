@@ -186,7 +186,8 @@ def test_with_no_remote_the_copy_takes_the_numbers_until_it_is_abandoned(two, wh
             files = two.tree(tree / "docs")
             left_for(made, two.tessr(two.user, tree, *argv), told.whole)
             assert (made.ledgers(made.git_dir), two.tree(tree / "docs")) == (before, files), "a number or a file in the old clone"
-        assert two.tessr(two.user, tree, "check").code == 0, "a read is served in the old clone"
+        # a check reads the document that `main` has since changed, which is the object denied
+        assert two.tessr(two.user, tree, "status" if what == "an object" else "check").code == 0, "a read is served in the old clone"
     if what == "an object":
         following = refused(two.tessr(two.user, made.clone, *DEFAULT), code="E-GIT")
         assert "cp -RP" not in following, f"a marked clone is offered no second copy: {following}"
@@ -270,7 +271,7 @@ def test_no_copy_is_offered_of_a_clone_whose_ledgers_are_nowhere_else(two, argv)
     before = made.ledgers(made.git_dir)
     two.as_root("sh", "-c", 'chown 0:0 "$1" && chmod 0700 "$1"', "sh", str(path))
     refused(two.tessr(two.user, made.clone, *argv), found=(str(path), "root"), code="E-GIT", following=(
-        f"commit nothing here, nor in a copy: {path} holds what only this clone has, and only root can read it. Once your "
+        f'commit nothing here, nor in a copy: "{path}" holds what only this clone has, and only root can read it. Once your '
         "account can read it, run the command again"))
     assert made.ledgers(made.git_dir) == before
     two.as_root("chown", f"{two.user}:{two.user}", str(path))

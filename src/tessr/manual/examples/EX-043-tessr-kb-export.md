@@ -38,3 +38,8 @@ decisions (registry): 1 citation from 1 shown entry
 ```console
 $ tessr kb export public > /dev/null
 ```
+
+```stderr
+tessr: notice[export]: No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact" its title, written as words, may stay.
+  A published file cannot be called back: read it before you send it.
+```

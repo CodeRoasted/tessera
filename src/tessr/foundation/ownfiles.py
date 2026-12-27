@@ -24,7 +24,7 @@ from pathlib import Path
 
 from . import clonefiles
 from .clonefiles import LINK_MET, UNFOLLOWED
-from .errors import Diagnostic, visible, operand
+from .errors import Diagnostic, file_in_next, operand, visible
 from .opened import Linked, Misplaced, is_root, make_folder, repair
 from .runtime import remove as _removed, rewrite as _rewritten, rewrite_text, write_atomic, write_new
 
@@ -136,7 +136,7 @@ def _refusal(worktree: Path, path: str) -> LeadsOut:
     if is_root():
         path, link = os.path.join(worktree, path), os.path.join(worktree, link)
     if own:
-        name = operand(path)
+        name = file_in_next(path)
         return LeadsOut(Diagnostic(
             "E-ENGINE-UNREACHABLE", path, "this file is a link, and tessr reads and writes no file of its own through one",
             "a file, not a link", f"{path} is {leads}",

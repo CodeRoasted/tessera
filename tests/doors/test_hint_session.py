@@ -22,6 +22,7 @@ from unittest import mock
 
 import pytest
 
+
 from support.appending import APPEND
 from support.doorengine import RecordingServer, held_engine
 from support.hint import unhurried_hint
@@ -117,9 +118,8 @@ def session_remote(world, registries: str = REGISTRIES) -> Path:
 def fresh(world, remote: Path, name: str = "widget", mode: str | None = "serve",
           seconds: float = SLOW_SECONDS) -> tuple[Path, Path]:
     """A fresh clone of `remote` at `name`, reaching it through the recording `upload-pack` in `mode`, a slow one holding
-    each fetch `seconds`; or through git's own with `mode` None, for a test that counts no fetch: the session's fetch has
-    5 s, is not made again (ADR-22.2.5), and the recorder's interpreter spends some of them. Then the remote gains the
-    branch `other` and the tag `t1`. The clone and the log of its fetches."""
+    each fetch `seconds`; or through git's own with `mode` None, for a test that counts no fetch. Then the remote
+    gains the branch `other` and the tag `t1`. The clone and the log of its fetches."""
     clone = world.clone(remote, name)
     world.clones.append(clone)
     log = world.root / f"{name.replace('/', '-')}-fetches.log"
@@ -640,6 +640,7 @@ def test_ac560_a_running_door_follows_a_fetch_made_elsewhere(world):
     assert door.close() == 0
 
 
+@pytest.mark.lazy_fetch_deadline
 def test_ac560_the_mcp_doors_wait_ends_at_the_session_fetchs_deadline(world):
     """While `tessr system fetch` holds the serial queue, its fetch held by the remote past the session fetch's 5 s
     deadline, the door's `brief` waits for the session's fetch queued behind it no longer than that deadline: it answers

@@ -21,6 +21,7 @@ everything, signed with a key generated here, and imported into a folder that ho
 
 from __future__ import annotations
 
+import gc
 import json
 import subprocess
 import time
@@ -556,17 +557,18 @@ def test_ac506_a_field_whose_line_the_view_rewrites_is_not_written(served):
     assert over_view[0].value["stages"][-1]["not_written"] == in_clone[0].value["stages"][-1]["not_written"] + 1
 
 
-def test_ac506_a_hit_in_a_root_the_view_cut_names_no_lines(served):
-    """ADR-30.2.5: a root that holds a cut has no source coordinates in the file, so its hits name their file and no
-    line; a root the view left whole names its lines as the clone does."""
+def test_ac506_a_hit_in_a_file_whose_view_withholds_names_no_lines(served):
+    # refs: AC-506, AC-569, ADR-30.2.6
+    """No source coordinate stands in the file of a view that withholds, in a root with no cut either: every hit names
+    its file and no line, and the clone's hits are all there."""
     query = {"registry": "adr", "n": "1,3", "regex": ".", "list": True}
     over_view, = served.door("part", [("find", query)])
     in_clone, = served.door(None, [("find", {**query, "tree": served.commits["C"]})])
     lines = [(hit["address"], hit["lines"]) for hit in over_view.value["hits"]]
-    assert {address for address, held in lines if held is None} == {f"{ADR}-3", f"{ADR}-3.2"}, lines
-    assert all(held is not None for address, held in lines if not address.startswith(f"{ADR}-3")), lines
-    whole = [(hit["address"], hit["lines"]) for hit in in_clone.value["hits"] if hit["entry"] == f"{ADR}-1"]
-    assert whole == [(address, held) for address, held in lines if address.startswith(f"{ADR}-1")], lines
+    assert {f"{ADR}-3", f"{ADR}-3.2"} <= {address for address, _ in lines}, lines
+    assert [held for _, held in lines] == [None] * len(lines), lines
+    whole = [hit["address"] for hit in in_clone.value["hits"] if hit["entry"] == f"{ADR}-1"]
+    assert whole and whole == [address for address, _ in lines if address.startswith(f"{ADR}-1")], lines
     printed = kbimport.cli(served.world, served.folders["part"].parent, "find", "adr", "--n", "3", "--depth", "0",
                            env={"TESSR_KB_DIR": str(served.folders["part"])})
     assert printed.returncode == 0 and f"· {ADR_PATHS[3]}\n" in printed.stdout, printed.stdout + printed.stderr
@@ -587,6 +589,7 @@ def test_ac580_a_query_over_its_budget_is_refused_with_the_same_bytes_in_the_clo
     assert over.find({"registry": "notes", "regex": "filler"})["total"]["passages"] > 0
     matched: list[str] = []
     monkeypatch.setattr(Pattern, "matches_a_line", lambda self, text: matched.append(self.source) or False)
+    gc.collect()  # one that the suite's own heap triggers inside the window cost over 75 ms on Windows (AC-580's other test)
     started = time.thread_time()  # this thread's own CPU time, as AC-580 counts it: a wait for a CPU is the machine's load
     with pytest.raises(TesseraError) as refused:
         over.find(query)

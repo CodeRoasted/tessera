@@ -89,8 +89,9 @@ hex digits, where `tessr --version` prints the first twelve.
 A finding's annotation is `::error file=<path>,line=<line>,col=<col>,title=<code>::<message>`.
 
 - `line` and `col` appear only when the finding's location carries them.
-- In the message, `%`, CR and LF are written `%25`, `%0D` and `%0A`. In a property's value, `:` and `,` are written
-  `%3A` and `%2C` too.
+- In the message, `%` is written `%25`. In a property's value, `:` and `,` are written `%3A` and `%2C` too.
+- A control or a format character, a separator of lines or paragraphs and a byte that is no UTF-8 are written as their
+  escape, such as `\n` or `\x1b`, in the message and in a property.
 - A finding located in no file, such as `E-CHECK-LEDGER`, names its location as the `file`. A shallow checkout,
   located at `.git/shallow`, prints:
 

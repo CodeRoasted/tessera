@@ -96,8 +96,12 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     `chapter-3.md` given `DEC-3`, is kept. So is a file in a folder that holds the number, since a template may number
     a folder. Beside each number that the path states and the configuration's template does not, the plan says why it
     is kept: `kept DEC-3: its path holds 3`, then the path. `tessr retire` ends it.
-  - **What it cannot tell.** Two documents that two histories gave one number, at one path, are one place, and are kept
-    as one; git stops the merge of the second, and a person chooses there. An unnumbered file renamed to its number and
+  - **What it tells and does not judge.** Two documents that two histories gave one number, at one path, are one place,
+    and are kept as one. Where the histories gave it under titles that differ, the plan says so: `kept DEC-7: two
+    histories gave it to docs/adr/DEC-7.md, as "Harbour gate" and as "Day shift"`. git stops the merge of the second,
+    and a person chooses there. After the reset nothing refuses either of them, since the Ledger holds both titles for
+    the number.
+  - **What it cannot tell.** An unnumbered file renamed to its number and
     edited in the same commit, with no `relink` line, has moved where nothing proves it, and is released.
   - **Rejected: each name read by the declaration that numbered it**, sought back through the configuration's history.
     That search ends at the Horizon and at a schema this build does not read, so it needs a reason, a printed step and a
@@ -165,7 +169,11 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   red-button contract (explicit, `--plan`, the Registry's name typed; `E-PURGE-CONFIRM`,
   `E-PURGE-MOVED`), and refuses a declared Registry (`E-PURGE-DECLARED`: withdraw it first, or
   `ledger reset` it). Its plan lists every row it forgets, active ones included (the undeclared Ledger that
-  still owns active numbers is exactly the case a human would otherwise repair by hand).
+  still owns active numbers is exactly the case a human would otherwise repair by hand). A copy of a Ledger under
+  another name (ADR-1.2) is the one ref that a person deletes by git: the purge of its name, a key or not, is
+  refused `E-ALLOC-REGRESSION` unless the Default branch declares that name, and its `next:` prints that deletion, since
+  a floor would state numbers that the copy never gave. A clear deletes a copy, counts its numbers as any Ledger's, and
+  prints no reset for its name.
 - **A purge refuses a declared Global registry as it refuses any declared Registry** (decided and
   built on 2026-11-27). The exact lines, for a Global registry of key `lexicon`:
 

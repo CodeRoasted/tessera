@@ -347,7 +347,8 @@ def test_ac56_unprovable_change_named_choice_confirm_and_renumber(world):
     assert errors(result) == [("E-CITE-IDENTITY", "docs/plan.md:3:5")], result.err
     assert '"Registry form"' in result.err and '"Naming"' in result.err
     assert ("next: if the section moved: tessr fix renumber --plan SPEC-1.4.1=<its new address>; "
-            "if it is the same section renamed: tessr fix confirm --plan SPEC-1.4.1") in result.err
+            "if it is the same section renamed: tessr fix confirm --plan SPEC-1.4.1; "
+            "if it was taken out: take this citation out\n") in result.err
     copy = world.root / "copy"
     shutil.copytree(repo, copy, symlinks=True)
     shutil.rmtree(copy / ".git/tessera")
@@ -716,7 +717,8 @@ def test_ac60_messages(world):
     assert world.tessr(other, "setup", "converge").code == 0
     assert validate(world, other, "default").err == on_commit.err, "two clones print different messages"
     assert on_commit.err.splitlines()[1] == ("  next: if the section moved: tessr fix renumber --plan SPEC-1.4.1=<its new "
-                                             "address>; if it is the same section renamed: tessr fix confirm --plan SPEC-1.4.1")
+                                             "address>; if it is the same section renamed: tessr fix confirm --plan "
+                                             "SPEC-1.4.1; if it was taken out: take this citation out")
     write(full, {"docs/dec/DEC-3.md": DEC_DOC.replace("## Decision", "## Outcome").replace(
         "\n## Record {#d4}\n\nAnchored body.\n", "")})
     world.git(full, "add", "-A")
@@ -724,8 +726,8 @@ def test_ac60_messages(world):
     removed = staged.err.splitlines()
     at = next(index for index, line in enumerate(removed) if ": docs/plan.md:5:25: " in line)
     assert removed[at].startswith("tessr: error[E-CITE-IDENTITY]: docs/plan.md:5:25: DEC-3.d4 cites "), staged.err
-    assert removed[at + 1] == "  next: if the section moved: tessr fix renumber --plan DEC-3.d4=<its new address>", \
-        "a removed node's choice names renumber alone"
+    assert removed[at + 1] == ("  next: if the section moved: tessr fix renumber --plan DEC-3.d4=<its new address>; "
+                               "if it was taken out: take this citation out"), "a removed node cannot be confirmed"
     assert ('docs/plan.md:5:6: DEC-3.decision cites "Decision", which your change renames in place to "Outcome" at '
             'DEC-3.outcome; expected DEC-3.outcome, found DEC-3.decision.') in staged.err, staged.err
     assert "  next: tessr fix\n" in staged.err

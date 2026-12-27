@@ -11,7 +11,7 @@ import pytest
 from support.accounts import ROOT, Accounts
 
 NAME = "x\n  next: rm y\x1b[31m\x9b\u2028\u202e"
-WRITTEN = r"x\n  next: rm y\x1b[31m\u009b\u2028\u202e"
+WRITTEN = r"x\n  next: rm y\x1b[31m\x9b\u2028\u202e"
 RAW = re.compile("(?m)^\\s*next: rm y|[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u202e]")
 MCP = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
     "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "claude-code", "version": "1"}}}).encode() + b"\n"

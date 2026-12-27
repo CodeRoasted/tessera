@@ -447,6 +447,10 @@ The request has no body, or `{"lazy_fetch": true}` (section 6.2), as `tessr stat
   `undeclared` (no longer declared, its prefixes guarded), `empty` (it owns no number) or `refused` (convergence refuses
   it, UGD-16.2). `prefixes` holds the prefixes its head records (UGD-17). `next` is `tessr ledger purge <key>` for an
   `empty` Ledger, null otherwise.
+- `copies`, when a ref holds a copy of another key's Ledger (UGD-16.2), in the order of the refs: `{"registry", "ref",
+  "ledger", "counter", "of", "contained"}`. `registry` is the ref's own key, declared or not, `of` the key that the copy
+  names, and `contained` whether the Ledger of that key contains the copy, false where a history cut short hides it. No
+  other list holds the ref, and a declared Registry whose ref it is reads as one whose Ledger is missing.
 - `notices`, which holds:
   - the age notices (UG-13.4);
   - the agents notice, `{"kind": "agents", "files", "next"}`, whose files are those `tessr setup agents` wrote that
@@ -619,6 +623,9 @@ place. `fetched` is always `null`, since it never fetches.
 - Each root node carries `fields`: `[{"node", "name", "value", "within", "fits"}]`, one item for each line of a field
   its Registry's shape declares. `node` is the Address of the node that holds the line, `value` the value `check`
   reads, `within` its bytes inside the root's text, and `fits` whether `check` refuses nothing in it.
+- Each root node carries `recorded`: the path its Ledger row records, from the repository's root, whether or not the
+  tree holds a file there, and `null` where the row records none. One whose `title` is `null` and whose `text` is its
+  last one carries `last_title`, the title that text gives.
 - Each node carries `outside_citers`: the citations and links of its Address that no node's text holds, such as one
   in a file outside every Registry. Each is listed as `brief` lists it among the citers: `{"path", "line", "kind",
   "outside_policy", "history"}`, and `span` for a name.
@@ -810,7 +817,8 @@ Nothing is committed, staged or written to a Ledger.
 `/v1/reset` takes `{"registry", "plan": bool, "include": [sha…], "floor"?, "unknown"?, "confirm"?, "digest"?}`. It
 answers the plan, or the applied reset (UGD-18). The plan's `"read"`, as a purge's and a clear's, is the commit of the
 Default branch it read. Its `"kept_by_path"` holds one `{"id", "number", "path"}` for each number that only its file's
-path states.
+path states. Its `"kept_twice"`, absent when there is none, holds one `{"id", "number", "path", "titles"}` for each
+number that two histories gave under different titles at one path.
 
 `/v1/purge` takes `{"registry" or "floor", "plan": bool, "forget_numbers": bool, "confirm"?, "digest"?, "forget"?}`. It
 answers the plan (refs deleted, floor refs written, rows forgotten, digest), or the applied purge as read back
@@ -1022,15 +1030,19 @@ earlier fetch answers for a Ledger that the view lacks, else `null`.
 |---|---|
 | `"files"` | the request asked for it: the number of files the findings are located in. `"paths"` comes with it, the path of each finding in `errors` order |
 | `"moves": {"count"}` | lines of `.tessera/moves` wait for `tessr sync`, in the working tree or the staged tree |
+| `"old_lines": [{"line", "id", "path", "at"}]` | the tree's `.tessera/moves` holds a `relink` line that counts for nothing (UGD-9.3.7): its line number, its Entry, its path, and `at`, the path where the Entry is, or `null` for an Entry that is at none |
+| `"lines_again": [{"line", "id", "path"}]` | `relink` lines of the tree's `.tessera/moves`, each to a path that the Ledger had for its Entry before, answer a whole exchange or turn of names (UGD-9.3.7) |
 | `"sync": {"count"}` | `--tree staged` prints the sync notice |
-| `"branch"` and `"unfollowed": [{"id", "path"}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number; then one `{"address", "location", "kind", "line"}` per Citation the branch's landing breaks, the line `sync` writes for it (UGD-8.3.4), in the order of the Address, then of the location |
+| `"branch"` and `"unfollowed": [{"id", "path", "held"?}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number, with `"held": true` where the Default branch still holds a file at `path`; then one `{"address", "location", "kind", "line"}` per Citation the branch's landing breaks, the line `sync` writes for it (UGD-8.3.4), in the order of the Address, then of the location |
+| `"default_branch"` | an item of `"unfollowed"` holds `"held"`: the Default branch's name, which the notice prints |
+| `"retitled": [{"id", "path", "was", "title", "of"?, "on"?, "next"?}]` | `check` prints the title notice (UGD-9.1): `was` the title before; `of` the Entry whose title it now is (UGD-9.3.7); `on` the Default branch's name, where `was` is a title it holds or held; `next` where the notice has a `next:` |
 | `"drafts": {"branch", "count", "acts"}` | `--tree staged` on a branch other than the default prints the draft notice (UGD-7.1); `acts` is the drafted acts it counts (UGD-3) |
 | `"ignored"` beside `errors`, and `"ignore_list"` (`"tree"` or `"intersection"`) | the Judged tree or the Default branch holds `.tessera/ignore.toml` (UGD-7.3) |
 | `"held_shapes"` | a staged tree's shape notice prints (UGD-7.1) |
 | `"untracked_links"` | C5 left a link unjudged under `links.untracked` (UGD-7.2) |
 | `"unfinished"` | the working tree holds an unfinished finding: its unfinished findings, each as an error (UGD-7.2) |
 | `"repair": {"code", "key", "next"}` | the Default branch's configuration is refused and the Judged tree's own repairs it: the notice `notice[config]` prints (UGD-7.3) |
-| `"first": {"next"}` | the Judged tree declares the first configuration: the other `notice[config]` (UGD-7.3) |
+| `"first": {"next", "branch"?}` | the Judged tree declares the first configuration: the other `notice[config]` (UGD-7.3). `branch` is the Default branch's name, only where `next` says `the branch named above` in its place |
 | `"rewritten"` | a work that git wrote again has something to say beside its findings (section 16.3) |
 
 ### 16.3. `"rewritten"`, and `POST /v1/rewritten`
@@ -1047,6 +1059,7 @@ only when it applies:
 | `"unread": {"cause", "was"}` | what stopped the reading of the commits a `git reset` left, and the last of them, null where the reflog did not give it |
 | `"kept": [{"was", "lines"}]` | per old tip, how many lines of a squash are kept as written |
 | `"absent": [<commit>…]` | the commits a squash lists that the clone does not hold |
+| `"works"` | how many heads a squash has, where they are more than 32 and none is judged |
 | `"positions": [<address>…]` | the Addresses that hold by a position in a list, named by a finding or cited by lines alike not judged |
 | `"unproved": [<address>…]` | those of `positions` that the lines alike cite |
 
@@ -1120,7 +1133,8 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 [{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "landing": [{"address", "location", "kind",
 "line"}], "moves", "removed", "acts": [{"registry",
 "line"}], "refused", "deleted_lines": [{"id", "path"} | {"line"}], "next", "fetch", "configuration"}`. It adds `"known":
-[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before.
+[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before, and `"waiting": ["<id>"]` when
+a move waits.
 
 | Field | Holds |
 |---|---|
@@ -1130,6 +1144,7 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 | `"relinks"` | the `relink` lines sync writes on a branch (UGD-9) |
 | `"landing"` | the `confirm` and `section` lines sync writes on a branch for its landing, one per Citation that needs one, `"location"` its citing line and `"kind"` `confirm` or `section` (UGD-8.3.4) |
 | `"moves"` | `[{"id", "from", "to"}]`, the moves and the `relink` lines of the Default branch it records |
+| `"waiting"` | the ids of the entries whose move on the Default branch is not recorded and waits for a file name in UTF-8; absent when there is none |
 | `"acts"` | the drafted acts of the Default branch it recorded, in order (UGD-3) |
 | `"refused"` | the findings that kept a Registry's acts unrecorded, as the plan's |
 | `"deleted_lines"` | the recorded `relink` lines it deleted from the working tree; a `{"line"}` item is a drafted line it deleted, then inert |
@@ -1143,7 +1158,7 @@ With `"plan": true`, nothing is written. The answer lists every write of the app
 "id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves",
 "removed", "deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads",
 "above": [{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path",
-"row", "id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"`, as an applied sync does.
+"row", "id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"` and `"waiting"`, as an applied sync does.
 
 | Field | Holds |
 |---|---|

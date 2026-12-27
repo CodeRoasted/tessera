@@ -94,9 +94,10 @@ TASKS = ("# Tasks\n\n" + "".join(f"## JOB-{n} — Task {n}\n\n**Owner:** Ben\n\n
 ITEMS = "# Items\n\n| ID | Title |\n|---|---|\n" + "".join(f"| ITEM-{n} | Item {n} |\n" for n in (1, 2, 3))
 
 
-def nocaps_repo(world, name: str = "nocaps") -> Path:
+def nocaps_repo(world, name: str = "nocaps", retitled: bool = True) -> Path:
     """P (40 notes, three tasks, three items, `README.md` citing NOTE-1), B (`notes`' shape under `enforce = "new"`),
-    then NOTE-3, JOB-2 and ITEM-2 edited and staged, NOTE-41 added and staged without `Owner`."""
+    then NOTE-3, JOB-2 and ITEM-2 edited and staged, NOTE-41 added and staged without `Owner`. ITEM-2 is edited in its
+    title, or, with `retitled` false, the prose below its table is."""
     files = {f"docs/notes/NOTE-{n}.md": note(n) for n in range(1, 41)}
     files.update({"docs/tasks.md": TASKS, "docs/items.md": ITEMS, "README.md": "# Readme\n\nSee NOTE-1 and JOB-1.\n"})
     repo = local_repo_with(world, files, registries=REGISTRIES, name=name)
@@ -104,7 +105,8 @@ def nocaps_repo(world, name: str = "nocaps") -> Path:
     world.commit_all(repo, "B: the notes shape, on new entries")
     write_lf(repo / "docs/notes/NOTE-3.md", note(3) + "\nEdited after B.\n")
     write_lf(repo / "docs/tasks.md", TASKS.replace("Do 2.", "Do 2, edited."))
-    write_lf(repo / "docs/items.md", ITEMS.replace("| Item 2 |", "| Item 2, edited |"))
+    write_lf(repo / "docs/items.md", ITEMS.replace("| Item 2 |", "| Item 2, edited |") if retitled else
+             ITEMS + "\nEdited after B.\n")
     minted = world.tessr(repo, "mint", "notes", "New one", "--json")
     assert minted.code == 0, minted.out + minted.err
     write_lf(repo / minted.json()["path"], "# NOTE-41 — New one\n\nNo owner.\n")
@@ -129,6 +131,30 @@ def recorded(name: str) -> str:
     return (RECORDED / name).read_text(encoding="utf-8")
 
 
-def answers(path: Path, root: Path) -> str:
-    """The census's answers file, canonical."""
-    return canonical(json.dumps(json.loads(path.read_text(encoding="utf-8")), sort_keys=True, indent=1), root)
+RETITLED = re.compile(r',"retitled":(\[\{[^\]]*\}\])')
+
+
+def without_titles(text: str, items: list[dict]) -> str:
+    """The `--json` of a `check` without its key `retitled`, a notice that builds before ADR-5.2's did not have: it holds
+    exactly `items`, and with none the key is absent. Every other byte is left as printed."""
+    held = [json.loads(found) for found in RETITLED.findall(text)]
+    assert held == ([items] if items else []) and text.count('"retitled"') == len(held), (held, items)
+    return RETITLED.sub("", text)
+
+
+def item_retitled(number: int, was: str, title: str) -> dict:
+    return {"id": f"ITEM-{number}", "path": f"docs/items.md#ITEM-{number}", "was": was, "title": title, "on": "main"}
+
+
+NOTICED = [item_retitled(2, "Item 2", "Item 2, edited")]
+"""What `nocaps_repo` changes in a title."""
+
+
+def answers(path: Path, root: Path, told: list[dict]) -> str:
+    """The census's answers file, canonical, without the title notice: `told`, which each `check` of the staged tree and
+    of the working tree holds."""
+    found = json.loads(path.read_text(encoding="utf-8"))
+    for request, answer in found.items():
+        if request.startswith("check-"):
+            assert answer.pop("retitled", []) == told, request
+    return canonical(json.dumps(found, sort_keys=True, indent=1), root)

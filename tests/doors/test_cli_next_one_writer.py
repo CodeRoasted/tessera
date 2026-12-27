@@ -138,16 +138,21 @@ def opened(line: str, opening: str) -> str:
 
 def by_itself(text: str) -> bool:
     """Whether `text` can be a whole line. A `cd` with nothing after it runs nothing: it is the start of a line that its
-    writer joins, and that goes to the top by it. Nor is a line of the Moves file, whose fields a tab parts, or a colour of the
-    painter's: a `next:` shows such a character by its escape."""
-    return bool(text) and text.isprintable() and text == text.strip() and text[0].isalnum() and re.fullmatch(r"cd \S+", text) is None
+    writer joins, and that goes to the top by it."""
+    return bool(text) and text == text.strip() and text[0].isalnum() and re.fullmatch(r"cd \S+", text) is None
 
 
-@pytest.mark.parametrize("text, whole", [("cd x1", False), ("cd x1 && git push origin x1", True), ("git push origin x1", True),
-                                         ("x1\tx1", False), ("x1\x1b[0m", False)])
+@pytest.mark.parametrize("text, whole", [("cd x1", False), ("cd x1 && git push origin x1", True), ("git push origin x1", True)])
 def test_a_cd_that_runs_nothing_is_the_start_of_a_line(text, whole):
     # refs: ADR-26.2.24.2
     assert by_itself(text) is whole
+
+
+NEVER_PRINTED = {"confirm\tx1\tx1\tx1\tx1", "section\tx1\tx1\tx1\tx1x1", "x1\tx1\tx1\tx1", "x1\tx1\tx1\tx1x1", "x1\tx1\tx1x1",
+                 "x1x1\x1b[0m"}
+"""What the collector takes for a `next:` and no door prints as one, since it finds a function by its name alone: the rows of
+the moves file, and the colours of the painter itself. The painter writes words in place of a character that no line can
+show (ADR-26.2.24.14), so any other text that holds one is a defect of the package."""
 
 
 def whole_lines() -> list[str]:
@@ -157,7 +162,8 @@ def whole_lines() -> list[str]:
         text = template.text.split("\n", 1)[0].replace("{}", "x1")
         if by_itself(text) and module.line_defects(text) == []:
             found.add(text)
-    return sorted(found)
+    assert NEVER_PRINTED <= found, "one that the collector no longer finds"
+    return sorted(found - NEVER_PRINTED)
 
 
 def test_below_the_top_every_line_of_the_package_opens_each_command_with_the_top(paint):
@@ -165,7 +171,7 @@ def test_below_the_top_every_line_of_the_package_opens_each_command_with_the_top
     repo, painted = paint
     lines = whole_lines()
     assert len(lines) > 300 and sum(bool(commands(line)) for line in lines) > 150, "the premise: the texts are read"
-    opening = f"cd {repo} && "
+    opening = f"cd {repo.as_posix()} && "
     shown = painted(lines)
     assert len(shown) == len(lines)
     wrong = [f"{line!r}\n  printed {got!r}" for line, got in zip(lines, shown) if got != opened(line, opening)]
@@ -192,4 +198,4 @@ def test_at_the_top_every_line_of_the_package_is_printed_as_it_is(paint):
 def test_a_title_that_reads_as_a_command_is_no_command(paint, line, expected):
     # refs: AC-39, ADR-26.2.24.2
     repo, painted = paint
-    assert painted([line]) == [expected.replace("@", f"cd {repo} && ")]
+    assert painted([line]) == [expected.replace("@", f"cd {repo.as_posix()} && ")]

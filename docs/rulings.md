@@ -83,7 +83,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** An Entry is bound, unbound, retired or unregistered (pending was added the same day). The transitions are `adopt`, `relink` and `retire`; an exact move is followed because git proves it; nothing else is inferred and no similarity matching is ever used; retiring is never automatic; an opt-in setting lets the commit hook adopt new Registry files. A file added without an id may exist while drafting and is refused at commit.
+**Decision:** An Entry is bound, unbound, retired or unregistered (pending was added the same day). The transitions are `adopt`, `relink` and `retire`; an exact move is followed because git proves it, unless it leads to another document than the Entry's; a document that a branch adds at a number's place, or that changes names with other Entries' documents, is the Entry's when it has the text or the title recorded for that number; nothing else is inferred and no similarity matching is ever used; retiring is never automatic; an opt-in setting lets the commit hook adopt new Registry files. A file added without an id may exist while drafting and is refused at commit.
 
 **Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
 
@@ -2900,6 +2900,20 @@ The words used here:
 
 **Informs:** RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
 AC-594; AC-595; AC-598; AC-612; AC-613.
+
+## RUL-217 — Every answer of Tessera comes from the state a clone can show, and ambiguity is always resolved by the user
+
+**Date:** 2026-12-24.
+
+**Decision:**
+
+1. Every answer of Tessera comes from the Ledger, the commits and refs, the state git keeps, the pending changes and
+   the configuration, the Moves file included. No answer depends on what an earlier command of Tessera left in the
+   clone, except: the High-water marks, the clone's id and its draft counter, a door that a person closed, and a fetch
+   that has just failed, which is not tried again at once.
+2. Ambiguity is always resolved by the user: where one state can mean two things, Tessera asks, and changes nothing.
+
+**Informs:** ADR-2.2; ADR-6.2.
 
 ## RUL-draft-cfaf77-1 — Root is refused where its git does not check who owns a clone
 

@@ -385,6 +385,8 @@ may filter on and what each filter leaves, with no text.
   and exits 0 when `<m>` is 0, else 1. The parenthesis holds for every finding left: one whose `next:` offers a
   choice, and one whose `next:` names no rewrite of its text, as `E-CITE-UNKNOWN`'s. It plans no name rewrite: a name
   in prose carries grammar a rewrite can break, so `fix name` alone writes those.
+  - **Run again, it changes no file** (AC-646): it compares the working tree with `HEAD`, never with what an
+    earlier run left (ADR-6.2).
   - *Amended* (built on 2026-11-30; RUL-184): **`tessr fix [<path>…]` leaves debt files unless a path names them,
     and its `fixed:` line counts what it left in debt**: `fixed: <n> rewritten, <m> left (…)`, then `, <o> outside the
     paths (each has one rewrite: tessr check lists them)` when paths are given and `<o>` is not 0, then `, <d> left
@@ -3015,10 +3017,40 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | is a retired Entry's file, moved byte for byte | `git mv <path> <its recorded path>` | built on 2026-11-26: the move back alone; the adoption under a new number leaves the line |
   | stands in a Registry holding an unbound Entry whose number its name does not state | the named choice of the table below | built on 2026-11-26: its second half reads `if it is a new document, tessr adopt <path>`, so each action follows `if` and the test below reads the line as a choice |
   | states a pending Entry's id, in its name or in its first line `# <id> — <title>`, under the title its number was given under | `tessr relink <id> <path>` | an adoption would give the document a second number, or be refused `E-ADOPT-NUMBER-TAKEN` where the name states the number |
-  | states a pending Entry's id under another title, or with none | the named choice of the table below: `if it is <id>, "<title it was given under>": tessr relink <id> <path>; if it is a new document: take <id> out of its name and its first line, then adopt it: tessr adopt <its path> --plan` | the number may be another clone's, and its document not landed yet |
+  | states a pending Entry's id under another title, or with none | the named choice of the table below: `if it is <id>, "<title it was given under>": tessr relink <id> <path>; if it is a new document: take <id> out of its name and its first line, adopt it with this, then change each citation of <id> that means it: tessr adopt <its path> --plan` | the number may be another clone's, and its document not landed yet |
+  | states a pending Entry's id under another title than the one its document has on the Default branch | `take <id> out of its name and its first line, adopt it with this, then change each citation of <id> that means it: tessr adopt <its path> --plan` | the number has landed with its document, so no relink is offered to another |
+  | stands at an Entry's place and is another document (ADR-5.2, *A place keeps its Entry's document*) | the named choice of the table below, where the Default branch holds no document at the place and the Entry is not retired; else its second action alone, never a relink | what landed, and what is retired, is no question; before that, the writer alone knows |
+  | holds the text of an Entry whose own file holds another (ADR-5.2, *A text left beside its home*), or may be its document as that file may (*Two files for one Entry*) | the named choice of the table below | a document renamed over a stub, and a page rewritten whose old text is kept, leave one tree |
   | is listed in `citations.debt` | the named choice of the table below | built on 2026-12-01 (the amendment after that table) |
   | any other | `tessr adopt <path>` | as built |
 
+  - **Another document at a place.** The message is the first below where the Default branch holds the Entry's document,
+    the second where it held it and deleted it, the third where it never held it, and the fourth for a retired Entry;
+    `row` is `file` in a directory Registry:
+
+    ```
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:7:3: COIN-3 is "Gamma" on origin/main, and the row added at its place is another document; expected COIN-3's document, found "Delta".
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:6:3: COIN-2 was "Beta" on origin/main, and the row added at its place is another document; expected COIN-2's document, found "Zeta".
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:7:3: COIN-3 was given to "Gamma", and the row added at its place is another document; expected COIN-3's document, found "Delta".
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:6:3: COIN-2 was "Beta" and is retired, and the row added at its place is another document; expected COIN-2's document, found "Zeta".
+    ```
+
+    The way out names what must follow the document, and ends on its command:
+    - for a row, `move its text into the row that this writes, delete it here, and change each citation of COIN-3 that
+      means it: tessr mint coins Delta`. Taking the id out of the row would lead nowhere: its empty key cell is
+      `E-FORM-ROWS`, and a title typed there is adopted with no id to read;
+    - for a file, `take COIN-3 out of its name and its first line, adopt it with this, then change each citation of
+      COIN-3 that means it: tessr adopt <its path> --plan`.
+
+    The choice is `if it is COIN-3, "Gamma": tessr relink COIN-3 <its place>; if it is a new document: <the way out>`.
+    `E-CITE-PENDING`, `E-RESOLVE-PENDING`, the `E-ENTRY-UNBOUND` of `resolve` and `E-ADOPT-NUMBER-TAKEN` give the same
+    `next:` while another document stands at the place. None of them names a relink or a restore that the place does not
+    admit.
+  - **Whose title a relink is offered under.** `tessr relink <id> <path>` stands alone, at a file or a row, only where
+    the candidate has the Entry's last title: the one its document has on the Default branch, else the one its number
+    was given under. `E-ENTRY-UNBOUND` names a candidate under the same condition, and else writes `<its file>`. Where
+    one of the two has no title, the answer is the one the rows above give. A row whose key states no number is outside
+    this condition: its key is its text, so a renamed key is a new title (AC-28).
   - **Why the adoption, which cannot be undone.** The finding is that a file of the folder has no number, and the
     folder is declared to hold entries: the adoption is the one action that makes the tree say what is declared,
     and it runs as printed. A grant is Tessera's daily act, never a red button: `tessr mint` grants at every new
@@ -3059,7 +3091,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       as `tessr mint` writes it, under the title that the Ledger commit of its number states, gets `tessr relink <id>
       <path>` alone. Under another title, or with none, it gets the named choice, which names the recorded title:
       nothing else tells the document that a clone minted and has not landed from a file someone numbered by hand. An
-      Entry that was adopted has no recorded title, so it gets the choice, less the title. Neither message says anything
+      Entry with no recorded title (ADR-5.2) gets the choice, less the title. Neither message says anything
       of an adoption being for good. The commit hook's adoption withholds both, its reason `(the file states <id>,
       pending)` and its `--json` item `{"registry", "path", "pending": [<id>]}`. The title is read by one walk of that
       Ledger's commits, for such a candidate alone.
@@ -3113,7 +3145,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 - **A named choice.** A `next:` names two actions only for a code of the table below. A code enters it through this
   section, when both hold: no input the engine reads says which action the writer means; and neither action is the
   one the order above selects, so a default would be a guess. Its form is two actions, each after its condition, `if <condition>, <action>; if <condition>, <action>`, or
-  `to <end>, <action>; to <end>, <action>`, and `tessr fix` plans no rewrite for it (UG-8.4).
+  `to <end>, <action>; to <end>, <action>`, and `tessr fix` plans no rewrite for it (UG-8.4). A condition that would
+  quote a text that is not plain takes the words of section 2.24.14 in its place.
 
   | Code | The two actions | Why two |
   |---|---|---|
@@ -3127,9 +3160,17 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ALLOC-REGRESSION`, where the remote holds no Ledger (AC-628) | the route from a fork, the owner putting the Ledger back at a terminal | whether the remote is a fork, and whether another clone saw later numbers, is the user's knowledge; a wrong put-back gives numbers twice (ADR-2.2) |
   | `E-ALLOC-REGRESSION`, where the remote's Ledger is behind the mark or on another history (AC-11) | the push, or the plan of a reset, by the owner; a fresh clone | whether the Ledger lost the head or its owner took it back is the owner's knowledge, and a wrong push or reset brings a mistake back for everyone (ADR-2.2) |
   | `E-ALLOC-REGRESSION`, where the remote holds no Ledger and no one head of the clone records every number, and `E-RESET-HISTORY` for a head that git still holds (AC-636) | the plan of a reset with one `--include <sha>` for each such head, the same with `--unknown released` | the same knowledge: a wrong default frees a lost number, or raises the floor for good (ADR-2.2) |
-  | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out and `tessr adopt <its path> --plan` | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
+  | `E-ALLOC-REGRESSION`, a copy of a Ledger that the Ledger does not contain (AC-644) | the plan of a reset that includes it, or the declaration of its Registry again; its deletion | whether its numbers are this repository's or another's is the owner's knowledge: a wrong deletion loses numbers for good, a wrong reset brings in another repository's (ADR-1.2) |
+  | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out, `tessr adopt <its path> --plan`, and its citations changed | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
+  | `E-ENTRY-UNREGISTERED`, another document at the place of an Entry whose document the Default branch does not hold | `tessr relink <id> <its place>`, a number of its own for the document and its citations | a new number whose title changed and whose first commit a squash or an amend erased leaves the tree that a second document leaves (ADR-5.2) |
+  | `notice[title]`, a changed title whose document the Default branch does not hold, in a tree without the relink line | the same two, the first after `if it is still that document` | the notice stands beside every retitle of a new number, and a line obeyed for a second document would give it the number (ADR-5.2) |
+  | `E-FORM-ROWS` and `E-ADOPT-DUPLICATE`, two rows of one id, one of them under its Entry's title | the two rows made one, a number of its own for the other and its citations | a union merge leaves the same two rows where one branch retitled the row and the other edited it; a wrong mint gives the document a second number (ADR-9.2) |
+  | `E-ENTRY-UNREGISTERED`, a file that holds the text of an Entry whose own file holds another | that own file taken away and `tessr relink <id> <path>`, `tessr adopt <path> --plan` | whether the document was renamed, or rewritten with its old text kept, is the writer's knowledge; a wrong adoption gives the document a second number, a wrong relink takes the number from the page filled in (ADR-5.2) |
+  | `E-ENTRY-UNREGISTERED`, a file that may be the document of an Entry bound to another, the Ledger knowing neither that other file's text nor its title | the same two; where an active Entry is unbound beside them, its relink between the two | the document went back to a name or changed it, and was edited, or a page was written there: the same files, and a wrong answer gives the number to the page (ADR-5.2) |
+  | `E-ENTRY-UNBOUND`, where names changed hands and the files can mean two things: an exchange or a turn, a shift whose first name holds another text, one document put over another's | the two of the table in ADR-5.2, *A number stays with its document when names change hands* | whether the files changed names, or a text was written where it stands, is the writer's knowledge; a wrong relink moves a number that was right, a wrong new title leaves it on the other document (ADR-5.2) |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
   | `E-GIT-VERSION` of root's git, `E-ENGINE-UNREACHABLE` of root's remote on this machine (ADR-3.2.2) | the command run as another account; what root does for itself, the update of git or the name of the remote's path in `safe.directory` | `tessr` knows neither whether another account can do the work nor whom root trusts |
+  | `E-CITE-STALE`, a line of `HEAD` with no other alike that now cites another section of the Entry, where its own has moved (ADR-6.2) | the Address its section has now, a word added to the line | whether an earlier repair or the author wrote that Address is the writer's knowledge; a wrong rewrite moves a right Citation, and passes every check |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
   | `E-CITE-STALE`, `E-CITE-IDENTITY` and `E-CITE-DROPPED`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash, or `correct or remove the citation` for a section that was dropped; what keeps the line, `nothing to do`, or in a squash the `mv` and the commit of ADR-6.2, where no finding of a number's document stands | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. For one line the conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. For several, each says what it takes: `to repair all 3 lines`, `to repair each line that has a rewrite` or `to repair the citations of <address>`, then `to keep all 3 as written, <address> being "<new title>" now`. Where the Address holds nothing now, the first action stands alone, `if the section moved:` before a `tessr fix renumber` |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
@@ -3212,7 +3253,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     never `, `:
 
     ```
-      next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>
+      next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>; if it was taken out: take this citation out
     ```
 
   - **A named choice is two such clauses**, joined by `; `, each of the form `<prose>: <command>` or `<prose>` alone.
@@ -3224,10 +3265,13 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     line:
 
     ```
-      next: if the section moved: tessr fix renumber --plan DEC-3.decision=<its new address>; if it is the same section renamed: tessr fix confirm --plan DEC-3.decision
+      next: if the section moved: tessr fix renumber --plan DEC-3.decision=<its new address>; if it is the same section renamed: tessr fix confirm --plan DEC-3.decision; if it was taken out: take this citation out
     ```
 
     The table's row reads `tessr fix renumber --plan <from>=<to>`, `tessr fix confirm --plan <address>`.
+    *Amended*: its third clause is for a section taken out. The two others are false then, and an agent that obeyed one
+    confirmed another section in its place (ADR-6.2). It has no command: the edit is the author's, and nothing is
+    recorded.
   - **`E-BRIEF-TERM` never names a mint.** A `next:` that reads `if you meant Cache, tessr brief Cache; else
     tessr mint lexicon "Cahce"` offers, by its `else`, to declare the typo as a name, for good. A refused `brief` is
     answered by the brief the reader meant (the order above, item 4), and a grant is a decision above the refusal.
@@ -3243,12 +3287,12 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     The line with no Global registry declared, and the hand-over to `tessr explain` for a code or a word of
     `tessr`'s own output, are unchanged; the first is a pair of two forms of one request, decided with the other 155.
     This replaces ADR-10.2's sentence on the `next:` of a refusal with suggestions.
-  - **The test that proves it.** Over every `next:` text AC-39's collector reads, and over each `next:` the
-    error-code fixtures print, as rendered: no text holds `, tessr ` or `, git `; a text of the table above holds
-    exactly one `; `, and each of its two clauses passes alone, by the clause's test of the amendment after this
-    one. The judge is proven first on planted texts: a command after a comma, and a title that holds `: `. And on
-    fixtures, the three lines of `E-BRIEF-TERM` and the line of `E-CITE-IDENTITY` above, byte for byte; no `next:` of `E-BRIEF-TERM`
-    holds `tessr mint`.
+  - **The test that proves it.** Over every `next:` text AC-39's collector reads, and over each `next:` the error-code
+    fixtures print, as rendered: no text holds `, tessr ` or `, git `; a text of the table above holds exactly one `; `,
+    that of `E-CITE-IDENTITY` two where a section holds the Address, and each clause passes alone, by the clause's test
+    of the amendment after this one. The judge is proven first on planted texts: a command after a comma, and a title
+    that holds `: `. And on fixtures, the three lines of `E-BRIEF-TERM` and the line of `E-CITE-IDENTITY` above, byte
+    for byte; no `next:` of `E-BRIEF-TERM` holds `tessr mint`.
   - **What breaks if this is wrong.** An agent that cuts a `next:` at its last `: ` runs half a title as a command,
     which is why a separator counts outside quotes (the amendment after this one). And a command after a comma is
     found by no rule: the same agent runs nothing, or the words before it.
@@ -3827,9 +3871,8 @@ or that the build stood.
 
 - **No value opens a line.** A path, the name of a folder, a branch, a ref, a remote or an account, a title, a line of a
   file, a key of a configuration and git's own words are written by whoever made them. So in each text that leaves the
-  engine or a door, each control character, each separator of lines or paragraphs, each mark that turns the direction of
-  the text and each byte that is no UTF-8 is written as its escape. UGD-20.1 lists them, with the form of each. It holds
-  for every account. The lines of git's words are joined first, by ` | ` (UGD-18.5).
+  engine or a door, each character that section 2.24.14 escapes is written as its escape. UGD-20.1 lists them, with the
+  form of each. It holds for every account. The lines of git's words are joined first, by ` | ` (UGD-18.5).
   - **The escape is the rule, whatever the field.** The texts are a refusal, a notice, a plan, a question and an answer;
     an error in JSON, that of `--json`, of the engine and of the MCP door, in each field that a text of it prints; a
     message, a finding and a card of the language server; the `systemMessage` and the note of a prompt or a session; and
@@ -3847,8 +3890,7 @@ or that the build stood.
   - **What git lists is cut where git cuts it**, at a NUL or a line feed, never at U+0085 or U+2028, which a branch's
     name can hold.
   - **No command holds such a value.** The escape is for the eye. Where an operand of a `next:` command holds one of
-    these characters, the whole `next:` is words: `rename <the value, escaped> to a name with none of the characters
-    written here as an escape, then run the command again`. A `did you mean` then gives the address alone, with no
+    these characters, the whole `next:` is words, those of section 2.24.14. A `did you mean` then gives the address alone, with no
     command.
   - **Not chosen: to quote the value so that a shell reads it back.** `sh` reads no `$'…'`, and `"$(printf '…')"` drops
     a line feed that ends the value.
@@ -4040,6 +4082,83 @@ Decided on 2026-12-01, built on 2026-12-02. Each was met in a run in a throwaway
   a move frees (ADR-6.2) had no line for nothing. The run now prints `the horizon <sha12> frees no number` in that case,
   and the plan `the horizon <sha12> would free no number`; every plan ends `would write the working-tree configuration`
   (section 2.24.9). **What breaks if this is wrong:** a plan that prints nothing reads as a command that did not run.
+
+#### 2.24.14. What somebody else wrote is no word of a command, nor of ours
+
+An agent does what a `next:` says, and reads it in haste. These rules hold for a `next:` of every kind, a shape's
+included, for every line of a finding, a refusal or a notice, and for what a door says at its start: the MCP
+instructions, the session's start and the header of the Prompt hint, which hold no text but as a `next:` does. The text
+is one that Tessera did not write: a title, the name of a file, a folder or a branch, a key or a value of a TOML file, a
+declared name, or the words of a commit. An item of the Prompt hint keeps the form of ADR-22.2, and a double quote
+inside its title is printed as a single one.
+
+- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument, one that
+  begins with `=` or `~` too. The program reads it as that name, never as an option or a pattern (ADR-29.2.4). Where git
+  reads patterns, section 2.24.2 gives its form. Elsewhere, where one begins with `-`, the operands stand last, after
+  the options and `--`: `tessr adopt --plan -- -a.md`.
+- **In the rest of a `next:`, it stands only where it is plain.** A plain title has 80 code points at most. Any other
+  text is plain whatever its length. Both hold nothing but:
+  - letters and digits of any script (Unicode's Lu, Ll, Lt, Lo and Nd), two modifier letters that Japanese writes, `ー`
+    (U+30FC) and `々` (U+3005), and the marks that follow a letter, three at most on one, less each character that
+    Unicode calls default-ignorable, which can be blank or unseen;
+  - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
+    before a space or at the end.
+- **A plain text of one word**, of letters, digits, `-`, `_`, `.` and `/` alone, stands there bare. Any other plain
+  text, a title and a declared name stand between double quotes. The line and the column of a place follow, as in
+  `"my notes.md":3:1`. A TOML string that a line gives is written whole, its quotes included. The name of a field that
+  the author writes stands between its own marks, `**Done when:**`.
+- **A text that is not plain** stands in the message or in `found` alone, and the `next:` says which one is meant:
+
+  | In place of | The `next:` says |
+  |---|---|
+  | `if you meant "<old title>"` | `if you meant what <address> cited before` |
+  | `if you meant "<new title>"` | `if you meant what <address> cites now` |
+  | `<address> being "<new title>" now` | `<address> being what it cites now` |
+  | `if it meant "<title>"` | `if it meant what <address> holds there` |
+  | `if it is <id>, "<title>"` | `if it is <id>` |
+  | `if it means "<title>"` | `if it means the document of <id>` |
+  | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
+  | the name of an Entry's file, in `rename or delete <file>, then: tessr relink <id> <path>` | `the file that <id> is bound to` |
+  | the first name of a shift, in `if <file> is a new document` | `the file that holds another text` |
+  | the names in `give <files> each a new title`, where one or more is not plain | `the files that changed names` |
+  | a declared name | `the name above` |
+  | the syntax of a label, in `write the label as "<syntax>" (<shape>)` | `the syntax named above` |
+  | a file-name template, in `rename it as <template> names a record` | `its registry's file_name` |
+  | an argument of the command | `what was typed` |
+  | a TOML string | `"<what it is>"` |
+  | any other text | `the <what it is> named above` |
+
+  Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
+  "<new title>" now`, or `; <id> was granted as "<title>"`. For an unbound Entry that has a title on the Default
+  branch, that last ending is `; <id> was titled "<title>"`. Where three files or more changed names and one name is not
+  plain, each finding names two of them, and only the whole output names them all.
+- **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
+  it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it,
+  and the title under `did you mean:` as it is, alone on its line: its own quotes end nothing there.
+- **An answer's text stands on one line**, a line feed in it escaped, but for a text whose lines are Tessera's or a
+  document's own: a diff, a passage, a question with its choices.
+- **A character that can act on the reader's screen is escaped**: a control character, a format character, a separator
+  of lines or paragraphs (Unicode's Cc, Cf, Zl and Zp), and a byte that is no UTF-8. Each is written as a refusal writes
+  it in the name of a ref: `\n`, `\x1b`, `\x9b`, `\u2028`, and `\udc9b` for the byte 0x9B. Any other is printed as it
+  is, a no-break space among them.
+- **No command holds a name so escaped**, since it names no file. The whole `next:` is then `rename what is written
+  above with an escape, then run the command again`. For a ref, ADR-29.2.4 holds. The `next:` is judged on the name
+  itself, before anything escapes it.
+- **The annotation of the CI Action** escapes the same characters in the same way, in its message and its properties,
+  and no byte of a name makes it fail.
+- **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
+  `--json`, which has JSON's own escapes. JSON holds no byte that is no UTF-8: 0x9B is `\udc9b` there, and is read back
+  as that code point.
+- **One set of helpers writes each value of a `next:`.** A test reads the source, and refuses a value that passes
+  through none of them, but for a short list of exemptions, each with its reason.
+- **Why a list of what is plain, and not of what is refused.** Too many characters look like a quote, a colon or a
+  space, and nobody lists them all. This list does not close them all either: a letter of some script can look like one.
+  So what bounds a plain text is its quotes, or that it is one word, and the words around it, which are ours.
+- **Rejected:** every title repeated, its double quotes escaped, since a reader in haste takes what follows an escaped
+  quote for words of ours; no title repeated, since the two titles tell the author which line to take, and most are
+  plain; and a file named by its escape in a command, since `git diff` prints nothing for a name that no file has, which
+  reads as no difference.
+- **What breaks if this is wrong.** An agent runs, as Tessera's advice, a command that somebody wrote in a title.
 
 ### 2.25. Debt: what `init` and `setup declare` ask, and what `check` and `status` print
 
@@ -4793,6 +4912,7 @@ which change only where their output is quoted.
 - AC-377 — tessr setup agents asks before it adds its block to a file the project holds, and every answer has a written form
 - AC-385 — The wording of a refusal says one thing, and names the template, the tree, the list and the column it means
 - AC-39 — Error shape
+- AC-647 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
 - AC-219 — The fetch for a number above the Ledger view
 - AC-248 — setup detect writes the Document form and the shape through the statement reader
 - AC-265 — tessr status prints its head, a padded registries table with titles, and short notices

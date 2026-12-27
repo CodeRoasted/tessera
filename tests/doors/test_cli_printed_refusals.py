@@ -310,6 +310,7 @@ def test_a_merge_refused_for_a_storage_change_is_finished_and_keeps_the_document
             run_bounded(["sh", "-c", command], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True)
     owner = world.root / "main-tree"
     git(repo, "worktree", "add", "-q", str(owner), "main")
+    world.clones.append(owner)
     ok(world.tessr(owner, "adopt", BROUGHT), "adopt")
     ended = at_the_hook(world, tmp_path, repo, "commit", "--no-edit")
     assert ended.returncode == 0, ended.stdout + ended.stderr

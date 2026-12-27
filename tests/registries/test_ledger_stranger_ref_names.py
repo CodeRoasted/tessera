@@ -13,12 +13,13 @@ from pathlib import Path
 
 import pytest
 
+from support.restore import hand_commit
 from support.view import ok
 from support.world import World, write_lf
 
 HARMLESS = "x;y"
 NAMES = {"U+0085": "a\u0085b", "U+2028": "a\u2028b", "U+2029": "a\u2029b", "byte 0xFF": "a\udcffb"}
-WRITTEN = {"U+0085": r"a\u0085b", "U+2028": r"a\u2028b", "U+2029": r"a\u2029b", "byte 0xFF": r"a\xffb"}
+WRITTEN = {"U+0085": r"a\x85b", "U+2028": r"a\u2028b", "U+2029": r"a\u2029b", "byte 0xFF": r"a\udcffb"}
 """The forms of UGD-20.1."""
 LEDGERS, FLOORS = "refs/tessera/alloc/", "refs/tessera/floor/"
 PUSHED = {"a commit under alloc": (LEDGERS, "refs/heads/main"), "a commit under floor": (FLOORS, "refs/heads/main"),
@@ -79,9 +80,8 @@ def test_a_stranger_s_ref_stops_no_command(world, harmless, where, name):
     assert all(char.isprintable() or char == "\n" for char in shown), repr(shown)
     purge = "tessr ledger purge"
     assert (listed.count(purge), shown.count(purge)) == (listed.count(f'{purge} "{HARMLESS}"'), 0), shown
-    assert shown.count(WRITTEN[name]) == listed.count(HARMLESS), shown
-    assert shown.count(f"next: rename {WRITTEN[name]} to a name with none of the characters written here as an escape, then "
-                       "run the command again") == listed.count(purge), shown
+    assert shown.count(WRITTEN[name]) == listed.count(HARMLESS) - listed.count(purge), shown
+    assert shown.count("next: rename what is written above with an escape, then run the command again") == listed.count(purge), shown
     assert shown.count("refs/tessera/") == listed.count("refs/tessera/"), shown
 
 
@@ -133,14 +133,14 @@ def test_a_ref_that_ends_as_the_default_branch_s_stops_no_purge_and_no_clear(wor
 
 def test_the_way_back_of_a_clear_writes_a_stranger_s_ref_escaped(world):
     # refs: ADR-29.2.4
-    """Whoever may push copies a Ledger that granted a number under a name of their choice: the clear deletes it, and
-    names it in the line that puts it back."""
+    """Whoever may push writes a Ledger that names the key they chose, and that granted a number: the clear deletes it, and
+    names it in the line that puts it back. A copy, which names another key, has no such line."""
     remote, clone = undeclared(world)
     world.git(clone, "rm", "-rq", ".tessera")
     world.git(clone, "commit", "-qm", "nothing is declared")
     world.git(clone, "push", "-q", "origin", "HEAD:main")
-    copied = LEDGERS + NAMES["U+0085"]
-    world.git(remote, "update-ref", copied, world.git(remote, "rev-parse", LEDGERS + "dec"))
+    own = hand_commit(world, remote, world.git(remote, "rev-parse", LEDGERS + "dec"), {"registry": f"{NAMES['U+0085']}\n"})
+    world.git(remote, "update-ref", LEDGERS + NAMES["U+0085"], own)
     shown = ok(world.tessr(clone, "setup", "clear", "--plan"), "the clear's plan").out
     assert "if main declares dec again: " in shown, shown
     assert f"if main declares {WRITTEN['U+0085']} again: " in shown, repr(shown)

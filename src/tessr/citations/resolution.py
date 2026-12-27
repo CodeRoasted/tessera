@@ -6,7 +6,7 @@ allocated, or no such section: refused with its code; history the clone lacks: e
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from .. import quantity
@@ -15,13 +15,15 @@ from ..config.config import ROOT, DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
 from ..foundation import wire
 from ..foundation.gitio import Git, failed
-from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, operand
+from ..foundation.errors import Blank, Diagnostic, TesseraError, adoption, command, fail, flagged, in_next, literal, operand
 from ..registries import drafts, ledger
+from ..registries.changed_names import changed_names
 from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW,
-                                  UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, shallow_error, sole_candidate, stated_numbers,
+                                  UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, restorable, shallow_error, sole_candidate, stated_numbers,
                                   unbound_error)
 from ..documents.markdown import split_lines
 from ..registries.index import DerivedIndex
+from ..registries.kept_places import LastTitles
 from ..registries.names import NamesJudgement, entry_unbound, landed_global
 from ..registries.trees import WORKTREE, Tree
 
@@ -129,7 +131,7 @@ def former_refusal(state: DesiredState, text: str, verb: str,
     keys = sorted([*(key for key, _ in reading.owners), *reading.undeclared])
     choices = [f"tessr {verb} {operand(rewritten)}{after} if it means that of registry {key}"
                for key, rewritten in reading.rewrites]
-    choices += [f"none if it means {text} of registry {key}, no longer declared" for key in reading.undeclared]
+    choices += [f"none if it means {in_next(text, 'what was typed')} of registry {in_next(key, 'named above')}, no longer declared" for key in reading.undeclared]
     return _address_error(text, f"{prefix} is a former prefix under which the ledgers of registries "
                           f"{', '.join(keys[:-1])} and {keys[-1]} granted numbers",
                           " or ".join(rewritten for _, rewritten in reading.rewrites), "; or ".join(choices))
@@ -346,11 +348,6 @@ def discovered(git: Git, state: DesiredState) -> list[declaring.Folder]:
     return declaring.discover(listed_paths(git, state))
 
 
-def found_folder(folders: list[str]) -> str:
-    """The folder a suggested command names: the one folder discovery found, else the placeholder `<folder>`."""
-    return operand(folders[0]) if len(folders) == 1 else FOLDER
-
-
 FOLDER = "<folder>"
 """The operand a suggested command leaves for the user when discovery finds no folder, or several (ADR-26.2.21)."""
 
@@ -370,9 +367,19 @@ def vacant_next(state: DesiredState, registry: Registry, judgement: Judgement) -
         return None
     folders = [folder.path for folder in discovered(judgement.tree.git, state)
                if folder.recognised is not None and folder.recognised[0] == registry.key]
-    return (f"registry {registry.key} holds no entry at {registry.path}: if {registry.prefix} documents live in "
-            f"another folder, move the registry there: tessr registry move {operand(registry.key)} --path "
-            f"{found_folder(folders)}")
+    return (f"registry {registry.key} holds no entry at {_storage_in_next(registry)}: if {registry.prefix} documents live in "
+            f"another folder, move the registry there: tessr registry move {operand(registry.key)} "
+            f"{flagged('--path', folders[0]) if len(folders) == 1 else f'--path {FOLDER}'}")
+
+
+def _storage_in_next(registry: Registry) -> str:
+    return in_next(registry.path, f"the {'file' if registry.is_file else 'folder'} named above")
+
+
+def vacant_found(registry: Registry | GlobalRegistry, entry_id: str, vacant: str | None) -> str:
+    """The `found` of an unknown id: with the storage that `vacant_next` does not repeat."""
+    held = vacant is None or _storage_in_next(registry).strip('"') == registry.path
+    return entry_id if held else f"{entry_id}; registry {registry.key} is stored at {literal(registry.path)}"
 
 
 def undeclared_error(state: DesiredState, git: Git, text: str, prefix: str) -> TesseraError:
@@ -387,7 +394,7 @@ def undeclared_error(state: DesiredState, git: Git, text: str, prefix: str) -> T
     declared = (f"tessr setup declare {operand(ROOT)} --prefix {prefix}" if root is not None and len(roots) == 1
                 else f"move the numbered documents at the repository root into a folder and declare it: "
                 f"{declaring.move_command(root, True)}" if root is not None
-                else f"tessr setup declare {found_folder(folders)} --prefix {prefix}")
+                else f"{command('tessr setup declare', [folders[0] if len(folders) == 1 else Blank(FOLDER)], f'--prefix {prefix}')}")
     return fail("E-RESOLVE-ADDRESS", text, f"{prefix} is a prefix no registry declares",
                 f"an address with a declared prefix ({', '.join(state.prefixes())})", prefix,
                 f"declare the registry of {prefix} first, its key permanent and its prefix taken for good once its "
@@ -587,7 +594,7 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     the counter from one to fetch into a wrong id (`unknown_next`); `verb`, the read that asked, `resolve` or `brief`,
     which a refresh's `next:` repeats."""
     refused = former_refusal(state, address_text, "resolve", granted,
-                             f" --tree {tree.label}" if tree.label != "worktree" else "")
+                             f" --tree {operand(tree.label)}" if tree.label != "worktree" else "")
     if refused is not None:
         raise refused
     prefixes = {reg.prefix: reg for reg in state.registries.values()}
@@ -618,10 +625,10 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     entry = judgement.entries.get(parsed.number)
     if entry is None:
         counter = judgement.head.counter if judgement.head is not None else registry.counter_start - 1
+        vacant = vacant_next(state, registry, judgement)
         raise fail("E-RESOLVE-UNKNOWN", parsed.entry_id, resolve_unknown(registry, counter, parsed.number),
-                   resolve_expected(registry, counter, parsed.number), parsed.entry_id,
-                   unknown_next(state, registry, judgement.head, parsed.number, fetched,
-                                vacant_next(state, registry, judgement), asked=address_text, verb=verb))
+                   resolve_expected(registry, counter, parsed.number), vacant_found(registry, parsed.entry_id, vacant),
+                   unknown_next(state, registry, judgement.head, parsed.number, fetched, vacant, asked=address_text, verb=verb))
     base = {"address": str(parsed), "id": parsed.entry_id, "registry": registry.key, "tree": tree.label}
     if entry.state == RETIRED:
         found = {**base, "state": RETIRED, "reason": reasons(registry).get(parsed.number, ""), "path": entry.path}
@@ -635,18 +642,36 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
                                          removal(registry, entry), tree.label))
     if entry.state == SHALLOW:
         raise TesseraError(shallow_error(parsed.entry_id, f"the state of {parsed.entry_id}", judgement.shallow_reason))
+    second = judgement.second_at(parsed.number)
+    if entry.state == PENDING and second is not None:
+        raise TesseraError(second.error("E-RESOLVE-PENDING", parsed.entry_id, state.default_ref))
     if entry.state == PENDING:
         held = "row" if registry.is_file else "file"
         landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
+        changed = changed_names(tree.git, index, judgement, state.coordinate, state.default_ref)
+        here = next((path for path in judgement.unregistered if path not in changed.inherited
+                     and changed.homeless(path) == parsed.number), None) if landed else None
         raise _pending_error(parsed.entry_id, f"{parsed.entry_id} is allocated but its {held} "
                              f"{relink_path(registry, entry.row.locator)} is not in this tree"
                              + (f"; {landed_clause(state.default_ref)}" if landed else ""),
+                             f"if this tree holds the document under another name: "
+                             f"{command('tessr relink', [parsed.entry_id, here])}" if here is not None else
                              pending_next(registry, parsed.entry_id, state.default_ref, landed, state.local_mode),
                              f"no {held}")
+    if entry.state in (UNBOUND, FOLLOWED):
+        changed = changed_names(tree.git, index, judgement, state.coordinate, state.default_ref)
+        if parsed.number in changed.misplaced:
+            raise TesseraError(changed.error(parsed.number))
+    if entry.state == UNBOUND and second is not None:
+        raise TesseraError(second.error("E-ENTRY-UNBOUND", second.member, state.default_ref))
     if entry.state == UNBOUND:
-        landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
-        raise unbound_error(tree.git, registry, entry, tree.label, sole_candidate(registry, judgement, entry),
-                            state.default_ref if landed else None)
+        titles = LastTitles(tree.git, index, judgement, state.coordinate)
+        landed = restorable(tree.git, index, judgement, entry, state.coordinate)
+        refused = unbound_error(tree.git, registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers_alone,
+                                                                            titles.admit),
+                                state.default_ref if landed else None)
+        remedy = changed.unbound_next(parsed.number)
+        raise refused if remedy is None else TesseraError(replace(refused.diagnostics[0], next=remedy))
     result = _addressed(index, tree, registry, base, entry.state, entry.path, entry.key, bool(parsed.segments))
     if entry.state == FOLLOWED:
         result["followed_from"] = entry.followed_from

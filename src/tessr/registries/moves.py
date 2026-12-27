@@ -37,13 +37,14 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from contextvars import ContextVar
 from dataclasses import dataclass
 
 from ..documents.address import PROVISIONAL_TOKEN, provisional_prefix
+from ..documents.rows import LOCATOR_MARK
 from ..foundation import ownfiles
-from ..foundation.errors import Diagnostic, TesseraError, fail, literal
+from ..foundation.errors import Diagnostic, TesseraError, fail, in_next, literal
 from ..foundation import denied
 from ..foundation.gitio import Git
 from ..config.config import DRAFT_ALL, DesiredState, Registry, source_ref
@@ -80,6 +81,7 @@ REQUIRED = {SECTION: (0, 2, 4), CONFIRM: (0, 3), DRAFT: (0, 1), ADOPT: (0,), REL
             DRAFTING: ()}
 """The fields after the kind that a line of each kind must not leave empty, where the line has them."""
 _GENERATION = re.compile(r"0|[1-9][0-9]*")
+_ROW_ID = re.compile(r"[A-Z][A-Z0-9]*-[1-9][0-9]*")
 MOVES_NEXT = f"edit or delete the line in {MOVES_FILE}"
 
 
@@ -127,6 +129,13 @@ class Confirmation:
     def line(self) -> str:
         return (f"{CONFIRM}\t{self.address}\t{escape(self.source_title)}\t{escape(self.target_title)}\t"
                 f"{self.source_body}\n")
+
+
+def row_declared(member: str, declared: Callable[[str], str]) -> str:
+    """`member` with the id that names its row, `<file>#<id>`, read through `declared`: a row under a former prefix is the
+    same place (ADR-1.2, ADR-5.2). A file's path, and a row keyed by its text, stay as written."""
+    path, mark, key = member.rpartition(LOCATOR_MARK)
+    return path + mark + declared(key) if mark and _ROW_ID.fullmatch(key) else member
 
 
 def _keyed(move: SectionMove | Confirmation) -> tuple[str, str, str | None, tuple[str, str]]:
@@ -183,7 +192,8 @@ class Moves:
 
     def reading(self, declared: Callable[[str], str]) -> "Moves":
         """These lines with each Address read through `declared`: a `section` line's `<from>` and `<to>`, a `draft`
-        line's Provisional id; an `adopt` line names a path, kept as written."""
+        line's Provisional id, a `relink` line's id and the id that names its row (`row_declared`); an `adopt` line
+        names a path, kept as written."""
         addressed = {SECTION: (0, 2), CONFIRM: (0,), DRAFT: (0,), RELINK: (0,), RELEASED: (0, 1), RETIRE: (0, 2),
                      RESTORE: (0,)}
         out = []
@@ -193,6 +203,8 @@ class Moves:
                 continue
             fields = tuple(declared(field) if index in addressed[line.kind] and field else field
                            for index, field in enumerate(line.fields))
+            if line.kind == RELINK:
+                fields = (fields[0], row_declared(fields[1], declared))
             out.append(Line(line.number, line.kind, fields))
         return Moves(tuple(out))
 
@@ -300,19 +312,22 @@ class Moves:
         """Each `relink` line: the line, the entry's id and the path (`<file>#<key>` for a row), in file order."""
         return [(line, line.fields[0], line.fields[1]) for line in self._known(RELINK)]
 
-    def relink_conflicts(self, recorded: Callable[[str], str | None]) -> list[tuple[Line, str, str, list[Line]]]:
+    def relink_conflicts(self, recorded: Callable[[str], str | None], old: Collection[int] = ()
+                         ) -> list[tuple[Line, str, str, list[Line]]]:
         """Each `relink` line whose id another line relinks to a different path, with the lines it conflicts with; a
-        line naming its entry's recorded locator (`recorded(id)`, what `sync` has written) is inert and in none."""
-        found = [(line, entry_id, path) for line, entry_id, path in self.relink_lines if recorded(entry_id) != path]
+        line naming its entry's recorded locator (`recorded(id)`, what `sync` has written) is inert and in none, nor is one
+        of the numbers `old` (`entries.old_lines`)."""
+        found = [(line, entry_id, path) for line, entry_id, path in self.relink_lines
+                 if recorded(entry_id) != path and line.number not in old]
         return [(line, entry_id, path, others) for line, entry_id, path in found
                 if (others := [other for other, named, elsewhere in found if named == entry_id and elsewhere != path])]
 
-    def relinks(self, recorded: Callable[[str], str | None]) -> dict[str, str]:
+    def relinks(self, recorded: Callable[[str], str | None], old: Collection[int] = ()) -> dict[str, str]:
         """The relinks a tree holding the file follows: each id's path, a line naming the entry's recorded locator
-        left out as inert, and an id two other lines relink to different paths left out (`relink_conflicts`)."""
-        conflicted = {entry_id for _, entry_id, _, _ in self.relink_conflicts(recorded)}
-        return {entry_id: path for _, entry_id, path in self.relink_lines
-                if entry_id not in conflicted and recorded(entry_id) != path}
+        left out as inert, one of the numbers `old` too, and an id two other lines relink to different paths left out (`relink_conflicts`)."""
+        conflicted = {entry_id for _, entry_id, _, _ in self.relink_conflicts(recorded, old)}
+        return {entry_id: path for line, entry_id, path in self.relink_lines
+                if entry_id not in conflicted and recorded(entry_id) != path and line.number not in old}
 
     def released_lines(self) -> list[tuple[Line, str, str]]:
         """Each `released` line: the line, the released id and the id its document was adopted again under."""
@@ -350,16 +365,16 @@ class Moves:
             source, title, _, (target, _) = _keyed(move)
             out.append(Diagnostic(
                 "E-MOVES-CONFLICT", located(line.number),
-                f'{source} titled "{title}" is moved by two lines to different targets, so neither is followed',
+                f'{source} titled {literal(title)} is moved by two lines to different targets, so neither is followed',
                 "one target per section", f"{target} here, another at line {numbers}",
-                f"keep the one line that says where {source} went: {MOVES_NEXT}", path=MOVES_FILE))
+                f"keep the one line that says where {in_next(source, '<from>')} went: {MOVES_NEXT}", path=MOVES_FILE))
         for line, source, target, others in self.released_conflicts():
             numbers = ", ".join(str(other.number) for other in others)
             out.append(Diagnostic(
                 "E-MOVES-CONFLICT", located(line.number),
                 f"{source} is given two ids by two released lines, so neither is followed", "one id per released id",
                 f"{target} here, another at line {numbers}",
-                f"keep the one line that names the id {source}'s document was adopted under: {MOVES_NEXT}",
+                f"keep the one line that names the id {in_next(source, '<from>')}'s document was adopted under: {MOVES_NEXT}",
                 path=MOVES_FILE))
         return out
 
@@ -389,10 +404,14 @@ def relink_refused(line: int, entry_id: str, held: str, path: str) -> Diagnostic
                       relink_conflict_next(entry_id), path=MOVES_FILE)
 
 
+LINE_ELSEWHERE_NEXT = f"edit or delete the line of {MOVES_FILE} that says where it is"
+"""The act of a `next:` that would offer an entry a file while a `relink` line takes that entry elsewhere (ADR-5.2)."""
+
+
 def relink_conflict_next(entry_id: str) -> str:
     """The `next:` of a `relink` conflict of `entry_id`, and of every finding of that entry or of a file a conflicting
     line names while it stands (ADR-5.2): keep one line, never `tessr relink`, which would write a third."""
-    return f"keep the one line that says where {entry_id} is: {MOVES_NEXT}"
+    return f"keep the one line that says where {in_next(entry_id, 'the Entry named above')} is: {MOVES_NEXT}"
 
 
 def released_refused(line: int, source: str, target: str) -> Diagnostic:

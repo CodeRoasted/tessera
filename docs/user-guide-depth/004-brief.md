@@ -292,6 +292,9 @@ A node the tree no longer holds: the brief prints its text where the tree's hist
 
 Past a shallow clone's boundary: the brief prints the line
 `last text: needs history this shallow clone lacks (git fetch --unshallow)`, and no text.
+With `--json`, and in the MCP door's `brief`, `node.text` is `null` there. Where Tessera
+refuses root the remote that this command would contact (`E-ENGINE-UNREACHABLE`, UGD-20), `node.next` holds what root is
+to do in its place, and the printed line shows it. No other answer holds `node.next`.
 
 The brief of a removed Entry's Address with segments, `TK-1.notes`, reads as a retired Entry's does: a task may cite a
 closed task's section, and its brief answers. `resolve` of either still refuses `E-RESOLVE-REMOVED`.

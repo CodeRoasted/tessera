@@ -40,12 +40,13 @@ UNICODE_NOTICE = (ROOT / "LICENSES" / "Unicode-3.0.txt").read_text("utf-8")
 MAX_CODE_POINT = 0x10FFFF
 LINE_WIDTH = 100
 
-# note: the slug function and the markdown parser's delimiter rules need only these classes; every other value is `x`.
+# note: the slug function, the markdown parser's delimiter rules and the residue gate need only these classes; every
+# other value is `x`.
 CATEGORY_CLASS = {
     "Mn": "n", "Mc": "c", "Me": "e", "Nd": "d", "Nl": "N", "No": "N",
-    "Lu": "L", "Ll": "L", "Lt": "L", "Lm": "L", "Lo": "L",
+    "Lu": "L", "Ll": "L", "Lt": "L", "Lm": "o", "Lo": "o",
     "Pc": "p", "Pd": "p", "Pe": "p", "Pf": "p", "Pi": "p", "Po": "p", "Ps": "p",
-    "Sc": "p", "Sk": "p", "Sm": "p", "So": "p", "Zs": "z",
+    "Sc": "p", "Sk": "p", "Sm": "p", "So": "p", "Zs": "z", "Zl": "s", "Zp": "s", "Cf": "f",
 }
 
 
@@ -189,8 +190,8 @@ def render(categories, combining, decomposition, folding, pairs, lowercase) -> s
         "pinned there). Regenerate, never edit.",
         "",
         "CATEGORY_STARTS/CATEGORY_CODES: the general category as ranges, one class letter per range start:",
-        "n Mn, c Mc, e Me, d Nd, N Nl or No, L any letter, p any punctuation (P*) or symbol (S*), z Zs,",
-        "x anything else (unassigned included).",
+        "n Mn, c Mc, e Me, d Nd, N Nl or No, L a letter that has a case (Lu, Ll, Lt), o one that has none (Lm, Lo),",
+        "p any punctuation (P*) or symbol (S*), z Zs, s Zl or Zp, f Cf, x anything else (unassigned included).",
         "COMBINING: canonical combining class, non-zero values only.",
         "DECOMPOSITION: code point -> (compatibility mapping?, mapped code points), one level deep.",
         "CASE_FOLDING: full case folding (status C and F), code point -> code points.",

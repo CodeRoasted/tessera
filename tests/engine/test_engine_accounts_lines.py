@@ -66,6 +66,27 @@ def test_root_is_given_the_fetch_of_an_object_from_a_remote_that_he_is_served_at
         assert words in shown and " fetch " not in shown, shown
 
 
+@pytest.mark.parametrize("remote", REMOTES)
+def test_root_is_given_a_command_of_git_in_a_partial_clone_whose_promisor_he_is_served_at_alone(two, remote):
+    # refs: AC-draft-6aa761-1
+    """Any git that needs an object fetches it from the promisor by itself."""
+    clone, words = two.clone(ROOT), REMOTES[remote][1]
+    git(two, ROOT, clone, "checkout", "-q", "-b", "behind", "HEAD~1")
+    assert following(two.tessr(ROOT, clone, "resolve", "DEC-1", "--json")) == "git merge origin/main"
+    promised_by(two, clone, remote)
+    line = following(two.tessr(ROOT, clone, "resolve", "DEC-1", "--json"))
+    assert line == (words or "git merge origin/main"), line
+
+
+def promised_by(two, clone: Path, remote: str) -> None:
+    """`clone`, root's, made a partial one of its `origin`, whose address is that of `remote`."""
+    git(two, ROOT, clone, "config", "remote.origin.promisor", "true")
+    if remote != "named":
+        two.trusts_no_longer(clone.with_name("clone.git"))
+    if (address := REMOTES[remote][0]) is not None:
+        git(two, ROOT, clone, "config", "remote.origin.url", address)
+
+
 def test_another_account_is_given_the_fetch_from_a_remote_on_this_machine(two):
     # refs: AC-draft-6aa761-1
     clone, oid = lacking(two, two.user)
