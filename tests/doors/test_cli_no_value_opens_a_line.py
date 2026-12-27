@@ -145,7 +145,7 @@ def test_an_error_in_json_parses_to_the_key_and_holds_no_raw_character(world, cl
     said = world.tessr(clone, "status", "--json")
     assert said.code != 0 and not RAW.search(said.out), said
     told = json.loads(said.out)["error"]
-    assert name in " ".join(one["location"] for one in (told if isinstance(told, list) else [told])), told
+    assert f"key {name}" in [one["found"] for one in (told if isinstance(told, list) else [told])], told
 
 
 @pytest.mark.parametrize("name", ["x y", "x\x1b[31m\u202ey"], ids=["plain", "escapes"])
