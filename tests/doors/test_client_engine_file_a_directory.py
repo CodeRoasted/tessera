@@ -29,7 +29,7 @@ from support.brief import brief_repo
 from support.lsp import Session, citations_of
 from support.mcp import Mcp, declare_mcp
 from support.world import (INTERPRETER, INTERPRETER_ENV, SRC, SYMLINKS, WAIT_SECONDS, Result, alive, path_first,
-                           run_bounded, write_lf, write_sitecustomize)
+                           run_bounded, starts_in_flight, write_lf, write_sitecustomize)
 from tessr.doors.client import Client
 from tessr.foundation.errors import TesseraError
 from tessr.foundation.lock import held
@@ -93,6 +93,12 @@ class Clone:
         """`running`: an engine serves, and its file is moved aside, kept for the teardown that stops it."""
         started = self.world.tessr(self.repo, "status")
         assert started.code == 0, started
+        # A `status` slower than START_INTERVAL_SECONDS starts a second engine, which serves if the first stops before
+        # the second has given up the lock (hosted run 51957344525).
+        by = time.monotonic() + WAIT_SECONDS
+        while starts_in_flight(self.world.starts):
+            assert time.monotonic() < by, "an engine start still in flight"
+            time.sleep(0.01)
         if state == RUNNING:
             self.file.rename(self.kept)
         else:

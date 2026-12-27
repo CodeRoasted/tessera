@@ -11,7 +11,6 @@ import hashlib
 import json
 import re
 import shlex
-import shutil
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -204,27 +203,20 @@ def actions(line: str, fresh: str) -> tuple[list[str], list[str]] | None:
 def _built(builder: World, name: str, remote: bool, registries: str, files: dict[str, str], adopted: list[str]) -> Path:
     """`<root>/<name>/clone`, on `main`, each file of `adopted` numbered in turn; with `remote`, its `origin` is
     `<root>/<name>/remote.git`."""
-    root = builder.root / name
     if remote:
-        bare = builder.seeded_remote(registries, files)
-        repo = builder.clone(bare, "clone")
+        repo = builder.clone(builder.seeded_remote(registries, files, name=f"{name}/remote.git"), f"{name}/clone")
         converged = builder.tessr(repo, "setup", "converge")
         assert converged.code == 0, converged.err
     else:
-        bare, repo = None, local_repo_with(builder, files, registries=registries, name="clone")
+        repo = local_repo_with(builder, files, registries=registries, name=f"{name}/clone")
     for path in adopted:
         service = Service(repo)
         service.begin_operation()
         service.adopt([path], False)
     assert builder.git(repo, "status", "--porcelain") == "", "the numbers are in the Ledger alone"
-    builder.stop_all()
-    root.mkdir()
-    shutil.move(repo, root / "clone")
-    builder.clones.remove(repo)
-    if bare is not None:
-        builder.git(root / "clone", "fetch", "-q", "origin", *VIEW)
-        shutil.move(bare, root / "remote.git")
-    return root
+    if remote:
+        builder.git(repo, "fetch", "-q", "origin", *VIEW)
+    return builder.root / name
 
 
 class Names:

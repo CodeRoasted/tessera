@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import re
 import shlex
-import shutil
 from collections.abc import Callable
 from pathlib import Path
 
@@ -426,22 +425,16 @@ class Coins:
         def built(builder: World, name: str) -> Path:
             held = {place(kind, row[0]): page(*row) for row in rows} if kind == "file" else \
                 {storage(kind): written(kind, rows)}
-            bare = builder.seeded_remote(text, {**held, **files})
-            clone = builder.clone(bare, "a")
+            bare = builder.seeded_remote(text, {**held, **files}, name=f"{name}/remote.git")
+            clone = builder.clone(bare, f"{name}/a")
             converged = builder.tessr(clone, "setup", "converge")
             assert converged.code == 0, converged.err
             if builder.git(clone, "status", "--porcelain"):
                 builder.commit_all(clone, "what converge writes")
                 builder.git(clone, "push", "-q", "origin", "main")
             builder.git(clone, "fetch", "-q", "origin", *VIEW)
-            other = builder.clone(bare, "b")
+            other = builder.clone(bare, f"{name}/b")
             builder.git(other, "fetch", "-q", "origin", *VIEW)
-            builder.stop_all()
-            (builder.root / name).mkdir()
-            for source, to in ((bare, "remote.git"), (clone, "a"), (other, "b")):
-                shutil.move(source, builder.root / name / to)
-                if source in builder.clones:
-                    builder.clones.remove(source)
             return builder.root / name
 
         root = world.from_template(at_root, f"coins-{key}", built)
