@@ -1443,6 +1443,45 @@ def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from
         not module.skips_ci("skip the CI flakes")
 
 
+FIRST, SECOND = 52074717411, 52074717440
+"""The two runs of `tests` GitHub started in one second for the head of CodeRoasted/tessera#443."""
+AT_ONCE, LATER = "2026-12-27T07:24:06Z", "2026-12-27T09:00:00Z"
+GREEN, WAITING = ([], []), (["linux: run {} is in_progress, and job linux not started"], [])
+RED = ([], ["linux: run {} concluded failure"])
+
+
+@pytest.mark.runs_scripts
+@pytest.mark.parametrize("runs, verdict, judged", [
+    pytest.param([(FIRST, "success", AT_ONCE, 1), (SECOND, "cancelled", AT_ONCE, 1)], GREEN, FIRST, id="twin-last"),
+    pytest.param([(SECOND, "success", AT_ONCE, 1), (FIRST, "cancelled", AT_ONCE, 1)], GREEN, SECOND, id="twin-first"),
+    pytest.param([(FIRST, None, AT_ONCE, 1), (SECOND, "cancelled", AT_ONCE, 1)], WAITING, FIRST, id="one-running"),
+    pytest.param([(FIRST, "failure", AT_ONCE, 1), (SECOND, "cancelled", AT_ONCE, 1)], RED, FIRST, id="other-failed"),
+    pytest.param([(FIRST, "cancelled", AT_ONCE, 1), (SECOND, "cancelled", AT_ONCE, 1)], RED, SECOND, id="both"),
+    pytest.param([(FIRST, "failure", AT_ONCE, 1), (SECOND, "cancelled", LATER, 1)], RED, SECOND, id="failed-then"),
+    pytest.param([(FIRST, "success", AT_ONCE, 1), (SECOND, "cancelled", LATER, 1)], RED, SECOND, id="later"),
+    pytest.param([(FIRST, "success", AT_ONCE, 1), (SECOND, "cancelled", LATER, 2)], RED, SECOND, id="later-attempt-2"),
+    pytest.param([(FIRST, "success", AT_ONCE, 1), (SECOND, "cancelled", AT_ONCE, 2)], RED, SECOND, id="twin-attempt-2"),
+])
+def test_a_cancelled_run_gives_way_only_on_its_first_attempt_and_to_a_run_of_the_same_second(runs, verdict, judged):
+    """`linux` runs under `always()`, so a cancelled run's concludes `failure`: the run's own conclusion is read."""
+    module = validator_module()
+    head, path = "h" * 40, ".github/workflows/tests.yml"
+    pull = {"number": 443, "base": {"ref": "main", "repo": {"full_name": "o/r"}},
+            "head": {"ref": "work", "repo": {"full_name": "o/r"}}}
+    served = [{"id": identifier, "event": "pull_request", "head_sha": head, "path": path, "created_at": created,
+               "run_attempt": attempt, "status": "completed" if conclusion else "in_progress", "conclusion": conclusion,
+               "pull_requests": [{"number": 443, "base": {"ref": "main"}}]}
+              for identifier, conclusion, created, attempt in runs]
+
+    def jobs(run):
+        ended = "success" if run["conclusion"] == "success" else "failure"
+        return [{"name": "linux", "status": "completed", "conclusion": ended}] if run["conclusion"] else []
+
+    expected = tuple([line.format(judged) for line in lines] for lines in verdict)
+    for order in (served, served[::-1]):
+        assert module.judge_jobs(order, jobs, pull, head, [(path, "linux", 15368)], actions_app) == expected
+
+
 # -- What a head drafts (ci/validator.py): the App's `drafts`, its comment, the tests' short cut and `verdict` ----------
 
 def the_tests_workflow(name: str = "tests") -> dict:

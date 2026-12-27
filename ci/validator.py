@@ -542,16 +542,24 @@ def required_jobs(api: Api, git_dir: str, branch: str, commit: str) -> list[tupl
     return jobs
 
 
+def cancelled_twin(run: dict, runs: list[dict]) -> bool:
+    """Whether `run`, one of `runs` of one workflow on one head, was cancelled on its first attempt while another of
+    them, created in the same second, was not cancelled."""
+    return run.get("conclusion") == "cancelled" and run.get("run_attempt") == 1 and bool(run.get("created_at")) and any(
+        other.get("conclusion") != "cancelled" and other.get("created_at") == run["created_at"] for other in runs)
+
+
 def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: dict, head: str,
                required: list[tuple[str, str, int | None]],
                integration_of: Callable[[dict], int | None], since: str = "") -> tuple[list, list]:
     """The required jobs on `head`: the ones still to come and the ones that failed, each as a line. Each is judged
     as a job of the latest run of its own workflow file, of this pull request, on this head: it counts once it has
     completed, whatever the run's other jobs still do, so a job no check requires never holds the verdict. A job
-    skipped is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts. `required` holds
-    each job's workflow file, name and the integration its rule names (None: any). A run created before `since`
-    (`reset_at`) ran on another base and is not read: the host names its present base in every run's `pull_requests`,
-    whatever base it ran against (measured on CodeRoasted/tessera#66, 2026-12-07)."""
+    skipped is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts. A run cancelled on
+    its first attempt is not the latest while another run of its workflow, created in the same second, was not cancelled.
+    `required` holds each job's workflow file, name and the integration its rule names (None: any). A run created before
+    `since` (`reset_at`) ran on another base and is not read: the host names its present base in every run's
+    `pull_requests`, whatever base it ran against (measured on CodeRoasted/tessera#66, 2026-12-07)."""
     waiting, failed = [], []
     for path, job, integration in required:
         mine = [run for run in runs if run.get("event") == "pull_request" and run.get("head_sha") == head
@@ -562,7 +570,7 @@ def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: di
                            if since else
                            f"{job}: no run of {path} for this head yet")
             continue
-        run = max(mine, key=lambda found: found["id"])
+        run = max([found for found in mine if not cancelled_twin(found, mine)], key=lambda found: found["id"])
         if integration is not None and integration_of(run) != integration:
             failed.append(f"{job}: run {run['id']} is not of the integration {integration} its rule names")
             continue

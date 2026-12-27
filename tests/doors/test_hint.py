@@ -39,6 +39,8 @@ path = "docs/dec"
 """
 HOOK_SECONDS = 60
 """How long a test waits for the hook door to exit: a bound on a defect, never a condition of a pass."""
+CLOCK_SECONDS = 0.1
+"""More than two clocks differ by: the door counts from its creation as the system reports it, in ticks of 16 ms."""
 PROMPT = "what did DEC-2 decide about the hint door?"
 HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
           "name> shows where each is written; read those lines before you answer.")
@@ -109,9 +111,9 @@ def test_ac203_ac559_a_start_the_os_refuses_is_said(world):
 
 def test_ac203_ac559_no_engine_serving_by_the_deadline_is_said(world, tmp_path):
     """The engine the door starts is held before it runs until the door has exited, so it serves only after the
-    door's deadline, whatever the machine's load: the door waits for it no later than that deadline, exits 0 within
-    the start timeout, and prints that the engine is starting. An engine running when the door exits was not held,
-    and the case would prove nothing; once released, it runs, and the next prompt gets its answer."""
+    door's deadline, whatever the machine's load: the door waits for it until that deadline, the 1 000 ms of AC-559, and
+    no later, exits 0 within the start timeout, and prints that the engine is starting. An engine running when the door
+    exits was not held, and the case would prove nothing; once released, it runs, and the next prompt gets its answer."""
     repo = door_repo(world)
     world.tessr(repo, "system", "engine", "stop")
     assert not engine_running(repo)
@@ -123,6 +125,7 @@ def test_ac203_ac559_no_engine_serving_by_the_deadline_is_said(world, tmp_path):
         released.touch()
     assert_printed(proc, absent(STARTING_NOTE, "tessr: no hint, engine starting"), "no engine running")
     assert not ran, "an engine ran when the door exited: its start was not held, so the case proves nothing"
+    assert took > 1 - CLOCK_SECONDS, f"the door gave up {took:.3f} s after its spawn, before its deadline"
     assert took < START_TIMEOUT_SECONDS, (
         f"the door took {took:.2f} s while the engine it started was held: it waited past its deadline")
     waited = wait_for_engine(repo)
@@ -223,15 +226,14 @@ def test_ac205_the_deadline_counts_from_the_process_s_creation():
     assert born <= before, (born, before)
 
 
-@pytest.mark.slow
 def test_ac559_the_door_waits_for_the_start_it_requests(world):
-    """With no engine running, the door starts one and waits for it within its 1 000 ms deadline: an engine that
-    serves within it answers this prompt. Slow: whether an engine starts within the deadline reads the machine's CPUs,
-    which the serial half gives this test alone."""
+    """With no engine running, the door starts one and waits for it: an engine that serves within the deadline answers
+    this prompt. The deadline is lifted (`unhurried_hint`), so that the engine serves within it on any machine, however
+    slow; that the door waits the whole of its own 1 000 ms is the test of an engine held past it."""
     repo = door_repo(world)
     world.tessr(repo, "system", "engine", "stop")
     assert not engine_running(repo)
-    proc, took = hook(world, repo, prompt_json(PROMPT))
+    proc, took = hook(world, repo, prompt_json(PROMPT), env=unhurried_hint(world))
     assert (proc.returncode, proc.stderr) == (0, b""), proc
     printed = json.loads(proc.stdout) if proc.stdout else {}
     assert "DEC-2" in printed.get("systemMessage", ""), (
