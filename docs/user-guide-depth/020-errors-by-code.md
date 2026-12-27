@@ -368,7 +368,6 @@ Linux rows.
 **A write through a link, on Windows.** A link that stands in the clone is refused there as elsewhere. A program that
 already runs on the machine, with the right to change the clone, can still swap a folder for a link at the instant of a
 write, and lead it out.
-<!-- waits for the owner's word: EPIC.md, question 1 -->
 
 **The step that finds the lock's holder.** No refusal names a pid. `E-ENGINE-VERSION` and `E-ENGINE-STOP` name the
 step that lists the process holding this clone's lock, the lock path written with `/`. So does `E-ENGINE-UNREACHABLE`

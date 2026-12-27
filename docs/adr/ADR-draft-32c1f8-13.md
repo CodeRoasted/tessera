@@ -214,7 +214,8 @@ rules the folders that a command writes in, wherever their names come from.
     `.<n>.<name>.….tmp`, which git shows as untracked.
 - **A refusal names the link**, and no file that is not there.
 - **On Windows**, a program that already runs on the machine, with the right to change the clone, can swap a folder for
-  a link at the instant of a write, and lead it out (waits for the owner's word: EPIC.md, question 1).
+  a link at the instant of a write, and lead it out: a limit that the owner accepts, to be closed with the owner check of
+  section 2.9 there.
 - **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one, and of
   ADR-6.2's for `SQUASH_MSG` and `MERGE_MSG`.
 
