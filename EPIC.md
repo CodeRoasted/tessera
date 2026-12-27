@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | **closed by its judge** at 54a7dfb1; two small repairs after it (53b54da9, 136af528) and its join with pieces 2 and 4 and main (`--join-3`, be4c9139) are not read by a judge yet | `--writes-3`, `--join-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | **accepted by its judge** at bb105c12 (458 tests of its files passed, 2 failed: `test_ac223…[ledgers-never-fetched]` expects the old answer, `test_ac83_the_server_is_a_thin_client` names an import of piece 2); to join | `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28 to H32) | **its pull request is open: #443**, `--next-lines-final`, 5a57feaa, three commits on main dd6027a7. Accepted by its judge. The whole Linux run green at ccd94b77 ([51984399902](https://github.com/CodeRoasted/tessera/actions/runs/51984399902)), before the Windows marks of two test files. The whole Windows run on 5a57feaa: 15,267 passed, 5 failed, none by this piece ([52006929072](https://github.com/CodeRoasted/tessera/actions/runs/52006929072); below) | `--next-lines-final` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28 to H32) | **on main since 2026-12-27 08:51 UTC (#443, merge 39165271).** Accepted by its judge. The whole Linux run green at ccd94b77 ([51984399902](https://github.com/CodeRoasted/tessera/actions/runs/51984399902)), before the Windows marks of two test files. The whole Windows run on 5a57feaa: 15,267 passed, 5 failed, none by this piece ([52006929072](https://github.com/CodeRoasted/tessera/actions/runs/52006929072); below) | `--next-lines-final` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -229,11 +229,9 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 08:34 UTC: #443 is open, nothing of ours is at work, the last join waits for main.
+Last look: 2026-12-27 09:05 UTC: #443 is on main; the names are open as #445; nothing of ours is at work.
 
-1. **Piece 7 lands first, alone (H28)**: `--next-lines-final`, 5a57feaa, is ready for the pull request that the
-   Product Owner opens. Its new criterion holds a draft id, `AC-draft-f3c4e1-1`; the plan of
-   `tessr draft stop` would grant `AC-647`, and only the owner validates it. It joins today's main (#442) with no conflict.
+1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
    lists, and the final content of piece 7, whose rule holds for their lines too. What the joins made has a judge of its
    own, who had refused it for three points; all are repaired, and on b669c552 nothing is left that he would refuse.
@@ -243,6 +241,7 @@ Last look: 2026-12-27 08:34 UTC: #443 is open, nothing of ours is at work, the l
      3,780 passed, 3 failed, none by the product. The first time it was 56.
    - The judge drew some 2,600 histories where a version cannot be read: no wrong rewrite, no right line refused, no
      changed answer without a notice.
-   **It waits for main:** #443, validated, lands today, then the names that change hands, `heph/names-land-2` (H35).
+   **It waits for the names that change hands, #445 (H35).** `git merge-tree` of 892bc82e with their head 956b5dc7,
+   nothing merged: 17 files conflict, 13 of them in `src`: a real join, for a builder, a judge and both runs.
    Then: that main merged (main's side for the three test files of #444 and for the three of H36), both runs again,
    the judge's "accepted", the commits grouped, the owner's page, `Status: done`.
