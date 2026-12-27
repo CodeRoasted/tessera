@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H37 and A8
+Orders read: up to H39 and A8
 
 # Epic: hostile files, for dev7
 
@@ -85,12 +85,11 @@ rounds found some of those reasons false. All were read again; a new one must be
 
 ## Questions for the owner
 
-1. **The words of a finding when very many documents change names in one round.** Each finding's `next:` names every file
-   of the round, so the answer grows with the square of their number. `check --tree staged`, here: 800 documents 3.6 s and
-   12.5 MB of text, 1,600 11.1 s, 3,200 40 s; the engine itself takes 2.4 s at 1,600. The three other costs of a change of names in a
-   large registry are repaired in the join: 2,400 documents take 3 to 5 s.
-   Recommendation: past a small number, 20 files, the line says "the files that changed names", as it already does where a
-   name is not plain. One function and its criterion, in this join. If you prefer: after dev7, as a known limit.
+None is open. Decided (H38): past 20 files a line says "the files that changed names", in this join; each finding still
+names its own file. Before it, 3,200 documents that change names in one round took 40 s; the three other costs of a
+change of names in a large registry are repaired in the join.
+
+Decided (H39): this join and root's land in the order in which they are ready; the second joins the first.
 
 Decided (H36): #443 lands as it is; the 18 tests absent on Windows or macOS are repaired on
 `heph/names-land-2` (76a9ded6, 1bfe3f2a), which lands right after it. At the last join main's form of the three files
@@ -236,7 +235,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 13:45 UTC: the judge's one point and the five kept answers are repaired at 85ceae62; on it, at work:
+Last look: 2026-12-27 14:06 UTC: the judge's one point and the five kept answers are repaired at 85ceae62; on it, at work:
 the whole Linux run ([52117422887](https://github.com/CodeRoasted/tessera/actions/runs/52117422887)) and the judge.
 
 1. Piece 7 is on main: #443, `AC-647`.
@@ -253,4 +252,5 @@ the whole Linux run ([52117422887](https://github.com/CodeRoasted/tessera/action
    since 09:49 UTC, f66ad4e3). 17 files conflict. Past the conflicts, the names' new code is read against pieces 2, 5, 6 and 7
    (`--join-6-tests`, ad015afc: 51 cases, 20 red, seven defects; none makes a check pass by mistake), and repaired. Then: a judge on the join alone; one whole run on Linux, Windows and macOS; the commits grouped on
    a branch of their own; the head written here, with the limits accepted and what a user sees change; Claudia opens the
-   pull request. Root's protection (`heph/engine-root-13`) lands before: a second, smaller join.
+   pull request. Root's protection (`heph/engine-root-13`) lands
+   before or after, whichever is ready first (H39).
