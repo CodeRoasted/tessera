@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H36 and A8
+Orders read: up to H37 and A8
 
 # Epic: hostile files, for dev7
 
@@ -229,7 +229,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 09:34 UTC: #445 (the names) is awaited; nothing of ours is at work.
+Last look: 2026-12-27 09:40 UTC: the last join has begun (H37), a builder and a tester at work.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
@@ -241,7 +241,8 @@ Last look: 2026-12-27 09:34 UTC: #445 (the names) is awaited; nothing of ours is
      3,780 passed, 3 failed, none by the product. The first time it was 56.
    - The judge drew some 2,600 histories where a version cannot be read: no wrong rewrite, no right line refused, no
      changed answer without a notice.
-   **It waits for the names that change hands, #445 (H35).** `git merge-tree` of 892bc82e with their head 956b5dc7,
-   nothing merged: 17 files conflict, 13 of them in `src`: a real join, for a builder, a judge and both runs.
-   Then: that main merged (main's side for the three test files of #444 and for the three of H36), both runs again,
-   the judge's "accepted", the commits grouped, the owner's page, `Status: done`.
+   **The last join, begun at the word of H37: `--join-6`**, 892bc82e with `heph/names-land-2` cca7e9d4 (#445, approved,
+   not on main yet). 17 files conflict. Past the conflicts, the names' new code is read against pieces 2, 5, 6 and 7
+   (`--join-6-tests`). Then: a judge on the join alone; one whole run on Linux, Windows and macOS; the commits grouped on
+   a branch of their own; the head written here, with the limits accepted and what a user sees change; Claudia opens the
+   pull request. Root's protection (`heph/engine-root-13`) lands before: a second, smaller join.
