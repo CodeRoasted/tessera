@@ -4084,8 +4084,8 @@ inside its title is printed as a single one.
 
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
   "<new title>" now`, or `; <id> was granted as "<title>"`. For an unbound Entry that has a title on the Default
-  branch, that last ending is `; <id> was titled "<title>"`. Where three files or more changed names, and one name is not
-  plain or the files are more than 20, each finding names two of them, and only the whole output names them all.
+  branch, that last ending is `; <id> was titled "<title>"`. Where three files or more changed names, and one name is
+  not plain or the files are more than 20, each finding names two of them, and only the whole output names them all.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
   it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it,
   and the title under `did you mean:` as it is, alone on its line: its own quotes end nothing there.
