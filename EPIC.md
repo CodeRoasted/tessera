@@ -238,11 +238,13 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 14:56 UTC: `--join-6` is at 8dda743c, with the judge's two points, H38 and the one red of the whole
+Last look: 2026-12-27 15:15 UTC: `--join-6` is at 8dda743c, with the judge's two points, H38 and the one red of the whole
 run repaired. Whole Linux run on 85ceae62, before them: 21,708 passed, 1 failed
 ([52117422887](https://github.com/CodeRoasted/tessera/actions/runs/52117422887)). At work: the judge; the whole Linux run on
-8dda743c ([52126875263](https://github.com/CodeRoasted/tessera/actions/runs/52126875263)); the changed tests on Windows on
-85ceae62 ([52123606048](https://github.com/CodeRoasted/tessera/actions/runs/52123606048)).
+8dda743c ([52126875263](https://github.com/CodeRoasted/tessera/actions/runs/52126875263)).
+Windows, the changed tests and those of the names on 85ceae62
+([52123606048](https://github.com/CodeRoasted/tessera/actions/runs/52123606048)): 4,311 passed, 2 failed, both by the trial's
+shortened workflow.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
