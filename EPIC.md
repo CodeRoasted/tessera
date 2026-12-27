@@ -240,9 +240,9 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 15:24 UTC: the judge read 02e56316: what he had refused is repaired; he refuses two more points, both
+Last look: 2026-12-27 15:52 UTC: the judge read 02e56316: what he had refused is repaired; he refuses two more points, both
 about versions that cannot be read, repaired now on `--join-6-merges`. The whole runs on Windows and macOS wait for that.
-The whole Linux run on 8dda743c, before them, goes on
+The whole Linux run on 8dda743c, before them, is green: 21,741 passed
 ([52126875263](https://github.com/CodeRoasted/tessera/actions/runs/52126875263)). Windows, the changed tests and those of the
 names on 85ceae62 ([52123606048](https://github.com/CodeRoasted/tessera/actions/runs/52123606048)): 4,311 passed, 2 failed, both by
 the trial's shortened workflow.
