@@ -718,8 +718,7 @@ def version_before(git: Git, commit: str, path: str, blob: Callable[[str], str |
     """The newest commit of the first-parent history of `commit`, itself included, whose version of the file at `path`, by
     `blob`, `reads`, with that version; or that holds no file there, with None. A history is read as if a version that a
     reader fails on were not there (ADR-draft-32c1f8-13.2.5): None where no version reads."""
-    for older in git.check("log", "--format=%H", "--first-parent", "--diff-merges=first-parent", "--no-renames", commit, "--",
-                           path).text.split():
+    for older in git.check("rev-list", "--first-parent", commit, "--", path).text.split():  # commits alone, of a merge too
         held = blob(older)
         if held is None or reads(older, held):
             return older, held
