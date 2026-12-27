@@ -253,9 +253,10 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    (one rule: the history is read as if a version that cannot be read were not there); on it, at work: the whole Linux run
    ([52060350221](https://github.com/CodeRoasted/tessera/actions/runs/52060350221)), stopped at its preflight by one red
    of 2,469, being repaired, and the changed files on Windows
-   ([52060490843](https://github.com/CodeRoasted/tessera/actions/runs/52060490843)): 56 reds became 14 in seven of eight parts:
-   six by the put-back of a move, the product's, being repaired; six where a test reads a Windows path; two by the trial's
-   workflow. Then the judge's last word.
+   ([52060490843](https://github.com/CodeRoasted/tessera/actions/runs/52060490843)): 56 reds became 15: six by
+   the put-back of a move, the product's; seven where a test reads a Windows path; two by the trial's workflow. The judge
+   read 5c1a3126: his first point is closed in every form, over some 1,180 drawn histories; three smaller ones are new with
+   the repairs, one of them a right line refused. All at work.
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
    136af528), and what the join repaired (its list is in the messages of its commits).
    Then, once piece 7 and the names that change hands are on main: that main merged, one whole Linux run and the changed
