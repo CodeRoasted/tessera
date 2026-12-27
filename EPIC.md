@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H33 and A8
+Orders read: up to H35 and A8
 
 # Epic: hostile files, for dev7
 
@@ -85,13 +85,9 @@ rounds found some of those reasons false. All were read again; a new one must be
 
 ## Questions for the owner
 
-1. **Writes through links on Windows: may one narrow limit stand in dev7?** Piece 5 keeps every write inside the clone. Links
-   that a branch brings are refused on every system, Windows included. On Linux and macOS a write also holds the folder
-   open, so that nothing can change its place meanwhile. Windows gives Python no way to open a file from an open folder:
-   there, a program that already runs on the same machine, with the right to change the clone, could swap a folder for a
-   link at the very instant of a write. No branch, no commit and no pull request can do it alone.
-   - Recommendation: let it stand for dev7, said in one sentence of the guide and of the decision record. To close it
-     takes calls to the system of Windows' own, a piece of work like piece 8, for the version after.
+None is open. Decided (H34): on Windows the narrow limit stands in dev7, said in one sentence of the guide and of the
+decision record: a program that already runs on the machine, with the right to change the clone, can swap a folder for a
+link at the instant of a write. It is closed in the version after, with piece 8.
 
 Decided (H29): nothing that touches `src/tessr` lands on main before piece 7, but #442, which needs no merge
 and no reading here. After it come pieces 2, 4, 5 and 6, on a main that holds the names that change hands. Piece 5 ships
@@ -241,5 +237,5 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
      3,780 passed, 3 failed, none by the product. The first time it was 56.
    - The judge drew some 2,600 histories where a version cannot be read: no wrong rewrite, no right line refused, no
      changed answer without a notice.
-   **It waits for main:** #443, then the names that change hands (H29). Then: that main merged, both runs again, the judge's
-   "accepted", the commits grouped, the owner's page, `Status: done`. The owner's answer to question 1 is needed by then.
+   **It waits for main:** #443, validated, lands today, then the names that change hands, `heph/names-land-2` (H35). Then: that main merged, both runs again, the judge's
+   "accepted", the commits grouped, the owner's page, `Status: done`.
