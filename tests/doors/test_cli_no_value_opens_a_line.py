@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from support.hint import unhurried_hint
 from support.lsp import Session
 from support.view import ok
 from support.world import World, run_bounded, write_lf
@@ -94,7 +95,8 @@ def test_the_mcp_door_refuses_a_configuration_with_an_unknown_key(world, clone, 
 def test_the_prompt_hook_tells_the_terminal_a_title(world, clone, title):
     # refs: AC-39
     write_lf(clone / "docs/dec/DEC-1.md", f"# DEC-1 — {title}\n")
-    said = world.tessr(clone, "system", "hint", "--hook", "claude-code", stdin=json.dumps(PROMPT).encode())
+    said = world.tessr(clone, "system", "hint", "--hook", "claude-code", stdin=json.dumps(PROMPT).encode(),
+                      env=unhurried_hint(world))
     message = json.loads(said.out)["systemMessage"]
     assert "DEC-1" in message, message
     assert not re.search("[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]", message), ascii(message)

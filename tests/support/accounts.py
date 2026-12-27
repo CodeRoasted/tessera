@@ -119,7 +119,9 @@ class Accounts:
         if reason is not None:
             (pytest.fail if on_github() else pytest.skip)(reason)
         self.world, self.user = world, nameless()
-        self.root = Path(os.path.realpath(tempfile.mkdtemp(prefix="tessr-accounts-")))
+        self.root = Path(os.path.realpath(tempfile.mkdtemp(prefix="tessr-accounts-",
+                                                           dir="/tmp" if sys.platform == "darwin" else None)))
+        """On macOS, `TMPDIR` lies in a folder that its own account alone may enter."""
         self.root.chmod(0o755)
         self.git_program = real_git(world)
         self.package = package_copy(self.root / "package")

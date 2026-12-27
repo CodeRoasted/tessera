@@ -255,6 +255,29 @@ def held(told: Path) -> None:
         time.sleep(0.01)
 
 
+LINKED = """import tessr.foundation.environment as _environment
+_environment.system_temporary_folder = lambda: {link!r}
+"""
+
+
+@pytest.mark.parametrize("named", [
+    "the folder itself",
+    pytest.param("a link to it", marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+        "root's engine compares the path of its scratch file, as made, with the resolved path of the temporary folder: on "
+        "macOS, where /tmp is a link, each command of root's is refused E-ENGINE-INTERNAL")))])
+def test_root_is_served_whatever_names_the_system_s_temporary_folder(two, named):
+    # refs: AC-draft-6aa761-1
+    """`/tmp` is a link to `/private/tmp` on macOS."""
+    clone = two.clone(ROOT)
+    folder, link = two.root / "scratch", two.root / "scratch-link"
+    two.as_root("sh", "-c", 'mkdir "$1" && ln -s "$1" "$2"', "sh", str(folder), str(link))
+    shim, placed = Path(two.world.root) / "linked", two.root / "linked"
+    write_sitecustomize(shim, LINKED.format(link=str(link if named == "a link to it" else folder)))
+    two.as_root("sh", "-c", 'mkdir "$2" && cp "$1"/*.py "$2" && chmod -R a+rX "$2"', "sh", str(shim), str(placed))
+    said = two.tessr(ROOT, clone, "check", env=two.environment(ROOT, PYTHONPATH=path_first(placed, str(two.package))))
+    assert refuses_the_document(said), said
+
+
 @pytest.mark.parametrize("engine", ["runs", "has ended"])
 def test_a_user_who_may_not_open_root_s_lock_is_given_the_way_out(two, engine):
     # refs: AC-draft-6aa761-1
