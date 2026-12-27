@@ -474,19 +474,24 @@ class WorktreeTree(Tree):
             listed = self.git.check(*MODIFIED)
             found = {raw.decode("utf-8", "surrogateescape") for raw in listed.stdout.split(b"\0") if raw}
             if listed.stderr:
-                found.update(path for path, (mode, _) in self._index().items() if mode in _REGULAR_MODES
-                             and not regular(Path(self.git.worktree) / path))
+                found |= self._unseen()
             if not failed():
                 self._modified = found
         return found
 
+    def _unseen(self) -> set[str]:
+        """The tracked paths that the disk shows no regular file at, those that git could not look at among them."""
+        return {path for path, (mode, _) in self._index().items() if mode in _REGULAR_MODES
+                and not regular(Path(self.git.worktree) / path)}
+
     def changes_under(self, prefixes: Iterable[str]) -> list[RawRecord]:
         """What differs under `prefixes` between the index and the disk, one record a path (`git diff-files --raw`):
-        its paths answer for a file there, which then needs no listing of the whole tree (`_differs`)."""
+        its paths, with those git could not look at (`modified`), answer for a file there, which then needs no listing of
+        the whole tree (`_differs`)."""
         prefixes = tuple(prefixes)
-        records = parse_raw(self.git.check("diff-files", "--raw", "--no-renames", "--no-abbrev", "-z", "--",
-                                           *prefixes).stdout)
-        changed = frozenset(record.path for record in records)
+        listed = self.git.check("diff-files", "--raw", "--no-renames", "--no-abbrev", "-z", "--", *prefixes)
+        records = parse_raw(listed.stdout)
+        changed = frozenset(record.path for record in records) | (self._unseen() if listed.stderr else set())
         self._changed_under.update({prefix.rstrip("/"): changed for prefix in prefixes})
         return records
 
