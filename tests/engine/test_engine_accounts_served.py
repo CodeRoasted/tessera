@@ -6,6 +6,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ import pytest
 from support.accounts import IN_PLACE, ROOT, SET_ASIDE, Accounts, lines, refused, refused_at_once, set_aside
 from support.accountremote import by_https, is_refused_the_remote
 from support.appending import APPEND
-from support.world import REPO, SRC, within
+from support.world import REPO, SRC, WAIT_SECONDS, path_first, within, write_sitecustomize
 
 ENDED = "run the command again once that engine has ended, by default 10 minutes after its last request"
 
@@ -187,6 +188,71 @@ def test_a_user_s_command_where_root_s_engine_runs_is_refused_until_it_ends(two)
     assert owner == ROOT, f"the premise: root's file is left: {owner}"
     said = two.tessr(two.user, clone, "check")
     assert refuses_the_document(said), f"the user is answered once root's engine has ended: {said}"
+
+
+HELD_SECONDS = 1.0
+"""Four times what a client looks again at the `engine.json` of another account."""
+LATE = APPEND + """if "tessr.engine.engine" in _sys.orig_argv:
+    import time as _time, tessr.foundation.lock as _lock
+    _taking = _lock.try_lock
+
+    def _late(fd):
+        took, place = _taking(fd), {lock!r}
+        if took and _os.path.exists(place) and _os.path.samestat(_os.fstat(fd), _os.stat(place)):
+            _append({told!r}, "held\\n")
+            _time.sleep({seconds!r})
+        return took
+
+    _lock.try_lock = _late
+"""
+"""In an engine alone: once it holds the clone's lock, it writes a line and stands still, before it looks at any file."""
+
+
+def late_engine(two, clone: Path) -> tuple[dict[str, str], Path]:
+    """The user's environment in which an engine of `clone` stands still once it has taken the lock, and the file of its line."""
+    told, folder = two.open_log("held"), Path(two.world.root) / "late"
+    write_sitecustomize(folder, LATE.format(lock=str(clone / ".git/tessera/engine.lock"), told=str(told), seconds=HELD_SECONDS))
+    late = two.root / "late"
+    two.as_root("sh", "-c", 'mkdir "$2" && cp "$1"/*.py "$2" && chmod -R a+rX "$2"', "sh", str(folder), str(late))
+    return two.environment(two.user, PYTHONPATH=path_first(late, str(two.package))), told
+
+
+def test_a_user_is_answered_once_root_s_engine_has_ended_however_late_the_user_s_own_starts(two):
+    # refs: AC-draft-6aa761-1
+    """Root's `engine.json` stays beside a lock that the user's engine already holds, for longer than the client looks again."""
+    clone = two.clone(two.user)
+    two.trusts(clone)
+    assert two.tessr(ROOT, clone, "status").code == 0
+    two.kill_engines()
+    endpoint = clone / ".git/tessera/engine.json"
+    left = two.tree(endpoint.parent)["engine.json"][1]
+    assert left == ROOT, f"the premise: root's file is left: {left}"
+    env, told = late_engine(two, clone)
+    said = two.tessr(two.user, clone, "check", env=env)
+    assert lines(told) == ["held"], f"the premise: one engine stood still with the lock: {lines(told)}"
+    assert refuses_the_document(said), said
+    assert two.tree(endpoint.parent)["engine.json"][1] == two.user, "the user's engine serves"
+
+
+def test_two_commands_of_one_account_are_both_answered_however_late_their_engine_starts(two):
+    # refs: AC-draft-6aa761-1
+    """The file left is the account's own, of an engine killed. The second command arrives while the new engine holds the lock."""
+    clone = two.clone(two.user)
+    assert two.tessr(two.user, clone, "status").code == 0
+    two.kill_engines()
+    assert two.tree(clone / ".git/tessera")["engine.json"][1] == two.user, "the premise: the account's own file is left"
+    env, told = late_engine(two, clone)
+    first = two.left_running(two.user, *two.command("check"), cwd=clone, env=env)
+    within(lambda: held(told), "the engine that holds the lock")
+    second = two.tessr(two.user, clone, "check", env=env)
+    out, err = first.communicate(timeout=WAIT_SECONDS)
+    assert refuses_the_document(second), second
+    assert first.returncode == 1 and b"DEC-999" in err, (first.returncode, out, err)
+
+
+def held(told: Path) -> None:
+    while not lines(told):
+        time.sleep(0.01)
 
 
 @pytest.mark.parametrize("engine", ["runs", "has ended"])

@@ -25,6 +25,8 @@ LEDGERS, FLOORS = "refs/tessera/alloc/", "refs/tessera/floor/"
 PUSHED = {"a commit under alloc": (LEDGERS, "refs/heads/main"), "a commit under floor": (FLOORS, "refs/heads/main"),
           "a commit under reset": ("refs/tessera/reset/dec/", "refs/heads/main"),
           "a Ledger's copy under alloc": (LEDGERS, LEDGERS + "rulings")}
+NAMED = {"a commit under alloc": 1, "a commit under floor": 0, "a commit under reset": 0, "a Ledger's copy under alloc": 1}
+"""How many times `status` names the ref: once under alloc, where it stands as a Ledger; never as a floor or a reset."""
 COMMANDS = {"fetch": ("system", "fetch"), "status": ("status",), "status --json": ("status", "--json"),
             "check": ("check",), "mint": ("mint", "dec", "Two"), "clear": ("setup", "clear", "--plan"),
             "sync": ("sync",), "reset": ("ledger", "reset", "dec", "--plan"), "converge": ("setup", "converge")}
@@ -78,7 +80,7 @@ def test_a_stranger_s_ref_stops_no_command(world, harmless, where, name):
     found, shown = pushed(world, where, NAMES[name])
     assert found == meant
     assert all(char.isprintable() or char == "\n" for char in shown), repr(shown)
-    assert shown.count(WRITTEN[name]) == listed.count(HARMLESS), shown
+    assert (listed.count(HARMLESS), shown.count(WRITTEN[name])) == (NAMED[where], NAMED[where]), (listed, shown)
     assert shown.count("refs/tessera/") == listed.count("refs/tessera/"), shown
 
 
