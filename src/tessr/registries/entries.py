@@ -32,8 +32,8 @@ from ..config.template import NUMBERED, REFUSED, BoundTemplate
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, row_keys
 from ..foundation import leftout, wire
 from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, is_utf8, operand
-from ..foundation.gitio import Git
-from ..foundation.landing import changes, commit_staged, free, named_file
+from ..foundation.gitio import INDEX_FILE_ENV, Git, remembered
+from ..foundation.landing import beyond_head, changes, commit_staged, free, named_file
 from . import history
 from .index import IN_FLIGHT, UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
@@ -1847,7 +1847,8 @@ def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: s
                     "in one step", f"the file {path}, or an exact move of it", "no file git proves to be it", remedy,
                     path=path)
     if landed is not None:
-        back = f"git checkout {operand(landed)} -- {named_file(path)}" if free(git, path) else \
+        beyond = remembered(("beyond-head", git.reader_key, git.extra_env.get(INDEX_FILE_ENV)), lambda: beyond_head(git))
+        back = f"git checkout {operand(landed)} -- {named_file(path)}" if free(git, path, beyond) else \
             "put its document there and stage it, keeping the work that stands there"
     remedy = (f"{branch_in_next(landed)} binds {entry.entry_id} at {file_in_next(path)}: {back}; to bind it to another file: {relink}; "
               f"{_ending(entry.entry_id)}" if landed is not None else f"to restore it: put {file_in_next(path)} back; to bind it to another file: {relink}; "
