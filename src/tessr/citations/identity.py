@@ -964,8 +964,7 @@ class RelinkedEntry:
         (`RecordedDocuments.standing`)."""
         if self.documents is None:
             return False
-        standing = self.documents.standing(commit, {path: blob}).get(path)
-        return standing is not None and self.owns(standing)
+        return any(map(self.owns, self.documents.standing(commit, {path: blob}).get(path, ())))
 
     def stood(self, commit: str, records: dict[str, Any], path: str, is_candidate: Callable[[str], bool],
               taken: Callable[[str], bool]) -> tuple[str, str] | None:

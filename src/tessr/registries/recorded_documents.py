@@ -21,7 +21,7 @@ from ..foundation.gitio import Git, remembered
 from .index import DerivedIndex
 from .kept_places import entry_title, given_titles
 from .ledger import VACATED, LedgerHead, ordered, read_heads, title_line
-from .trees import blobs_at, holder, version_before
+from .trees import blobs_at, holder, versions_before
 
 RECORDS = "ledger-records"
 """The derived index's record of every row a Ledger recorded, by number, oldest first, up to the head it names."""
@@ -174,19 +174,14 @@ class RecordedDocuments:
         self.read_titles([blob])
         return (document_title, blob) not in self._unread
 
-    def standing(self, commit: str, files: Mapping[str, str]) -> dict[str, str]:
-        """`files`, path to the blob that `commit` holds there, each of a version that a reader fails on given as the one before
-        it that reads (`version_before`), and left out where none does or none was there."""
+    def standing(self, commit: str, files: Mapping[str, str]) -> dict[str, list[str]]:
+        """`files`, path to the blob that `commit` holds there, each with its own version alone, or, where a reader fails on it,
+        with the ones before it that read (`versions_before`), and left out where there is none."""
         self.read_titles(files.values())
-        out = dict(files)
-        for path in [path for path, blob in files.items() if not self.reads(blob)]:
-            found = version_before(self.git, commit, path, lambda older, path=path: blobs_at(self.git, older, [path]).get(path),
-                                   lambda _, blob: self.reads(blob))
-            if found is not None and found[1] is not None:
-                out[path] = found[1]
-            else:
-                del out[path]
-        return out
+        out = {path: [blob] if self.reads(blob) else list(versions_before(
+            self.git, commit, path, lambda older, path=path: blobs_at(self.git, older, [path]).get(path),
+            lambda _, blob: self.reads(blob))) for path, blob in files.items()}
+        return {path: blobs for path, blobs in out.items() if blobs}
 
     def title_of_entry(self, number: int, blob: str) -> str:
         """The title of the entry's document, whose text is `blob`: the one it was given under last where this clone lacks

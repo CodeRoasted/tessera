@@ -34,7 +34,7 @@ from . import moves as moving
 from .index import UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, Row, granted_titles, title_line
 from .states import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND
-from .trees import Tree, history_cut, merge_heads, tree_records, version_before, blobs_at
+from .trees import Tree, history_cut, merge_heads, tree_records, versions_before, blobs_at
 
 if TYPE_CHECKING:
     from .entries import Judgement
@@ -212,7 +212,7 @@ class _Commits:
         self._folders: dict[tuple[str, str], str | None] = {}
         self._names: dict[str, dict[str, str]] = {}
         self._versions: dict[tuple[str, str], dict[int, tuple[Document, ...]] | Document | None] = {}
-        self._before: dict[tuple[str, str, str], str | None] = {}
+        self._before: dict[tuple[str, str, str], list[str]] = {}
 
     @cached_property
     def former(self) -> Registry | None:
@@ -245,7 +245,8 @@ class _Commits:
         return self._names.get(self._folders[commit, folder] or "", {}).get(name)
 
     def at(self, commit: str, number: int) -> tuple[Document, ...]:
-        """The documents `commit` holds at the place of entry `number`: none, one, or two rows of one id."""
+        """The documents `commit` holds at the place of entry `number`: none, one, or two: rows of one id, or what the two
+        sides of a merge held where its own version does not read."""
         found = self._documents_of(self.judgement.registry, commit, number)
         if any(document.title for document in found) or self.former is None:
             return found
@@ -261,8 +262,8 @@ class _Commits:
             self._versions[slot] = self._read(registry, commit, path, blob)
         found = self._versions[slot]
         if found is None:
-            before = self._read_before(registry, commit, path)
-            return () if before is None else self._documents_of(registry, before, number)
+            return tuple(document for before in self._read_before(registry, commit, path)
+                         for document in self._documents_of(registry, before, number))
         return (found,) if isinstance(found, Document) else found.get(number, ())
 
     def _read(self, registry: Registry, commit: str, path: str, blob: str) -> dict[int, tuple[Document, ...]] | Document | None:
@@ -278,9 +279,8 @@ class _Commits:
             return None if table is UNREAD_ROWS else _rows_by_number(data, table)
         return None
 
-    def _read_before(self, registry: Registry, commit: str, path: str) -> str | None:
-        """The newest commit that `commit` stands on whose version of the file at `path`, or whose lack of one, reads
-        (`version_before`), None for none."""
+    def _read_before(self, registry: Registry, commit: str, path: str) -> list[str]:
+        """The newest commits that `commit` stands on whose version of the file at `path` reads (`versions_before`)."""
         slot = registry.prefix, commit, path
         if slot not in self._before:
             def reads(older: str, blob: str) -> bool:
@@ -288,8 +288,7 @@ class _Commits:
                 if at not in self._versions:
                     self._versions[at] = self._read(registry, older, path, blob)
                 return self._versions[at] is not None
-            found = version_before(self.git, commit, path, lambda older: self.blob(older, path), reads)
-            self._before[slot] = found[0] if found is not None else None
+            self._before[slot] = list(versions_before(self.git, commit, path, lambda older: self.blob(older, path), reads).values())
         return self._before[slot]
 
     def held(self, numbers: list[int], keys_seen: KeysSeen) -> dict[int, tuple[Document, ...]]:
@@ -653,7 +652,7 @@ class LastTitles:
 
 def landed_rows(git: Git, index: DerivedIndex, registry: Registry, commit: str) -> RowTable:
     """The rows of the file of `registry` at the default branch's `commit`, once a request: those of the newest version that
-    reads (`version_before`), none where none does."""
+    reads (`versions_before`), the first parent's of two, none where none does."""
     def read(at: str) -> RowTable:
         spec = f"{at}:{registry.path}"
         with leftout.older(at):
@@ -663,9 +662,9 @@ def landed_rows(git: Git, index: DerivedIndex, registry: Registry, commit: str) 
         table = read(commit)
         if table is not UNREAD_ROWS:
             return table
-        before = version_before(git, commit, registry.path, lambda at: next(iter(blobs_at(git, at, [registry.path]).values()), None),
-                                lambda at, _: read(at) is not UNREAD_ROWS)
-        return read(before[0]) if before is not None else table
+        before = versions_before(git, commit, registry.path, lambda at: blobs_at(git, at, [registry.path]).get(registry.path),
+                                 lambda at, _: read(at) is not UNREAD_ROWS)
+        return next(map(read, before.values()), table)
     return remembered(("landed-rows", git.reader_key, registry, commit), found)
 
 

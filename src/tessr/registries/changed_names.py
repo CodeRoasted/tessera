@@ -101,8 +101,20 @@ class Reading:
         (`RecordedDocuments.standing`): what the two are compared by, and whose each document is."""
         differing = {path: blob for path, blob in files.items() if self.blobs.get(path) != blob}
         standing = self.judgement.recorded.standing(commit, differing)
-        return files if standing == differing else {
-            path: standing.get(path, blob) for path, blob in files.items() if path in standing or path not in differing}
+        if standing == {path: [blob] for path, blob in differing.items()}:
+            return files
+        return {path: self._nearest(standing[path]) if path in differing else blob for path, blob in files.items()
+                if path in standing or path not in differing}
+
+    def _nearest(self, blobs: list[str]) -> str:
+        """The one of `blobs`, the versions of the two sides of a merge, whose title a document of the judged tree has, the
+        first parent's before the other's: a change of names is then seen, whichever side its documents came from."""
+        return blobs[0] if len(blobs) == 1 else next(
+            (blob for blob in blobs if self.judgement.recorded.title(blob) in self._titles), blobs[0])
+
+    @cached_property
+    def _titles(self) -> frozenset[str]:
+        return frozenset(_title(self.judgement, path) for path in self.blobs) - {""}
 
     @cached_property
     def blobs(self) -> dict[str, str]:

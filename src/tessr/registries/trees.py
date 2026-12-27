@@ -7,8 +7,10 @@ from __future__ import annotations
 import os
 import re
 import threading
+from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -713,16 +715,37 @@ def blobs_at(git: Git, commit: str, paths: Iterable[str]) -> dict[str, str]:
     return {question.split(":", 1)[1]: found[0] for question, found in held.items() if found is not None and found[1] == "blob"}
 
 
-def version_before(git: Git, commit: str, path: str, blob: Callable[[str], str | None],
-                   reads: Callable[[str, str], bool]) -> tuple[str, str | None] | None:
-    """The newest commit of the first-parent history of `commit`, itself included, whose version of the file at `path`, by
-    `blob`, `reads`, with that version; or that holds no file there, with None. A history is read as if a version that a
-    reader fails on were not there (ADR-draft-32c1f8-13.2.5): None where no version reads."""
-    for older in git.check("rev-list", "--first-parent", commit, "--", path).text.split():  # commits alone, of a merge too
-        held = blob(older)
-        if held is None or reads(older, held):
-            return older, held
-    return None
+def versions_before(git: Git, commit: str, path: str, blob: Callable[[str], str | None],
+                    reads: Callable[[str, str], bool]) -> dict[str, str]:
+    """The newest version of the file at `path` in the history of `commit`, itself included, that `reads`, by its `blob`, with a
+    commit that holds it: a history is read as if a version that a reader fails on were not there
+    (ADR-draft-32c1f8-13.2.5). None where no version reads, or where no file stood there before. A merge can have two, one
+    of each side that changed the file, the first parent's first: none says alone what the merge held."""
+    listed = [line.split() for line in git.check("rev-list", "--topo-order", "--parents", commit, "--", path).lines]
+    above = {each: parents for each, *parents in listed}
+
+    def reached(starts: Iterable[str], through: Callable[[str], bool]) -> list[str]:
+        """Each commit met from `starts`, the nearest first, the parents asked of those `through` alone."""
+        met, ahead = dict.fromkeys(starts), deque(starts)
+        while ahead:
+            each = ahead.popleft()
+            for parent in above.get(each, ()) if through(each) else ():
+                if parent not in met:
+                    met[parent] = None
+                    ahead.append(parent)
+        return list(met)
+
+    held = cache(blob)
+
+    def fails(each: str) -> bool:
+        return (found := held(each)) is not None and not reads(each, found)
+    ends = [each for each in reached([line[0] for line in listed[:1]], fails) if not fails(each)]
+    older = set(reached([parent for each in ends for parent in above.get(each, ())], lambda _: True)) if len(ends) > 1 else set()
+    out: dict[str, str] = {}
+    for each in ends:
+        if each not in older and (found := held(each)) is not None:
+            out.setdefault(found, each)
+    return out
 
 
 def head_commit(git: Git) -> str | None:

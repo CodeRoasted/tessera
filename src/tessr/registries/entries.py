@@ -1732,7 +1732,7 @@ def restorable(git: Git, index: DerivedIndex, judgement: Judgement, entry: Entry
     if judgement.recorded is None:
         return True
     standing = judgement.recorded.standing(coordinate, {path: blob})
-    return path not in standing or not judgement.recorded.of_another(entry.row.number, standing[path])
+    return not standing or not all(judgement.recorded.of_another(entry.row.number, each) for each in standing[path])
 
 
 def pending_next(registry: Registry, entry_id: str, default_ref: str, landed: bool, local: bool) -> str:
