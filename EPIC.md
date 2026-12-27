@@ -261,6 +261,8 @@ whole runs on Linux ([52166300860](https://github.com/CodeRoasted/tessera/action
 macOS ([52166305141](https://github.com/CodeRoasted/tessera/actions/runs/52166305141)), and the judge's last reading. Then: the owner's page,
 `Status: done`. Its draft ids wait for the owner: `tessr draft stop --plan` was read there, digest 1c7a6e1e7dc63cec; it changes
 when question 1 is answered, since a mark then goes out of the record.
+So far: Linux 19 jobs green, none red. Windows: five tests red in two parts, each by what the test expects of a path or of a
+count there, as I read them; the tester proves it (`--rest-tests`). One part lost its machine and is started again at the end.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
