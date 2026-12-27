@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H32 and A8
+Orders read: up to H33 and A8
 
 # Epic: hostile files, for dev7
 
@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | **closed by its judge** at 54a7dfb1; two small repairs after it (53b54da9, 136af528) and its join with pieces 2 and 4 and main (`--join-3`, be4c9139) are not read by a judge yet | `--writes-3`, `--join-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | **accepted by its judge** at bb105c12 (458 tests of its files passed, 2 failed: `test_ac223…[ledgers-never-fetched]` expects the old answer, `test_ac83_the_server_is_a_thin_client` names an import of piece 2); to join | `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28 to H32) | **the whole Linux run is green** at ccd94b77 ([51984399902](https://github.com/CodeRoasted/tessera/actions/runs/51984399902)); the changed files ran on Windows with no failure by the product ([51984380258](https://github.com/CodeRoasted/tessera/actions/runs/51984380258)). Its judge reads what changed since 48502968; on his word the head is written here, for the whole Windows run | `--next-lines` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28 to H32) | **READY FOR ITS PULL REQUEST: `--next-lines-final`, 5a57feaa**, three commits on main dd6027a7. Accepted by its judge. The whole Linux run green at ccd94b77 ([51984399902](https://github.com/CodeRoasted/tessera/actions/runs/51984399902)), before the Windows marks of two test files. The whole Windows run on 5a57feaa: 15,267 passed, 5 failed, none by this piece ([52006929072](https://github.com/CodeRoasted/tessera/actions/runs/52006929072); below) | `--next-lines-final` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -68,7 +68,8 @@ name, a key or an address that somebody else wrote stands there as one bare word
 our words say which one is meant. In a command it is always quoted. A check reads the text that git keeps of a squash
 once and with a limit, and a very large squash is checked in seconds.
 
-**What was proved.** Two judges, who wrote none of it, refused it five times in all; the second accepted it, last at 48502968. Hostile texts were tried in every position of the configuration, in titles, names, ledgers and knowledge
+**What was proved.** Two judges, who wrote none of it, refused it five times in all; the second accepted it, last at 94127278, after a
+green whole run on Linux. Hostile texts were tried in every position of the configuration, in titles, names, ledgers and knowledge
 files. A test reads each place of the source that builds such a line, 1,194 of them, and finds none that forgets the
 rule. Honest use: 312 commands of random histories against main, 308 answers the same to the byte, the four others as the
 rule says; then 46 more, all the same.
@@ -77,7 +78,7 @@ rule says; then 46 more, all the same.
 quotes. A title with a dash, longer than 80 characters or with other signs is replaced by words; the message above it
 still shows it.
 
-**What was not proved.** The editor and Windows by hand; clones that use reftable; partial clones.
+**What was not proved.** The editor by hand; clones that use reftable; partial clones.
 
 **First open risk.** The test that reads the source trusts a list of exemptions, each with its reason. The last
 rounds found some of those reasons false. All were read again; a new one must be read as code is.
@@ -94,6 +95,26 @@ version after dev7; RUL-212 says "on Linux and macOS".
 
 The limit of 128,000 characters stays, with the measured worst of 16.6 s (H31): one run on a quiet machine, 9,766 paths
 against 9,766 patterns.
+
+### The judge's word that H33 asks for
+
+**ACCEPTED, on what changed since 48502968: head `5a57feaa`** (`--next-lines-final`), whose tree is that of 94127278, the
+commit that the judge read (`git rev-parse 5a57feaa^{tree}` and `94127278^{tree}` are one). He read the diff 48502968..ccd94b77 of
+`src`, `docs` and `tests`, then 94127278, tests alone, after the green Linux run 51984399902. What he tried: questions at a
+terminal with hostile names, 37 honest outputs equal to main's, the reader of a squash's message with the flags of
+Windows taken away. `src` has not changed since. Nothing more is looked for on `LAZY_FETCH_SECONDS` (H33).
+
+### The whole Windows run on 5a57feaa (52006929072): 15,267 passed, 5 failed
+
+- `test_view_residue_places` (3): red on main on Windows too, at 514e57c6: the machine's `bash` is an empty WSL.
+- `test_mcp_never_fetched`, the first read of a fresh clone (2 cases): **an unsteady test of main, not of this piece.** The
+  door gives its fetch 5 s; past them it answers with the way to fetch. The six cases, 40 rounds each on hosted Windows:
+  on 5a57feaa 240 passed, none failed ([52015161088](https://github.com/CodeRoasted/tessera/actions/runs/52015161088)); on
+  dd6027a7, the main that it stands on, 239 passed and 1 failed with the same words
+  ([52015219694](https://github.com/CodeRoasted/tessera/actions/runs/52015219694)). A user of Windows on a slow machine
+  can meet it: the answer names `tessr system fetch`, and nothing is lost. For after the release: a longer time there.
+
+**So no failure of that run is by piece 7. It is ready for its pull request: `--next-lines-final`, 5a57feaa.**
 
 ### Answers to H30, one by one
 
@@ -137,6 +158,10 @@ against 9,766 patterns.
 - `registry move`: when a move is stopped while another program swaps its folders, a file left behind can be said to be
   nowhere though it is in the working tree. Very many files flagged in the index could exceed the length of a command.
 - `sync` can answer `E-ENGINE-INTERNAL` when a folder is swapped while it reads. Main does it as often.
+- A folder that stands where git keeps the text of a squash leaves a file open in the engine at each command. Only somebody
+  who writes in `.git` can put one there. A repair of a few lines, to come with the pieces that follow.
+- `setup declare` stops where a file that states a number twice given has a line break in its name and another file is
+  chosen; the answer `neither` works. `init --plan` ends in an internal error on a folder with such a name.
 - Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
   value of the configuration; the advice on an Entry whose history could not be read; no index deleted for an older
   version that fails; an old citation of a heading past 255 characters, told so and offered the cut address; `adopt
@@ -193,11 +218,15 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-1. **Piece 7 lands first, alone (H28)**: `--next-lines`. Not ready: its judge, then the commits grouped, one whole run,
-   its own page, and a line here for the pull request that the Product Owner opens.
-2. The rest (A7, A8, H29): `--join-4` holds pieces 2, 4, 5 and 6, the limit on lists, and main d0713eb1; each piece is
-   accepted by its judge, the joins and two small repairs of piece 5 (53b54da9, 136af528) are read by none yet. Ran there:
-   334 tests of the names, all green; on `--join-3` 1,313 of main's changed tests. Red in this container on main too:
-   `test_cli_init_asks` (2) and `test_check_damaged_twice` (1).
-   Next, once piece 7 and the names that change hands are on main: merge that main (41 files conflict today, piece 7
-   included), a judge for the joins alone, the commits grouped, one whole run, the owner's page, `Status: done`.
+1. **Piece 7 lands first, alone (H28)**: `--next-lines-final`, 5a57feaa, is ready for the pull request that the
+   Product Owner opens. Its new criterion holds a draft id, `AC-draft-f3c4e1-1`; the plan of
+   `tessr draft stop` would grant `AC-647`, and only the owner validates it. It joins today's main (#442) with no conflict.
+2. The rest (A7, A8, H29): `--join-5` (add935bd) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
+   lists, and the final content of piece 7, whose rule now holds for their lines too. Its first whole Linux run
+   ([52024087912](https://github.com/CodeRoasted/tessera/actions/runs/52024087912), at 7727653a) stopped at the preflight:
+   15 failed of 1,997: words that the rule changed, exemptions to bring up to date, five measures of time that pass here
+   alone, one house rule. All settled at 5bc2c8b4; the whole run again: [52031429064](https://github.com/CodeRoasted/tessera/actions/runs/52031429064).
+   Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
+   136af528), and what the join repaired (its list is in the messages of its commits).
+   Then, once piece 7 and the names that change hands are on main: that main merged, one whole Linux run and the changed
+   files on Windows, a judge for the joins alone, the commits grouped, the owner's page, `Status: done`.
