@@ -10162,13 +10162,9 @@ class Service:
         rewrites = {relocated.get(path, path): (rewrite((self.worktree / path).read_bytes(), moving.edits(links, path)),
                                                 stat.S_IMODE((self.worktree / path).stat().st_mode)) for path in edited}
         if not plan_only:
-            self._carry(planned, staged)
+            self._carry(planned, staged, {**{label: (rewritten[label], None) for label in configs}, **rewrites})
             if removed is not None:
                 self._remove_empty(Path(removed))
-            for label in configs:
-                ownfiles.write(self.worktree, label, rewritten[label], mode=None)
-            for path, (data, mode) in rewrites.items():
-                ownfiles.put(self.worktree, path, data, mode)
             self.git.check("--literal-pathspecs", "add", "--pathspec-from-file=-", "--pathspec-file-nul",
                            input_bytes="\0".join([*configs, *rewrites]).encode("utf-8", "surrogateescape"))
         written = [] if plan_only else [*[move.target for move in planned], *configs,
@@ -10231,11 +10227,12 @@ class Service:
         line = self._named_next(state, stale, message, landed=False, holding="it", held=held)
         return f"{AGENTS_NEXT} && {line}" if stale else line
 
-    def _carry(self, planned: list[moving.Move], staged: dict[str, str]) -> None:
-        """Move the files `planned`, then tell the index, whose record of each, `staged`, goes to its new name as it is. A
-        step that fails puts back each file moved and removes the folders made; one that cannot go back is named, with where
-        it is. What the system refuses is `E-GIT`, in its words. No file is marked `--assume-unchanged` or `--skip-worktree`
-        here: `_refuse_dirty` refused it."""
+    def _carry(self, planned: list[moving.Move], staged: dict[str, str], rewrites: dict[str, tuple[bytes, int | None]]) -> None:
+        """Move the files `planned`, write `rewrites`, the bytes and the mode of each by its new path, then tell the index,
+        whose record of each file moved, `staged`, goes to its new name as it is. A step that fails puts back each file
+        written or moved and removes the folders made; one that cannot go back is named, with where it is. What the system
+        refuses is `E-GIT`, in its words. No file is marked `--assume-unchanged` or `--skip-worktree` here: `_refuse_dirty`
+        refused it."""
         def carried(source: str, target: str, held: str) -> None:
             if not held.startswith(SUBMODULE):
                 ownfiles.move(self.worktree, source, target)
@@ -10249,16 +10246,27 @@ class Service:
         folders = {folder.as_posix() for move in planned for folder in Path(move.target).parents}
         made = {folder for folder in folders if not os.path.lexists(self.worktree / folder)}
         begun: dict[moving.Move, int] = {}
+        before: dict[str, bytes] = {}
         try:
             for move in planned:
                 begun[move] = os.lstat(self.worktree / move.source).st_ino
                 carried(move.source, move.target, staged[move.source])
                 ownfiles.prune(self.worktree, posixpath.dirname(move.source))
+            for path, (data, mode) in rewrites.items():
+                before[path] = (self.worktree / path).read_bytes()
+                ownfiles.put(self.worktree, path, data, mode)
             if records:
                 self.git.check("update-index", "-z", "--index-info",
                                input_bytes="".join(records).encode("utf-8", "surrogateescape"))
         except BaseException as refused:
-            at, left = move, {}
+            at, to, left = (path, None, {}) if before else (move.source, move.target, {})
+            for path, held in before.items():
+                with contextlib.suppress(OSError, TesseraError):  # the one refused holds these bytes already
+                    ownfiles.put(self.worktree, path, held)
+            for move in begun:
+                if move.target in before:  # written, so another file of the disk
+                    with contextlib.suppress(OSError):
+                        begun[move] = os.lstat(self.worktree / move.target).st_ino
             for move in reversed(begun):
                 try:
                     carried(move.target, move.source, staged[move.source])
@@ -10269,9 +10277,9 @@ class Service:
             places = self._places() if left else {}
             left = {move: places.get(inode) for move, inode in left.items() if places.get(inode) != move.source}
             if isinstance(refused, FileExistsError):
-                refused = _occupied([at.target])
+                refused = _occupied([to])
             elif isinstance(refused, OSError) and (left or limits.refusal(refused) is None and not no_room(refused)):
-                refused = fail("E-GIT", at.source, f"the system refuses the move of this file to {at.target}",
+                refused = fail("E-GIT", at, "the system refuses the " + (f"move of this file to {to}" if to else "change of this file"),
                                "a file of the disk, in folders that this account can write", said(refused),
                                "fix that cause, or bring back the file that a sparse checkout leaves out, then run the "
                                "command again")
