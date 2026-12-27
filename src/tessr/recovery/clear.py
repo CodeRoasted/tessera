@@ -25,7 +25,6 @@ them plans the clone's part alone. A run that finds nothing plans `nothing to cl
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -33,7 +32,7 @@ from typing import Any
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context,
                              recorded_head, source_ref, state_from, validate_documents, validate_worktree)
-from ..foundation import hooksfolder, landing as landings, objectview
+from ..foundation import hooksfolder, landing as landings, objectview, toml
 from ..foundation.errors import TesseraError, adoption, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation import ownfiles
@@ -233,8 +232,8 @@ class Clear:
         if self.state is not None and self.phase == TREE:
             return self.state.project
         try:
-            name = tomllib.loads(self._read(REGISTRIES_FILE) or "").get("project", {}).get("name")
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            name = toml.loads(self._read(REGISTRIES_FILE) or "").get("project", {}).get("name")
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             name = None
         return name if isinstance(name, str) and name else self.worktree.name
 
@@ -346,14 +345,14 @@ class Clear:
         for hook in HOOKS:
             path = hooksfolder.hook_path(self.git, hook)
             with hooksfolder.refusing(self.worktree, path.parent):
-                held = ownfiles.configured(self.worktree, self.git.git_dir(), path)
+                held = ownfiles.configured(self.worktree, path)
                 if held is None:
                     continue
                 if hook_script(hook).fullmatch(held.decode("utf-8", "replace")):
                     hooksfolder.writable(path.parent)
                     removed.append(path)
                 else:
-                    kept.append({"path": hooksfolder.shown(self.worktree, path), "why": "not the hook tessr setup hooks writes"})
+                    kept.append({"path": ownfiles.shown(self.worktree, path), "why": "not the hook tessr setup hooks writes"})
         return removed
 
     def _runtime(self) -> bool:
@@ -512,7 +511,7 @@ class Clear:
                 out.extend(self._ended(key, head, tree))
                 continue
             what = "row" if registry.is_file else "file"
-            standing = (stated_numbers(self.git, self.index, registry, *stored[specs[key]])
+            standing = (stated_numbers(self.git, self.index, registry, state.coordinate, *stored[specs[key]])
                         if stored[specs[key]] is not None else set())
             for row in head.rows:
                 if row.state not in (ledger.RETIRED, ledger.RELEASED):
@@ -637,9 +636,9 @@ class Clear:
             "files": files,
             "blocks": [*attribute_blocks, *agent_blocks],
             "whole": whole,
-            "hooks": [hooksfolder.shown(self.worktree, path) for path in hooks],
+            "hooks": [ownfiles.shown(self.worktree, path) for path in hooks],
             "fetch": [line.to_json() for line in lines],
-            "runtime": (hooksfolder.shown(self.worktree, self.runtime_dir) + "/") if runtime else None,
+            "runtime": (ownfiles.shown(self.worktree, self.runtime_dir) + "/") if runtime else None,
             "refs": [{"ref": name, "head": oid} for name, oid in sorted(local.items())],
             "remote_refs": [{"ref": name, "head": oid} for name, oid in sorted(remote_refs.items())],
             "witness": witness,
@@ -697,7 +696,11 @@ class Clear:
                 f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8", "surrogateescape"))
         self._worktree_part(plan)
         for path in plan.hooks:
-            path.unlink()
+            inside = ownfiles.below(self.worktree, path)
+            for name in inside:
+                ownfiles.remove(self.worktree, name)
+            if not inside:
+                path.unlink()
         state = self.state
         then = None
         tracked = plan.tracked
@@ -833,16 +836,10 @@ class Clear:
             if edit.after is None:
                 if ownfiles.is_file(self.worktree, edit.path):
                     ownfiles.remove(self.worktree, edit.path)
-                self._prune((self.worktree / edit.path).parent)
+                ownfiles.prune(self.worktree, edit.path.rpartition("/")[0])
             else:
                 ownfiles.write(self.worktree, edit.path, edit.after.encode("utf-8"))
                 if edit.tracked:
                     staged.append(edit.path)
         if staged:
             self.git.check("add", "--", *staged)
-
-    def _prune(self, folder: Path) -> None:
-        while folder != self.worktree and folder.is_relative_to(self.worktree) and folder.is_dir() \
-                and not any(folder.iterdir()):
-            folder.rmdir()
-            folder = folder.parent

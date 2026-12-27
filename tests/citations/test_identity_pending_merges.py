@@ -422,3 +422,23 @@ def test_a_row_of_two_addresses_gets_one_answer_staged_and_committed(world, onto
     assert ("E-CITE-IDENTITY", "list.md:3:3") in staged
     scene.commit("the merge")
     assert [(one.code, one.location) for one in scene.found("HEAD")] == staged
+
+
+@pytest.mark.parametrize("onto", [MAIN, SIDE])
+def test_each_address_of_a_row_alike_to_one_added_means_what_its_own_place_says(world, onto):
+    # refs: AC-646, ADR-6.2
+    """The other branch added a row that the one here holds already, and the merge takes the rows of the branch that repaired
+    them, or that row alone: each is right in both its places."""
+    def pairs(*rows: tuple[int, int]) -> str:
+        return "# List\n\n" + "".join(f"- {at(one)} beats {at(two)}\n" for one, two in rows)
+
+    first, last = ((1, 2), (2, 3)), ((1, 3), (2, 1))
+    scenes = {
+        "the rows repaired": Merge(pairs(*first), ((INSERTED, pairs((2, 3), (3, 4))),), ((START, pairs(*first, (1, 2))),),
+                                   INSERTED, pairs((2, 3), (3, 4)), ()),
+        "the added row alone": Merge(pairs(*last), ((INSERTED, pairs((2, 4), (3, 2))),), ((START, pairs(*last, (2, 1))),),
+                                     INSERTED, pairs((3, 2)), ())}
+    merges = Merges(world, scenes)
+    merges.begin(onto)
+    said = {name: [(place, one.code, one.next) for place, one in found] for name, found in merges.read("staged").items()}
+    assert said == dict.fromkeys(scenes, [])

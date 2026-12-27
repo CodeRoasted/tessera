@@ -81,7 +81,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, NamedTuple
 
 from ..documents.forms import form_key
 from ..documents.rows import row_slice
-from ..foundation import notes
+from ..foundation import leftout, notes
 from ..documents import address as grammar
 from ..foundation.errors import CLONE, RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError
 from ..foundation.gitio import failed
@@ -384,6 +384,8 @@ class _Matcher:
         token = graph.read(written)
         prefix = token.split("-", 1)[0]
         declared = graph.declares(prefix)
+        if graph.only_counts(token):
+            return _Reading(token)
         try:
             removal = graph.removed(token) if declared and not graph.is_global(token) else None
             if removal is not None:
@@ -843,6 +845,10 @@ class Clone:
     def is_global(self, address: str) -> bool:
         return self.graph.is_global(address)
 
+    def only_counts(self, address: str) -> bool:
+        """Whether `address` is a name's number that this clone only counts (ADR-23.2.6): it names nothing."""
+        return self.is_global(address) and self.graph.names.counted
+
     def removed(self, address: str) -> Removed | None:
         held = self.graph.entry_of(address)
         return Removed(held[1].row.removed_by) if held is not None and held[1].state == REMOVED else None
@@ -991,22 +997,24 @@ class TokenSets:
 
     def complete(self, corpus: Corpus, known: list[Sets | None], record: bool,
                  between: Callable[[], None]) -> list[Sets]:
-        """Every document's sets, tokenising each document `known` lacks; `record`, the background build's, writes
+        """Every document's sets, less those of a file no reader can read, tokenising each document `known` lacks; `record`, the background build's, writes
         each as its `words` and `prose` records, a prompt's keeps them in memory only; `between` runs before each
         document tokenised. Neither is kept once the request's reader has failed (ADR-29.2.2)."""
         out = []
-        for (blob, data), sets in zip(corpus.documents, known):
+        for (_, entry), (blob, data), sets in zip(corpus.located, corpus.documents, known):
             if sets is None:
                 between()
-                sets = sets_of(data, corpus.policy)
-                if record:
-                    key = self.key(corpus.policy, blob)
-                    self.index.put(WORDS, key, sorted(sets.words), sets.words)
-                    self.index.put(PROSE, key, sorted(sets.prose), sets.prose)
+                with leftout.reading(entry.path, data):
+                    sets = sets_of(data, corpus.policy)
+                    if record:
+                        key = self.key(corpus.policy, blob)
+                        self.index.put(WORDS, key, sorted(sets.words), sets.words)
+                        self.index.put(PROSE, key, sorted(sets.prose), sets.prose)
             out.append(sets)
         if not failed():
-            self._memory = {(corpus.policy, blob): sets for (blob, _), sets in zip(corpus.documents, out)}
-        return out
+            self._memory = {(corpus.policy, blob): sets for (blob, _), sets in zip(corpus.documents, out)
+                            if sets is not None}
+        return [sets for sets in out if sets is not None]
 
 
 def missing_bytes(corpus: Corpus, known: list[Sets | None]) -> int:

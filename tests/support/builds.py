@@ -22,8 +22,9 @@ CLIENT_MODULES = sorted([*CLI_MODULES, "tessr.doors.client", "tessr.foundation.l
                          "tessr.kb", "tessr.kb.kbfolder"])
 """What a CLI command that reaches the engine loads: the CLI's modules and its client's, the knowledge folder's locator
 among them, since outside a clone the client starts the folder's engine (ADR-30.2.7)."""
-DOOR_MODULES = sorted([*CLIENT_MODULES, "tessr.doors.doorlog", "tessr.foundation.logstamp"])
-"""What a served door loads besides itself: the CLI's modules and the doors' log (UGD-5)."""
+DOOR_MODULES = sorted([*CLIENT_MODULES, "tessr.doors.doorlog", "tessr.foundation.logstamp", "tessr.foundation.numbers"])
+"""What a served door loads besides itself: the CLI's modules, the doors' log (UGD-5) and the reader of digits, which
+imports nothing of the package."""
 
 
 MODULES_PROBE = ("import contextlib, io, sys\n"

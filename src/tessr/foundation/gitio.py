@@ -23,7 +23,7 @@ from functools import cache, cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, NamedTuple, TypeVar
 
-from .errors import Diagnostic, TesseraError, fail, in_next, literal, operand
+from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, literal, operand
 from .runtime import Runtime, read_bytes, read_message_file, remove, remove_tree, write_atomic
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
 
@@ -195,7 +195,7 @@ COMMANDS: dict[str, Runs] = {
     **dict.fromkeys(("fetch", "push", "ls-remote", "remote"), Runs(REMOTE_REACH, IN_CLONE)),
     **dict.fromkeys(("--version", "add", "check-attr", "check-ignore", "check-ref-format", "config", "diff",
                      "diff-files", "diff-index", "for-each-ref", "gc", "grep", "hash-object", "init", "ls-files", "mv",
-                     "reflog", "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-ref", "var",
+                     "reflog", "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-index", "update-ref", "var",
                      "write-tree"), Runs(CLONE_REACH, IN_CLONE)),
 }
 """Every git subcommand Tessera runs. One not declared here is refused before any process starts."""
@@ -1709,8 +1709,8 @@ class Git:
             if not _NAMED_ID.fullmatch(item):
                 raise _refused(Diagnostic("E-GIT", str(self.git_path("MERGE_HEAD")), "git's file of a merge in progress "
                                           "cannot be read", "the id of each merged commit", literal(item),
-                                          f"write in {operand(str(self.git_path('MERGE_HEAD')))}, one on a line, the id of each "
-                                          f"commit that you were merging, which {operand(str(self.git_path('MERGE_MSG')))} "
+                                          f"write in {file_in_next(Path(self.git_path('MERGE_HEAD')).as_posix())}, one on a line, the id of each "
+                                          f"commit that you were merging, which {in_next(Path(self.git_path('MERGE_MSG')).as_posix(), 'MERGE_MSG beside it')} "
                                           "names; to read an id, where that branch has not moved since: git rev-parse <the "
                                           "branch merged>; if you cannot find it, keep every file and let the next commit "
                                           "be no merge: git merge --quit"))
@@ -2188,9 +2188,12 @@ def recorded_parents(commit: Found) -> list[str]:
 
 
 def committed_at(commit: bytes) -> int:
-    """The committer date of a commit's bytes as git reads it: 0 where its line holds none."""
+    """The committer date of a commit's bytes as git reads it: 0 where its line holds none, or one of more digits
+    than a number has (`number_of`)."""
+    from .numbers import number_of
+
     found = _COMMITTER_DATE.search(commit.partition(b"\n\n")[0])
-    return 0 if found is None else int(found.group(1))
+    return 0 if found is None else number_of(found.group(1)) or 0
 
 
 def read_private(path: Path) -> bytes | None:
@@ -2202,7 +2205,7 @@ def read_private(path: Path) -> bytes | None:
         return None
     except OSError as exc:
         raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes",
-                                  str(exc), f"make it a file that you can read: {operand(str(path))}")) from exc
+                                  str(exc), f"make it a file that you can read: {file_in_next(path.as_posix())}")) from exc
 
 
 def read_message(path: Path) -> bytes | None:
@@ -2225,7 +2228,7 @@ def read_message(path: Path) -> bytes | None:
     except OSError as exc:
         found = found or str(exc)
     raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes", found,
-                              f"make it a file that you can read: {operand(str(path))}"))
+                              f"make it a file that you can read: {file_in_next(path.as_posix())}"))
 
 
 _STANDING = {stat.S_IFLNK: "a symbolic link", stat.S_IFDIR: "a folder", stat.S_IFIFO: "a named pipe",

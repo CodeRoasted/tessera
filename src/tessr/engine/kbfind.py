@@ -147,7 +147,7 @@ class Found:
             parent = places[node["parent"]]
             depths.append(depths[parent] + 1)
             chains.append((*chains[parent], node["title"]))
-            for line in range(opened, closed + 1):
+            for line in range(max(opened, first), closed + 1):
                 owner[line - first] = at
         held: list[list[int]] = [[] for _ in nodes]
         for offset, at in enumerate(owner):
@@ -170,7 +170,7 @@ class Found:
             if name in out:
                 continue
             start, end = item["within"]
-            unread = start > 0 and data[start - 1:start] in ENDINGS and kinds[name] != TEXT
+            unread = start > 0 and data[start - 1:start] in ENDINGS and kinds.get(name) != TEXT
             out[name] = find.Field("" if unread else item["value"], item["fits"], () if unread else tuple(
                 written.address for written in cited if start <= written.within[0] and written.within[1] <= end))
         return out

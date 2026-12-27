@@ -46,7 +46,7 @@ A heading's slug is its text in lowercase and without accents. Each run of chara
 | `## ???` | `section` |
 | `## Notes` then `## Notes` | `notes`, `notes-2` |
 
-The exact rule is five steps, applied in this order:
+The exact rule is six steps, applied in this order:
 
 1. Take the heading's inline plain text, with its Anchor (UG-8.3) removed first. Text and the content of code spans
    are kept. Emphasis markers are removed. A link contributes its text, and an image its alt text. Inline HTML is
@@ -54,7 +54,9 @@ The exact rule is five steps, applied in this order:
 2. Apply Unicode NFKD, drop the combining marks (category Mn), then apply full case folding.
 3. Replace every maximal run of characters outside `[a-z0-9]` by one `-`, and trim `-` at both ends.
 4. If the result is empty, use `section`. If it is all digits, prefix `h`.
-5. Among siblings, which are the headings of one parent, go in document order. Each heading takes its slug if no
+5. Keep the first 255 characters, and drop a `-` at their end. Digits alone take an `h` in front, within the 255. Only
+   an Address is cut: a link's `#anchor` keeps the whole.
+6. Among siblings, which are the headings of one parent, go in document order. Each heading takes its slug if no
    earlier sibling's final slug equals it. Otherwise it takes the first of `<slug>-2`, `<slug>-3`, and so on, that
    none equals.
 
@@ -289,6 +291,8 @@ Tessera checks that every Address is unique. It does not check that `1.1` sits u
 | `"section"` | `[1-9][0-9]*[a-z]?(\.[1-9][0-9]*[a-z]?)*`, a numbering with at most one lowercase letter after each part, read as written | `7a`, `7a.1`, `5.4a`, `14a` |
 | `"code"` | `[A-Za-z]+[1-9][0-9]*` | `D4`, `AC12`, `Q3` |
 | `"token"` | `[A-Za-z][A-Za-z0-9-]{0,31}`, for a delimited syntax such as `{#…}` | `d4`, `decision-x` |
+
+A label has at most 255 characters. A longer one is no label.
 
 #### 1.8.3. How a rule matches a node
 
@@ -530,6 +534,7 @@ The rules at the token's edges:
 - The match is extended segment by segment only while the next `.` is followed by a character a segment can start
   with. A final `.` followed by whitespace, a closing bracket or the end of the line is punctuation, never a
   segment: `see DEC-3.` cites `DEC-3`.
+- A number of more than 4,300 digits, leading zeros left out, is the number of no Entry: `E-CITE-UNKNOWN`.
 - The character after the match must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never yield `DEC-1`. A `-` may
   follow: `DEC-1-use-postgres.md` cites `DEC-1`.
 - A range cites its two ends. `DEC-5–DEC-13`, with an en or em dash, spaced or not, is two citations, `DEC-5` and
@@ -875,7 +880,7 @@ and a commit hold what git records, and no untracked file.
 | a file matched by `citations.history` | yes, as history: listed and resolved, never a finding, never rewritten (section 2.10) |
 | a file `citations.debt` lists | yes, as debt: judged, its Citation and link findings counted apart and never blocking a commit (section 2.10) |
 | `.tessera/` and the Ledger refs | no: they are not text of the tree |
-| a binary file | no |
+| a binary file | no. One whose name ends in `.md` is refused, `E-CHECK-BINARY` (section 2.8.4) |
 
 A markdown file is read with the GitHub table extension. A table's cells are split first, with `\|` read as `|`, so
 an Address in a cell is a Citation, and one in a cell's code span is code.
@@ -970,6 +975,20 @@ Citation, and `tessr brief` ends with `excluded from citation scope: 4 files`.
 To read a file again, first correct its citations that lead nowhere, since each one is refused once the pattern is
 gone. Then remove its pattern, and land that change on your Default branch.
 
+#### 2.8.3. A file nested very deep
+
+Block quotes and list items are read up to 32 inside one another. Past that, the rest of the line is read as plain
+text, and `check` refuses the file, `E-CHECK-DEPTH`, at the first such line. Nest it less. A file that is test data, and
+should cite nothing, goes in `citations.exclude`, a change that lands on your Default branch first (UGD-7.1.10.1). A
+link destination that `<` and `>` do not enclose holds at most 32 parentheses inside one another, and images
+stand at most 32 inside one another: past that it is no link or no image, and the file is refused in the same way.
+
+#### 2.8.4. A markdown file with a NUL byte
+
+A `.md` file with a NUL in its first 8,000 bytes is binary for git, and its citations are not read. `check` refuses it,
+`E-CHECK-BINARY`, at the line of the NUL, so that no broken Citation hides there. A file that an editor or a shell
+saved as UTF-16 is the usual case: save it as UTF-8. One that should cite nothing goes in `citations.exclude`.
+
 ### 2.9. The untracked files the working tree reads
 
 Two kinds of file are read beside the tracked ones, as `git add` would add them:
@@ -1019,8 +1038,9 @@ never `"outside_policy": true`.
 A file `citations.debt` lists is debt, such as an older journal whose citations you mean to pay down. Its citations
 are judged as a normal file's.
 
-- A finding of C4 or C5 located in it, `E-CITE-PROVISIONAL` and `E-CHECK-CONFLICT` aside, is a debt finding. `check`
-  counts it and lists it apart from the verdict (UGD-7.2), and it never blocks a commit.
+- A finding of C4 or C5 located in it, `E-CITE-PROVISIONAL`, `E-CHECK-CONFLICT`, `E-CHECK-DEPTH` and `E-CHECK-BINARY`
+  aside, is a debt finding. `check` counts it and lists it apart from the verdict (UGD-7.2), and it never blocks a
+  commit.
 - Every other finding located in it, an Entry's (C2, C3) or a shape's (C6), is judged as in a normal file.
 - `sync`, `fix renumber`, `registry migrate` and `registry move` rewrite a debt file as a normal one. `registry
   migrate` and `registry move` also rewrite a `debt` item naming a file they rename.

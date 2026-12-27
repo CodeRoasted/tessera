@@ -12,7 +12,7 @@ import pytest
 
 from support.landedrepo import CONFIG
 from support.linked import SECRET, Clone, outcome, stranger
-from support.world import SYMLINKS, Result, write_lf
+from support.world import SYMLINKS, Result, run_bounded, write_lf
 
 pytestmark = SYMLINKS
 
@@ -131,6 +131,7 @@ def test_a_hooks_folder_spelled_past_a_link_is_the_one_that_the_system_opens(wor
     assert (refused(result, "deep/hk/pre-commit"), clone.reads()) == (True, []), outcome(result)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows takes a name and the `..` after it away before it follows a link")
 def test_a_hooks_folder_outside_that_a_link_of_the_tree_leads_to_is_refused(world):
     # refs: AC-634
     clone = stranger(world, HOOK)
@@ -142,6 +143,30 @@ def test_a_hooks_folder_outside_that_a_link_of_the_tree_leads_to_is_refused(worl
     result = clone.run("setup", "hooks")
     assert (result.code, "error[E-ENGINE-UNREACHABLE]: way" in result.err, clone.reads()) == (2, True, []), outcome(result)
     assert [hook.name for hook in beside.iterdir()] == ["pre-commit"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="elsewhere the system follows the link before the `..` after it")
+def test_a_hooks_folder_spelled_past_a_link_is_in_the_clone_on_windows_for_tessr_and_for_git(world):
+    # refs: AC-634
+    """The same spelling names a folder of the clone there: the files are written in it, the folder that the link would
+    lead to keeps what it held, and git runs the hook that was written."""
+    clone = stranger(world, HOOK)
+    outside, inside = clone.secret.parent.parent / "beside", clone.path / "beside"
+    outside.mkdir()
+    write_lf(outside / "pre-commit", "#!/bin/sh\necho the hook outside\n")
+    held = (outside / "pre-commit").read_bytes()
+    clone.link("way", clone.secret.parent)
+    world.git(clone.path, "config", "core.hooksPath", "way/../beside")
+    result = clone.run("setup", "hooks")
+    assert (result.code, clone.reads()) == (0, []), outcome(result)
+    assert sorted(hook.name for hook in inside.iterdir()) == ["post-merge", "post-rewrite", "pre-commit", "pre-merge-commit"]
+    assert {hook.name: hook.read_bytes() for hook in outside.iterdir()} == {"pre-commit": held}
+    assert "tessr" in (inside / "pre-commit").read_text("utf-8")
+    write_lf(inside / "pre-commit", "#!/bin/sh\necho the hook of the clone\n")
+    ran = run_bounded(["git", "commit", "--allow-empty", "-m", "a change"], cwd=clone.path, env=world.env, capture_output=True,
+                      encoding="utf-8")
+    said = ran.stdout + ran.stderr
+    assert (ran.returncode, "the hook of the clone" in said, "the hook outside" in said) == (0, True, False), said
 
 
 def test_the_hooks_folder_of_the_git_directory_may_be_the_accounts_link_out_of_the_clone(world):

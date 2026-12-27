@@ -14,7 +14,9 @@ from pathlib import Path
 import pytest
 
 from support.drafts import ADR, FILES, MOVES, TITLED
-from support.failingwrites import DELETE, EXIT, FailingWrites, files
+from support.failingwrites import DELETE, EXIT, PUBLISH, FailingWrites, files
+from support.leading import CITES, landing_place
+from support.linked import outcome
 from support.pairs import Pair, pairs
 from support.world import write_lf
 
@@ -161,3 +163,25 @@ def test_each_way_out_of_a_retitled_draft_ends_as_its_refusal_says(world, comman
     world.commit_all(clone, "the way out taken")
     checked = world.tessr(clone, "check")
     assert checked.code == 0, checked.out + checked.err
+
+
+@each_command
+def test_a_citing_file_that_cannot_be_written_keeps_its_draft_until_the_next_run(world, command):
+    # refs: AC-630
+    clone = landing_place(world)
+    if command == "stop":
+        assert clone.run("draft", "start").code == 0
+    draft = clone.run("mint", "dec", "Third", "--provisional", "--json").json()
+    write_lf(clone.path / CITES, f"# Prose\n\nSee {draft['id']}.\n")
+    clone.commit()
+    clone.run("system", "engine", "stop")
+    faults = FailingWrites(world)
+    world.env.update(faults.env)
+    faults.arm(clone.path, "EACCES", PUBLISH, name=Path(CITES).name)
+    refused = clone.run(*COMMANDS[command])
+    assert (refused.code, faults.fired(), (clone.path / draft["path"]).is_file()) == (1, True, True), outcome(refused)
+    assert f"{CITES} could not be written or deleted after the numbers of dec were granted" in refused.err
+    faults.disarm()
+    done = clone.run(*COMMANDS[command])
+    assert (done.code, (clone.path / CITES).read_text("utf-8")) == (0, "# Prose\n\nSee DEC-3.\n"), outcome(done)
+    assert not (clone.path / draft["path"]).exists()

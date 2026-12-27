@@ -194,10 +194,10 @@ be missing from the brief.
   guess. The adoption corpus of 2026-12-10 writes 91 such references, and no tree measured writes `§` after an
   Address.
 - **One scope.** Citations are read in every tracked text file of the Judged tree (git's own binary
-  test), and in the working tree also in its unmerged paths and in the untracked candidates of the declared
-  Registries (ADR-26.2.17), except files matched by `citations.exclude`, `.tessera/`, and, inside markdown files,
-  **code**: code spans, fenced and indented code blocks and raw HTML blocks (RUL-44). Other text
-  files are read whole: a test that names a criterion cites it.
+  test; a `.md` file that it calls binary is a finding, ADR-40.2.8), and in the working tree also in its
+  unmerged paths and in the untracked candidates of the declared Registries (ADR-26.2.17), except files matched by
+  `citations.exclude`, `.tessera/`, and, inside markdown files, **code**: code spans, fenced and indented code blocks
+  and raw HTML blocks (RUL-44). Other text files are read whole: a test that names a criterion cites it.
 - **A directive takes one line out of the scope** (*amended* on 2026-12-09, RUL-202; built on 2026-12-09).
   A writer says that one line cites nothing, on the line itself or on the line before it.
   - **Two words, and no block.** `tessr:ignore` names the line it is written on, and `tessr:ignore-next-line` the
@@ -446,7 +446,8 @@ be missing from the brief.
   - **History is read, never judged**: it produces no finding, of any arm. Its citations stay in the one table, so
     `brief`, `citers`, the Prompt hint and the Knowledge base read them as links, and `brief` marks a history Citer.
   - **Debt is judged and never blocks.** A debt file's citations are judged as a normal file's, every verdict
-    computed, and a finding of C4 or C5 located in it (ADR-8.2), `E-CITE-PROVISIONAL` and `E-CHECK-CONFLICT` aside, is
+    computed, and a finding of C4 or C5 located in it (ADR-8.2), `E-CITE-PROVISIONAL`, `E-CHECK-CONFLICT`,
+    `E-CHECK-DEPTH` and `E-CHECK-BINARY` aside, is
     a debt finding: reported, counted, never an error. Every other finding located in it, an Entry's (C2, C3) or a
     shape's (C6), is judged as in a normal file: debt holds what old text cites and links to, never what an Entry
     is. `sync`, `fix`, `fix renumber`, `registry migrate` and `registry move` rewrite a debt file as a normal one,

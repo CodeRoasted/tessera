@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from ..documents.markdown import split_lines
 from ..foundation.errors import Diagnostic, fail, literal, pattern_in_next, title_in_next
 from ..foundation.gitio import Git, path_line, squash_waiting
+from ..foundation.numbers import number_of
 from ..registries.trees import BlobTree, CommitTree, Tree, parse_raw
 from .citations import Citation, CitationTable
 from .uncommitted import committed
@@ -173,7 +174,7 @@ Shaped = dict[str, dict[Shape, list[_Line]]]
 
 def in_number(address: str) -> list[tuple[bool, int, str]]:
     """The order of Addresses as a reader counts them: `DEC-1.2` before `DEC-1.10`."""
-    return [(not part.isdigit(), int(part) if part.isdigit() else 0, part) for part in re.split(r"([0-9]+)", address)]
+    return [((number := number_of(part)) is None, number or 0, part) for part in re.split(r"([0-9]+)", address)]
 
 
 def _section(citation: Citation) -> bool:

@@ -91,7 +91,7 @@ _RETIRE = re.compile(r"retire ([1-9][0-9]*)(?: .*)?")
 
 
 def _retired_by(number: int):
-    return lambda line: (found := _RETIRE.fullmatch(line)) is not None and int(found[1]) == number
+    return lambda line: (found := _RETIRE.fullmatch(line)) is not None and found[1] == str(number)
 
 
 def _ended_name(number: int, name: str):

@@ -44,6 +44,7 @@ from ..documents import destinations
 from ..documents.anchors import heading_anchors
 from ..documents.markdown import Block, line_bytes, parse, split_lines, split_row
 from ..documents.rows import LOCATOR_MARK, TABLE
+from ..foundation import leftout
 from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, adoption, fail, literal, operand
 from ..foundation.gitio import Git, Memo, failed, kept_property
 from ..foundation.slug import slug, word_character
@@ -52,7 +53,7 @@ from ..registries import ledger
 from ..registries.drafts import stated
 from ..registries.entries import (DRAFT, REMOVED, RETIRED, EntryState, Judgement, admitted, history_gap, judge,
                                   last_absence, places, removal_admitted, removing_commit)
-from ..registries.index import DerivedIndex
+from ..registries.index import UNREAD_NODES, DerivedIndex
 from ..registries.names import NamesJudgement, judge_names, name_key, name_state
 from ..registries.trees import Tree, WorktreeTree
 from . import check, identity, naming, scopes, suggestions
@@ -332,7 +333,11 @@ class Graph:
         if cached is not None:
             return self._anchors.keep(path, [(line, anchor) for line, anchor in cached])
         data = self.tree.shown(path)
-        found = heading_anchors(data) if data is not None else []
+        found = None
+        with leftout.of(self.tree), leftout.reading(path, data):
+            found = heading_anchors(data) if data is not None else []
+        if found is None:
+            return []
         if failed():
             return found
         if oid is not None and data is not None:
@@ -408,23 +413,24 @@ class Graph:
         path = registry.path if registry.is_file else registry.repo_path(entry.row.locator)
         key = entry.row.locator[len(LOCATOR_MARK):] if registry.is_file else None
 
-        def held(spec: str) -> bytes | None:
+        def held(commit: str, spec: str) -> bytes | None:
             data = self.git.read_paths([spec])[spec]
-            if data is None or (key is not None and self.index.rows(data, registry).find(key) is None):
-                return None
+            with leftout.older(commit):
+                if data is None or (key is not None and self.index.rows(data, registry).find(key) is None):
+                    return None
             return data
 
         removal = self.removing_commit(registry, entry) if entry.state == REMOVED else self.deleted(registry, entry)
         if removal is None and not self.taken(registry, entry):
             staged = self.tree.index_entries().get(path) if isinstance(self.tree, WorktreeTree) else None
-            if staged is not None and (data := held(staged[1])) is not None:
+            if staged is not None and (data := held(INDEX, staged[1])) is not None:
                 return LastText(INDEX, data, False)
             tip = self.tree.commit
-            if tip is not None and self.tree.kind != "commit" and (data := held(f"{tip}:{path}")) is not None:
+            if tip is not None and self.tree.kind != "commit" and (data := held(tip, f"{tip}:{path}")) is not None:
                 return LastText(tip, data, False)
             removal = removing_commit(self.git, registry, entry.row, tip, None, self.index) if tip is not None else None
         parent = self.git.resolve(f"{removal}^") if removal is not None else None
-        data = held(f"{parent}:{path}") if parent is not None else None
+        data = held(parent, f"{parent}:{path}") if parent is not None else None
         if data is not None:
             return LastText(parent, data, False)
         return LastText(None, None, history_gap(self.git) is not None)
@@ -508,14 +514,15 @@ class Graph:
         if slot in self._spans:
             return self._spans[slot]
         data = self.document(registry, entry.path) if entry.path is not None else None
-        row = self.index.rows(data, registry).find(entry.key) if entry.key is not None and data is not None else None
         out: list[Span] = []
-        if data is not None and (entry.key is None or row is not None):
-            table = self.index.entry_addresses(registry, data, entry.entry_id, entry.key)
+        with leftout.of(self.tree):
+            row = self.index.rows(data, registry).find(entry.key) if entry.key is not None and data is not None else None
+            table = UNREAD_NODES if data is None or entry.key is not None and row is None else \
+                self.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
+        if table is not UNREAD_NODES:
             root = table["root"]
             title = row.title if row is not None else root_title(entry.entry_id, root[6], registry.former)
-            out.append(Span(root[0], title, entry.path, root[2], root[3], root[4], root[5], root[7] or root[2],
-                            root[1]))
+            out.append(Span(root[0], title, entry.path, root[2], root[3], root[4], root[5], root[7] or root[2], root[1]))
             out.extend(Span(node[0], node[6], entry.path, node[2], node[3], node[4], node[5], node[2], node[1],
                             node[7], node[8], node[9]) for node in table["nodes"])
         return self._spans.keep(slot, out)
@@ -789,7 +796,8 @@ def _resolution(graph: Graph, argument: str) -> dict[str, Any]:
 
 def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
     """The global entry a name argument names: a name of the tree's name set, exactly, then by slug; None
-    when no name does. A name the tree declares and no ledger row binds has no address: `E-ENTRY-UNREGISTERED`. A
+    when no name does. A name the tree declares and no ledger row binds has no address: `E-ENTRY-UNREGISTERED`,
+    its `next:` the fetch first where the clone may hold an older Ledger (ADR-23.2.6). A
     name the tree does not read active carries its own state, `name_state`, as `names.name_state` answers it, its name
     left out (ADR-34.2.8)."""
     if graph.names is None:
@@ -809,10 +817,12 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
         if unbound is None:
             return None
         written = declared[unbound]
+        adopts = adoption(f"{written.path}#{unbound}")
+        older = not state.local_mode and graph.names.head is not None and not graph.names.counted
         raise fail("E-ENTRY-UNREGISTERED", written.location,
                    f'the name {literal(unbound)} is declared and no ledger act binds it, so it has no address',
                    "a declared name bound by tessr mint or tessr adopt", f'the unregistered name {literal(unbound)}',
-                   adoption(f"{written.path}#{unbound}"))
+                   f"{check.OLDER_LEDGER}if it is still refused: {adopts}" if older else adopts)
     found = graph.resolve(names.addresses[name])
     named = {"argument": argument, "by": NAMED, "address": found["address"], "row": found.get("row"), "name": name}
     bound = graph.names.bindings().get(name)
@@ -1100,9 +1110,12 @@ def _last_text(graph: Graph, registry: Registry, entry: EntryState, address: str
     if last.data is None:
         return out
     key = entry.row.locator[len(LOCATOR_MARK):] if registry.is_file else None
-    table = graph.index.entry_addresses(registry, last.data, entry.entry_id, key)
-    graph.last_titles[entry.entry_id] = graph.index.rows(last.data, registry).find(key).title if key is not None else \
-        root_title(entry.entry_id, table["root"][6], registry.former)
+    with leftout.older(last.source):
+        table = graph.index.entry_addresses(registry, registry.path if registry.is_file else registry.repo_path(
+            entry.row.locator), last.data, entry.entry_id, key)
+        row = graph.index.rows(last.data, registry).find(key) if key is not None else None
+        graph.last_titles[entry.entry_id] = root_title(entry.entry_id, table["root"][6], registry.former) if key is None \
+            else None if row is None else row.title
     found = next((node for node in [table["root"], *table["nodes"]] if node[0] == address), None)
     if found is not None:
         out["text"] = last.data[found[4]:found[5]].decode("utf-8", "replace")
@@ -1121,13 +1134,14 @@ def outline(graph: Any, address: str, node: dict[str, Any]) -> list[dict[str, An
     and byte ranges `tessr resolve` gives that Address, `depth` 0 for the node and one more per outlined heading
     whose range holds it; a list item is no line. None for a node the short brief keeps the text of: a row (a table
     row of a File registry, a global entry's row), one line an outline would only restate (AC-78.b, AC-199); and an
-    ended node, whose text is its last, or none past a shallow boundary, and which `resolve` gives no range."""
+    ended node, whose text is its last, or none past a shallow boundary, and which `resolve` gives no range, as it gives none
+    in a document that a knowledge base file holds cut."""
     if (node["state"] in (RETIRED, REMOVED) or node["text"] is None or graph.is_global(address)
             or node["table_header"] is not None):
         return None
     spans = graph.spans_holding(address)
     own = next((span for span in spans if span.address == address), None)
-    if own is None:
+    if own is None or any(span.start is None for span in spans):
         return None
     lines = [{"address": own.address, "title": own.title, "depth": 0, **ranges_of(own)}]
     holding = [own]
@@ -1257,7 +1271,7 @@ def citers_of(graph: Any, address: str, registry: Any) -> list[dict[str, Any]]:
         groups.setdefault(citation.address, {})[slot] = item
     cited_by = []
     for cited in sorted(groups, key=lambda name: (name != address, order.get(name, len(order)), _by_bytes(name))):
-        items = sorted(groups[cited].values(), key=lambda item: (_by_bytes(item["path"]), item["line"],
+        items = sorted(groups[cited].values(), key=lambda item: (_by_bytes(item["path"]), item["line"] or 0,
                                                                  _by_bytes(item["address"] or ""), item["kind"],
                                                                  item.get("span", "")))
         cited_by.append({"address": cited, "entry": grammar.entry_of(cited), "citers": items})

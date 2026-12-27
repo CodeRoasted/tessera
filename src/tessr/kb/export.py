@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import itertools
 import json
+import os
 import re
 import sys
 from collections.abc import Callable
@@ -22,6 +23,7 @@ from .container import MANIFEST, required
 from .policy import Selection, View, load
 from .residue import CONFIGURATION, HISTORY, NAME, TEXT, Residue
 from .view import NO_TARGET, Cut, Leaving, cut
+from ..foundation import ownfiles, walk
 from ..foundation.errors import command, key_in_next, literal, operand, place_in_next, toml_in_next, visible
 from ..foundation.runtime import is_terminal, write_atomic
 from ..foundation.wire import POLICY_FILE, REGISTRIES_FILE, answered_yes
@@ -211,15 +213,37 @@ def record_text(record: dict[str, Any], manifest: str) -> str:
             f"{counts['text_bytes']} bytes of text\n")
 
 
-def write(path: Path, data: bytes) -> None:
+def write(path: Path, data: bytes) -> Path:
     """`data` written whole at `path`, by a rename of a file beside it: no reader ever sees half a file. Refused
-    `E-CLI-USAGE`, naming the path and why, when no file can be made there or the disk does not take it whole."""
+    `E-CLI-USAGE`, naming the path and why, when no file can be made there or the disk does not take it whole. In the
+    working tree that the command runs in, through no link that leads out of it (`ownfiles`); where the account no longer
+    reaches the current folder, only the way to the file's own folder is looked at (`_trees`). Answers `path`, or where it is
+    written in that tree."""
+    here = Path.cwd()
     try:
-        write_atomic(path, data, mode=0o600)
+        trees = _trees(here, path)
+        name = ownfiles.given(Path(trees[-1]), here / path) if trees else None
+        if name is None:
+            write_atomic(path, data, mode=0o600)
+            return path
+        tree = Path(trees[-1])
+        ownfiles.put(tree, name, data, 0o600, make=False)
+        return tree / name if path.is_absolute() else Path(os.path.relpath(tree / name, here))
     except OSError as cause:
         raise refused("E-CLI-USAGE", str(path), "the file cannot be written there", "a path in a folder that exists "
                       "and may be written", cause.strerror or type(cause).__name__, "name another path with --out") \
             from None
+
+
+def _trees(here: Path, path: Path) -> tuple[str, ...]:
+    """The working trees that the current folder `here` is in; none where the account no longer reaches it from the root,
+    a folder above it closed since: `path`, as it was typed, then leads through no link, or is refused as the system does."""
+    try:
+        return walk.walk(here).at.trees
+    except PermissionError:
+        if walk.walk(path.parent).links:
+            raise
+        return ()
 
 
 def sidecar(out: Path) -> Path:
@@ -299,7 +323,7 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
                               "y or yes", literal(answer), again(view, args, args.tree))
     data = zipped(files)
     out = Path(args.out or f"{view.name}.kb.zip")
-    write(out, data)
+    out = write(out, data)
     write(sidecar(out), files[MANIFEST])
     record = shown({"file": str(out), "sha256": hashlib.sha256(data).hexdigest(),
                     "identity": hashlib.sha256(files[MANIFEST]).hexdigest(), "commit": commit,

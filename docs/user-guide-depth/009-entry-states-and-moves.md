@@ -359,7 +359,8 @@ refused anyway, `E-CHECK-SHALLOW` (UGD-7.3): commit from a full clone.
 - **After an exchange,** the `next:` is a choice, because two files whose names changed and two files whose texts were
   rewritten can look the same:
   - if the files changed names, run its `tessr relink`, then the one that `check` prints for the other file;
-  - if each number is right where it stands, give each of the files it names a new title, in one commit.
+  - if each number is right where it stands, give each of the files it names a new title, in one commit. Past 20 files,
+    it says `the files that changed names`, and each finding names its own.
 
 You may also meet one of these:
 

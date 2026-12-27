@@ -44,19 +44,29 @@ import os as _os, sys as _sys
 def _audit(event, args, _watched=_os.environ.get("TESSR_TEST_WATCHED"), _busy=[]):
     if event != "open" or not _watched or _busy or not isinstance(args[0], (str, bytes, _os.PathLike)):
         return
-    if (args[2] or 0) & _os.O_EXCL:
+    flags, name = args[2] or 0, _os.fsdecode(args[0])
+    if flags & _os.O_EXCL:
         return
     _busy.append(1)
     try:
-        if _os.path.realpath(_os.fsdecode(args[0])) in (_watched, *_os.environ["TESSR_TEST_KEPT"].split(_os.pathsep)):
+        if flags & getattr(_os, "O_DIRECTORY", 0) and _os.path.isdir(name):
+            return
+        if _os.path.realpath(name) in (_watched, *_os.environ["TESSR_TEST_KEPT"].split(_os.pathsep)):
             _append(_os.environ["TESSR_TEST_OPENED"],
                     "the engine\\n" if "tessr.engine.engine" in _sys.orig_argv else "the command\\n")
     finally:
         _busy.clear()
 _sys.addaudithook(_audit)
+def _open(path, flags, *mode, dir_fd=None, _open=_os.open, **named):
+    if dir_fd is not None and _os.path.isdir("/proc/self/fd") and not _os.path.isabs(path):
+        _audit("open", (_os.path.join(_os.readlink(f"/proc/self/fd/{dir_fd}"), _os.fsdecode(path)), None, flags))
+    return _open(path, flags, *mode, dir_fd=dir_fd, **named)
+_os.open = _open
 """
 """A `sitecustomize` that records which processes of the world opened a watched file, by whatever path, a line each. An
-exclusive creation opens no file that stands, and follows no link."""
+exclusive creation opens no file that stands, and follows no link. A folder opened as one (`O_DIRECTORY`), which gives no
+byte of any file, is passed over where it is a folder that stands there. The system's own event tells a name below an open
+folder by that name alone, so on Linux `os.open` says the whole path."""
 
 
 def outcome(result: Result) -> str:

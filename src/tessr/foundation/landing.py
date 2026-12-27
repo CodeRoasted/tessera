@@ -146,22 +146,32 @@ def finish(operation: str) -> str:
     return f"finish the {operation} first"
 
 
-def free(git: Git, path: str) -> bool:
+def free(git: Git, path: str, beyond: frozenset[str] | None = None) -> bool:
     """Whether `git checkout <commit> -- <path>` would write over no work (ADR-26.2.24.2): nothing stands at `path` in the
     working tree, an ignored file and a file in the place of one of its folders included, and the index holds there no
-    version that `HEAD` does not."""
+    version that `HEAD` does not. `beyond`: every path of such a version (`beyond_head`), where a caller asks of many."""
     place = git.worktree / path
     for folder in list(place.relative_to(git.worktree).parents)[:-1]:
         above = git.worktree / folder
         if os.path.lexists(above) and (above.is_symlink() or not above.is_dir()):
             return False
-    return not os.path.lexists(place) and not uncommitted(git, path)
+    return not os.path.lexists(place) and not (uncommitted(git, path) if beyond is None else path in beyond)
 
 
 def uncommitted(git: Git, path: str) -> bool:
     """Whether the index holds at `path` a version that `HEAD` does not."""
     shown = git.run("diff-index", "--cached", "--name-status", "--no-renames", "-z", "HEAD", "--", literal(path))
     return shown.returncode != 0 or any(status != b"D" for status in shown.stdout.split(b"\0")[:-1:2])
+
+
+def beyond_head(git: Git) -> frozenset[str] | None:
+    """Every path at which the index holds a version that `HEAD` does not, told by one git process; None where git tells
+    none, as before a first commit."""
+    shown = git.run("diff-index", "--cached", "--name-status", "--no-renames", "-z", "HEAD")
+    if shown.returncode != 0:
+        return None
+    fields = shown.stdout.split(b"\0")
+    return frozenset(path.decode("utf-8", "surrogateescape") for status, path in zip(fields[::2], fields[1::2]) if status != b"D")
 
 
 def undone(paths: Iterable[str], tree: str, commit: str) -> str:

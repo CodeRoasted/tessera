@@ -4,9 +4,9 @@ and inside that `tessr` itself, never with a full disk.
 A `sitecustomize` replaces the functions of `os` a write is made of. Each call of one on a watched path is a step, one
 of `STEPS`, numbered from 0 and logged. A control file names the paths watched and the one fault (`FailingWrites.arm`).
 It is read again at each step, so a fault is armed and disarmed while an engine runs. On Windows the writes and the sync of
-a file that `CreateFileW` opened (`engine.json`) are steps too, not its creation. A write made by no function of
-`os`, as `Path.write_bytes` makes one, is no step: a test asserts `fired`, so it never passes on a fault that did not
-happen."""
+a file that `CreateFileW` opened (`engine.json`) are steps too, not its creation. A file named from an open folder
+(`dir_fd`) is told by its whole path (`WHOLE`). A write made by no function of `os`, as `Path.write_bytes` makes one, is
+no step: a test asserts `fired`, so it never passes on a fault that did not happen."""
 
 from __future__ import annotations
 
@@ -33,7 +33,23 @@ WINDOWS = {"ERROR_DISK_FULL": 112, "ERROR_HANDLE_DISK_FULL": 39}
 the number, which Python keeps on Windows alone."""
 FOREIGN = "Another program's text.\n"
 
-SHIM = APPEND + f'''
+WHOLE = """
+import os as _os
+def _whole(path, folder=None):
+    # os.path.join drops the folder before an absolute path, as the system does
+    if folder is None:
+        return path
+    try:
+        at = _os.readlink(f"/proc/self/fd/{folder}")
+    except FileNotFoundError:  # macOS
+        import fcntl
+        at = _os.fsdecode(fcntl.fcntl(folder, fcntl.F_GETPATH, bytes(1024)).split(bytes(1))[0])
+    return _os.path.join(at, _os.fsdecode(path))
+"""
+"""`_whole(path, folder)`: the path of the file that a call of `os` names, from the open folder `folder` where `dir_fd` gives
+one. A shim that took the name alone would look for the file in the process's own folder, and see no write of it."""
+
+SHIM = APPEND + WHOLE + f'''
 import os as _os, sys as _sys
 if _os.environ.get("{CONTROL_ENV}"):
     import builtins as _builtins, errno as _errno, functools as _functools, json as _json, stat as _stat, threading as _threading
@@ -117,7 +133,8 @@ if _os.environ.get("{CONTROL_ENV}"):
 
     @_functools.wraps(_file)
     def _filed(path, mode="r", *rest, **options):
-        if set(mode) & set("wax") and not isinstance(path, int) and not _os.path.lexists(path):
+        if set(mode) & set("wax") and not isinstance(path, int) and options.get("opener") is None \\
+                and not _os.path.lexists(path):  # an opener's own `os.open` is the step
             with _writes.lock:
                 fault = _writes.fault("{CREATE}", path)
             if fault is not None:
@@ -128,14 +145,15 @@ if _os.environ.get("{CONTROL_ENV}"):
     _open, _close, _write, _fsync = _os.open, _os.close, _os.write, _os.fsync
 
     @_functools.wraps(_open)
-    def _opened(path, flags, *rest, **options):
+    def _opened(name, flags, *rest, **options):
+        path = _whole(name, options.get("dir_fd"))
         made = flags & _os.O_CREAT and not _os.path.lexists(path) or flags & _os.O_TRUNC
         if made:
             with _writes.lock:
                 fault = _writes.fault("{CREATE}", path)
             if fault is not None:
                 raise _writes.error(fault, path)
-        fd = _open(path, flags, *rest, **options)
+        fd = _open(name, flags, *rest, **options)
         found = _os.fstat(fd)
         if flags & (_os.O_WRONLY | _os.O_RDWR) or _stat.S_ISDIR(found.st_mode):
             _writes.open_files[fd] = (path, found.st_dev, found.st_ino)
@@ -191,20 +209,21 @@ if _os.environ.get("{CONTROL_ENV}"):
         @_functools.wraps(real)
         def publish(source, target, **options):
             with _writes.lock:
-                fault = _writes.fault("{PUBLISH}", target)
+                fault = _writes.fault("{PUBLISH}", _whole(target, options.get("dst_dir_fd")))
             if fault is not None:
-                raise _writes.error(fault, source)
+                raise _writes.error(fault, _whole(source, options.get("src_dir_fd")))
             return real(source, target, **options)
         return publish
 
     def _deleted(real):
         @_functools.wraps(real)
-        def delete(path, **options):
+        def delete(name, **options):
+            path = _whole(name, options.get("dir_fd"))
             with _writes.lock:
                 fault = _writes.fault("{DELETE}", path) if _os.path.lexists(path) else None
             if fault is not None:
                 raise _writes.error(fault, path)
-            return real(path, **options)
+            return real(name, **options)
         return delete
 
     if _os.name == "nt":
@@ -236,12 +255,13 @@ if _os.environ.get("{CONTROL_ENV}"):
     _mkdir = _os.mkdir
 
     @_functools.wraps(_mkdir)
-    def _made(path, *rest, **options):
+    def _made(name, *rest, **options):
+        path = _whole(name, options.get("dir_fd"))
         with _writes.lock:
             fault = None if _os.path.lexists(path) else _writes.fault("{FOLDER}", path)
         if fault is not None:
             raise _writes.error(fault, path)
-        return _mkdir(path, *rest, **options)
+        return _mkdir(name, *rest, **options)
 
     _os.mkdir = _made
 

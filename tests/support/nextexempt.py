@@ -56,13 +56,12 @@ EXEMPTIONS = {
         listed("""
  @ citations/check.py: error = segment; remedy = entry.entry_id; padded_error = segments | lookalike.address;
    width_error = segments; next = address | self.entry_id; _section_error = citation.address;
-   from_error = entry_id; former_error = address | new; draft_error = citation.address[len(head):] | final; named_by_number =
-   successor
+   from_error = entry_id; former_error = address | new; draft_error = citation.address[len(head):] | final
  @ citations/identity.py: _broken = address; _before_boundary = address
  @ citations/released.py: choice_next = address; _adoption = entry.entry_id
  @ citations/resolution.py: _resolve_global = parsed.entry_id; _addressed = node[0] | entry_id
  @ citations/rewritten.py: next = self.address; _then = self.address; _now = self.address
- @ citations/scopes.py: _newer = citation.written; section_move = end.address; foreign_named_by_number = successor
+ @ citations/scopes.py: _newer = citation.written; section_move = end.address
  @ config/detect.py: _form_errors = document.entry_id; propose_form = document.entry_id
  @ documents/forms.py: contradicts = entry_id; _keep_default = label.address
  @ documents/shapes.py: write_one = facts.granted; _sections = facts.entry_id; judge_entry = facts.entry_id;
@@ -115,7 +114,7 @@ EXEMPTIONS = {
     "a word of Tessera's own source, one of a closed list":
         listed("""
  @ __init__.py: stated_version = project['version']; installed_version = version.decode('utf-8')
- @ citations/check.py: out_of_operation = operation; changed_nodes = mine | theirs
+ @ citations/check.py: out_of_operation = operation; changed_nodes = draft
  @ config/config.py: dotted = part; describe = type(value).__name__; _validate_string = node['description'] |
    node['pattern']; _validate_table = key; _section = self._file; _paragraph_rule = PARAGRAPH_SHAPE |
    PARAGRAPH_SYNTAX
@@ -135,9 +134,10 @@ EXEMPTIONS = {
 """),
     "a command or words of ours, whose own values are read where they are written":
         listed("""
- @ citations/check.py: out_of_operation = split; remedy = held[0]; finding = route; shape_notices =
+ @ citations/check.py: refusal = read; out_of_operation = split; remedy = held[0]; finding = route; shape_notices =
    outside[citation][1:]; citation_verdicts = outside[citation][1:]
  @ citations/find.py: unmatched = query.command(any=True)
+ @ doors/cli.py: names_notices = payload.get('missing_next')
  @ citations/scopes.py: _newer = otherwise
  @ engine/kbservice.py: _find_every = query.command(any=True)
  @ engine/service.py: _misnamed = given | request.command(key); _also_global = replace(request, also=()).command(key);
@@ -155,7 +155,6 @@ EXEMPTIONS = {
  @ citations/find.py: _predicate = typed; _cited = name(row['prefix']) | name(row['registry']) | name(other['prefix'])
    | name(listed); _value = rule['values']
  @ citations/rewritten.py: next = self.plain
- @ citations/scopes.py: foreign_named_by_number = row.names[0].name
  @ config/detect.py: toml_string = json.dumps(value, ensure_ascii=False)
  @ doors/client.py: named_clones = clones[:NAMED_CLONES]
  @ foundation/repair.py: bringing = git.promisors() | remotes; _allocator_remote = allocator.get('remote')

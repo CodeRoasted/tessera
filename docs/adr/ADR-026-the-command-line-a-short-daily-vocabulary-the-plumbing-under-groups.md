@@ -482,7 +482,9 @@ may filter on and what each filter leaves, with no text.
   as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number (`E-ENTRY-UNREGISTERED`), as the id or the
   successor that a drafted act names (`E-DRAFT-CONFLICT`, ADR-34.2.9) or as an Address asked for (`E-RESOLVE-UNKNOWN`),
   or a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`). They then judge again, and answer the second
-  judgement alone.
+  judgement alone. With no finding, `check` fetches so where the view lacks the Ledger of a Global registry that the
+Default branch declares, and `brief` where its answer holds the number of a name counted without it (ADR-23.2.6). A
+staged tree never fetches for that, whoever judges it.
   - **A fetch that moves nothing is judged once** (built on 2026-11-17; from the measurement of the second dry run
     on a private documentation repository, where every `check` judged twice). When the fetch leaves every ledger, reset witness and floor ref of the
     view where the first judgement read it, the second judgement would read the same inputs and give the same
@@ -4055,10 +4057,10 @@ inside its title is printed as a single one.
     Unicode calls default-ignorable, which can be blank or unseen;
   - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
     before a space or at the end.
-- **A plain text of one word**, of letters, digits, `-`, `_`, `.` and `/` alone, stands there bare. Any other plain
-  text, a title and a declared name stand between double quotes. The line and the column of a place follow, as in
-  `"my notes.md":3:1`. A TOML string that a line gives is written whole, its quotes included. The name of a field that
-  the author writes stands between its own marks, `**Done when:**`.
+- **A plain text of one word**, of letters, digits, `-`, `_`, `.` and `/` alone, stands there bare, with the colon of a
+  drive at its head, as in `C:/work`. Any other plain text, a title and a declared name stand between double quotes. The
+  line and the column of a place follow, as in `"my notes.md":3:1`. A TOML string that a line gives is written whole,
+  its quotes included. The name of a field that the author writes stands between its own marks, `**Done when:**`.
 - **A text that is not plain** stands in the message or in `found` alone, and the `next:` says which one is meant:
 
   | In place of | The `next:` says |
@@ -4072,7 +4074,7 @@ inside its title is printed as a single one.
   | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
   | the name of an Entry's file, in `rename or delete <file>, then: tessr relink <id> <path>` | `the file that <id> is bound to` |
   | the first name of a shift, in `if <file> is a new document` | `the file that holds another text` |
-  | the names in `give <files> each a new title`, where one or more is not plain | `the files that changed names` |
+  | the names in `give <files> each a new title`, where one or more is not plain, or more than 20 files changed names | `the files that changed names` |
   | a declared name | `the name above` |
   | the syntax of a label, in `write the label as "<syntax>" (<shape>)` | `the syntax named above` |
   | a file-name template, in `rename it as <template> names a record` | `its registry's file_name` |
@@ -4082,8 +4084,8 @@ inside its title is printed as a single one.
 
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
   "<new title>" now`, or `; <id> was granted as "<title>"`. For an unbound Entry that has a title on the Default
-  branch, that last ending is `; <id> was titled "<title>"`. Where three files or more changed names and one name is not
-  plain, each finding names two of them, and only the whole output names them all.
+  branch, that last ending is `; <id> was titled "<title>"`. Where three files or more changed names, and one name is
+  not plain or the files are more than 20, each finding names two of them, and only the whole output names them all.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
   it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it,
   and the title under `did you mean:` as it is, alone on its line: its own quotes end nothing there.

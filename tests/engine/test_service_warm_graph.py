@@ -1419,7 +1419,12 @@ def _declared_file(clone: Path, name: str, *stores_and_clone_files: Path) -> boo
     """A file the fence admits: the working tree, the derived index, the key's own git files, the High-water file and
     the listing of the Scope stores' directory (ADR-25.2.10's table), the package and the file it states its version
     in, the interpreter's library, the null device, or a scratch object directory; and of each store given, the files
-    the key reads in it; and each other file given, a local clone's file a foreign definition reads per request."""
+    the key reads in it; and each other file given, a local clone's file a foreign definition reads per request. The
+    configuration is opened by a walk from the root, one folder after another, each by its bare name in the one before, so
+    that no link is followed (ADR-40): `/`, each folder down to the clone, and `.tessera` in it. A warm request
+    makes two such walks, however many documents the clone holds."""
+    if name == "/" or os.path.basename(name) == name and name in {*clone.parts[1:], ".tessera"}:
+        return True
     path = Path(os.path.abspath(name))
     git_dir = clone / ".git"
     located = {git_dir / "index", git_dir / "shallow", git_dir / "info/grafts", git_dir / "objects/info/alternates",
