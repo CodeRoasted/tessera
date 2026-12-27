@@ -959,9 +959,17 @@ class RelinkedEntry:
         """Whether the text is the entry's document by the record."""
         return self.documents is not None and self.documents.owner(blob) == self.number
 
-    def stood(self, records: dict[str, Any], path: str, is_candidate: Callable[[str], bool], taken: Callable[[str], bool]
-              ) -> tuple[str, str] | None:
-        """The entry's (path, blob) before a step where names changed hands, by the record (ADR-5.2, *Its sections follow
+    def owned(self, commit: str, path: str, blob: str) -> bool:
+        """Whether the text that `commit` holds at `path` is the entry's document, or the last version of it that reads
+        (`RecordedDocuments.standing`)."""
+        if self.documents is None:
+            return False
+        standing = self.documents.standing(commit, {path: blob}).get(path)
+        return standing is not None and self.owns(standing)
+
+    def stood(self, commit: str, records: dict[str, Any], path: str, is_candidate: Callable[[str], bool],
+              taken: Callable[[str], bool]) -> tuple[str, str] | None:
+        """The entry's (path, blob) before the step `commit` where names changed hands, by the record (ADR-5.2, *Its sections follow
         it*): `path` itself where its own document stood there, or the one other file of the step that was its document,
         where the entry moved with it: its document stands at `path` after the step, or `taken` says so. None where the
         record does not say, and at any other step: a move to a free name that leaves its own free is the move rule's."""
@@ -971,9 +979,10 @@ class RelinkedEntry:
                   if kind in ("M", "D") and mode in _REGULAR and is_candidate(name)}
         if not before.keys() - {path}:
             return None
-        if path in before and self.owns(before[path]):  # first: at most steps no other document is read
+        above = f"{commit}^"
+        if path in before and self.owned(above, path, before[path]):  # first: at most steps no other document is read
             return path, before[path]
-        own = [name for name, old in before.items() if name != path and self.owns(old)]
+        own = [name for name, old in before.items() if name != path and self.owned(above, name, old)]
         if len(own) != 1 or path not in before and records[own[0]][0] == "D":
             return None
         return (own[0], before[own[0]]) if self.owns(records[path][4]) or taken(own[0]) else None
@@ -1295,7 +1304,7 @@ class History:
             commit = log.commits[position]
             taken = self.taken(tip, registry, entry, commit, newer, current[0]) if entry is not None else _always
             with leftout.older(commit):
-                before = entry.stood(log.records[position], current[0], registry.follows, taken) if entry is not None else None
+                before = entry.stood(commit, log.records[position], current[0], registry.follows, taken) if entry is not None else None
                 before = before or back_step(log.records[position], current[0], locators.paths - {current[0]},
                                              registry.follows, self.forms, taken)
             changes.append(Change(commit, before, current))
@@ -3076,12 +3085,12 @@ class CitationJudge:
                                owner.follows, self.history.forms)
         return before if before else None
 
-    def _as_forked(self, entry: _Entry, forked: tuple[str, str], path: str, earlier: dict[str, str]) -> bool:
-        """Whether the introducing commit, whose listing is `earlier`, holds the entry's document at the name of `forked`,
+    def _as_forked(self, entry: _Entry, forked: tuple[str, str], path: str, commit: str, earlier: dict[str, str]) -> bool:
+        """Whether the introducing commit `commit`, whose listing is `earlier`, holds the entry's document at the name of `forked`,
         its state where the two histories part, and not at `path`: that state's text, or the entry's document by the
         record."""
         name, blob = forked
-        return name != path and name in earlier and (earlier[name] == blob or entry.relinked.owns(earlier[name]))
+        return name != path and name in earlier and (earlier[name] == blob or entry.relinked.owned(commit, name, earlier[name]))
 
     def _held_before(self, entry: _Entry, origin: _Origin, owner: Registry) -> tuple[str, str] | None:
         """Where the introducing commit held the document of `origin`'s state, when names changed hands between the two
@@ -3111,7 +3120,7 @@ class CitationJudge:
                           _REGULAR[0], _REGULAR[0], earlier.get(name, none), later.get(name, none))
                    for name in earlier.keys() | later.keys() if earlier.get(name) != later.get(name)}
         held = _changed_hands(records, path, owner.follows, self.history.forms)
-        if held is None and steps and self._as_forked(entry, steps[0], path, earlier):
+        if held is None and steps and self._as_forked(entry, steps[0], path, origin.introduced, earlier):
             return steps[0][0], earlier[steps[0][0]]
         return None if held is None or path in earlier and held != next((name for name, _ in steps), None) \
             else (held, earlier[held])
@@ -3851,7 +3860,7 @@ class _Sections:
             history.listing_of(self.neighbours.tips)
             relinked = self.judge._relinked(registry, number, self.beneath(commit), self.judgements[registry.key])
             state, owner = self.judge._state_then(registry, number, self.beneath(commit))
-            if state is None or not relinked.owns(state[1]):
+            if state is None or not relinked.owned(commit, state[0], state[1]):
                 state, owner = self._state_off(judged, commit) or (state, owner)
             steps = [] if state is None else list(zip(*self.judge._timeline(commit, owner, state, registry, relinked)))
         while state is not None and not self._reads(state, entry_id, owner):  # a version not read is not there
