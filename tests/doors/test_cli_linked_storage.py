@@ -170,3 +170,29 @@ def test_a_file_of_rows_that_git_records_as_a_link_takes_no_row_where_it_is_writ
     write_lf(clone.path / file, rows)
     again = clone.run(*command.split())
     assert again.code == 0 and line in (clone.path / file).read_text(encoding="utf-8"), outcome(again)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="git writes a link as a plain file there, whose rows no reader finds")
+@pytest.mark.parametrize("staged", [False, True], ids=["on-the-disk", "staged"])
+@pytest.mark.parametrize("file, commands, lines", [
+    (TASKS_FILE, ("mint tasks New", "mint tasks Newer --provisional"), ("New", "Newer")),
+    (NAMES_FILE, ("mint lexicon Widget", f"mint lexicon Gadget --in {NAMES_FILE}"), ("Widget", "Gadget"))])
+def test_a_plain_file_put_in_the_place_of_a_link_takes_rows_where_check_reads_them(world, file, commands, lines, staged):
+    # refs: AC-draft-32c1f8-7
+    clone = landing_place(world)
+    path = clone.path / file
+    rows = path.read_text(encoding="utf-8")
+    path.rename(path.with_name("true.md"))
+    clone.link(file, "true.md")
+    clone.commit()
+    path.unlink()
+    write_lf(path, rows)
+    if staged:
+        world.git(clone.path, "add", file)
+    judged = clone.run("check")
+    assert judged.code == 0, outcome(judged)
+    for command, line in zip(commands, lines):
+        ran = clone.run(*command.split())
+        assert ran.code == 0 and line in path.read_text(encoding="utf-8"), outcome(ran)
+    judged = clone.run("check")
+    assert judged.code == 0, outcome(judged)

@@ -16,8 +16,9 @@ from support.lacking import ended, forgotten
 from support.oddfiles import (FILES, HEADINGS, NODES, NOTES, PARSER, ROW_KEYS, TWO, UNREADABLE, committed,
                               REGISTRIES, failing_reader, item, judged, odd_repo, put, unchecked)
 from support.restore import LEXICON, land
-from support.rewritten import CITING, UNHOOKED, forked
+from support.rewritten import CITING, DEC_1, UNHOOKED, desk, forked
 from support.rewritten import NOTES as WORK
+from support.rewritten import SHIFTED as MOVED
 from support.scopes import ENGINE, landed, scopes_fixture, spelled
 from support.view import ok
 from support.world import Result, World, local_repo_with, run_bounded, write_lf
@@ -296,6 +297,89 @@ def test_a_list_first_written_beside_a_version_that_fails_has_the_findings_of_a_
         {TWO: rules(*TWICE)}], {})
     assert without == (1, [("E-CITE-STALE", f"{NOTES}:4:3")]), "the premise"
     assert beside == without
+
+
+FAILS = f"\n{UNREADABLE}\n"
+
+
+def answered(world, repo: Path, *argv: str) -> tuple[int, dict[str, str], str]:
+    """What `check` says of `repo` from an empty index: its exit code, the `next:` of each finding by its place, and its
+    notices."""
+    forgotten(world, repo)
+    said = world.tessr(repo, "check", *argv, "--json").json()
+    forgotten(world, repo)
+    shown = world.tessr(repo, "check", *argv)
+    return shown.code, {each["location"]: each["next"] for each in said["errors"]}, shown.err
+
+
+@pytest.mark.parametrize("before, code", [(ITEMS, 1), (("Beta", "Gamma"), 0)], ids=["agree", "differ"])
+def test_a_line_written_with_the_version_that_fails_is_judged_only_where_the_versions_around_it_agree(world, before, code):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    failing_reader(world)
+    repo = odd_repo(world)
+    for files in ({TWO: rules(*before)}, {TWO: rules(*ITEMS) + FAILS, NOTES: listing(1, 2)}, {TWO: rules(*ITEMS)}, {TWO: rules(*INSERTED)}):
+        committed(world, repo, files)
+    found, nexts, said = answered(world, repo)
+    assert (found, sorted(nexts)) == (code, [f"{NOTES}:3:3", f"{NOTES}:4:3"] if code else []), said
+    assert named(world, repo, TWO, said), said
+    if not code:
+        planned = world.tessr(repo, "fix", "--plan")
+        assert "fix: 0 planned, 0 not planned" in planned.out, planned
+        world.tessr(repo, "fix")
+        assert (repo / NOTES).read_text("utf-8") == listing(1, 2)
+
+
+def test_a_version_that_fails_on_a_merged_branch_alone_takes_no_finding_that_stood(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    """The branch writes a file with the version that fails, whose lines get no verdict; those of `main` keep theirs."""
+    failing_reader(world)
+    repo = odd_repo(world)
+    committed(world, repo, {TWO: rules(*ITEMS)})
+    committed(world, repo, {NOTES: listing(1, 2)})
+    world.git(repo, "switch", "-q", "-c", "side")
+    committed(world, repo, {TWO: rules(*ITEMS) + FAILS, "side.md": listing(1, 2)})
+    committed(world, repo, {TWO: rules(*ITEMS)})
+    world.git(repo, "switch", "-q", "main")
+    committed(world, repo, {"other.md": "Another file.\n"})
+    world.git(repo, "merge", "-q", "--no-ff", "--no-verify", "-m", "the branch", "side")
+    committed(world, repo, {TWO: rules(*INSERTED)})
+    found, nexts, said = answered(world, repo)
+    assert (found, nexts) == (1, {f"{NOTES}:3:3": "tessr fix", f"{NOTES}:4:3": "tessr fix"}), said
+    assert named(world, repo, TWO, said), said
+
+
+@pytest.mark.parametrize("tree", TREES.values(), ids=TREES)
+@pytest.mark.parametrize("cites", [lambda one, _: f"- see DEC-2.{one}\n", lambda one, two: f"- see DEC-2.{one}\n- DEC-2.{two}\n"],
+                         ids=["one-line", "two"])
+def test_the_commit_that_mends_a_file_is_not_refused_for_a_line_that_is_right(world, cites, tree):
+    # refs: AC-draft-32c1f8-5, ADR-6.2
+    """The version that fails repaired the line for an item inserted beside it, after another item was renamed."""
+    failing_reader(world)
+    repo = odd_repo(world)
+    for files in ({TWO: rules(*ITEMS)}, {NOTES: cites(1, 3)}, {TWO: rules("Alpha", "Wye", "Gamma")},
+                  {TWO: rules("New", "Alpha", "Wye", "Gamma"), NOTES: cites(2, 4) + FAILS}):
+        committed(world, repo, files)
+    put(world, repo, {NOTES: cites(2, 4)})
+    if tree == TREES["HEAD"]:
+        world.git(repo, "commit", "-q", "--no-verify", "-m", "mended")
+    assert answered(world, repo, *tree)[:2] == (0, {})
+
+
+@pytest.mark.parametrize("path", [DEC_1, WORK], ids=["the-cited-one", "the-citing-file"])
+def test_the_check_of_work_written_again_offers_no_command_that_plans_nothing(world, path):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-640
+    """A version in the middle of the old work fails, and its tip reads."""
+    failing_reader(world)
+    here = desk(world)
+    held = {DEC_1: (here.repo / DEC_1).read_text("utf-8"), WORK: CITING}
+    old = here.topic({WORK: CITING}, {path: held[path] + FAILS}, {path: held[path], "other.md": "Its end.\n"})
+    here.land({DEC_1: MOVED})
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    found, nexts, said = answered(world, here.repo, "--was", old)
+    assert (found, list(nexts)) == (1, [f"{WORK}:1:10"]), said
+    planned = world.tessr(here.repo, "fix", "--plan", "--was", old)
+    offered = "tessr fix" in nexts[f"{WORK}:1:10"].replace("so no command rewrites it", "")
+    assert offered == ("fix: 0 planned" not in planned.out), (nexts, planned.out)
 
 
 @warmths
