@@ -229,7 +229,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 11:05 UTC: the last join is in work, its merge about to be pushed; a builder and a tester.
+Last look: 2026-12-27 11:10 UTC: the merge is pushed (892f5bc4); the builder repairs what merged in silence.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
@@ -243,6 +243,6 @@ Last look: 2026-12-27 11:05 UTC: the last join is in work, its merge about to be
      changed answer without a notice.
    **The last join, begun at the word of H37: `--join-6`**, 892bc82e with `heph/names-land-2` cca7e9d4 (#445, on main
    since 09:49 UTC, f66ad4e3). 17 files conflict. Past the conflicts, the names' new code is read against pieces 2, 5, 6 and 7
-   (`--join-6-tests`). Then: a judge on the join alone; one whole run on Linux, Windows and macOS; the commits grouped on
+   (`--join-6-tests`, ad015afc: 51 cases, 20 red, seven defects; none makes a check pass by mistake), and repaired. Then: a judge on the join alone; one whole run on Linux, Windows and macOS; the commits grouped on
    a branch of their own; the head written here, with the limits accepted and what a user sees change; Claudia opens the
    pull request. Root's protection (`heph/engine-root-13`) lands before: a second, smaller join.
