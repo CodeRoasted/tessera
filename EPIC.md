@@ -90,7 +90,6 @@ rounds found some of those reasons false. All were read again; a new one must be
    open, so that nothing can change its place meanwhile. Windows gives Python no way to open a file from an open folder:
    there, a program that already runs on the same machine, with the right to change the clone, could swap a folder for a
    link at the very instant of a write. No branch, no commit and no pull request can do it alone.
-   - Main has it on every system today, and with no such instant needed.
    - Recommendation: let it stand for dev7, said in one sentence of the guide and of the decision record. To close it
      takes calls to the system of Windows' own, a piece of work like piece 8, for the version after.
 
