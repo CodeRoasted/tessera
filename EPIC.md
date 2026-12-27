@@ -251,7 +251,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    notice that takes a path out of a printed line; requests at once over a failing file. Honest use is main's, line for
    line. All repaired at 5c1a3126
    (one rule: the history is read as if a version that cannot be read were not there); on it, at work: the whole Linux run
-   ([52060350221](https://github.com/CodeRoasted/tessera/actions/runs/52060350221)) and the changed files on Windows
+   ([52060350221](https://github.com/CodeRoasted/tessera/actions/runs/52060350221)), stopped at its preflight by one red
+   of 2,469, being repaired, and the changed files on Windows
    ([52060490843](https://github.com/CodeRoasted/tessera/actions/runs/52060490843)); then the judge's last word.
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
    136af528), and what the join repaired (its list is in the messages of its commits).
