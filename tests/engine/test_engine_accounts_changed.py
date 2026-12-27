@@ -163,7 +163,7 @@ def test_a_document_that_changed_after_the_push_of_a_sync_is_left_to_the_next(tw
     two.trusts(clone, two.root / f"clones-{two.user}/clone.git")
     two.write(ROOT, outside, "Outside.\n")
     line = CHANGES[change][0] if change == "other text" else \
-        f'cp -p "$1" "$1.kept" && ln -s "{outside}" "$1.new" && mv -T "$1.new" "$1"'  # so a document is there at each moment
+        f'cp -p "$1" "$1.kept" && ln -s "{outside}" "$1.new" && mv -f "$1.new" "$1"'  # so a document is there at each moment
     said = changed_between(two, paths, line, "sync")
     assert text(two, paths[0]) == "# Notes\n\nSee DEC-2.\n", "the premise: tessr sync rewrites a document"
     assert text(two, outside) == "Outside.\n", "root's command wrote through the link"

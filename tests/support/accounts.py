@@ -48,7 +48,7 @@ if os.geteuid() != spec["uid"] or os.getgid() != spec["uid"]:
     os.setgid(spec["uid"])
     os.setuid(spec["uid"])
 if spec["real"] is not None:
-    os.setresuid(spec["real"], spec["uid"], spec["uid"])
+    os.setreuid(spec["real"], spec["uid"])  # the saved account becomes the effective one; macOS has no setresuid
 os.chdir(spec["cwd"])
 os.execvpe(spec["argv"][0], spec["argv"], spec["env"])
 """

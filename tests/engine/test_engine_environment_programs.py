@@ -13,6 +13,7 @@ import re
 import secrets
 import shutil
 import socket
+import sys
 import threading
 import time
 from pathlib import Path
@@ -22,6 +23,7 @@ import pytest
 from support.environment import (READS, asked, base, ended, engine_pid, environment_repo, left_running, real_git, run,
                                  script, sent, started, stopped)
 from support.scopes import scopes_fixture
+from support.scripted import close_listener
 from support.world import (SRC, WAIT_SECONDS, path_first, run_bounded, write_endpoint,
                            write_sitecustomize)
 from tessr.foundation.lock import exclusive, open_lock
@@ -95,7 +97,8 @@ def test_no_name_of_the_engine_s_own_environment_reaches_a_git(world):
     after = [line.split("\t") for line in calls.read_text("utf-8").splitlines()[begun:]]
     engines = [(argv, set(names.split())) for parent, argv, names in after if parent == str(pid)]
     assert len(engines) > 10, f"the premise: the engine's gits write their names: {after[:5]}"
-    allowed = set(caller) | ENGINE_SETS | SHELL_S_OWN
+    asked_by = run_bounded([sys.executable, "-c", "import os; print(*os.environ)"], env=caller, capture_output=True)
+    allowed = set(asked_by.stdout.decode("utf-8").split()) | ENGINE_SETS | SHELL_S_OWN  # macOS adds a name to each Python's
     leaked = {argv: sorted(names - allowed) for argv, names in engines if names - allowed}
     assert not leaked, (f"{len(leaked)} of {len(engines)} calls were given names that are not the command's, the first: "
                         f"{[(argv, names[:4]) for argv, names in list(leaked.items())[:3]]}")
@@ -357,9 +360,6 @@ def test_a_peer_that_does_not_prove_the_key_receives_no_value(world):
     finally:
         (clone / ".git/tessera/engine.json").unlink(missing_ok=True)
         os.close(lock)
-        # A blocked accept outlives a close on Linux: a connection of the test's own ends it.
-        server.shutdown(socket.SHUT_RDWR)
-        server.close()
-        thread.join(WAIT_SECONDS)
+        close_listener(server, thread)
     assert received, "the premise: the command reached the listener"
     assert shown_in(values, received.decode("utf-8", "replace")) == [], "values sent to a peer that proved nothing"

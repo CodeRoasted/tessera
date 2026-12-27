@@ -125,7 +125,7 @@ def test_a_folder_of_root_s_put_where_tessr_just_made_one_is_not_given_away(two)
     two.as_root("cp", *map(str, folder.glob("*.py")), str(two.package))
     said = two.tessr(ROOT, clone, "mint", "dec", "Next")
     assert lines(told) == ["swapped"], f"the premise: root's folder took its place: {said}"
-    owner = two.as_root("sh", "-c", 'find "$1" -name file -exec stat -c %u "$(dirname "$1")" {} + ; stat -c %u "$1"', "sh", str(at))
+    owner = two.as_root("sh", "-c", 'test -e "$1/file" && ls -ldn "$1" | awk "{ print \\$3 }"', "sh", str(at))
     assert owner.split()[-1] == "0", f"root's folder is given to the user: {owner}, {said}"
     assert two.run(two.user, "cat", str(at / "file")).code != 0
 
