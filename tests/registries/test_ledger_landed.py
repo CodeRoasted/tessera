@@ -11,16 +11,17 @@ import re
 import shlex
 import shutil
 from dataclasses import dataclass
+from difflib import ndiff
 from pathlib import Path
 
 import pytest
 
-from support.appending import APPEND
 from support.ledgerlanded import ADR, CONFIG, REGISTRIES, TASKS, configured, intact, land, mint, write_lf
 from support.question import at_a_console
 from support.racing import Raced, raced
+from support.recording_git import counting, recorded, told
 from support.view import ok
-from support.world import Result, command_shim, path_first, run_bounded, shell_path
+from support.world import Result, run_bounded, shell_path
 
 CLAIM = "tessr adopt docs/adr --plan"
 BEHIND = "git merge --ff-only origin/main && "
@@ -598,20 +599,13 @@ def test_a_horizon_past_the_purge_frees_the_numbers_its_floor_recorded(world):
     assert mint(world, fresh, "x") == ["DOC-2"]
 
 
-COUNTING = APPEND + """import subprocess, sys
-_append({log!r}, "git\\n")
-sys.exit(subprocess.run([{real!r}, *sys.argv[1:]]).returncode)
-"""
-
-
-def gits(world, repo: Path, *argv: str) -> int:
-    """How many git processes `tessr <argv>` starts in `repo`, its engine started for it."""
+def gits(world, repo: Path, *argv: str) -> list[str]:
+    """The git processes `tessr <argv>` starts in `repo`, its engine started for it."""
     world.tessr(repo, "system", "engine", "stop")
-    shims, log = world.root / f"{repo.name}-counted", world.root / f"{repo.name}-counted.log"
-    command_shim(shims, "git", COUNTING.format(real=shutil.which("git"), log=str(log)))
-    ok(world.tessr(repo, *argv, env={"PATH": path_first(shims, world.env["PATH"])}), str(argv))
+    env, log = counting(world, f"{repo.name}-counted")
+    ok(world.tessr(repo, *argv, env=env), str(argv))
     world.tessr(repo, "system", "engine", "stop")
-    return len(log.read_text("utf-8").splitlines())
+    return [told(call) for call in recorded(log)]
 
 
 @pytest.mark.parametrize("act", ["mint", "adoption", "validation"])
@@ -637,7 +631,8 @@ def test_a_counter_on_record_costs_no_act_a_git_process(world, end, record, act)
             planned = ok(world.tessr(clone, "draft", "stop", "--plan"), "the plan")
             argv = ("draft", "stop", "--digest", re.search(r"^digest:? ([0-9a-f]{16})$", planned.out, re.M)[1])
         counted[name] = gits(world, clone, *argv)
-    assert 0 < counted["beside-it"] <= counted["without-it"], counted
+    beside, without = counted["beside-it"], counted["without-it"]
+    assert 0 < len(beside) <= len(without), f"{len(beside)} for {len(without)}:\n" + "\n".join(ndiff(without, beside))
 
 
 @pytest.mark.parametrize("late", ["the checked-out branch", "origin/main"])

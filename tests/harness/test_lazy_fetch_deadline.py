@@ -1,25 +1,30 @@
-"""Proof of the harness's lazy fetch deadline (`support.world.LAZY_FETCH_ENV`): an engine of a test's world, spawned by
-`tessr` or served on a thread of the test's process, gives a lazy fetch the harness's `WAIT_SECONDS`, and one of a test
-marked `lazy_fetch_deadline` the product's `LAZY_FETCH_SECONDS`. The spawned engine's value is read where its run reads
-it, the engine module's global at the moment a `check` asks for its lazy fetch, through a `sitecustomize` that logs it;
-no assertion reads a clock."""
+"""Proof of the harness's deadline of a lazy fetch and of a session's fetch (`support.world.LAZY_FETCH_ENV`): an engine of
+a test's world, spawned by `tessr` or served on a thread of the test's process, gives each the harness's `WAIT_SECONDS`,
+and one of a test marked `lazy_fetch_deadline` the product's `LAZY_FETCH_SECONDS` and `SESSION_FETCH_SECONDS`.
+The spawned engine's lazy fetch deadline is read where its run reads it, the engine module's global at the moment a
+`check` asks for its lazy fetch, through a `sitecustomize` that logs it; its session's fetch deadline shows in what a
+first read answers while the remote holds the fetch past the product's 5 s. No assertion reads a clock."""
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
 
 from support.appending import APPEND
 from support.lazy import citing, stale_pair
+from support.mcp import Mcp
 from support.serving import serve_in_thread
+from support.unfetched import never_fetched, published
 from support.view import ok
 from support.world import SRC, WAIT_SECONDS, path_first, write_lf, write_sitecustomize
 from tessr.engine import engine as engine_module
 from tessr.engine import service as service_module
 
 PRODUCT_SECONDS = service_module.LAZY_FETCH_SECONDS
-"""The product's deadline, as this process, which no harness `sitecustomize` runs in, imports it."""
+PRODUCT_SESSION_SECONDS = service_module.SESSION_FETCH_SECONDS
+"""The product's deadlines, as this process, which no harness `sitecustomize` runs in, imports them."""
 
 SEEN_SHIM = APPEND + '''
 if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_LAZY_SEEN"):
@@ -61,11 +66,42 @@ def test_a_spawned_engine_of_a_deadline_test_keeps_the_product_s_5_s(world, tmp_
     assert spawned_deadlines(world, tmp_path) == [PRODUCT_SECONDS]
 
 
+HELD_SECONDS = PRODUCT_SESSION_SECONDS + 1
+UPLOAD_PACK = """import subprocess, sys, time
+time.sleep({seconds})
+sys.exit(subprocess.call(["git", "upload-pack", *sys.argv[1:]]))
+"""
+
+
+def first_read(world) -> dict:
+    """What the MCP door says to the first read of a fresh clone whose remote holds each fetch past the product's 5 s."""
+    clone = never_fetched(world, published(world))
+    script = world.root / "upload-pack.py"
+    write_lf(script, UPLOAD_PACK.format(seconds=HELD_SECONDS))
+    world.git(clone, "config", "remote.origin.uploadpack", f'"{Path(sys.executable).as_posix()}" "{script.as_posix()}"')
+    door = Mcp(world, clone)
+    said = door.tool("cites", {"address": "DOC-1"})
+    assert door.close() == 0
+    return said
+
+
+def test_a_spawned_engine_gives_the_session_s_fetch_the_harness_s_wait(world):
+    said = first_read(world)
+    assert not said.get("isError"), said
+
+
+@pytest.mark.lazy_fetch_deadline
+def test_a_spawned_engine_of_a_deadline_test_keeps_the_product_s_5_s_for_the_session_s_fetch(world):
+    assert PRODUCT_SESSION_SECONDS == 5.0, "the product's deadline moved: AC-560's test and this one name 5 s"
+    said = first_read(world)
+    assert said.get("isError") and "E-CHECK-LEDGER" in said["content"][0]["text"], said
+
+
 def test_an_engine_served_in_this_process_gives_the_lazy_fetch_the_harness_s_wait(world, monkeypatch):
     _, _, (clone,) = stale_pair(world, "A")
     ok(world.tessr(clone, "system", "engine", "stop"), "stop the engine, so this process's serves the clone")
     serve_in_thread(world, monkeypatch, clone)
-    assert engine_module.LAZY_FETCH_SECONDS == WAIT_SECONDS
+    assert (engine_module.LAZY_FETCH_SECONDS, service_module.SESSION_FETCH_SECONDS) == (WAIT_SECONDS, WAIT_SECONDS)
 
 
 @pytest.mark.lazy_fetch_deadline
@@ -73,4 +109,4 @@ def test_an_engine_served_in_this_process_for_a_deadline_test_keeps_the_product_
     _, _, (clone,) = stale_pair(world, "A")
     ok(world.tessr(clone, "system", "engine", "stop"), "stop the engine, so this process's serves the clone")
     serve_in_thread(world, monkeypatch, clone)
-    assert engine_module.LAZY_FETCH_SECONDS == PRODUCT_SECONDS
+    assert (engine_module.LAZY_FETCH_SECONDS, service_module.SESSION_FETCH_SECONDS) == (PRODUCT_SECONDS, PRODUCT_SESSION_SECONDS)

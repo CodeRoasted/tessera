@@ -247,7 +247,7 @@ def test_an_engine_starting_that_names_no_endpoint_yet_is_waited_for(world, cloc
     assert starts_in_flight(world.starts) == [], "an engine was started while the lock was held"
 
 
-def test_no_socket_is_unreachable_and_starts_nothing(world, monkeypatch):
+def test_no_socket_is_unreachable_and_starts_nothing(world, monkeypatch, clock):
     """A process the OS refuses the socket it would reach its engine with gets `UNREACHABLE` at once, and starts no
     engine (ADR-3.2)."""
     repo = world.repo("repo")
@@ -256,9 +256,9 @@ def test_no_socket_is_unreachable_and_starts_nothing(world, monkeypatch):
         raise Uncreated(OSError(24, "Too many open files"))
 
     monkeypatch.setattr(client_module, "new_socket", refused)
-    outcome, took = within(repo)
+    outcome, took = within(repo, CLOCKED_SECONDS)
     assert outcome == UNREACHABLE, outcome
-    assert took < DEADLINE_SECONDS, f"took {took:.3f} s to find no socket"
+    assert took == 0, f"waited {took:.3f} s to find no socket"
     assert starts_in_flight(world.starts) == [], "an engine was started by a process that cannot reach one"
 
 
@@ -283,15 +283,15 @@ def held_lock(repo):
     return fd
 
 
-def test_a_start_the_os_refuses_is_unreachable_at_once(world):
+def test_a_start_the_os_refuses_is_unreachable_at_once(world, clock):
     """With no engine running, a start the OS refuses (`E-ENGINE-UNREACHABLE` from `Client._start`), here an engine log
     that cannot be opened for appending, is `UNREACHABLE` at once: no later look could find an engine that never began
     (ADR-22.2.4)."""
     repo = world.repo("repo")
     (repo / ".git/tessera/engine.log").mkdir(parents=True)
-    outcome, took = within(repo)
+    outcome, took = within(repo, CLOCKED_SECONDS)
     assert outcome == UNREACHABLE, outcome
-    assert took < DEADLINE_SECONDS, f"took {took:.3f} s after the OS refused the start"
+    assert took == 0, f"waited {took:.3f} s after the OS refused the start"
 
 
 def test_another_refusal_of_the_start_propagates(world, monkeypatch):
