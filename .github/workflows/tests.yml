@@ -23,7 +23,7 @@
 # The job `preflight` runs first, whatever the event, on two runners, and no other test job starts unless it is green (its
 # own comment, below).
 #
-# How it is split. The parallel half runs in `SHARDS` slices, one runner each (`part` 1 to 14): `--shard K/14`
+# How it is split. The parallel half runs in `SHARDS` slices, one runner each (`part` 1 to 20): `--shard K/20`
 # (tests/support/shards.py) keeps the K-th slice of the selection, cut by node id, the longest tests dealt one slice
 # each, so the slices are disjoint and together are the parallel half, on any runner. Each slice runs under pytest-xdist,
 # one worker per runner vCPU, `--dist worksteal`, as tools/suite.py runs it. The slow half runs serially, because those
@@ -51,7 +51,8 @@
 # The parallel half took 24 to 39 min a part, cut in six (runs 51666539949 and 51666544640, 2026-12-24), of which one
 # runner takes up to 1.8 times another's for the same tests. Cut in eight it took 21 to 38 min (run 51846309989,
 # 2026-12-25), and parts reached the 40 min on slow runners (run 51846529819); hence fourteen, so that a part on a slow
-# runner takes about 60 % of `PART_SECONDS`.
+# runner takes about 60 % of `PART_SECONDS`. The tests of root's commands add a sixth to the half's 18 to 19 h of one
+# worker, and a part passed the 40 min on a slow runner (run 52098019115, 2026-12-27); hence twenty, for the same 60 %.
 # The Windows and macOS legs are workflows of their own, since they run on other events.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 # A pull request's head that drafts acts runs no test (CONTRIBUTING.md, "The owner's approval validates"): the job
@@ -83,7 +84,7 @@ permissions:
 env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
-  SHARDS: "14"
+  SHARDS: "20"
   SLOW_SHARDS: "4"
   PART_SECONDS: "2400"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
@@ -136,7 +137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
     env:
       PART: ${{ matrix.part }}
       DISABLE_AUTOUPDATER: "1"
