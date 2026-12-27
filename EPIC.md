@@ -260,7 +260,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    read 5c1a3126: his first point is closed in every form, over some 1,180 drawn histories; three smaller ones were new with
    the repairs. All repaired at 1b9ee6d3; on it, at work: the whole Linux run
    ([52068247462](https://github.com/CodeRoasted/tessera/actions/runs/52068247462)), the changed files on Windows
-   ([52068292461](https://github.com/CodeRoasted/tessera/actions/runs/52068292461)). The judge finds nothing that refuses there; his
+   ([52068292461](https://github.com/CodeRoasted/tessera/actions/runs/52068292461)): 3,780 passed, 3 failed, none by the
+   product (two by the trial's workflow, one a test of our measure of time). The judge finds nothing that refuses there; his
    last word waits for both.
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
    136af528), and what the join repaired (its list is in the messages of its commits).
