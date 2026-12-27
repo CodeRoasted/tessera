@@ -18353,13 +18353,21 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
 - **An older version.** The reader fails on a version of a file that the Judged tree does not hold: of `citer.md` in the
   old tip of a rebase, an amend or a squash; of `citer.md` in the base; of the names file, and of a File registry's
   file, in a landed commit. `check`, with `--was` too, `brief`, `status`, `find` and `mint` have the exit code, the
-  findings and the answer that they have without that version, never `E-ENGINE-INTERNAL`, but for the next clause. Each
-  command that reads it prints `tessr: notice[unread]: <path> at <commit12>: <the error>; what it would have shown is
-  not checked`, and its `--json` has the item, with the commit's whole id. With seven such versions, the text names
-  five, then `and 2 more`. It is the same from an empty Derived index and from a full one.
+  findings and the answer that they have without that version, never `E-ENGINE-INTERNAL`, but for the two clauses below
+  on a rewrite and on numbers. Each command that reads it prints `tessr: notice[unread]: <path> at <commit12>: <the
+  error>; what it would have shown is not checked`, and its `--json` has the item, with the commit's whole id. With
+  seven such versions, the text names five, then `and 2 more`. It is the same from an empty Derived index and from a
+  full one.
 - So it is with a file at the tip of a Scope that `check` reads, named `<scope>::<path>`; with an old tip that no branch
   holds, by its own id; and with a staged version of a file that reads in the working tree, where `the index` stands for
   the commit in the text and in `commit`.
+- **The same history without it.** Two histories differ by one commit, which in the second writes a version that fails,
+  of `citer.md` or of the document that it cites, between the citation and a commit that moves the section. `check`
+  gives both the same findings, for a sentence, a list and a table, and none for lines rightly repaired since.
+- **Where such a version leaves a doubt.** The `next:` of an `E-CITE-STALE` that would be `tessr fix` begins `a version
+  that could change this was not read, so no command rewrites it: `, and `tessr fix` plans nothing and leaves the file.
+  A line written in that version's own commit has a verdict only where the versions that read, before and after it, give
+  its Address the same section. A version that fails on a merged branch alone gives no verdict. Each has the notice.
 - **An older version that states numbers.** `jobs` is a File registry declared in the first commit, with no Ledger. Its
   file fails in the second commit, where `JOB-7` stands, and reads in the third, C, where it does not. `tessr setup
   converge` and its `--plan` exit 2 with `E-ENGINE-INTERNAL` at `docs/jobs.md at <commit12>`, ask nothing and write
@@ -18426,7 +18434,9 @@ The account is not root. The Default branch holds `docs/kept` with the documents
 - After that line is done, `tessr check` exits 0, every Entry has the number it had, and `tessr mint adr "<title>"`
   writes its file in `docs/kept`.
 - A File registry whose file is a link to a file of the clone, `docs/lexicon.md` among them, is refused alike, its
-  `next:` naming the file to declare.
+  `next:` naming the file to declare. So is one that git records as a link and that stands as a plain file, with
+  `core.symlinks` false: `tessr mint`, with `--provisional` too, exits 1 with `E-CONVERGE-PATH`, its `next:` `git rm
+  --cached <file>, put the rows in <file> itself, then run the command again`, and no number is taken.
 - **Below the storage's folder.** With `path = "docs/kept"`, a template that writes below `accepted/`, and
   `docs/kept/accepted` a link to a folder of the clone, the same commands but the second exit 1 with `E-CONVERGE-PATH`,
   `found` naming that link. The `next:` is `make docs/kept/accepted a folder of the clone, not a link, then run the

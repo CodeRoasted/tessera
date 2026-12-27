@@ -135,15 +135,23 @@ fail:
 
 **An older version of a file** is one that the Judged tree does not hold: that of an old tip, of a base or of a landed
 commit, of a document, of a File registry's file or of the names file. Nobody can edit history, so one that makes a
-reader fail refuses no command and changes no exit code. A file at the tip of a foreign Scope is judged as one, its path
-written `<scope>::<path>`.
+reader fail refuses no command and, but for the limits below, changes no exit code. A file at the tip of a foreign Scope
+is judged as one, its path written `<scope>::<path>`.
 
 - **It is never left out in silence.** Every command that reads it, `check` and the hooks included, prints `tessr:
   notice[unread]: <path> at <commit12>: <reason>; what it would have shown is not checked`, and `unread_files` has its
   item, `commit` the whole id. An old tip has its own id, though no branch holds it. A staged version below the working
   tree has none: `the index` stands there, in both. The text names five at most, the newest first, then `tessr:
   notice[unread]: and <k> more (--json lists every one)`.
-- **The verdict and the answer are as if that version were not there**, and the notice names it.
+- **The history is read as if that version were not there**, that of the citing file and that of the cited document
+  alike: the versions before and after it are compared with one another, and the findings and the answer are those of
+  the same history without it. The notice names it. Four limits:
+  - A line written in the commit of that version has a verdict only where the versions that read, before and after it,
+    give its Address the same section.
+  - No rewrite is offered that the version could change. The finding stands, its `next` begins `a version that could
+    change this was not read, so no command rewrites it: `, and `tessr fix` leaves the line.
+  - Rows alike beside it may be asked about.
+  - One that fails on a merged branch alone gives no verdict.
 - **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
   asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
   refused, its `--plan` too, before it asks any question and with nothing written: `E-ENGINE-INTERNAL` at `<path> at
@@ -192,9 +200,14 @@ rules the folders that a command writes in, wherever their names come from.
     of its number is judged.
 - **A File registry's file that is a link** is refused alike, its `next` naming the file to declare. A write would
   replace the link, and leave the rows in two files, one of them without the new row.
+- **A row is written only where a reader finds it.** A File registry's file that git records as a link, and that stands
+  as a plain file, as where `core.symlinks` is false, is refused `E-CONVERGE-PATH` before the number. Its `next` takes
+  the link out of the index and puts the rows in the file itself.
 - **A command so refused creates and moves no Ledger.** Where a move is refused after it began, it puts each file back,
   and names each that it could not, with the place where it stands.
 - **A refusal names the link**, and no file that is not there.
+- **On Windows**, a program that already runs on the machine, with the right to change the clone, can swap a folder for
+  a link at the instant of a write, and lead it out (waits for the owner's word: EPIC.md, question 1).
 - **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one, and of
   ADR-6.2's for `SQUASH_MSG` and `MERGE_MSG`.
 
