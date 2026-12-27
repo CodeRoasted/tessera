@@ -389,7 +389,9 @@ def adoption_notes(reader: Released, heads: dict[str, LedgerHead | None], adopte
     leave: list[dict[str, Any]] = []
     for path, data in sorted(files, key=lambda item: item[0].encode("utf-8", "surrogateescape")):
         cited: dict[tuple[int, str], None] = {}
-        for citation in scan_bytes(path, data, pattern):
+        with leftout.refusing(path, data):
+            found = scan_bytes(path, data, pattern)
+        for citation in found:
             head_id = citation.address.split(".", 1)[0]
             if reader.entry(head_id) is not None:
                 cited.setdefault((citation.line, head_id), None)
