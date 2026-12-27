@@ -4070,6 +4070,8 @@ inside its title is printed as a single one.
   | `if it is <id>, "<title>"` | `if it is <id>` |
   | `if it means "<title>"` | `if it means the document of <id>` |
   | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
+  | the name of an Entry's file, in `rename or delete <file>, then: tessr relink <id> <path>` | `the file that <id> is bound to` |
+  | the names in `give <files> each a new title`, where one or more is not plain | `the files that changed names` |
   | a declared name | `the name above` |
   | the syntax of a label, in `write the label as "<syntax>" (<shape>)` | `the syntax named above` |
   | a file-name template, in `rename it as <template> names a record` | `its registry's file_name` |
@@ -4078,7 +4080,9 @@ inside its title is printed as a single one.
   | any other text | `the <what it is> named above` |
 
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
-  "<new title>" now`, or `; <id> was granted as "<title>"`.
+  "<new title>" now`, or `; <id> was granted as "<title>"`. For an unbound Entry that has a title on the Default
+  branch, that last ending is `; <id> was titled "<title>"`. Where three files or more changed names and one name is not
+  plain, each finding names two of them, and only the whole output names them all.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
   it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it,
   and the title under `did you mean:` as it is, alone on its line: its own quotes end nothing there.
