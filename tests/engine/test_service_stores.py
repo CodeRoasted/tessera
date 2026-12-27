@@ -29,7 +29,7 @@ from tessr.citations import hints, identity, rollout
 from tessr.config import config
 from tessr.documents import markdown, rows
 from tessr.engine.service import Service
-from tessr.foundation import gitio
+from tessr.foundation import gitio, leftout
 from tessr.foundation.gitio import Git
 from tessr.registries import entries, ledger, trees
 from tessr.registries import index as index_module
@@ -199,6 +199,20 @@ def _warm_files(world: World) -> tuple[Callable[[], Any], Callable[[], bool]]:
     return (lambda: service._warm_key({})), (lambda: service._warm_files is not None)
 
 
+def _shared_left(_world: World) -> tuple[Callable[[], Any], Callable[[], bool]]:
+    """What a kept graph's requests share of the files not read: written by the request that a reader fails in, through
+    its own `Left`, so the static census reads no write of it."""
+    kept = leftout.Left()
+
+    def write() -> None:
+        with leftout.request(leaves=True):
+            leftout.share(kept)
+            with leftout.reading("docs/adr/x.md", b"x"):
+                raise RuntimeError("a defect nobody has met")
+
+    return write, (lambda: kept.every() != {})
+
+
 def _desired(world: World) -> tuple[Callable[[], Any], Callable[[], bool]]:
     service = world.service
     return (lambda: service.desired()), (lambda: len(service._cache) > 0)
@@ -266,6 +280,7 @@ PROBES: dict[str, Probe] = {
     # The warm graph's slot, and its key's files.
     "Service._warm": _warm_graph,
     "Service._warm_files": _warm_files,
+    "Warm.left": _shared_left,
     # The Service's desired-state memo.
     "Service._cache": _desired,
     # The lazy fields of a kept graph: the graph's own.
@@ -432,7 +447,7 @@ LIFETIME = {
     "tessr.registries.entries.EntryState", "tessr.registries.entries.Judgement",
     "tessr.registries.index.FrozenDict", "tessr.registries.index.FrozenList",
     "tessr.registries.ledger.LedgerHead", "tessr.registries.ledger.Row", "tessr.registries.names.NamesJudgement",
-    "tessr.registries.drafted.Overlay",
+    "tessr.registries.drafted.Overlay", "tessr.foundation.leftout.Left",
     "tessr.registries.trees.Tree", "tessr.registries.trees.StoredTree", "tessr.registries.trees.CommitTree",
     "tessr.registries.trees.IndexTree", "tessr.registries.trees.WorktreeTree", "tessr.registries.trees.IndexListing",
 }

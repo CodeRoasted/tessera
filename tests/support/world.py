@@ -874,13 +874,29 @@ def ask_to_stop(client: Client) -> bytes | None:
 LEDGER_NOTICE = "tessr: notice[ledger]: "
 """The notices of a missing Ledger (AC-2), each printed by its own commands (`LEDGER_SAID`)."""
 LEDGER_SAID = {
-    "init": re.compile(r"tessr: notice\[ledger\]: refs/tessera/alloc/\S+: "),
+    "init": re.compile(r"tessr: notice\[ledger\]: (?:refs/tessera/alloc/\S+|\S.* at [0-9a-f]{12}): "),
     "converge": re.compile(r"tessr: notice\[ledger\]: \S+: a new ledger, though "),
     "read": re.compile(r"tessr: notice\[ledger\]: \S+: (?:\S+ holds|this clone holds) no ledger of \S+, though \S+ landed "),
 }
-"""`tessr init` prints the refusal of a missing Ledger and goes on; `tessr setup converge --new-ledger` says that it
+"""`tessr init` prints the refusal of a missing Ledger, or of an older version of a file that may state a number, at its
+path and commit, and goes on; `tessr setup converge --new-ledger` says that it
 created one despite ADR-2.2's evidence; `tessr check`, the commit hook and `tessr status` say that they judged without
 one (AC-460)."""
+NAMES_COUNTED = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no ledger of \1: its numbers here only count the "
+                           r"rows$")
+NAMES_UNREAD = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no ledger of \1: this answer reads the files "
+                          r"alone, where a retired name reads as bound$")
+_NAMES_FILE = r"(?:[^\s\"]+|\"[^\"]+\"|the file named (?:above|below))"
+NAMES_LEFT_OUT = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone's ledger of \1 (?:holds no number for \".+, which "
+                            rf"{_NAMES_FILE} declares|does not hold every name that {_NAMES_FILE} declares, and this answer may "
+                            r"leave one out)$")
+"""What an absent or an older Ledger of the Global registry adds, on standard error (AC-2): the first by the commands
+whose text gives a name's number, or finds none (`COUNTING`), the second by `tessr check`, the third by `tessr find` and
+`tessr status`."""
+COUNTING = (("find",), ("resolve",), ("brief",), ("adopt",))
+COUNTED_STAMP = re.compile(r"^  (\S+) absent, judged as its initialisation: counter \d+, adopted \S+-\d", re.M)
+"""A Ledger's line of the full stamp that `tessr fix --plan` and `tessr check --verbose` print, where it holds a counted
+number: the first notice then stands beside it, and beside no other text of the two."""
 PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|are) passed over: [0-9a-f]{12}, a ledger head "
                          r"this clone holds, records (?:it|them)(?: and \S.*)?, and (?:\S+|this clone)'s ledger does not$")
 """What a run that steps over a number says, once, on standard error (ADR-2.2, *A Ledger head that git holds is on record
@@ -945,6 +961,11 @@ RUNTIME_KEPT = re.compile(r"tessr: notice\[clear\]: \S.* could not be deleted: \
 not be deleted (AC-354)."""
 
 
+UNREAD_NOTICE = "tessr: notice[unread]: "
+"""A file that Tessera failed to read, named on standard error by a read that went on without it. `check` prints it of an
+older version alone: a file of the tree it judges is a finding."""
+
+
 NAME_NOTICE = "tessr: notice[name]: "
 """A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
 standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
@@ -1005,8 +1026,8 @@ def _gate(argv: tuple[str, ...]) -> bool:
 
 def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
     """AC-2: stderr holds only error-shaped lines, from `check` on the working tree its unfinished notices (AC-350), and
-    from `check --debt` its debt findings (ADR-26.2.25.5), from `check` its debt growth notices (ADR-8.2);
-    standard output prints no diagnostic but an error (a finding the
+    from `check --debt` its debt findings (ADR-26.2.25.5), from `check` its debt growth notices (ADR-8.2),
+    and from any command the file it left unread; standard output prints no diagnostic but an error (a finding the
     ignore list waives stays one, `ignored[E-...]`, AC-122), from `tessr status` its notices, and from `tessr check
     --tree staged` and the commit hook their draft, move, held-shape and sync notices, `CHECK_NOTICES` (AC-277, AC-28,
     AC-160, AC-288, AC-2: the notices of another verb, printed by no other command or tree,
@@ -1026,7 +1047,13 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)
                 or argv[:2] == ("kb", "export") and EXPORT_NOTICE.match(line)
                 or argv[:2] == ("setup", "clear") and RUNTIME_KEPT.match(line)
-                or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)), \
+                or any(argv[:len(words)] == words for words in COUNTING) and NAMES_COUNTED.match(line)
+                or argv[:1] in (("check",), ("fix",)) and (counted := NAMES_COUNTED.match(line)) is not None
+                and counted[1] in COUNTED_STAMP.findall(result.out)
+                or argv[:1] == ("check",) and NAMES_UNREAD.match(line)
+                or argv[:1] in (("find",), ("status",)) and NAMES_LEFT_OUT.match(line)
+                or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)
+                or line.startswith(UNREAD_NOTICE)), \
             f"{told}: non-error diagnostic on stderr: {line!r}"
     allowed = {"error", "notice"} if argv[:1] == ("status",) else {"error"}
     for line in result.out.splitlines():

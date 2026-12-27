@@ -324,8 +324,8 @@ def knowledge_engines(world):
 
 
 @pytest.mark.parametrize("kind", [*TARGETS, IGNORED])
-def test_a_trust_file_that_is_a_link_is_refused_unless_the_person_names_its_folder(world, knowledge_engines, kind):
-    # refs: AC-634, AC-635
+def test_a_trust_file_that_is_a_link_is_refused_whoever_names_its_folder(world, knowledge_engines, kind):
+    # refs: AC-634, AC-635, AC-draft-32c1f8-15
     landed = stranger(world, f"schema = 1\n# {SECRET}\n")
     clone = Clone(world, world.repo("plain"), landed.secret)
     world.git(clone.path, "config", "vendor.token", SECRET)
@@ -338,9 +338,10 @@ def test_a_trust_file_that_is_a_link_is_refused_unless_the_person_names_its_fold
     assert not wrong, "\n".join(wrong)
     world.git(landed.path, "config", "--unset", "vendor.token")
     assert (clone.holding(), clone.reads()) == ([], [])
-    if kind == OUTSIDE:
-        named = world.tessr(clone.path, "brief", "ADR-1", env={"TESSR_KB_DIR": str(clone.path / ".tessera/kb")})
-        assert ("error[E-KB-EMPTY]" in named.err, clone.reads()) == (True, ["the engine"]), outcome(named)
+    named = world.tessr(clone.path, "brief", "ADR-1", env={"TESSR_KB_DIR": str(clone.path / ".tessera/kb")})
+    clone.said.append(outcome(named))
+    assert (named.code, "error[E-ENGINE-UNREACHABLE]" in named.err) == (2, True), outcome(named)
+    assert (clone.holding(), clone.reads()) == ([], [])
 
 
 def test_a_project_with_no_link_keeps_every_byte_of_its_own_and_takes_the_same_lines(world):
