@@ -1900,7 +1900,12 @@ class Git:
         """Whether this store lacks nothing that its history names: git filled no pack of it from a promisor remote, each of
         which it marks, and it borrows from no other store."""
         objects = self.store().objects
-        return not (objects / "info" / "alternates").exists() and not any((objects / "pack").glob("pack-*.promisor"))
+        try:
+            packs = clonefiles.names(objects / "pack")
+        except OSError:  # git says why
+            return False
+        return not clonefiles.stands(objects / "info" / "alternates") and not any(
+            name.startswith("pack-") and name.endswith(".promisor") for name in packs)
 
     def merge_base(self, left: str, right: str) -> str | None:
         """The best common ancestor of two commits; of several, the newest, then the one of the smallest id: git alone

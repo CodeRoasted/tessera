@@ -161,9 +161,9 @@ def test_ac561_a_name_that_begins_with_a_dash_is_refused_before_git(world):
 
 def test_ac561_a_name_git_cannot_write_as_a_ref_component_is_refused_before_git(world):
     """`or*gin`, `a b` and `a`, U+0007, `b`, each refused as a name that begins with `-` is, the last one's `found`
-    written `"a\\x07b"`, as the table of UGD-20.1 writes a control character."""
+    written `"a\\u0007b"`."""
     _, clone = fetched_clone(world)
-    for number, (value, written) in enumerate((("or*gin", '"or*gin"'), ("a b", '"a b"'), ("a\x07b", r'"a\x07b"'))):
+    for number, (value, written) in enumerate((("or*gin", '"or*gin"'), ("a b", '"a b"'), ("a\x07b", r'"a\u0007b"'))):
         refused_before_git(world, clone, value, f"ref-component-{number}", written)
         world.git(clone, "checkout", "-q", "HEAD~1", "--", ".tessera/registries.toml")
         world.git(clone, "commit", "-q", "--no-verify", "-am", "back to origin")

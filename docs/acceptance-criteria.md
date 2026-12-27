@@ -14679,7 +14679,7 @@ system fetch` and `tessr system pre-commit`.
   `next:` line that holds no part of the value; no argument list recorded by any of the three runs holds the value.
   So with `-x`, after `git remote add -- -x` names `origin`'s path in the clone.
 - **A name git cannot write as a ref component is refused before git.** With `or*gin`, with `a b`, and with the three
-  code points `a`, U+0007, `b`, each case is refused the same way, the last one's `found` written `"a\x07b"`.
+  code points `a`, U+0007, `b`, each case is refused the same way, the last one's `found` written `"a\u0007b"`.
 - **A name the clone does not have is refused before any network.** With `upstream`, a name the clone does not
   configure, `tessr check` is refused `E-CONFIG-SCHEMA` and `tessr system fetch` `E-CONFIG-SOURCE`, each once, with the
   `next:` they print on the build before, `git remote rename origin upstream`, and none of the three runs records an
@@ -14710,7 +14710,7 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
   `ext::sh`, `fd::0`, `helper::example.invalid/kb`, `../kb.git`, `kb.git`, `~/kb.git`, `--tessr-test-option`,
   `-x:kb.git`, `git@-x:kb.git`, `ssh://-x/kb.git`, and the https one with U+0007 inside it: each is refused
   `E-CONFIG-SCHEMA` located at `.tessera/registries.toml#scopes.kb.url`, its `expected` `an https or ssh URL, or an
-  absolute local path`, its `found` the value between double quotes, U+0007 written `\x07`.
+  absolute local path`, its `found` the value between double quotes, U+0007 written `\u0007`.
 - **Nothing is fetched from a refused URL.** Committed with `http://example.invalid/kb.git` on the default branch,
   `tessr system fetch` and `tessr check` of a document citing `kb::DOC-1` are refused with the configuration's
   `E-CONFIG-SCHEMA`, and no `fetch` is recorded.

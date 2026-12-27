@@ -54,7 +54,8 @@ or a log, and in an error in JSON. The digits are hexadecimal, in lower case:
 | A separator, U+2028 or U+2029; any other format character, such as a mark that turns the direction of the text | `\u` and four digits, `\U` and eight past U+FFFF: `\u2028`, `\u202e` |
 | A byte that is no UTF-8 | `\udc` and its two digits: `\udcff` |
 
-A backslash stays as it is. In a value that a message writes between double quotes, a `"` and a backslash each follow a
+In a value of the configuration, a character below U+0020 is written as JSON writes it, `\u0007`. A backslash stays as it
+is. In a value that a message writes between double quotes, a `"` and a backslash each follow a
 backslash. Where git's words have several lines, they are joined by ` | `.
 
 Three things keep such a character. The text of a document that you ask for is printed as it is written, but not a

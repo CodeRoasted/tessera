@@ -130,6 +130,7 @@ def test_a_hover_holds_a_title_as_its_escape(world, clone, title):
 
 def test_an_answer_in_json_parses_to_the_value_and_holds_no_raw_character(world, clone):
     # refs: AC-39
+    world.commit_all(clone, "one")
     write_lf(clone / "docs/dec/DEC-1.md", f"# DEC-1 \u2014 {TITLE}\n")
     for argv in (("brief", "DEC-1", "--json"), ("status", "dec", "--json")):
         out = ok(world.tessr(clone, *argv), " ".join(argv)).out.rstrip("\n")
