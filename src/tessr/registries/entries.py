@@ -22,6 +22,7 @@ records the new locator."""
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -1345,6 +1346,12 @@ def history_digest(git: Git) -> str:
     return git.view().digest
 
 
+def _holding(rows: list[tuple[int, int, *tuple[Any, ...]]], line: int) -> tuple[Any, ...] | None:
+    """The one of `rows`, each led by its first line and its last, in the order of the file, that holds `line`."""
+    at = bisect_right(rows, line, key=lambda row: row[0]) - 1
+    return rows[at] if at >= 0 and line <= rows[at][1] else None
+
+
 def places(judgements: dict[str, Judgement]) -> Callable[[str, int], str | None]:
     """The place a line of the judged tree lies in, as a cite-from policy names it: the key of the registry
     whose entry holds it (a candidate file of a directory registry or a draft's file, or a row of a file registry,
@@ -1363,8 +1370,8 @@ def places(judgements: dict[str, Judgement]) -> Callable[[str, int], str | None]
     def place(path: str, line: int) -> str | None:
         if path in files:
             return files[path]
-        key, ranges = rows.get(path, (None, ()))
-        return key if any(first <= line <= last for first, last in ranges) else None
+        key, ranges = rows.get(path, (None, []))
+        return key if _holding(ranges, line) is not None else None
 
     return place
 
@@ -1380,8 +1387,9 @@ def citers(judgements: dict[str, Judgement]) -> Callable[[str, int], str]:
         registry = judgement.registry
         if registry.is_file:
             held: list[tuple[int, int, str | None]] = []
+            owners = {entry.member: entry for entry in reversed(judgement.entries.values())}
             for row in judgement.rows.rows if judgement.rows is not None else ():
-                owner = judgement.owner_of(registry.repo_path(row.locator))
+                owner = owners.get(registry.repo_path(row.locator))
                 drafted = row_draft(registry, row)
                 name = (owner.entry_id if owner is not None else
                         registry.entry_id(row.number) if row.number is not None else
@@ -1401,10 +1409,10 @@ def citers(judgements: dict[str, Judgement]) -> Callable[[str, int], str]:
             return files[path]
         if path not in rows:
             return path
-        held = next(((name,) for first, last, name in rows[path] if first <= line <= last), None)
+        held = _holding(rows[path], line)
         if held is None:
             return f"the preamble of {path}"
-        return held[0] if held[0] is not None else path
+        return held[2] if held[2] is not None else path
 
     return citer
 
