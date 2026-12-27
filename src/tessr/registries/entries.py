@@ -1232,7 +1232,8 @@ def _row_removals(git: Git, registry: Registry, tip: str, index: DerivedIndex) -
 
 def _file_versions(out: bytes, path: str) -> list[tuple[str, str | None]]:
     """Each commit of a `log --raw -z --no-renames --no-abbrev --format=%x01%H` output on `path`, oldest first, with
-    the object `path` holds after it: the record's new object, None once deleted."""
+    the blob of the regular file `path` holds after it: the record's new object, None once deleted, or once a link, a
+    submodule or a folder stands there, which holds no row."""
     versions: list[tuple[str, str | None]] = []
     tokens = out.split(b"\0")
     index, current = 0, None
@@ -1244,7 +1245,7 @@ def _file_versions(out: bytes, path: str) -> list[tuple[str, str | None]]:
         elif token.startswith(b":"):
             fields = token[1:].decode("ascii").split()
             if versions and tokens[index].decode("utf-8", "surrogateescape") == path:
-                current = None if fields[4] == "D" else fields[3]
+                current = fields[3] if fields[4] != "D" and fields[1].startswith("100") else None
                 versions[-1] = (versions[-1][0], current)
             index += 1
     return versions
