@@ -171,6 +171,8 @@ Windows taken away. `src` has not changed since. Nothing more is looked for on `
   who writes in `.git` can put one there. A repair of a few lines, to come with the pieces that follow.
 - `setup declare` stops where a file that states a number twice given has a line break in its name and another file is
   chosen; the answer `neither` works. `init --plan` ends in an internal error on a folder with such a name.
+- `registry move` killed in the middle leaves half a move and the kept copies of the files, `.<name>.old.….tmp`, which
+  nothing removes later; a second move is refused until the files are restored from git. Main leaves half a move too.
 - Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
   value of the configuration; the advice on an Entry whose history could not be read; no index deleted for an older
   version that fails; an old citation of a heading past 255 characters, told so and offered the cut address; `adopt
@@ -258,7 +260,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    read 5c1a3126: his first point is closed in every form, over some 1,180 drawn histories; three smaller ones were new with
    the repairs. All repaired at 1b9ee6d3; on it, at work: the whole Linux run
    ([52068247462](https://github.com/CodeRoasted/tessera/actions/runs/52068247462)), the changed files on Windows
-   ([52068292461](https://github.com/CodeRoasted/tessera/actions/runs/52068292461)) and the judge.
+   ([52068292461](https://github.com/CodeRoasted/tessera/actions/runs/52068292461)). The judge finds nothing that refuses there; his
+   last word waits for both.
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
    136af528), and what the join repaired (its list is in the messages of its commits).
    Then, once piece 7 and the names that change hands are on main: that main merged, one whole Linux run and the changed
