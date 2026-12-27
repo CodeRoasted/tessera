@@ -24,7 +24,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, NamedTuple, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, literal, operand
-from .numbers import number_of
 from .runtime import Runtime, read_bytes, read_message_file, remove, remove_tree, write_atomic
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
 
@@ -2191,6 +2190,8 @@ def recorded_parents(commit: Found) -> list[str]:
 def committed_at(commit: bytes) -> int:
     """The committer date of a commit's bytes as git reads it: 0 where its line holds none, or one of more digits
     than a number has (`number_of`)."""
+    from .numbers import number_of
+
     found = _COMMITTER_DATE.search(commit.partition(b"\n\n")[0])
     return 0 if found is None else number_of(found.group(1)) or 0
 
