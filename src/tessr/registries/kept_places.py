@@ -549,8 +549,11 @@ def _twins(judgement: Judgement, commits: _Commits, given: dict[int, list[str]])
     """The refusal of the rows of each key that two rows or more have, by key, where one alone has the title of the
     Entry's document (ADR-9.2): one at each other row."""
     registry, table, out = judgement.registry, judgement.rows, {}
-    for key in dict.fromkeys(row.key for row in table.duplicates):
-        rows = [row for row in (*table.rows, *table.duplicates) if row.key == key]
+    alike: dict[str, list[FileRow]] = {row.key: [] for row in table.duplicates}
+    for row in (*table.rows, *table.duplicates):
+        if row.key in alike:
+            alike[row.key].append(row)
+    for key, rows in alike.items():
         number = rows[0].number
         entry = judgement.entries.get(number) if number is not None else None
         if entry is None or not says_number_alone(registry, entry.row):
