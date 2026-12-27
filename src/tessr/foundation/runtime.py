@@ -92,6 +92,16 @@ def rename(source: Path, target: Path) -> None:
     _retried(replace)
 
 
+def link_text(path: str | os.PathLike[str], folder: int | None = None) -> str:
+    """The text of the link at `path`, a name in the open `folder` where one is given. Windows gives an absolute one with the
+    prefix of a path that it takes as it is, `\\\\?\\C:\\…` or `\\\\?\\UNC\\…`: left there, the same folder would have two names."""
+    text = os.readlink(path, dir_fd=folder)
+    if os.name != "nt" or not text.startswith("\\\\?\\"):
+        return text
+    bare = text[4:]
+    return f"\\\\{bare[4:]}" if bare[:4].upper() == "UNC\\" else bare if bare[1:3] == ":\\" else text
+
+
 def read_bytes(path: Path) -> bytes:
     """`path`'s bytes, the read retried as `_retried` says: on Windows a file another thread or process is renaming a
     file onto refuses its readers for that moment (`PermissionError [Errno 13]`, a derived-index record read while it
