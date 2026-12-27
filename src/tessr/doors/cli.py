@@ -4531,7 +4531,7 @@ def names_notices(payload: dict[str, Any], text: str, paint: _Paint) -> list[str
         names, key = [literal(name) for name in left["names"]], left["registry"]
         rest = max(len(names) - 3, 0) + left.get("more", 0)
         listed = ", ".join(names[:3]) + (f" and {rest} more" if rest else "")
-        files = left["next"].rpartition("tessr adopt ")[2].removesuffix(" --plan").removeprefix("--plan -- ")
+        files = left["next"].partition("tessr adopt ")[2].removesuffix(" --plan").removeprefix("--plan -- ")
         said = (f"holds no number for {listed}, which {files} declares" if names else
                 f"does not hold every name that {files} declares, and this answer may leave one out")
         lines.append(f"tessr: {paint.notice('ledger')}: {key}: this clone's ledger of {key} {said}\n"
