@@ -17,7 +17,7 @@ from __future__ import annotations
 import heapq
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, lru_cache
 from typing import Any, Callable, Iterable, TypeVar
 
 from ..config.config import ROOT
@@ -32,7 +32,7 @@ from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, EntryState, Ju
 from .index import DerivedIndex
 from .kept_places import Retitled
 from .ledger import ACTIVE, RETIRED, VACATED
-from .trees import DEFAULT, CommitTree, WorktreeTree, merge_heads
+from .trees import DEFAULT, CommitTree, WorktreeTree, blobs_at, merge_heads
 
 T = TypeVar("T")
 
@@ -82,7 +82,15 @@ class Reading:
 
     @cached_property
     def files(self) -> dict[str, str]:
-        return _candidates(self.judgement, self.default)
+        return self._read(self.coordinate, _candidates(self.judgement, self.default))
+
+    def _read(self, commit: str, files: dict[str, str]) -> dict[str, str]:
+        """`files` of `commit`, those that the judged tree holds otherwise in a version that reads
+        (`RecordedDocuments.standing`): what the two are compared by, and whose each document is."""
+        differing = {path: blob for path, blob in files.items() if self.blobs.get(path) != blob}
+        standing = self.judgement.recorded.standing(commit, differing)
+        return files if standing == differing else {
+            path: standing.get(path, blob) for path, blob in files.items() if path in standing or path not in differing}
 
     @cached_property
     def blobs(self) -> dict[str, str]:
@@ -116,8 +124,7 @@ class Reading:
         """The blob the fork's commit holds at each of `paths`, one it holds no file at left out."""
         if self.fork is None:
             return {}
-        held = self.git.object_ids([f"{self.fork}:{path}" for path in dict.fromkeys(paths)])
-        return {question.split(":", 1)[1]: found[0] for question, found in held.items() if found is not None}
+        return self._read(self.fork, blobs_at(self.git, self.fork, paths))
 
 
 @dataclass
@@ -621,7 +628,7 @@ class ChangedNames:
         if turn.filled is not None:
             return self._emptied(turn, turn.filled)
         if self._once(self._two_readings, turn):
-            files = self._once(self._files_said, turn)
+            files = _files_said(self._once(self._moved_to, turn))
             return (f"if the files changed names: {self._way(turn, number, chosen=True)}; if each number is right where it stands: give "
                     f"{files} each a new title")
         return self._way(turn, number)
@@ -629,9 +636,8 @@ class ChangedNames:
     def _writable(self, turn: Turn) -> bool:
         return all(map(is_utf8, turn.moved.values()))
 
-    def _files_said(self, turn: Turn) -> str:
-        homes = [in_next(path, "") for path in _ordered(turn.moved.values())]
-        return f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
+    def _moved_to(self, turn: Turn) -> tuple[str, ...]:
+        return tuple(_ordered(turn.moved.values()))
 
     def _two_readings(self, turn: Turn) -> bool:
         """Whether `turn` is an exchange or a longer round, which no line answered yet: the files changed names, or each
@@ -760,6 +766,12 @@ class ChangedNames:
         return any(blob == blobs.get(path) != files.get(path) for path, blob in forked.items()) or any(
             path in forked and owner(forked[path]) == number and (path not in files or owner(files[path]) not in (None, number))
             for number, path in turn.moved.items())
+
+
+@lru_cache(maxsize=16)  # each entry of a turn has the same files in its `next:`
+def _files_said(paths: tuple[str, ...]) -> str:
+    homes = [in_next(path, "") for path in paths]
+    return f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
 
 
 def changed_names(git: Git, index: DerivedIndex, judgement: Judgement, coordinate: str | None,

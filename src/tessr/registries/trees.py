@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 import re
 import threading
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -704,6 +704,25 @@ def holder(git: Git, blob: str, under: str, *others: str) -> tuple[str, str] | N
         for record in parse_raw(token.partition(b"\0")[2]):
             if record.new_blob == blob:
                 return record.path, token[:token.index(b"\0")].decode("ascii")
+    return None
+
+
+def blobs_at(git: Git, commit: str, paths: Iterable[str]) -> dict[str, str]:
+    """The blob that `commit` holds at each of `paths`, one it holds no file at left out."""
+    held = git.object_ids([f"{commit}:{path}" for path in dict.fromkeys(paths)])
+    return {question.split(":", 1)[1]: found[0] for question, found in held.items() if found is not None and found[1] == "blob"}
+
+
+def version_before(git: Git, commit: str, path: str, blob: Callable[[str], str | None],
+                   reads: Callable[[str, str], bool]) -> tuple[str, str | None] | None:
+    """The newest commit of the first-parent history of `commit`, itself included, whose version of the file at `path`, by
+    `blob`, `reads`, with that version; or that holds no file there, with None. A history is read as if a version that a
+    reader fails on were not there (ADR-draft-32c1f8-13.2.5): None where no version reads."""
+    for older in git.check("log", "--format=%H", "--first-parent", "--diff-merges=first-parent", "--no-renames", commit, "--",
+                           path).text.split():
+        held = blob(older)
+        if held is None or reads(older, held):
+            return older, held
     return None
 
 

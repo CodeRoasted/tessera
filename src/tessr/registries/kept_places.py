@@ -34,7 +34,7 @@ from . import moves as moving
 from .index import UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, Row, granted_titles, title_line
 from .states import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND
-from .trees import Tree, history_cut, merge_heads, tree_records
+from .trees import Tree, history_cut, merge_heads, tree_records, version_before, blobs_at
 
 if TYPE_CHECKING:
     from .entries import Judgement
@@ -279,19 +279,17 @@ class _Commits:
         return None
 
     def _read_before(self, registry: Registry, commit: str, path: str) -> str | None:
-        """The newest commit that `commit` stands on whose version of the file at `path`, or whose lack of one, reads: a
-        history is read as if a version that a reader fails on were not there (ADR-draft-32c1f8-13.2.5). None for none."""
+        """The newest commit that `commit` stands on whose version of the file at `path`, or whose lack of one, reads
+        (`version_before`), None for none."""
         slot = registry.prefix, commit, path
         if slot not in self._before:
-            self._before[slot] = None
-            for older in self.git.check("log", "--format=%H", "--first-parent", "--diff-merges=first-parent", "--no-renames",
-                                        commit, "--", path).text.split():
-                blob = self.blob(older, path)
-                if blob is not None and (registry.prefix + path, blob) not in self._versions:
-                    self._versions[registry.prefix + path, blob] = self._read(registry, older, path, blob)
-                if blob is None or self._versions[registry.prefix + path, blob] is not None:
-                    self._before[slot] = older
-                    break
+            def reads(older: str, blob: str) -> bool:
+                at = registry.prefix + path, blob
+                if at not in self._versions:
+                    self._versions[at] = self._read(registry, older, path, blob)
+                return self._versions[at] is not None
+            found = version_before(self.git, commit, path, lambda older: self.blob(older, path), reads)
+            self._before[slot] = found[0] if found is not None else None
         return self._before[slot]
 
     def held(self, numbers: list[int], keys_seen: KeysSeen) -> dict[int, tuple[Document, ...]]:
@@ -653,14 +651,30 @@ class LastTitles:
             unrepeated(entry_id, was, "was titled" if self.landed(number) else "was granted as")
 
 
+def landed_rows(git: Git, index: DerivedIndex, registry: Registry, commit: str) -> RowTable:
+    """The rows of the file of `registry` at the default branch's `commit`, once a request: those of the newest version that
+    reads (`version_before`), none where none does."""
+    def read(at: str) -> RowTable:
+        spec = f"{at}:{registry.path}"
+        with leftout.older(at):
+            return index.rows(git.read_paths([spec])[spec], registry)
+
+    def found() -> RowTable:
+        table = read(commit)
+        if table is not UNREAD_ROWS:
+            return table
+        before = version_before(git, commit, registry.path, lambda at: next(iter(blobs_at(git, at, [registry.path]).values()), None),
+                                lambda at, _: read(at) is not UNREAD_ROWS)
+        return read(before[0]) if before is not None else table
+    return remembered(("landed-rows", git.reader_key, registry, commit), found)
+
+
 def holds(git: Git, index: DerivedIndex, registry: Registry, default: str, member: str) -> bool:
     """Whether the default branch's commit `default`, which declares `registry`, holds a document at `member`, a file or
     `<file>#<key>`."""
-    path, _, key = member.partition(LOCATOR_MARK) if registry.is_file else (member, "", "")
-    data = git.read_paths([f"{default}:{path}"])[f"{default}:{path}"]
-    if data is None or not registry.is_file:
-        return data is not None
+    if not registry.is_file:
+        return git.read_paths([f"{default}:{member}"])[f"{default}:{member}"] is not None
+    key = member.partition(LOCATOR_MARK)[2]
     number = registry.id_number(key)
-    with leftout.older(default):
-        rows = index.rows(data, registry).rows
+    rows = landed_rows(git, index, registry, default).rows
     return any(row.key == key or number is not None and row.number == number for row in rows)

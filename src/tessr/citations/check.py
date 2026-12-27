@@ -3287,7 +3287,6 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     by_number = {entry.row.number: entry for entry in unbound}
     released = {number for number, entry in judgement.entries.items() if entry.state == RELEASED}
     waiting = names.next_of if names is not None else lambda member: None
-    said: list[Any] = []
 
     def possible(member: str) -> list[EntryState]:
         """The unbound entries that the file may be: several, where no text tells them apart, else the one that its title does
@@ -3350,9 +3349,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             return f"if it is that entry: {moving.LINE_ELSEWHERE_NEXT}; if it is a new document: {adopt}"
         if len(entries) == 1:
             return f"if it is that entry: {command('tessr relink', [entries[0].entry_id, member])}; if it is a new document: {adopt}"
-        if not said or said[0] is not entries:  # one list for every file that nothing tells
-            said[:] = entries, ", ".join(entry.entry_id for entry in entries)
-        listed = said[1]
+        listed = ", ".join(entry.entry_id for entry in entries)
         return (f"if it is one of the unbound entries {listed}: {command('tessr relink', [Blank('<its id>'), member])}; if it is a new document: "
                 f"{adopt}")
 
@@ -4815,7 +4812,9 @@ def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement],
             recorded = registry.repo_path(entry.row.locator)
             if recorded not in held or mine.get(entry.path) is None:
                 continue
-            same = history.follow_targets({entry.entry_id: (recorded, held[recorded])},
+            landed = held[recorded] if held[recorded] == mine[entry.path] or judgement.recorded is None else \
+                judgement.recorded.standing(default.commit, {recorded: held[recorded]}).get(recorded, held[recorded])
+            same = history.follow_targets({entry.entry_id: (recorded, landed)},
                                           {entry.path: mine[entry.path]}, forms)
             if entry.path in held or same[entry.entry_id] != entry.path:
                 out.append({"id": entry.entry_id, "path": entry.path, **({"held": True} if entry.path in held else {})})

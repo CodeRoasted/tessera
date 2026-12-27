@@ -42,7 +42,7 @@ from .ledger import recorded_removals as ledger_removals
 from .ledger import RELEASED as RELEASED  # re-exported: the citations package reads every entry state from here
 from . import moves as moving
 from .drafts import row_draft
-from .kept_places import MOST_NAMED, Retitled, SecondDocument, keep, says_number_alone
+from .kept_places import MOST_NAMED, Retitled, SecondDocument, keep, landed_rows, says_number_alone
 from .recorded_documents import RecordedDocuments, recorded_documents
 from .shown import History, drafted_places
 from .states import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, RESOLVING, SHALLOW, UNBOUND
@@ -461,8 +461,9 @@ def _place_of_others(git: Git, judgement: Judgement, absent: list[Row], default:
         return frozenset()
     ever = _ever_at(git, registry, list(lost.values()), tips)
     recorded.read_titles(blob for held in ever.values() for blob in held)
-    return frozenset(number for number, path in lost.items() if ever[path]
-                     and all(recorded.of_another(number, blob) for blob in ever[path]))
+    read = {path: [blob for blob in held if recorded.reads(blob)] for path, held in ever.items()}
+    return frozenset(number for number, path in lost.items() if read[path]
+                     and all(recorded.of_another(number, blob) for blob in read[path]))
 
 
 def _ever_at(git: Git, registry: Registry, paths: list[str], tips: list[str]) -> dict[str, list[str]]:
@@ -1697,14 +1698,11 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
     with no coordinate."""
     if coordinate is None:
         return False
-    tree = CommitTree(git, DEFAULT, coordinate)
     if registry.is_file:
         def keys() -> dict[str, str]:
-            data = tree.read(registry.path)
-            with leftout.of(tree):
-                return _row_keys(registry, table_keys(index.rows(data, registry)))
+            return _row_keys(registry, table_keys(landed_rows(git, index, registry, coordinate)))
         return row.locator[len(LOCATOR_MARK):] in remembered(("landed-keys", git.reader_key, registry, coordinate), keys)
-    return registry.repo_path(row.locator) in tree.files(registry.path)
+    return registry.repo_path(row.locator) in CommitTree(git, DEFAULT, coordinate).files(registry.path)
 
 
 def restorable(git: Git, index: DerivedIndex, judgement: Judgement, entry: EntryState, coordinate: str | None) -> bool:
@@ -1716,8 +1714,12 @@ def restorable(git: Git, index: DerivedIndex, judgement: Judgement, entry: Entry
         return False
     if registry.is_file:
         return True
-    blob = CommitTree(git, DEFAULT, coordinate).files(registry.path)[registry.repo_path(entry.row.locator)]
-    return judgement.recorded is None or not judgement.recorded.of_another(entry.row.number, blob)
+    path = registry.repo_path(entry.row.locator)
+    blob = CommitTree(git, DEFAULT, coordinate).files(registry.path)[path]
+    if judgement.recorded is None:
+        return True
+    standing = judgement.recorded.standing(coordinate, {path: blob})
+    return path not in standing or not judgement.recorded.of_another(entry.row.number, standing[path])
 
 
 def pending_next(registry: Registry, entry_id: str, default_ref: str, landed: bool, local: bool) -> str:
