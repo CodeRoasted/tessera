@@ -71,9 +71,12 @@ class Turn:
     left: dict[int, str]
     filled: int | None
 
-    @cached_property
     def files_said(self) -> str:
-        """The files that changed names, in the words of a `next:`, the same for each entry of the turn."""
+        """The files that changed names, in the words of a `next:`: the same for each entry of the turn, made once."""
+        return self._said
+
+    @cached_property
+    def _said(self) -> str:
         homes = [in_next(path, "") for path in _ordered(self.moved.values())]
         return f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
 
@@ -634,7 +637,7 @@ class ChangedNames:
         if turn.filled is not None:
             return self._emptied(turn, turn.filled)
         if self._once(self._two_readings, turn):
-            files = turn.files_said
+            files = turn.files_said()
             return (f"if the files changed names: {self._way(turn, number, chosen=True)}; if each number is right where it stands: give "
                     f"{files} each a new title")
         return self._way(turn, number)
