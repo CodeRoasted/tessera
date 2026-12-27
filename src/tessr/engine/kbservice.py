@@ -39,7 +39,7 @@ from ..citations.citations import foreign_line
 from ..config.config import McpPolicy
 from ..documents import address as grammar
 from ..foundation import notes
-from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, literal, operand, sent, visible
+from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, literal, operand, sent
 from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
@@ -47,7 +47,7 @@ from ..foundation.walk import DESCRIPTORS, TEXT, Folder, Misplaced, given, insid
 from .. import product_version
 from ..foundation.wire import build_digest, canonical_json
 from ..kb import kbfolder as folders, merge as merging, trust as trusting
-from ..kb.container import read_any, utf8
+from ..kb.container import read_any, utf8, writable
 from ..kb.verify import beside
 from .bounds import ADDRESS_KEYS, SHAPED, Measure
 from .connections import capacity
@@ -467,7 +467,7 @@ class KnowledgeService:
         try:
             data = given(entry, shell=False)
         except OSError as cause:
-            raise fail("E-KB-MEMBER", visible(path), "the file cannot be read", "a knowledge base file",
+            raise fail("E-KB-MEMBER", writable(path), "the file cannot be read", "a knowledge base file",
                        cause.strerror or type(cause).__name__, "name the knowledge base file the export wrote") \
                 from None
         utf8(entry.name)

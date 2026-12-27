@@ -38,7 +38,7 @@ from typing import Any
 from .archive import canonical, lines, zipped
 from .cited import cited_digest
 from .container import (BINDINGS, DEFAULT_MAX_LOAD_BYTES, FORMAT, MEMBERS, MERGE, README, SIGNATURE, Held, Merged,
-                        Piece, part_names, read_any, unread, utf8)
+                        Piece, part_names, read_any, unread, utf8, writable)
 from . import kbfolder as folders
 from .kbfolder import TRUST_FILE
 from .readme import row
@@ -47,7 +47,7 @@ from .export import write
 from .refusal import refused
 from .trust import Trust, load, vouched
 from .. import product_version
-from ..foundation.errors import TesseraError, file_in_next, in_next, key_in_next, operand, toml_in_next, visible
+from ..foundation.errors import TesseraError, file_in_next, in_next, key_in_next, operand, toml_in_next
 from ..foundation.walk import TEXT, Folder, inside, read
 from ..foundation.errors import command as suggested
 
@@ -557,7 +557,7 @@ def inputs_of(folder: Path, held: Folder, left: list[Left] | None = None) -> lis
             cause = refusal.__cause__
             if left is None or isinstance(cause, OSError) and cause.errno not in ITS_OWN:
                 raise
-            left.append(Left(visible(name), None, refusal))
+            left.append(Left(writable(name), None, refusal))
             continue
         if found is not None:
             out.append(found)

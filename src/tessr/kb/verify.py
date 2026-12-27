@@ -24,12 +24,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .container import DEFAULT_MAX_LOAD_BYTES, FORMAT, Merged, opened, read_any, utf8
+from .container import DEFAULT_MAX_LOAD_BYTES, FORMAT, Merged, opened, read_any, utf8, writable
 from .export import sidecar
 from .records import stamped
 from .refusal import refused
 from .trust import Trust, load, publisher, stale, vouched
-from ..foundation.errors import visible
 from ..foundation.walk import TEXT, given
 
 
@@ -48,7 +47,7 @@ def beside(file: Path, read: Callable[[Path], bytes] = given) -> bytes | None:
     except FileNotFoundError:
         return None
     except OSError as cause:
-        raise refused("E-KB-SIGNATURE", visible(str(sig)), "the part's signature cannot be read", "a readable signature "
+        raise refused("E-KB-SIGNATURE", writable(str(sig)), "the part's signature cannot be read", "a readable signature "
                       "file", cause.strerror or type(cause).__name__, "make the signature file readable") from cause
 
 
