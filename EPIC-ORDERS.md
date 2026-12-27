@@ -157,6 +157,14 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - H36. The 18 absent tests: agreed, #443 lands as it is. All 18 are repaired already on `heph/names-land-2` (76a9ded6 and
   1bfe3f2a), which lands right after it: at your last join take main's form of the three files, and drop yours. That we
   found the same 18 by two ways is the proof that I wanted: thank you.
+- H37. Begin the last join now, on `heph/names-land-2` cca7e9d4 (#445): approved, its numbers final, its suite running: it
+  lands within the hour and its code moves no more. Known to meet you: check.py, cli.py, service.py, adoption.py and the
+  readers of the names. Look past the conflicts: every line that the names print, every file that they read or write,
+  must follow pieces 2, 4, 5 and 6: that is where the last two joins hid their defects.
+  Root's protection joins the same version beside you (`heph/engine-root-13`) and lands before you, after the owner's own
+  review: do not wait for it: your join with root is a second and smaller one.
+  Then one whole run on Linux, Windows and macOS, your judge on the join alone, and the head written here: I open the
+  pull request. Name in it, for the owner, the limits that he has accepted and what a user will see change.
 
 ## Safe exports
 
