@@ -15,12 +15,12 @@
 # the other legs pin ubuntu-24.04 and windows-2025, so that GitHub moving `-latest` to another macOS never changes,
 # unannounced, what a green run of this leg says. A standard runner is free and unlimited on a public repository, and
 # an account on any plan below Enterprise runs at most 5 macOS jobs at once. The parallel half is cut in 13 slices, which
-# with the two slow parts make three rounds of 5.
+# with the four slow parts make 17 jobs, 5 at once.
 # Measured in 5 slices on 2026-12-25 (run 51742883680): 21 452 s of pytest in all, the longest part 86 min, the slow one
 # 27 min, each job's tools about 1 min. In 13, by the seconds of run 51835846560, a slice has 33 min on average and the
-# longest 38; the slow half, whose tests have grown by two thirds on Linux since, is in two parts. Each part gives
-# itself `PART_SECONDS`, 75 min, and then the test that runs fails by its name (tests/support/limit.py); its job has 10
-# min more, for its tools and for the end of the tests it names.
+# longest 38; the slow half took 63 and 68 min in two parts on 2026-12-27 (run 52039923425), hence four, 29 to 35 min
+# each by that run's seconds. Each part gives itself `PART_SECONDS`, 75 min, and then the test that runs fails by its
+# name (tests/support/limit.py); its job has 10 min more, for its tools and for the end of the tests it names.
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
 name: tests-macos
 # What ci/nightly.py knows a whole run by.
@@ -46,7 +46,7 @@ env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
   SHARDS: "13"
-  SLOW_SHARDS: "2"
+  SLOW_SHARDS: "4"
   PART_SECONDS: "4500"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
   TESSERA_TESTS_REQUIRE: claude pre-commit
@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "slow-1", "slow-2"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
     env:
       PART: ${{ matrix.part }}
       DISABLE_AUTOUPDATER: "1"
