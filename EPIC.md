@@ -245,7 +245,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    where git makes a true link, the knowledge folder and its trust file behind it are refused, eight cases of eight, by the
    door already open; where git writes the link as a plain file, they are refused too, by another code; the manual's
    example replays, and git can take away a folder that the engine served. The
-   judge of the join refuses a76afd00 for now: a finding can be lost where an older version of a file cannot be read; a
+   judge of the join refuses a76afd00 for now: the findings are not the same as
+   without a version that cannot be read (15 red cases written, twin histories among them); a
    notice that takes a path out of a printed line; requests at once over a failing file. Honest use is main's, line for
    line. Repairs at work (`--join-5-repairs`).
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
