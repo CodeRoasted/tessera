@@ -229,7 +229,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 10:34 UTC: the last join is in work, its merge not committed yet; a builder and a tester.
+Last look: 2026-12-27 11:05 UTC: the last join is in work, its merge about to be pushed; a builder and a tester.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
