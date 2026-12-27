@@ -166,7 +166,8 @@ is judged as one, its path written `<scope>::<path>`.
   - **A text that fails proves nothing** where the Ledger recorded it for no Entry and it replaced none that reads: the
     number of that place stays unbound.
   - **Where only the version that fails could tell** whether the branch or the Default branch made an exchange, it is
-    refused with its ways out. With the texts edited since, the notice of the changed titles is all that is sure.
+    refused with its ways out. With the texts edited since, the notice of the changed titles is all that is
+    given, and it can lack.
   - **The limit.** Where a merge commit's own version of a document fails, and its two sides give the document different
     names, a change of names on a branch can pass with the notice alone, and the Default branch turn red once it lands.
     The owner accepts it.
