@@ -225,7 +225,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    lists, and the final content of piece 7, whose rule now holds for their lines too. Its first whole Linux run
    ([52024087912](https://github.com/CodeRoasted/tessera/actions/runs/52024087912), at 7727653a) stopped at the preflight:
    15 failed of 1,997: words that the rule changed, exemptions to bring up to date, five measures of time that pass here
-   alone, one house rule. All settled at 5bc2c8b4; the whole run again: [52031429064](https://github.com/CodeRoasted/tessera/actions/runs/52031429064).
+   alone, one house rule. All settled at 5bc2c8b4; the whole run
+   again, [52031429064](https://github.com/CodeRoasted/tessera/actions/runs/52031429064): **20,448 passed, 4 failed**, being read.
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
    136af528), and what the join repaired (its list is in the messages of its commits).
    Then, once piece 7 and the names that change hands are on main: that main merged, one whole Linux run and the changed
