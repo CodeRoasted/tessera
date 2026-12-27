@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H35 and A8
+Orders read: up to H36 and A8
 
 # Epic: hostile files, for dev7
 
@@ -85,15 +85,9 @@ rounds found some of those reasons false. All were read again; a new one must be
 
 ## Questions for the owner
 
-1. **Absent tests in #443 (by the rule of H35).** Seen by collecting the names here with the tests' system flags set as on
-   each system, not by a run there: beside Linux, Windows lacks 18 names and macOS 1. Of them #443 brings 10:
-   `tests/doors/test_hint_folder.py` (9, Windows) and the case `name-line-feed` of `tests/doors/test_cli_squash_text.py`
-   (Windows and macOS). Main has the other 8 already, in `tests/foundation/test_gitio_paths_beside_a_pathspec.py`.
-   17 are marked on `--join-5` (892bc82e). The last one waits: its file cites the draft id that became `AC-647`, and the
-   hook takes neither id until #443 is on main; the change is written and tried.
-   Recommendation: let #443 land as it is validated, since it changes no product code to repair this; the join repairs all
-   18 before the release. **Until the join lands, a release's verdict on Windows and macOS would miss them.** If you want
-   it sooner: a commit of tests alone, right after #443.
+None is open. Decided (H36): #443 lands as it is; the 18 tests absent on Windows or macOS are repaired on
+`heph/names-land-2` (76a9ded6, 1bfe3f2a), which lands right after it. At the last join main's form of the three files
+(`test_hint_folder.py`, `test_cli_squash_text.py`, `test_gitio_paths_beside_a_pathspec.py`) is taken, and ours dropped.
 
 Decided (H34): on Windows the narrow limit stands in dev7, said in one sentence of the guide and of the
 decision record: a program that already runs on the machine, with the right to change the clone, can swap a folder for a
@@ -248,5 +242,5 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    - The judge drew some 2,600 histories where a version cannot be read: no wrong rewrite, no right line refused, no
      changed answer without a notice.
    **It waits for main:** #443, validated, lands today, then the names that change hands, `heph/names-land-2` (H35).
-   Then: that main merged (main's side for the three test files of #444), the last absent test marked, both runs again,
+   Then: that main merged (main's side for the three test files of #444 and for the three of H36), both runs again,
    the judge's "accepted", the commits grouped, the owner's page, `Status: done`.
