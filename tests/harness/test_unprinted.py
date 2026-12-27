@@ -33,7 +33,8 @@ def test_a_failing_test_prints_no_environment(tmp_path: Path, shows: str):
         f"    {SHOWS[shows]}\n".replace(VALUE, VALUE[:4] + "' + '" + VALUE[4:]))
     done = run_bounded([INTERPRETER, "-m", "pytest", "-vv", "-p", "no:cacheprovider", "-p", "support.unprinted",
                         "test_shown.py"], cwd=tmp_path, capture_output=True, encoding="utf-8",
-                       env={**windows_environment(), "PATH": "/usr/bin:/bin", "CI": "true", "PYTHONPATH": str(REPO / "tests")})
+                       env={**windows_environment(), "PATH": "/usr/bin:/bin", "CI": "true", "PYTHONUTF8": "1",
+                            "PYTHONPATH": str(REPO / "tests")})
     said = done.stdout + done.stderr
     assert "1 failed" in said, said
     assert VALUE not in said, "the environment's value is printed"

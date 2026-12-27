@@ -374,9 +374,9 @@ CATALOG: dict[str, Code] = {
         EXIT_ENVIRONMENT,
         (
          "No engine answered within 15 s of being started, this process cannot create the socket it reaches its"
-         " engine with, a directory stands where the engine writes its state file, or a link leads a file that Tessera"
-         " names itself out of the clone or into its git directory. The refusal's next: line says"
-         " what to do."),
+         " engine with, a directory stands where the engine writes its state file, a link leads a file that Tessera"
+         " names itself out of the clone or into its git directory, or root's command met a clone, a remote or a file that"
+         " another account controls. The refusal's next: line says what to do."),
         "docs/user-guide/019-engine-and-command-line.md#1-the-engine"),
     "E-ENGINE-VERSION": Code(
         EXIT_ENVIRONMENT,
@@ -1440,21 +1440,20 @@ class Diagnostic:
 
     def to_json(self) -> dict[str, Any]:
         """The wire shape; a location in a file of the judged tree, which starts with its `path`, written from the
-        folder of the request served (`from_folder`). Each value is as the text of the error shows it (ADR-26.2.24.11)."""
+        folder of the request served (`from_folder`)."""
         located = bool(self.path) and self.location.startswith(self.path)
         out: dict[str, Any] = {
             "code": self.code,
-            "location": visible(from_folder(self.location) if located else self.location),
-            "message": visible(self.message),
-            "expected": visible(self.expected),
-            "found": visible(one_line(self.found)),
-            "next": visible(self.next),
+            "location": from_folder(self.location) if located else self.location,
+            "message": self.message,
+            "expected": self.expected,
+            "found": self.found,
+            "next": self.next,
         }
         if self.suggestions:
-            out["suggestions"] = [{name: visible(value) if isinstance(value, str) else value for name, value in item.items()}
-                                  for item in self.suggestions]
+            out["suggestions"] = [dict(item) for item in self.suggestions]
         if self.after:
-            out["after"] = visible(self.after)
+            out["after"] = self.after
         return out
 
     @staticmethod

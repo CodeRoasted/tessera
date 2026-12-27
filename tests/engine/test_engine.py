@@ -594,7 +594,7 @@ STARTS_APART_SECONDS = 2.0
 """The least time between two engine starts of one client (ADR-3.2)."""
 _SERVING = re.compile(r"\S+ tessr engine (\d+): serving at most \d+ connections? "
                       r"\(descriptor budget \d+, \d+ workers? for \d+ CPUs?\)")
-_GITS = re.compile(r"\S+ tessr engine \d+: git is .+ for a remote subcommand and .+ for a clone subcommand")
+_GITS = re.compile(r"\S+ tessr engine \d+: a clone subcommand starts git by (?:the file that PATH names|its own binary)")
 _LOST_THE_LOCK = re.compile(r"\S+ tessr engine: another engine already serves this clone")
 
 
@@ -621,7 +621,7 @@ def _served_by_one(world, repo: Path, log: str, env: dict[str, str]) -> int:
     git_lines = 1 if os.name == "nt" else 0
     assert len(told) == 1 + git_lines and _SERVING.fullmatch(told[0]) and all(map(_GITS.fullmatch, told[1:])), (
         f"the valid start logged other lines than the one saying how many connections it serves, then, on Windows, "
-        f"the one naming the gits it starts, and those of the starts that lost the lock: {written}")
+        f"the one saying by which git it starts, and those of the starts that lost the lock: {written}")
     assert int(_SERVING.fullmatch(told[0])[1]) == endpoint(repo)["pid"], (told[0], endpoint(repo))
     assert len(lost) <= elapsed // STARTS_APART_SECONDS, (
         f"{len(lost)} starts lost the lock in a command of {elapsed:.2f} s, whose client starts one engine every "

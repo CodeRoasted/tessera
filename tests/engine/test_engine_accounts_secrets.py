@@ -13,7 +13,7 @@ import pytest
 
 from support import kbimport
 from support.accountgits import Between, partial, unfetched
-from support.accounts import PYTHON, ROOT, Accounts, lines, refused, set_aside
+from support.accounts import PYTHON, ROOT, SUDO_NEXT, Accounts, lines, refused, set_aside
 from support.kbrepos import Sandbox, scoped_fixture
 
 UMASKS = [0, 0o022, 0o077]
@@ -250,7 +250,7 @@ def test_a_knowledge_folder_s_cache_is_root_s_own(two, tmp_path, cache):
     refused(said, found=str(two.user), following="set XDG_CACHE_HOME to a folder of root's, then run the command again")
     assert engines == [], "root's command started an engine"
     under_sudo = two.tessr(ROOT, folder.parent, "find", "adr", "vault", env={**env, "SUDO_UID": str(two.user)})
-    refused(under_sudo, following="run it without sudo")
+    refused(under_sudo, following=SUDO_NEXT)
     own = two.root / "cache-of-root"
     two.as_root("mkdir", str(own))
     said = two.tessr(ROOT, folder.parent, "find", "adr", "vault", env={**env, "XDG_CACHE_HOME": str(own)})

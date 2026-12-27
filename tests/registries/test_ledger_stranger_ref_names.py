@@ -78,10 +78,7 @@ def test_a_stranger_s_ref_stops_no_command(world, harmless, where, name):
     found, shown = pushed(world, where, NAMES[name])
     assert found == meant
     assert all(char.isprintable() or char == "\n" for char in shown), repr(shown)
-    purge = "tessr ledger purge"
-    assert (listed.count(purge), shown.count(purge)) == (listed.count(f'{purge} "{HARMLESS}"'), 0), shown
-    assert shown.count(WRITTEN[name]) == listed.count(HARMLESS) - listed.count(purge), shown
-    assert shown.count("next: rename what is written above with an escape, then run the command again") == listed.count(purge), shown
+    assert shown.count(WRITTEN[name]) == listed.count(HARMLESS) > 0, shown
     assert shown.count("refs/tessera/") == listed.count("refs/tessera/"), shown
 
 

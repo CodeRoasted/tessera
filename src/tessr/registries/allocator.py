@@ -970,11 +970,16 @@ class Allocator:
         under another remote or names another remote's view (`fetchlines.foreign`): the view may then hold what that remote
         served. Answers the keys moved. It ends: each turn but the last needs a mark that moved during the one before."""
         moved: list[str] = []
-        for (registry, head), judged in sorted(heads.items(), key=lambda item: item[0]):
-            while (move := self._following(registry, head, judged, refuse)) is not None:
-                if advance(self.runtime, [move]):
-                    moved.append(registry)
-                    break
+        left = sorted(heads.items(), key=lambda item: item[0])
+        while left:
+            turn: dict[str, tuple[str, str | None]] = {}
+            waiting = [((registry, head), judged) for (registry, head), judged in left
+                       if turn.setdefault(registry, (head, judged)) != (head, judged)]
+            moves = self._following(turn, refuse)
+            written = advance(self.runtime, moves)
+            moved += written
+            left = sorted([*waiting, *(((move.registry, move.head), turn[move.registry][1]) for move in moves
+                                       if move.registry not in written)], key=lambda item: item[0])
         return moved
 
     def reset_mark(self, registry: str, commit: str, counter: int, planned: str | None) -> None:
@@ -996,26 +1001,24 @@ class Allocator:
             if self.runtime.end_high_water(registry, at):
                 return
 
-    def _following(self, registry: str, head: str, judged: str | None, refuse: Callable[[Marked], None]) -> Advance | None:
-        """The move of the mark of `registry` to `head`, by the mark that stands now; None where it does not move."""
+    def _following(self, heads: dict[str, tuple[str, str | None]], refuse: Callable[[Marked], None]) -> list[Advance]:
+        """The moves of the marks that `heads` takes further, each by the mark that stands now: by key, a head and the mark
+        that it was read by. The heads are read together, whatever their number."""
         marks = self.runtime.high_water_read()
         if marks is None:
-            return None
-        mark = marks.get(registry)
-        if mark is None and judged is not None or mark is not None and mark["ledger"] == head:
-            return None
-        if mark is not None:
-            stands = next(iter(self._marked({registry: mark}, {registry: head})), None)  # none for a mark on a copy
-            if stands is not None and stands.standing != LEVEL:
-                if stands.standing != BEHIND and mark["ledger"] != judged:
+            return []
+        reached = {key: head for key, (head, judged) in heads.items()
+                   if (marks[key]["ledger"] != head if key in marks else judged is None)}
+        for stands in self._marked({key: marks[key] for key in reached if key in marks}, reached):  # none for a mark on a copy
+            if stands.standing != LEVEL:
+                if stands.standing != BEHIND and stands.seen != heads[stands.registry][1]:
                     refuse(stands)
-                return None
-        if not self.state.local_mode and fetchlines.foreign(self.git, self.remote):
-            return None
-        found = ledger.read_head(self.git, head)
-        if found is None or found.registry != registry:
-            return None
-        return Advance(registry, None if mark is None else mark["ledger"], head, found.counter)
+                del reached[stands.registry]
+        if not reached or not self.state.local_mode and fetchlines.foreign(self.git, self.remote):
+            return []
+        read = ledger.read_heads(self.git, list(reached.values()))
+        return [Advance(key, marks[key]["ledger"] if key in marks else None, head, found.counter)
+                for key, head in reached.items() if (found := read[head]) is not None and found.registry == key]
 
     def _refuse_unheld(self, mark: Marked) -> None:
         """Refuse a read whose head is of another history than `mark`, which moved since, as rule 1 refuses one: no mark holds

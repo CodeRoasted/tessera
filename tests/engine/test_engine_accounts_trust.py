@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.accounts import ROOT, Accounts, refused
+from support.accounts import ROOT, Accounts, as_owner, refused
 
 EXPECTED = "a clone that root owns, or one that root's own git configuration trusts"
 """What a refusal of root expects, wherever the folder is another account's."""
@@ -50,7 +50,7 @@ exit $code
 
 def told_the_owner(two, said, place: Path) -> None:
     """The refusal names `place` and the user, and says to run it as the user; nothing it prints names the setting."""
-    refused(said, found=(str(place), str(two.user)), following=f"run it as {two.user}")
+    refused(said, found=(str(place), str(two.user)), following=as_owner(two.user))
     text = (said.out + said.err).decode("utf-8", "replace")
     assert f"expected {EXPECTED}" in text, f"`expected` says whose clone root is served in: {said}"
     assert "safe.directory" not in text and "git config " not in text, f"no line gives root the setting: {said}"

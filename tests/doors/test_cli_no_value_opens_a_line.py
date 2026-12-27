@@ -139,14 +139,13 @@ def test_an_answer_in_json_parses_to_the_value_and_holds_no_raw_character(world,
 
 
 @NAMES
-def test_an_error_in_json_holds_a_key_as_its_escape(world, clone, name):
+def test_an_error_in_json_parses_to_the_key_and_holds_no_raw_character(world, clone, name):
     # refs: AC-39
     write_lf(clone / ".tessera/registries.toml", f"schema = 15\n[{json.dumps(name)}]\na = 1\n")
     said = world.tessr(clone, "status", "--json")
     assert said.code != 0 and not RAW.search(said.out), said
     told = json.loads(said.out)["error"]
-    texts = [value for one in (told if isinstance(told, list) else [told]) for value in one.values() if isinstance(value, str)]
-    assert any(WRITTEN[name] in text for text in texts) and not [text for text in texts if "\n" in text], texts
+    assert name in " ".join(one["location"] for one in (told if isinstance(told, list) else [told])), told
 
 
 @pytest.mark.parametrize("name", ["x y", "x\x1b[31m\u202ey"], ids=["plain", "escapes"])

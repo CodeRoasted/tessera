@@ -2745,6 +2745,15 @@ class Reach:
                 self._viewed = ((state.coordinate, state.remote, tuple(state.ledger_keys())), view)
         return tree, state, errors, readable, form
 
+    def as_fetched(self, view: dict[str, str]) -> "Reach | None":
+        """This reading as one after the run's own fetch, which left `view`: None where it read another view, or where the
+        clone's last fetch did not answer for it, since its projection then differs."""
+        if not self.readable or self.ledgers.view != view or not self.ledgers.answered:
+            return None
+        same = copy.copy(self)
+        same._observed = True
+        return same
+
     @property
     def readable(self) -> bool:
         """Whether C1 lets the other arms run (`configuration`)."""

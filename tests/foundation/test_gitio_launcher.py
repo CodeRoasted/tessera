@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from support.environment import sent
+from support.serving import bringing
 from support.world import WAIT_SECONDS, write_lf
 from tessr.doors.client import ENGINE_FLAGS, _engine_interpreter
 from tessr.foundation import gitio
@@ -180,11 +182,16 @@ def test_ac484_the_engine_starts_the_real_binary_for_a_clone_subcommand_and_the_
     trace = tmp_path / "trace"
     trace.mkdir()
     log = tmp_path / "engine.log"
-    engine = _serving(world, clone, {**world.env, "PATH": path, "GIT_TRACE2_EVENT": str(trace)}, log)
+    env = {**world.env, "PATH": path}
+    engine = _serving(world, clone, env, log)
+
+    def asked_for(place: str, body: dict) -> tuple[int, str]:  # by no client, whose own gits would stand in the trace
+        return sent(clone, "POST", place, bringing(clone, body, {**env, "GIT_TRACE2_EVENT": str(trace)}))
+
     for _ in range(REQUESTS):
-        world.tessr(clone, "resolve", "DN-1")
-    fetched = world.tessr(clone, "system", "fetch")
-    assert fetched.code == 0, fetched
+        asked_for("/v1/resolve", {"address": "DN-1", "tree": "worktree"})
+    fetched = asked_for("/v1/fetch", {"plan": False})
+    assert fetched[0] == 200, fetched
     world.stop_all()
     engine.wait(WAIT_SECONDS)
     processes = _processes(trace)
@@ -204,9 +211,9 @@ def test_ac484_the_engine_starts_the_real_binary_for_a_clone_subcommand_and_the_
     assert through_launcher == [], f"clone subcommands not started by the engine's {interpreter}: {through_launcher}"
     by_binary = [record for record in remote_gits if record["ancestry"][0] != "git.exe"]
     assert by_binary == [], f"remote subcommands the launcher did not start: {by_binary}"
-    real = next(record["argv"][0] for record in questions if record["ancestry"][0] == interpreter)
     named = log.read_text("utf-8")
-    assert f"git is {launcher} for a remote subcommand and {real} for a clone subcommand" in named, named
+    assert named.count("a clone subcommand starts git by its own binary") == 1, named
+    assert "git.exe" not in named, f"the log holds the path of a git, which `PATH` gave: {named}"
 
 
 @WINDOWS_ONLY
@@ -239,7 +246,7 @@ def test_ac484_under_msystem_and_a_path_of_the_launcher_alone_a_clean_filter_see
     expected = recorded.read_text("utf-8").splitlines()
     recorded.unlink()
     _serving(world, clone, env, tmp_path / "engine.log")
-    checked = world.tessr(clone, "check", "--tree", "worktree")
+    checked = world.tessr(clone, "check", "--tree", "worktree", env=env)
     assert recorded.exists(), f"the clean filter never ran under the engine: {checked}"
     found = recorded.read_text("utf-8").splitlines()
     assert found[0] == expected[0], f"MSYSTEM {found[0]!r} under the engine, {expected[0]!r} outside it"

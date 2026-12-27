@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from support.accountgits import partial
-from support.accounts import PYTHON, ROOT, Accounts, lines, refused
+from support.accounts import PYTHON, ROOT, Accounts, as_owner, lines, refused
 from support.appending import APPEND
 from support.world import WAIT_SECONDS, write_sitecustomize
 
@@ -398,7 +398,7 @@ def test_a_clone_replaced_just_after_root_s_command_found_it_is_refused(two, pos
     engines = two.engines()
     two.no_engine("after its idle time", WAIT_SECONDS - (time.monotonic() - began))
     unchanged(two, outside, before)
-    refused(said, found=str(two.user), following=f"run it as {two.user}")
+    refused(said, found=str(two.user), following=as_owner(two.user))
     assert engines == [], "root's command started an engine in the user's clone"
 
 

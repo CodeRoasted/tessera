@@ -9,9 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.accounts import ROOT, UNREACHABLE, Accounts, lines, refused, refused_at_once
-
-SUDO_NEXT = "run it without sudo"
+from support.accounts import ROOT, SUDO_NEXT, UNREACHABLE, Accounts, lines, refused, refused_at_once
 
 
 @pytest.fixture

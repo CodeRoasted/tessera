@@ -491,6 +491,7 @@ may filter on and what each filter leaves, with no text.
     `next:` or message depends on whether the ledgers were just fetched rewritten to the after-fetch form, the form
     `--fetched` gives, and the stamp ending ` (fetched by this run)`. Only a fetch that moves a ref judges again.
     The answer is the one the second judgement would give, so equal stamps still mean equal answers.
+    `brief` and `resolve` refuse again in the after-fetch form, on what the first judgement read of the ledgers.
   - **A Ledger that rule 1 of ADR-2.2 refuses to read starts it too**, before any judgement
     (AC-628). The commit hook fetches there as for a Registry with no Ledger. So a Ledger repaired on the
     remote is read again by the next `check`, `resolve`, `brief` or commit, with nothing to run first. Every other
@@ -3874,15 +3875,14 @@ or that the build stood.
   engine or a door, each character that section 2.24.14 escapes is written as its escape. UGD-20.1 lists them, with the
   form of each. It holds for every account. The lines of git's words are joined first, by ` | ` (UGD-18.5).
   - **The escape is the rule, whatever the field.** The texts are a refusal, a notice, a plan, a question and an answer;
-    an error in JSON, that of `--json`, of the engine and of the MCP door, in each field that a text of it prints; a
-    message, a finding and a card of the language server; the `systemMessage` and the note of a prompt or a session; and
-    each line of a log. A field that the code does not know is escaped on one line. No list says what to escape. The
+    a message, a finding and a card of the language server; the `systemMessage` and the note of a prompt or a session;
+    and each line of a log. A field that the code does not know is escaped on one line. No list says what to escape. The
     list below says what is not, and why:
     - **The text of a document that a command is asked for**, `text` and `table_header` in `tessr brief`, or a file that
       a plan shows whole. It is what the reader asked to see, and its lines are its own. A passage that `tessr find`
       prints is not one: an agent reads it among others that it did not choose. So each of its lines is escaped, and
       `tessr` indents it by four spaces.
-    - **An answer in JSON**, that of `--json`, of a tool of the MCP door and of the engine. A program opens the path or
+    - **An answer or an error in JSON**, that of `--json`, of a tool of the MCP door and of the engine. A program opens the path or
       compares the title that it reads there. So a field parses to the value itself, and the characters above are
       written there in JSON's own escapes, `\u202e` for U+202E.
     - **The line breaks and tabs that `tessr` writes in a text of several lines of its own**, such as a diff, a plan or

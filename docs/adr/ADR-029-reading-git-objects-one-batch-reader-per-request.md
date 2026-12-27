@@ -226,9 +226,9 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   engine starts a `clone` subcommand by R and a `remote` subcommand by L. How a fetch or a push finds `ssh`, a
   credential helper, a proxy or a company's wrapper is then how a user's own `git` finds them, since it is the same
   process tree.
-- **L and R are facts of one environment**, and the engine remembers them for it alone. The engine's log says, once for
-  each environment, whether it starts git by R or by L, and names neither: each lies in a folder of `PATH` (ADR-3.2.2,
-  *Secrets*). When the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the
+- **L and R are facts of one environment**, and the engine remembers them for it alone. The engine's log says once
+  for each L, however many environments find it, whether git starts by R or by L, and names neither: each lies in a
+  folder of `PATH` (ADR-3.2.2, *Secrets*). When the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the
   engine forgets both, and the next git call of that environment resolves them again.
 - **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
   questions to save fewer process starts. The first rule above holds for every process, since it starts none.

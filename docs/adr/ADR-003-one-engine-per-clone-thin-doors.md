@@ -568,10 +568,11 @@ mark. The `next:` never sends a mint again, which would take a second number.
 setuid program of root's runs root's commands, whichever account started it.
 
 - **`sudo` is refused everywhere.** Root's command that needs a clone or a knowledge folder fails `E-ENGINE-UNREACHABLE`
-  where `SUDO_UID`, which `sudo` sets, holds anything but `0`. Its `next` is `run it without sudo`. It fails before
-  `tessr` starts a git, writes a file or starts an engine. So do the hook of a `sudo git commit` and each request of a
-  door. An engine of root's refuses such a request too, so it never remembers such an environment. In a command of any
-  other account, the variable says nothing.
+  where `SUDO_UID`, which `sudo` sets, holds anything but `0`. Its `next` is `run it from your own account's shell,
+  without sudo; if this is a shell that sudo opened, leave it first`. It fails before `tessr` starts a git, writes a
+  file or starts an engine. So do the hook of a `sudo git commit` and each request of a door. An engine of root's
+  refuses such a request too, so it never remembers such an environment. In a command of any other account, the variable
+  says nothing.
   - **Why.** With that variable, a git of root's trusts a clone of the account that it names, and runs as root each
     program that the clone's configuration names, such as `core.fsmonitor`. Any process of that account can write that
     configuration. Where the clone is root's but its folder is the account's, it can also put a clone of its own at the
@@ -625,7 +626,8 @@ setuid program of root's runs root's commands, whichever account started it.
   another account, where root's `safe.directory` names that checkout.
   - **Where it does not, root is refused** `E-ENGINE-UNREACHABLE`, before `tessr` writes a file or starts an engine.
     `expected` is `a clone that root owns, or one that root's own git configuration trusts`, `found` names the folder
-    and its owner, and `next` is `run it as <owner>`. So it is for a Scope's store.
+    and its owner, and `next` is `run it as the account that owns the clone (<owner>); in a container or a CI job, start
+    the job as that user`. So it is for a Scope's store.
   - **No line of `tessr`'s gives root a `safe.directory` command.** Nor does one name that setting to add a value, but
     for the refusal of a remote, after a condition (below). Another account can have put its own clone at the path a
     moment before, or before the command began. `tessr` cannot tell that clone from a checkout that root was meant to
@@ -871,9 +873,10 @@ setuid program of root's runs root's commands, whichever account started it.
     and so must the folder that the link names. Or root's `safe.directory` must name the folder that holds `.tessera/`,
     in the forms above. Otherwise the command fails `E-ENGINE-UNREACHABLE`, starts no engine and looks no further up.
     `expected` is `a knowledge folder that root owns, or one that root's own git configuration trusts`, `found` names
-    the folder and its owner, and `next` is `run it as <owner>`. Where they are all root's, the files are read by their
-    path, since a container platform mounts them as links. Where `safe.directory` was needed, they are read as those of
-    a clone of another account: from the open folder, through no link, and never one that is no regular file.
+    the folder and its owner, and `next` is `run it as the account that owns the folder (<owner>); in a container or a
+    CI job, start the job as that user`. Where they are all root's, the files are read by their path, since a container
+    platform mounts them as links. Where `safe.directory` was needed, they are read as those of a clone of another
+    account: from the open folder, through no link, and never one that is no regular file.
   - **What breaks if this is wrong.** With no trust given, a link at `trust.toml` to `/dev/zero` fills the memory of
     root's engine, and a named pipe there stops each of root's commands for ever.
 - **An engine of another account is left alone.** While the lock is held and `engine.json` belongs to another account, a

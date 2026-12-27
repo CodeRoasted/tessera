@@ -448,6 +448,8 @@ _REAL_BINARIES: MutableMapping[str, str] = environments.Remembered("real binarie
 """What `real_binary` answered for each launcher, in the engine on Windows: asked once per launcher, forgotten with the
 launcher when either no longer starts."""
 _RESOLVING = threading.Lock()
+_TOLD: dict[str, str] = {}
+"""The binary of each launcher as the engine's log last told it: the environments that find the same one share its line."""
 _REPORT: list[Callable[[str], None]] = []
 """The engine's log, once `look_behind_launcher` named it: only the engine looks behind a launcher (ADR-29.2.3), and
 only the engine says that it skipped a remote (`_skipped_remote`)."""
@@ -520,7 +522,9 @@ def started_by(path: str | None, args: tuple[str, ...], env: dict[str, str]) -> 
             except OSError as exc:
                 raise SpawnRefused(exc) from exc
             _REAL_BINARIES[launcher] = real
-            _REPORT[0]("a clone subcommand starts git by " + ("the file that PATH names" if real == launcher else "its own binary"))
+            if _TOLD.get(launcher) != real:
+                _TOLD[launcher] = real
+                _REPORT[0]("a clone subcommand starts git by " + ("the file that PATH names" if real == launcher else "its own binary"))
     return (launcher, env) if real == launcher else (real, without_msystem(env))
 
 
@@ -530,6 +534,7 @@ def forget_git(path: str | None, launcher: str | None) -> None:
     _GIT_PROGRAMS.pop(path or "", None)
     if launcher is not None:
         _REAL_BINARIES.pop(launcher, None)
+        _TOLD.pop(launcher, None)
 
 
 WATCH_SECONDS = 0.1

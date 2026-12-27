@@ -2404,7 +2404,8 @@ class Service:
         """What `check` reads of the tree `tree_label` names, in its order (`checking.Reach`), as `judged` reads it;
         `observed`, after the run's own fetch of the ledgers, which shows they were fetched (ADR-8.2); `read`, as
         `judged` reads it."""
-        return checking.Reach(self.git, self.index, tree_label, self._cache, self._answered_view, overlay,
+        return checking.Reach(self.git, self.index, tree_label, self._cache,
+                              self._ledgers_read if observed else self._answered_view, overlay,
                               opened=opened, observed=observed, read=read)
 
     def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
@@ -3187,7 +3188,7 @@ class Service:
                                                       judged.snapshot.coordinate):
             snapshot = judged.snapshot
             judged = run.reading(lambda: checking.run(
-                git, self.index, tree_label, changed, self._cache, self._answered_view, buffers, proposed, True,
+                git, self.index, tree_label, changed, self._cache, self._ledgers_read, buffers, proposed, True,
                 snapshot=snapshot, first=first, refreshed=True, history=history, editor=editor, was=told))
             judged.fetched = checking.FETCHED_BY_RUN
         if judged.snapshot is not None:
@@ -4786,7 +4787,8 @@ class Service:
         counting the fetch as observed (`observed`, ADR-8.2). When it refuses with a finding whose `next:` names the
         refresh (`checking.asks_fetch`), or `argument` names a scope whose record of a tip kept out this build has
         outlived (`scopes.outlived`, ADR-33.2.3), and `refresh`, the CLI door's lazy fetch, fetched them, the same tree
-        is judged again, as an answer after a fetch, and that answer alone is given; else the first. Never for the
+        is judged again, as an answer after a fetch, and that answer alone is given; else the first. A fetch that left the
+        view as the first judgement read it leaves what that one read of it (`checking.Reach.as_fetched`). Never for the
         staged tree; and a stamped answer's tree is judged again only when no write changed it during the fetch
         (`checking.unwritten`), else the first is given.
         `stamped` adds the tree's stamp, computed once, before the first answer. Every answer ends with the ledger
@@ -4812,8 +4814,11 @@ class Service:
             if refused is not None:
                 run.settle(state, refused.diagnostics)
 
+            brought = run.fetched
+            unmoved = None if brought.scopes or brought.refused else reach.as_fetched(brought.view)
+
             def again() -> dict[str, Any]:
-                reach = self._reach(tree_label, overlay, opened=tree, observed=True, read=True)
+                reach = unmoved or self._reach(tree_label, overlay, opened=tree, observed=True, read=True)
                 _, state, configuration = self._configured(reach)
                 return {**answer(reach, configuration, True), **self._ledger_stamp(state, checking.FETCHED_BY_RUN)}
             return {**coordinate, **run.reading(again)}

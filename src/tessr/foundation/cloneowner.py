@@ -20,6 +20,7 @@ from .opened import ROOT, UNREACHABLE, Folder, account, is_root
 SETTING = "safe.directory"
 _SERVED = "a clone that root owns, or one that root's own git configuration trusts"
 _KNOWLEDGE = "a knowledge folder that root owns, or one that root's own git configuration trusts"
+LEAVE_SUDO = "run it from your own account's shell, without sudo; if this is a shell that sudo opened, leave it first"
 _NEEDED = ("open", "mkdir", "rename", "rmdir", "stat", "unlink")
 _OF_THE_CLONE = frozenset({"local", "worktree"})
 
@@ -36,7 +37,7 @@ def refuse_sudo(variables: Mapping[str, str]) -> None:
     trusts the clones of that account."""
     if is_root() and variables.get("SUDO_UID", "0") != "0":
         raise fail(UNREACHABLE, "SUDO_UID", "git, which trusts the account that ran sudo, would run with root's rights each "
-                   "program that the clone's owner names", "a command run without sudo", "a command run by sudo", "run it without sudo")
+                   "program that the clone's owner names", "a command run without sudo", "a command run by sudo", LEAVE_SUDO)
 
 
 def refuse_unchecked(variables: Mapping[str, str]) -> None:
@@ -88,12 +89,14 @@ def _names(value: str, place: str) -> bool:
     return os.path.realpath(value) == place
 
 
-def untrusted(place: str, found: str, owner: int, message: str = "root's command in the clone of another account",
-              served: str = _SERVED) -> TesseraError:
-    """The refusal of the clone, the store or the knowledge folder `place`, whose folder `found` belongs to `owner`."""
+def untrusted(place: str, found: str, owner: int, message: str = "root would run any program that this clone's git "
+              "configuration names, and another account owns the clone", served: str = _SERVED, owned: str = "clone") -> TesseraError:
+    """The refusal of the clone, the store or the knowledge folder `place`, whose folder `found` belongs to `owner`. A container
+    can have no name for that account, so its number is said to be one."""
     who = account(owner)
-    return fail(UNREACHABLE, place, message, served,
-                f"{visible(found)}, which belongs to {who}", f"run it as {who}")
+    named_so = f"user id {who}" if who == str(owner) else who
+    return fail(UNREACHABLE, place, message, served, f"{visible(found)}, which belongs to {who}",
+                f"run it as the account that owns the {owned} ({named_so}); in a container or a CI job, start the job as that user")
 
 
 _TRUSTED_BY = re.compile(re.escape(SETTING) + r" ([^\r\n]+)")
@@ -128,7 +131,8 @@ def disowned(place: str) -> TesseraError:
         owner = ROOT
     if owner != ROOT:
         return untrusted(place, place, owner)
-    return fail(UNREACHABLE, place, "git refused the owner of a folder of the clone", _SERVED, place,
+    return fail(UNREACHABLE, place, "git refused this clone because another account owns it, or owned it a moment ago",
+                _SERVED, place,
                 "run it as an account that is not root")
 
 
@@ -266,7 +270,7 @@ def enter_knowledge(holder: Path, folder: str, files: Callable[[Path], list[Path
     refuse_unchecked(environments.current().variables)
     if not named(str(holder)):
         raise untrusted(str(holder / folder), *other, message="root's command in the knowledge folder of another account",
-                        served=_KNOWLEDGE)
+                        served=_KNOWLEDGE, owned="folder")
     top = opened.open_folder(os.path.realpath(holder))
     with opened.spot_below(top, f"{top.path.rstrip('/')}/{folder}/.") as spot:
         kept = Folder(os.path.dirname(spot.path), os.dup(spot.folder))

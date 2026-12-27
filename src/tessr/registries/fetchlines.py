@@ -150,7 +150,8 @@ def allow(git: Git, repair: Repair) -> None:
 
 def _own_file(git: Git) -> None:
     """Root's command refused where git, which writes the settings by their path, would write through a link."""
-    opened.refuse_misplaced([git.shared_dir() / "config"])
+    if opened.is_root():
+        opened.refuse_misplaced([git.shared_dir() / "config"])
 
 
 def remove(git: Git, found: list[Line]) -> None:

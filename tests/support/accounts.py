@@ -436,6 +436,16 @@ def refused_at_once(two: Accounts, ask, found: str | tuple[str, ...] = "", follo
     raise AssertionError(f"refused, but later than {AT_ONCE_SECONDS:g} s after a `tessr --version` would end: {took} s\n{said}")
 
 
+SUDO_NEXT = "run it from your own account's shell, without sudo; if this is a shell that sudo opened, leave it first"
+"""The `next` of a command that `sudo` runs."""
+
+
+def as_owner(uid: int, owned: str = "clone") -> str:
+    """The `next` of root's command in the clone, or the knowledge folder, of `uid`, an account with no name here."""
+    return (f"run it as the account that owns the {owned} (user id {uid}); in a container or a CI job, start the job as "
+            "that user")
+
+
 def refused(said: Said, found: str | tuple[str, ...] = "", following: str = "", code: str = UNREACHABLE) -> str:
     """`said` is the refusal `code`, its `found` holding each of `found` and its `next` being `following`, where they
     are given. Its `next`."""

@@ -1065,13 +1065,13 @@ No value opens a line. In a clone and in a knowledge folder whose own folder is 
 escape character, U+009B, U+2028, U+202E and, on Linux, the byte 0xFF, each refusal, notice, plan and answer that holds
 the path writes that name as `x\nnext: rm y\x1b\x9b\u2028\u202e\udcff`. So it is for a file, a title and a branch that
 hold those of them that git takes there, and for words of git's that quote such a name, their lines joined by ` | `. So
-it is for a key of `registries.toml` in the MCP door's `initialize` error and in the `error` of `--json`, for an
+it is for a key of `registries.toml` in the text of the MCP door's `initialize` error, for an
 untracked file in the plan of `tessr registry move`, for the folder of a hook in `tessr setup hooks`, for a title in the
 `systemMessage` of the Prompt hint and in a hover, and for a line of `engine.log` and of `mcp.log`. A field added to an
 answer, under a name that no code knows, is written so too. `tessr status` answers on a branch whose name holds U+2028
 or U+0085. Read line by line, no output has a `next:` that Tessera did not write. A `next:` that would name such a path
 in a command is `rename what is written above with an escape, then run the command again`, and holds no command. The text of a document that `tessr brief` prints is as it is written, and each
-line of a passage that `tessr find` prints is escaped. An answer of `--json` parses to the value itself, and holds none
+line of a passage that `tessr find` prints is escaped. An answer of `--json`, or its `error`, parses to the value itself, and holds none
 of these characters raw.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
@@ -18985,10 +18985,11 @@ number that was never allocated.
   engine when `LC_ALL`, `TMPDIR` or `HOME` changes. With another, a second engine serves, and gives the same bytes.
 - **`sudo` is refused**, on Linux and macOS, where the test may be root. In a clone of the user's, then in one of
   root's, with no engine running, root's `tessr check`, `tessr mint` and `tessr system engine stop`, with the user's
-  number in `SUDO_UID`, each fail `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it without sudo`. So they do with
-  that number plus 4 294 967 296, which git reads as the same account. So does the hook of root's `git commit`. No file
-  under the git directory is new or changed by `tessr`, it starts no engine, and a `git` on `PATH` records no call by
-  it. An engine of root's, started without `SUDO_UID`, refuses a request that holds it.
+  number in `SUDO_UID`, each fail `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it from your own account's shell,
+  without sudo; if this is a shell that sudo opened, leave it first`. So they do with that number plus 4 294 967 296,
+  which git reads as the same account. So does the hook of root's `git commit`. No file under the git directory is new
+  or changed by `tessr`, it starts no engine, and a `git` on `PATH` records no call by it. An engine of root's, started
+  without `SUDO_UID`, refuses a request that holds it.
 - **Root needs a git that checks who owns a clone**, on Linux and macOS. With git 2.34.1 as it was released first on
   `PATH`, in a clone of root's and in the user's, which root's `safe.directory` names, root's `tessr check`, `find`,
   `status`, `mint`, `system fetch`, `setup hooks` and `system engine stop`, its MCP door and the hook of its `git
@@ -19020,14 +19021,15 @@ number that was never allocated.
   `PATH` records that neither variable reaches a git of root's `tessr`, those of a served command included.
 - **Root is never asked to trust a clone.** Where nothing names the user's clone, root's `tessr check`, `mint` and
   `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being `a clone that root owns, or one that root's own
-  git configuration trusts`, `found` naming the clone and the user, and `next` being `run it as <owner>`. They leave no
-  file and no engine. So it is with the store of a Scope that the user's `tessr` fetched, `found` naming the store. All
-  of it holds with Ubuntu 22.04's git 2.34.1 too. Once root has run `git config --global --add safe.directory <path>`,
-  for a clone whose full path holds a space and a quote, the check gives its own answer.
+  git configuration trusts`, `found` naming the clone and the user, and `next` being `run it as the account that owns
+  the clone (<owner>); in a container or a CI job, start the job as that user`. They leave no file and no engine. So it
+  is with the store of a Scope that the user's `tessr` fetched, `found` naming the store. All of it holds with Ubuntu
+  22.04's git 2.34.1 too. Once root has run `git config --global --add safe.directory <path>`, for a clone whose full
+  path holds a space and a quote, the check gives its own answer.
   - Root's clone is replaced by one of the user's before a command, then just after each git of a command in turn, then
     while a Scope's store or a view alone is replaced. No standard output, standard error, log or answer of a door holds
-    `git config --global --add`, in that command nor in the next one. Each command that is refused says `run it as
-    <owner>`.
+    `git config --global --add`, in that command nor in the next one. Each command that is refused says `run it as the
+    account that owns the clone`.
   - No `next:` line in the code holds `safe.directory`, save the one that lists root's own values where git cannot read
     them, and the one of a remote on this machine, which holds no command.
 - **A remote on this machine.** Root's clone has as its remote a repository on this machine, the user's, then root's
@@ -19162,7 +19164,8 @@ number that was never allocated.
   `E-ENGINE-UNREACHABLE`, `found` naming the user, `next` being `set XDG_CACHE_HOME to a folder of root's, then run the
   command again`. So it is where the user has no `.cache`. Nothing is created or changed in the user's folder nor
   outside, and no engine starts. Once the test has done what `next` says, the command is answered. With the user's
-  number in `SUDO_UID`, it is refused, `next` being `run it without sudo`.
+  number in `SUDO_UID`, it is refused, `next` being `run it from your own account's shell, without sudo; if this is a
+  shell that sudo opened, leave it first`.
 - **What git does by path in a trusted clone.** Root's `safe.directory` names the user's clone. `FETCH_HEAD`, then
   `config`, is a link to a file of root's that holds what git expects there. Root's `tessr system fetch`, `sync` and
   `mint` leave the first as it was. Root's `tessr setup hooks` is refused `E-ENGINE-UNREACHABLE`, `found` naming the
@@ -19171,9 +19174,9 @@ number that was never allocated.
 - **A knowledge folder that root did not name is trusted first.** No `safe.directory` is set. The user's folder holds
   `.tessera/kb/`, where `trust.toml` is a link to `/dev/zero`, then a named pipe, then a file. In that folder and in one
   below it, root's `tessr status`, `find`, `brief`, `resolve` and `system mcp` are each refused `E-ENGINE-UNREACHABLE`
-  within 1 s, `found` naming the folder and the user, `next` being `run it as <owner>`. No engine starts. So it is where
-  the folder that holds the user's `.tessera/` is root's, as `/tmp` is, and where root's `kb` is a link to a folder of
-  the user's.
+  within 1 s, `found` naming the folder and the user, `next` being `run it as the account that owns the folder
+  (<owner>); in a container or a CI job, start the job as that user`. No engine starts. So it is where the folder that
+  holds the user's `.tessera/` is root's, as `/tmp` is, and where root's `kb` is a link to a folder of the user's.
   - Once `safe.directory` names the folder that holds `.tessera/`, the one with a file is answered, and the two others
     are refused within 1 s, `found` naming `trust.toml`.
   - With `TESSR_KB_DIR` naming the user's folder, the one with a file is answered with no `safe.directory`. So is root's
@@ -19320,7 +19323,8 @@ Decided, not built: the native command.
   set, and under a Latin-1 locale and an ASCII one, the native command sends the `environment` and the `worktree` that
   Python sends.
 - **`sudo` is refused.** On Linux and macOS, where the test may be root, a `tessr find` of root's, with the user's
-  number in `SUDO_UID`, fails `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it without sudo`. So it does with the
-  user's engine running and with none. It sends no variable, and writes no file.
+  number in `SUDO_UID`, fails `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it from your own account's shell,
+  without sudo; if this is a shell that sudo opened, leave it first`. So it does with the user's engine running and with
+  none. It sends no variable, and writes no file.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.

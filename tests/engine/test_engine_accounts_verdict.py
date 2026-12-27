@@ -8,7 +8,7 @@ import json
 import pytest
 
 from support.accountsecret import Secret
-from support.accounts import ROOT, Accounts, lines, refused
+from support.accounts import ROOT, Accounts, as_owner, lines, refused
 
 HOOKED = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "what does DEC-1 say?"}).encode()
 OPENING = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
@@ -57,7 +57,7 @@ def test_the_name_of_a_folder_adds_no_line_to_the_refusal_that_root_reads(two):
     said = two.tessr(ROOT, forged, "status")
     refused(said)
     told = [line for line in said.err.decode("utf-8", "replace").splitlines() if line.strip().startswith("next:")]
-    assert told == [f"  next: run it as {two.user}"], said
+    assert told == [f"  next: {as_owner(two.user)}"], said
 
 
 WRITTEN = {"FETCH_HEAD": ("system", "fetch"), "config": ("setup", "hooks")}
