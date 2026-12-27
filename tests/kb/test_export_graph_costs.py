@@ -9,6 +9,7 @@ import pytest
 
 from support.kbrepos import Sandbox
 from support.withheld import A, B, declared, granted
+from support.world import one_start
 
 FEW, MANY = 5, 40
 
@@ -18,6 +19,7 @@ def counted(tmp_path_factory: pytest.TempPathFactory):
     """The git processes of one `tessr system graph` in a new engine, with `FEW` entries retired and gone, then `MANY`."""
     root = tmp_path_factory.mktemp("costs")
     box = Sandbox(root / "sandbox")
+    box.env |= one_start(root / "one-start")
     trace = root / "trace"
 
     def processes() -> int:
