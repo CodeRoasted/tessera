@@ -229,7 +229,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 09:05 UTC: #443 is on main; the names are open as #445; nothing of ours is at work.
+Last look: 2026-12-27 09:34 UTC: #445 (the names) is awaited; nothing of ours is at work.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
