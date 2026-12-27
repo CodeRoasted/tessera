@@ -154,7 +154,7 @@ def named_beside(git: Git, repository: str | None, folder: str, home: str | None
 def untold(at: str, found: str) -> TesseraError:
     """The refusal of a git that could contact, beside its remote, another that git fails to tell."""
     return fail(UNREACHABLE, at, "git does not say which repository it would contact", "the address of each remote", visible(found),
-                "to see the remote's address: git remote -v; then correct it and run the command again")
+                "correct the remote's address, then run the command again; to see that address: git remote -v")
 
 
 def refused_protocol(at: str, said: str) -> TesseraError:
