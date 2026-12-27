@@ -5,13 +5,14 @@ line, done as printed, brings the Registry back with every number it had."""
 from __future__ import annotations
 
 import os
+import subprocess
 
 import pytest
 
 from support.landedrepo import CONFIG, commit, configure, unhooked
 from support.leading import (CITES, DEC, NAMES_FILE, TASKS_FILE, landing_place, moved, standing)
 from support.linked import Clone, outcome
-from support.world import SYMLINKS, Result, write_lf
+from support.world import SYMLINKS, Result, run_bounded, write_lf
 
 pytestmark = SYMLINKS
 
@@ -149,6 +150,51 @@ def test_a_registry_is_moved_into_no_folder_reached_through_a_link(world):
     assert (result.code, error["code"], "docs/kept/dec" in error["next"]) == (1, "E-CONVERGE-PATH", True), error
 
 
+def pasted(clone: Clone, line: str) -> subprocess.CompletedProcess:
+    """The command that a `next:` begins with, run in a shell as printed."""
+    return run_bounded(["sh", "-c", line.partition(", ")[0]], cwd=clone.path, env=clone.world.env, capture_output=True, encoding="utf-8")
+
+
+def recorded_as_a_link(clone: Clone, text: str) -> str:
+    """The index's entry of the tasks file made a link of the text `text`: that entry."""
+    world, spare = clone.world, clone.world.root / "text"
+    write_lf(spare, text)
+    world.git(clone.path, "update-index", "--cacheinfo", f"120000,{world.git(clone.path, 'hash-object', '-w', str(spare))},{TASKS_FILE}")
+    return world.git(clone.path, "ls-files", "-s", TASKS_FILE)
+
+
+@pytest.mark.parametrize("staged", ["true.md", "other.md"], ids=["as-committed", "staged-since"])
+@pytest.mark.parametrize("rows", [False, True], ids=["its-text", "the-reader-s-rows"])
+def test_the_line_that_has_git_forget_a_link_loses_no_text_of_the_reader(world, staged, rows):
+    # refs: AC-draft-32c1f8-7, ADR-26.2.24.2
+    """It leaves the file, and git refuses it where the index alone holds a text. Nothing smaller serves: git keeps the plain
+    file a link when it is added."""
+    clone = landing_place(world)
+    path = clone.path / TASKS_FILE
+    ours = path.read_text(encoding="utf-8") + "\nWritten by the reader.\n"
+    world.git(clone.path, "config", "core.symlinks", "false")
+    write_lf(path, "true.md")
+    recorded_as_a_link(clone, "true.md")
+    unhooked(world, clone.path, "the file is a link")
+    write_lf(path, ours if rows else staged)
+    write_lf(clone.path / "other.txt", "Staged too.\n")
+    world.git(clone.path, "add", "other.txt", TASKS_FILE)
+    assert world.git(clone.path, "ls-files", "-s", TASKS_FILE).startswith("120000 "), "added, it is still a link"
+    entry = recorded_as_a_link(clone, staged)
+    held = path.read_bytes()
+    _, error = refusal(clone, "mint tasks New", TASKS_FILE)
+    ran = pasted(clone, error["next"])
+    alone = staged == "other.md" and rows
+    assert (ran.returncode != 0, world.git(clone.path, "ls-files", "-s", TASKS_FILE)) == (alone, entry if alone else ""), ran
+    assert path.read_bytes() == held and world.git(clone.path, "ls-files", "other.txt") == "other.txt"
+    if not alone:
+        write_lf(path, ours)
+        assert clone.run("mint", "tasks", "New").code == 0
+        world.git(clone.path, "add", TASKS_FILE)
+        assert world.git(clone.path, "ls-files", "-s", TASKS_FILE).startswith("100644 ")
+        assert "Written by the reader." in path.read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("file, command, line", [
     (TASKS_FILE, "mint tasks New", "New"), (TASKS_FILE, "mint tasks New --provisional", "New"),
     (NAMES_FILE, "mint lexicon Widget", "Widget"), (NAMES_FILE, f"mint lexicon Widget --in {NAMES_FILE}", "Widget")])
@@ -166,7 +212,7 @@ def test_a_file_of_rows_that_git_records_as_a_link_takes_no_row_where_it_is_writ
     result, error = refusal(clone, command, file, "link")
     assert (result.code, error["code"]) == (1, "E-CONVERGE-PATH"), error
     assert error["next"].startswith(f"git rm --cached {file}, put the rows in {file} itself, "), error["next"]
-    world.git(clone.path, "rm", "-q", "--cached", file)
+    pasted(clone, error["next"])
     write_lf(clone.path / file, rows)
     again = clone.run(*command.split())
     assert again.code == 0 and line in (clone.path / file).read_text(encoding="utf-8"), outcome(again)

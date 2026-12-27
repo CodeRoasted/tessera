@@ -92,6 +92,10 @@ HELD = {
     (GITIO, "_rewritten"): {"git symbolic-ref": (r"HEAD refs/heads/<branch>\{\}", "only for a HEAD that git cannot read; it writes "
                                                                               "no other file")},
     (GITIO, "merge_heads"): {"git merge": (r"--quit", "it keeps the index and every file: test_cli_printed_during_a_merge.py")},
+    ("registries/converge.py", "allow_row"): {
+        "git rm": (r"--cached", "the one file named after it, which stays on the disk, and git refuses it where the index alone "
+                   "holds a text: test_cli_linked_storage.py"),
+    },
 }
 """The forms of the lines about git's own files, those that repair its store among them (ADR-29.2.5), each admitted in its module, or its function,
 alone, where it replaces the general one."""
@@ -248,6 +252,10 @@ def test_the_search_finds_each_command_that_destroys_or_takes_too_much(planted, 
     ("foundation/hooksfolder.py", "refusing", '"git config --unset core.hooksPath"'),
     ("foundation/hooksfolder.py", "makeable", '"git config --show-origin core.hooksPath"'),
     (GITIO, "merge_heads", '"end the merge: git merge --abort"'),
+    ("registries/converge.py", "allow_row", '"git rm"'),
+    ("registries/converge.py", "allow_row", '"git rm -f --cached"'),
+    ("registries/converge.py", "allow_row", '"git rm -r --cached"'),
+    ("registries/converge.py", "allow_storage", '"git rm --cached"'),
     (LEDGER, "deletion", 'f"git push --force {remote} {gone}"'),
     (LEDGER, "deletion", 'f"git push {remote} {gone}{more} --force"'),
     (LEDGER, "deletion", 'f"git update-ref -d {ref}"'),
