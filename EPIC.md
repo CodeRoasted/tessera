@@ -230,7 +230,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 1. **Piece 7 lands first, alone (H28)**: `--next-lines-final`, 5a57feaa, is ready for the pull request that the
    Product Owner opens. Its new criterion holds a draft id, `AC-draft-f3c4e1-1`; the plan of
    `tessr draft stop` would grant `AC-647`, and only the owner validates it. It joins today's main (#442) with no conflict.
-2. The rest (A7, A8, H29): `--join-5` (b3222369) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
+2. The rest (A7, A8, H29): `--join-5` (5c1a3126) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
    lists, and the final content of piece 7, whose rule now holds for their lines too. Its first whole Linux run
    ([52024087912](https://github.com/CodeRoasted/tessera/actions/runs/52024087912), at 7727653a) stopped at the preflight:
    15 failed of 1,997: words that the rule changed, exemptions to bring up to date, five measures of time that pass here
@@ -249,7 +249,10 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    judge of the join refuses a76afd00 for now: the findings are not the same as
    without a version that cannot be read (15 red cases written, twin histories among them); a
    notice that takes a path out of a printed line; requests at once over a failing file. Honest use is main's, line for
-   line. Repairs at work (`--join-5-repairs`).
+   line. All repaired at 5c1a3126
+   (one rule: the history is read as if a version that cannot be read were not there); on it, at work: the whole Linux run
+   ([52060350221](https://github.com/CodeRoasted/tessera/actions/runs/52060350221)) and the changed files on Windows
+   ([52060490843](https://github.com/CodeRoasted/tessera/actions/runs/52060490843)); then the judge's last word.
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
    136af528), and what the join repaired (its list is in the messages of its commits).
    Then, once piece 7 and the names that change hands are on main: that main merged, one whole Linux run and the changed
