@@ -1215,8 +1215,11 @@ def allow_storage(git: Git, state: DesiredState | None, key: str, path: str, is_
 
 def allow_row(git: Git, state: DesiredState | None, key: str, path: str) -> None:
     """`allow_storage` for a file that takes a row, and refused too where git records it as a link that it wrote as a plain
-    file (`core.symlinks` false, as on Windows): git lists no regular file there, so no reader would find the row."""
+    file (`core.symlinks` false, as on Windows): git keeps it a link, so no reader would find the row. Elsewhere a plain
+    file in the place of a link is a change that `check` reads and git takes."""
     allow_storage(git, state, key, path, True)
+    if git.run("config", "--bool", "core.symlinks").stdout.strip() != b"false":
+        return
     listed = git.check("ls-files", "-s", "-z", "--", Pathspec(f":(literal){path}")).stdout
     if listed.startswith(b"120000 "):
         out = command("git rm --cached", [path])
