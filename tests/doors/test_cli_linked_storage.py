@@ -11,7 +11,7 @@ import pytest
 from support.landedrepo import CONFIG, commit, configure, unhooked
 from support.leading import (CITES, DEC, NAMES_FILE, TASKS_FILE, landing_place, moved, standing)
 from support.linked import Clone, outcome
-from support.world import SYMLINKS, Result
+from support.world import SYMLINKS, Result, write_lf
 
 pytestmark = SYMLINKS
 
@@ -147,3 +147,26 @@ def test_a_registry_is_moved_into_no_folder_reached_through_a_link(world):
     clone.commit()
     result, error = refusal(clone, "registry move dec --path docs/far/dec", "docs/far", "docs/kept")
     assert (result.code, error["code"], "docs/kept/dec" in error["next"]) == (1, "E-CONVERGE-PATH", True), error
+
+
+@pytest.mark.parametrize("file, command, line", [
+    (TASKS_FILE, "mint tasks New", "New"), (TASKS_FILE, "mint tasks New --provisional", "New"),
+    (NAMES_FILE, "mint lexicon Widget", "Widget"), (NAMES_FILE, f"mint lexicon Widget --in {NAMES_FILE}", "Widget")])
+def test_a_file_of_rows_that_git_records_as_a_link_takes_no_row_where_it_is_written_as_a_plain_file(world, file, command, line):
+    # refs: AC-draft-32c1f8-7
+    """As git does on Windows for an account that makes no link: no link stands on the disk, and git reads no row there."""
+    clone = landing_place(world)
+    rows = (clone.path / file).read_text(encoding="utf-8")
+    world.git(clone.path, "config", "core.symlinks", "false")
+    write_lf(clone.path / file, "true.md")
+    written = world.git(clone.path, "hash-object", "-w", file)
+    world.git(clone.path, "update-index", "--cacheinfo", f"120000,{written},{file}")
+    unhooked(world, clone.path, "the file is a link")
+    assert (world.git(clone.path, "status", "--porcelain"), (clone.path / file).is_symlink()) == ("", False), "the premise"
+    result, error = refusal(clone, command, file, "link")
+    assert (result.code, error["code"]) == (1, "E-CONVERGE-PATH"), error
+    assert error["next"].startswith(f"git rm --cached {file}, put the rows in {file} itself, "), error["next"]
+    world.git(clone.path, "rm", "-q", "--cached", file)
+    write_lf(clone.path / file, rows)
+    again = clone.run(*command.split())
+    assert again.code == 0 and line in (clone.path / file).read_text(encoding="utf-8"), outcome(again)

@@ -145,6 +145,107 @@ def test_check_goes_on_beside_an_old_version_that_fails_and_names_it(world, buil
     goes_on(world, repo, path, healthy, found, always=not warm)
 
 
+GONE = "# DEC-2 — Two\n\n- Beta.\n"
+TREES = {"the worktree": (), "staged": ("--tree", "staged"), "HEAD": ("--tree", "HEAD")}
+
+
+def cited_after(world, last: str) -> Path:
+    """A line written once the version of its file that fails was mended, and whose section a later commit moves or takes
+    out: blame reads neither version to credit it."""
+    repo = odd_repo(world)
+    for files in ({TWO: BEFORE}, {NOTES: f"{UNREADABLE}\n"}, {NOTES: "Fine.\n"}, {NOTES: "Fine.\n\nSee DEC-2.1 for it.\n"}, {TWO: last}):
+        committed(world, repo, files)
+    return repo
+
+
+@warmths
+@pytest.mark.parametrize("last, code", [(SHIFTED, "E-CITE-STALE"), (GONE, "E-CITE-IDENTITY")], ids=["moved", "taken-out"])
+def test_a_line_that_blame_credits_keeps_its_finding_beside_an_older_version_of_its_file_that_fails(world, last, code, warm):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-6.2
+    fails = failing_reader(world)
+    error = fails.read_text("utf-8")
+    fails.unlink()
+    repo = cited_after(world, last)
+    write_lf(fails, error)
+    for name, tree in TREES.items():
+        healthy, found = compared(world, repo, fails, warm, ("check", *tree, "--json"))
+        said = [[(each["code"], each["location"]) for each in result.json()["errors"]] for result in (healthy, found)]
+        assert (healthy.code, said[0]) == (1, [(code, f"{NOTES}:3:5")]), f"the premise, {name}: {healthy}"
+        assert (found.code, said[1]) == (1, said[0]), f"{name}: {found}"
+        shown = world.tessr(repo, "check", *tree)
+        assert shown.code == 1 and (warm or named(world, repo, NOTES, shown.err)), f"{name}: {shown}"  # a full index reads no old version
+
+
+def test_no_rewrite_is_offered_or_made_where_the_change_that_could_doubt_it_was_not_read(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-6.2
+    fails = failing_reader(world)
+    error = fails.read_text("utf-8")
+    fails.unlink()
+    repo = cited_after(world, SHIFTED)
+    write_lf(fails, error)
+    text = (repo / NOTES).read_bytes()
+    healthy, found = compared(world, repo, fails, False, ("check", "--json"))
+    offered = [result.json()["errors"][0]["next"] if result.json()["errors"] else None for result in (healthy, found)]
+    assert offered[0] == "tessr fix" and offered[1] is not None and not offered[1].startswith("tessr fix"), offered
+    healthy, found = compared(world, repo, fails, False, ("fix", "--plan"))
+    assert "+See DEC-2.2 for it." in healthy.out and "fix: 0 planned" in found.out and "DEC-2.2" not in found.out, found
+    assert named(world, repo, NOTES, found.err), found
+    world.tessr(repo, "fix")
+    assert (repo / NOTES).read_bytes() == text
+
+
+def rules(*items: str) -> str:
+    return "# DEC-2 — Two\n\n" + "".join(f"- {item}.\n" for item in items)
+
+
+def listing(*numbers: int) -> str:
+    return "# List\n\n" + "".join(f"- DEC-2.{number}\n" for number in numbers)
+
+
+def listed_since(world, *then: dict[str, str]) -> tuple[Path, Path, str]:
+    """A list whose first version was written beside a version of the document it cites that fails, then `then`; the
+    file that makes the reader fail, absent here, and what it holds."""
+    fails = failing_reader(world)
+    error = fails.read_text("utf-8")
+    fails.unlink()
+    repo = odd_repo(world)
+    for files in ({TWO: rules("Alpha", "Beta", "Gamma") + f"\n{UNREADABLE}\n"}, {NOTES: listing(1, 2)}, *then):
+        committed(world, repo, files)
+    return repo, fails, error
+
+
+def test_what_is_kept_of_a_history_read_in_part_is_not_believed_once_it_is_read_whole(world):
+    # refs: AC-draft-32c1f8-5, ADR-29.2.5
+    """A `check` beside the version that fails, then the same with the reader mended and the Derived index as it left it."""
+    repo, fails, error = listed_since(world, {TWO: rules("New", "Alpha", "Beta", "Gamma")}, {NOTES: listing(2, 3)},
+                                      {NOTES: listing(2, 3, 1)})
+    put(world, repo, {NOTES: listing(3, 2)})
+    healthy = world.tessr(repo, "check", "--json")
+    forgotten(world, repo)
+    write_lf(fails, error)
+    assert named(world, repo, TWO, world.tessr(repo, "check").err), "the premise: a version fails"
+    fails.unlink()
+    ended(world, repo)
+    again = world.tessr(repo, "check", "--json")
+    assert (healthy.code, again.code, again.json()["errors"]) == (0, 0, []), (healthy, again)
+
+
+LATER = ({TWO: rules("Alpha", "Beta", "Gamma")}, {TWO: rules("New", "Alpha", "Beta", "Gamma")}, {NOTES: listing(2, 3)},
+         {TWO: rules("Other", "New", "Alpha", "Beta", "Gamma")})
+"""The list repaired beside a version that reads, then an item inserted: both rows are stale, by commits that all read."""
+
+
+def test_the_rows_that_the_versions_read_tell_are_judged_beside_one_that_fails(world):
+    # refs: AC-draft-32c1f8-5, ADR-6.2
+    repo, fails, error = listed_since(world, *LATER)
+    write_lf(fails, error)
+    healthy, found = compared(world, repo, fails, False, ("check", "--json"))
+    said = [{each["location"]: each["next"] for each in result.json()["errors"]} for result in (healthy, found)]
+    assert said[0] == {f"{NOTES}:3:3": "tessr fix", f"{NOTES}:4:3": "tessr fix"}, f"the premise: {said[0]}"
+    assert said[1].get(f"{NOTES}:4:3") == "tessr fix", f"its own versions read: {said[1]}"
+    assert (found.code, set(said[1])) == (1, set(said[0])), f"no finding goes: {said[1]}"
+
+
 @warmths
 @pytest.mark.parametrize("reader", [ROW_KEYS, HEADINGS], ids=["the-rows", "the-headings"])
 @pytest.mark.parametrize("argv", [("check",), ("brief", "DEC-1"), ("status", "jobs")], ids=" ".join)

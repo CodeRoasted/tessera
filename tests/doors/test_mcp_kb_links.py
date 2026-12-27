@@ -110,8 +110,8 @@ def test_a_link_outside_any_tree_that_leads_elsewhere_since_is_followed_there_at
     try:
         door = Mcp(world, world.root, era=era, options=("--kb", "current"))
         before = door.tool(*BRIEF)
-        os.symlink("second", world.root / "next")
-        os.replace(world.root / "next", world.root / "current")
+        os.unlink(world.root / "current")  # Windows puts nothing in the place of a link to a folder that stands
+        os.symlink("second", world.root / "current")
         after = door.tool(*BRIEF)
         assert OURS in str(before) and OTHER in str(after) and OURS not in str(after), (before, after)
     finally:

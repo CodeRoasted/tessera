@@ -245,7 +245,11 @@ def another_repository(clone: Clone) -> str:
     return "nested/dec"
 
 
-@pytest.mark.parametrize("true", [the_root, a_quoted_name, two_lines, another_repository])
+NAMED_ON_WINDOWS = pytest.mark.skipif(os.name == "nt", reason="Windows makes no folder of such a name")
+
+
+@pytest.mark.parametrize("true", [the_root, pytest.param(a_quoted_name, marks=NAMED_ON_WINDOWS),
+                                  pytest.param(two_lines, marks=NAMED_ON_WINDOWS), another_repository])
 def test_a_storage_that_no_declaration_can_name_is_made_a_folder_again(world, true):
     # refs: AC-draft-32c1f8-7
     clone = landing_place(world)
@@ -378,8 +382,8 @@ def swapped(clone: Clone, folder: str, events: tuple[str, ...], *words: str) -> 
         folder=str(clone.path / folder), outside=str(clone.secret.parent), events=events, words=words))
 
 
-FROM_A_FOLDER = pytest.mark.skipif(os.open not in os.supports_dir_fd,
-                                   reason="this system names no file from an open folder")
+FROM_A_FOLDER = pytest.mark.skipif(os.open not in os.supports_dir_fd, reason="this system names no file from an open folder: a folder "
+    "swapped for a link while the file is written is followed there, and nothing refuses it")
 MOVES_A_FILE = ("subprocess.Popen", "open", "os.rename", "os.link")
 
 

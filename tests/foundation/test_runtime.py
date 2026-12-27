@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from support.world import SYMLINKS, WAIT_SECONDS, joined
+from support.world import SYMLINKS, WAIT_SECONDS, joined, write_lf
 from tessr.foundation import runtime
 from tessr.foundation.runtime import RETRY_INTERVAL_SECONDS, RETRY_SECONDS, write_atomic
 
@@ -144,3 +144,19 @@ def test_a_link_made_for_a_file_leads_to_a_file_only_while_its_target_is_one(tmp
     assert not runtime.leads_to_file(link)
     target.rmdir()
     assert link.is_symlink() and not runtime.leads_to_file(link)
+
+
+def test_what_is_open_and_is_no_regular_file_is_closed(tmp_path):
+    # refs: ADR-29.2.5
+    """A reader that refuses a pipe or a folder leaves no descriptor of it: an engine meets thousands."""
+    read, write = os.pipe()
+    os.close(write)
+    assert not runtime.opened_regular(read)
+    with pytest.raises(OSError):
+        os.fstat(read)
+    write_lf(tmp_path / "a.md", "A.\n")
+    kept = os.open(tmp_path / "a.md", os.O_RDONLY)
+    try:
+        assert runtime.opened_regular(kept) and os.read(kept, 3) == b"A.\n"
+    finally:
+        os.close(kept)

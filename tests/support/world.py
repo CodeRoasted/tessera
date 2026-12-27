@@ -868,8 +868,10 @@ NAMES_COUNTED = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no
                            r"rows$")
 NAMES_UNREAD = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no ledger of \1: this answer reads the files "
                           r"alone, where a retired name reads as bound$")
+_NAMES_FILE = r"(?:[^\s\"]+|\"[^\"]+\"|the file named (?:above|below))"
 NAMES_LEFT_OUT = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone's ledger of \1 (?:holds no number for \".+, which "
-                            r"\S+ declares|does not hold every name that \S+ declares, and this answer may leave one out)$")
+                            rf"{_NAMES_FILE} declares|does not hold every name that {_NAMES_FILE} declares, and this answer may "
+                            r"leave one out)$")
 """What an absent or an older Ledger of the Global registry adds, on standard error (AC-2): the first by the commands
 whose text gives a name's number, or finds none (`COUNTING`), the second by `tessr check`, the third by `tessr find` and
 `tessr status`."""

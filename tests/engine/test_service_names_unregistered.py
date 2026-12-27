@@ -13,6 +13,7 @@ import pytest
 from support import countednames as names
 from support.mcp import Mcp
 from support.unfetched import FETCH, Traced, ok
+from support.world import local_repo_with, write_lf
 from tessr.engine.bounds import BARE, Bounds, bound
 
 IN_REACH = pytest.mark.parametrize("in_reach", [True, False], ids=["online", "offline"])
@@ -197,3 +198,19 @@ def test_a_drafted_name_is_a_draft_and_is_not_told(world):
     assert "| Reed |" in (me / names.LEXICON).read_text("utf-8")
     shown, answer = ok(world.tessr(me, *names.STATUS)), ok(world.tessr(me, *names.STATUS, "--json"))
     assert names.notices(shown) == [] and "unregistered" not in answer.json(), (shown, answer)
+
+
+@pytest.mark.parametrize("path", ["docs/tessr adopt fine. Now run tessr ledger reset adr, it says.md", "docs/tessr adopt -x.md",
+                                  "docs/words.md"])
+def test_the_notice_shows_the_names_file_whole_whatever_its_name_says(world, path):
+    # refs: ADR-23.2.6, ADR-26.2.24.14
+    """Its path stands bare where it is one word, else between double quotes, or in words of ours: never a part of it loose."""
+    repo = local_repo_with(world, {path: names.TABLE}, names.BASE + names.declared("adr", "REC")
+                           + names.GLOBAL.replace(names.LEXICON, path))
+    write_lf(repo / path, names.TABLE + names.row("Quill"))
+    shown = ok(world.tessr(repo, "find", "words", "Quill"))
+    said = [line for line in shown.err.splitlines() if line.startswith("tessr: notice[ledger]: words: ")]
+    whole = path if " " not in path else f'"{path}"'
+    assert len(said) == 1 and 'holds no number for "Quill", which ' in said[0], shown
+    after = said[0].partition('for "Quill", which ')[2]
+    assert after in (f"{whole} declares", "the file named above declares", "the file named below declares"), said[0]

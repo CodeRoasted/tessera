@@ -42,7 +42,7 @@ def by_the_configuration_of_the_folder_it_runs_in(tree: Tree) -> tuple[dict[str,
     place = tree.world.root / "holder"
     place.mkdir()
     os.rename(tree.world.root / "store", place / ".git")
-    assert tree.world.git(place, "rev-parse", "--show-toplevel") == str(tree.path), "the premise"
+    assert tree.world.git(place, "rev-parse", "--show-toplevel") == tree.path.as_posix(), "the premise"
     return {}, place
 
 
@@ -170,6 +170,26 @@ def test_a_link_met_from_a_folder_whose_folders_above_are_closed_is_still_refuse
     tree.silent()
 
 
+@pytest.mark.skipif(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                    reason="no folder is closed to root, nor on Windows")
+@pytest.mark.parametrize("out, written", [("m.kb.zip", True), ("hop/m.kb.zip", False)], ids=["beside", "through-a-link"])
+def test_nothing_is_written_through_a_link_from_a_folder_whose_folders_above_are_closed(tree, out, written):
+    # refs: AC-draft-32c1f8-15, AC-draft-32c1f8-6
+    closed, away = tree.path / "docs/closed", tree.world.root / "away"
+    here = closed / "w"
+    tree.files.put(here / "kb", OURS)
+    away.mkdir()
+    os.symlink(away, here / "hop")
+    tree.commit()
+    try:
+        done = run_bounded(["sh", "-c", 'cd docs/closed/w && chmod 0 .. && exec "$@"', "sh", sys.executable, "-m", "tessr",
+                            "kb", "merge", "kb", "--out", out], cwd=tree.path, env=tree.world.env, capture_output=True, encoding="utf-8")
+    finally:
+        closed.chmod(0o755)
+    assert (done.returncode == 0, (here / "m.kb.zip").exists()) == (written, written), done
+    assert list(away.iterdir()) == [] and "Traceback" not in done.stderr, done
+
+
 def test_a_link_outside_the_tree_that_git_gives_is_followed(tree):
     # refs: AC-draft-32c1f8-15
     place = tree.world.root / "work"
@@ -213,7 +233,8 @@ def test_a_name_given_in_a_folder_below_the_top_of_the_tree_is_still_in_the_tree
 
 def test_a_refusal_shows_the_path_as_it_was_given(tree):
     # refs: AC-draft-32c1f8-15
-    """`..` after a link goes up from where the link leads: read by its letters alone, the path names another place."""
+    """`..` after a link goes up from where the link leads: read by its letters alone, the path names another place. Windows
+    reads it so: there the way through `hop` names no file, and is not asked for."""
     tree.files.put(tree.path / "docs", OURS)
     (tree.path / "docs/deep/er").mkdir(parents=True)
     write_lf(tree.path / "docs/deep/er/note.md", "# Note\n")
@@ -221,7 +242,8 @@ def test_a_refusal_shows_the_path_as_it_was_given(tree):
     tree.link(FILE, tree.private(OUTSIDE) / FILE)
     tree.commit()
     wrong = []
-    for given in (f"hop/../../{FILE}", f"docs/../{FILE}", f"docs/deep/../../{FILE}"):
+    after_a_link = () if os.name == "nt" else (f"hop/../../{FILE}",)
+    for given in (*after_a_link, f"docs/../{FILE}", f"docs/deep/../../{FILE}"):
         said = refused(tree.run("kb", "text", given), "hop" if given.startswith("hop") else FILE)
         if given not in f"{said['location']} {said['found']}":
             wrong.append(f"{given}: {said}")
