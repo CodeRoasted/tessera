@@ -86,7 +86,7 @@ rounds found some of those reasons false. All were read again; a new one must be
 ## Questions for the owner
 
 None is open. Decided (H38): past 20 files a line says "the files that changed names", in this join; each finding still
-names its own file. Before it, 3,200 documents that change names in one round took 40 s; the three other costs of a
+names its own file. 3,200 documents that change names in one round now take 4.1 s, before it 40 s; the three other costs of a
 change of names in a large registry are repaired in the join.
 
 Decided (H39): this join and root's land in the order in which they are ready; the second joins the first.
@@ -238,10 +238,11 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 14:42 UTC: the whole Linux run on 85ceae62 has ended with one red
-([52117422887](https://github.com/CodeRoasted/tessera/actions/runs/52117422887)): `check` reads an older Ledger commit where the head
-tells all. It is repaired with the judge's two points and H38 on `--join-6-round`. An early Windows run of the changed
-tests on 85ceae62 is at work ([52123606048](https://github.com/CodeRoasted/tessera/actions/runs/52123606048)).
+Last look: 2026-12-27 14:56 UTC: `--join-6` is at 02e56316, with the judge's two points, H38 and the one red of the whole
+run repaired. Whole Linux run on 85ceae62, before them: 21,708 passed, 1 failed
+([52117422887](https://github.com/CodeRoasted/tessera/actions/runs/52117422887)). At work: the judge; the whole Linux run on
+02e56316 ([52124889663](https://github.com/CodeRoasted/tessera/actions/runs/52124889663)); the changed tests on Windows on
+85ceae62 ([52123606048](https://github.com/CodeRoasted/tessera/actions/runs/52123606048)).
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
