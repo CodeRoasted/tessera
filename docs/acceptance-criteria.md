@@ -18367,7 +18367,9 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
 - **Where such a version leaves a doubt.** The `next:` of an `E-CITE-STALE` that would be `tessr fix` begins `a version
   that could change this was not read, so no command rewrites it: `, and `tessr fix` plans nothing and leaves the file.
   A line written in that version's own commit has a verdict only where the versions that read, before and after it, give
-  its Address the same section. A version that fails on a merged branch alone gives no verdict. Each has the notice.
+  its Address the same section. Where a version fails on a merged branch alone, a finding that stood stays, `tessr fix`
+  included, and the lines written in that version's own commit get no verdict, even where the versions around it agree.
+  Each has the notice.
 - **An older version that states numbers.** `jobs` is a File registry declared in the first commit, with no Ledger. Its
   file fails in the second commit, where `JOB-7` stands, and reads in the third, C, where it does not. `tessr setup
   converge` and its `--plan` exit 2 with `E-ENGINE-INTERNAL` at `docs/jobs.md at <commit12>`, ask nothing and write
@@ -18523,7 +18525,7 @@ stands in a git working tree, no command prints `PRIVATE`, and no file it writes
   `E-KB-SIGNATURE`. The door's `import` of a path that holds a NUL is `E-KB-MEMBER`.
 - **What the shell opened.** `tessr kb text /dev/stdin` prints a file that the shell opened there, in a folder closed to
   the account too, and so does `/dev/fd/<n>`.
-- A refusal of `d/../x.kb.zip` names that path, `..` included.
+- A refusal of `d/../x.kb.zip` names that path, `..` included, and `x.kb.zip` on Windows.
 
 ## AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 

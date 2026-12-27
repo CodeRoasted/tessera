@@ -151,7 +151,8 @@ is judged as one, its path written `<scope>::<path>`.
   - No rewrite is offered that the version could change. The finding stands, its `next` begins `a version that could
     change this was not read, so no command rewrites it: `, and `tessr fix` leaves the line.
   - Rows alike beside it may be asked about.
-  - One that fails on a merged branch alone gives no verdict.
+  - Where it fails on a merged branch alone, a finding that stood stays, with its command. The lines written in that
+    version's own commit get no verdict, even where the versions around it agree.
 - **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
   asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
   refused, its `--plan` too, before it asks any question and with nothing written: `E-ENGINE-INTERNAL` at `<path> at
@@ -340,7 +341,8 @@ rule that a person writes the trust file holds nothing off there.
   trust file or a signature, with the code of one that cannot be read. So is a path that holds a NUL.
 - **What the shell opened is read**: `/dev/stdin` and `/dev/fd/<n>`, given to `tessr kb text`, `verify` or `--trust`,
   whatever it is and wherever it stands. The engine has none of it, so `import` refuses these paths.
-- **A refusal names a path as it was given**, with no `..` taken out.
+- **A refusal names a path as it was given**, with no `..` taken out, but on Windows, which takes a `..` out by its
+  letters before any link is followed: the path is shown so there.
 
 ## 3. Why
 
