@@ -153,7 +153,8 @@ is judged as one, its path written `<scope>::<path>`.
   - Rows alike beside it may be asked about.
   - Where it fails on a merged branch alone, a finding that stood stays, with its command. The lines written in that
     version's own commit get no verdict, even where the versions around it agree.
-  - Where a line of that commit has no verdict, nor does a change of such a line, or a row added alike to it.
+  - Where a line of that commit has no verdict, or a finding whose rewrite is withheld, a change of such a line has no
+    verdict, nor a row added alike to it.
 - **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
   asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
   refused, its `--plan` too, before it asks any question and with nothing written: `E-ENGINE-INTERNAL` at `<path> at
