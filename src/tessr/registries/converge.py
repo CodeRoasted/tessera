@@ -18,7 +18,7 @@ from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation import leftout, ownfiles, toml
 from ..foundation.errors import (NOWHERE, Blank, Diagnostic, TesseraError, branch_in_next, command, fail, file_in_next, flagged,
-                                 in_next, key_in_next, operand, renaming, toml_in_next, visible)
+                                 in_next, key_in_next, operand, renaming, toml_in_next, unrepeated, visible)
 from ..foundation.gitio import Git, Pathspec, overlaid, stripped
 from ..foundation.runtime import no_room
 from . import ledger
@@ -1208,7 +1208,7 @@ def allow_storage(git: Git, state: DesiredState | None, key: str, path: str, is_
                     else f"set path = {to} in [registries.{key_in_next(key)}.storage]")
         action = (f"{declared} of {REGISTRIES_FILE}, commit it with {files if is_file else f'every file of {files}'}, land "
                   f"that change on {branch}, then run the command again")
-        unnamed = "" if state.default_branch in branch else f"; the default branch is {visible(state.default_branch)}"
+        unnamed = unrepeated(state.default_branch, "; the default branch is")
     raise fail("E-CONVERGE-PATH", key, f"a link leads to the {kind} that holds the registry's documents, and git lists no "
                "file through one", f"a {kind} that no link leads to", f"{visible(path)} leads to {visible(true) or '.'}{unnamed}", action)
 
@@ -1252,7 +1252,7 @@ def _unlinked(met: ownfiles.Linked, kind: str) -> str:
 
 def _by(met: ownfiles.Linked, path: str) -> str:
     """What `found` adds where `_unlinked` cannot repeat the link, one above `path`."""
-    return "" if met.link == path or in_next(met.link, "") else f" through the folder {visible(met.link)}"
+    return "" if met.link == path else unrepeated(met.link, " through the folder")
 
 
 def _declarable(git: Git, state: DesiredState | None, key: str, path: str) -> bool:

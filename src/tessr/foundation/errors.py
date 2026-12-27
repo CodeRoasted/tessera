@@ -1760,6 +1760,11 @@ def listed_in_next(names: Iterable[str], what: str) -> str:
     return ", ".join(named) if all(named) else f"the {what}{'' if len(named) == 1 else 's'} named above"
 
 
+def unrepeated(text: str, words: str) -> str:
+    """What `found` adds, after `words`, of a `text` that the `next:` cannot repeat (`in_next`): nothing where it can."""
+    return "" if in_next(text, "") else f"{words} {visible(text)}"
+
+
 def branch_in_next(branch: str, quotes: bool = False) -> str:
     return in_next(branch, "the branch named above", quotes)
 

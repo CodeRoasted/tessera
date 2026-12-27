@@ -114,6 +114,11 @@ def uncreated(endpoint_path: Path, refusal: OSError) -> TesseraError:
                 SYSTEMROOT_NEXT if unset else SOCKET_NEXT)
 
 
+def read_log(runtime: Runtime) -> str:
+    """What the `next:` of a failure of the engine reads."""
+    return f"read {in_next(runtime.log_path.as_posix(), 'engine.log beside the file named above')}"
+
+
 def is_directory(path: Path) -> bool:
     """Whether a directory stands at `path`, a symbolic link to one being none (ADR-3.2). The file system is asked, never
     a failed read: on Windows, reading a directory fails as reading a file without the right to does."""
@@ -847,7 +852,7 @@ class Client:
                 os.close(ready[0])
             raise fail("E-ENGINE-UNREACHABLE", self.runtime.endpoint_path.as_posix(), "the engine cannot be started",
                        "an engine serving this clone", f"{type(exc).__name__}: {exc}",
-                       f"read {in_next(self.runtime.log_path.as_posix(), 'engine.log beside the file named above')} for each start's report") from None
+                       f"{read_log(self.runtime)} for each start's report") from None
         self.engines_started += 1
         if ready is not None:
             waker.watch(ready[0])
@@ -1228,7 +1233,7 @@ class Client:
                            f"{quantity(starts, 'engine start', 'engine starts')}"
                            + "".join(f"; {quantity(count, 'answer', 'answers')} from port {port} did not prove the "
                                      "engine's key" for port, count in unproven.items()),
-                           f"read {in_next(self.runtime.log_path.as_posix(), 'engine.log beside the file named above')} for each start's report")
+                           f"{read_log(self.runtime)} for each start's report")
             waker.pause()
 
 

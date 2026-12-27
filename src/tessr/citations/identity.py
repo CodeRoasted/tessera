@@ -1932,16 +1932,13 @@ class CitationJudge:
     def _rows(self, file_blob: str, registry: Registry) -> rowform.RowTable:
         """The rows of a version of a File registry's file, read as `_reading` reads them; raised as `read_facts` raises."""
         data = self._bytes[file_blob]
-        with leftout.refusing(registry.path, data, partial(self._held, file_blob, registry)):
+        with leftout.refusing(registry.path, data, partial(self.holding, file_blob, registry.path)):
             return self.index.read_rows(data, self._reading(registry))
 
-    def _held(self, blob: str, registry: Registry) -> tuple[str, str]:
-        """The path and the commit of an older version by its blob: those of a commit that wrote it, found from each tip
-        the judgement reads, one that no branch holds among them; else it stands in the index alone."""
-        return self.holding(blob, registry.path)
-
     def holding(self, blob: str, path: str) -> tuple[str, str]:
-        """`_held`, `path` being where the file is looked for first."""
+        """The path and the commit of an older version by its blob: those of a commit that wrote it, found from each tip
+        the judgement reads, one that no branch holds among them; else it stands in the index alone. `path` is where the
+        file is looked for first."""
         return holder(self.git, blob, path, *self._tips) or holder(self.git, blob, ".", *self._tips) \
             or (self._staged.get(blob, path), INDEX)
 
@@ -2036,7 +2033,7 @@ class CitationJudge:
                    ) -> list[NodeFacts] | None:
         """The nodes of a document id read under `registry`'s Document form and Row form. Raised `leftout.Unread` where a
         reader fails on it, for whoever asks to conclude nothing: at the file at `path` for the judged tree's, else at the
-        commit that wrote it (`_held`)."""
+        commit that wrote it (`holding`)."""
         slot = self._facts_slot(blob, entry_id, registry)
         if slot not in self._facts:
             key = self._facts_key(blob, entry_id, registry)
@@ -2049,7 +2046,7 @@ class CitationJudge:
                     self._facts[slot] = None
                     return None
                 with leftout.refusing(path or entry_id, data, None if path is not None else partial(
-                        self._held, split_row_id(blob)[0] if registry.is_file else blob, registry)):
+                        self.holding, split_row_id(blob)[0] if registry.is_file else blob, registry.path)):
                     cached = self._computed_facts(data, entry_id, registry)
                 self.index.put("node-facts", key, cached)
             nodes = cached["nodes"]
@@ -2068,7 +2065,7 @@ class CitationJudge:
         unread = [blob for blob in blobs if blob not in out]
         for at in range(0, len(unread), pending.BATCH):
             for blob, data in self.texts(unread[at:at + pending.BATCH]).items():
-                with leftout.refusing(entry_id, data, partial(self._held, blob, registry)):
+                with leftout.refusing(entry_id, data, partial(self.holding, blob, registry.path)):
                     table = heading_table(data, entry_id, registry.form)
                 if table is None:
                     out[blob] = {fact.address: fact.title for fact in self.read_facts(blob, entry_id, registry) or []}

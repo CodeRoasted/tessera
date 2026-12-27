@@ -24,7 +24,7 @@ from collections.abc import Callable, Iterator
 from contextvars import ContextVar
 from typing import Any, NamedTuple
 
-from .errors import Diagnostic, TesseraError, branch_in_next, file_in_next, visible
+from .errors import Diagnostic, TesseraError, branch_in_next, file_in_next, unrepeated
 
 REASON_CHARACTERS = 200
 """The most of a failure's own words a finding quotes: they can hold a text of any length, the file's among them."""
@@ -257,9 +257,8 @@ def needed(versions: list[Place], following: Callable[[Place], tuple[str, str]])
 
 def reads_on(place: Place, branch: str) -> tuple[str, str]:
     """What follows a version at the tip of `branch`, which a later commit can replace (`needed`)."""
-    on = branch_in_next(branch)
-    return ("" if branch in on else f"; the branch is {visible(branch)}",
-            f"commit a version of {file_in_next(place.path)} that reads on {on}, then run the command again")
+    return (unrepeated(branch, "; the branch is"), f"commit a version of {file_in_next(place.path)} that reads on "
+            f"{branch_in_next(branch)}, then run the command again")
 
 
 @contextlib.contextmanager

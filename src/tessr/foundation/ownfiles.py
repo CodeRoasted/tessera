@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import walk
-from .errors import Diagnostic, TesseraError, file_in_next, in_next, visible
+from .errors import Diagnostic, TesseraError, file_in_next, visible
 from .runtime import LINK_MET, OPEN, UNFOLLOWED, leads_to_file, link_text, opened_regular, rename, write_atomic, write_new
 from .runtime import remove as _removed
 
@@ -169,17 +169,14 @@ def _refusal(worktree: Path, path: str, kind: str = "file") -> LeadsOut:
         leads = "a link"
     shown, by = visible(path), visible(link)
     if link == path and f"{path}/" != FOLDER and kind == "file":
-        name = file_in_next(path)
         return LeadsOut(Diagnostic(
             "E-ENGINE-UNREACHABLE", shown, "this file is a link, and tessr reads and writes no file of its own through one",
-            "a file, not a link", f"{shown} is {leads}",
-            f"if you made this link, put the text in {name} itself, then run the command again (another name may be a link to "
-            f"{name}); if someone else's change brought the link, remove it, and copy nothing from where it leads"))
+            "a file, not a link", f"{shown} is {leads}", walk.unlink_file(file_in_next(path))))
     return LeadsOut(Diagnostic(
         "E-ENGINE-UNREACHABLE", shown, f"a link leads this {kind} out of the clone or into its git directory, so tessr neither reads nor writes it",
         f"a {kind} inside the working tree and outside its git directory",
         f"{shown} is {leads}" if link == path else f"{shown} is reached through {by}, {leads}",
-        f"make {in_next(link, 'the folder named above')} a folder of the clone, not a link, then run the command again"))
+        walk.unlink_folder(link)))
 
 
 def _end(worktree: Path, path: str) -> Path:

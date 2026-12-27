@@ -216,8 +216,9 @@ def record_text(record: dict[str, Any], manifest: str) -> str:
 def write(path: Path, data: bytes) -> Path:
     """`data` written whole at `path`, by a rename of a file beside it: no reader ever sees half a file. Refused
     `E-CLI-USAGE`, naming the path and why, when no file can be made there or the disk does not take it whole. In the
-    working tree that the command runs in, through no link that leads out of it (`ownfiles`). Answers `path`, or where it
-    is written in that tree."""
+    working tree that the command runs in, through no link that leads out of it (`ownfiles`); where the account no longer
+    reaches the current folder, only the way to the file's own folder is looked at (`_trees`). Answers `path`, or where it is
+    written in that tree."""
     here = Path.cwd()
     try:
         trees = _trees(here, path)

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import runtime
-from .errors import Diagnostic, TesseraError, file_in_next, in_next, visible
+from .errors import Diagnostic, TesseraError, file_in_next, in_next, unrepeated, visible
 
 ROOT = 0
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
@@ -253,6 +253,19 @@ def _named(path: str, tree: str) -> str:
     return path.removeprefix(os.path.join(tree, "")).replace(os.sep, "/")
 
 
+def unlink_folder(link: str) -> str:
+    """The `next:` of a folder that is a link."""
+    return f"make {in_next(link, 'the folder named above')} a folder of the clone, not a link, then run the command again"
+
+
+def unlink_file(name: str, ours: str = "") -> str:
+    """The `next:` of a file that is a link, `name` as a `next:` writes it; `ours`, what who made the link does, by default for a
+    text."""
+    ours = ours or f"put the text in {name} itself, then run the command again (another name may be a link to {name})"
+    return (f"if you made this link, {ours}; if someone else's change brought the link, remove it, and copy nothing from "
+            "where it leads")
+
+
 def refuse_links(way: Way, what: str) -> None:
     """Refused where a link met on the way stands in a git working tree, wherever it leads; `what` the way is of."""
     link, tree = next(((link, tree) for link in way.links if (tree := _tree_of(link.folder)) is not None), (None, None))
@@ -264,16 +277,11 @@ def refuse_links(way: Way, what: str) -> None:
     if what == FOLDER or not link.last:
         raise Misplaced(Diagnostic(
             UNREACHABLE, asked, "a link of a git working tree stands on the way, and tessr reads no knowledge base through one",
-            "a path with no link of the working tree", found,
-            f"make {in_next(name, 'the folder named above')} a folder of the clone, not a link, then run the command again"))
+            "a path with no link of the working tree", found, unlink_folder(name)))
     kept = file_in_next(name)
-    ours = (f"put the text in {kept} itself, then run the command again (another name may be a link to {kept})"
-            if what == TEXT else f"copy the file itself to {kept}")
     raise Misplaced(Diagnostic(
         UNREACHABLE, asked, "this file is a link of a git working tree, and tessr reads no knowledge file through one",
-        "a file, not a link", found,
-        f"if you made this link, {ours}; if someone else's change brought the link, remove it, and copy nothing from "
-        "where it leads"))
+        "a file, not a link", found, unlink_file(kept, "" if what == TEXT else f"copy the file itself to {kept}")))
 
 
 # -- whose a folder is ---------------------------------------------------------------------------------------------
@@ -369,8 +377,7 @@ def _outside(holder: str, then: str) -> str:
 
 def _holding(holder: str, place: str) -> str:
     """What `found` adds where `_outside` cannot repeat `holder`, and the location is another `place`."""
-    said = in_next(holder, "")
-    return "" if said or holder == place else f"; the folder that holds it is {visible(holder)}"
+    return "" if holder == place else unrepeated(holder, "; the folder that holds it is")
 
 
 def _closed(refusal: OSError, holder: str) -> Misplaced:
