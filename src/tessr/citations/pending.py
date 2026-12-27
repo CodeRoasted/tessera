@@ -724,7 +724,7 @@ class _File:
         parents = tuple(self._read_at(commit, shape) for commit in (self.tree.commit, *sections.merging))
         beneath = [commit for commit in parents if self._lines(commit, shape)]
         alone = len(held) == 1 and bool(beneath) and len(self._lines(beneath[0], shape)) == 1
-        if alone and not uncommitted and not merging:
+        if alone and not uncommitted and not merging and parents[0] == self.tree.commit:
             row = replace(self._committed(beneath[0], shape)[0], number=held[0][0])
             return self._readings(held, [row], lambda row, _: self._alike([row], row, 1))
         if not beneath:
