@@ -5557,7 +5557,10 @@ class Service:
                     raise _global_only(state, request.registry)
                 reg = self._registry(state, request.registry, partial(self._mint_again,
                     replace(whole, provisional=typed[members[0]].provisional)))
-                converge.allow_storage(self.git, state, reg.key, reg.path, reg.is_file)
+                if reg.is_file:
+                    converge.allow_row(self.git, state, reg.key, reg.path)
+                else:
+                    converge.allow_storage(self.git, state, reg.key, reg.path, False)
                 kept = set(planned.get(reg.key, ()))
                 try:
                     for count, index in enumerate(members):
@@ -5939,7 +5942,10 @@ class Service:
                        "no plan", "--provisional or --plan", "both",
                        "drop --plan; to see the ids its drafts would get: tessr sync --plan")
         reg = self._registry(state, request.registry, partial(self._mint_again, request))
-        converge.allow_storage(self.git, state, reg.key, reg.path, reg.is_file)
+        if reg.is_file:
+            converge.allow_row(self.git, state, reg.key, reg.path)
+        else:
+            converge.allow_storage(self.git, state, reg.key, reg.path, False)
         units, _ = _batches([request])
         rows: set[str] = set()
         render = None
@@ -6020,7 +6026,7 @@ class Service:
         if not registry.declares_in(target):
             raise fail("E-CLI-USAGE", target, "--in names a file that declares no name",
                        "one of " + ", ".join(registry.files), target, "name a declaring file of [global]")
-        converge.allow_storage(self.git, state, registry.key, target, True)
+        converge.allow_row(self.git, state, registry.key, target)
         wanted = [request.title, *request.aliases]
         reading = self._worktree_reading()
         judging = reading.judging
