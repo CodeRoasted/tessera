@@ -17,9 +17,9 @@ from ..config.template import NUMBERED, REFUSED, Outcome, oversized_component
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation import leftout, ownfiles, toml
-from ..foundation.errors import (NOWHERE, Blank, Diagnostic, TesseraError, branch_in_next, command, fail, flagged,
+from ..foundation.errors import (NOWHERE, Blank, Diagnostic, TesseraError, branch_in_next, command, fail, file_in_next, flagged,
                                  in_next, key_in_next, operand, renaming, toml_in_next, visible)
-from ..foundation.gitio import Git, overlaid, stripped
+from ..foundation.gitio import Git, Pathspec, overlaid, stripped
 from ..foundation.runtime import no_room
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
@@ -1211,6 +1211,18 @@ def allow_storage(git: Git, state: DesiredState | None, key: str, path: str, is_
         unnamed = "" if state.default_branch in branch else f"; the default branch is {visible(state.default_branch)}"
     raise fail("E-CONVERGE-PATH", key, f"a link leads to the {kind} that holds the registry's documents, and git lists no "
                "file through one", f"a {kind} that no link leads to", f"{visible(path)} leads to {visible(true) or '.'}{unnamed}", action)
+
+
+def allow_row(git: Git, state: DesiredState | None, key: str, path: str) -> None:
+    """`allow_storage` for a file that takes a row, and refused too where git records it as a link that it wrote as a plain
+    file (`core.symlinks` false, as on Windows): git lists no regular file there, so no reader would find the row."""
+    allow_storage(git, state, key, path, True)
+    listed = git.check("ls-files", "-s", "-z", "--", Pathspec(f":(literal){path}")).stdout
+    if listed.startswith(b"120000 "):
+        out = command("git rm --cached", [path])
+        raise fail("E-CONVERGE-PATH", key, "git records the file that holds the registry's rows as a link, and reads no row in "
+                   "it", "a file, not a link", f"{visible(path)}, a link in git's index",
+                   f"{out}, put the rows in {file_in_next(path)} itself, then run the command again")
 
 
 def allow_documents(git: Git, key: str, paths: Iterable[str]) -> None:

@@ -28,7 +28,7 @@ from typing import NamedTuple
 
 from . import walk
 from .errors import Diagnostic, TesseraError, file_in_next, in_next, visible
-from .runtime import LINK_MET, OPEN, UNFOLLOWED, leads_to_file, opened_regular, rename, write_atomic, write_new
+from .runtime import LINK_MET, OPEN, UNFOLLOWED, leads_to_file, link_text, opened_regular, rename, write_atomic, write_new
 from .runtime import remove as _removed
 
 GIT = ".git"
@@ -164,7 +164,7 @@ def _refusal(worktree: Path, path: str, kind: str = "file") -> LeadsOut:
     root = os.path.realpath(worktree)
     link = next((at for at in _links(root, path) if (at != path or kind == "folder") and not _folder(root, at)[1]), path)
     try:
-        leads = f"a link to {visible(os.readlink(os.path.join(worktree, link)))}"
+        leads = f"a link to {visible(link_text(os.path.join(worktree, link)))}"
     except OSError:
         leads = "a link"
     shown, by = visible(path), visible(link)

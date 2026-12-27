@@ -186,7 +186,7 @@ def walk(path: str | os.PathLike[str], start: Folder | None = None) -> Way:
                     if not stat.S_ISDIR(held.st_mode):
                         return Way(asked, tuple(links), at, (name,), held)
                 try:
-                    text = os.readlink(at.at(name), dir_fd=at.fd)
+                    text = runtime.link_text(at.at(name), at.fd)
                 except OSError as refusal:
                     raise _of(refusal, os.path.join(at.path, name)) from None
                 links.append(Link(os.path.join(at.path, name), text, found.st_uid, at, not parts))

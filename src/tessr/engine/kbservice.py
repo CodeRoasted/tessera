@@ -43,7 +43,7 @@ from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, lit
 from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
-from ..foundation.walk import TEXT, Folder, Misplaced, given, inside, read
+from ..foundation.walk import DESCRIPTORS, TEXT, Folder, Misplaced, given, inside, read
 from .. import product_version
 from ..foundation.wire import build_digest, canonical_json
 from ..kb import kbfolder as folders, merge as merging, trust as trusting
@@ -463,7 +463,7 @@ class KnowledgeService:
         if not isinstance(path, str) or not path:
             raise fail("E-CLI-USAGE", "path", "path names the knowledge base file to import", "a file's path",
                        canonical_json(path).decode("utf-8"), "send path as the file's path")
-        entry = Path(path)
+        entry = Path(path) if DESCRIPTORS else self.folder / path  # the engine runs elsewhere there (`Client._start`)
         try:
             data = given(entry, shell=False)
         except OSError as cause:
