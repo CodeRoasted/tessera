@@ -2063,7 +2063,7 @@ class CitationJudge:
 
     def titles(self, blobs: list[str], entry_id: str, registry: Registry) -> list[dict[str, str]]:
         """The title that each Address of an Entry holds in each version `blobs` of its document: from its facts where they
-        were read, else from the headings alone where its form reads no more (`heading_table`)."""
+        were read, else from the headings alone where its form reads no more (`heading_table`); none of one not read."""
         out: dict[str, dict[str, str]] = {}
         for blob in blobs:
             if (slot := self._facts_slot(blob, entry_id, registry)) in self._facts:
@@ -2073,14 +2073,15 @@ class CitationJudge:
         unread = [blob for blob in blobs if blob not in out]
         for at in range(0, len(unread), pending.BATCH):
             for blob, data in self.texts(unread[at:at + pending.BATCH]).items():
-                with leftout.refusing(entry_id, data, partial(self.holding, blob, registry.path)):
-                    table = heading_table(data, entry_id, registry.form)
-                if table is None:
-                    out[blob] = {fact.address: fact.title for fact in self.read_facts(blob, entry_id, registry) or []}
-                else:
-                    out[blob] = {node.address: node.title for node in _held_once(table)}
-                    self.index.put("section-titles", self._facts_key(blob, entry_id, registry), out[blob])
-        return [out[blob] for blob in blobs]
+                with leftout.passing():
+                    with leftout.refusing(entry_id, data, partial(self.holding, blob, registry.path)):
+                        table = heading_table(data, entry_id, registry.form)
+                    if table is None:
+                        out[blob] = {fact.address: fact.title for fact in self.read_facts(blob, entry_id, registry) or []}
+                    else:
+                        out[blob] = {node.address: node.title for node in _held_once(table)}
+                        self.index.put("section-titles", self._facts_key(blob, entry_id, registry), out[blob])
+        return [out[blob] for blob in blobs if blob in out]
 
     # -- the judgement ---------------------------------------------------------------------------------
 
@@ -3511,8 +3512,7 @@ class _Sections:
                 self.judge._reader(owner, self.judge._declared_by(entry, commit)) for commit in sorted(commits))}
             if not owner.is_file:
                 for reader in readers.values():
-                    with leftout.passing():
-                        out += self.judge.titles(held, entry_id, reader)
+                    out += self.judge.titles(held, entry_id, reader)
                 continue
             for blob in held:
                 with leftout.passing():
