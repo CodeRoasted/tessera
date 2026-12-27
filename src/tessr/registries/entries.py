@@ -1629,10 +1629,11 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
         return False
     tree = CommitTree(git, DEFAULT, coordinate)
     if registry.is_file:
-        data = tree.read(registry.path)
-        with leftout.of(tree):
-            keys = table_keys(index.rows(data, registry))
-        return row.locator[len(LOCATOR_MARK):] in _row_keys(registry, keys)
+        def keys() -> dict[str, str]:
+            data = tree.read(registry.path)
+            with leftout.of(tree):
+                return _row_keys(registry, table_keys(index.rows(data, registry)))
+        return row.locator[len(LOCATOR_MARK):] in remembered(("landed-keys", git.reader_key, registry, coordinate), keys)
     return registry.repo_path(row.locator) in tree.files(registry.path)
 
 
