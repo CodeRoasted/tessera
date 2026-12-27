@@ -232,9 +232,9 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 1. **Piece 7 lands first, alone (H28)**: `--next-lines-final`, 5a57feaa, is ready for the pull request that the
    Product Owner opens. Its new criterion holds a draft id, `AC-draft-f3c4e1-1`; the plan of
    `tessr draft stop` would grant `AC-647`, and only the owner validates it. It joins today's main (#442) with no conflict.
-2. The rest (A7, A8, H29): `--join-5` (b669c552) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
+2. The rest (A7, A8, H29): `--join-5` (e9b56807) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
    lists, and the final content of piece 7, whose rule holds for their lines too. What the joins made has a judge of its
-   own, who had refused it for three points; all are repaired, and he finds nothing more that refuses.
+   own, who had refused it for three points; all are repaired, and on b669c552 nothing is left that he would refuse.
    - Linux, whole, at 1b9ee6d3 ([52068247462](https://github.com/CodeRoasted/tessera/actions/runs/52068247462)): one red, a
      printed command that main's list asks to be judged; judged and tried since.
    - Windows, the 113 changed test files ([52068292461](https://github.com/CodeRoasted/tessera/actions/runs/52068292461)):
