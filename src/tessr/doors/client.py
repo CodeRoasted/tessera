@@ -818,11 +818,13 @@ class Client:
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
                 "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else []),
                 *(["--holder", str(holder)] if holder is not None else []), *(["--tree", tree] if tree is not None else [])]
+        # note: Windows removes no folder that a process runs in, and git could then not check out a branch without this one.
+        runs_in = self.worktree if self.kb is None or os.name != "nt" else self.runtime.dir
         ready: tuple[int, int] | None = None
         try:
             with log:
                 options = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "close_fds": True,
-                           "cwd": str(self.worktree), "env": env}
+                           "cwd": str(runs_in), "env": env}
                 if os.name != "nt":
                     if waker is not None:
                         ready = os.pipe()
