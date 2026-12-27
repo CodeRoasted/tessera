@@ -229,7 +229,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 11:10 UTC: the merge is pushed (892f5bc4); the builder repairs what merged in silence.
+Last look: 2026-12-27 11:34 UTC: the builder repairs what merged in silence (--join-6).
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
