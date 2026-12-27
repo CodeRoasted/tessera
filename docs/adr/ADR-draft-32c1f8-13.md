@@ -155,6 +155,15 @@ is judged as one, its path written `<scope>::<path>`.
     version's own commit get no verdict, even where the versions around it agree.
   - Where a line of that commit has no verdict, or a finding whose rewrite is withheld, a change of such a line has no
     verdict, nor a row added alike to it.
+- **The names of documents (ADR-5.2) are judged so too.** For the Default branch's tip and for the commit where the
+  branch left it, a version that fails is replaced by the one before it that reads, found in one place
+  (`trees.version_before`). Where none reads, the title that the Ledger gave the number under says whose the document
+  is.
+  - **One question takes no step back**: whether a rename needs a `relink` line (`check.unfollowed`). It is asked of the
+    commits as git holds them, since git compares those once the branch lands. With a step back, the branch would pass
+    with no word, and the Default branch would turn red.
+  - So a branch that mends a document and renames it in one commit can be refused `E-ENTRY-UNBOUND`, as any document
+    moved and edited in one step. Its `next` gives the `relink`.
 - **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
   asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
   refused, its `--plan` too, before it asks any question and with nothing written: `E-ENGINE-INTERNAL` at `<path> at

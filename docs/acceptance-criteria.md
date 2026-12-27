@@ -18582,6 +18582,9 @@ otherwise.
   - the first half of `E-CITE-HISTORY` is `if it meant what <address> holds there: `;
   - of `E-ENTRY-UNREGISTERED` for a document that states a pending id (AC-30), the first half is `if it is <id>: `, and
     `found` ends `; <id> was granted as "<title>"`.
+- **Many files that change names.** Where 20 documents change names in one round, the `next:` of each finding names the
+  20 files. Where 21 do, it says `give the files that changed names each a new title`. Each finding still names its own
+  file and where its document stands, and `--json` holds the same `next`.
 - **Where such a title stands.** For `Say "go" \ now` in place of `New.`, `found` ends `; DEC-1.1 cites "Say \"go\" \\
   now" now`. The old title is in the message, written so, or, where no other part of the finding holds it, in `found` as
   `; DEC-1.1 cited "<title>" before`, ahead of the new one. Both are in the notice after a `git reset` as before, and a
@@ -18981,6 +18984,13 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
   included, and the lines written in that version's own commit get no verdict, even where the versions around it agree.
   Where such a line has no verdict, or a finding whose rewrite is withheld, a change of it has none, nor a row added
   alike to it. Each has the notice.
+- **Names that change hands beside it.** The version that fails is that of one document or more at the tip of the
+  Default branch, or where the branch left it. For an exchange, a turn, a shift, a document edited where it stands and
+  one gone, `check` gives the findings, each `next:` and the changed titles that it gives without that version. Where no
+  version of a document reads, an exchange is refused by the title that its number was given under. A branch that mends
+  the document in one commit and renames it in the next is asked for the `relink` line, as it is where the tip reads.
+  Once that line is written, `check` passes on the branch, and on `main` after a merge commit or a squash. One that does
+  both in one commit is refused `E-ENTRY-UNBOUND`, its `next:` giving that `relink`.
 - **An older version that states numbers.** `jobs` is a File registry declared in the first commit, with no Ledger. Its
   file fails in the second commit, where `JOB-7` stands, and reads in the third, C, where it does not. `tessr setup
   converge` and its `--plan` exit 2 with `E-ENGINE-INTERNAL` at `docs/jobs.md at <commit12>`, ask nothing and write
