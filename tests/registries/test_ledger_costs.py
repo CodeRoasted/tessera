@@ -107,4 +107,6 @@ def test_no_act_starts_more_git_processes_than_before(world, act):
     world.tessr(clone, "system", "engine", "stop")
     ran = [told(call) for call in recorded(log)]
     before = BEFORE[act] + (os.name == "nt")  # there an engine asks its git `--exec-path`, once (ADR-29.2.3)
+    links = world.git(clone, "config", "--type=bool", "--default", "true", "core.symlinks")
+    before += act == "mint wip" and links == "false"  # there the index alone tells whether the file that takes the row is a link
     assert 0 < len(ran) <= before, f"{len(ran)} git processes, {before} before:\n" + "\n".join(ran)

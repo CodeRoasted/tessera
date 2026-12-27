@@ -6,7 +6,6 @@ nothing there. The reader ends his operation in every case."""
 from __future__ import annotations
 
 import re
-import shlex
 
 import pytest
 
@@ -201,8 +200,8 @@ def test_each_way_out_of_a_merge_whose_file_is_damaged_keeps_its_readers_work(wo
     refused = at.tessr("check", "--tree", "staged")
     assert refused.code == 2 and "error[E-GIT]" in refused.err, at.story()
     line = refused.err.splitlines()[-1].strip().removeprefix("next: ")
-    assert line == (f"write in {shlex.quote(str(git_dir / 'MERGE_HEAD'))}, one on a line, the id of each commit that you were merging, which "
-                    f"{shlex.quote(str(git_dir / 'MERGE_MSG'))} names; to read an id, where that branch has not moved since: git rev-parse "
+    assert line == (f"write in {(git_dir / 'MERGE_HEAD').as_posix()}, one on a line, the id of each commit that you were merging, which "
+                    f"{(git_dir / 'MERGE_MSG').as_posix()} names; to read an id, where that branch has not moved since: git rev-parse "
                     "<the branch merged>; if you cannot find it, keep every file and let the next commit be no merge: git "
                     "merge --quit"), at.story()
     if way == "git merge --quit":
