@@ -85,7 +85,20 @@ rounds found some of those reasons false. All were read again; a new one must be
 
 ## Questions for the owner
 
-None is open. Decided (H38): past 20 files a line says "the files that changed names", in this join; each finding still
+1. **One limit more, the owner's word.** The state: a commit that merges two branches holds a version of a document that
+   the reader fails on, and the two sides give that document different names. No such file is known: each one that we know
+   how to write is read now, or refused at its line. It takes a fault in a reader that nobody has found yet. Main stops
+   every command there. The join goes on and prints a notice that names the version; but a branch that exchanges that
+   document with another can then pass `check`, and main turns red once it lands: 13 of the 168 combinations that the
+   judge went through, no number given twice, nothing lost.
+   Tried today, and not joined: to ask there in place of choosing a side (fab32171, `--join-6-merges`). It ends the 13,
+   leaves others, and refuses more honest work. The judge had said that each cure mends one case and breaks another.
+   **Recommendation: accept it for dev7 as a limit**, one sentence in the decision record, and look for a simpler
+   rule after the release. The other way is to refuse, for every branch that touches such a document, until main holds a
+   version that reads: it needs more code, tests and a judge, some hours.
+   I go on as recommended; nothing of it is hard to change.
+
+Decided (H38): past 20 files a line says "the files that changed names", in this join; each finding still
 names its own file. 3,200 documents that change names in one round now take 4.1 s, before it 40 s; the three other costs of a
 change of names in a large registry are repaired in the join.
 
@@ -242,12 +255,9 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 20:04 UTC: `--join-6` is at ab063fba. The whole Linux run on it is green: 19,226 tests passed
-([52142938074](https://github.com/CodeRoasted/tessera/actions/runs/52142938074)); an earlier 21,741 written here counted the first stage
-twice. The judge holds all of it for sound but one rare part: names that change hands beside a merge commit whose own
-version cannot be read. Decided by the owner's rule, that Tessera asks where one state can mean two things: it chooses no side
-there and refuses with its ways out, for a branch that touches that document alone. In work on `--join-6-merges`. The whole runs on
-Windows and macOS follow the judge's word.
+Last look: 2026-12-27 20:15 UTC: `--join-6` stays at ab063fba, whole Linux green, 19,226 tests passed
+([52142938074](https://github.com/CodeRoasted/tessera/actions/runs/52142938074)); the judge holds it for sound but one rare part, which
+is question 1. Next: that limit's sentence, then the whole runs on Linux, Windows and macOS on one head.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
