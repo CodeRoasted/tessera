@@ -229,6 +229,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
+Last look: 2026-12-27 08:34 UTC: #443 is open, nothing of ours is at work, the last join waits for main.
+
 1. **Piece 7 lands first, alone (H28)**: `--next-lines-final`, 5a57feaa, is ready for the pull request that the
    Product Owner opens. Its new criterion holds a draft id, `AC-draft-f3c4e1-1`; the plan of
    `tessr draft stop` would grant `AC-647`, and only the owner validates it. It joins today's main (#442) with no conflict.
