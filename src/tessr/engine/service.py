@@ -10159,6 +10159,7 @@ class Service:
             files[REGISTRIES_FILE].decode("utf-8"), key, registry.path, target))
         untracked = [] if registry.is_file else tree.untracked(registry.path)
         stays: list[str] = []
+        kept: list[dict[str, str]] = []
         if unentered and target != registry.path:
             stays, untracked = sorted([*tracked, *untracked], key=lambda path: path.encode("utf-8", "surrogateescape")), []
         removed = registry.path if unentered and target != registry.path \
@@ -10168,18 +10169,26 @@ class Service:
         rewrites = {relocated.get(path, path): (rewrite((self.worktree / path).read_bytes(), moving.edits(links, path)),
                                                 stat.S_IMODE((self.worktree / path).stat().st_mode)) for path in edited}
         if not plan_only:
-            self._carry(planned, staged, {**{label: (rewritten[label], None) for label in configs}, **rewrites})
+            kept = self._carry(planned, staged, {**{label: (rewritten[label], None) for label in configs}, **rewrites})
             if removed is not None:
                 self._remove_empty(Path(removed))
-            self.git.check("--literal-pathspecs", "add", "--pathspec-from-file=-", "--pathspec-file-nul",
-                           input_bytes="\0".join([*configs, *rewrites]).encode("utf-8", "surrogateescape"))
+            try:
+                self.git.check("--literal-pathspecs", "add", "--pathspec-from-file=-", "--pathspec-file-nul",
+                               input_bytes="\0".join([*configs, *rewrites]).encode("utf-8", "surrogateescape"))
+            except TesseraError as refused:
+                changed = [*configs, *rewrites]
+                raise fail("E-GIT", key, "the move is made, and git refused to stage the files whose text it changed",
+                           "each file changed staged", "; ".join([
+                               refused.diagnostics[0].found, f"not staged: {', '.join(map(visible, changed))}",
+                               *(f"not deleted: {visible(item['path'])}, a copy of {visible(item['of'])}" for item in kept)]),
+                           f"with no other git command at work: {landings.stage(changed)}") from refused
         written = [] if plan_only else [*[move.target for move in planned], *configs,
                                         *[path for path in edited if path not in moved_from]]
         return _with_refusal({"plan": plan_only, "registry": key, "moves": [move.to_json() for move in planned],
                               "diff": diff, "patterns": [loss.to_json() for loss in patterns],
                               "links": [link.to_json() for link in links], "mentions": mentions,
                               "untracked": untracked, "stays": stays,
-                              "written": written, "staged": configs, "removed": removed,
+                              "written": written, "staged": configs, "removed": removed, **({"kept": kept} if kept else {}),
                               "next": self._moved_next(state, registry, target, [*written, *sorted(moved_from)])
                               if written else None}, dirty)
 
@@ -10233,12 +10242,13 @@ class Service:
         line = self._named_next(state, stale, message, landed=False, holding="it", held=held)
         return f"{AGENTS_NEXT} && {line}" if stale else line
 
-    def _carry(self, planned: list[moving.Move], staged: dict[str, str], rewrites: dict[str, tuple[bytes, int | None]]) -> None:
+    def _carry(self, planned: list[moving.Move], staged: dict[str, str], rewrites: dict[str, tuple[bytes, int | None]]
+               ) -> list[dict[str, str]]:
         """Move the files `planned`, tell the index, whose record of each file moved, `staged`, goes to its new name as it is,
         then write `rewrites`, the bytes and the mode of each by its new path. A step that fails puts back each file
-        written or moved, and the index, and removes the folders made; one that cannot go back is named, with where it is. What the system
-        refuses is `E-GIT`, in its words. No file is marked `--assume-unchanged` or `--skip-worktree` here: `_refuse_dirty`
-        refused it."""
+        written or moved, and the index, and removes the folders made; one that cannot go back is named, with where it is.
+        What the system refuses is `E-GIT`, in its words. No file is marked `--assume-unchanged` or `--skip-worktree` here:
+        `_refuse_dirty` refused it. Answers each copy of an old text that the system would not delete, with its file."""
         def carried(source: str, target: str, held: str) -> None:
             if not held.startswith(SUBMODULE):
                 ownfiles.move(self.worktree, source, target)
@@ -10253,6 +10263,11 @@ class Service:
                 self.git.check("update-index", "-z", "--index-info",
                                input_bytes="".join(records).encode("utf-8", "surrogateescape"))
 
+        def deleted(kept: str) -> bool:
+            with contextlib.suppress(OSError, TesseraError):
+                ownfiles.remove(self.worktree, kept)
+            return not os.path.lexists(self.worktree / kept)
+
         listed = [(move.source, move.target, staged[move.source]) for move in planned
                   if not staged[move.source].startswith(SUBMODULE)]
         folders = {folder.as_posix() for move in planned for folder in Path(move.target).parents}
@@ -10266,15 +10281,15 @@ class Service:
                 carried(move.source, move.target, staged[move.source])
                 ownfiles.prune(self.worktree, posixpath.dirname(move.source))
             tell(listed)
-            for path, (data, mode) in rewrites.items():
+            for count, (path, (data, mode)) in enumerate(rewrites.items()):
                 # The old text stands beside it first: a full disk that refuses a write would refuse the one that puts it back.
-                file, kept = self.worktree / path, temporary_name(Path(f"{path}.old")).as_posix()
+                file, kept = self.worktree / path, temporary_name(Path(path).with_name(f"{count}.{Path(path).name}")).as_posix()
                 try:
                     ownfiles.put(self.worktree, kept, file.read_bytes(), stat.S_IMODE(file.stat().st_mode))
                     ownfiles.put(self.worktree, path, data, mode)
                 except BaseException as refusal:  # the file holds its text still, and is the one to name
-                    with contextlib.suppress(OSError, TesseraError):
-                        ownfiles.remove(self.worktree, kept)
+                    if not deleted(kept):
+                        changed.append(f"{visible(kept)}, a copy of {visible(path)} to delete")
                     if isinstance(refusal, Unwritten):
                         refusal.filename = os.fspath(file)
                     raise
@@ -10318,9 +10333,7 @@ class Service:
                                                next="put back each file that found names, never over a file that stands at its "
                                                     f"old name now, which another program may have written; then {told.next}"))
             raise refused
-        for kept in before.values():
-            with contextlib.suppress(OSError, TesseraError):
-                ownfiles.remove(self.worktree, kept)
+        return [{"path": kept, "of": path} for path, kept in before.items() if not deleted(kept)]
 
     def _places(self) -> dict[int, str]:
         """Where the file or folder of each inode stands in the working tree."""

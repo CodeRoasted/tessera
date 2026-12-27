@@ -208,9 +208,9 @@ rules the folders that a command writes in, wherever their names come from.
 - **A command so refused creates and moves no Ledger.** Where a move is refused after it began, it puts each file back,
   and names each that it could not, with the place where it stands. Two limits:
   - Where git refuses the last `git add`, once the files and the index have moved, the move stands whole, and the
-    refusal names that `git add`.
+    answer says so, with the command that stages it.
   - A process that is killed leaves half a move, and beside a file that it was changing its kept copy,
-    `.<name>.old.….tmp`, which git shows as untracked.
+    `.<n>.<name>.….tmp`, which git shows as untracked.
 - **A refusal names the link**, and no file that is not there.
 - **On Windows**, a program that already runs on the machine, with the right to change the clone, can swap a folder for
   a link at the instant of a write, and lead it out (waits for the owner's word: EPIC.md, question 1).

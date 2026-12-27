@@ -3659,6 +3659,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines.extend(f"{path} stays (untracked)" for path in payload["untracked"])
         lines.extend(f"stays: {path} (no entry: adopt it where its registry is, or move it yourself)"
                      for path in payload["stays"])
+        lines.extend(f"not deleted: {visible(item['path'])} (the old text of {visible(item['of'])}: delete it yourself)"
+                     for item in payload.get("kept", ()))
         lines.extend(f"staged {path} (not committed)" for path in payload["staged"] if not payload["plan"])
         if payload["next"] is not None:
             lines.append(paint.next(payload["next"]))
