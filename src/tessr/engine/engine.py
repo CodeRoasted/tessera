@@ -331,6 +331,9 @@ class Engine:
         # written on the worker's thread alone; empty between two side effects.
         self.index_cleared = False
         """Whether a read ended in a defect with the Derived index just deleted (`_index_dropped`)."""
+        self.index_lock = threading.Lock()
+        self.index_drops = 0
+        """How many times a defect had it deleted: once for the requests that met it at once."""
         self.unread_lock = threading.Lock()
         self.unread_told: set[tuple[leftout.Place, str]] = set()
         """Each file a reader failed on, with the reason, whose trace the log holds (`unread`)."""
@@ -560,7 +563,7 @@ class Engine:
         (`_index_dropped`). A read that gives rewrites, or a plan, leaves out no file of the judged tree and is refused
         (`leftout.Unread`)."""
         progress.phase = READ
-        left = leftout.Left()
+        left, drops = leftout.Left(), self.index_drops
 
         def run() -> Any:
             self.service.begin_operation()
@@ -574,10 +577,10 @@ class Engine:
 
         try:
             result = served()
-            if not left.files or not self._index_dropped(leftout.Unread(left.files), progress):
+            if not left.files or not self._index_dropped(leftout.Unread(left.files), progress, drops):
                 return result
         except Exception as exc:
-            if not self._index_dropped(exc, progress):
+            if not self._index_dropped(exc, progress, drops):
                 raise
         progress.memory = gitio.Memory()
         try:
@@ -623,19 +626,27 @@ class Engine:
     def _effect(self, run: Callable[[], Any], progress: "Progress") -> Any:
         """`run`, a side effect served as one request (`_side_effect`), and never run again: a defect that ends it drops the
         index for the requests that follow."""
+        drops = self.index_drops
         try:
             with leftout.request() as left:
                 return self._with_unread(lambda: _side_effect(run, progress), left, progress)
         except Exception as exc:
-            self._index_dropped(exc, progress)
+            self._index_dropped(exc, progress, drops)
             raise
 
-    def _index_dropped(self, exc: Exception, progress: "Progress") -> bool:
+    def _index_dropped(self, exc: Exception, progress: "Progress", drops: int) -> bool:
         """Whether `exc`, which ended a request, is a defect that a record of the Derived index may have caused, one
         written whole and wrong (ADR-29.2.5): the index is then deleted, with what the engine remembers of it, and the log
-        says so. Not once a read met its defect again without the index: that one's cause lies elsewhere."""
-        if self.index_cleared or not _is_defect(exc) or not self.service.drop_index():
+        says so. Not once a read met its defect again without the index: that one's cause lies elsewhere. `drops`: those
+        before the request began. One made since stands for its own, and the request computes again."""
+        if not _is_defect(exc):
             return False
+        with self.index_lock:
+            if self.index_drops != drops:
+                return True
+            if self.index_cleared or not self.service.drop_index():
+                return False
+            self.index_drops += 1
         print(f"tessr engine {os.getpid()}: the Derived index was deleted, since {progress.request or progress.verb} ended "
               f"in a defect that one of its records may have caused: {type(exc).__name__}: {exc}".replace("\n", " | "),
               file=sys.stderr, flush=True)

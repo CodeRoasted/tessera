@@ -3913,9 +3913,9 @@ class Service:
             return kept.graph, kept.reach
         graph, reach = self._build_lenient_graph(buffers)
         if key is not None and self._warm_key(buffers) == key and not failed() and leftout.complete():
-            self._warm = Warm(key, graph, reach, getattr(self._operation, "read", False),
-                              getattr(self._operation, "coordinate", None), leftout.Left())
-            leftout.share(self._warm.left)
+            self._warm = kept = Warm(key, graph, reach, getattr(self._operation, "read", False),
+                                     getattr(self._operation, "coordinate", None), leftout.Left())
+            leftout.share(kept.left)
         return graph, reach
 
     def _warm_key(self, buffers: dict[str, bytes]) -> bytes | None:

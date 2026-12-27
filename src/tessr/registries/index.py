@@ -286,6 +286,8 @@ class DerivedIndex:
         """The index whose requests begin on this directory (`begin_request`): itself, or the one `read_through` bound."""
         # The background half of the last `prune`, which `clear` waits for: it writes under the build's directory.
         self._pruning: threading.Thread | None = None
+        self._writing = threading.Lock()
+        """Held by each write of a record and by `clear`, so that none makes the directory again while it is deleted."""
 
     def _identity(self) -> tuple[int, int] | None:
         try:
@@ -368,11 +370,12 @@ class DerivedIndex:
         data = canonical_json({"key": key, "value": value}) + b"\n"
         held = os.path.lexists(path)
         try:
-            try:
-                _write(path, data)
-            except FileNotFoundError:
-                self._kind_directory(path.parent)
-                _write(path, data)
+            with self._writing:
+                try:
+                    _write(path, data)
+                except FileNotFoundError:
+                    self._kind_directory(path.parent)
+                    _write(path, data)
         except OSError:
             pass
         self.cache.put((kind, encoded), freeze(value) if decoded is None else decoded, len(data))
@@ -484,11 +487,12 @@ class DerivedIndex:
         deletion it overlapped would find there (a first request reaches an engine as soon as it serves)."""
         if self._pruning is not None:
             self._pruning.join()
-        shutil.rmtree(self.root, ignore_errors=True)
-        if self.root.exists():
-            self.root.unlink()
-        self.cache.clear()
-        self._directory = self._identity()
+        with self._writing:
+            shutil.rmtree(self.root, ignore_errors=True)
+            if self.root.exists():
+                self.root.unlink()
+            self.cache.clear()
+            self._directory = self._identity()
 
     # -- walks ---------------------------------------------------------------------------------------
 
