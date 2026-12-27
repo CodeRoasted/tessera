@@ -1286,7 +1286,7 @@ class History:
         changes: list[Change] = []
         current = (path, blob)
         position = log.next_touch(path, 0)
-        newer = None
+        newer, whole = None, leftout.whole()
         sides = [side for each in log.touching.get(path, ()) for side in _sides(log.records[each], path, registry.follows)]
         self.forms.outlines([blob for side in sides for blob in side.values()])  # in one read, what each step then asks
         if entry is not None and entry.documents is not None:
@@ -1305,8 +1305,9 @@ class History:
                 newer = commit
             current = before
             position = log.next_touch(current[0], position + 1)
-        self.index.put("timelines", key, [[change.commit, list(change.before) if change.before else None,
-                                           list(change.after)] for change in changes])
+        if whole():
+            self.index.put("timelines", key, [[change.commit, list(change.before) if change.before else None,
+                                               list(change.after)] for change in changes])
         return changes
 
     def row_changes(self, tip: str, registry: Registry, document: str,

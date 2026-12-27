@@ -164,7 +164,8 @@ class Judgement:
             def texts(wanted: list[str]) -> dict[str, bytes | None]:
                 read = self.tree.read_many([of[blob] for blob in wanted])
                 return {blob: read[of[blob]] for blob in wanted}
-            self.recorded.read_titles(of, texts)
+            with leftout.of(self.tree):
+                self.recorded.read_titles(of, texts, of)
             self.recorded.read_titles(blob for number in changed if (blob := self.entries[number].row.blob))
         return changed
 
@@ -174,7 +175,8 @@ class Judgement:
         blob, last = self.tree.blobs([path])[path], self.entries[number].row.blob
         if blob == last:
             return True
-        title = self.recorded.title(blob, lambda: self.tree.read(path))
+        with leftout.of(self.tree):
+            title = self.recorded.title(blob, lambda: self.tree.read(path), path)
         return bool(title) and title == self.recorded.title(last)
 
     def owner(self, path: str) -> int | None:
@@ -194,8 +196,10 @@ class Judgement:
         if self.recorded is None or row is None or row.locator.startswith(LOCATOR_MARK):
             return False
         files = self.tree.files(self.registry.path)
-        return all(place in files and self.recorded.untold(self.tree.blobs([place])[place], lambda place=place: self.tree.read(place))
-                   for place in (self.registry.repo_path(row.locator), path))
+        with leftout.of(self.tree):
+            return all(place in files and self.recorded.untold(
+                self.tree.blobs([place])[place], lambda place=place: self.tree.read(place), place)
+                for place in (self.registry.repo_path(row.locator), path))
 
     def second_at(self, number: int) -> SecondDocument | None:
         """The second document at the place of entry `number`, None where none stands."""
@@ -352,13 +356,13 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
     is known to be, and no history here ever held its own there."""
     registry, tree, recorded = judgement.registry, judgement.tree, judgement.recorded
 
-    def its_own(number: int, blob: str | None, read: Callable[[], bytes | None] | None = None) -> bool:
-        return _its_own(recorded, judgement.entries[number].row, blob, read)
+    def its_own(number: int, blob: str | None, read: Callable[[], bytes | None] | None = None, path: str | None = None) -> bool:
+        return _its_own(recorded, judgement.entries[number].row, blob, read, path)
 
     def shown_own(number: int, path: str) -> bool:
         """Whether the file as the disk holds it is the entry's document, asked with no git process."""
         data = tree.shown(path)
-        return data is not None and its_own(number, git.object_oid("blob", data), lambda: data)
+        return data is not None and its_own(number, git.object_oid("blob", data), lambda: data, path)
 
     bound = {number: entry.path for number, entry in judgement.entries.items() if entry.state == BOUND}
     held = CommitTree(git, "HEAD", tree.commit).listed(registry.path) if tree.commit is not None else {}
@@ -461,16 +465,17 @@ def recorded_file(git: Git, index: DerivedIndex, registry: Registry, head: Ledge
     if default is not None and says_number_alone(registry, row):
         return None
     own = first_line_number(registry, tree.read(path)) == number or _its_own(
-        recorded_documents(git, index, registry, head), row, blob, lambda: tree.read(path))
+        recorded_documents(git, index, registry, head), row, blob, lambda: tree.read(path), path)
     return path if own else None
 
 
-def _its_own(recorded: RecordedDocuments, row: Row, blob: str | None, read: Callable[[], bytes | None] | None = None) -> bool:
+def _its_own(recorded: RecordedDocuments, row: Row, blob: str | None, read: Callable[[], bytes | None] | None = None,
+             path: str | None = None) -> bool:
     """Whether the text `blob` is the document of the entry of `row`, by its text or its title. The Ledger's head is asked
     first: its history is read for a text that the head's row does not tell."""
     if blob is None or blob == row.blob:
         return blob is not None
-    title = recorded.title(blob, read)
+    title = recorded.title(blob, read, path)
     return bool(title) and title == recorded.title(row.blob) or recorded.holds(row.number, blob) \
         or recorded.has_title(row.number, title)
 
@@ -583,7 +588,8 @@ def _document_of(registry: Registry, tree: Tree, documents: RecordedDocuments, p
     """The entry whose document the file at `path` is by the record; None where nothing says one, or no file stands."""
     if path not in tree.files(registry.path):
         return None
-    return documents.owner(tree.blobs([path])[path], lambda: tree.read(path))
+    with leftout.of(tree):
+        return documents.owner(tree.blobs([path])[path], lambda: tree.read(path), path)
 
 
 def borne_out(index: DerivedIndex, registry: Registry, tree: Tree, documents: RecordedDocuments, row: Row, path: str) -> bool:
@@ -601,7 +607,8 @@ def borne_out(index: DerivedIndex, registry: Registry, tree: Tree, documents: Re
     if here in files:
         return _document_of(registry, tree, documents, path) == row.number \
             and _document_of(registry, tree, documents, here) != row.number
-    return not documents.of_another(row.number, tree.blobs([path])[path], lambda: tree.read(path))
+    with leftout.of(tree):
+        return not documents.of_another(row.number, tree.blobs([path])[path], lambda: tree.read(path), path)
 
 
 def answered_again(judgement: Judgement) -> dict[int, str]:

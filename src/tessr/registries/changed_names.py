@@ -23,6 +23,7 @@ from typing import Iterable
 from ..config.config import ROOT
 from ..config.template import NUMBERED, REFUSED
 from ..documents.rows import LOCATOR_MARK
+from ..foundation import leftout
 from ..foundation.errors import Blank, Diagnostic, adoption, command, in_next, is_utf8, literal, operand, renaming
 from ..foundation.gitio import Git, committed_at, remembered
 from . import history
@@ -686,8 +687,9 @@ def _crossed(judgement: Judgement) -> bool:
     changed = {number: entry.path for number, entry in judgement.entries.items() if entry.path is not None}
     blobs = judgement.tree.blobs(list(changed.values()))
     for number, path in _untold(judgement).items():
-        if not judgement.recorded.of_another(number, blobs[path], lambda path=path: judgement.tree.read(path)):
-            continue
+        with leftout.of(judgement.tree):
+            if not judgement.recorded.of_another(number, blobs[path], lambda path=path: judgement.tree.read(path), path):
+                continue
         owner = judgement.owner(path)
         if owner in judgement.entries and (changed.get(owner) is None or judgement.owner(changed[owner]) != owner):
             return True
@@ -854,7 +856,9 @@ def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
     titles = {number: recorded.title_of_entry(number, text) for number, text in base.texts.items()} if lost else {}
     for number in lost:
         home, text = left[number]
-        if home in others and recorded.retitled(others[home], text, lambda home=home: judgement.tree.read(home)):
+        with leftout.of(judgement.tree):
+            retitled = home in others and recorded.retitled(others[home], text, lambda home=home: judgement.tree.read(home), home)
+        if retitled:
             del stands[number]
             continue
         found = _recorded_at(judgement, number, others)
@@ -898,7 +902,8 @@ def _anothers(judgement: Judgement, base: Base, number: int, path: str, blob: st
 
 
 def _title(judgement: Judgement, path: str) -> str:
-    return judgement.recorded.title(judgement.tree.blobs([path])[path], lambda: judgement.tree.read(path))
+    with leftout.of(judgement.tree):
+        return judgement.recorded.title(judgement.tree.blobs([path])[path], lambda: judgement.tree.read(path), path)
 
 
 def _bound_elsewhere(judgement: Judgement, base: Base, stands: dict[int, list[str]]) -> dict[int, str]:
