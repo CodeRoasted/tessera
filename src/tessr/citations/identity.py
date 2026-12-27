@@ -3017,7 +3017,7 @@ class CitationJudge:
     def _before_unread(self, entry: _Entry, origin: _Origin, state: tuple[str, str], owner: Registry, address: str
                        ) -> tuple[tuple[str, str], Registry]:
         """The newest state before `state`, one that a reader fails on, that reads: what the entry was in the introducing
-        commit without it (ADR-draft-32c1f8-13.2.5); `state` itself where the timeline holds none. Of a line written in
+        commit without it (ADR-40.2.5); `state` itself where the timeline holds none. Of a line written in
         the commit of `state`, only where the next state that reads gives `address` the same section: else nothing tells."""
         timeline, at, own = entry.timeline, origin.introduced, False
         found, held = (state, owner), timeline.position.get(origin.introduced, 0)

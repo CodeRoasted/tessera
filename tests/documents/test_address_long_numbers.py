@@ -27,7 +27,7 @@ def answers(world, repo: Path) -> None:
 
 @pytest.mark.parametrize("number", LONG_NUMBERS.values(), ids=LONG_NUMBERS)
 def test_a_citation_of_a_long_number_is_unknown_in_every_file_and_tree(world, number):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     repo = odd_repo(world)
     put(world, repo, {NOTES: f"See DEC-{number}.\nSee DEC-{number}.2 too.\n",
                       "tool.py": f"# DEC-{number}\n# DEC-{number}.2\n"})
@@ -37,7 +37,7 @@ def test_a_citation_of_a_long_number_is_unknown_in_every_file_and_tree(world, nu
 
 
 def test_a_long_number_of_the_global_registry_is_refused_at_each_place(world):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3, AC-432
+    # refs: AC-653, ADR-40.2.3, AC-432
     """As any number of that Registry is: its names are cited, never its numbers."""
     repo = odd_repo(world)
     put(world, repo, {NOTES: f"See WORD-{LONG}.\n", "tool.py": f"# WORD-{LONG}\n"})
@@ -47,7 +47,7 @@ def test_a_long_number_of_the_global_registry_is_refused_at_each_place(world):
 
 
 def test_the_zeros_before_a_number_are_not_of_its_length(world):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     repo = odd_repo(world)
     zeros = "0" * 5_000
     put(world, repo, {NOTES: f"See DEC-{zeros}1.\n"})
@@ -58,7 +58,7 @@ def test_the_zeros_before_a_number_are_not_of_its_length(world):
 
 
 def test_a_section_with_a_long_number_is_no_section(world):
-    # refs: ADR-draft-32c1f8-13.2.3
+    # refs: ADR-40.2.3
     repo = odd_repo(world)
     put(world, repo, {NOTES: f"See DEC-1.{LONG}.\n"})
     assert judged(world, repo) == (1, [("E-CITE-SECTION", f"{NOTES}:1:5")])
@@ -86,7 +86,7 @@ def of_a_candidate(world, repo: Path, name: str, heading: str) -> list:
     ("free", f"# DEC-{LONG} — Title"), (f"DEC-{LONG}", "# Title"), (f"DEC-{LONG}-title", "# Title"),
     (f"DEC-{LONG}", f"# DEC-{LONG} — Title")], ids=["heading", "name", "name-and-title", "both"])
 def test_a_candidate_that_states_a_long_number_states_none(world, name, heading):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     repo = odd_repo(world)
     stated = of_a_candidate(world, repo, name, heading)
     assert stated == of_a_candidate(world, repo, "free", "# Title"), str(stated)[-600:]
@@ -95,7 +95,7 @@ def test_a_candidate_that_states_a_long_number_states_none(world, name, heading)
 
 
 def test_an_untracked_candidate_whose_heading_states_a_long_number_states_none(world):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     repo, said = odd_repo(world), []
     for heading in ("# Title", f"# DEC-{LONG} — Title"):
         write_lf(repo / "docs/adr/free.md", f"{heading}\n\nA text.\n")
@@ -106,7 +106,7 @@ def test_an_untracked_candidate_whose_heading_states_a_long_number_states_none(w
 
 
 def test_a_row_that_states_a_long_number_fails_no_command(world):
-    # refs: ADR-draft-32c1f8-13.2.3, ADR-draft-32c1f8-13.4
+    # refs: ADR-40.2.3, ADR-40.4
     repo = odd_repo(world)
     put(world, repo, {"docs/jobs.md": FILES["docs/jobs.md"] + f"\n## JOB-{LONG} — Long\n\nOpen.\n"})
     code, findings = judged(world, repo)
@@ -131,7 +131,7 @@ LINES = {
 
 @pytest.mark.parametrize("line", LINES.values(), ids=LINES)
 def test_a_line_of_the_moves_file_that_holds_a_long_number_is_refused_at_it(world, line):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     repo = odd_repo(world)
     put(world, repo, {MOVES: f"# A comment.\n{line}\n"})
     assert judged(world, repo) == (1, [("E-MOVES-LINE", f"{MOVES}:2:1")])
@@ -141,7 +141,7 @@ def test_a_line_of_the_moves_file_that_holds_a_long_number_is_refused_at_it(worl
 @pytest.mark.parametrize("numbers", [LONG, f"{LONG}..", f"..{LONG}", f"1..{LONG}", f"2,{LONG}"],
                          ids=["alone", "from", "to", "range", "listed"])
 def test_find_refuses_a_long_number_as_no_range(world, numbers):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     repo = odd_repo(world)
     refused = world.tessr(repo, "find", "adr", "--n", numbers)
     assert refused.code == 1 and refused.err.startswith("tessr: error[E-FIND-RANGE]: "), refused.err[:200]
@@ -152,7 +152,7 @@ def test_find_refuses_a_long_number_as_no_range(world, numbers):
                          ids=["an-id", "a-section", "padded", "global", "a-row"])
 @pytest.mark.parametrize("command", ["resolve", "brief"])
 def test_an_argument_with_a_long_number_is_unknown_and_suggests_nothing(world, command, argument):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     repo = odd_repo(world)
     for form in ((), ("--json",)):
         refused = world.tessr(repo, command, argument, *form)
@@ -169,7 +169,7 @@ def test_an_argument_with_a_long_number_is_unknown_and_suggests_nothing(world, c
     ("ledger", "restore", "{id}"), ("fix", "confirm", "{id}"), ("fix", "renumber", "{id}=DEC-1"),
     ("fix", "renumber", "DEC-1={id}")], ids=" ".join)
 def test_a_command_given_a_long_number_refuses_it_as_an_unknown_one(world, argv):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     """Its refusal is that of an id never granted, and it writes nothing."""
     repo = odd_repo(world)
     before = held(world, repo)
@@ -217,7 +217,7 @@ def marked(clone: Path) -> object:
 
 @pytest.mark.parametrize("name", LEDGER_FILES)
 def test_a_ledger_commit_that_holds_a_long_number_is_no_ledger_commit(world, name):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     remote = world.seeded_remote(LEDGER_REGISTRIES, {"docs/decisions/.keep": ""})
     saw = world.clone(remote, "saw")
     ok(world.tessr(saw, "mint", "decisions", "One"), "mint")

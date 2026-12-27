@@ -1,4 +1,4 @@
-"""Which links stand in a git working tree (ADR-draft-32c1f8-13.2.9), where a `.git` above them is not what tells it: git, as
+"""Which links stand in a git working tree (ADR-40.2.9), where a `.git` above them is not what tells it: git, as
 the command is run, gives the tree; the way goes up again by `..`; and a link of the tree leads to another outside it. Each
 refusal shows the path as it was given."""
 
@@ -77,7 +77,7 @@ def refused_for(result: Result, what: str) -> None:
 @pytest.mark.parametrize("told", TOLD)
 @pytest.mark.parametrize("what", [FILE, TRUST, THE_FOLDER])
 def test_a_tree_that_git_gives_with_no_git_above_is_one(tree, what, told):
-    # refs: AC-draft-32c1f8-15, AC-634
+    # refs: AC-659, AC-634
     private = tree.private(OUTSIDE)
     for folder in (FOUND, NAMED):
         carried(tree, what, folder, private)
@@ -92,7 +92,7 @@ def test_a_tree_that_git_gives_with_no_git_above_is_one(tree, what, told):
 @pytest.mark.parametrize("told", TOLD)
 @pytest.mark.parametrize("what", [FILE, TRUST, THE_FOLDER])
 def test_a_command_given_a_path_of_a_tree_that_git_gives_refuses_it(tree, what, told):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     carried(tree, what, NAMED, tree.private(OUTSIDE))
     store_apart(tree)
     env, cwd = told(tree)
@@ -110,7 +110,7 @@ def test_a_command_given_a_path_of_a_tree_that_git_gives_refuses_it(tree, what, 
 @pytest.mark.parametrize("told", TOLD)
 @pytest.mark.parametrize("what", [FILE, TRUST, THE_FOLDER])
 def test_the_mcp_door_given_a_folder_of_a_tree_that_git_gives_refuses_it(tree, what, told):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     carried(tree, what, NAMED, tree.private(OUTSIDE))
     store_apart(tree)
     env, cwd = told(tree)
@@ -122,7 +122,7 @@ def test_the_mcp_door_given_a_folder_of_a_tree_that_git_gives_refuses_it(tree, w
 @pytest.mark.parametrize("told", TOLD)
 @pytest.mark.parametrize("what", [FILE, THE_FOLDER])
 def test_an_import_of_a_file_of_a_tree_that_git_gives_is_refused(tree, what, told):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     carried(tree, what, NAMED, tree.private(OUTSIDE))
     sound = tree.files.put(tree.world.root / "sound", OURS)
     store_apart(tree)
@@ -135,7 +135,7 @@ def test_an_import_of_a_file_of_a_tree_that_git_gives_is_refused(tree, what, tol
 
 
 def test_an_engine_that_read_a_link_while_git_gave_no_tree_does_not_answer_once_it_gives_one(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """One folder, and one engine of it that runs already: it followed the link, which stood in no tree then."""
     carried(tree, FILE, NAMED, tree.private(OUTSIDE))
     store_apart(tree)
@@ -153,7 +153,7 @@ def test_an_engine_that_read_a_link_while_git_gave_no_tree_does_not_answer_once_
                     reason="no folder is closed to root, nor on Windows")
 @pytest.mark.parametrize("above", ["..", "../../.."], ids=["a-folder-of-the-tree", "the-tree-itself"])
 def test_a_link_met_from_a_folder_whose_folders_above_are_closed_is_still_refused(tree, above):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """The shell entered the folder, and one above was closed since: the tree's own top hides then whether it is one."""
     closed = tree.path / "docs/closed"
     (closed / "w").mkdir(parents=True)
@@ -174,7 +174,7 @@ def test_a_link_met_from_a_folder_whose_folders_above_are_closed_is_still_refuse
                     reason="no folder is closed to root, nor on Windows")
 @pytest.mark.parametrize("out, written", [("m.kb.zip", True), ("hop/m.kb.zip", False)], ids=["beside", "through-a-link"])
 def test_nothing_is_written_through_a_link_from_a_folder_whose_folders_above_are_closed(tree, out, written):
-    # refs: AC-draft-32c1f8-15, AC-draft-32c1f8-6
+    # refs: AC-659, AC-655
     closed, away = tree.path / "docs/closed", tree.world.root / "away"
     here = closed / "w"
     tree.files.put(here / "kb", OURS)
@@ -191,7 +191,7 @@ def test_nothing_is_written_through_a_link_from_a_folder_whose_folders_above_are
 
 
 def test_a_link_outside_the_tree_that_git_gives_is_followed(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     place = tree.world.root / "work"
     kept = tree.files.put(tree.world.root / "far", OURS)
     place.mkdir()
@@ -204,7 +204,7 @@ def test_a_link_outside_the_tree_that_git_gives_is_followed(tree):
 
 
 def test_a_way_that_goes_up_again_is_still_in_the_tree(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """The folders are the tree's own; the last way goes out of the tree and back."""
     private = tree.private(OUTSIDE)
     tree.link(FILE, private / FILE)
@@ -221,7 +221,7 @@ def test_a_way_that_goes_up_again_is_still_in_the_tree(tree):
 
 
 def test_a_name_given_in_a_folder_below_the_top_of_the_tree_is_still_in_the_tree(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     private, below = tree.private(OUTSIDE), tree.path / "docs/deep"
     tree.link(f"docs/deep/{FILE}", private / FILE)
     sound = tree.files.put(tree.world.root / "sound", OURS)
@@ -232,7 +232,7 @@ def test_a_name_given_in_a_folder_below_the_top_of_the_tree_is_still_in_the_tree
 
 
 def test_a_refusal_shows_the_path_as_it_was_given(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """`..` after a link goes up from where the link leads: read by its letters alone, the path names another place. Windows
     itself reads it so: there the way through `hop` names no file, and is not asked for, and each other path is shown as the
     system reads it, `..` taken out."""
@@ -254,7 +254,7 @@ def test_a_refusal_shows_the_path_as_it_was_given(tree):
 
 @pytest.mark.parametrize("what", [FILE, TRUST, THE_FOLDER])
 def test_a_link_of_the_tree_counts_wherever_the_links_after_it_stand(tree, what):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """The link of the tree leads to one outside it, and that one to the private file: the last link stands in no tree."""
     private, hop = tree.private(OUTSIDE), tree.world.root / "hop"
     hop.mkdir()

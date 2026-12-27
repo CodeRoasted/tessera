@@ -1,4 +1,4 @@
-"""The one reader of digits (ADR-draft-32c1f8-13.2.3): a file that a stranger writes chooses how many there are, and
+"""The one reader of digits (ADR-40.2.3): a file that a stranger writes chooses how many there are, and
 Python refuses to convert more than `MAX_DIGITS` of them, in either direction."""
 
 from __future__ import annotations

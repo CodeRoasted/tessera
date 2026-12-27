@@ -1,5 +1,5 @@
 """A knowledge file or a trust file that a person gives by its path is read through no link that stands in a git working tree
-either (ADR-draft-32c1f8-13.2.9): `tessr kb text`, `verify` and `import`, and the import of the MCP door. The engine then
+either (ADR-40.2.9): `tessr kb text`, `verify` and `import`, and the import of the MCP door. The engine then
 serves what it served. A link that stands outside a git working tree is followed."""
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def way_out(said: dict[str, str], link: str) -> bool:
 @pytest.mark.parametrize("kind", [OUTSIDE, IGNORED])
 @pytest.mark.parametrize("shape, link", [("the_file", FILE), ("a_folder_above", "there"), ("the_signature", SIGNATURE)])
 def test_a_file_given_by_a_path_that_holds_a_link_is_refused_and_not_served(tree, shape, link, kind):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     given = Given(tree, kind, tree.path)
     name = getattr(given, shape)()
     tree.commit()
@@ -109,7 +109,7 @@ def test_a_file_given_by_a_path_that_holds_a_link_is_refused_and_not_served(tree
 
 @pytest.mark.parametrize("kind", [OUTSIDE, IGNORED])
 def test_a_trust_file_given_by_its_path_is_no_link(tree, kind):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """The file beside it is one that the tree holds."""
     given = Given(tree, kind, tree.path)
     for name in (FILE, SIGNATURE):
@@ -124,7 +124,7 @@ def test_a_trust_file_given_by_its_path_is_no_link(tree, kind):
 
 @pytest.mark.parametrize("shape", ["the_file", "a_folder_above", "the_signature"])
 def test_outside_a_git_working_tree_each_command_follows_the_link(tree, shape):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     given = Given(tree, OUTSIDE, tree.world.root / "work")
     name = getattr(given, shape)()
     given.link(TRUST, given.private / TRUST)
@@ -139,7 +139,7 @@ def test_outside_a_git_working_tree_each_command_follows_the_link(tree, shape):
 
 
 def test_in_a_git_working_tree_a_file_given_by_its_path_with_no_link_is_read(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     given = Given(tree, IGNORED, tree.path)
     name = f"kept/{FILE}"
     tree.commit()
@@ -150,7 +150,7 @@ def test_in_a_git_working_tree_a_file_given_by_its_path_with_no_link_is_read(tre
 
 
 def test_an_import_keeps_the_names_of_the_files_left_out_for_a_link(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     given = Given(tree, IGNORED, tree.path)
     os.symlink(given.private / FILE, given.served / "z.kb.zip")
     tree.commit()

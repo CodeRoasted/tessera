@@ -7102,7 +7102,7 @@ class Service:
     def _scope_read(self, state: DesiredState) -> WorktreeTree:
         """Every file of the working tree's Citation scope read, before a command that rewrites it moves a ref or a file:
         one that a reader fails on refuses it here (`leftout.Unread`), since the command would leave a dead id in it
-        (ADR-draft-32c1f8-13.2.5). Each scan is the record that the command reads again. The tree so read, for a command that
+        (ADR-40.2.5). Each scan is the record that the command reads again. The tree so read, for a command that
         has written nothing in it since."""
         tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git))
         citation_table(self.git, tree, state, self.index, {}, list(state.former_prefixes()))

@@ -47,7 +47,7 @@ small that a text of 40 KB hides it; a walk of lines or of blocks cannot (`judge
 LARGEST = 12_000_000
 """A text this long, read in less than `FIRST_SECONDS`, hides no growth that anyone would wait for."""
 DEPTH = 32
-"""The most levels that a document may nest (ADR-draft-32c1f8-13.2.1)."""
+"""The most levels that a document may nest (ADR-40.2.1)."""
 
 CAP_SECONDS = 15.0
 """The processor time after which one read is judged endless. A linear reader of the texts measured here needs a fifth

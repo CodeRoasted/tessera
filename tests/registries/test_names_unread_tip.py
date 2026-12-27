@@ -187,7 +187,7 @@ HISTORIES: dict[str, tuple[Tip, dict[str, Act]]] = {
 
 @pytest.mark.parametrize("tip, acts", HISTORIES.values(), ids=HISTORIES)
 def test_documents_that_change_hands_are_judged_as_without_the_tip_s_version_that_fails(world, tip, acts):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     fails = reading(world)
     repo = adopted(world, tip.at)
     write_lf(fails, "RuntimeError")
@@ -232,7 +232,7 @@ def held(at: tuple[str, ...], titles: tuple[str, ...], more: str = "") -> Files:
 @pytest.mark.parametrize("titles, more", [(LANDED, {}), (("Psi", "Omega", "Chi"), lines((1, NAMED[1]), (2, NAMED[0])))],
                          ids=["other-titles", "changed-hands"])
 def test_a_merge_whose_own_version_fails_is_judged_by_the_version_of_the_branch_that_it_merged(world, titles, more):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     fails, tip = reading(world), Tip(titles=titles)
     repo = adopted(world, NAMED)
     write_lf(fails, "RuntimeError")
@@ -261,7 +261,7 @@ KEPT = ("left-alone", "each-edited-at-home", "gone")
     pytest.param(EXCHANGED, LANDED, KEPT, id="exchanged-there-and-kept-as-ours"),
     pytest.param(EXCHANGED, EXCHANGED, ("gone",), id="exchanged-there-and-kept-so")])
 def test_a_merge_of_two_texts_whose_own_version_fails_passes_nothing_wrong_and_names_no_title_that_the_branch_kept(world, theirs, titles, acts):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     """Each side of the merge holds its own text and title of each document, and the branch goes on from those of one."""
     fails, tip = reading(world), Tip(titles=titles)
     repo = adopted(world, NAMED)
@@ -283,7 +283,7 @@ def test_a_merge_of_two_texts_whose_own_version_fails_passes_nothing_wrong_and_n
 
 @pytest.mark.parametrize("more", ["", "- One line more.\n"], ids=["the-same-texts", "edited"])
 def test_an_exchange_that_the_merge_or_the_branch_may_have_made_never_passes_with_no_word_whichever_did(world, more):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     """The merged side exchanged two documents. The merge kept that, and the branch leaves them there; or the merge kept
     those of the default branch, and the branch exchanges them. The judged tree and both sides are the same: only the
     version that fails tells one from the other, so the answers are the same: a refusal with its ways out, or, of texts
@@ -320,7 +320,7 @@ def by_the_hook(world: World, repo: Path) -> tuple[int, list[str]]:
 
 
 def test_the_hook_the_other_commands_and_the_merge_judge_an_exchange_as_without_the_version_that_fails(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     fails, tip = reading(world), Tip()
     repo = adopted(world, tip.at)
     write_lf(fails, "RuntimeError")
@@ -348,7 +348,7 @@ def test_the_hook_the_other_commands_and_the_merge_judge_an_exchange_as_without_
 
 @pytest.mark.parametrize("at", [NAMED, NUMBERED], ids=["named", "numbered"])
 def test_an_exchange_of_documents_of_which_no_version_reads_does_not_pass_with_no_word(world, at):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = reading(world)
     repo = adopted(world, at, FAILS)
     committed(world, repo, {path: page(title, FAILS) for path, title in zip(at, LANDED)})
@@ -366,7 +366,7 @@ ROWS_ACTS = {"exchange": ("Psi", "Omega"), "one-replaced": ("Psi",), "each-at-ho
 
 @pytest.mark.parametrize("merged", [False, True], ids=["a-commit", "a-merge"])
 def test_rows_that_change_hands_are_judged_as_without_the_tip_s_version_that_fails(world, merged):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-648, AC-649
+    # refs: AC-654, ADR-40.2.5, AC-648, AC-649
     def rows(titles: tuple[str, ...], of: str = "Of") -> str:
         return written("table", [(number, title, f"{of} {title}.") for number, title in enumerate(titles, 1)])
 
@@ -397,7 +397,7 @@ def test_rows_that_change_hands_are_judged_as_without_the_tip_s_version_that_fai
 # -- where the branch left it --------------------------------------------------------------------------------------------------
 
 def test_a_branch_left_at_a_version_that_fails_is_judged_as_without_it_once_names_changed_hands(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     """The default branch reads again, then exchanges two names with their lines, which `tessr sync` then records."""
     tip, fails = Tip(), reading(world)
     acts: dict[str, Act] = {"untouched": lambda at, had: {}, "one-edited": lambda at, had: {at[0]: edited(had[0])}, **FACES}
@@ -449,7 +449,7 @@ def landed(world: World, repo: Path, how: str) -> None:
 
 
 def test_a_document_mended_then_renamed_is_recorded_as_from_a_version_that_reads(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     """The default branch's tip holds the version, so its landing alone folds the two commits into one step, whose move git
     cannot prove: a line has to say it, whether that version reads or not."""
     def judged(repo: Path, failing: bool) -> dict[str, object]:
@@ -476,7 +476,7 @@ def test_a_document_mended_then_renamed_is_recorded_as_from_a_version_that_reads
 
 
 def test_a_citation_follows_its_document_through_an_exchange_over_a_version_that_fails(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2, ADR-6.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2, ADR-6.2
     """The exchange has its lines, and the citations were written before that version: one just before, one earlier."""
     def judged(repo: Path, failing: bool) -> dict[str, object]:
         told: dict[str, object] = {}
@@ -500,7 +500,7 @@ def test_a_citation_follows_its_document_through_an_exchange_over_a_version_that
 
 
 def test_the_way_out_of_a_lost_document_looks_past_the_version_that_fails(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     """The default branch put the second document over the first, with no check: its file gives the first one back to
     nobody, though its last version does not read."""
     def judged(repo: Path, failing: bool) -> dict[str, object]:
@@ -522,7 +522,7 @@ def test_the_way_out_of_a_lost_document_looks_past_the_version_that_fails(world)
 
 
 def test_a_number_given_at_a_place_that_a_failing_version_held_is_pending_where_its_branch_has_not_landed(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     def judged(repo: Path, failing: bool) -> dict[str, object]:
         committed(world, repo, {"other.md": "Since.\n", **({NAMED[0]: page("Alpha", FAILS)} if failing else {})})
         committed(world, repo, {NAMED[0]: page("Alpha"), "other.md": "Mended.\n"})
@@ -542,7 +542,7 @@ def test_a_number_given_at_a_place_that_a_failing_version_held_is_pending_where_
 
 
 def test_an_exchange_is_refused_by_the_ledger_s_titles_where_no_version_of_a_document_reads(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     """The first document reads in no version since its adoption, but the Ledger holds the title it was adopted under."""
     def judged(repo: Path, failing: bool) -> dict[str, object]:
         told = {}
@@ -560,7 +560,7 @@ def test_an_exchange_is_refused_by_the_ledger_s_titles_where_no_version_of_a_doc
 
 @pytest.mark.parametrize("more", ["", "- One line more.\n"], ids=["the-recorded-text", "edited-since"])
 def test_a_document_at_a_place_used_again_is_lost_though_its_one_version_there_fails(world, more):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     """DEC-4 stands where DEC-1 stood before, and a branch deletes it: no version of it reads, which proves nothing, so
     the number stays with its document as where the version reads. A branch that leaves it alone passes."""
     def judged(repo: Path, failing: bool) -> dict[str, object]:

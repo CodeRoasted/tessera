@@ -92,7 +92,7 @@ def below_the_git_directory(clone: Clone) -> str:
 @pytest.mark.parametrize("shape", [the_folder, one_higher, a_link_to_a_link, a_link_to_a_link_one_higher, up_and_out,
                                    to_nothing, into_the_git_directory, below_the_git_directory])
 def test_a_mint_through_a_link_that_leads_out_is_refused_before_a_number(world, shape, how):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world)
     link = shape(clone)
     if how == "committed":
@@ -119,7 +119,7 @@ after whatever judged the folder, and by whatever name the file is then opened."
 @pytest.mark.skipif(os.open not in os.supports_dir_fd, reason="this system names no file from an open folder: a folder "
     "swapped for a link while the file is written is followed there, and nothing refuses it")
 def test_a_folder_that_becomes_a_link_as_its_file_is_created_leads_nothing_out(world):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world)
     clone.run("system", "engine", "stop")
     outside, folder = clone.secret.parent, clone.path / DEC
@@ -133,7 +133,7 @@ def test_a_folder_that_becomes_a_link_as_its_file_is_created_leads_nothing_out(w
 @pytest.mark.parametrize("folder, commands", [
     (TASKS, ("mint tasks New", "mint tasks New --provisional")), (NAMES, ("mint lexicon Widget",))])
 def test_a_row_is_written_in_no_folder_outside(world, folder, commands):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world)
     led_out(clone, folder)
     wrong = refused(clone, folder, *commands)
@@ -142,7 +142,7 @@ def test_a_row_is_written_in_no_folder_outside(world, folder, commands):
 
 @pytest.mark.parametrize("path", ["docs/far", "docs/far/dec", "docs/far/deep/dec"])
 def test_a_registry_is_moved_into_no_folder_outside(world, path):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world)
     led_out(clone, "docs/far")
     clone.commit()
@@ -155,7 +155,7 @@ def test_a_registry_is_moved_into_no_folder_outside(world, path):
     (".claude/skills", "../.agents/skills", ".agents/skills"),
     (".claude/skills", "../.agents/our skills", ".agents/our skills"), (".claude", "shared", "shared/skills")])
 def test_the_skills_go_to_the_true_folder_and_the_line_printed_stages_them(world, link, to, place, there):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world, registries=REGISTRIES + ROWS_AND_NAMES + CLIENTS)
     if there == "there":
         write_lf_below(clone.path / place / "ours/SKILL.md", "Ours.\n")
@@ -196,7 +196,7 @@ def viewed(world, link: str | None = None, to: str | Path | None = None) -> Clon
 
 
 def test_a_file_written_through_a_folder_of_the_clone_is_named_where_it_stands(world):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = viewed(world, "docs/again", "kept")
     ran = clone.run("kb", "export", "all", "--out", "docs/again/all.kb.zip")
     assert (ran.code, sorted(os.listdir(clone.path / "docs/kept"))) == \
@@ -233,7 +233,7 @@ def cited_from_a_linked_folder(world, command: str) -> tuple[Clone, str, tuple[s
 
 @pytest.mark.parametrize("command", ["sync", "draft stop"])
 def test_a_file_that_git_lists_at_two_names_is_rewritten_once_its_ids_whole(world, command):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone, text, (first, second) = cited_from_a_linked_folder(world, command)
     planned = clone.run(*command.split(), "--plan", "--json").json()
     ran = clone.run(*command.split(), "--digest", planned.get("digest") or planned["sync"]["digest"])
@@ -248,7 +248,7 @@ def test_a_file_that_git_lists_at_two_names_is_rewritten_once_its_ids_whole(worl
 @pytest.mark.parametrize("form", ["text", "json"])
 @pytest.mark.parametrize("act", ["plan", "apply"])
 def test_a_grant_names_the_files_of_a_linked_folder_where_they_stand(world, command, form, act):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone, _, _ = cited_from_a_linked_folder(world, command)
     how = ["--json"] if form == "json" else []
     ran = clone.run(*command.split(), "--plan", *(["--json"] if act == "apply" else how))
@@ -267,7 +267,7 @@ def test_a_grant_names_the_files_of_a_linked_folder_where_they_stand(world, comm
 @pytest.mark.parametrize("name", ["all.kb.zip", "all.kb.manifest.json"])
 @pytest.mark.parametrize("target", ["inside", "outside"])
 def test_a_link_in_the_place_of_the_file_itself_is_replaced_and_its_target_kept(world, name, target):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = viewed(world, name, "docs/kept/ours.md" if target == "inside" else world.root / "outside/kept.md")
     kept = clone.path / "docs/kept"
     before = held(kept), held(clone.secret.parent)
@@ -277,14 +277,14 @@ def test_a_link_in_the_place_of_the_file_itself_is_replaced_and_its_target_kept(
 
 
 def test_a_file_that_the_person_names_outside_the_clone_is_written_there(world):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = viewed(world)
     ran = clone.run("kb", "export", "all", "--out", str(clone.secret.parent / "all.kb.zip"))
     assert (ran.code, (clone.secret.parent / "all.kb.zip").is_file()) == (0, True), outcome(ran)
 
 
 def test_the_accounts_own_hooks_folder_outside_the_clone_is_written_as_before(world):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world)
     own = world.root / "own hooks"
     own.mkdir()
@@ -296,7 +296,7 @@ def test_the_accounts_own_hooks_folder_outside_the_clone_is_written_as_before(wo
 
 
 def test_a_clone_reached_through_a_link_serves_every_command(world):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = viewed(world)
     clone.run("system", "engine", "stop")
     (world.root / "elsewhere").mkdir()

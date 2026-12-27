@@ -409,7 +409,7 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     is then neither started nor read (ADR-30.2.7). Outside a clone a knowledge folder is read in the clone's place,
     in this order: the one `TESSR_KB_DIR` names, else the clone found below `cwd`, else `.tessera/kb/` in `cwd` or its
     nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read. Whose a folder so found is, and the links
-    on the way to either, are judged at each call (ADR-draft-32c1f8-13.2.9): an engine can serve the folder already."""
+    on the way to either, are judged at each call (ADR-40.2.9): an engine can serve the folder already."""
     if kb:
         from ..foundation import walk
 

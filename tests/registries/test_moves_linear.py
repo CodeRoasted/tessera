@@ -55,7 +55,7 @@ def _judged(data: bytes) -> None:
 
 @pytest.mark.parametrize("kind", TEXTS)
 def test_a_moves_file_of_four_times_the_bytes_takes_about_four_times_as_long(kind):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     assert_read_linear(_judged, TEXTS[kind], mark="# ", judged=JUDGED_SHORT)
 
 
@@ -68,7 +68,7 @@ def judged(tmp_path_factory: pytest.TempPathFactory):
 @ON_LINUX
 @pytest.mark.parametrize("kind", ACTS)
 def test_check_of_a_moves_file_of_four_times_the_bytes_takes_about_four_times_as_long(judged, kind):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     with judged.held(moves.MOVES_FILE):
         assert_linear(judged.reading(moves.MOVES_FILE, mark="# "), lambda size: TEXTS[kind](size).encode("utf-8"), judged=JUDGED_SHORT)
 
@@ -76,7 +76,7 @@ def test_check_of_a_moves_file_of_four_times_the_bytes_takes_about_four_times_as
 @ON_LINUX
 @pytest.mark.parametrize("kind", ACTS)
 def test_the_answer_on_a_moves_file_of_four_times_the_bytes_is_at_most_five_times_as_long(judged, kind):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     lengths = []
     with judged.held(moves.MOVES_FILE):
         for size in (4_000, 16_000):

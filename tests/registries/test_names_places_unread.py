@@ -94,7 +94,7 @@ def landed(coins: Coins, more: str) -> Path:
 @pytest.mark.parametrize("case", [typed, given, landed])
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_place_has_the_findings_of_the_history_without_a_version_that_fails(world, kind, case):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-648, AC-649, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, AC-648, AC-649, ADR-5.2
     entry = "COIN-2" if case is landed else "COIN-3"
     check = ("check", "--tree", "HEAD")
     repo, answers = with_and_without(
@@ -122,7 +122,7 @@ ACTS: dict[str, Callable[[Names], None]] = {
 
 @pytest.mark.parametrize("act", ACTS.values(), ids=ACTS)
 def test_a_text_that_the_ledger_recorded_and_that_fails_stops_no_command(world, act):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     def build(more: str) -> Path:
         names = Names(world, texts={"old": document(5), "other": document(6), "last": document(7) + more},
                       at_root="with" if more else "without")
@@ -139,7 +139,7 @@ def test_a_text_that_the_ledger_recorded_and_that_fails_stops_no_command(world, 
 
 @pytest.mark.parametrize("act", ACTS.values(), ids=ACTS)
 def test_what_was_not_read_of_a_recorded_text_is_read_once_it_can_be(world, act):
-    # refs: AC-draft-32c1f8-5, ADR-29.2.5, ADR-5.2
+    # refs: AC-654, ADR-29.2.5, ADR-5.2
     fails = failing_reader(world, readers=(PARSER, HEADINGS))
     fails.unlink()
     names = Names(world, texts={"old": document(5), "other": document(6), "last": document(7) + FAILS})
@@ -158,7 +158,7 @@ def test_what_was_not_read_of_a_recorded_text_is_read_once_it_can_be(world, act)
 
 
 def test_a_document_that_fails_is_said_at_its_file_where_its_folder_is_adopted(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world, readers=(PARSER, HEADINGS))
     fails.unlink()
     names = Names(world)

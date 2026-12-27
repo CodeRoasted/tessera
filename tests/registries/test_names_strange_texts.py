@@ -139,7 +139,7 @@ def test_the_files_of_one_round_are_named_in_the_line_up_to_twenty(world, count)
 
 
 def test_the_answer_of_a_round_grows_with_its_files_and_not_with_their_square(world):
-    # refs: AC-647, ADR-draft-32c1f8-13.2.2
+    # refs: AC-647, ADR-40.2.2
     sizes = [len(world.tessr(one_round(world, count)[0], "check", "--tree", "staged", "--json").out)
              for count in (MOST_FILES + 5, 4 * (MOST_FILES + 5))]
     assert sizes[1] < 5 * sizes[0], sizes

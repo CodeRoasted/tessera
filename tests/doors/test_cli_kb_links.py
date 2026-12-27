@@ -1,4 +1,4 @@
-"""A knowledge folder in a git working tree is read through no link (ADR-draft-32c1f8-13.2.9): each link met is judged by the
+"""A knowledge folder in a git working tree is read through no link (ADR-40.2.9): each link met is judged by the
 folder that it stands in, wherever it leads and whoever named the folder. Outside a git working tree a link is followed. A
 file that a person gives by its path is in test_cli_kb_given.py."""
 
@@ -46,7 +46,7 @@ def a_link_in(tree: Tree, folder: str, name: str, kind: str) -> Path:
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("name", [FILE, SIGNATURE])
 def test_a_file_that_is_a_link_or_whose_signature_is_one_is_left_out_and_named(tree, name, kind):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     a_link_in(tree, FOUND, name, kind)
     tree.commit()
     left_out(tree.run("brief", "ADR-1"), FILE)
@@ -61,7 +61,7 @@ def test_a_file_that_is_a_link_or_whose_signature_is_one_is_left_out_and_named(t
 
 
 def test_the_link_counts_once_git_tracks_it_no_longer(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """`git reset` to the base of a branch leaves the branch's link in the working tree."""
     tree.commit()
     base = tree.world.git(tree.path, "rev-parse", "HEAD")
@@ -74,7 +74,7 @@ def test_the_link_counts_once_git_tracks_it_no_longer(tree):
 
 
 def test_the_other_files_of_the_folder_are_served_beside_one_that_is_a_link(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     a_link_in(tree, FOUND, FILE, OUTSIDE)
     tree.files.put(tree.path / FOUND, OURS, "y.kb.zip", trusted=(FILE,))
     tree.commit()
@@ -87,7 +87,7 @@ def test_the_other_files_of_the_folder_are_served_beside_one_that_is_a_link(tree
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("name", [FILE, SIGNATURE])
 def test_a_merge_refuses_a_link_in_the_place_of_a_file_or_of_its_signature_and_writes_nothing(tree, name, kind):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     to = a_link_in(tree, NAMED, name, kind)
     tree.commit()
     said = refused(tree.run("kb", "merge", NAMED, "--out", "m.kb.zip"), name, str(to))
@@ -100,7 +100,7 @@ def test_a_merge_refuses_a_link_in_the_place_of_a_file_or_of_its_signature_and_w
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("folder", [FOUND, NAMED])
 def test_a_trust_file_that_is_a_link_refuses_the_folder(tree, folder, kind):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     to = a_link_in(tree, folder, TRUST, kind)
     tree.commit()
     ran = [tree.run(*argv, named=name) for argv in (("brief", "ADR-1"), ("status",))
@@ -113,7 +113,7 @@ def test_a_trust_file_that_is_a_link_refuses_the_folder(tree, folder, kind):
 
 
 def test_the_text_put_in_the_trust_file_itself_is_the_way_out(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """What the refusal's `next:` says is done: the text, then the command that it gives, if it gives one."""
     place = tree.files.put(tree.path / FOUND, OURS)
     text = (place / TRUST).read_text("utf-8")
@@ -135,7 +135,7 @@ def test_the_text_put_in_the_trust_file_itself_is_the_way_out(tree):
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("folder, link", [(FOUND, FOUND), (FOUND, ".tessera"), (NAMED, NAMED), ("docs/deep/kb", "docs/deep")])
 def test_a_link_in_the_place_of_the_folder_or_of_one_above_it_refuses_it(tree, folder, link, kind):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """The engine is given the folder at the end of the link, in which nothing is one: the door alone can tell."""
     private = tree.private(kind)
     if link != folder:
@@ -155,7 +155,7 @@ def test_a_link_in_the_place_of_the_folder_or_of_one_above_it_refuses_it(tree, f
 
 
 def test_an_engine_that_serves_the_folder_already_does_not_answer_for_a_link_to_it(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """The folder at the end is served to whoever names it, and its engine runs: the link is judged at each call."""
     private = tree.private(OUTSIDE)
     tree.link(NAMED, private)
@@ -180,7 +180,7 @@ def shared(tree):
 
 
 def test_a_link_to_another_clone_is_judged_by_the_tree_that_it_stands_in(shared):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     folder = f"shared/{FOUND}"
     for name in (folder, shared.path / folder):
         refused(shared.run("kb", "merge", str(name), "--out", "m.kb.zip"), "shared")
@@ -193,7 +193,7 @@ def test_a_link_to_another_clone_is_judged_by_the_tree_that_it_stands_in(shared)
 
 
 def test_a_tessera_folder_that_is_a_link_to_that_of_another_clone_is_refused(shared):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     shared.link(".tessera", shared.world.root / "second/.tessera")
     shared.commit()
     refused(shared.run("brief", "ADR-1"), ".tessera")
@@ -203,7 +203,7 @@ def test_a_tessera_folder_that_is_a_link_to_that_of_another_clone_is_refused(sha
 @pytest.mark.parametrize("launch", [(), ("--kb", NAMED)], ids=["found", "named"])
 @pytest.mark.parametrize("what", [FILE, TRUST, "the folder"])
 def test_the_mcp_door_gives_the_same_refusals(tree, what, launch):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     folder = NAMED if launch else FOUND
     if what == "the folder":
         tree.link(folder, tree.private(OUTSIDE))
@@ -239,7 +239,7 @@ def a_file(tree: Tree) -> dict[str, str]:
 @pytest.mark.parametrize("state", [of_another_account, broken, a_file])
 @pytest.mark.parametrize("what", [FILE, TRUST, "the folder"])
 def test_a_named_folder_is_refused_alike_whether_git_opens_its_tree_or_not(tree, what, state):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     if what == "the folder":
         tree.link(NAMED, tree.private(OUTSIDE))
     else:
@@ -261,7 +261,7 @@ def test_a_named_folder_is_refused_alike_whether_git_opens_its_tree_or_not(tree,
 
 
 def test_outside_a_git_working_tree_a_folder_made_of_links_is_served_and_merged(world, monkeypatch, capsys):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """As a container platform mounts a volume: each file a link to `..data/<file>`, itself a link to a folder. The folder
     is reached by a link too."""
     files, mount = Files(world.root / "exported", monkeypatch, capsys), world.root / "mount"
@@ -283,7 +283,7 @@ def test_outside_a_git_working_tree_a_folder_made_of_links_is_served_and_merged(
 
 @pytest.mark.parametrize("ignored", [False, True], ids=["tracked", "ignored"])
 def test_in_a_git_working_tree_a_folder_with_no_link_is_served_as_before(tree, ignored):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """A link that stands outside the tree, on the way to it, is followed: a person or the deployment made it."""
     if ignored:
         write_lf(tree.path / ".git/info/exclude", "*.kb.zip\ntrust.toml\n")

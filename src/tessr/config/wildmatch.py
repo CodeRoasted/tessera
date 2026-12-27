@@ -57,7 +57,7 @@ def translate(pattern: str) -> str | None:
     which keeps the first match of what stands between it and the next star of its kind, `*` in one component, `**`
     across them: that next star takes whatever a later match would leave out. So only the last star of a component and
     the last `**` are tried at each place, and the time is at most the product of the two lengths, with no backtracking
-    (ADR-draft-32c1f8-13.2.2)."""
+    (ADR-40.2.2)."""
     out: list[str] = []
     index = 0
     star: int | None = None

@@ -364,7 +364,7 @@ class NamesJudgement:
 
 def _rows_as_recorded(path: str, head: LedgerHead | None, slugs: str) -> list[DeclaringRow]:
     """The rows the Ledger records in the declaring file at `path`: what stands for its rows where a reader failed on the
-    file (ADR-draft-32c1f8-13.2.5), so that no name is refused for want of reading it. Each is at the file's first line,
+    file (ADR-40.2.5), so that no name is refused for want of reading it. Each is at the file's first line,
     and holds the names the Ledger binds to its number and has not released."""
     if head is None:
         return []

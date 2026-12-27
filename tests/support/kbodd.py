@@ -1,4 +1,4 @@
-"""Knowledge base files that no reader can read whole (ADR-draft-32c1f8-13.2.9), each made from a sound one: whoever writes a
+"""Knowledge base files that no reader can read whole (ADR-40.2.9), each made from a sound one: whoever writes a
 file chooses its bytes. Each states its members' lengths and digests truly, so that only what is odd is wrong with it."""
 
 from __future__ import annotations

@@ -86,7 +86,7 @@ def assert_refused(result, key: str = "adr", following: str | None = None) -> No
 
 @each_query
 def test_a_query_in_a_fresh_clone_fetches_once_and_the_next_fetches_nothing(world, query):
-    # refs: AC-draft-32c1f8-9, ADR-22.2.5, ADR-36.2
+    # refs: AC-657, ADR-22.2.5, ADR-36.2
     clone, traced = fresh(world, remote_of(world))
     with traced.count() as first:
         one = ok(world.tessr(clone, "find", *query, "--json")).json()
@@ -98,7 +98,7 @@ def test_a_query_in_a_fresh_clone_fetches_once_and_the_next_fetches_nothing(worl
 
 @each_query
 def test_a_query_that_can_read_no_registry_is_refused_and_starts_no_fetch_in_the_pause(world, query):
-    # refs: AC-draft-32c1f8-9, ADR-36.2, ADR-22.2.5, UGD-4.8.1
+    # refs: AC-657, ADR-36.2, ADR-22.2.5, UGD-4.8.1
     clone, traced = fresh(world, remote_of(world))
     url = cut_off(world, clone)
     with traced.count() as tried:
@@ -122,7 +122,7 @@ def test_a_query_that_can_read_no_registry_is_refused_and_starts_no_fetch_in_the
     (("--every-registry", "cache", "--tree", "HEAD"), ["DEC-1", "RULE-1"])],
     ids=["one-no-match", "every-no-match", "one-at-head", "every-at-head"])
 def test_offline_a_query_is_refused_whatever_it_would_find_and_in_a_commit_too(world, query, holds):
-    # refs: AC-draft-32c1f8-9, ADR-22.2.5, UGD-4.8.1
+    # refs: AC-657, ADR-22.2.5, UGD-4.8.1
     """The control is the same query once the Ledgers are fetched."""
     clone, _ = fresh(world, remote_of(world))
     url = cut_off(world, clone)
@@ -133,7 +133,7 @@ def test_offline_a_query_is_refused_whatever_it_would_find_and_in_a_commit_too(w
 
 
 def test_the_pause_after_a_failed_fetch_of_find_ends_after_60_s(world, monkeypatch):
-    # refs: AC-draft-32c1f8-9, UGD-7.1.8.1
+    # refs: AC-657, UGD-7.1.8.1
     """The engine runs in this process, on a clock the test moves."""
     clone, traced = fresh(world, remote_of(world))
     monkeypatch.setenv("GIT_TRACE2_EVENT", str(traced.log))
@@ -153,7 +153,7 @@ def test_the_pause_after_a_failed_fetch_of_find_ends_after_60_s(world, monkeypat
 
 
 def test_offline_a_query_that_needs_the_one_ledger_missing_is_refused_at_it_and_another_answers(world):
-    # refs: AC-draft-32c1f8-9, ADR-22.2.5, UGD-4.8.1
+    # refs: AC-657, ADR-22.2.5, UGD-4.8.1
     clone, _ = fresh(world, remote_of(world), "adr")
     cut_off(world, clone)
     for query in (("rulings", "cache"), QUERIES["every"], QUERIES["plan"]):
@@ -192,7 +192,7 @@ def test_where_brief_is_refused_after_the_fetch_a_query_of_that_registry_is_refu
 
 @pytest.mark.parametrize("in_reach", [True, False], ids=["in-reach", "cut-off"])
 def test_with_every_ledger_in_the_clone_no_query_fetches(world, in_reach):
-    # refs: AC-draft-32c1f8-9, ADR-36.2
+    # refs: AC-657, ADR-36.2
     """At an engine that never fetched, so remembers no fetch that answered."""
     clone, traced = fresh(world, remote_of(world), "adr", "rulings")
     if not in_reach:
@@ -232,7 +232,7 @@ def test_the_door_s_find_with_every_ledger_in_the_clone_fetches_nothing(world):
 
 
 def test_in_local_mode_every_query_answers_and_none_fetches(world):
-    # refs: AC-draft-32c1f8-9, UGD-7.1.8.1
+    # refs: AC-657, UGD-7.1.8.1
     """Though its git configuration names a remote that holds the Ledger of `rulings`, which this clone lacks."""
     remote = remote_of(world)
     path, text = TEXTS["adr"]

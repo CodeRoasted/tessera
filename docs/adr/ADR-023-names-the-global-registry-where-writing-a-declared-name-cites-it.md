@@ -1011,7 +1011,7 @@ order:
     hook does not fetch for it, since a commit that passes never fetches (ADR-26.2.8), and adds no notice: it cannot
     know whether the creation exists, and a notice on every commit that adds a row in that window would be noise once it
     closes.
-  - **Without a Ledger, a name's number is a count of the rows** (AC-draft-636865-1). It is the Ledger's only where
+  - **Without a Ledger, a name's number is a count of the rows** (AC-660). It is the Ledger's only where
     nobody added, moved or removed a row, and nothing in the clone tells.
     - *Remote mode*: the absent Ledger is one that a fetch could bring (ADR-22.2.5). A read that needs a name's number
       fetches first, and offline it is refused `E-CHECK-LEDGER`. `tessr brief` of an Entry whose `--json` holds the
@@ -1613,4 +1613,4 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
 - AC-432 — A name's number written outside markdown code is refused, and its next line names the name
 - AC-433 — What a person reads names a declared name by the name, never by its number
 - AC-438 — The Global registry's first Ledger binds every declaring row the declaring commit holds, after its registries, and a row the tree refuses keeps its own finding
-- AC-draft-636865-1 — A name's number is read from the Ledger, fetched first; where there is none, the read says that it counts rows
+- AC-660 — A name's number is read from the Ledger, fetched first; where there is none, the read says that it counts rows

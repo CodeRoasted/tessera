@@ -325,7 +325,7 @@ def knowledge_engines(world):
 
 @pytest.mark.parametrize("kind", [*TARGETS, IGNORED])
 def test_a_trust_file_that_is_a_link_is_refused_whoever_names_its_folder(world, knowledge_engines, kind):
-    # refs: AC-634, AC-635, AC-draft-32c1f8-15
+    # refs: AC-634, AC-635, AC-659
     landed = stranger(world, f"schema = 1\n# {SECRET}\n")
     clone = Clone(world, world.repo("plain"), landed.secret)
     world.git(clone.path, "config", "vendor.token", SECRET)

@@ -719,7 +719,7 @@ def versions_before(git: Git, commit: str, path: str, blob: Callable[[str], str 
                     reads: Callable[[str, str], bool]) -> dict[str, str]:
     """The newest version of the file at `path` in the history of `commit`, itself included, that `reads`, by its `blob`, with a
     commit that holds it: a history is read as if a version that a reader fails on were not there
-    (ADR-draft-32c1f8-13.2.5). None where no version reads, or where no file stood there before. A merge can have two, one
+    (ADR-40.2.5). None where no version reads, or where no file stood there before. A merge can have two, one
     of each side that changed the file, the first parent's first: none says alone what the merge held."""
     # The full history: a merge that kept one side's version that fails has a parent that git would leave out of it.
     listed = [line.split() for line in git.check("rev-list", "--full-history", "--parents", commit, "--", path).lines]

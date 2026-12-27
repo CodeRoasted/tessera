@@ -3995,7 +3995,7 @@ def conflict_error(state: DesiredState, conflict: Conflict) -> Diagnostic:
 
 
 def refused_error(refused: Refused) -> Diagnostic:
-    """`E-CHECK-DEPTH` (ADR-draft-32c1f8-13.2.1) or `E-CHECK-BINARY` (ADR-draft-32c1f8-13.2.8): a markdown file of the
+    """`E-CHECK-DEPTH` (ADR-40.2.1) or `E-CHECK-BINARY` (ADR-40.2.8): a markdown file of the
     Citation scope that the scan cannot read as a page shows it, once a file, at its first such line, column 1."""
     location = f"{refused.path}:{refused.line}:1"
     if refused.code == "E-CHECK-DEPTH":

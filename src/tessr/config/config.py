@@ -745,7 +745,7 @@ def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: An
     """S3, S8 and S14 on the paths a directory storage's `include` lists, each a candidate whatever the template names
     (ADR-26.2.26.3): none is a candidate of another directory registry (`_holds`), a File registry's file nor a
     declaring file, compared as S3 compares two storage paths. Each break is located at its entry of `include`, whose
-    `next:` removes it from there, and names the first that holds the file (ADR-draft-32c1f8-13.2.2): of those that list
+    `next:` removes it from there, and names the first that holds the file (ADR-40.2.2): of those that list
     it, each after the first is refused; of those on one path, which S3 refuses, the first alone is asked."""
     held: dict[str, dict[str, tuple[str, str, str]]] = {}
     for key, entry in sorted(storage.items()):
@@ -831,7 +831,7 @@ def _holds(folded: str, path: str, storage: dict[str, Any], holder: Registry | N
 
 class _Folders:
     """The folded paths `paths`, by place, asked which of them hold another, with no comparison of each to each
-    (ADR-draft-32c1f8-13.2.2): a tree of their components, the root's at its head."""
+    (ADR-40.2.2): a tree of their components, the root's at its head."""
 
     def __init__(self, paths: Iterable[str]):
         self._head: tuple[dict[str, Any], list[int]] = ({}, [])

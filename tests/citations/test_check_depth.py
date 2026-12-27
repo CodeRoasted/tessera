@@ -25,7 +25,7 @@ shapes = pytest.mark.parametrize("opens", SHAPES.values(), ids=SHAPES)
 
 @shapes
 def test_a_deep_line_is_one_finding_with_its_way_out(world, opens):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     repo = odd_repo(world)
     put(world, repo, {NOTES: f"# Notes\n\n{opens}see DEC-1\n"})
     result = world.tessr(repo, "check", "--json")
@@ -36,7 +36,7 @@ def test_a_deep_line_is_one_finding_with_its_way_out(world, opens):
 
 @shapes
 def test_no_other_command_stops_at_a_deep_file(world, opens):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     repo = odd_repo(world)
     put(world, repo, {NOTES: f"# Notes\n\n{opens}see DEC-1\n"})
     refused = [(argv, result.code, result.err[-300:]) for argv in (
@@ -47,7 +47,7 @@ def test_no_other_command_stops_at_a_deep_file(world, opens):
 
 
 def test_a_document_nested_deep_is_refused_and_still_answers_for_itself(world):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     repo = odd_repo(world)
     put(world, repo, {TWO: FILES[TWO] + "\n" + ">" * 1_000 + " see DEC-1\n"})
     assert judged(world, repo) == (1, [(DEPTH, f"{TWO}:5:1")])
@@ -58,7 +58,7 @@ def test_a_document_nested_deep_is_refused_and_still_answers_for_itself(world):
 
 
 def test_an_untracked_candidate_nested_deep_is_refused(world):
-    # refs: ADR-draft-32c1f8-13.2.1, ADR-7.2
+    # refs: ADR-40.2.1, ADR-7.2
     repo = odd_repo(world)
     put(world, repo, {"docs/adr/free.md": "# Free\n\n" + ">" * 33 + " text\n"})
     world.git(repo, "reset", "-q")
@@ -120,13 +120,13 @@ def found_in(world, repo, texts: dict[str, str]) -> dict[str, list[tuple[str, in
 
 
 def test_the_limit_is_32_whatever_nests_and_the_finding_stands_at_the_first_line_past_it(world):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     found = found_in(world, odd_repo(world), {name: text for name, (text, _) in EDGES.items()})
     assert found == {name: [] if line is None else [(DEPTH, line)] for name, (_, line) in EDGES.items()}
 
 
 def test_any_mix_of_quotes_and_items_counts_each_of_them(world):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     drawn = random.Random(32)
     texts = {f"{depth} deep, {copy}": "".join(drawn.choice((">", "> ", "* ", "- ", "+ ", "7. ")) for _ in range(depth))
              + "text\n" for depth in (31, 32, 33, 34) for copy in range(6)}
@@ -135,13 +135,13 @@ def test_any_mix_of_quotes_and_items_counts_each_of_them(world):
 
 
 def test_what_nests_in_code_is_no_finding(world):
-    # refs: AC-draft-32c1f8-2
+    # refs: AC-651
     assert found_in(world, odd_repo(world), IN_CODE) == {name: [] for name in IN_CODE}
 
 
 @shapes
 def test_an_unknown_id_past_the_limit_is_still_a_finding(world, opens):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     repo = odd_repo(world)
     put(world, repo, {NOTES: f"{opens}see DEC-999\n"})
     assert judged(world, repo) == (1, [(DEPTH, f"{NOTES}:1:1"), (UNKNOWN, f"{NOTES}:1:{len(opens) + 5}")])
@@ -157,7 +157,7 @@ BETWEEN = {
 @shapes
 @pytest.mark.parametrize("text", BETWEEN.values(), ids=BETWEEN)
 def test_two_backticks_of_two_deep_lines_never_make_the_file_pass(world, opens, text):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     repo = odd_repo(world)
     put(world, repo, {NOTES: text.format(deep=opens)})
     code, findings = judged(world, repo)
@@ -166,7 +166,7 @@ def test_two_backticks_of_two_deep_lines_never_make_the_file_pass(world, opens, 
 
 
 def test_every_tree_and_the_hook_refuse_a_deep_file(world):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1, ADR-8.2
+    # refs: AC-651, ADR-40.2.1, ADR-8.2
     repo = odd_repo(world)
     assert world.tessr(repo, "setup", "hooks").code == 0
     put(world, repo, {NOTES: ">" * 1_000 + " see DEC-1\n"})
@@ -178,7 +178,7 @@ def test_every_tree_and_the_hook_refuse_a_deep_file(world):
 
 
 def test_a_deep_file_already_committed_refuses_no_commit_of_another_file(world):
-    # refs: ADR-draft-32c1f8-13.2.1, ADR-8.2
+    # refs: ADR-40.2.1, ADR-8.2
     repo = odd_repo(world)
     put(world, repo, {NOTES: ">" * 1_000 + " see DEC-1\n"})
     world.git(repo, "commit", "-q", "--no-verify", "-m", "a deep file")
@@ -189,7 +189,7 @@ def test_a_deep_file_already_committed_refuses_no_commit_of_another_file(world):
 
 
 def test_no_item_of_the_ignore_list_accepts_a_deep_file(world):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     repo = odd_repo(world)
     put(world, repo, {NOTES: ">" * 1_000 + " text\n", IGNORE: (
         f'schema = 1\n\n[[ignore]]\ncode = "{DEPTH}"\npath = "{NOTES}"\nreason = "Kept."\n')})
@@ -198,7 +198,7 @@ def test_no_item_of_the_ignore_list_accepts_a_deep_file(world):
 
 @pytest.mark.parametrize(("key", "found"), [("debt", [DEPTH]), ("exclude", []), ("history", [])])
 def test_a_deep_file_that_the_configuration_sets_apart(world, key, found):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1, ADR-draft-32c1f8-13.2.8
+    # refs: AC-651, ADR-40.2.1, ADR-40.2.8
     """In a debt file a broken Citation is a debt and the depth an error; in an excluded file nothing is read."""
     repo = odd_repo(world, f'{key} = ["{NOTES}"]')
     put(world, repo, {NOTES: ">" * 1_000 + (" see DEC-999\n" if key == "debt" else " see DEC-1\n")})
@@ -237,7 +237,7 @@ DESTINATIONS = {
 
 
 def test_a_destination_past_32_parentheses_is_no_link_and_refuses_the_file(world):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     found = found_in(world, odd_repo(world), {name: text for name, (text, _) in DESTINATIONS.items()})
     assert {name: sorted(code for code, _ in each) for name, each in found.items()} == {
         name: sorted(codes) for name, (_, codes) in DESTINATIONS.items()}
@@ -259,7 +259,7 @@ FIRST_LINES = {
 
 
 def test_a_file_past_any_limit_is_refused_once_at_the_first_line_past_one(world):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     found = found_in(world, odd_repo(world), {name: text for name, (text, _) in FIRST_LINES.items()})
     assert {name: [place for place in each if place[0] == DEPTH] for name, each in found.items()} == {
         name: [(DEPTH, line)] for name, (_, line) in FIRST_LINES.items()}
@@ -270,7 +270,7 @@ SIBLINGS = {"nothing": "", "an image": "![a](b)", "a link": "[a](b)", "brackets"
 
 
 def test_images_are_counted_whatever_stands_after_the_deepest(world):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     """The image around begins at the first column: the one finding there is the file's, never one of its target."""
     repo = odd_repo(world)
     put(world, repo, {f"case-{number}.md": f"![{imaged(32)} {after}](gone)\n"
@@ -303,7 +303,7 @@ DEAD_BEFORE = int("49cb78d93bffb4ebc6ff7f791752a3dfcbe5ff51fefef8249d"
 
 
 def test_no_text_past_a_limit_passes_that_was_refused_when_there_was_none(world):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     repo = odd_repo(world)
     dead = [number for number in range(TEXTS) if DEAD_BEFORE >> number & 1]
     assert len(dead) > TEXTS // 4

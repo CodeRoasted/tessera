@@ -57,7 +57,7 @@ def refused_once(found: list[tuple[str, str, str]], key: str, held: int) -> None
 
 @pytest.mark.parametrize("key", KEYS)
 def test_a_list_holds_128000_characters_and_no_more(context, key):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4, UGD-15.4
+    # refs: AC-653, ADR-40.2.4, UGD-15.4
     assert found_in(context, KEYS[key](paths(MOST))) == []
     refused_once(found_in(context, KEYS[key](paths(MOST + 1))), key, MOST + 1)
 
@@ -70,13 +70,13 @@ def both(include: int, exclude: int) -> str:
                          ids=["the-include-longer", "the-exclude-longer"])
 def test_the_two_lists_of_a_storage_are_counted_together_and_refused_once_at_the_longer(context, include, exclude,
                                                                                        longer):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4, UGD-15.4
+    # refs: AC-653, ADR-40.2.4, UGD-15.4
     refused_once(found_in(context, both(include, exclude)), f"registries.adr.storage.{longer}", MOST + 1)
     assert found_in(context, both(1_000, MOST - 1_000)) == []
 
 
 def test_the_lists_of_two_storages_are_not_added(context):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4, UGD-15.4
+    # refs: AC-653, ADR-40.2.4, UGD-15.4
     text = REGISTRIES
     for storage in (STORAGE, OTHER):
         text = text.replace(storage, f"{storage}exclude = {paths(MOST)}\n")
@@ -84,7 +84,7 @@ def test_the_lists_of_two_storages_are_not_added(context):
 
 
 def test_each_command_reads_a_list_as_long_as_the_longest_known_and_refuses_one_past_the_limit(world):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4, UGD-15.4
+    # refs: AC-653, ADR-40.2.4, UGD-15.4
     repo = odd_repo(world)
     for held, code in ((paths(99_262, 2_589), 0), (paths(MOST + 1), 1)):
         put(world, repo, {CONFIG: configured(KEYS["citations.exclude"](held), "")})
@@ -97,7 +97,7 @@ def test_each_command_reads_a_list_as_long_as_the_longest_known_and_refuses_one_
 
 
 def test_a_debt_list_has_no_limit(world):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4
+    # refs: AC-653, ADR-40.2.4
     """It names files one by one, as `tessr init` writes it: here 1,600 of 80 characters,
     which every system can make, each with a finding that is its debt."""
     repo, held = odd_repo(world), paths(MOST + 1, 1600)
@@ -109,7 +109,7 @@ def test_a_debt_list_has_no_limit(world):
 
 
 def test_nothing_is_read_of_a_list_too_long(context):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4, UGD-15.4
+    # refs: AC-653, ADR-40.2.4, UGD-15.4
     """Its other defects are not told, and it takes no longer than the refusal of the same text at a key that no schema
     knows."""
     twice = paths(MOST)[:-1] + ', "", "f00000", "f00000", "../up"]'

@@ -11,7 +11,7 @@ not followed there. Before a byte of it is read, the system is asked where the o
 say, the path is judged again.
 
 Every other file of the working tree that a command creates, replaces or deletes goes through here too, whoever named it
-(ADR-draft-32c1f8-13.2.6): `entered` opens the folder it is in, refuses one that leads out, and the file is named from
+(ADR-40.2.6): `entered` opens the folder it is in, refuses one that leads out, and the file is named from
 there."""
 
 from __future__ import annotations

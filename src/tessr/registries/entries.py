@@ -1076,7 +1076,7 @@ def history_gap(git: Git, tip: str | None = None, start: str | None = None) -> s
 
 def _rows_as_recorded(registry: Registry, head: LedgerHead | None) -> RowTable:
     """The rows the Ledger records in the file of `registry`: what stands for its rows where a reader failed on the file
-    (ADR-draft-32c1f8-13.2.5), so that no Citation of an Entry, and no Entry, is refused for want of reading it. Each
+    (ADR-40.2.5), so that no Citation of an Entry, and no Entry, is refused for want of reading it. Each
     is at the file's first line, untitled."""
     return RowTable(tuple(FileRow(key, registry.id_number(key), "", 1, 1, 0, 0, 1, 1, registry.rows.on)
                           for row in (head.rows if head is not None else ()) if row.state not in VACATED

@@ -1315,7 +1315,7 @@ def test_ac290_registry_move_plans_would_rewrite_link_and_writes_rewrote(world):
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such mode")
 def test_a_file_whose_link_a_move_rewrites_keeps_its_mode(world):
-    # refs: ADR-draft-32c1f8-13.2.6, AC-125
+    # refs: ADR-40.2.6, AC-125
     clone = landing_place(world, {f"{PROSE}/{name}": "See [the first](../dec/DEC-001-first.md).\n" for name in ("own.md", "run.md")})
     modes = {CITES: 0o640, f"{PROSE}/own.md": 0o600, f"{PROSE}/run.md": 0o755}
     for path, mode in modes.items():

@@ -113,7 +113,7 @@ def _keys(schema: dict[str, Any]) -> Iterator[int]:
 
 
 def test_the_configuration_walked_states_every_key_of_the_schema():
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4
+    # refs: AC-653, ADR-40.2.4
     top = SCHEMA["$defs"]["registries"]
     assert set(_keys(top)) - {id(said) for said in PLACES.values()} == {id(top)}
 
@@ -125,7 +125,7 @@ def context(world):
 
 @pytest.mark.parametrize("path", PLACES, ids=dotted)
 def test_a_value_of_another_type_is_a_finding_at_its_key(context, path):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4
+    # refs: AC-653, ADR-40.2.4
     takes = TYPES[PLACES[path]["type"]]
     missed = {}
     for name, value in VALUES.items():
@@ -147,7 +147,7 @@ REFUSED = {"a list for a prefix": ('prefix = "DEC"', "prefix = []", "registries.
 
 @pytest.mark.parametrize("before, after, key", REFUSED.values(), ids=REFUSED)
 def test_every_command_refuses_a_value_of_another_type_at_its_key(world, before, after, key):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4
+    # refs: AC-653, ADR-40.2.4
     repo = odd_repo(world)
     text = (repo / CONFIG).read_text(encoding="utf-8")
     assert text.count(before) == 1

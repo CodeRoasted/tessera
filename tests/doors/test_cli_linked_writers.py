@@ -251,7 +251,7 @@ nothing."""
 
 @pytest.mark.parametrize("writer", WRITERS, ids=str)
 def test_no_writer_changes_a_file_in_a_folder_that_a_link_leads_out_of_the_clone(world, writer):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = writer.place(world)
     writer.prepare(clone)
     clone.commit()
@@ -275,7 +275,7 @@ def test_no_writer_changes_a_file_in_a_folder_that_a_link_leads_out_of_the_clone
 
 
 def test_every_command_is_a_row_or_is_known_to_write_no_file_of_the_working_tree(world):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     listed = world.tessr(world.root, "help", "--all")
     above: list[str] = []
     commands = []

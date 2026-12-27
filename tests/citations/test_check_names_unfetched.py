@@ -14,7 +14,7 @@ TREES = pytest.mark.parametrize("tree", ["worktree", "HEAD", "default"])
 
 @TREES
 def test_check_fetches_once_and_finds_the_bound_name_that_lost_its_row(world, tree):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-26.2.8
+    # refs: AC-660, ADR-23.2.6, ADR-26.2.8
     me = names.clone_of(world, "pulled")
     traced = Traced(world)
     with traced.count() as fetched:
@@ -26,7 +26,7 @@ def test_check_fetches_once_and_finds_the_bound_name_that_lost_its_row(world, tr
 
 @TREES
 def test_offline_check_judges_the_files_alone_and_says_so_once(world, tree):
-    # refs: AC-draft-636865-1, ADR-23.2.6, AC-2
+    # refs: AC-660, ADR-23.2.6, AC-2
     checked = ok(world.tessr(names.offline(world), "check", "--tree", tree))
     assert names.notices(checked) == names.noticed(names.FILES_ALONE, FETCH), checked
     assert names.FILES_ALONE in checked.err.splitlines(), checked.err
@@ -35,7 +35,7 @@ def test_offline_check_judges_the_files_alone_and_says_so_once(world, tree):
 @pytest.mark.parametrize("in_reach", [True, False], ids=["online", "offline"])
 @pytest.mark.parametrize("argv", [("system", "pre-commit"), ("check", "--tree", "staged")], ids=["hook", "by-hand"])
 def test_the_staged_tree_passes_fetches_nothing_and_says_nothing(world, argv, in_reach):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-26.2.8, UGD-7.1.8.1
+    # refs: AC-660, ADR-23.2.6, ADR-26.2.8, UGD-7.1.8.1
     me = names.clone_of(world, "pulled") if in_reach else names.offline(world)
     write_lf(me / "NOTES.md", "The tide is out.\n")
     world.git(me, "add", "NOTES.md")

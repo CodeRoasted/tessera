@@ -21,7 +21,7 @@ the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told
 neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-628) and
 `notice[ledger]: <key>: this clone holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
 tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]: <key>: this clone holds no
-ledger of <key>: its numbers here only count the rows` (AC-draft-636865-1) by each command that gives such a number in
+ledger of <key>: its numbers here only count the rows` (AC-660) by each command that gives such a number in
 text or finds none, and `… this answer reads the files alone, …` of the same criterion by `tessr check`, and `… this
 clone's ledger of <key> holds no number for …` by `tessr find` and `tessr status <key>`, each by no other;
 `notice[ledger]: <key>: … passed over: …` (AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`,
@@ -8188,7 +8188,7 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
   answers no graph, its `next:` line running the same command inside the clone;
 - run in a clone of the fixture's `origin` that never fetched its ledgers, exits as `tessr check --tree <commit>`
   exits there, prints the findings `E-CHECK-LEDGER` it prints, each with the `next:` `tessr system fetch`, but
-  `lexicon`, whose `next:` is that of AC-draft-636865-1, and answers no graph.
+  `lexicon`, whose `next:` is that of AC-660, and answers no graph.
 
 **The scoped fixture**, which the second floor's criteria share: the view fixture, and a second
 repository of scope `lib` whose default branch holds a directory Registry `dec` with `DEC-1` "Shared rule". The view
@@ -18813,7 +18813,7 @@ On `coins` of AC-648, a row `COIN-3` "Gamma" is written by hand, and in the fold
 - **What writes none.** `tessr setup converge`, when it creates a Ledger, writes no `title` line.
 - **An older build** of schema 15 reads that Ledger, exits 0 on `tessr check`, and grants `COIN-4` on it.
 
-## AC-draft-32c1f8-2 — A markdown file nested past 32 levels is refused at its line, and stops no other answer
+## AC-651 — A markdown file nested past 32 levels is refused at its line, and stops no other answer
 
 On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 
@@ -18843,7 +18843,7 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 - With `ADR-999` between two backticks, the first of them in what is past the limit of images, then of parentheses,
   `check` exits 1.
 
-## AC-draft-32c1f8-3 — Every reader's time is linear in the file it reads
+## AC-652 — Every reader's time is linear in the file it reads
 
 For each construct below, a file of `n` bytes and one of `4n` bytes are made of it. `n` is large enough for the first to
 take 50 ms of processor time or more. Each time is the processor time of the engine process, the least of three runs,
@@ -18908,7 +18908,7 @@ And:
 - Every file of this repository, and random texts made of the constructs above, 32 levels deep at most, give the
   citations, links, headings and anchors they gave before the bound.
 
-## AC-draft-32c1f8-4 — A number of more than 4300 digits names no Entry, and fails no command
+## AC-653 — A number of more than 4300 digits names no Entry, and fails no command
 
 `N` is a number of 5,000 digits that begins with 1. No command below ends in `E-ENGINE-INTERNAL`, and after each, `tessr
 brief ADR-1` exits 0 unless the clause says otherwise.
@@ -18946,7 +18946,7 @@ brief ADR-1` exits 0 unless the clause says otherwise.
   refuse `ADR-0N` with `E-RESOLVE-ADDRESS` (AC-375). `tessr retire ADR-N --reason obsolete` exits 1 with
   `E-RETIRE-STATE`.
 
-## AC-draft-32c1f8-5 — A failure to read one file is said at that file, and other answers go on
+## AC-654 — A failure to read one file is said at that file, and other answers go on
 
 A test makes the reader of markdown raise an error for `bad.md` alone, inside the engine. The repository holds `ADR-1`
 and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` and in `good.md`.
@@ -19021,7 +19021,7 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
   the Derived index so that the read of it fails. The first `tessr check` of a new engine, and in another run its first
   `tessr brief ADR-1`, answer as with an empty index, and neither names `good.md` as unread.
 
-## AC-draft-32c1f8-6 — No command writes a file outside the clone through a link
+## AC-655 — No command writes a file outside the clone through a link
 
 `OUT` is a folder outside the clone that holds one file. The account is not root. After each refused command, `OUT`
 holds what it held, `git status --porcelain` is as before, and no Ledger was created or moved.
@@ -19043,12 +19043,12 @@ holds what it held, `git status --porcelain` is as before, and no Ledger was cre
   printed, leaves no file of the command untracked. With `core.hooksPath` a folder that is a link to the clone's root,
   `tessr setup hooks` prints `wrote pre-commit`.
 - **A file that is a link inside the clone**, and that a command writes, is replaced, and its target keeps its bytes,
-  but for the files that Tessera names itself (AC-635) and the file of a File registry (AC-draft-32c1f8-7).
+  but for the files that Tessera names itself (AC-635) and the file of a File registry (AC-656).
 - **The account's own hooks.** With `core.hooksPath` set to a folder outside the clone, `tessr setup hooks` writes there
   as before.
 - A clone whose own path goes through a link serves every command.
 
-## AC-draft-32c1f8-7 — A Registry whose storage is reached through a link is refused before a number, its next line naming the folder to declare
+## AC-656 — A Registry whose storage is reached through a link is refused before a number, its next line naming the folder to declare
 
 The account is not root. The Default branch holds `docs/kept` with the documents of `adr`, and `docs/adr`, a link to
 `kept`. The Registry declares `path = "docs/adr"`.
@@ -19072,7 +19072,7 @@ The account is not root. The Default branch holds `docs/kept` with the documents
 - **A folder that no `path` can declare.** So it is, with `docs/adr` in the `next:`, where `docs/adr` is a link to the
   clone's root, to a folder of a repository inside the clone, and to a folder whose name holds a double quote.
 
-## AC-draft-32c1f8-9 — tessr find fetches the ledgers a query lacks, and is refused where it still lacks one
+## AC-657 — tessr find fetches the ledgers a query lacks, and is refused where it still lacks one
 
 The clone is a fresh `git clone`, with the ledgers of `adr` and `rulings` on its remote and none in the clone. `ADR-1`
 and `RUL-1` hold the word `cache`.
@@ -19087,7 +19087,7 @@ and `RUL-1` hold the word `cache`.
   cache` are refused alike, their `next:` naming `rulings`, and `tessr find adr cache` exits 0 with the hit in `ADR-1`.
 - With every Ledger that the configuration declares in the clone, and in Local mode, `find` starts no fetch.
 
-## AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
+## AC-658 — A markdown file that holds a NUL byte is a finding, not a file left unread
 
 On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 
@@ -19103,7 +19103,7 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 - An item of `.tessera/ignore.toml` that names `E-CHECK-BINARY` is refused `E-IGNORE-CODE`.
 - A file with 10,000 NUL bytes on 100 lines gives one finding.
 
-## AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
+## AC-659 — A knowledge folder in a git working tree is read through no link
 
 A clone without a Tessera configuration tracks a knowledge folder whose `trust.toml` marks `x.kb.zip` as trusted.
 `PRIVATE` is a word of the Entry `ADR-1` in a Knowledge base file that the commit does not hold. Where a link below
@@ -19152,7 +19152,7 @@ stands in a git working tree, no command prints `PRIVATE`, and no file it writes
   the account too, and so does `/dev/fd/<n>`.
 - A refusal of `d/../x.kb.zip` names that path, `..` included, and `x.kb.zip` on Windows.
 
-## AC-draft-636865-1 — A name's number is read from the Ledger, fetched first; where there is none, the read says that it counts rows
+## AC-660 — A name's number is read from the Ledger, fetched first; where there is none, the read says that it counts rows
 
 A remote holds its fingerprint, a directory Registry `adr`, its Ledger and `ADR-1`, whose text writes `Keel`. A clone
 `me` has fetched it. A colleague lands `[global]`, key `words`, prefix `WORD`, with an empty table in `docs/lexicon.md`,
@@ -19249,7 +19249,7 @@ Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and th
   command among the reads, `tessr status`, `tessr check` and `tessr system hint` start as many git processes as in a
   twin whose rows kept their order, with as many commits, files and rows.
 
-## AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+## AC-661 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 
 On Linux and macOS. A and B are two accounts, and neither is root. `T` is root's folder that every account may write in,
 as `/tmp` is, and `T/a` is A's. No folder here lies in a Tessera clone. `WORD` is a word of the Entry `ADR-1` in a file
@@ -19302,13 +19302,13 @@ that the `trust.toml` beside it marks as trusted. No refused command prints `WOR
   holds another word, takes its place. The next `tessr brief ADR-1` prints that word, and not `WORD`. With B's folder in
   its place, it is refused.
 
-## AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+## AC-662 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 
 Decided, not built: how `tessr` reads the owner of a folder on Windows. Until then, no owner is asked there, and a
 `.tessera/kb` that the system will not show is passed, the search going up. One that is no folder is refused, as
 elsewhere.
 
-The clauses of AC-draft-bcb275-1 hold, but those on accounts that the system maps, with LocalSystem, the Administrators
+The clauses of AC-661 hold, but those on accounts that the system maps, with LocalSystem, the Administrators
 group and TrustedInstaller in the place of root, and `LOCALAPPDATA` in that of `XDG_CACHE_HOME`.
 
 One elevated account proves it, that of a hosted runner. A is that account. Only the owner of a folder is B's: `icacls

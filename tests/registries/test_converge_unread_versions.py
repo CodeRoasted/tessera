@@ -99,7 +99,7 @@ def a_row_gone(world) -> tuple[Path, list[str]]:
 @pytest.mark.parametrize("reader", [HEADINGS, ROWS], ids=["the-headings", "the-rows"])
 @pytest.mark.parametrize("argv", [START, ("setup", "converge"), ("setup", "converge", "--plan")], ids=" ".join)
 def test_no_ledger_starts_beside_an_old_version_of_a_file_registry_that_fails(world, argv, reader):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-2.2
+    # refs: AC-654, ADR-40.2.5, ADR-2.2
     fails = armed(world, reader)
     repo, (_, old, mended) = a_row_gone(world)
     write_lf(fails, "RuntimeError")
@@ -109,7 +109,7 @@ def test_no_ledger_starts_beside_an_old_version_of_a_file_registry_that_fails(wo
 
 
 def test_counter_start_keeps_the_numbers_that_the_version_states(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = armed(world, HEADINGS)
     repo, (_, old, mended) = a_row_gone(world)
     write_lf(fails, "RuntimeError")
@@ -123,7 +123,7 @@ def test_counter_start_keeps_the_numbers_that_the_version_states(world):
 
 
 def test_init_says_the_refusal_and_does_the_rest(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = armed(world, HEADINGS)
     repo, (_, old, _) = a_row_gone(world)
     write_lf(fails, "RuntimeError")
@@ -139,7 +139,7 @@ def document(title: str, more: str = "") -> str:
 
 @pytest.mark.parametrize("side", ["before", "after"])
 def test_no_ledger_starts_where_a_document_beside_a_numbers_gap_fails(world, side):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     fails = armed(world, MASKED)
     path, bad = "docs/adr/DEC-3.md", f"\n{UNREADABLE}\n"
     first, second = (document("Three", bad if side == one else "") for one in ("before", "after"))
@@ -152,7 +152,7 @@ def test_no_ledger_starts_where_a_document_beside_a_numbers_gap_fails(world, sid
 
 
 def test_any_other_deleted_document_that_fails_keeps_its_number_and_stops_nothing(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = armed(world, PARSER, HEADINGS, ROWS, ROW_KEYS, MASKED)
     path = "docs/adr/DEC-5.md"
     repo, _ = unstarted(world, {JOBS: SEED, path: f"# DEC-5 — Five\n\n{UNREADABLE}\n"}, {path: None})
@@ -175,7 +175,7 @@ def beside_a_tip_that_fails(world) -> tuple[Path, str]:
 @pytest.mark.parametrize("argv", [("mint", "jobs", "Next"), ("mint", "jobs", "Next", "--plan"),
                                   ("ledger", "reset", "jobs", "--plan")], ids=" ".join)
 def test_no_number_is_given_beside_a_file_that_fails_at_the_default_branch(world, argv):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = armed(world, HEADINGS)
     repo, tip = beside_a_tip_that_fails(world)
     write_lf(fails, "RuntimeError")
@@ -190,7 +190,7 @@ def test_no_number_is_given_beside_a_file_that_fails_at_the_default_branch(world
 
 
 def test_a_reset_planned_before_the_tip_failed_is_refused_when_it_is_applied(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-13.2
+    # refs: AC-654, ADR-40.2.5, ADR-13.2
     fails = armed(world, HEADINGS)
     repo, tip = beside_a_tip_that_fails(world)
     plan = ok(world.tessr(repo, "ledger", "reset", "jobs", "--plan", "--json"), "the plan, read").json()
@@ -201,7 +201,7 @@ def test_a_reset_planned_before_the_tip_failed_is_refused_when_it_is_applied(wor
 
 
 def test_the_names_are_not_reset_beside_a_branch_whose_names_file_fails(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = armed(world, PARSER)
     remote, repo = drafted_fixture(world)
     world.git(repo, "switch", "-q", "-c", "other")
@@ -216,7 +216,7 @@ def test_the_names_are_not_reset_beside_a_branch_whose_names_file_fails(world):
 
 @pytest.mark.parametrize("plan", [True, False], ids=["the-plan", "the-act"])
 def test_the_horizon_moved_past_a_version_that_fails_never_says_that_it_frees_no_number(world, plan):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-352
+    # refs: AC-654, ADR-40.2.5, AC-352
     fails = armed(world, HEADINGS)
     repo, (_, _, mended) = a_row_gone(world)
     write_lf(fails, "RuntimeError")

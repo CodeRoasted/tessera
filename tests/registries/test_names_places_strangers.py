@@ -31,7 +31,7 @@ def codes(world: World, repo, *argv: str) -> tuple[int, list[tuple[str, str]]]:
 @pytest.mark.parametrize("line", [f"mint {DIGITS} Gold", f"title {DIGITS} Gold", "mint \u00b2 Gold", "title \u0663 Gold"],
                          ids=["long-mint", "long-title", "superscript", "another-script"])
 def test_a_number_in_an_older_ledger_commit_that_is_none_stops_no_command(world, line):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3, AC-648
+    # refs: AC-653, ADR-40.2.3, AC-648
     coins = Coins(world, "file")
     his = coins.b
     view = next(ref for ref in his.git("for-each-ref", "--format=%(refname)").splitlines()
@@ -49,7 +49,7 @@ def test_a_number_in_an_older_ledger_commit_that_is_none_stops_no_command(world,
 
 
 def test_a_commit_whose_date_is_no_day_stops_no_command_where_names_changed_hands(world):
-    # refs: ADR-draft-32c1f8-13.2.3, AC-draft-32c1f8-4, ADR-5.2
+    # refs: ADR-40.2.3, AC-653, ADR-5.2
     names = Names(world)
     names.on_main(lambda: write_lf(names.repo / "main.md", "On main.\n"))
     tree, parent = names.git("rev-parse", "HEAD^{tree}"), names.git("rev-parse", "HEAD")
@@ -83,7 +83,7 @@ def retitled(world: World, kind: str, count: int, name: str):
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_no_command_line_of_git_grows_with_the_documents_of_a_branch(world, kind):
-    # refs: ADR-draft-32c1f8-13.2.2, AC-649, ADR-5.2
+    # refs: ADR-40.2.2, AC-649, ADR-5.2
     longest = []
     for count in (4, 40):
         repo = retitled(world, kind, count, f"of-{count}")
@@ -101,7 +101,7 @@ def test_no_command_line_of_git_grows_with_the_documents_of_a_branch(world, kind
 
 @ON_LINUX
 def test_the_time_of_a_file_whose_every_row_stands_twice_grows_with_its_length(world):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2, ADR-9.2
+    # refs: AC-652, ADR-40.2.2, ADR-9.2
     taken = []
     for count in (0, 3_000, 12_000):
         repo = local_repo_with(world, {storage("table"): written("table", rows(max(count, 1), "First"))},
@@ -126,7 +126,7 @@ def test_the_time_of_a_file_whose_every_row_stands_twice_grows_with_its_length(w
 @pytest.mark.parametrize("staged", [False, True], ids=["on-the-disk", "staged"])
 @pytest.mark.parametrize("name", ["old", "third"])
 def test_a_link_to_a_document_outside_gives_no_number_and_shows_no_word_of_it(world, name, staged):
-    # refs: AC-draft-32c1f8-6, ADR-draft-32c1f8-13.2.6, ADR-5.2
+    # refs: AC-655, ADR-40.2.6, ADR-5.2
     names = Names(world)
     outside = names.root / "outside.md"
     write_lf(outside, document(5) + "\nzqxsecretqzx\n")
@@ -186,7 +186,7 @@ def test_no_word_of_a_title_at_the_place_of_another_document_is_a_word_of_a_next
 
 @ON_LINUX
 def test_the_time_of_a_moves_file_whose_lines_wait_for_one_another_grows_with_its_length(world):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2, ADR-5.2
+    # refs: AC-652, ADR-40.2.2, ADR-5.2
     taken = []
     for count in (1, 400, 1_600):
         texts = {f"a{'bcdefghijk'[number % 10]}{'x' * (number // 10 % 10)}{'y' * (number // 100 % 10)}{'z' * (number // 1000)}w":

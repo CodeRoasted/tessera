@@ -5,7 +5,7 @@ The engine serves the folder `--kb <dir>` names on the command first, wherever i
 clone it serves, in this order: the folder `TESSR_KB_DIR` names, else the clone found below the working directory
 (ADR-37.2.3, the caller's), else `.tessera/kb/` in the working directory or its nearest ancestor that holds one.
 
-A folder is read from where `opened` opened it, judged by `foundation.walk` (ADR-draft-32c1f8-13.2.9), which a command
+A folder is read from where `opened` opened it, judged by `foundation.walk` (ADR-40.2.9), which a command
 that reaches no knowledge folder never loads."""
 
 from __future__ import annotations

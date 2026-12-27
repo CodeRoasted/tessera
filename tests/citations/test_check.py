@@ -2284,7 +2284,7 @@ def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path, older, ref
     "DEC-" + "9" * 4_300, "DEC-" + "9" * 4_301, "DEC-0" + "9" * 4_301],
     ids=["4300 digits", "4301 digits", "4301 digits padded"])
 def test_check_judges_the_citation_beside_a_number_of_any_length(world, token):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 \u2014 One\n\nBody.\n"}, registries=TOKENS_REGISTRIES)
     write_lf(repo / "notes.md", f"See DEC-7, not {token}.\n")
     world.commit_all(repo, "cite a long number")

@@ -6,7 +6,7 @@
 
 A segment is checked here only for its characters (ASCII letters, digits and `-`, or the letters, marks
 and numbers a `unicode` slug keeps); which segments resolve is the document form's (`forms.py`). A number of more than
-`MAX_DIGITS` digits is that of no Entry (ADR-draft-32c1f8-13.2.3): an Address that writes one is read as any other whose
+`MAX_DIGITS` digits is that of no Entry (ADR-40.2.3): an Address that writes one is read as any other whose
 number was never granted (`LongNumber`)."""
 
 from __future__ import annotations

@@ -5630,7 +5630,7 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
 
 
 def _notice_unread(payload: dict[str, Any], colour: _Colour) -> None:
-    """`notice[unread]` on standard error, after standard output is flushed (ADR-draft-32c1f8-13.2.5): one for each file
+    """`notice[unread]` on standard error, after standard output is flushed (ADR-40.2.5): one for each file
     the answer leaves out because a reader failed on it, then for the first `UNREAD_NAMED` older versions of one, and the
     count of the others."""
     files = payload.get("unread_files", [])

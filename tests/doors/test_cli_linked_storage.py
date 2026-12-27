@@ -69,7 +69,7 @@ SHAPES = {"a-folder": (DEC, "kept", "docs/kept", "docs/kept"),
 @pytest.mark.parametrize("landed", [True, False], ids=["landed", "on-the-disk"])
 @pytest.mark.parametrize("link, to, true, declared", SHAPES.values(), ids=SHAPES)
 def test_a_mint_through_a_link_to_a_folder_of_the_clone_names_the_folder_to_declare(world, link, to, true, declared, landed):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = relocated(world, link, to, true, landed)
     for command in ("mint dec New", "mint dec New --provisional", "mint dec New --also Newer",
                     "registry move dec --path new/dec"):
@@ -78,7 +78,7 @@ def test_a_mint_through_a_link_to_a_folder_of_the_clone_names_the_folder_to_decl
 
 
 def test_a_link_to_a_link_of_the_clone_names_the_folder_at_its_end(world):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = relocated(world, DEC, "hop", "docs/kept")
     clone.link("docs/hop", "kept")
     land(clone, "a link to a link")
@@ -89,7 +89,7 @@ def test_a_link_to_a_link_of_the_clone_names_the_folder_at_its_end(world):
 @pytest.mark.parametrize("landed", [True, False], ids=["landed", "on-the-disk"])
 @pytest.mark.parametrize("folder", ["kept", "kept here"])
 def test_the_line_done_as_printed_brings_every_number_back(world, folder, landed):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = relocated(world, DEC, folder, f"docs/{folder}", landed)
     _, error = refusal(clone, "mint dec New")
     setting, _, rest = error["next"].partition(f" in [registries.dec.storage] of {CONFIG}, ")
@@ -114,7 +114,7 @@ FILES = {"rows": (TASKS_FILE, "docs/tasks/real.md", ("mint tasks New", "mint tas
 
 @pytest.mark.parametrize("file, true, commands, line", FILES.values(), ids=FILES)
 def test_a_file_of_rows_that_is_a_link_is_refused_and_its_true_file_declared(world, file, true, commands, line):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = relocated(world, file, "real.md", true)
     for command in commands:
         result, error = refusal(clone, command, file, true)
@@ -133,7 +133,7 @@ def test_a_file_of_rows_that_is_a_link_is_refused_and_its_true_file_declared(wor
 @pytest.mark.parametrize("file, command", [(TASKS_FILE, "mint tasks New"), (TASKS_FILE, "mint tasks New --provisional"),
                                            (NAMES_FILE, "mint lexicon Widget")])
 def test_a_file_of_rows_that_is_a_link_out_of_the_clone_is_refused_unread(world, file, command):
-    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    # refs: AC-655, AC-656
     clone = landing_place(world)
     clone.secret.write_bytes((clone.path / file).read_bytes())
     clone.link(file, clone.secret)
@@ -142,7 +142,7 @@ def test_a_file_of_rows_that_is_a_link_out_of_the_clone_is_refused_unread(world,
 
 
 def test_a_registry_is_moved_into_no_folder_reached_through_a_link(world):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = landing_place(world, {**PLAIN, "docs/kept/ours.md": "Ours.\n"})
     clone.link("docs/far", "kept")
     clone.commit()
@@ -166,7 +166,7 @@ def recorded_as_a_link(clone: Clone, text: str) -> str:
 @pytest.mark.parametrize("staged", ["true.md", "other.md"], ids=["as-committed", "staged-since"])
 @pytest.mark.parametrize("rows", [False, True], ids=["its-text", "the-reader-s-rows"])
 def test_the_line_that_has_git_forget_a_link_loses_no_text_of_the_reader(world, staged, rows):
-    # refs: AC-draft-32c1f8-7, ADR-26.2.24.2
+    # refs: AC-656, ADR-26.2.24.2
     """It leaves the file, and git refuses it where the index alone holds a text. Nothing smaller serves: git keeps the plain
     file a link when it is added."""
     clone = landing_place(world)
@@ -199,7 +199,7 @@ def test_the_line_that_has_git_forget_a_link_loses_no_text_of_the_reader(world, 
     (TASKS_FILE, "mint tasks New", "New"), (TASKS_FILE, "mint tasks New --provisional", "New"),
     (NAMES_FILE, "mint lexicon Widget", "Widget"), (NAMES_FILE, f"mint lexicon Widget --in {NAMES_FILE}", "Widget")])
 def test_a_file_of_rows_that_git_records_as_a_link_takes_no_row_where_it_is_written_as_a_plain_file(world, file, command, line):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     """As git does on Windows for an account that makes no link: no link stands on the disk, and git reads no row there."""
     clone = landing_place(world)
     rows = (clone.path / file).read_text(encoding="utf-8")
@@ -224,7 +224,7 @@ def test_a_file_of_rows_that_git_records_as_a_link_takes_no_row_where_it_is_writ
     (TASKS_FILE, ("mint tasks New", "mint tasks Newer --provisional"), ("New", "Newer")),
     (NAMES_FILE, ("mint lexicon Widget", f"mint lexicon Gadget --in {NAMES_FILE}"), ("Widget", "Gadget"))])
 def test_a_plain_file_put_in_the_place_of_a_link_takes_rows_where_check_reads_them(world, file, commands, lines, staged):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = landing_place(world)
     path = clone.path / file
     rows = path.read_text(encoding="utf-8")

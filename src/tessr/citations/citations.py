@@ -455,7 +455,7 @@ class Conflict:
 @dataclass(frozen=True)
 class Refused:
     """A markdown file the scan cannot read as a page shows it, whatever it holds: the code of its finding,
-    `E-CHECK-DEPTH` (ADR-draft-32c1f8-13.2.1) or `E-CHECK-BINARY` (ADR-draft-32c1f8-13.2.8), and its line. It cites
+    `E-CHECK-DEPTH` (ADR-40.2.1) or `E-CHECK-BINARY` (ADR-40.2.8), and its line. It cites
     nothing (`address` None), so a table's restriction keeps it by its path alone."""
 
     path: str

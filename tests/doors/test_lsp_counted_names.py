@@ -20,7 +20,7 @@ def read(session: Session, method: str, column: int, **more):
 
 @pytest.mark.parametrize("place", ["offline", "fork", "local", "unlanded"])
 def test_the_editor_names_no_name_for_a_number_that_only_counts(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     session = Session(world, names.numbered(world, place))
     uri = session.open("n.md")
     card = read(session, "hover", 6)["contents"]["value"]
@@ -52,7 +52,7 @@ def brief(session: Session, *arguments) -> dict:
 
 @COUNTING
 def test_the_editor_s_brief_of_a_number_says_that_it_is_a_count(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     session = Session(world, telling(world, place))
     uri = session.open("n.md")
     texts = [brief(session, *asked)["result"] for asked in (
@@ -64,7 +64,7 @@ def test_the_editor_s_brief_of_a_number_says_that_it_is_a_count(world, place):
 
 @COUNTING
 def test_the_card_of_an_item_and_the_preview_name_no_name_for_a_number(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = telling(world, place)
     session = Session(world, me)
     uri = session.open("n.md")
@@ -79,7 +79,7 @@ def test_the_card_of_an_item_and_the_preview_name_no_name_for_a_number(world, pl
 
 @pytest.mark.parametrize("state", ["reordered", "pulled"])
 def test_the_way_out_printed_for_a_name_ends_at_that_name(world, state):
-    # refs: AC-draft-636865-1, ADR-22.2.5, ADR-23.2.6
+    # refs: AC-660, ADR-22.2.5, ADR-23.2.6
     """`Keel`, whose number is `WORD-2`, stands in the first row; `pulled` lost the row of `Vault`."""
     me = names.clone_of(world, state)
     url = cut_off(world, me)

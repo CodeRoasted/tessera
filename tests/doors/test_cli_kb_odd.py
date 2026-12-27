@@ -1,5 +1,5 @@
 """A knowledge file that cannot be read, whatever is wrong with it, and what is no ordinary file
-(ADR-draft-32c1f8-13.2.9): the engine leaves the file out by name and serves the others, a command that is given it or that
+(ADR-40.2.9): the engine leaves the file out by name and serves the others, a command that is given it or that
 merges its folder is refused with a code, and nothing waits for a writer. What the shell opened is read."""
 
 from __future__ import annotations
@@ -128,7 +128,7 @@ def odd_files(place: Place, member: str) -> tuple[dict[str, dict[str, bytes]], t
 
 @pytest.mark.parametrize("member", ODD)
 def test_a_file_that_cannot_be_read_is_left_out_by_name_and_the_others_are_served(place, member):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     odd, parts = odd_files(place, member)
     folder = place.folder("kb", {name: packed(members) for name, members in odd.items()}, parts=parts)
     status = place.run("status", "--json", named=folder)
@@ -143,7 +143,7 @@ def test_a_file_that_cannot_be_read_is_left_out_by_name_and_the_others_are_serve
 
 @pytest.mark.parametrize("member", ODD)
 def test_a_command_given_a_file_that_cannot_be_read_is_refused_with_a_code(place, member):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """`text` and `verify` print one of which they read nothing that is odd. A merged file holds no signature here, so its
     import is refused for that."""
     odd, parts = odd_files(place, member)
@@ -166,7 +166,7 @@ def test_a_command_given_a_file_that_cannot_be_read_is_refused_with_a_code(place
 
 
 def test_a_file_with_any_key_missing_or_changed_ends_no_answer(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """Which keys a reader needs is the reader's: the file is left out, or it answers."""
     odd = {f"{name}.kb.zip": packed(change(place.whole)) for name, change in every_key(place.whole).items()}
     folder = place.folder("kb", odd)
@@ -186,7 +186,7 @@ def test_a_file_with_any_key_missing_or_changed_ends_no_answer(place):
 
 @pytest.mark.parametrize("member", [name for name in ODD if name != MERGE])
 def test_a_file_that_nests_as_deep_as_the_limit_is_read(place, member):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     members = rewritten(member, holding_first(nested(DEEPEST)))(place.whole)
     folder = place.folder("kb", {FILE: packed(members)})
     said = place.run("brief", "odd-0" + "::" + "ADR-1", "--json", named=folder)
@@ -194,7 +194,7 @@ def test_a_file_that_nests_as_deep_as_the_limit_is_read(place, member):
 
 
 def test_a_registry_with_any_part_missing_or_changed_ends_no_plan(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """What `find --plan` prints of each Registry comes from the manifest: the file is left out, or its Registry is printed."""
     odd = {f"{name}.kb.zip": packed(change(place.whole)) for name, change in every_part_of_a_registry(place.whole).items()}
     folder = place.folder("kb", odd)
@@ -210,7 +210,7 @@ def test_a_registry_with_any_part_missing_or_changed_ends_no_plan(place):
 
 
 def test_a_file_whose_view_keeps_a_card_of_a_registry_that_it_does_not_show_is_merged_and_served(place, monkeypatch, capsys):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """`tessr kb export` writes it so: the view shows `adr` alone, whose Entry cites a name, and `dangling = "allow"` keeps
     what the citation leads to, though the manifest lists no Registry of names."""
     made = place.path / "made"
@@ -244,7 +244,7 @@ def test_a_file_whose_view_keeps_a_card_of_a_registry_that_it_does_not_show_is_m
 
 @POSIX
 def test_a_file_that_the_account_may_not_read_or_whose_name_is_no_utf8_is_left_out(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     if os.geteuid() == 0:
         pytest.skip("root reads a file of mode 0000")
     data = place.files.of(PRIVATE, apart=True).read_bytes()
@@ -299,7 +299,7 @@ NO_FILE = {"a pipe": pipe, "a socket": bound, "a device": lambda path: Path("/de
 @POSIX
 @pytest.mark.parametrize("kind", NO_FILE)
 def test_what_is_no_ordinary_file_is_refused_at_once(place, kind):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     sound = place.folder("sound", {})
     odd = str(NO_FILE[kind](place.path / "odd.kb.zip"))
     wrong = []
@@ -317,7 +317,7 @@ def test_what_is_no_ordinary_file_is_refused_at_once(place, kind):
 @POSIX
 @pytest.mark.parametrize("make", [pipe, bound])
 def test_what_stands_for_a_trust_file_and_is_none_refuses_the_folder_at_once(place, make):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     folder = place.folder("kb", {})
     (folder / TRUST).unlink()
     make(folder / TRUST)
@@ -328,7 +328,7 @@ def test_what_stands_for_a_trust_file_and_is_none_refuses_the_folder_at_once(pla
 @POSIX
 @pytest.mark.parametrize("make", [pipe, bound])
 def test_what_stands_for_a_signature_and_is_none_refuses_the_file_at_once(place, make):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     folder = place.folder("kb", {FILE: place.files.of(PRIVATE).read_bytes()}, trusted=False)
     make(folder / SIGNATURE)
     sound = place.folder("sound", {}, trusted=False, given=(FILE,))
@@ -345,7 +345,7 @@ def test_what_stands_for_a_signature_and_is_none_refuses_the_file_at_once(place,
 @POSIX
 @pytest.mark.parametrize("what", ["closed", "a pipe", "a folder"])
 def test_a_file_marked_trusted_whose_signature_cannot_be_read_is_left_out(place, what):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     if os.geteuid() == 0:
         pytest.skip("root reads a file of mode 0000")
     folder = place.folder("kb", {FILE: place.files.of(PRIVATE).read_bytes()})
@@ -364,7 +364,7 @@ def test_a_file_marked_trusted_whose_signature_cannot_be_read_is_left_out(place,
 
 @POSIX
 def test_a_folder_a_pipe_or_a_socket_named_as_a_knowledge_file_is_passed_over(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     folder = place.folder("kb", {})
     (folder / "a.kb.zip").mkdir()
     pipe(folder / "b.kb.zip")
@@ -376,7 +376,7 @@ def test_a_folder_a_pipe_or_a_socket_named_as_a_knowledge_file_is_passed_over(pl
 
 
 def test_a_path_that_holds_a_nul_is_refused_by_the_door_s_import(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     folder = place.folder("kb", {})
     door = place.run("system", "mcp", "--client", "claude-code", "--kb", str(folder),
                      input=calls(("import", {"path": f"{folder}/a\0b.kb.zip"}), ("brief", {"address": "ADR-1"})))
@@ -387,7 +387,7 @@ def test_a_path_that_holds_a_nul_is_refused_by_the_door_s_import(place):
 
 @POSIX
 def test_what_the_shell_opened_is_read_in_a_folder_closed_to_the_account_too(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     closed = place.path / "closed"
     closed.mkdir()
     shutil.copyfile(place.files.of(OURS), closed / SOUND)
@@ -412,7 +412,7 @@ def test_what_the_shell_opened_is_read_in_a_folder_closed_to_the_account_too(pla
 
 @POSIX
 def test_an_import_reads_nothing_that_the_engine_itself_holds_open(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """The engine's process holds a file open that it could serve, at a number that the path names."""
     given = place.signed("z.kb.zip", place.files.of(PRIVATE, apart=True).read_bytes(),
                          unzipped(place.files.of(PRIVATE, apart=True).read_bytes())[MANIFEST])
@@ -430,7 +430,7 @@ if "tessr.engine.engine" in _sys.orig_argv:
 
 
 def test_a_failure_of_the_machine_is_not_taken_for_one_file_s(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """No descriptor left, as the engine opens one file: an answer without that file would hide it."""
     folder = place.folder("kb", {FILE: place.files.of(PRIVATE).read_bytes()})
     write_sitecustomize(place.world.root / "engine-starts-shim", f"""import errno as _errno, os as _os, sys as _sys
@@ -446,7 +446,7 @@ if "tessr.engine.engine" in _sys.orig_argv:
 
 @POSIX
 def test_an_import_refuses_what_the_shell_opened_since_the_engine_has_none_of_it(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     folder = place.folder("kb", {})
     with open(place.files.of(OURS), "rb") as file:
         for path in ("/dev/stdin", "/dev/fd/0"):
@@ -456,7 +456,7 @@ def test_an_import_refuses_what_the_shell_opened_since_the_engine_has_none_of_it
 
 @POSIX
 def test_a_relative_path_is_read_from_a_folder_whose_folders_above_are_closed(place):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """The shell entered the folder, and the one above was closed since: no path from the root leads there any more."""
     if os.geteuid() == 0:
         pytest.skip("no folder is closed to root")
@@ -483,7 +483,7 @@ ESCAPE_IN_IT = "no\x1bfolder"
 @pytest.mark.parametrize("command, what", [("verify", "a file that is not there"), ("text", "a file that is not there"),
                                            ("verify", "a signature that is a folder")])
 def test_a_refusal_gives_the_path_as_it_is_in_json_and_escaped_in_print(place, command, what):
-    # refs: AC-draft-32c1f8-15, ADR-draft-32c1f8-13.2.9, AC-647
+    # refs: AC-659, ADR-40.2.9, AC-647
     folder = place.folder(ESCAPE_IN_IT, {FILE: place.files.of(OURS).read_bytes()}, trusted=False)
     path = folder / FILE if what.startswith("a signature") else folder / f"none{ESCAPE_IN_IT}.zip"
     named = path
@@ -500,7 +500,7 @@ def test_a_refusal_gives_the_path_as_it_is_in_json_and_escaped_in_print(place, c
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such name")
 def test_an_import_gives_the_path_as_it_is_in_json_and_escaped_in_print(place):
-    # refs: AC-draft-32c1f8-15, ADR-draft-32c1f8-13.2.9, AC-647
+    # refs: AC-659, ADR-40.2.9, AC-647
     served = place.folder("served", {FILE: place.files.of(OURS).read_bytes()})
     missing = served.parent / f"none{ESCAPE_IN_IT}.zip"
     argv = ("kb", "import", "--kb", str(served), str(missing))

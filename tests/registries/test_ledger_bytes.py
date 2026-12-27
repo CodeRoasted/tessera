@@ -50,7 +50,7 @@ def refusal(result) -> tuple[int, str, str]:
 
 @odd
 def test_a_ledger_head_that_does_not_read_is_refused_by_name(world, name):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3, AC-449
+    # refs: AC-653, ADR-40.2.3, AC-449
     remote, clone = minted(world)
     world.git(remote, "update-ref", REMOTE_DECISIONS, odd_child(world, remote, name))
     for repo in (clone, world.clone(remote, "fresh")):
@@ -62,7 +62,7 @@ def test_a_ledger_head_that_does_not_read_is_refused_by_name(world, name):
 
 @odd
 def test_below_a_sound_head_it_stops_no_answer(world, name):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3, AC-449
+    # refs: AC-653, ADR-40.2.3, AC-449
     remote, clone = minted(world)
     good_op = world.ledger_file(remote, head_of(world, remote), "op").encode()
     ok(world.tessr(clone, "retire", "DEC-2", "--force", "--now"), "retire")
@@ -79,7 +79,7 @@ def test_below_a_sound_head_it_stops_no_answer(world, name):
 
 
 def test_a_floor_whose_prefix_is_no_text_refuses_the_mint_alone(world):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3, ADR-13.2
+    # refs: AC-653, ADR-40.2.3, ADR-13.2
     remote, clone = minted(world)
     tree = tree_with(world, remote, {"prefix": NO_TEXT, "counter": b"2\n", "purged": b""})
     world.git(remote, "update-ref", FLOOR, commit_of(world, remote, tree))
@@ -90,7 +90,7 @@ def test_a_floor_whose_prefix_is_no_text_refuses_the_mint_alone(world):
 
 
 def test_a_witness_whose_start_is_no_text_is_a_start_that_check_refuses(world):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3, ADR-13.2
+    # refs: AC-653, ADR-40.2.3, ADR-13.2
     repo = odd_repo(world)
     tree = tree_with(world, repo, {"cleared": b"", "start": NO_TEXT})
     world.git(repo, "update-ref", "refs/tessera/cleared", commit_of(world, repo, tree))

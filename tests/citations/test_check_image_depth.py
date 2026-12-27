@@ -13,7 +13,7 @@ DEAD = "REC-" + "999"
 
 @pytest.mark.parametrize("deep", [32, 33, 34, 100])
 def test_the_32_inner_images_are_judged_and_none_further_out(world, deep):
-    # refs: AC-draft-32c1f8-2, ADR-draft-32c1f8-13.2.1
+    # refs: AC-651, ADR-40.2.1
     opens, images = f"![{DEAD} ", max(0, deep - 32)
     judged = Judged(world)
     judged.write(PATH, (opens * deep + "a" + "".join(f"](gone{at}.md)" for at in range(deep)) + "\n").encode("ascii"))

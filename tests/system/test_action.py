@@ -479,7 +479,7 @@ def test_a_job_warns_of_no_ledger_where_none_is_missing(world, state):
 
 @pytest.mark.reads_repository
 def test_a_warning_of_a_missing_ledger_is_escaped_as_an_error_is(world):
-    # refs: AC-460, ADR-14, AC-draft-636865-1
+    # refs: AC-460, ADR-14, AC-660
     """The second entry is that of a Global registry, which names no landed number."""
     report = {"errors": [], "missing": [{"registry": "a%b\r\n::error::x", "landed": "DOC-2", "commit": "c" * 40},
                                         {"registry": "words", "landed": None, "commit": None}]}

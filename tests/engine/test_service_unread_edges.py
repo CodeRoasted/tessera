@@ -32,7 +32,7 @@ def named(text: str, path: str) -> bool:
 @pytest.mark.parametrize("operation", [("rebase", "main"), ("merge", "--squash", "topic"),
                                        ("merge", "--no-ff", "--no-edit", "topic")], ids=["rebase", "squash", "merge"])
 def test_a_hook_after_a_rewrite_names_the_file_it_did_not_read(world, operation):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-640
+    # refs: AC-654, ADR-40.2.5, AC-640
     fails = failing_reader(world)
     fails.unlink()
     here, _ = forked(world, CITING + f"\n{UNREADABLE}\n")
@@ -50,7 +50,7 @@ def test_a_hook_after_a_rewrite_names_the_file_it_did_not_read(world, operation)
 
 @pytest.mark.parametrize("path", [JOBS, TWO], ids=["a-file-registry", "an-entry"])
 def test_a_term_that_names_nothing_keeps_its_own_refusal(world, path):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     failing_reader(world)
     repo = odd_repo(world)
     committed(world, repo, {path: FILES[path] + f"\n{UNREADABLE}\n"})
@@ -60,7 +60,7 @@ def test_a_term_that_names_nothing_keeps_its_own_refusal(world, path):
 
 
 def test_an_entry_of_a_file_registry_that_fails_is_refused_at_the_file(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     failing_reader(world, readers=(ROWS,))
     repo = odd_repo(world)
     committed(world, repo, {JOBS: FILES[JOBS] + f"\n{UNREADABLE}\n"})
@@ -74,7 +74,7 @@ def test_an_entry_of_a_file_registry_that_fails_is_refused_at_the_file(world):
                                   ("retire", "--name", "Door", "--now"), ("adopt", LEXICON),
                                   ("adopt", f"{LEXICON}#Gate"), ("fix", "name", "Door", "Gate")], ids=" ".join)
 def test_an_act_on_a_name_is_refused_at_the_names_file_that_fails(world, argv):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world)
     fails.unlink()
     remote, repo = drafted_fixture(world)
@@ -92,7 +92,7 @@ def test_an_act_on_a_name_is_refused_at_the_names_file_that_fails(world, argv):
 
 @pytest.mark.parametrize("reader", [ROWS, HEADINGS], ids=["the-rows", "the-headings"])
 def test_the_hint_goes_on_without_a_file_registry_that_fails(world, reader):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     failing_reader(world, readers=(reader,))
     repo = odd_repo(world)
     committed(world, repo, {JOBS: FILES[JOBS] + f"\n{UNREADABLE}\n"})
@@ -102,7 +102,7 @@ def test_the_hint_goes_on_without_a_file_registry_that_fails(world, reader):
 
 
 def test_a_draft_of_the_configuration_is_refused_at_the_file_that_fails(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     failing_reader(world)
     repo = odd_repo(world)
     committed(world, repo, {TWO: FILES[TWO] + f"\n{UNREADABLE}\n"})
@@ -111,7 +111,7 @@ def test_a_draft_of_the_configuration_is_refused_at_the_file_that_fails(world):
 
 
 def test_an_adoption_and_a_convergence_read_no_other_file_and_go_on(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world)
     fails.unlink()
     repo = odd_repo(world)
@@ -128,7 +128,7 @@ ASKED = (("/v1/citers", {"address": "DEC-1"}), ("/v1/list", {"registry": "adr"})
 
 @pytest.mark.parametrize("reader", [PARSER, NODES], ids=["the-parser", "the-nodes"])
 def test_requests_at_once_each_name_the_file(world, reader):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     """Each round's text is new, and the reader slow to fail, so that requests of several kinds meet the failure
     together."""
     failing_reader(world, readers=(reader,), after=0.2)
@@ -155,7 +155,7 @@ def test_requests_at_once_each_name_the_file(world, reader):
 
 @pytest.mark.parametrize("error", ["MemoryError", "OSError", "BlockingIOError"])
 def test_a_lack_of_memory_and_an_error_of_the_system_are_never_the_files(world, error):
-    # refs: ADR-draft-32c1f8-13.2.5
+    # refs: ADR-40.2.5
     fails = failing_reader(world, error)
     repo = odd_repo(world)
     committed(world, repo, {BAD: f"See DEC-1. {UNREADABLE}\n"})
@@ -169,7 +169,7 @@ def test_a_lack_of_memory_and_an_error_of_the_system_are_never_the_files(world, 
 
 
 def test_the_plan_of_an_export_names_the_file_and_the_export_is_refused(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world)
     fails.unlink()
     repo = odd_repo(world)
@@ -196,7 +196,7 @@ _shutil.rmtree = _slow
 
 
 def test_requests_at_once_that_meet_the_index_deleted_answer_as_one_alone(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-29.2.5
+    # refs: AC-654, ADR-40.2.5, ADR-29.2.5
     """A file that fails has the index deleted once an engine; each engine of a round starts with none."""
     failing_reader(world, after=0.2)
     write_sitecustomize(world.root / "failing-reader", FAILING_READER + SLOW_TO_DELETE)

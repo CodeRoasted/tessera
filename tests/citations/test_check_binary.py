@@ -19,7 +19,7 @@ TEXT = "See DEC-999.\nAnd DEC-1.\n"
 
 
 def test_a_nul_byte_is_one_finding_at_its_line_and_stops_no_brief(world):
-    # refs: AC-draft-32c1f8-11, ADR-draft-32c1f8-13.2.8
+    # refs: AC-658, ADR-40.2.8
     repo = odd_repo(world)
     put(world, repo, {"n.md": HIDDEN})
     result = world.tessr(repo, "check", "--json")
@@ -30,7 +30,7 @@ def test_a_nul_byte_is_one_finding_at_its_line_and_stops_no_brief(world):
 
 @pytest.mark.parametrize("encoding", ["utf-16", "utf-16-le", "utf-16-be"])
 def test_a_file_saved_as_utf_16_is_refused_until_it_is_saved_as_utf_8(world, encoding):
-    # refs: AC-draft-32c1f8-11, ADR-draft-32c1f8-13.2.8
+    # refs: AC-658, ADR-40.2.8
     repo = odd_repo(world)
     put(world, repo, {"n.md": TEXT.encode(encoding)})
     assert judged(world, repo) == (1, [(BINARY, "n.md:1:1")])
@@ -40,7 +40,7 @@ def test_a_file_saved_as_utf_16_is_refused_until_it_is_saved_as_utf_8(world, enc
 
 
 def test_every_tree_refuses_a_nul_in_an_entry_and_in_a_debt_file(world):
-    # refs: AC-draft-32c1f8-11, ADR-draft-32c1f8-13.2.8, ADR-7.2
+    # refs: AC-658, ADR-40.2.8, ADR-7.2
     """No item of either list is stale for a file whose text nobody read."""
     repo = odd_repo(world, 'debt = ["old.md"]')
     items = "".join(f'\n[[ignore]]\ncode = "{UNKNOWN}"\npath = "{path}"\naddress = "DEC-999"\nreason = "Kept."\n'
@@ -53,7 +53,7 @@ def test_every_tree_refuses_a_nul_in_an_entry_and_in_a_debt_file(world):
 
 
 def test_the_hook_refuses_a_nul_and_an_untracked_candidate_holds_one_too(world):
-    # refs: AC-draft-32c1f8-11, ADR-draft-32c1f8-13.2.8, ADR-7.2
+    # refs: AC-658, ADR-40.2.8, ADR-7.2
     repo = odd_repo(world)
     assert world.tessr(repo, "setup", "hooks").code == 0
     put(world, repo, {"docs/adr/free.md": b"# Free\n\n\0\n"})
@@ -68,14 +68,14 @@ def test_the_hook_refuses_a_nul_and_an_untracked_candidate_holds_one_too(world):
 
 @pytest.mark.parametrize(("at", "found"), [(7_999, [(BINARY, "n.md:2:1")]), (8_000, [(UNKNOWN, "n.md:1:5")])])
 def test_the_first_8000_bytes_decide(world, at, found):
-    # refs: AC-draft-32c1f8-11, ADR-draft-32c1f8-13.2.8
+    # refs: AC-658, ADR-40.2.8
     repo = odd_repo(world)
     put(world, repo, {"n.md": b"See DEC-999.\n".ljust(at, b".") + b"\0\n"})
     assert judged(world, repo) == (1, found)
 
 
 def test_a_later_nul_hides_no_citation(world):
-    # refs: AC-draft-32c1f8-11
+    # refs: AC-658
     repo = odd_repo(world)
     put(world, repo, {"n.md": b"See DEC-1.\n".ljust(9_000, b".") + b"\nSee DEC-2.\n\0\nSee DEC-2.\n"})
     assert judged(world, repo) == (0, [])
@@ -84,7 +84,7 @@ def test_a_later_nul_hides_no_citation(world):
 
 @SYMLINKS
 def test_what_is_no_markdown_of_the_scope_gives_no_finding(world):
-    # refs: AC-draft-32c1f8-11, ADR-draft-32c1f8-13.2.8
+    # refs: AC-658, ADR-40.2.8
     """An excluded file, a history file, files whose names say no markdown, and a link named as markdown that leads to
     one of them."""
     repo = odd_repo(world, 'exclude = ["raw/**"]\nhistory = ["past/**"]')
@@ -95,7 +95,7 @@ def test_what_is_no_markdown_of_the_scope_gives_no_finding(world):
 
 
 def test_no_item_of_the_ignore_list_accepts_a_nul(world):
-    # refs: AC-draft-32c1f8-11, ADR-draft-32c1f8-13.2.8
+    # refs: AC-658, ADR-40.2.8
     repo = odd_repo(world)
     put(world, repo, {"n.md": HIDDEN, IGNORE: (
         f'schema = 1\n\n[[ignore]]\ncode = "{BINARY}"\npath = "n.md"\nreason = "Kept."\n')})
@@ -103,7 +103,7 @@ def test_no_item_of_the_ignore_list_accepts_a_nul(world):
 
 
 def test_ten_thousand_nul_bytes_are_one_finding(world):
-    # refs: AC-draft-32c1f8-11, ADR-draft-32c1f8-13.2.8
+    # refs: AC-658, ADR-40.2.8
     repo = odd_repo(world)
     put(world, repo, {"n.md": b"# Notes\r\n" + (b"\0" * 100 + b"\r\n") * 100})
     assert judged(world, repo) == (1, [(BINARY, "n.md:2:1")])

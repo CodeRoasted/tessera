@@ -29,7 +29,7 @@ def older(world, in_reach: bool):
 @IN_REACH
 @pytest.mark.parametrize("argv", ASKED, ids=" ".join)
 def test_a_read_that_leaves_the_name_out_says_so_and_fetches_nothing(world, in_reach, argv):
-    # refs: AC-draft-636865-1, ADR-23.2.6, AC-2
+    # refs: AC-660, ADR-23.2.6, AC-2
     me = older(world, in_reach)
     traced = Traced(world)
     with traced.count() as fetched:
@@ -44,7 +44,7 @@ def test_a_read_that_leaves_the_name_out_says_so_and_fetches_nothing(world, in_r
 
 @IN_REACH
 def test_the_door_s_find_and_list_say_so_and_its_other_reads_do_not(world, in_reach):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = older(world, in_reach)
     traced = Traced(world)
     with traced.count() as fetched:
@@ -60,7 +60,7 @@ def test_the_door_s_find_and_list_say_so_and_its_other_reads_do_not(world, in_re
 
 @IN_REACH
 def test_a_read_of_the_name_itself_is_refused_with_the_two_ways_out_and_fetches_nothing(world, in_reach):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = older(world, in_reach)
     traced = Traced(world)
     with traced.count() as fetched:
@@ -75,7 +75,7 @@ def test_a_read_of_the_name_itself_is_refused_with_the_two_ways_out_and_fetches_
 
 
 def test_offline_what_was_not_asked_for_the_name_answers_and_says_nothing(world):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     """`REC-1`, edited, writes the name; `Keel` is read from the Ledger."""
     me = names.offline(world, "older")
     names.edited(me, lambda text: text + "\nThe Quill too.\n", "docs/adr/REC-1.md")
@@ -88,7 +88,7 @@ def test_offline_what_was_not_asked_for_the_name_answers_and_says_nothing(world)
 
 
 def test_once_fetched_the_name_has_its_number_and_nothing_is_said(world):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = names.clone_of(world, "older")
     ok(world.tessr(me, "system", "fetch"))
     for argv in (*ASKED, ("brief", "Quill")):
@@ -114,7 +114,7 @@ def test_several_names_are_counted_past_the_third_and_listed_whole_in_json(world
 
 
 def test_past_the_twentieth_the_names_are_counted_in_json(world):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = names.offline(world, "older")
     declare(world, me, *(more := [f"Reed {number}" for number in range(1, 25)]))
     told = names.left_out(names.FETCH_OR_ADOPT, "Quill", *more)
@@ -134,7 +134,7 @@ def crowded(world):
 
 
 def test_the_door_answers_however_many_names_the_ledger_lacks(world):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     door = Mcp(world, crowded(world))
     for tool, arguments in (("list", {}), ("find", {}), ("find", {"words": "Reed"})):
         answer = door.data(tool, {"registry": "words", **arguments})
@@ -143,7 +143,7 @@ def test_the_door_answers_however_many_names_the_ledger_lacks(world):
 
 
 def test_where_twenty_names_pass_the_door_s_bound_it_lists_fewer_and_counts_the_rest(world):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = names.offline(world, "older")
     declare(world, me, *(f"Reed {number} {'x' * 3000}" for number in range(24)))
     door = Mcp(world, me)
@@ -168,7 +168,7 @@ def test_no_page_holds_names_and_no_entry():
 
 
 def test_a_query_that_passes_its_budget_only_by_the_rows_left_out_answers(world):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = crowded(world)
     query = ("find", "words", "--regex", "x{255}y{255}z{255}")
     shown = ok(world.tessr(me, *query))

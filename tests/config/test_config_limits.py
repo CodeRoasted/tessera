@@ -70,7 +70,7 @@ files = pytest.mark.parametrize("path", [CONFIG, IGNORE])
 @files
 @pytest.mark.parametrize("line", PAST.values(), ids=PAST)
 def test_a_file_past_a_limit_does_not_parse(world, path, line):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.1, ADR-draft-32c1f8-13.2.3, ADR-draft-32c1f8-13.2.4
+    # refs: AC-653, ADR-40.2.1, ADR-40.2.3, ADR-40.2.4
     repo = odd_repo(world)
     before = (repo / CONFIG).read_text("utf-8")
     put(world, repo, {path: written(repo, path, line)})
@@ -85,7 +85,7 @@ def test_a_file_past_a_limit_does_not_parse(world, path, line):
 
 @files
 def test_a_file_at_each_limit_parses(world, path):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.1, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.1, ADR-40.2.3
     """What is said of it is what is said of any key no schema knows."""
     repo = odd_repo(world)
     before = (repo / CONFIG).read_text("utf-8")
@@ -100,7 +100,7 @@ def test_a_file_at_each_limit_parses(world, path):
 @files
 @pytest.mark.parametrize("line", [PAST["an integer of 5,000 digits"], PAST["33 arrays"]], ids=["integer", "arrays"])
 def test_the_staged_tree_and_a_commit_say_the_same(world, path, line):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4
+    # refs: AC-653, ADR-40.2.4
     repo = odd_repo(world)
     world.git(repo, "switch", "-q", "-c", "odd")
     put(world, repo, {path: written(repo, path, line)})
@@ -114,7 +114,7 @@ def test_the_staged_tree_and_a_commit_say_the_same(world, path, line):
 
 @pytest.mark.parametrize("line", [PAST["an integer of 5,000 digits"], PAST["3,000 arrays"]], ids=["integer", "arrays"])
 def test_a_view_policy_past_a_limit_is_refused_as_one_that_does_not_parse(world, line):
-    # refs: ADR-draft-32c1f8-13.2.4
+    # refs: ADR-40.2.4
     repo = odd_repo(world)
     said = []
     for text in ("odd = = 1\n", line):

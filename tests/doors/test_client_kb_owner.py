@@ -1,5 +1,5 @@
 """A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
-(ADR-draft-32c1f8-13.2.9), judged as three accounts of one machine (`support/kbaccounts.py`): `user` runs every command,
+(ADR-40.2.9), judged as three accounts of one machine (`support/kbaccounts.py`): `user` runs every command,
 `other` and root own what it finds, and `shared` is root's folder that all may write in. What one account can prove is in
 test_client_kb_owner_alone.py.
 
@@ -75,7 +75,7 @@ def prints(said: Said, word: str) -> bool:
 
 @pytest.mark.parametrize("below", [".", "deep/er"])
 def test_no_command_reads_a_folder_that_another_account_put_above(three, here, below):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     three.held(three.shared, PRIVATE, three.other)
     cwd = three.folder(here / "deep/er", three.user) if below != "." else here
     location = three.shared / ".tessera"
@@ -86,7 +86,7 @@ def test_no_command_reads_a_folder_that_another_account_put_above(three, here, b
 
 
 def test_the_first_of_the_three_folders_that_fails_is_named(three):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     user, other = three.user, three.other
     above = three.folder(three.shared / "above", other)
     three.held(above, PRIVATE, user)
@@ -99,7 +99,7 @@ def test_the_first_of_the_three_folders_that_fails_is_named(three):
 
 @pytest.mark.parametrize("name", [".tessera", ".tessera/kb"])
 def test_a_link_of_another_account_is_refused_wherever_it_leads(three, here, name):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kept = three.held(three.folder(three.root / "kept", three.user), PRIVATE, three.user)
     target = kept if name.endswith("kb") else kept.parent
     link = here / name
@@ -115,7 +115,7 @@ def test_a_link_of_another_account_is_refused_wherever_it_leads(three, here, nam
 
 
 def test_the_user_s_link_is_judged_by_each_thing_on_its_way(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     """The last stands in a folder of the other account, which can put another in its place at any time."""
     user, other = three.user, three.other
     three.folder(here / ".tessera", user)
@@ -133,7 +133,7 @@ def test_the_user_s_link_is_judged_by_each_thing_on_its_way(three, here):
 
 
 def test_a_refused_folder_is_not_passed_over_for_one_of_root_s_above(three):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     three.held(three.shared, PRIVATE, ROOT)
     place = three.folder(three.shared / "b", three.other)
     three.held(place, PRIVATE, three.other)
@@ -141,7 +141,7 @@ def test_a_refused_folder_is_not_passed_over_for_one_of_root_s_above(three):
 
 
 def test_a_tessera_folder_of_another_account_with_no_kb_is_passed(three):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     three.held(three.shared, OURS, ROOT)
     place = three.folder(three.shared / "b", three.other)
     three.folder(place / ".tessera", three.other)
@@ -150,7 +150,7 @@ def test_a_tessera_folder_of_another_account_with_no_kb_is_passed(three):
 
 
 def test_a_folder_that_the_system_does_not_let_the_user_look_in_is_refused(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     looks = "a path that this account may look at"
     three.held(three.shared, PRIVATE, three.other)
     three.as_root("chmod", "0", str(three.shared / ".tessera"))
@@ -167,7 +167,7 @@ def test_a_folder_that_the_system_does_not_let_the_user_look_in_is_refused(three
 
 
 def test_what_is_read(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     """Root's folders, a `.tessera/` that the user may pass through and not list among them; the user's own, with the other
     account's above them; and files of the other account in them, whose owner is not asked."""
     three.held(three.shared, OURS, ROOT)
@@ -182,7 +182,7 @@ def test_what_is_read(three, here):
 
 
 def test_the_mcp_door_refuses_each_call(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     three.held(three.shared, PRIVATE, three.other)
     tools = (("brief", {"address": "ADR-1"}), ("find", {"registry": "adr", "words": ["decision"]}))
     said = three.tessr(three.user, here, "system", "mcp", "--client", "claude-code", stdin=calls(*tools))
@@ -204,7 +204,7 @@ def shim(three, source: str) -> dict[str, str]:
 
 
 def test_the_prompt_hint_says_that_the_prompt_was_refused_and_nothing_at_the_session_s_start(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     three.held(three.shared, PRIVATE, three.other)
     env = shim(three, HINT_DEADLINE_SHIM.format(seconds=float(WAIT_SECONDS)))
     hook = ("system", "hint", "--hook", "claude-code")
@@ -222,7 +222,7 @@ def test_the_prompt_hint_says_that_the_prompt_was_refused_and_nothing_at_the_ses
 
 @pytest.mark.parametrize("moment", ["", TRUST, ".kb.zip"], ids=["as-the-engine-starts", "before-the-trust-file", "before-the-file"])
 def test_a_folder_put_in_the_place_of_the_judged_one_is_not_read(three, here, moment):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kb = three.held(here, OURS, three.user)
     three.filled(Path(f"{kb}.next"), PRIVATE, three.other)
     env = shim(three, SWAP.format(at=str(kb), moment=moment, where=(True, False) if moment else (True,)))
@@ -235,7 +235,7 @@ def test_a_folder_put_in_the_place_of_the_judged_one_is_not_read(three, here, mo
 
 
 def test_a_folder_of_another_account_that_a_person_names_is_read(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kb = three.held(three.shared, OURS, three.other)
     env = three.environment(three.user, TESSR_KB_DIR=str(kb))
     said = three.tessr(three.user, here, *BRIEF, env=env)
@@ -249,7 +249,7 @@ def test_a_folder_of_another_account_that_a_person_names_is_read(three, here):
 
 
 def test_what_the_user_s_git_trusts_grants_no_folder(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     """One of the other account's folders lies in a git working tree of that account."""
     three.ok(three.user, "git", "config", "--global", "--add", "safe.directory", "*")
     three.held(three.shared, PRIVATE, three.other)
@@ -264,7 +264,7 @@ def test_what_the_user_s_git_trusts_grants_no_folder(three, here):
 
 
 def test_in_a_git_working_tree_of_another_account_a_named_folder_is_read_through_no_link(three, here):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """Git refuses the tree, so what it says of it cannot be asked."""
     clone = three.folder(three.shared / "b", three.other)
     three.ok(three.other, "git", "init", "-q", cwd=clone)
@@ -286,7 +286,7 @@ def test_in_a_git_working_tree_of_another_account_a_named_folder_is_read_through
 
 @pytest.mark.parametrize("shown", ["its own number", "that of every other account"])
 def test_where_the_system_tells_no_owner_root_s_folder_is_refused(three, here, shown):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     three.held(three.shared, PRIVATE, ROOT)
     left_out = Path("/proc/sys/kernel/overflowuid")
     number = three.user if shown == "its own number" else int(left_out.read_text("ascii")) if left_out.exists() else 0
@@ -320,7 +320,7 @@ def caches(three) -> dict[str, tuple[Path, Path, str]]:
 
 
 def test_a_cache_folder_of_another_account_refuses_the_folder_found_or_named_but_not_the_merge(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kb, wrong = three.held(here, PRIVATE, three.user), []
     for name, (cache, location, found) in caches(three).items():
         for named in ({}, {"TESSR_KB_DIR": str(kb)}):
@@ -339,7 +339,7 @@ def test_a_cache_folder_of_another_account_refuses_the_folder_found_or_named_but
 
 
 def test_a_cache_folder_of_root_s_that_all_may_write_in_is_used(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     three.held(here, OURS, three.user)
     cache = three.folder(three.root / "cache", ROOT, 0o1777)
     said = three.tessr(three.user, here, *BRIEF, env=three.environment(three.user, XDG_CACHE_HOME=str(cache)))
@@ -348,7 +348,7 @@ def test_a_cache_folder_of_root_s_that_all_may_write_in_is_used(three, here):
 
 
 def test_an_engine_that_runs_does_not_answer_for_a_folder_of_another_account_put_in_its_place(three, here):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kb = three.held(here, OURS, three.user)
     first = three.tessr(three.user, here, *BRIEF)
     assert prints(first, OURS), first
@@ -363,7 +363,7 @@ def test_an_engine_that_runs_does_not_answer_for_a_folder_of_another_account_put
 
 @pytest.mark.parametrize("where", [False, True], ids=["the-door", "the-engine"])
 def test_nothing_is_written_in_a_folder_put_in_the_place_of_the_judged_cache(three, here, where):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     """The folder that comes is the other account's, in which all may write, laid out as the cache is. It comes as the
     process opens its first file there, a file that it opens to write or to lock."""
     three.held(here, OURS, three.user)

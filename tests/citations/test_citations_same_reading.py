@@ -18,7 +18,7 @@ SLICES = 6
 
 @pytest.mark.parametrize("part", range(SLICES))
 def test_a_drawn_text_is_read_as_it_was(part):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     before = recorded()["texts"]
     assert len(before) == TEXTS // GROUP
     changed = [at * GROUP for at in range(part, len(before), SLICES) if group(at * GROUP) != before[at]]
@@ -26,7 +26,7 @@ def test_a_drawn_text_is_read_as_it_was(part):
 
 
 def test_a_drawn_pattern_matches_what_it_matched():
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     before = recorded()["patterns"]
     assert len(before) == PATTERNS // GROUP
     changed = [at * GROUP for at in range(len(before)) if matched(at * GROUP) != before[at]]
@@ -35,7 +35,7 @@ def test_a_drawn_pattern_matches_what_it_matched():
 
 @pytest.mark.reads_repository
 def test_a_file_of_this_repository_is_read_as_it_was():
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     """Judged for each file that still holds the bytes it held when the digests were recorded."""
     before = recorded()["files"]
     listed = run_bounded(["git", "ls-files", "-z", "--", "*.md"], cwd=REPO, capture_output=True, check=True).stdout

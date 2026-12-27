@@ -71,7 +71,7 @@ def _filled(name: str, size: int) -> dict[str, bytes]:
 
 @pytest.mark.parametrize("filled", FILES)
 def test_a_ledger_commit_of_four_times_the_bytes_takes_about_four_times_as_long(world, filled):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     git = Git(world.repo("ledger"))
 
     def measured(size: bytes) -> Callable[[], float]:
@@ -100,7 +100,7 @@ REFUSED = ("one-long-line-of-entries",)
 @pytest.mark.parametrize("filled", ["entries", "names", "acts", "map", "prefixes", "superseded",
                                     "one-long-line-of-entries"])
 def test_check_beside_a_ledger_commit_of_four_times_the_bytes_takes_about_four_times_as_long(judged, filled):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     """Each commit follows the one before it, as a push that a clone accepts does; the first Ledger's files come back in
     one more."""
     git, ref = Git(judged.repo), "refs/tessera/alloc/records"

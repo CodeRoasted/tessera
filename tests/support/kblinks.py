@@ -1,5 +1,5 @@
 """A git working tree in which a pull request put a link on the way to a knowledge file, beside the private files that no
-command may read there (ADR-draft-32c1f8-13.2.9), and the refusal that each command then gives.
+command may read there (ADR-40.2.9), and the refusal that each command then gives.
 
 Each refusal is asked for twice: by its words, and by a search for the word of the private file in all that the command
 printed and wrote, its cache and its engine's log included (`Tree.silent`)."""

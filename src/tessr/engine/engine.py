@@ -112,11 +112,11 @@ class Stop:
     def __init__(self, cause: str):
         self.cause = cause
 CHECKED = "POST /v1/check"
-"""The read that says itself which file of the judged tree a reader failed on, as a finding (ADR-draft-32c1f8-13.2.5)."""
+"""The read that says itself which file of the judged tree a reader failed on, as a finding (ADR-40.2.5)."""
 REFUSED_UNREAD = frozenset({"POST /v1/rename"})
 """The read whose answer an editor writes to files, refused as a command that rewrites them is."""
 UNREAD_FILES = "unread_files"
-"""The key of the files an answer leaves out because Tessera failed to read them (ADR-draft-32c1f8-13.2.5)."""
+"""The key of the files an answer leaves out because Tessera failed to read them (ADR-40.2.5)."""
 COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 CONVERGE = ("POST", "/v1/converge")
 """The one effect row whose body carries `plan`: it fetches into the clone's refs even to plan."""
@@ -594,7 +594,7 @@ class Engine:
         return result
 
     def _with_unread(self, run: Callable[[], Any], left: leftout.Left, progress: "Progress") -> Any:
-        """What `run` answers or refuses, with `unread_files`, each file it leaves out (ADR-draft-32c1f8-13.2.5): of a
+        """What `run` answers or refuses, with `unread_files`, each file it leaves out (ADR-40.2.5): of a
         check the older versions alone, a finding standing at each file of the judged tree."""
         try:
             result = run()

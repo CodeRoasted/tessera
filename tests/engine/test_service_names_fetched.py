@@ -17,7 +17,7 @@ FORMS = [(*argv, *form) for argv in READS.values() for form in ((), ("--json",))
 
 @pytest.mark.parametrize("argv", FORMS, ids=" ".join)
 def test_a_read_in_a_shell_fetches_once_and_answers_from_the_ledger(world, argv):
-    # refs: AC-draft-636865-1, ADR-22.2.5, ADR-23.2.6
+    # refs: AC-660, ADR-22.2.5, ADR-23.2.6
     me = names.clone_of(world, "pulled")
     traced = Traced(world)
     with traced.count() as fetched:
@@ -33,7 +33,7 @@ def test_a_read_in_a_shell_fetches_once_and_answers_from_the_ledger(world, argv)
 
 @pytest.mark.parametrize("read", names.DOOR)
 def test_a_read_through_the_door_fetches_once_and_answers_as_with_the_ledger(world, read):
-    # refs: AC-draft-636865-1, ADR-22.2.5
+    # refs: AC-660, ADR-22.2.5
     """The second answer, given once the clone holds the Ledger, is the control."""
     me = names.clone_of(world, "pulled")
     traced = Traced(world)
@@ -48,7 +48,7 @@ def test_a_read_through_the_door_fetches_once_and_answers_as_with_the_ledger(wor
 
 
 def test_the_door_s_kinds_fetches_once_and_gives_the_ledger_s_counter(world):
-    # refs: AC-draft-636865-1, ADR-22.2.5
+    # refs: AC-660, ADR-22.2.5
     me = names.clone_of(world, "pulled")
     traced = Traced(world)
     with traced.count() as fetched:
@@ -60,7 +60,7 @@ def test_the_door_s_kinds_fetches_once_and_gives_the_ledger_s_counter(world):
 
 
 def test_a_clone_with_no_ref_of_the_default_branch_fetches_too(world):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = names.clone_of(world, "pulled")
     world.git(me, "symbolic-ref", "-d", "refs/remotes/origin/HEAD")
     world.git(me, "update-ref", "-d", "refs/remotes/origin/main")
@@ -93,7 +93,7 @@ def started_by(world, traced: Traced, me, argv: tuple[str, ...]) -> list[str]:
 
 @pytest.mark.parametrize("argv", COST.values(), ids=COST)
 def test_with_the_ledger_a_name_that_moved_costs_no_git_process(world, argv, monkeypatch):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     """Counted at a new engine, over the records that a first run left. A loaded machine can only add a process, a second
     start of an engine say, so the fewest of three counts are compared where the first ones differ."""
     clones = {}

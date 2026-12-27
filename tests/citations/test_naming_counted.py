@@ -31,7 +31,7 @@ JUDGED = [(place, argv) for place in PLACES for argv in (*(("check", "--tree", t
 
 @pytest.mark.parametrize("place, argv", JUDGED, ids=lambda value: value if isinstance(value, str) else value[-1])
 def test_the_finding_names_no_name_for_a_number_that_only_counts(world, place, argv):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-23.2.10
+    # refs: AC-660, ADR-23.2.6, ADR-23.2.10
     me = names.numbered(world, place, TREES.get(argv[-1], "staged"))
     traced = Traced(world)
     with traced.count() as fetched:
@@ -48,7 +48,7 @@ def test_the_finding_names_no_name_for_a_number_that_only_counts(world, place, a
     ("offline", False, FETCH), ("fork", False, FETCH), ("fork", True, names.EXPLAIN), ("local", False, names.EXPLAIN),
     ("unlanded", False, names.UNLANDED)], ids=["offline", "fork", "fork-fetched", "local", "unlanded"])
 def test_fix_writes_no_name_in_its_place(world, place, fetched, following):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-23.2.10
+    # refs: AC-660, ADR-23.2.6, ADR-23.2.10
     """The plan prints the full stamp, which holds a count; the act prints no number. `fix` fetches nothing, so only a
     fetch made before it tells a fork from a clone that is offline."""
     me = names.numbered(world, place)
@@ -63,14 +63,14 @@ def test_fix_writes_no_name_in_its_place(world, place, fetched, following):
 
 @pytest.mark.parametrize("place", PLACES)
 def test_the_full_stamp_of_check_says_that_its_number_is_a_count(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     judged = world.tessr(names.numbered(world, place), "check", "--verbose")
     assert "adopted WORD-1" in judged.out, judged
     assert names.notices(judged).count(*names.noticed(names.COUNTED, NEXTS[place])) == 1, judged
 
 
 def test_with_the_ledger_the_finding_names_the_name(world):
-    # refs: AC-draft-636865-1, ADR-23.2.10
+    # refs: AC-660, ADR-23.2.10
     """The control, at the number of `Keel`; `WORD-1`, whose row left, stands for none."""
     me = names.clone_of(world, "pulled")
     ok(world.tessr(me, "system", "fetch"))

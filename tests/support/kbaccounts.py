@@ -1,4 +1,4 @@
-"""Three accounts of one machine and the knowledge folders each owns (ADR-draft-32c1f8-13.2.9): root, `user` and `other`, two
+"""Three accounts of one machine and the knowledge folders each owns (ADR-40.2.9): root, `user` and `other`, two
 numbers that no name and no file of the system knows. A process started under a number is of that account for the kernel
 and for `tessr`, so a test makes no account, and writes nothing outside the folder it makes.
 

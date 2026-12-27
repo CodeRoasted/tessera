@@ -1421,7 +1421,7 @@ def _declared_file(clone: Path, name: str, *stores_and_clone_files: Path) -> boo
     in, the interpreter's library, the null device, or a scratch object directory; and of each store given, the files
     the key reads in it; and each other file given, a local clone's file a foreign definition reads per request. The
     configuration is opened by a walk from the root, one folder after another, each by its bare name in the one before, so
-    that no link is followed (ADR-draft-32c1f8-13): `/`, each folder down to the clone, and `.tessera` in it. A warm request
+    that no link is followed (ADR-40): `/`, each folder down to the clone, and `.tessera` in it. A warm request
     makes two such walks, however many documents the clone holds."""
     if name == "/" or os.path.basename(name) == name and name in {*clone.parts[1:], ".tessera"}:
         return True

@@ -1,4 +1,4 @@
-"""The MCP door judges its knowledge folder at each call (ADR-draft-32c1f8-13.2.9), in each revision of the protocol that it
+"""The MCP door judges its knowledge folder at each call (ADR-40.2.9), in each revision of the protocol that it
 serves: a checkout can bring a link while the door is open, after its start as after its last answer. The engine of the
 folder that the link leads to runs already, for the account that serves it: the door reaches none that it did not judge."""
 
@@ -68,7 +68,7 @@ def refuses(tree: Tree, door: Mcp, said: dict) -> None:
 @pytest.mark.parametrize("era", [LEGACY, MODERN])
 @pytest.mark.parametrize("what", ["the folder", TRUST])
 def test_a_link_that_comes_between_two_calls_is_refused_at_the_next(tree, what, era, options):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     bring(tree, what)
     door = Mcp(tree.world, tree.path, era=era, options=options)
     first = door.tool(*BRIEF)
@@ -84,7 +84,7 @@ def test_a_link_that_comes_between_two_calls_is_refused_at_the_next(tree, what, 
 @pytest.mark.parametrize("options", [(), ("--kb", NAMED)], ids=["found", "named"])
 @pytest.mark.parametrize("era", [LEGACY, MODERN])
 def test_a_link_that_comes_before_the_first_call_is_refused_there(tree, era, options):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """The door has started: it answered a `ping`."""
     bring(tree, "the folder")
     door = Mcp(tree.world, tree.path, era=MODERN, options=options)
@@ -101,7 +101,7 @@ def test_a_link_that_comes_before_the_first_call_is_refused_there(tree, era, opt
 
 @pytest.mark.parametrize("era", [LEGACY, MODERN])
 def test_a_link_outside_any_tree_that_leads_elsewhere_since_is_followed_there_at_the_next_call(world, monkeypatch, capsys, era):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """As a deployment turns its `current` to the next release: the engine of the first still runs, and answers nothing."""
     files = Files(world.root / "exported", monkeypatch, capsys)
     files.put(world.root / "first", OURS)
@@ -119,7 +119,7 @@ def test_a_link_outside_any_tree_that_leads_elsewhere_since_is_followed_there_at
 
 
 def test_a_folder_that_a_link_replaces_before_its_engine_starts_is_refused_for_the_link(tree):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     """It comes once the door has judged the folder and looks for its engine, of which none runs."""
     place = tree.path / FOUND
     os.symlink(tree.world.root / "outside", f"{place}.next")

@@ -290,7 +290,7 @@ class _Compiled:
     pattern: re.Pattern[str]
     back: re.Pattern[str] | None = None
     """For a rule at the end of a text, its pattern read from there: it finds where the match starts in one read, where a
-    search would read the text again from each character of it (ADR-draft-32c1f8-13.2.2). None too where a digit of the
+    search would read the text again from each character of it (ADR-40.2.2). None too where a digit of the
     syntax follows a padded number, whose width then says nothing from the end."""
 
 
@@ -345,7 +345,7 @@ class LabelMatch:
 
 def match_rule(compiled: _Compiled, text: str) -> LabelMatch | None:
     """The rule's match in `text`, None for none; a label of more than `SEGMENT_MAX` characters is no label, since each
-    Address below it repeats it (ADR-draft-32c1f8-13.2.2)."""
+    Address below it repeats it (ADR-40.2.2)."""
     if compiled.back is not None:
         found = compiled.back.match(text[::-1])
         match = compiled.pattern.match(text, len(text) - found.end()) if found is not None else None

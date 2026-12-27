@@ -39,7 +39,7 @@ def way_out(place: str, read: str) -> str:
     (("find", "--every-registry", "Keel"), {"WORD-1"}), (names.STATUS, {"WORD-1"}), (("brief", "Keel"), {"WORD-1"}),
     (("brief", "REC-1"), {"WORD-1"}), (("resolve", "WORD-1"), {"WORD-1"})], ids=lambda value: " ".join(value))
 def test_a_read_in_a_shell_counts_and_lists_the_ledger_it_lacks(world, place, argv, counted):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-22.2.5
+    # refs: AC-660, ADR-23.2.6, ADR-22.2.5
     me = lacking(world, place)
     traced = Traced(world)
     with traced.count() as fetched:
@@ -55,7 +55,7 @@ def test_a_read_in_a_shell_counts_and_lists_the_ledger_it_lacks(world, place, ar
                                   ("brief", "WORD-1", "--list", "cited-by"), ("brief", "WORD-1", "--list", "cites")],
                          ids=" ".join)
 def test_a_text_that_prints_a_count_or_finds_none_says_so_once(world, place, argv):
-    # refs: AC-draft-636865-1, ADR-23.2.6, AC-2
+    # refs: AC-660, ADR-23.2.6, AC-2
     answer = ok(world.tessr(lacking(world, place), *argv))
     assert names.notices(answer) == names.noticed(names.COUNTED, names.EXPLAIN), answer
     assert names.COUNTED in answer.err.splitlines(), answer.err
@@ -64,7 +64,7 @@ def test_a_text_that_prints_a_count_or_finds_none_says_so_once(world, place, arg
 @NOWHERE
 @pytest.mark.parametrize("argv", [("brief", "Keel"), ("brief", "REC-1"), ("check",)], ids=" ".join)
 def test_a_text_that_prints_no_count_says_nothing(world, place, argv):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     answer = ok(world.tessr(lacking(world, place), *argv))
     assert names.notices(answer) == [] and names.numbers(answer.out + answer.err) == set(), answer
 
@@ -74,7 +74,7 @@ COUNTED_STATUS = "counter none (no ledger: its numbers here only count the rows)
 
 @pytest.mark.parametrize("place", ["fork", "local", "unlanded"])
 def test_the_status_of_the_registry_says_that_its_numbers_only_count_and_lists_none(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = names.clone_of(world, "unlanded") if place == "unlanded" else lacking(world, place)
     shown = ok(world.tessr(me, *names.STATUS))
     assert COUNTED_STATUS in shown.out and names.numbers(shown.out) == set() and names.notices(shown) == [], shown
@@ -83,14 +83,14 @@ def test_the_status_of_the_registry_says_that_its_numbers_only_count_and_lists_n
 @NOWHERE
 @pytest.mark.parametrize("verb", ["brief", "resolve"])
 def test_a_number_that_no_row_reaches_is_refused_never_said_unallocated(world, place, verb):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     answer = world.tessr(lacking(world, place), verb, "WORD-2")
     assert names.refused(answer, way_out(place, f"tessr {verb} WORD-2")) and "Keel" not in answer.err, answer
 
 
 @NOWHERE
 def test_a_suggestion_of_a_name_says_that_its_number_is_a_count(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     error = world.tessr(lacking(world, place), "brief", "Keal", "--json").json()["error"]
     assert [(item["address"], item["name"], item.get("uncertain")) for item in error["suggestions"]] == [
         ("WORD-1", "Keel", ["WORD-1"])], error
@@ -108,14 +108,14 @@ def test_a_suggestion_for_a_number_that_only_counts_names_none(world, argument, 
 
 @NOWHERE
 def test_check_lists_the_ledger_it_lacks(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     answer = ok(world.tessr(lacking(world, place), "check", "--json")).json()
     assert (answer["errors"], answer.get("missing")) == ([], names.MISSING), answer
 
 
 @NOWHERE
 def test_each_answer_of_the_door_lists_the_ledger_it_lacks(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-22.2.5
+    # refs: AC-660, ADR-23.2.6, ADR-22.2.5
     me = lacking(world, place)
     traced = Traced(world)
     with traced.count() as fetched:
@@ -144,7 +144,7 @@ def whole_hint(world, me, text: str = names.TEXT) -> dict:
 
 @NOWHERE
 def test_the_whole_hint_lists_the_ledger_and_its_note_prints_no_number(world, place):
-    # refs: AC-draft-636865-1, AC-559, ADR-23.2.6
+    # refs: AC-660, AC-559, ADR-23.2.6
     me = lacking(world, place)
     if place == "fork":
         ok(world.tessr(me, "system", "fetch"))
@@ -157,7 +157,7 @@ def test_the_whole_hint_lists_the_ledger_and_its_note_prints_no_number(world, pl
 
 @NOWHERE
 def test_the_hint_of_a_number_names_nothing(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6, AC-559
+    # refs: AC-660, ADR-23.2.6, AC-559
     me = lacking(world, place)
     if place == "fork":
         ok(world.tessr(me, "system", "fetch"))
@@ -186,7 +186,7 @@ def answers(world, me) -> dict[str, dict]:
 
 @NOWHERE
 def test_each_object_that_holds_a_count_says_so_and_no_other_does(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = lacking(world, place)
     if place == "fork":
         ok(world.tessr(me, "system", "fetch"))
@@ -197,7 +197,7 @@ def test_each_object_that_holds_a_count_says_so_and_no_other_does(world, place):
 @pytest.mark.parametrize("by", ["shell", "door"])
 @pytest.mark.parametrize("place", ["offline", "fork", "local", "unlanded"])
 def test_the_projection_that_check_lists_says_that_its_number_is_a_count(world, place, by):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = {"offline": lambda: names.offline(world), "unlanded": lambda: names.clone_of(world, "unlanded")}.get(
         place, lambda: lacking(world, place))()
     if by == "shell":
@@ -210,7 +210,7 @@ def test_the_projection_that_check_lists_says_that_its_number_is_a_count(world, 
 
 
 def test_with_the_ledger_no_answer_calls_its_numbers_uncertain(world):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     me = names.clone_of(world, "pulled")
     ok(world.tessr(me, "system", "fetch"))
     said = {read: names.misstated(answer, counted=False) for read, answer in answers(world, me).items()}
@@ -219,7 +219,7 @@ def test_with_the_ledger_no_answer_calls_its_numbers_uncertain(world):
 
 @pytest.mark.parametrize("argv", [("find", "words", "Keel"), ("brief", "Keel"), ("resolve", "WORD-1")], ids=" ".join)
 def test_on_a_branch_whose_declaration_has_not_landed_each_number_says_that_it_is_a_count(world, argv):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     answer = ok(world.tessr(names.clone_of(world, "unlanded"), *argv, "--json")).json()
     held, wrong = names.misstated(answer)
     assert held > 0 and wrong == [], wrong
@@ -231,7 +231,7 @@ def test_on_a_branch_whose_declaration_has_not_landed_each_number_says_that_it_i
                                   ("brief", "WORD-1", "--short"), ("brief", "WORD-1", "--list", "cited-by"),
                                   ("brief", "WORD-1", "--list", "cites")], ids=" ".join)
 def test_on_a_branch_whose_declaration_has_not_landed_a_read_counts_and_says_so(world, argv):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-1.2
+    # refs: AC-660, ADR-23.2.6, ADR-1.2
     me = names.clone_of(world, "unlanded")
     answer = ok(world.tessr(me, *argv))
     assert "WORD-1" in names.numbers(answer.out) or "--list" in argv and "node: Keel" in answer.out, answer.out
@@ -240,7 +240,7 @@ def test_on_a_branch_whose_declaration_has_not_landed_a_read_counts_and_says_so(
 
 
 def test_on_that_branch_check_passes_with_no_notice_and_lists_nothing(world):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-1.2
+    # refs: AC-660, ADR-23.2.6, ADR-1.2
     me = names.clone_of(world, "unlanded")
     shown = ok(world.tessr(me, "check"))
     assert names.notices(shown) == [] and "missing" not in ok(world.tessr(me, "check", "--json")).json(), shown
@@ -268,7 +268,7 @@ def export(world, me, *tree: str):
 
 @pytest.mark.parametrize("place", names.NO_FILE)
 def test_no_graph_and_no_export_is_written_from_a_count(world, place):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-1.2, KBG-1.6.3
+    # refs: AC-660, ADR-23.2.6, ADR-1.2, KBG-1.6.3
     me = standing(world, place)
     graph = world.tessr(me, "system", "graph")
     coded = world.tessr(me, "system", "graph", "--json")
@@ -280,7 +280,7 @@ def test_no_graph_and_no_export_is_written_from_a_count(world, place):
 
 @pytest.mark.parametrize("place, by", [("offline", "line"), ("fork", "line"), ("local", "line"), ("offline", "policy")])
 def test_in_a_tree_that_drafts_the_second_way_out_is_the_validation(world, place, by):
-    # refs: AC-draft-636865-1, ADR-23.2.6
+    # refs: AC-660, ADR-23.2.6
     if by == "line":
         me = standing(world, place)
         world.git(me, "checkout", "-q", "-b", "drafting")
@@ -300,7 +300,7 @@ def test_in_a_tree_that_drafts_the_second_way_out_is_the_validation(world, place
                                            ("check", False)], ids=lambda value: value if isinstance(value, str)
                          else "fork" if value else "fresh-offline")
 def test_with_no_ledger_at_all_the_refusal_of_the_names_alone_names_both_ways_out(world, in_reach, act):
-    # refs: AC-draft-636865-1, ADR-23.2.6, AC-323, KBG-1.6.3
+    # refs: AC-660, ADR-23.2.6, AC-323, KBG-1.6.3
     ways = {"adr": FETCH, "words": or_start(FETCH)}
     me = names.without_a_ledger(world, in_reach)
     if act == "export":
@@ -320,7 +320,7 @@ def test_with_no_ledger_at_all_the_refusal_of_the_names_alone_names_both_ways_ou
 
 
 def test_with_the_ledger_offline_the_same_view_and_the_graph_are_written(world):
-    # refs: AC-draft-636865-1, KBG-1.6.3
+    # refs: AC-660, KBG-1.6.3
     me = names.clone_of(world, "never-moved")
     ok(world.tessr(me, "system", "fetch"))
     cut_off(world, me)

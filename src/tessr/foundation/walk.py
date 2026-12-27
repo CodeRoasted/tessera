@@ -1,4 +1,4 @@
-"""The way to a knowledge folder, its files and its cache (ADR-draft-32c1f8-13.2.9), walked one name at a time from open
+"""The way to a knowledge folder, its files and its cache (ADR-40.2.9), walked one name at a time from open
 folders, so that what is judged is what is read. The walk follows links itself and keeps each one that it met: whose it is,
 and whether it stands in a git working tree. Both rules on knowledge folders are judged here, from what one walk met.
 
@@ -349,7 +349,7 @@ def found(holder: str, folder: str, name: str) -> Way | None:
         middle = walk(folder, top.at)
         last = walk(name, middle.at) if middle.folder is not None else None
     except OSError as refusal:
-        if not DESCRIPTORS:  # nobody's owner is asked there yet (AC-draft-bcb275-2)
+        if not DESCRIPTORS:  # nobody's owner is asked there yet (AC-662)
             return None
         raise _closed(refusal, holder) from None
     stands = last is not None and (last.stands or bool(last.links))

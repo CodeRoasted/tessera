@@ -1,4 +1,4 @@
-"""The JSON of a Knowledge base file, whose bytes a stranger chooses (ADR-draft-32c1f8-13.2.9), held to what
+"""The JSON of a Knowledge base file, whose bytes a stranger chooses (ADR-40.2.9), held to what
 the merge and the engine take for granted, so that neither meets an odd value later, in the answer about another file.
 `stamped` asks it of a manifest's stamp, for a command that reads no more, and `proved` of a whole part. Both refuse
 `E-KB-MEMBER`, and ask for no key that no reader needs."""

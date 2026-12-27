@@ -37,19 +37,19 @@ CUT = {
 
 @pytest.mark.parametrize("heading, slug", CUT.values(), ids=CUT)
 def test_a_slug_gives_an_address_255_characters_at_most(heading, slug):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     assert addresses(f"## {heading}\n\n### b\n") == [slug, f"{slug}.b"]
 
 
 def test_headings_that_differ_past_the_cut_are_told_apart_by_a_suffix_after_it():
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     long = "a" * MOST
     assert addresses(f"## {long}b\n\n### b\n\n## {long}c\n\n### b\n\n## {long}\n") == [
         long, f"{long}.b", f"{long}-2", f"{long}-2.b", f"{long}-3"]
 
 
 def test_the_anchor_of_a_long_heading_is_whole():
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     assert markdown_anchors(("## " + "a" * 1_000 + "\n").encode()) == ["a" * 1_000]
 
 
@@ -58,7 +58,7 @@ LABELS = {"number": "1", "section": "1", "code": "A1"}
 
 @pytest.mark.parametrize("shape", LABELS)
 def test_a_declared_label_of_256_characters_is_none(shape):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     form = DocumentForm((LabelRule("heading", shape, "{label} "),), "none")
     label = LABELS[shape] + "1" * (MOST - len(LABELS[shape]))
     assert addresses(f"## {label} b\n", form) == [label]
@@ -74,7 +74,7 @@ def sections(size: int, heading: str) -> str:
 @pytest.mark.parametrize("form", [None, DocumentForm((LabelRule("heading", "code", "{label} "),), "default")],
                          ids=["a-slug", "a-label"])
 def test_the_parts_below_one_long_heading_take_memory_in_proportion_to_the_file(form):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     def peak(size: int) -> int:
         data = (TITLE + sections(size, "a")).encode("utf-8")
         tracemalloc.start()

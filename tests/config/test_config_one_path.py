@@ -43,7 +43,7 @@ def including(count: int) -> list[str]:
 
 @pytest.mark.parametrize("count", [2, 3, 5])
 def test_each_registry_after_the_first_on_one_path_is_refused_once_naming_the_first(world, count):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2, UGD-15.8
+    # refs: AC-652, ADR-40.2.2, UGD-15.8
     found = errors(validated(world, "repo", *[f'path = "{PATH}"\n'] * count))
     assert [(code, place) for code, place, _ in found] == [
         (SEMANTIC, f"registries.r{at}.storage.path") for at in range(2, count + 1)], found
@@ -51,7 +51,7 @@ def test_each_registry_after_the_first_on_one_path_is_refused_once_naming_the_fi
 
 
 def test_a_registry_inside_a_path_that_several_hold_is_refused_once_naming_the_first(world):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2, UGD-15.8
+    # refs: AC-652, ADR-40.2.2, UGD-15.8
     found = errors(validated(world, "repo", *[f'path = "{PATH}"\n'] * 3, f'path = "{PATH}/inner"\n'))
     assert [place for _, place, _ in found] == [f"registries.r{at}.storage.path" for at in (2, 3, 4)], found
     assert all("registries.r1.storage.path" in said for _, _, said in found), found
@@ -59,7 +59,7 @@ def test_a_registry_inside_a_path_that_several_hold_is_refused_once_naming_the_f
 
 @pytest.mark.parametrize("count", [2, 3, 5])
 def test_each_registry_after_the_first_that_lists_one_file_is_refused_once_naming_the_first(world, count):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2, UGD-15.8
+    # refs: AC-652, ADR-40.2.2, UGD-15.8
     found = [error for error in errors(validated(world, "repo", *including(count))) if ".include[" in error[1]]
     assert [(code, place) for code, place, _ in found] == [
         (SEMANTIC, f"registries.r{at}.storage.include[0]") for at in range(2, count + 1)], found
@@ -69,6 +69,6 @@ def test_each_registry_after_the_first_that_lists_one_file_is_refused_once_namin
 @pytest.mark.parametrize("storages", [lambda count: [f'path = "{PATH}"\n'] * count, including],
                          ids=["one-path", "one-file-listed"])
 def test_the_answer_on_four_times_the_registries_is_at_most_five_times_as_long(world, storages):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     few, many = (len(validated(world, f"of-{count}", *storages(count)).out) for count in (10, 40))
     assert many <= 5 * few, f"{few} bytes, then {many}"

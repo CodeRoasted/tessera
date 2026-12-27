@@ -1,4 +1,4 @@
-"""A file that a reader fails on (ADR-draft-32c1f8-13.2.5): the failure is that file's, never the request's.
+"""A file that a reader fails on (ADR-40.2.5): the failure is that file's, never the request's.
 
 What reads a file wraps itself, so that no caller has to know: `reading` says the failure where it happens, for the
 request (`Left`), and then gives nothing of the file, or refuses the request (`Unread`). Whose file it is decides:

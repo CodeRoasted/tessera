@@ -1,4 +1,4 @@
-"""Whose a knowledge folder that Tessera finds by itself is (ADR-draft-32c1f8-13.2.9), in the clauses that one account can
+"""Whose a knowledge folder that Tessera finds by itself is (ADR-40.2.9), in the clauses that one account can
 prove: its own folders, which are read, passed over or closed to it, and a user namespace, where the system no longer tells it
 whose a folder is. Those that need other accounts are in test_client_kb_owner.py."""
 
@@ -58,7 +58,7 @@ def by_a_link_to_what_holds_it(place: Path, files: Files) -> None:
 
 @pytest.mark.parametrize("made", [in_a_folder, by_a_link_to_the_folder, by_a_link_to_what_holds_it])
 def test_the_account_s_own_folder_is_read_and_nothing_above_it(world, files, above, made):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     made(above / "a", files)
     said = world.tessr(above / "a", "brief", "ADR-1")
     assert prints(said, OURS), said
@@ -79,7 +79,7 @@ def a_link_to_nothing(place: Path) -> None:
 
 @pytest.mark.parametrize("made", [no_kb, a_link_to_no_kb, a_link_to_nothing])
 def test_a_tessera_folder_that_leads_to_no_kb_is_passed_and_the_search_goes_up(world, above, made):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     made(above / "a")
     said = world.tessr(above / "a", "brief", "ADR-1")
     assert prints(said, OTHER), said
@@ -87,7 +87,7 @@ def test_a_tessera_folder_that_leads_to_no_kb_is_passed_and_the_search_goes_up(w
 
 @pytest.mark.parametrize("what", ["a file", "a link to nothing", "a link to a file"])
 def test_a_kb_that_is_no_folder_is_refused_and_nothing_above_is_read(world, above, what):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kb = above / "a/.tessera/kb"
     kb.parent.mkdir()
     if what == "a file":
@@ -100,7 +100,7 @@ def test_a_kb_that_is_no_folder_is_refused_and_nothing_above_is_read(world, abov
 
 
 def test_a_closed_tessera_folder_is_refused_with_the_system_s_words_and_not_passed_over(world, above):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     closed = above / "a/.tessera"
     closed.mkdir(mode=0)
     try:
@@ -116,7 +116,7 @@ def test_a_closed_tessera_folder_is_refused_with_the_system_s_words_and_not_pass
 
 
 def test_an_engine_does_not_answer_for_the_folder_that_took_the_place_of_its_own(world, files, above):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kb = files.put(above / "a/.tessera/kb", OURS)
     first = world.tessr(above / "a", "brief", "ADR-1")
     assert prints(first, OURS), first
@@ -129,7 +129,7 @@ def test_an_engine_does_not_answer_for_the_folder_that_took_the_place_of_its_own
 
 
 def test_an_engine_answers_for_the_folder_that_it_opened_and_not_for_one_put_there_before_it_serves(world, files, above):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kb = files.put(above / "a/.tessera/kb", OURS)
     files.put(kb.with_name("kb.next"), OTHER)
     write_sitecustomize(world.root / "engine-starts-shim", SWAP.format(at=str(kb), moment="engine.lock", where=(True,)))
@@ -160,14 +160,14 @@ def mapped(world, cwd: Path, number: int, *argv: str, **env: str) -> Result:
 
 
 def test_where_the_system_maps_the_account_alone_its_own_folder_is_read(world, files, above):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     files.put(above / "a/.tessera/kb", OURS)
     said = mapped(world, above / "a", os.geteuid(), "brief", "ADR-1")
     assert prints(said, OURS), said
 
 
 def test_an_account_shown_as_the_number_of_those_left_out_owns_no_folder_but_is_served_one_it_names(world, files, above):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kb = files.put(above / "a/.tessera/kb", OURS)
     said = mapped(world, above / "a", overflow(), "brief", "ADR-1")
     parts = refusal(said.err or str(said))
@@ -180,7 +180,7 @@ def test_an_account_shown_as_the_number_of_those_left_out_owns_no_folder_but_is_
 
 
 def test_who_may_write_in_the_folder_is_not_asked(world, files, above):
-    # refs: AC-draft-bcb275-1
+    # refs: AC-661
     kb = files.put(above / "a/.tessera/kb", OURS)
     for path in (kb, kb / TRUST, kb / FILE, kb.parent, kb.parent.parent):
         path.chmod(0o777)

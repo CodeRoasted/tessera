@@ -51,7 +51,7 @@ def matching(stars: int, name: int, runs: int = 100) -> float:
 
 
 def test_a_pattern_and_a_name_four_times_as_long_take_at_most_twice_the_product():
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     few, many = matching(STARS, NAME), matching(STARS * MORE, NAME * MORE)
     assert many <= MOST_MORE * few, f"{many / few:.1f} times as long ({few:.3f} s, {many:.3f} s)"
 
@@ -87,7 +87,7 @@ def judged(tmp_path_factory: pytest.TempPathFactory):
 @pytest.mark.parametrize("command", COMMANDS)
 @pytest.mark.parametrize("key", KEYS)
 def test_a_command_ends_whose_configuration_holds_a_pattern_of_many_stars(judged, key, command):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     git, base = judged.world.git, judged.world.git(judged.repo, "rev-parse", "HEAD")
     used = {}
     try:

@@ -136,7 +136,7 @@ CHECKS = {
 @warmths
 @pytest.mark.parametrize(("built", "argv"), CHECKS.values(), ids=CHECKS)
 def test_check_goes_on_beside_an_old_version_that_fails_and_names_it(world, built, argv, warm):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world)
     error = fails.read_text("utf-8")
     fails.unlink()
@@ -162,7 +162,7 @@ def cited_after(world, last: str) -> Path:
 @warmths
 @pytest.mark.parametrize("last, code", [(SHIFTED, "E-CITE-STALE"), (GONE, "E-CITE-IDENTITY")], ids=["moved", "taken-out"])
 def test_a_line_that_blame_credits_keeps_its_finding_beside_an_older_version_of_its_file_that_fails(world, last, code, warm):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-6.2
+    # refs: AC-654, ADR-40.2.5, ADR-6.2
     fails = failing_reader(world)
     error = fails.read_text("utf-8")
     fails.unlink()
@@ -178,7 +178,7 @@ def test_a_line_that_blame_credits_keeps_its_finding_beside_an_older_version_of_
 
 
 def test_no_rewrite_is_offered_or_made_where_the_change_that_could_doubt_it_was_not_read(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-6.2
+    # refs: AC-654, ADR-40.2.5, ADR-6.2
     fails = failing_reader(world)
     error = fails.read_text("utf-8")
     fails.unlink()
@@ -216,7 +216,7 @@ def listed_since(world, *then: dict[str, str]) -> tuple[Path, Path, str]:
 
 
 def test_what_is_kept_of_a_history_read_in_part_is_not_believed_once_it_is_read_whole(world):
-    # refs: AC-draft-32c1f8-5, ADR-29.2.5
+    # refs: AC-654, ADR-29.2.5
     """A `check` beside the version that fails, then the same with the reader mended and the Derived index as it left it."""
     repo, fails, error = listed_since(world, {TWO: rules("New", "Alpha", "Beta", "Gamma")}, {NOTES: listing(2, 3)},
                                       {NOTES: listing(2, 3, 1)})
@@ -265,7 +265,7 @@ def beside_its_twin(world, path: str, text: str, before: list[dict[str, str]], a
 @shapes
 @failing_versions
 def test_a_version_that_fails_between_a_citation_and_the_shift_hides_no_finding(world, path, cites):
-    # refs: AC-draft-32c1f8-5, ADR-6.2
+    # refs: AC-654, ADR-6.2
     """The version of the citing file holds its lines in the other order, so that git credits one to the next version."""
     texts = {TWO: rules(*ITEMS), NOTES: cites(1, 2)}
     without, beside = beside_its_twin(world, path, cites(2, 1) if path == NOTES else texts[path], [{TWO: texts[TWO]}, {NOTES: texts[NOTES]}],
@@ -277,7 +277,7 @@ def test_a_version_that_fails_between_a_citation_and_the_shift_hides_no_finding(
 @shapes
 @failing_versions
 def test_rows_rightly_repaired_get_no_finding_beside_an_older_version_that_fails(world, path, cites):
-    # refs: AC-draft-32c1f8-5, ADR-6.2
+    # refs: AC-654, ADR-6.2
     """The lines were written beside that version, or in it, then repaired twice, the last time in the working tree."""
     texts = {TWO: rules(*ITEMS), NOTES: cites(1, 2)}
     without, beside = beside_its_twin(
@@ -289,7 +289,7 @@ def test_rows_rightly_repaired_get_no_finding_beside_an_older_version_that_fails
 
 
 def test_a_list_first_written_beside_a_version_that_fails_has_the_findings_of_a_history_without_it(world):
-    # refs: AC-draft-32c1f8-5, ADR-6.2
+    # refs: AC-654, ADR-6.2
     """The items came with that version, and the list was repaired once and is stale again. Git credits its first row to the
     commit that wrote the list, where a history without that version holds no item: the second row alone is found stale."""
     without, beside = beside_its_twin(world, TWO, rules(*ITEMS), [], [
@@ -314,7 +314,7 @@ def answered(world, repo: Path, *argv: str) -> tuple[int, dict[str, str], str]:
 
 @pytest.mark.parametrize("before, code", [(ITEMS, 1), (("Beta", "Gamma"), 0)], ids=["agree", "differ"])
 def test_a_line_written_with_the_version_that_fails_is_judged_only_where_the_versions_around_it_agree(world, before, code):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     failing_reader(world)
     repo = odd_repo(world)
     for files in ({TWO: rules(*before)}, {TWO: rules(*ITEMS) + FAILS, NOTES: listing(1, 2)}, {TWO: rules(*ITEMS)}, {TWO: rules(*INSERTED)}):
@@ -330,7 +330,7 @@ def test_a_line_written_with_the_version_that_fails_is_judged_only_where_the_ver
 
 
 def test_a_version_that_fails_on_a_merged_branch_alone_takes_no_finding_that_stood(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     """The branch writes a file with the version that fails, whose lines get no verdict; those of `main` keep theirs."""
     failing_reader(world)
     repo = odd_repo(world)
@@ -352,7 +352,7 @@ def test_a_version_that_fails_on_a_merged_branch_alone_takes_no_finding_that_sto
 @pytest.mark.parametrize("cites", [lambda one, _: f"- see DEC-2.{one}\n", lambda one, two: f"- see DEC-2.{one}\n- DEC-2.{two}\n"],
                          ids=["one-line", "two"])
 def test_the_commit_that_mends_a_file_is_not_refused_for_a_line_that_is_right(world, cites, tree):
-    # refs: AC-draft-32c1f8-5, ADR-6.2
+    # refs: AC-654, ADR-6.2
     """The version that fails repaired the line for an item inserted beside it, after another item was renamed."""
     failing_reader(world)
     repo = odd_repo(world)
@@ -367,7 +367,7 @@ def test_the_commit_that_mends_a_file_is_not_refused_for_a_line_that_is_right(wo
 
 @pytest.mark.parametrize("path", [DEC_1, WORK], ids=["the-cited-one", "the-citing-file"])
 def test_the_check_of_work_written_again_offers_no_command_that_plans_nothing(world, path):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-640
+    # refs: AC-654, ADR-40.2.5, AC-640
     """A version in the middle of the old work fails, and its tip reads."""
     failing_reader(world)
     here = desk(world)
@@ -386,7 +386,7 @@ def test_the_check_of_work_written_again_offers_no_command_that_plans_nothing(wo
 @pytest.mark.parametrize("reader", [ROW_KEYS, HEADINGS], ids=["the-rows", "the-headings"])
 @pytest.mark.parametrize("argv", [("check",), ("brief", "DEC-1"), ("status", "jobs")], ids=" ".join)
 def test_an_old_version_of_a_file_registry_stops_nothing(world, reader, argv, warm):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world, readers=(reader,))
     fails.unlink()
     repo, path = the_rows(world)
@@ -399,7 +399,7 @@ def test_an_old_version_of_a_file_registry_stops_nothing(world, reader, argv, wa
                                   ("system", "graph"), ("resolve", "DEC-1"), ("mint", "decisions", "Seven", "--plan"),
                                   ("sync", "--plan")], ids=" ".join)
 def test_an_old_version_of_the_names_stops_no_command(world, argv):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world)
     fails.unlink()
     repo, path = the_names(world)
@@ -409,7 +409,7 @@ def test_an_old_version_of_the_names_stops_no_command(world, argv):
 
 
 def test_the_answer_as_json_tells_the_path_and_the_commit(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world)
     fails.unlink()
     repo, path = an_entry(world)
@@ -422,7 +422,7 @@ def test_the_answer_as_json_tells_the_path_and_the_commit(world):
 
 
 def test_seven_old_versions_are_named_five_at_most_the_newest_first(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world)
     fails.unlink()
     repo = odd_repo(world)
@@ -475,7 +475,7 @@ WAS: dict[str, tuple[Rewrite, tuple[str, ...]]] = {
 @warmths
 @pytest.mark.parametrize(("built", "argv"), WAS.values(), ids=WAS)
 def test_work_written_again_from_a_tip_that_fails_is_never_passed_in_silence(world, built, argv, warm):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-640
+    # refs: AC-654, ADR-40.2.5, AC-640
     fails = failing_reader(world)
     fails.unlink()
     repo, old = built(world)
@@ -487,7 +487,7 @@ def test_work_written_again_from_a_tip_that_fails_is_never_passed_in_silence(wor
 
 @warmths
 def test_the_hook_of_a_rewrite_names_the_old_tip_that_fails(world, warm):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, AC-640
+    # refs: AC-654, ADR-40.2.5, AC-640
     fails = failing_reader(world)
     fails.unlink()
     repo, old = rebased_then_amended(world)
@@ -503,7 +503,7 @@ def test_the_hook_of_a_rewrite_names_the_old_tip_that_fails(world, warm):
 @warmths
 @pytest.mark.parametrize("reader", [PARSER, NODES], ids=["the-parser", "the-nodes"])
 def test_a_file_that_fails_at_the_tip_of_a_scope_refuses_nothing_and_is_named(world, reader, warm):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-33.2.5
+    # refs: AC-654, ADR-40.2.5, ADR-33.2.5
     """Who cites a Scope cannot edit it: a section that no Entry there holds is a finding while the file reads, and not
     checked while it fails."""
     fails = failing_reader(world, readers=(reader,))

@@ -16,6 +16,6 @@ TOKEN, PADDED = token_pattern(["REC"], []), padded_pattern(["REC"])
 @pytest.mark.parametrize("construct", CONSTRUCTS)
 @pytest.mark.parametrize("path", ["note.md", "note.py"], ids=["markdown", "code"])
 def test_a_scan_of_four_times_the_bytes_takes_about_four_times_as_long(path, construct):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     assert_read_linear(lambda data: scan(path, data, TOKEN, PADDED, DEFAULT_POLICY), CONSTRUCTS[construct],
                        judged=judged_at(construct) if path.endswith(".md") else JUDGED_SHORT)

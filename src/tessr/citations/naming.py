@@ -656,7 +656,7 @@ class Preview:
 
 def texts_once(previews: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """The `previews` of one answer (`Preview.to_json`, a release's plan among them), each line's text given once
-    (ADR-draft-32c1f8-13.2.2): by the first citation of the line in column order, whatever its name. Each other one has
+    (ADR-40.2.2): by the first citation of the line in column order, whatever its name. Each other one has
     `text` null and `same_as`, the line and column of that one, or many names on a long line would each carry it."""
     listed = list(previews)
     lines = [line for item in listed for line in item["lines"]]

@@ -1418,7 +1418,7 @@ stopped for editing a section nobody cites.
     advance for speed forgets. With a start that may move back, or a reinstall that reads from the first commit, a
     restarted number is read as taken again, or one number names two documents.
 - **A version of a file that a reader fails on** is passed over, as if the history did not hold it
-  (ADR-draft-32c1f8-13.2.5).
+  (ADR-40.2.5).
 - **A shallow clone never guesses**: a Citation whose introduction lies beyond the boundary cannot
   be judged (exit 2), unless that boundary lies at or behind the horizon (above).
 - **The minimum git version is 2.34.1** (RUL-36); below it the Citation judge refuses to start,

@@ -221,7 +221,7 @@ def slug(text: str, policy: str = DEFAULT_POLICY) -> str:
 
 
 SEGMENT_MAX = 255
-"""The most characters of a slug, and of a declared label, in an Address (ADR-draft-32c1f8-13.2.2)."""
+"""The most characters of a slug, and of a declared label, in an Address (ADR-40.2.2)."""
 
 
 def segment(text: str, policy: str = DEFAULT_POLICY) -> str:

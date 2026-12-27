@@ -87,7 +87,7 @@ def questions(service: KnowledgeService, run) -> dict[str, Any]:
 @pytest.mark.parametrize("dangling", ["remove", "allow", "redact"])
 @pytest.mark.parametrize("view", VIEWS)
 def test_what_an_export_writes_is_merged_and_answers_each_question(exported, world, tmp_path, view, dangling):
-    # refs: AC-draft-32c1f8-15
+    # refs: AC-659
     wrong = []
     for history in (False, True):
         run = exported(view, dangling, history)
@@ -111,7 +111,7 @@ def test_what_an_export_writes_is_merged_and_answers_each_question(exported, wor
 
 @pytest.mark.parametrize("without", ["JOB-1", "JOB-2"])
 def test_a_brief_lists_each_citer_of_one_file_where_one_alone_has_no_range(exported, tmp_path, without):
-    # refs: AC-draft-32c1f8-15, AC-326
+    # refs: AC-659, AC-326
     """A view of ours gives the range of every Citation or of none (AC-326). A file of another hand, or of an exporter before
     that rule, gives that of some."""
     run = exported("whole", "allow")

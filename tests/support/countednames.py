@@ -1,4 +1,4 @@
-"""The remote whose names moved, and the clone that lacks their Ledger (AC-draft-636865-1).
+"""The remote whose names moved, and the clone that lacks their Ledger (AC-660).
 
 `home` holds the bare `remote.git`, the `colleague` and `me`. The remote has a fingerprint, the directory Registry `adr`,
 its Ledger, and `REC-1`, whose text writes `Keel`; `me` fetched it. The Global registry `words`, prefix `WORD`, then lands,

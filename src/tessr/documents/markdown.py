@@ -46,7 +46,7 @@ TAB_STOP = 4
 REPLACEMENT = "�"
 MAX_DEPTH = 32
 """The most block quotes and list items inside one another, parentheses inside one another in a link destination, and
-images inside the text of one another (ADR-draft-32c1f8-13.2.1)."""
+images inside the text of one another (ADR-40.2.1)."""
 
 _TAGNAME = r"[A-Za-z][A-Za-z0-9-]*"
 _ATTRIBUTENAME = r"[a-zA-Z_:][a-zA-Z0-9:._-]*"

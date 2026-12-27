@@ -42,14 +42,14 @@ def judged(tmp_path_factory: pytest.TempPathFactory):
 
 @pytest.mark.parametrize("construct", [*AFTER_THE_READ, *WHOLE])
 def test_check_of_a_markdown_file_of_four_times_the_bytes_takes_about_four_times_as_long(judged, construct):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     _check(judged, "markdown", construct)
 
 
 @pytest.mark.parametrize("construct", ["id-on-one-line", "headings", "id-of-many-segments"])
 @pytest.mark.parametrize("holder", ["entry", "file-registry", "lexicon", "code"])
 def test_check_of_a_registry_s_document_of_four_times_the_bytes_takes_about_four_times_as_long(judged, holder, construct):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     _check(judged, holder, construct)
 
 
@@ -69,7 +69,7 @@ Their growth shows late, so they are judged at a greater length."""
 
 @pytest.mark.parametrize("construct", AFTER_MANY)
 def test_check_of_lines_judged_against_many_takes_about_four_times_as_long(judged, construct):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     holder, head, text = AFTER_MANY[construct]
     path, _ = HOLDERS[holder]
     with judged.held(path):
@@ -102,7 +102,7 @@ def _lengths(judged, size: int) -> dict[str, int]:
 
 
 def test_the_answer_on_four_times_the_bytes_is_at_most_five_times_as_long(judged):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     try:
         short, long = (_lengths(judged, size) for size in (2_000, 8_000))
     finally:
@@ -114,7 +114,7 @@ def test_the_answer_on_four_times_the_bytes_is_at_most_five_times_as_long(judged
 
 @pytest.mark.parametrize("path", [HOLDERS["markdown"][0], HOLDERS["code"][0]], ids=["markdown", "code"])
 def test_the_later_directives_of_a_line_name_the_first_that_lists_it(judged, path):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     line = f"{ID} <!-- {IGNORE} a --> <!-- {IGNORE} b -->"
     first, second = (line.index(f"{IGNORE} {reason}") + 1 for reason in "ab")
     alone = f"<!-- {IGNORE} a --> <!-- {IGNORE} b -->"
@@ -138,7 +138,7 @@ def _written_under(folder: Path) -> int:
 
 @pytest.mark.parametrize("cited", ["a slug", "a label"])
 def test_what_one_long_heading_costs_is_at_most_five_times_as_long(world, cited):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     """The Entry holds one heading of half its bytes and many below it, and a note cites sections it lacks: what `check
     --json` says, and what it writes for the clone."""
     form = ("" if cited == "a slug" else

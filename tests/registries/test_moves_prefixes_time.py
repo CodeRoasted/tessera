@@ -23,7 +23,7 @@ def judged(tmp_path_factory: pytest.TempPathFactory):
 
 @ON_LINUX
 def test_relink_lines_and_prefixes_four_times_as_many_take_about_four_times_as_long(judged):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     world, repo = judged.world, judged.repo
 
     def measured(size: bytes) -> Callable[[], float]:

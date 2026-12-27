@@ -40,7 +40,7 @@ def answers(world, name: str, date: str) -> dict[tuple[str, ...], str]:
 
 @pytest.mark.parametrize("date", [FAR, LONG], ids=["the-year-10000", "5000-digits"])
 def test_a_commit_dated_on_no_day_is_read_as_dated_on_the_first(world, date):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     first = answers(world, "first", FIRST)
     assert first[("granted",)] == "1\t1970-01-01\n2\t1970-01-01", "the premise: the day that a first grant records"
     assert answers(world, "odd", date) == first

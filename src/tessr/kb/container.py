@@ -150,7 +150,7 @@ def unread(path: str, cause: OSError) -> TesseraError:
 
 
 DEPTH_MAX = 32
-"""The arrays and objects inside one another (ADR-draft-32c1f8-13.2.1)."""
+"""The arrays and objects inside one another (ADR-40.2.1)."""
 _NESTS = re.compile(rb'"(?:[^"\\]++|\\.)*+"?+|[\[\]{}]', re.DOTALL)
 
 
@@ -167,7 +167,7 @@ _JSON = json.JSONDecoder(parse_float=_number, parse_constant=_number)
 
 def parsed(data: bytes) -> Any:
     """The value of the JSON text `data`; `ValueError` where it is none, nests past `DEPTH_MAX`, or holds an integer of more
-    digits than Python converts, which is the limit of 4,300 of ADR-draft-32c1f8-13.2.3, or half of a character."""
+    digits than Python converts, which is the limit of 4,300 of ADR-40.2.3, or half of a character."""
     if data.count(b"[") + data.count(b"{") > DEPTH_MAX:
         depth = 0
         for token in _NESTS.finditer(data):

@@ -37,7 +37,7 @@ def _entry(data: bytes) -> None:
 @pytest.mark.parametrize("construct", CONSTRUCTS)
 @pytest.mark.parametrize("reader, holder", [(_page, "lexicon"), (_entry, "entry")], ids=["page", "entry"])
 def test_a_document_of_four_times_the_bytes_takes_about_four_times_as_long(reader, holder, construct):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     assert_read_linear(reader, CONSTRUCTS[construct], HOLDERS[holder][1], judged=JUDGED_SHORT)
 
 
@@ -46,6 +46,6 @@ def test_a_document_of_four_times_the_bytes_takes_about_four_times_as_long(reade
                                          (_table_rows, "| Word @ | a |\n"), (_table_rows, "| Word | a |\n")],
                          ids=["heading-rows", "one-heading-row-again", "table-rows", "one-table-row-again"])
 def test_a_file_of_four_times_the_rows_takes_about_four_times_as_long(reader, row):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     table = row.startswith("|")
     assert_read_linear(reader, numbered(row, HOLDERS["lexicon" if table else "file-registry"][1].rstrip("\n") + ("\n" if table else "\n\n")))

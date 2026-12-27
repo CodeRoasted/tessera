@@ -44,7 +44,7 @@ def once(line: str, *columns: int) -> dict[int, tuple[str | None, str | None]]:
 @pytest.mark.parametrize("line, columns", [("Gate, Gate", (1, 7)), ("It passes the Gate. Gate opens.", (15, 21))],
                          ids=["in-the-order-listed", "listed-after-another"])
 def test_the_first_citation_of_a_line_has_its_text_and_each_later_one_names_it(world, line, columns):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     """Planned, then done. The terminal lists a sentence's start first, with the whole line at each."""
     repo = names_fixture(world)
     cited(world, repo, f"# A\n\n{line}\n")
@@ -58,7 +58,7 @@ def test_the_first_citation_of_a_line_has_its_text_and_each_later_one_names_it(w
 
 
 def test_the_names_that_one_adoption_binds_share_the_text_of_a_line(world):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     repo = names_fixture(world)
     declared(repo, ["Gate", "Harbour"])
     line = "The Harbour, the Gate, the Harbour."
@@ -70,7 +70,7 @@ def test_the_names_that_one_adoption_binds_share_the_text_of_a_line(world):
 @pytest.mark.parametrize("line, columns, argv", [("Harbour, Engine", (1, 10), ("Engine", "--by", "Harbour")),
                                                  ("AC, AC", (1, 5), ("AC", "--release"))], ids=["retired", "released"])
 def test_the_retirement_of_a_name_gives_the_text_of_a_line_once(world, line, columns, argv):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     """The name that replaces a retired one is previewed after it, and shares its lines."""
     repo = names_fixture(world)
     if "--release" in argv:  # a release is of a name that no row declares any more
@@ -82,7 +82,7 @@ def test_the_retirement_of_a_name_gives_the_text_of_a_line_once(world, line, col
 
 
 def test_the_plan_of_a_release_gives_the_text_of_a_line_once_beside_what_each_citation_becomes(world):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     repo = names_fixture(world)
     rows = (repo / NAMES).read_text(encoding="utf-8")
     write_lf(repo / NAMES, rows.replace("| AC |", "|  |"))
@@ -102,7 +102,7 @@ def names_of(size: int) -> list[str]:
 
 @pytest.mark.parametrize("names", ["one", "many"])
 def test_the_previews_on_four_times_the_bytes_are_at_most_five_times_as_long(world, names):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     repo, lengths = names_fixture(world), []
     rows = (repo / NAMES).read_text(encoding="utf-8")
     for size in SIZES:

@@ -1,4 +1,4 @@
-# ADR-draft-32c1f8-13 — A file that a stranger writes is read in bounded time, leads no write out of the clone, and hides nothing
+# ADR-40 — A file that a stranger writes is read in bounded time, leads no write out of the clone, and hides nothing
 
 ## 1. Context
 
@@ -297,7 +297,7 @@ above the place where somebody works, as in `/tmp`.
   container without root's rights, is never taken for the account's own.
 - **For root**, that leaves root's own folders. Where ADR-3 says which folder root trusts, ADR-3 holds in the place of
   these rules.
-- **On Windows, decided and not built** (AC-draft-bcb275-2): no owner is asked there today, and KBG-3.1 says so. The
+- **On Windows, decided and not built** (AC-662): no owner is asked there today, and KBG-3.1 says so. The
   rule is to be the same, with what the system has in the place of a number. Python gives no owner there, so `tessr`
   would ask the system through `ctypes`, with no new dependency.
   - **How.** `CreateFileW` opens the folder with the rights `READ_CONTROL` and `FILE_TRAVERSE` and the flag
@@ -433,14 +433,14 @@ read, an agent works from documents that this account wrote.
 
 ## 6. Acceptance criteria
 
-- AC-draft-32c1f8-2 — A markdown file nested past 32 levels is refused at its line, and stops no other answer
-- AC-draft-32c1f8-3 — Every reader's time is linear in the file it reads
-- AC-draft-32c1f8-4 — A number of more than 4300 digits names no Entry, and fails no command
-- AC-draft-32c1f8-5 — A failure to read one file is said at that file, and other answers go on
-- AC-draft-32c1f8-6 — No command writes a file outside the clone through a link
-- AC-draft-32c1f8-7 — A Registry whose storage is reached through a link is refused before a number, its next line naming the folder to declare
-- AC-draft-32c1f8-9 — tessr find fetches the ledgers a query lacks, and is refused where it still lacks one
-- AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
-- AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
-- AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
-- AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+- AC-651 — A markdown file nested past 32 levels is refused at its line, and stops no other answer
+- AC-652 — Every reader's time is linear in the file it reads
+- AC-653 — A number of more than 4300 digits names no Entry, and fails no command
+- AC-654 — A failure to read one file is said at that file, and other answers go on
+- AC-655 — No command writes a file outside the clone through a link
+- AC-656 — A Registry whose storage is reached through a link is refused before a number, its next line naming the folder to declare
+- AC-657 — tessr find fetches the ledgers a query lacks, and is refused where it still lacks one
+- AC-658 — A markdown file that holds a NUL byte is a finding, not a file left unread
+- AC-659 — A knowledge folder in a git working tree is read through no link
+- AC-661 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+- AC-662 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root

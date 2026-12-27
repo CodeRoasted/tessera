@@ -42,7 +42,7 @@ Result = tuple[dict[str, list[list]], dict[str, Any] | None]
 
 def attempted(task: Callable[..., Any], *args: Any) -> Any:
     """What `task` derives of one file, or its `Failure`: the other files of its chunk are read all the same
-    (ADR-draft-32c1f8-13.2.5)."""
+    (ADR-40.2.5)."""
     try:
         return task(*args)
     except Exception as exc:

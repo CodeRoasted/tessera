@@ -67,7 +67,7 @@ def test_ac375_did_you_mean_names_the_brief_of_the_entry_with_its_title_or_state
     ("DEC-" + "0" * 5_000 + "1", "E-RESOLVE-ADDRESS", "E-RESOLVE-ADDRESS")],
     ids=["4300 digits", "4301 digits", "4301 digits padded", "5000 zeros then 1"])
 def test_a_number_of_any_length_is_refused_and_never_an_engine_failure(world, argument, resolve, brief):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    # refs: AC-653, ADR-40.2.3
     """An id's number holds at most 4 300 digits, its leading zeros aside: a longer one is the number of no Entry, as
     one never granted is, and nothing is suggested in its place. The last argument is `DEC-1` but for its zeros, however many."""
     repo = fixture(world)

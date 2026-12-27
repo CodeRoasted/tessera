@@ -41,13 +41,13 @@ def with_a_bad_file(world, error: str = "RuntimeError", citations: str = "") -> 
 
 @pytest.mark.parametrize("error", ["RuntimeError", "RecursionError", "ValueError", "AttributeError"])
 def test_check_says_the_failure_at_its_file_beside_every_other_finding(world, error):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     repo, _ = with_a_bad_file(world, error)
     assert judged(world, repo) == (2, BOTH)
 
 
 def test_each_tree_says_it_and_no_finding_of_it_is_old(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-8.2
+    # refs: AC-654, ADR-40.2.5, ADR-8.2
     repo, _ = with_a_bad_file(world)
     put(world, repo, {"later.md": "See DEC-2.\n"})
     changed = {argv: judged(world, repo, *argv, "--changed") for argv in ((), ("--tree", "staged"))}
@@ -56,7 +56,7 @@ def test_each_tree_says_it_and_no_finding_of_it_is_old(world):
 
 
 def test_two_files_that_fail_are_two_findings_and_both_are_named(world):
-    # refs: ADR-draft-32c1f8-13.2.5
+    # refs: ADR-40.2.5
     repo, _ = with_a_bad_file(world)
     put(world, repo, {"docs/worse.md": BAD_TEXT})
     assert judged(world, repo) == (2, [*BOTH, (INTERNAL, "docs/worse.md:1:1")])
@@ -65,7 +65,7 @@ def test_two_files_that_fail_are_two_findings_and_both_are_named(world):
 
 
 def test_the_brief_goes_on_without_the_file_and_names_it(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     repo, _ = with_a_bad_file(world)
     told = ok(world.tessr(repo, "brief", "DEC-1"), "brief")
     assert [line for line in told.err.splitlines() if "notice[unread]" in line] == [NOTICE], told.err
@@ -75,7 +75,7 @@ def test_the_brief_goes_on_without_the_file_and_names_it(world):
 
 
 def test_an_answer_that_read_every_file_holds_no_such_key(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     repo, fails = with_a_bad_file(world)
     fails.unlink()
     for argv in (("brief", "DEC-1"), ("resolve", "DEC-1"), ("find", "adr", "harbour")):
@@ -87,7 +87,7 @@ def test_an_answer_that_read_every_file_holds_no_such_key(world):
                                   ("status", "adr"), ("system", "graph"), ("system", "hint", "What does DEC-1 say?")],
                          ids=" ".join)
 def test_no_other_answer_waits_for_the_file(world, argv):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     """A command that says a file was left out names that one."""
     repo, _ = with_a_bad_file(world)
     told = ok(world.tessr(repo, *argv), " ".join(argv))
@@ -176,7 +176,7 @@ REFUSED: dict[str, tuple[Callable[[World], Path], tuple[str, ...]]] = {
 
 @pytest.mark.parametrize(("built", "argv"), REFUSED.values(), ids=REFUSED)
 def test_a_command_that_writes_after_reading_the_scope_is_refused_and_writes_nothing(world, built, argv):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     fails = failing_reader(world)
     repo = built(world)
     remote = world.root / "remote.git"
@@ -201,7 +201,7 @@ def test_a_command_that_writes_after_reading_the_scope_is_refused_and_writes_not
 
 
 def test_the_hook_refuses_a_commit_that_does_not_touch_the_file(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     repo, _ = with_a_bad_file(world)
     ok(world.tessr(repo, "setup", "hooks"), "setup hooks")
     put(world, repo, {"later.md": "See DEC-2.\n"})
@@ -214,7 +214,7 @@ def test_the_hook_refuses_a_commit_that_does_not_touch_the_file(world):
 
 
 def test_the_brief_of_the_entry_that_fails_is_refused_and_no_other(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     failing_reader(world)
     repo = odd_repo(world)
     put(world, repo, {TWO: FILES[TWO] + f"\n{UNREADABLE}\n", GOOD: "See DEC-1.\n"})
@@ -225,7 +225,7 @@ def test_the_brief_of_the_entry_that_fails_is_refused_and_no_other(world):
 
 
 def test_the_next_run_of_the_same_engine_reads_the_file_again(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     repo, fails = with_a_bad_file(world)
     assert judged(world, repo)[0] == 2
     world.tessr(repo, "brief", "DEC-1")
@@ -239,7 +239,7 @@ def test_the_next_run_of_the_same_engine_reads_the_file_again(world):
 
 @pytest.mark.parametrize("argv", [("check", "--json"), ("brief", "DEC-1", "--json")], ids=["check", "brief"])
 def test_a_damaged_record_of_the_index_is_no_failure_of_its_file(world, argv):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-29.2.5
+    # refs: AC-654, ADR-40.2.5, ADR-29.2.5
     repo = odd_repo(world)
     put(world, repo, {GOOD: "See DEC-1.\n", OTHER: "See DEC-999.\n"})
     world.git(repo, "commit", "-q", "-m", "two files that cite")
@@ -259,7 +259,7 @@ def test_a_damaged_record_of_the_index_is_no_failure_of_its_file(world, argv):
 
 
 def test_no_item_of_a_list_is_stale_for_a_file_that_nobody_read(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-8.2
+    # refs: AC-654, ADR-40.2.5, ADR-8.2
     """The failure stays an error in a debt file; once the file is read, both items are found stale."""
     repo, fails = with_a_bad_file(world, citations=f'debt = ["{BAD}"]')
     put(world, repo, {IGNORE: f'schema = 1\n\n[[ignore]]\ncode = "{UNKNOWN}"\npath = "{BAD}"\naddress = "DEC-999"\n'
@@ -270,13 +270,13 @@ def test_no_item_of_a_list_is_stale_for_a_file_that_nobody_read(world):
 
 
 def test_an_excluded_file_is_never_read(world):
-    # refs: ADR-draft-32c1f8-13.2.5, ADR-7.2
+    # refs: ADR-40.2.5, ADR-7.2
     repo, _ = with_a_bad_file(world, citations=f'exclude = ["{BAD}"]')
     assert judged(world, repo) == (1, [(UNKNOWN, f"{OTHER}:1:5")])
 
 
 def test_no_item_of_the_ignore_list_accepts_the_failure(world):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
+    # refs: AC-654, ADR-40.2.5
     repo, _ = with_a_bad_file(world)
     put(world, repo, {IGNORE: f'schema = 1\n\n[[ignore]]\ncode = "{INTERNAL}"\npath = "{BAD}"\nreason = "Kept."\n'})
     assert judged(world, repo) == (2, [*BOTH, ("E-IGNORE-CODE", f"{IGNORE}#ignore[0].code")])

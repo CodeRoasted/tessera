@@ -29,7 +29,7 @@ def others(order: str, line: int) -> str:
 @pytest.mark.parametrize("order", ORDERS.values(), ids=ORDERS)
 @pytest.mark.parametrize("kind", LINE)
 def test_each_line_of_a_conflict_names_the_first_five_that_say_otherwise(kind, order):
-    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    # refs: AC-652, ADR-40.2.2
     text = "".join(LINE[kind].replace("@", str("ABC".index(target) + 2)) + "\n" for target in order)
     found = {int(error.location.split(":")[1]): error.found.split("another at line ")[1]
              for error in moves.parse(text.encode("utf-8")).errors()}

@@ -119,7 +119,7 @@ class RecordedDocuments:
 
     def _told(self, reader: Callable[[bytes], T], blob: str, data: bytes, path: str | None = None) -> T | None:
         """What `reader` gives of `data`, the text `blob`; None where it fails on it, which each ask says (`leftout.again`):
-        of the file at `path` of the tree being read, else of the commit that holds the text (ADR-draft-32c1f8-13.2.5)."""
+        of the file at `path` of the tree being read, else of the commit that holds the text (ADR-40.2.5)."""
         with leftout.passing():
             if (reader, blob) in self._unread:
                 raise leftout.again(self._unread[reader, blob])

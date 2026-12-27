@@ -1,4 +1,4 @@
-"""The one reader of TOML (ADR-draft-32c1f8-13.2.4): `tomllib` behind the limits of a file that a stranger writes, which
+"""The one reader of TOML (ADR-40.2.4): `tomllib` behind the limits of a file that a stranger writes, which
 it would else meet as an exception that is no refusal, or in a time that is not linear."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from .numbers import MAX_DIGITS
 
 DEPTH_MAX = 32
 """The arrays and inline tables inside one another, and the dotted parts of one key, that a file holds at most
-(ADR-draft-32c1f8-13.2.1)."""
+(ADR-40.2.1)."""
 _PAST_DIGITS = 10 ** MAX_DIGITS
 
 _TOKEN = re.compile(r'''

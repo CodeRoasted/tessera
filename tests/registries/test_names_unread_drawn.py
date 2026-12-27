@@ -260,7 +260,7 @@ HISTORIES = int(os.environ.get("TESSR_TEST_DRAWN_HISTORIES", "12"))
 
 @pytest.mark.parametrize("place, seed", SEEDS)
 def test_histories_drawn_at_random_are_judged_as_without_their_version_that_fails(world, place, seed):
-    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    # refs: AC-654, ADR-40.2.5, ADR-5.2
     repository = Repository(world, place)
     found = []
     for number in range(HISTORIES):

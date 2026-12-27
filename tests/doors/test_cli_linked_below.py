@@ -110,7 +110,7 @@ def folder_again(clone: Clone, link: str) -> None:
 @pytest.mark.parametrize("template, link", [(OWN_FOLDER, "docs/dec/3-third"), (SHARED_FOLDER, "docs/dec/accepted")],
                          ids=["own", "shared"])
 def test_a_mint_judges_the_folder_of_its_own_document(world, template, link, way):
-    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    # refs: AC-655, AC-656
     clone = templated(world, template)
     lead(clone, link, way)
     refused(clone, link, way, typed("mint", "dec", "Third"))
@@ -121,7 +121,7 @@ def test_a_mint_judges_the_folder_of_its_own_document(world, template, link, way
 
 @pytest.mark.parametrize("way", WAYS)
 def test_a_mint_of_two_judges_both_before_the_first_number(world, way):
-    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    # refs: AC-655, AC-656
     clone = templated(world, OWN_FOLDER)
     lead(clone, "docs/dec/4-fourth", way)
     refused(clone, "docs/dec/4-fourth", way, typed("mint", "dec", "Third", "--also", "Fourth"))
@@ -145,7 +145,7 @@ def unstarted(world: World, way: str) -> tuple[Clone, str]:
 @pytest.mark.parametrize("command", ["mint aa New", "mint aa New --plan", "sync", "sync --plan", "draft stop",
                                      "draft stop --plan"])
 def test_the_folder_of_a_first_document_is_judged_before_its_ledger_is_started(world, command, way):
-    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    # refs: AC-655, AC-656
     clone, link = unstarted(world, way)
     if not command.startswith("draft"):
         (clone.path / MOVES).unlink()
@@ -156,7 +156,7 @@ def test_the_folder_of_a_first_document_is_judged_before_its_ledger_is_started(w
 
 @pytest.mark.parametrize("way", [OUT, INSIDE])
 def test_the_owner_is_asked_to_start_no_ledger_for_a_folder_that_is_refused(world, way):
-    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    # refs: AC-655, AC-656
     clone, link = unstarted(world, way)
     ran = at_a_console(world, clone.path, "draft", "stop", typed="y\n")
     assert (ran.code != 0, "[y/N]" in outcome(ran), way_out(link, "folder") in ran.err) == (True, False, True), \
@@ -167,7 +167,7 @@ def test_the_owner_is_asked_to_start_no_ledger_for_a_folder_that_is_refused(worl
 @pytest.mark.parametrize("command", ["mint dec Third", "sync"])
 @pytest.mark.parametrize("way", [OUT, INSIDE])
 def test_a_number_that_another_clone_takes_meanwhile_is_judged_again_before_it_is_granted(world, command, way):
-    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    # refs: AC-655, AC-656
     clone, remote, ref = templated(world, OWN_FOLDER), world.root / "remote.git", "refs/tessera/alloc/dec"
     was = world.git(remote, "rev-parse", ref)
     other = world.clone(remote, "other")
@@ -191,7 +191,7 @@ def test_a_number_that_another_clone_takes_meanwhile_is_judged_again_before_it_i
 @pytest.mark.parametrize("way", WAYS)
 @pytest.mark.parametrize("command", ["sync", "draft stop"])
 def test_a_grant_judges_every_draft_before_the_first_number(world, command, way):
-    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    # refs: AC-655, AC-656
     clone = templated(world, OWN_FOLDER)
     if command == "draft stop":
         assert clone.run("draft", "start").code == 0
@@ -207,7 +207,7 @@ def test_a_grant_judges_every_draft_before_the_first_number(world, command, way)
 @pytest.mark.parametrize("way", WAYS)
 @pytest.mark.parametrize("folder", ["docs/dec", "docs/new"])
 def test_a_registry_move_judges_every_document_before_the_first_file(world, folder, way):
-    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    # refs: AC-655, AC-656
     clone = landing_place(world)
     link = f"{folder}/2-second"
     lead(clone, link, way)
@@ -251,7 +251,7 @@ NAMED_ON_WINDOWS = pytest.mark.skipif(os.name == "nt", reason="Windows makes no 
 @pytest.mark.parametrize("true", [the_root, pytest.param(a_quoted_name, marks=NAMED_ON_WINDOWS),
                                   pytest.param(two_lines, marks=NAMED_ON_WINDOWS), another_repository])
 def test_a_storage_that_no_declaration_can_name_is_made_a_folder_again(world, true):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = landing_place(world)
     to = true(clone)
     shutil.rmtree(clone.path / DEC, ignore_errors=True)
@@ -262,7 +262,7 @@ def test_a_storage_that_no_declaration_can_name_is_made_a_folder_again(world, tr
 
 @pytest.mark.skipif(os.name == "nt", reason="git for Windows finds its hooks by another way")
 def test_the_hooks_of_a_folder_that_is_the_root_are_named_at_the_root(world):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world)
     clone.link("hooks", ".")
     world.git(clone.path, "config", "core.hooksPath", "hooks")
@@ -281,7 +281,7 @@ def printed(result: Result, begins: str) -> str:
 
 
 def test_a_file_reached_through_a_link_to_the_root_is_named_and_staged_at_the_root(world):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world)
     draft = clone.run("mint", "dec", "Third", "--provisional", "--json").json()["id"]
     write(clone.path, {"notes/cited.md": f"# Notes\n\nSee {draft}.\n"})
@@ -299,7 +299,7 @@ def test_a_file_reached_through_a_link_to_the_root_is_named_and_staged_at_the_ro
 # -- each `next:` line, to its end -----------------------------------------------------------------------------------
 
 def test_the_line_of_a_refused_move_moves_the_file_where_the_link_led(world):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = landing_place(world, {"docs/kept here/ours.md": "Ours.\n"})
     clone.link("docs/far", "kept here")
     clone.commit()
@@ -312,7 +312,7 @@ def test_the_line_of_a_refused_move_moves_the_file_where_the_link_led(world):
 
 
 def test_the_line_of_a_refused_declaration_declares_the_file_where_the_link_led(world):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = landing_place(world, {"docs/kept here/ours.md": "Ours.\n"}, REGISTRIES, None)
     clone.link("docs/far", "kept here")
     clone.commit()
@@ -337,7 +337,7 @@ def test_the_line_of_a_refused_declaration_declares_the_file_where_the_link_led(
 @pytest.mark.parametrize("registry, link, to, true", [
     ("dec", DEC, "kept", "docs/kept"), ("tasks", TASKS_FILE, "real.md", f"{TASKS}/real.md")])
 def test_no_draft_is_granted_in_a_storage_reached_through_a_link(world, command, how, registry, link, to, true):
-    # refs: AC-draft-32c1f8-7
+    # refs: AC-656
     clone = landing_place(world)
     if command == "draft stop":
         assert clone.run("draft", "start").code == 0
@@ -392,7 +392,7 @@ MOVES_A_FILE = ("subprocess.Popen", "open", "os.rename", "os.link")
     (MOVES_A_FILE, "DEC-001-first.md", "docs/far/near"), (("os.mkdir",), "near", "docs/far")],
     ids=["a-file", "a-folder"])
 def test_a_move_whose_folder_becomes_a_link_moves_nothing_out(world, events, words, folder):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world, {"docs/far/ours.md": "Ours.\n"})
     before = held(clone.secret.parent)
     swapped(clone, folder, events, words)
@@ -404,7 +404,7 @@ def test_a_move_whose_folder_becomes_a_link_moves_nothing_out(world, events, wor
 @FROM_A_FOLDER
 @pytest.mark.parametrize("registry, folder, given", [("dec", DEC, "DEC-3"), ("tasks", TASKS, "JOB-1")])
 def test_a_folder_that_becomes_a_link_after_the_grant_is_told_with_the_number(world, registry, folder, given):
-    # refs: AC-draft-32c1f8-6
+    # refs: AC-655
     clone = landing_place(world)
     before = held(clone.secret.parent)
     swapped(clone, folder, ("subprocess.Popen",), f"refs/tessera/alloc/{registry}")

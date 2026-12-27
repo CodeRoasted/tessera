@@ -1187,7 +1187,7 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
 def allow_storage(git: Git, state: DesiredState | None, key: str, path: str, is_file: bool,
                   then: Callable[[str], str] | None = None) -> None:
     """Refuse a command that would write a document of the Registry `key` at `path`, its folder or a file of its rows,
-    before it takes a number, where a link leads there (ADR-draft-32c1f8-13.2.6): out of the clone, as `ownfiles` says;
+    before it takes a number, where a link leads there (ADR-40.2.6): out of the clone, as `ownfiles` says;
     inside it, `E-CONVERGE-PATH`, its `next:` what `then` says of the true path, else that path declared, or, where the
     configuration takes no such path, the link undone."""
     kind = "file" if is_file else "folder"

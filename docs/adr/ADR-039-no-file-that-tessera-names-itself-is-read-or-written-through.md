@@ -25,7 +25,7 @@ that is read there.
   `.tessera/registries.toml`, `.tessera/ignore.toml`, `.tessera/moves`, `.tessera/.gitattributes`, `.gitattributes`,
   `views.toml` where the command names no other, and each file that `tessr setup agents` manages, `llms.txt` among them.
   So is a hook where `core.hooksPath` names a folder of the working tree. The knowledge folder has its own rule
-  (ADR-draft-32c1f8-13.2.9). The command that needs one is refused, and each door gives the refusal. So no byte of the
+  (ADR-40.2.9). The command that needs one is refused, and each door gives the refusal. So no byte of the
   target is in an answer, a message, a plan, a log, a record or a file that `tessr` writes. A key that the target holds
   would otherwise be named in the log of a CI job.
 - **The refusal** is `E-ENGINE-UNREACHABLE`, `found` naming the path, the link on it and the text of that link, which

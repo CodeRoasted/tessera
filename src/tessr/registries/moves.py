@@ -25,7 +25,7 @@ so each Citation of the released id is `E-CITE-STALE` with its rewrite under `<i
   `release-name\t<name>\t<g>`; `restore\t<id>\t<g>`; `restore-name\t<name>\t<g>`.
 
 A line of another kind, or with another count of fields, or a drafted act whose generation is no decimal number, a
-git conflict marker included, or a line that holds a number too long to be an Entry's (ADR-draft-32c1f8-13.2.3), is
+git conflict marker included, or a line that holds a number too long to be an Entry's (ADR-40.2.3), is
 `E-MOVES-LINE`; two
 `section` or `confirm` lines with one address, title and body (a five-field `section` line agreeing on any body) and
 different target addresses, or one section of another entry under two titles (`clashes`), two `relink` lines with one `<id>` and different paths, or two `released` lines with one
@@ -161,7 +161,7 @@ NAMED = 5
 
 class Apart:
     """The lines that state another value under the key a line states its own under, as the finding of that line lists
-    them, for every line in time linear in the lines (ADR-draft-32c1f8-13.2.2). A key keeps `NAMED` lines of one value at
+    them, for every line in time linear in the lines (ADR-40.2.2). A key keeps `NAMED` lines of one value at
     most, and twice as many in all: what it leaves out follows `NAMED` lines of another value, whichever value asks."""
 
     def __init__(self) -> None:
