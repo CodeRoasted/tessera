@@ -1706,7 +1706,7 @@ class _Origin:
     at: str | None = None
     owner: Registry | None = None
     introduced: str | None = None
-    """With `diff`, the introducing commit."""
+    """The introducing commit; None where the entry has no state for it."""
     entering: str = ""
     """What a message calls the first step, where an old tip holds the introducing commit: the rewrite that made it."""
     made: bool = False
@@ -1770,6 +1770,7 @@ class CitationJudge:
         self._written: dict[str, tuple[Tree, str]] = {}
         """The working tree and the path that each blob id `_tree_blob` gave for it names."""
         self._facts: dict[tuple[str, str, str, str | None], list[NodeFacts] | None] = {}
+        self._unread: dict[tuple[str, str, str, str | None], leftout.Unread] = {}
         self._probed: dict[bytes, Any] = {}
         self._locator_sets: dict[tuple[str, str, str], Locators] = {}
         self._beneath: dict[tuple[str, str], Tree] = {}
@@ -2035,6 +2036,8 @@ class CitationJudge:
         reader fails on it, for whoever asks to conclude nothing: at the file at `path` for the judged tree's, else at the
         commit that wrote it (`holding`)."""
         slot = self._facts_slot(blob, entry_id, registry)
+        if path is None and slot in self._unread:
+            raise leftout.again(self._unread[slot])
         if slot not in self._facts:
             key = self._facts_key(blob, entry_id, registry)
             cached = self._probed.pop(canonical_json(key), None)
@@ -2045,9 +2048,14 @@ class CitationJudge:
                 if data is None:
                     self._facts[slot] = None
                     return None
-                with leftout.refusing(path or entry_id, data, None if path is not None else partial(
-                        self.holding, split_row_id(blob)[0] if registry.is_file else blob, registry.path)):
-                    cached = self._computed_facts(data, entry_id, registry)
+                try:
+                    with leftout.refusing(path or entry_id, data, None if path is not None else partial(
+                            self.holding, split_row_id(blob)[0] if registry.is_file else blob, registry.path)):
+                        cached = self._computed_facts(data, entry_id, registry)
+                except leftout.Unread as exc:
+                    if path is None:
+                        self._unread[slot] = exc
+                    raise
                 self.index.put("node-facts", key, cached)
             nodes = cached["nodes"]
             self._facts[slot] = None if nodes is None else [NodeFacts(*row) for row in nodes]
@@ -2197,7 +2205,7 @@ class CitationJudge:
                     read = Verdict(citation, ASKED, diagnostic=reading.question(citation))
                 elif (credit := sections.introduced(citation.address, reading.credit, TREE)) != attribution:
                     origin = sections.origin(entry, credit, TREE) if _is_commit(credit) else None
-                    read = self._verdict(citation, credit, entry, origin, sections.moved)
+                    read, sure = self._verdict(citation, credit, entry, origin, sections.moved), sure and reading.sure
                 else:
                     read = verdict
             if read is None and verdict.kind != RESOLVES:
@@ -2720,7 +2728,7 @@ class CitationJudge:
         if introduced in timeline.position:
             state, owner = timeline.owned_at(introduced)
             steps = [(change.commit, change.after, after) for change, after in timeline.steps_after(introduced)]
-            return _Origin(state, steps + tail, owner=owner)
+            return _Origin(state, steps + tail, owner=owner, introduced=introduced)
         point = self.history.entry_point(timeline.tip, introduced) if timeline.tip is not None else None
         if point is not None:
             return self._entered_at(entry, introduced, point)
@@ -2768,18 +2776,52 @@ class CitationJudge:
             origin = self._entered_at(entry, line.wrote, point)
         return replace(origin, entering=told.step(line.tip), made=not told.squash)
 
-    def _start(self, entry: _Entry, origin: _Origin
+    def _start(self, entry: _Entry, origin: _Origin, address: str
                ) -> tuple[tuple[str, str] | None, list[tuple[str, tuple[str, str], Registry]], Registry]:
         """The entry's (path, document id) in the introducing commit, the steps (label, state after, its declaration)
         to the judged tree, from where that commit meets the entry's timeline, and the declaration the introducing
         commit's document id is read under: that of the entry's state where that commit meets its timeline
         (`_Origin.owner`), or, off the timeline, the introducing commit's own when it places the storage elsewhere
-        (`_introduced_state`)."""
-        owner = origin.owner if origin.owner is not None else entry.registry
-        if origin.diff is None:
-            return origin.state, origin.steps, owner
-        state, owner = self._introduced_state(entry, origin, owner)
+        (`_introduced_state`). A document that a reader fails on is passed over (`_before_unread`)."""
+        state, owner = origin.state, origin.owner if origin.owner is not None else entry.registry
+        if origin.diff is not None:
+            state, owner = self._introduced_state(entry, origin, owner)
+        if state is None or origin.introduced is None or self._reads(entry, origin.introduced, state, owner):
+            return state, origin.steps, owner
+        state, owner = self._before_unread(entry, origin, state, owner, address)
         return state, origin.steps, owner
+
+    def _before_unread(self, entry: _Entry, origin: _Origin, state: tuple[str, str], owner: Registry, address: str
+                       ) -> tuple[tuple[str, str], Registry]:
+        """The newest state before `state`, one that a reader fails on, that reads: what the entry was in the introducing
+        commit without it (ADR-draft-32c1f8-13.2.5); `state` itself where the timeline holds none. Of a line written in
+        the commit of `state`, only where the next state that reads gives `address` the same section: else nothing tells."""
+        timeline, at, own = entry.timeline, origin.introduced, False
+        found, held = (state, owner), timeline.position.get(origin.introduced, 0)
+        for place, change in enumerate(timeline.changes):
+            if timeline.position[change.commit] < held or change.after != found[0]:
+                continue
+            own = own or change.commit == at
+            if place + 1 == len(timeline.changes) or change.before is None:
+                return state, owner
+            found = change.before, timeline.owners[place + 1]
+            if self._reads(entry, at, *found):
+                break
+        else:
+            return state, owner
+        if own:
+            after = next((step for _, *step in origin.steps if self._reads(entry, at, *step)), None)
+            titles = [None if one is None else self._node_at(one[0][1], entry, self._reader(one[1], self._declared_by(entry, at)), address)
+                      for one in (found, after)]
+            if None in titles or titles[0].title != titles[1].title:
+                return state, owner
+        return found
+
+    def _reads(self, entry: _Entry, commit: str, state: tuple[str, str], owner: Registry) -> bool:
+        with leftout.passing():
+            self.read_facts(state[1], entry.entry_id, self._reader(owner, self._declared_by(entry, commit)))
+            return True
+        return False
 
     def _introduced_state(self, entry: _Entry, origin: _Origin, owner: Registry
                           ) -> tuple[tuple[str, str] | None, Registry]:
@@ -2848,7 +2890,7 @@ class CitationJudge:
             if boundary is not None and (boundary == TREE or self.history.before(tip, boundary, attribution)) \
                     and not self.history.readable(tip, attribution):
                 return self._before_boundary(citation, attribution, entry, boundary, now, sections)
-        state, steps, owner = self._start(entry, origin)
+        state, steps, owner = self._start(entry, origin, address)
         if state is None:
             return self._unreached(citation, attribution, entry, now, sections)
         reader = self._reader(owner, self._declared_by(entry, attribution))
@@ -3002,7 +3044,7 @@ class CitationJudge:
             origin = self._origin(entry, boundary, ())
             if origin.at is not None:
                 self._read_at_commits([origin.at])
-            state, _, owner = self._start(entry, origin)
+            state, _, owner = self._start(entry, origin, address)
             held = None if state is None else self._node_at(
                 state[1], entry, self._reader(owner, self._declared_by(entry, boundary)), address)
         granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
@@ -3297,11 +3339,8 @@ class _Sections:
         return self.neighbours.graph(path)
 
     def tokens(self, path: str, oid: str, data: Callable[[], bytes]) -> tuple[list[Citation], dict[int, int]]:
-        failed = partial(leftout.refusing, path, data(), partial(self.judge.holding, oid, path))
-        with leftout.passing(), failed():
+        with leftout.refusing(path, data(), partial(self.judge.holding, oid, path)):
             return tokens_of(self.judge.index, self.judge.state, path, oid, data)
-        with failed():  # as a file that is no markdown: what each line writes, whatever the reader of its blocks fails on
-            return tokens_of(self.judge.index, self.judge.state, "", oid, data)
 
     def kept(self, kind: str, commit: str, path: str, shape: pending.Shape, addresses: Iterable[str]) -> pending.Kept:
         return pending.Kept(self.judge.index, kind, {
@@ -3415,7 +3454,7 @@ class _Sections:
         if entry is None or not self._read(entry, commit):
             return None
         origin = self.origin(entry, credit, at)
-        state, steps, owner = self.judge._start(entry, origin)
+        state, steps, owner = self.judge._start(entry, origin, address)
         if state is None:
             return None
         reader = self.judge._reader(owner, self.judge._declared_by(entry, commit))
@@ -3512,10 +3551,11 @@ class _Sections:
         address = self.judge.state.as_declared(address)
         entry = self._entry(pending.entry_of(address), TREE)
         for change, owner in zip(entry.timeline.changes, entry.timeline.owners) if entry is not None else ():
-            before, after = (None if state is None else self.judge._node_at(state[1], entry, owner, address)
-                             for state in (change.before, change.after))
-            if (before.title if before is not None else None) != (after.title if after is not None else None):
-                return change.commit
+            with leftout.passing():
+                before, after = (None if state is None else self.judge._node_at(state[1], entry, owner, address)
+                                 for state in (change.before, change.after))
+                if (before.title if before is not None else None) != (after.title if after is not None else None):
+                    return change.commit
         return self.tree.commit
 
     def _entry(self, entry_id: str, at: str) -> _Entry | None:
@@ -3548,11 +3588,21 @@ class _Sections:
             history.listing_of(self.neighbours.tips)
             state, owner = self.judge._state_in(registry, number, self.beneath(commit))
             steps = [] if state is None else list(zip(*self.judge._timeline(commit, owner, state, registry, number)))
+        while state is not None and not self._reads(state, entry_id, owner):  # a version not read is not there
+            change, _ = steps.pop(0) if steps else (None, None)
+            state, owner = (None, owner) if change is None else (change.before, steps[0][1] if steps else owner)
         if state is None:
             return None
         timeline = Timeline(commit, history.positions(commit), [change for change, _ in steps], state, [],
                             [after for _, after in steps], owner)
         return _Entry(self.judge._reading(owner), entry_id, timeline, self.judge.read_facts(state[1], entry_id, owner), state[1])
+
+
+    def _reads(self, state: tuple[str, str], entry_id: str, owner: Registry) -> bool:
+        with leftout.passing():
+            self.judge.read_facts(state[1], entry_id, owner)
+            return True
+        return False
 
 
 def _declaration(registry: Registry) -> list[Any]:

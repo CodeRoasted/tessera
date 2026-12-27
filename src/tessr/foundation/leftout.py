@@ -289,6 +289,14 @@ def files() -> dict[str, Failure]:
             if place.commit == now.commit and place.path.startswith(now.scope)}
 
 
+def again(exc: Unread) -> Unread:
+    """`exc`, the failure of a version that is asked for again and not read twice, said for what asks now (`whole`)."""
+    left = _LEFT.get()
+    for place, failure in exc.files.items() if left is not None else ():
+        left.note(place, failure)
+    return exc
+
+
 def older_paths() -> set[str]:
     """The path of each older version that the request has not read so far."""
     left = _LEFT.get()

@@ -529,6 +529,8 @@ class Lists:
         texts = [text.encode("utf-8", "surrogateescape") for text in shape]
         self._line, self._outline = re.compile(_SECTION.join(map(re.escape, texts))), _outline(b"A-1.1".join(texts))
         self._credited: dict[Node, list[Line]] = {}
+        self._over: dict[Node, list[Side]] = {}
+        """Each version that a reader fails on, passed over: what stands before it."""
 
     def at(self, node: Node) -> list[Line]:
         """The lines of the shape in `node`, credited."""
@@ -544,21 +546,31 @@ class Lists:
         pending = [node]
         while pending:
             top = pending[-1]
-            if top in self._credited:
+            if top in self._credited or top in self._over:
                 pending.pop()
                 continue
             if (held := self.kept(top).read()) is not None:
                 self._credited[top] = held
                 continue
-            sides = [] if self.ends(top) else self.versions.sides(top)
-            before = [version for _, version in sides if version is not None and version not in self._credited]
-            if before:
-                pending += before
-                continue
-            self._credited[top] = self._read(top, sides)
+            with leftout.passing():
+                sides = [] if self.ends(top) else self._sides(top)
+                before = [version for _, version in sides if version is not None and version not in self._credited]
+                if before:
+                    pending += before
+                    continue
+                self._credited[top] = self._read(top, sides)
+            if top not in self._credited:
+                self._over[top] = self.versions.sides(top)
             pending.pop()
             if top == node:
                 self.kept(node).write(self._credited[node])
+
+    def _sides(self, node: Node) -> list[Side]:
+        """The version before `node` in each parent, or those before one passed over."""
+        sides = self.versions.sides(node)
+        while any(version in self._over for _, version in sides):
+            sides = [side for one in sides for side in self._over.get(one[1], [one])]
+        return list(dict.fromkeys(sides))
 
     def rewrote(self, sides: dict[str, Node | None], commit: str, other: str) -> bool:
         """Whether a commit that `commit` holds and `other` does not changed the lines of the shape in the file, whose
@@ -649,6 +661,8 @@ class Reading:
     credit: str
     line: str
     question: Callable[[Citation], Diagnostic] | None = None
+    sure: bool = True
+    """Whether every version that the line was read by was read, those of the files it cites included."""
 
 
 Readings = dict[tuple[str, int, int], Reading]
@@ -658,8 +672,8 @@ Readings = dict[tuple[str, int, int], Reading]
 def read(git: Git, sections: Sections, tree: Tree, blobs: dict[str, str], uncommitted: set[tuple[str, int]],
          refused: set[tuple[str, int]], unread: set[tuple[str, int]]) -> Readings:
     """The reading of each Citation of the lines of `tree` that blame credits to no commit (`uncommitted`) or refuses, by
-    path and line, and of the lines alike to them; none for a line that keeps blame's answer. `unread` gains the lines read
-    by a version that a reader failed on (`leftout`), with a reading or with none."""
+    path and line, and of the lines alike to them; none for a line that keeps blame's answer. `unread` gains the lines whose
+    file has a version among those read that a reader fails on (`leftout`): passed over, or where it cannot be, no reading."""
     paths = sorted({path for path, _ in uncommitted | refused}, key=lambda path: path.encode("utf-8", "surrogateescape"))
     texts = tree.read_many(paths)
     out: Readings = {}
@@ -670,8 +684,9 @@ def read(git: Git, sections: Sections, tree: Tree, blobs: dict[str, str], uncomm
             if places & uncommitted or places & refused:
                 unread |= places
                 with leftout.passing():
-                    out.update(file.read(shape, held, bool(places & uncommitted)))
-                    if whole():
+                    found = file.read(shape, held, bool(places & uncommitted))
+                    out.update(found if whole() else {place: replace(reading, sure=False) for place, reading in found.items()})
+                    if not file.failed:
                         unread -= places
     return out
 
@@ -685,17 +700,28 @@ class _File:
         self._older: dict[tuple[str, str], Addressed] = {}
         self._cited: dict[str, Addressed] = {}
         self._git_lines: dict[tuple[str, str], dict[int, int]] = {}
+        self.failed: dict[str, leftout.Unread] = {}
+        """The versions of the file that a reader fails on, by blob."""
         self._said: dict[int, tuple[list[Line], dict[str, Any]]] = {}
 
     def lines(self, oid: str, data: bytes) -> dict[Shape, list[tuple[int, list[Citation]]]]:
         return shaped(data, self.sections.tokens(self.path, oid, lambda: data)[0])
+
+    def _tokens(self, path: str, oid: str, data: bytes) -> tuple[list[Citation], dict[int, int]]:
+        if oid in self.failed:
+            raise leftout.again(self.failed[oid])
+        try:
+            return self.sections.tokens(path, oid, lambda: data)
+        except leftout.Unread as exc:
+            self.failed[oid] = exc
+            raise
 
     def read(self, shape: Shape, held: list[tuple[int, list[Citation]]], uncommitted: bool) -> Readings:
         """The readings of the lines `held` of one shape, one of which blame credits to no commit (`uncommitted`) or
         refuses."""
         sections = self.sections
         judged, leads, merging = sections.uncommitted, sections.leads(sections.uncommitted), bool(sections.merging)
-        parents = (self.tree.commit, *sections.merging)
+        parents = tuple(self._read_at(commit, shape) for commit in (self.tree.commit, *sections.merging))
         beneath = [commit for commit in parents if self._lines(commit, shape)]
         alone = len(held) == 1 and bool(beneath) and len(self._lines(beneath[0], shape)) == 1
         if alone and not uncommitted and not merging:
@@ -787,14 +813,26 @@ class _File:
         """The file's name in `commit`, a commit beneath the judged tree."""
         return self.sections.named(self.path, commit)
 
+    def _read_at(self, commit: str, shape: Shape) -> str:
+        """`commit`, or the one before it whose version of the file reads, as if those that a reader fails on were not there;
+        refused where a merge has several."""
+        while True:
+            with leftout.passing():
+                self._lines(commit, shape)
+                return commit
+            sides = self.versions.sides(self.versions.newest(commit, self._name(commit)))
+            if len(sides) != 1:
+                self._lines(commit, shape)
+            commit = sides[0][0]
+
     def _lines(self, commit: str, shape: Shape, path: str | None = None) -> list[tuple[int, tuple[str, ...]]]:
         """The lines of the shape in `commit`, each its number and Addresses; `path`, the file's name there, by default the
         one a commit beneath the judged tree knows it by."""
         path = path or self._name(commit)
         if (commit, path) not in self._older:
             data = self.sections.beneath(commit).read_many([path])[path]
-            tokens, self._git_lines[(commit, path)] = ([], {}) if data is None else self.sections.tokens(
-                path, self.git.object_oid("blob", data), lambda: data)
+            tokens, self._git_lines[(commit, path)] = ([], {}) if data is None else self._tokens(
+                path, self.git.object_oid("blob", data), data)
             self._older[(commit, path)] = _addressed(shaped(data or b"", tokens))
         return self._older[(commit, path)].get(shape, [])
 
@@ -864,7 +902,7 @@ class _File:
     def _cites(self, shape: Shape, node: Node, oid: str) -> list[tuple[int, tuple[str, ...]]]:
         if oid not in self._cited:
             data = self.sections.texts([oid])[oid]
-            self._cited[oid] = _addressed(shaped(data, self.sections.tokens(node[1], oid, lambda: data)[0]))
+            self._cited[oid] = _addressed(shaped(data, self._tokens(node[1], oid, data)[0]))
         return self._cited[oid].get(shape, [])
 
 
