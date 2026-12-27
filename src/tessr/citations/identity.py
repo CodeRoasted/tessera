@@ -2276,8 +2276,9 @@ class CitationJudge:
             for held in pending.shaped(texts[path] or b"", [item for item in table.citations if item.path == path]).values():
                 if not numbers.isdisjoint(number for number, _ in held):
                     alike |= {(path, number) for number, _ in held}
-        report = CitationJudge(self.git, self.index, self.state, self.heads, self.judge_tree).judge(
-            tree, table.restricted(lambda citation: (citation.path, citation.line) in alike), ())
+        with leftout.of(tree):
+            report = CitationJudge(self.git, self.index, self.state, self.heads, self.judge_tree).judge(
+                tree, table.restricted(lambda citation: (citation.path, citation.line) in alike), ())
         out: dict[tuple[str, int], frozenset[str]] = {}
         asked = {(path, line) for (path, line, _), reading in report.readings.items() if reading.question is not None}
         for (path, line, _), reading in report.readings.items():
