@@ -55,10 +55,14 @@ def recording(world, name: str = "recording") -> tuple[dict[str, str], Path]:
     return {"PATH": f"{directory}{os.pathsep}{world.env.get('PATH', os.environ.get('PATH', ''))}"}, log
 
 
-def counting(world, name: str = "recording") -> tuple[dict[str, str], Path]:
-    """`recording`, for a test that counts every git: the command starts one engine (`one_start`)."""
+def counting(world, name: str = "recording", engine: str = "") -> tuple[dict[str, str], Path]:
+    """`recording`, for a test that counts every git: the command starts one engine (`one_start`), and no engine of an
+    earlier command, whose git is not recorded, is left to serve it: one that a slow machine started a second time still
+    starts once `tessr system engine stop` has answered, and then takes the lock. `engine`: what else each process runs
+    (`one_start`)."""
+    world.stop_all()
     env, log = recording(world, name)
-    return {**env, **one_start(world.root / name / "one-start")}, log
+    return {**env, **one_start(world.root / name / "one-start", engine)}, log
 
 
 def told(argv: list[str]) -> str:
