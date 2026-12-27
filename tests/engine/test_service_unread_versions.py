@@ -14,13 +14,13 @@ from support.check import located
 from support.drafted import drafted_fixture, rows
 from support.lacking import ended, forgotten
 from support.oddfiles import (FILES, HEADINGS, NODES, NOTES, PARSER, ROW_KEYS, TWO, UNREADABLE, committed,
-                              failing_reader, item, odd_repo, put, unchecked)
+                              REGISTRIES, failing_reader, item, judged, odd_repo, put, unchecked)
 from support.restore import LEXICON, land
 from support.rewritten import CITING, UNHOOKED, forked
 from support.rewritten import NOTES as WORK
 from support.scopes import ENGINE, landed, scopes_fixture, spelled
 from support.view import ok
-from support.world import Result, World, run_bounded, write_lf
+from support.world import Result, World, local_repo_with, run_bounded, write_lf
 
 INTERNAL = "E-ENGINE-INTERNAL"
 JOBS = "docs/jobs.md"
@@ -244,6 +244,63 @@ def test_the_rows_that_the_versions_read_tell_are_judged_beside_one_that_fails(w
     assert said[0] == {f"{NOTES}:3:3": "tessr fix", f"{NOTES}:4:3": "tessr fix"}, f"the premise: {said[0]}"
     assert said[1].get(f"{NOTES}:4:3") == "tessr fix", f"its own versions read: {said[1]}"
     assert (found.code, set(said[1])) == (1, set(said[0])), f"no finding goes: {said[1]}"
+
+
+SHAPES = {"a sentence": lambda *numbers: "# Notes\n" + "".join(
+              f"\nRule {'ABC'[place]} is DEC-2.{number}.\n" for place, number in enumerate(numbers)),
+          "a list": listing,
+          "a table": lambda *numbers: "# Table\n\n| rule | state |\n|---|---|\n" + "".join(
+              f"| DEC-2.{number} | done |\n" for number in numbers)}
+ITEMS = ("Alpha", "Beta", "Gamma")
+INSERTED, TWICE = ("New", *ITEMS), ("Other", "New", *ITEMS)
+failing_versions = pytest.mark.parametrize("path", [NOTES, TWO], ids=["the-citing-file", "the-cited-one"])
+shapes = pytest.mark.parametrize("cites", SHAPES.values(), ids=SHAPES)
+
+
+def beside_its_twin(world, path: str, text: str, before: list[dict[str, str]], after: list[dict[str, str]],
+                    unstaged: dict[str, str]) -> list[tuple[int, list[tuple[str, str]]]]:
+    """What `check` finds in two histories, the second beside a reader that fails: they differ by one commit, which writes
+    in `path` nothing in the first, and in the second `text` and what the reader fails on."""
+    fails = failing_reader(world)
+    error = fails.read_text("utf-8")
+    fails.unlink()
+    said = []
+    for name, change in (("without", {"other.md": "Another file.\n"}), ("with", {path: f"{text}\n{UNREADABLE}\n"})):
+        repo = local_repo_with(world, FILES, REGISTRIES, name)
+        for files in (*before, change, *after):
+            committed(world, repo, files)
+        put(world, repo, unstaged)
+        if name == "with":
+            forgotten(world, repo)
+            write_lf(fails, error)
+        said.append(judged(world, repo))
+    return said
+
+
+@shapes
+@failing_versions
+def test_a_version_that_fails_between_a_citation_and_the_shift_hides_no_finding(world, path, cites):
+    # refs: AC-draft-32c1f8-5, ADR-6.2
+    """The version of the citing file holds its lines in the other order, so that git credits one to the next version."""
+    texts = {TWO: rules(*ITEMS), NOTES: cites(1, 2)}
+    without, beside = beside_its_twin(world, path, cites(2, 1) if path == NOTES else texts[path], [{TWO: texts[TWO]}, {NOTES: texts[NOTES]}],
+                                      [{path: texts[path], "other.md": "Its end.\n"}, {TWO: rules(*INSERTED)}], {})
+    assert (without[0], [code for code, _ in without[1]]) == (1, ["E-CITE-STALE"] * 2), f"the premise: {without}"
+    assert beside == without
+
+
+@shapes
+@failing_versions
+def test_rows_rightly_repaired_get_no_finding_beside_an_older_version_that_fails(world, path, cites):
+    # refs: AC-draft-32c1f8-5, ADR-6.2
+    """The lines were written beside that version, or in it, then repaired twice, the last time in the working tree."""
+    texts = {TWO: rules(*ITEMS), NOTES: cites(1, 2)}
+    without, beside = beside_its_twin(
+        world, path, texts[path], [{TWO: texts[TWO]}],
+        [{NOTES: texts[NOTES]}, {TWO: rules(*ITEMS), "other.md": "Its end.\n"}, {TWO: rules(*INSERTED)}, {NOTES: cites(2, 3)},
+         {TWO: rules(*TWICE)}], {NOTES: cites(3, 4)})
+    assert without == (0, []), "the premise"
+    assert beside == without
 
 
 @warmths
