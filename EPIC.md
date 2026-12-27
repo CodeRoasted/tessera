@@ -240,11 +240,11 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 17:20 UTC: `--join-6` is at ab063fba, with the judge's two last points and a third face of them
-repaired, and a test that draws such histories by chance. At work on it: the judge, and the whole Linux run
-([52142938074](https://github.com/CodeRoasted/tessera/actions/runs/52142938074)). The whole runs on Windows and macOS follow the
-judge's word. Before these repairs, on 8dda743c, the whole Linux run was green, 21,741 passed
-([52126875263](https://github.com/CodeRoasted/tessera/actions/runs/52126875263)).
+Last look: 2026-12-27 18:04 UTC: `--join-6` is at ab063fba, with the judge's two last points and a third face of them
+repaired, and a test that draws such histories by chance. **The whole Linux run on it is green: 19,226 tests passed**
+([52142938074](https://github.com/CodeRoasted/tessera/actions/runs/52142938074)). Corrected: the 21,741 written here for 8dda743c
+counted the first stage twice, whose tests run again in the parts: there it was 19,210. The judge is at work; the whole runs on Windows and macOS follow his
+word.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
