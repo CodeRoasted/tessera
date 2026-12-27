@@ -85,7 +85,16 @@ rounds found some of those reasons false. All were read again; a new one must be
 
 ## Questions for the owner
 
-None is open. Decided (H29): nothing that touches `src/tessr` lands on main before piece 7, but #442, which needs no merge
+1. **Writes through links on Windows: may one narrow limit stand in dev7?** Piece 5 keeps every write inside the clone. Links
+   that a branch brings are refused on every system, Windows included. On Linux and macOS a write also holds the folder
+   open, so that nothing can change its place meanwhile. Windows gives Python no way to open a file from an open folder:
+   there, a program that already runs on the same machine, with the right to change the clone, could swap a folder for a
+   link at the very instant of a write. No branch, no commit and no pull request can do it alone.
+   - Main has it on every system today, and with no such instant needed.
+   - Recommendation: let it stand for dev7, said in one sentence of the guide and of the decision record. To close it
+     takes calls to the system of Windows' own, a piece of work like piece 8, for the version after.
+
+Decided (H29): nothing that touches `src/tessr` lands on main before piece 7, but #442, which needs no merge
 and no reading here. After it come pieces 2, 4, 5 and 6, on a main that holds the names that change hands. Piece 5 ships
 in dev7; if time is short, another piece waits.
 
@@ -232,7 +241,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    a folder is opened there, no file. At work on b3222369: the whole Linux run
    ([52043327469](https://github.com/CodeRoasted/tessera/actions/runs/52043327469)) and the 113 changed test files on Windows
    ([52043362853](https://github.com/CodeRoasted/tessera/actions/runs/52043362853)): 3,671 passed and 56
-   failed, being sorted: the product's on Windows, or a premise of the test. The
+   failed, sorted: four by the product, repaired at c1b1a650; the others by
+   premises of the tests, at work; nothing private came out. The
    judge of the join refuses a76afd00 for now: a finding can be lost where an older version of a file cannot be read; a
    notice that takes a path out of a printed line; requests at once over a failing file. Honest use is main's, line for
    line. Repairs at work (`--join-5-repairs`).
