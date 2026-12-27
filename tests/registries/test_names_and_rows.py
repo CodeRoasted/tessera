@@ -186,3 +186,65 @@ def test_fix_on_a_branch_behind_an_exchange_moves_no_row_of_the_other_document(w
     assert rows.plan() == rows.right(), "the premise"
     rows.opens_with(5, "Scope")
     assert rows.plan().splitlines()[-1] == "- DEC-6.2", rows.plan()
+
+
+def behind(rows: Rows) -> None:
+    """`main` exchanged the files of DEC-5 and DEC-6 and recorded it; the branch at hand forked before."""
+    rows.git("branch", "-q", "behind")
+    rows.names.on_main(lambda: rows.rename({"old": "other", "other": "old"}))
+    rows.git("checkout", "-q", "main")
+    rows.recorded()
+    rows.git("checkout", "-q", "behind")
+    rows.homes = dict(HOMES)
+
+
+def merged(rows: Rows) -> None:
+    """`main` merged, git's conflicts settled by hand: each document, as this branch has it, at the name `main` gave it."""
+    rows.names.world.git(rows.names.repo, "merge", "-q", "--no-commit", "--no-ff", "main", check=False)
+    rows.homes.update({5: "other", 6: "old"})
+    for number in (5, 6):
+        rows.names.write(rows.homes[number], rows.text(number))
+    rows.names.commit("main, merged")
+    rows.names.service.fix(False)
+    assert (rows.plan(), rows.found("worktree")) == (rows.right(), [])
+    assert rows.names.ends(5, 6, tree="HEAD") == {
+        "DEC-5": (at("other"), title_of(document(5))), "DEC-6": (at("old"), title_of(document(6)))}
+
+
+def test_on_a_branch_behind_an_exchange_a_row_that_cites_a_new_section_waits_for_the_merge(world):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    """DEC-5 gets a fourth section. The Ledger has DEC-5 at the file that holds DEC-6's document here, which has three, so
+    the right row was refused `E-CITE-SECTION`, and its author told to correct the address."""
+    rows = Rows(world)
+    behind(rows)
+    rows.sections[5].append("Costs")
+    rows.names.write("old", rows.text(5))
+    rows.cited.append((5, "Costs"))
+    rows.write()
+    at_line = rows.plan().splitlines().index("- DEC-5.4") + 1
+    for tree in ("staged", "HEAD"):
+        found = rows.names.errors(tree)
+        assert [error["code"] for error in found if error["location"].startswith(f"{PLAN}:{at_line}:")] == ["E-CITE-STALE"]
+        assert {error["next"] for error in found} == {"git merge main"}, found
+        rows.names.commit("a section and its row")
+    assert rows.names.service.fix(False)["next"] == "git merge main"
+    assert rows.plan() == rows.right()
+    merged(rows)
+
+
+def test_a_branch_that_edited_every_document_of_an_exchange_of_main_is_asked_for_the_merge_alone(world):
+    # refs: AC-28, ADR-5.2
+    """No file of the branch holds a text of the fork any more: the names are still as the fork had them, and it is
+    `main` that changed them, so no relink is offered."""
+    rows = Rows(world)
+    behind(rows)
+    for number in (5, 6):
+        rows.sections[number].append("Costs")
+        rows.names.write(rows.homes[number], rows.text(number))
+    rows.names.commit("each document edited")
+    found = rows.names.errors("HEAD")
+    assert {error["code"] for error in found} >= {"E-ENTRY-UNBOUND"}, found
+    assert {error["next"] for error in found} == {"git merge main"}, found
+    assert rows.names.service.fix(False)["next"] == "git merge main"
+    assert rows.plan() == rows.right()
+    merged(rows)
