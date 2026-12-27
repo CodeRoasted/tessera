@@ -188,8 +188,6 @@ def test_a_top_that_a_shell_reads_otherwise_is_one_operand(world, tmp_path, top)
     assert ran.returncode == 0 and adopted(world, moved) == ["docs/specs/a.md"], line + ran.stderr
 
 
-@pytest.mark.xfail(os.name == "nt", strict=True, raises=AssertionError, reason="on Windows the folder a command is run in "
-                   "keeps its link's name, and a path typed there is refused E-ADOPT-OUTSIDE")
 def test_at_the_top_reached_by_a_link_no_line_opens_with_a_cd(world, tmp_path):
     # refs: AC-39, ADR-26.2.24.2
     repo = specs(world, tmp_path, "a.md")
@@ -200,6 +198,142 @@ def test_at_the_top_reached_by_a_link_no_line_opens_with_a_cd(world, tmp_path):
     below = printed(ok(world.tessr(link / "docs", "adopt", "specs", "--plan", env={"PWD": str(link / "docs")}), "plan"))
     ran = sh(world, tmp_path, link / "docs", below)
     assert re.match("cd (/|[A-Z]:/)", below) and ran.returncode == 0 and adopted(world, repo) == ["docs/specs/a.md"], below
+
+
+def short_name(path: Path) -> Path:
+    """`path` as Windows also names it, each long name cut to eight characters: `C:/Users/RUNNER~1/…`."""
+    import ctypes  # Windows only
+    held = ctypes.create_unicode_buffer(1024)
+    assert ctypes.WinDLL("kernel32").GetShortPathNameW(str(path), held, len(held)), path
+    return Path(held.value)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="short names are Windows' own")
+@pytest.mark.parametrize("command", ["adopt", "fix"])
+def test_at_the_top_written_by_its_short_name_a_typed_path_is_the_clones(world, tmp_path, command):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = specs(world, tmp_path, "a.md")
+    short = short_name(repo)
+    if short == repo:
+        pytest.skip("this disk gives no short name")
+    plain, typed = (world.tessr(at, command, "docs/specs/a.md", "--plan") for at in (repo, short))
+    if plain.code != 0:
+        pytest.fail(f"the premise, by the long name: {plain}")
+    assert (typed.code, typed.out, typed.err) == (plain.code, plain.out, plain.err), typed
+
+
+def junction(path: Path, to: Path) -> Path:
+    import _winapi  # Windows only
+    _winapi.CreateJunction(str(to), str(path))
+    return path
+
+
+def linked(path: Path, to: Path) -> Path:
+    path.symlink_to(to, target_is_directory=True)
+    return path
+
+
+windows = pytest.mark.skipif(os.name != "nt", reason="junctions and short names are Windows' own")
+LEADS = [pytest.param(linked, id="link"), pytest.param(junction, id="junction", marks=windows)]
+
+
+@pytest.fixture(params=["link", pytest.param("junction", marks=windows), pytest.param("short", marks=windows)])
+def reached(request, world, tmp_path) -> tuple[Path, Path]:
+    """A clone, and its folder by another name that leads there."""
+    repo = specs(world, tmp_path, "a.md")
+    if request.param == "short":
+        other = short_name(repo)
+        if other == repo:
+            pytest.skip("this disk gives no short name")
+        return repo, other
+    return repo, {"link": linked, "junction": junction}[request.param](world.root / "other", repo)
+
+
+def said(world, at: Path, *argv: str, stdin: bytes | None = None) -> tuple[int, str, str]:
+    result = world.tessr(at, *argv, stdin=stdin)
+    return result.code, result.out, result.err
+
+
+@pytest.mark.parametrize("folder, typed", [("", "docs/specs/a.md"), ("docs", "specs/a.md"), ("docs/specs", "../specs/a.md"),
+                                           ("docs/specs", "a.md")], ids=["top", "below", "up and down", "beside"])
+def test_a_typed_path_is_the_clones_by_whatever_name_its_folder_was_reached(world, reached, folder, typed):
+    # refs: AC-187
+    repo, other = reached
+    for argv in (("adopt", typed, "--plan"), ("fix", typed, "--plan"), ("check", "--path", typed)):
+        if argv[0] == "check":
+            write_lf(repo / "docs/specs/a.md", "# a\n\nSee SPEC-99.\n")
+        plain = said(world, repo / folder, *argv)
+        assert "OUTSIDE" not in plain[2] and "E-CLI-USAGE" not in plain[2], plain
+        assert argv[0] == "fix" or "docs/specs/a.md" in plain[1] + plain[2], plain
+        assert said(world, other / folder, *argv) == plain, argv
+
+
+def test_a_path_outside_is_refused_by_whatever_name_the_clones_folder_was_reached(world, reached):
+    # refs: AC-187
+    repo, other = reached
+    write_lf(repo.parent / "beside.md", "# Beside\n")
+    for at in (repo, other):
+        for typed in ("../beside.md", str(repo.parent / "beside.md")):
+            adopt, fix = (said(world, at, command, typed, "--plan") for command in ("adopt", "fix"))
+            assert adopt[0] == 1 and "error[E-ADOPT-OUTSIDE]" in adopt[2], (at, typed, adopt)
+            assert fix[0] == 1 and "error[E-CLI-USAGE]" in fix[2], (at, typed, fix)
+
+
+@pytest.mark.parametrize("lead", [LEADS[0], pytest.param(junction, id="junction", marks=[windows, pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="a junction of the clone is taken for a folder, from its own top too: adopt "
+    "takes a document outside the clone through it")])])
+def test_a_link_of_the_clone_that_leads_outside_is_refused_by_whatever_name_its_folder_was_reached(world, reached, lead):
+    # refs: AC-187
+    repo, other = reached
+    away = world.root / "away"
+    away.mkdir()
+    write_lf(away / "b.md", "# Away\n")
+    lead(repo / "docs/specs/out", away)
+    plain = said(world, repo, "adopt", "docs/specs/out/b.md", "--plan")
+    assert plain[0] == 1 and "error[E-ADOPT-" in plain[2], plain
+    assert said(world, other, "adopt", "docs/specs/out/b.md", "--plan") == plain
+    for at in (repo, other):
+        stood = said(world, at / "docs/specs/out", "adopt", "b.md", "--plan")
+        assert stood[0] != 0 and "error[" in stood[2], (at, stood)
+    assert (away / "b.md").read_text("utf-8") == "# Away\n" and adopted(world, repo) == []
+
+
+@pytest.mark.parametrize("folder, typed, code", [
+    ("", "docs/specs/named.md", "SYMLINK"), ("docs/specs", "named.md", "SYMLINK"), ("docs", "specs/named.md", "SYMLINK"),
+    ("", "docs/way/a.md", "OUTSIDE"), ("docs/specs", "../way/a.md", "OUTSIDE")],
+    ids=["a link", "a link beside", "a link below", "through a link", "up and through a link"])
+def test_a_link_that_a_typed_path_names_is_met_and_not_followed(world, reached, folder, typed, code):
+    # refs: AC-187, ADR-5
+    """The document that the link leads to is one that `tessr adopt` takes by its own path."""
+    repo, other = reached
+    (repo / "docs/specs/named.md").symlink_to("a.md")
+    linked(repo / "docs/way", repo / "docs/specs")
+    assert said(world, repo, "adopt", "docs/specs/a.md", "--plan")[0] == 0
+    for at in (repo, other):
+        refused = said(world, at / folder, "adopt", typed, "--plan")
+        assert refused[0] == 1 and f"error[E-ADOPT-{code}]" in refused[2], (at, refused)
+
+
+@pytest.mark.parametrize("lead", LEADS)
+def test_a_path_typed_in_a_folder_that_a_link_of_the_clone_leads_to_is_that_folders(world, tmp_path, lead):
+    # refs: AC-187
+    repo = specs(world, tmp_path, "a.md")
+    lead(repo / "short", repo / "docs/specs")
+    assert said(world, repo / "short", "adopt", "a.md", "--plan") == said(world, repo / "docs/specs", "adopt", "a.md", "--plan")
+
+
+@windows
+def test_an_absolute_path_by_short_names_is_the_clones(world, tmp_path):
+    # refs: AC-187
+    repo = specs(world, tmp_path, "a.md")
+    short = short_name(repo)
+    if short == repo:
+        pytest.skip("this disk gives no short name")
+    plain, typed = (said(world, repo, "adopt", str(at / "docs/specs/a.md"), "--plan") for at in (repo, short))
+    assert plain[0] == 0 and typed == plain
+    plain, typed = (said(world, repo, "check", "--propose", str(at / "docs/specs/a.md"), stdin=b"# a\n\nSee SPEC-99.\n")
+                    for at in (repo, short))
+    assert "docs/specs/a.md:3:" in plain[1] + plain[2] and typed == plain, typed
 
 
 def test_in_a_linked_worktree_a_line_names_that_worktree(world, tmp_path):
