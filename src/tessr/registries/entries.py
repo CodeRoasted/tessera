@@ -25,7 +25,6 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from functools import cached_property
 from typing import Any, Callable, Iterable
 
 from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at_many, relocated
@@ -33,7 +32,7 @@ from ..config.template import NUMBERED, REFUSED, BoundTemplate
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, row_keys
 from ..foundation import leftout, wire
 from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, is_utf8, operand
-from ..foundation.gitio import INDEX_FILE_ENV, Git, remembered
+from ..foundation.gitio import INDEX_FILE_ENV, Git, kept_property, remembered
 from ..foundation.landing import beyond_head, changes, commit_staged, free, named_file
 from . import history
 from .index import IN_FLIGHT, UNREAD_ROWS, DerivedIndex
@@ -204,12 +203,12 @@ class Judgement:
                 self.tree.blobs([place])[place], lambda place=place: self.tree.read(place), place)
                 for place in (self.registry.repo_path(row.locator), path))
 
-    @cached_property
+    @kept_property
     def one_unbound(self) -> bool:
         """Whether one entry alone is unbound."""
         return sum(1 for entry in self.entries.values() if entry.state == UNBOUND) == 1
 
-    @cached_property
+    @kept_property
     def stating(self) -> dict[int | None, list[str]]:
         """The unregistered candidates that may be an unbound entry's, by the number that each one's name or row states, None
         for none (`sole_candidate`)."""
@@ -224,13 +223,13 @@ class Judgement:
                 out[outcome.number if outcome.kind == NUMBERED else None].append(member)
         return out
 
-    @cached_property
+    @kept_property
     def places(self) -> frozenset[str]:
         """Every candidate and every place of an entry, as a line of the moves file names it (`declared_place`)."""
         return frozenset(declared_place(self.registry, member) for member in
                          (*self.candidates, *(entry.member for entry in self.entries.values() if entry.member)))
 
-    @cached_property
+    @kept_property
     def _second_of(self) -> dict[int, SecondDocument]:
         return {second.number: second for second in self.seconds.values()}
 

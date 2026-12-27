@@ -17,7 +17,7 @@ from __future__ import annotations
 import heapq
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from functools import cached_property, lru_cache
+from functools import cached_property
 from typing import Any, Callable, Iterable, TypeVar
 
 from ..config.config import ROOT
@@ -70,6 +70,12 @@ class Turn:
     moved: dict[int, str]
     left: dict[int, str]
     filled: int | None
+
+    @cached_property
+    def files_said(self) -> str:
+        """The files that changed names, in the words of a `next:`, the same for each entry of the turn."""
+        homes = [in_next(path, "") for path in _ordered(self.moved.values())]
+        return f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
 
 
 class Reading:
@@ -628,16 +634,13 @@ class ChangedNames:
         if turn.filled is not None:
             return self._emptied(turn, turn.filled)
         if self._once(self._two_readings, turn):
-            files = _files_said(self._once(self._moved_to, turn))
+            files = turn.files_said
             return (f"if the files changed names: {self._way(turn, number, chosen=True)}; if each number is right where it stands: give "
                     f"{files} each a new title")
         return self._way(turn, number)
 
     def _writable(self, turn: Turn) -> bool:
         return all(map(is_utf8, turn.moved.values()))
-
-    def _moved_to(self, turn: Turn) -> tuple[str, ...]:
-        return tuple(_ordered(turn.moved.values()))
 
     def _two_readings(self, turn: Turn) -> bool:
         """Whether `turn` is an exchange or a longer round, which no line answered yet: the files changed names, or each
@@ -766,12 +769,6 @@ class ChangedNames:
         return any(blob == blobs.get(path) != files.get(path) for path, blob in forked.items()) or any(
             path in forked and owner(forked[path]) == number and (path not in files or owner(files[path]) not in (None, number))
             for number, path in turn.moved.items())
-
-
-@lru_cache(maxsize=16)  # each entry of a turn has the same files in its `next:`
-def _files_said(paths: tuple[str, ...]) -> str:
-    homes = [in_next(path, "") for path in paths]
-    return f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
 
 
 def changed_names(git: Git, index: DerivedIndex, judgement: Judgement, coordinate: str | None,
