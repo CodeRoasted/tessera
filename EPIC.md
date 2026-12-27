@@ -242,7 +242,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 18:25 UTC: `--join-6` is at ab063fba. The whole Linux run on it is green: 19,226 tests passed
+Last look: 2026-12-27 19:04 UTC: `--join-6` is at ab063fba. The whole Linux run on it is green: 19,226 tests passed
 ([52142938074](https://github.com/CodeRoasted/tessera/actions/runs/52142938074)); an earlier 21,741 written here counted the first stage
 twice. The judge holds all of it for sound but one rare part: names that change hands beside a merge commit whose own
 version cannot be read. Decided by the owner's rule, that Tessera asks where one state can mean two things: it chooses no side
