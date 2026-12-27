@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from support.builds import engine_serving
-from support.world import World
+from support.world import WAIT_SECONDS, World
 from tessr.citations.directives import IGNORE
 
 FACTOR = 4
@@ -419,7 +419,7 @@ class Judged:
                 time.sleep(0.02)
                 if _spent(pid) - began > cap:
                     client.kill()
-                    client.wait()
+                    client.wait(timeout=WAIT_SECONDS)
                     self._kill(pid)
                     raise Endless(f"tessr {' '.join(argv)}: more than {cap:.0f} s of processor time")
             used = _spent(pid) - began
