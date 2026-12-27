@@ -204,6 +204,26 @@ class Judgement:
                 for place in (self.registry.repo_path(row.locator), path))
 
     @cached_property
+    def one_unbound(self) -> bool:
+        """Whether one entry alone is unbound."""
+        return sum(1 for entry in self.entries.values() if entry.state == UNBOUND) == 1
+
+    @cached_property
+    def stating(self) -> dict[int | None, list[str]]:
+        """The unregistered candidates that may be an unbound entry's, by the number that each one's name or row states, None
+        for none (`sole_candidate`)."""
+        out: dict[int | None, list[str]] = defaultdict(list)
+        for member in self.unregistered:
+            if member in self.earlier_files or member in self.seconds:
+                continue
+            if self.registry.is_file:
+                row = self.rows.find(self.registry.locator(member)[len(LOCATOR_MARK):])
+                out[row.number if row is not None else None].append(member)
+            elif (outcome := self.registry.template.parse(self.registry.locator(member))).kind != REFUSED:
+                out[outcome.number if outcome.kind == NUMBERED else None].append(member)
+        return out
+
+    @cached_property
     def places(self) -> frozenset[str]:
         """Every candidate and every place of an entry, as a line of the moves file names it (`declared_place`)."""
         return frozenset(declared_place(self.registry, member) for member in
@@ -1755,23 +1775,11 @@ def sole_candidate(registry: Registry, judgement: Judgement, entry: EntryState,
     one `offers` refuses the entry (`changed_names.ChangedNames.offers`); a file it refuses the entry of this registry
     that `moved_files` names is not that entry's. Nor is a second document at a place (`Judgement.seconds`), nor one that
     `titled` says has not the entry's last title (`kept_places.LastTitles`)."""
-    moved = {member: found for member, found in judgement.moved_files.items()
-             if found.registry != registry.key or offers(found.entry.row.number, member)}
-    alone = sum(1 for other in judgement.entries.values() if other.state == UNBOUND) == 1
     found = []
-    for member in judgement.unregistered:
-        if member in moved or member in judgement.earlier_files or member in judgement.seconds \
-                or not offers(entry.row.number, member):
-            continue
-        if registry.is_file:
-            row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):])
-            stated = row.number if row is not None else None
-        else:
-            outcome = registry.template.parse(registry.locator(member))
-            if outcome.kind == REFUSED:
-                continue
-            stated = outcome.number if outcome.kind == NUMBERED else None
-        if stated == entry.row.number or (stated is None and alone):
+    for member in (*judgement.stating.get(entry.row.number, ()), *(judgement.stating.get(None, ()) if judgement.one_unbound else ())):
+        moved = judgement.moved_files.get(member)
+        if (moved is None or moved.registry == registry.key and not offers(moved.entry.row.number, member)) \
+                and offers(entry.row.number, member):
             found.append(member)
     return found[0] if len(found) == 1 and titled(entry.row.number, found[0]) else None
 

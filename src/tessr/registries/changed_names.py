@@ -133,6 +133,7 @@ class ChangedNames:
     """The blob of each entry's document, by number."""
     stands: dict[int, list[str]] = field(default_factory=dict)
     """The files that hold the document of an entry whose home no longer holds it, by number."""
+    _asked_unbound: tuple[dict[int, EntryState], list[EntryState], dict[str, list[int]]] | None = None
 
     @cached_property
     def members(self) -> frozenset[int]:
@@ -250,9 +251,7 @@ class ChangedNames:
         """The files that hold the document of entry `number`: those of a change of names, else the unregistered files
         that are its by the record."""
         if (number, titles) not in self._own:
-            self._own[number, titles] = self._stands_at(number, titles) or [
-                path for path in self.judgement.unregistered
-                if self.judgement.recorded.holds(number, self.reading.blobs[path]) or titles and self._owners[path] == number]
+            self._own[number, titles] = self._stands_at(number, titles) or self._unregistered_of[titles].get(number, [])
         return self._own[number, titles]
 
     @cached_property
@@ -260,9 +259,46 @@ class ChangedNames:
         return {}
 
     @cached_property
-    def _owners(self) -> dict[str, int | None]:
-        """The entry whose document each unregistered file is by the record."""
-        return {path: self.judgement.owner(path) for path in self.judgement.unregistered}
+    def _unregistered_of(self) -> dict[bool, dict[int | None, list[str]]]:
+        """The unregistered files that are each entry's by the record, with titles and without."""
+        out: dict[bool, dict[int | None, list[str]]] = {True: defaultdict(list), False: defaultdict(list)}
+        for path in self.judgement.unregistered:
+            holders = self.judgement.recorded.holders(self.reading.blobs[path])
+            for number in holders:
+                out[False][number].append(path)
+            for number in {*holders, self.judgement.owner(path)}:
+                out[True][number].append(path)
+        return out
+
+    def several(self, path: str, unbound: dict[int, EntryState]) -> list[EntryState]:
+        """Those of `unbound`, by number, that `offers` gives the file at `path`, no title asked, in number order: one list for
+        every file whose text nothing tells."""
+        if self.reading is None:
+            return self._undecided(unbound)[0]
+        if path in self.inherited:
+            return []
+        blob = self.reading.blobs.get(path)
+        holders = self.judgement.recorded.holders(blob)
+        others = self._standing[False].get(path, frozenset()) | self._of_text.get(blob, frozenset())
+        if holders or others:
+            return [unbound[number] for number in sorted((holders | others) & unbound.keys())
+                    if self.offers(number, path, titles=False)]
+        free, own = self._undecided(unbound)
+        return free if path not in own else [unbound[number] for number in
+                                             sorted([*(entry.row.number for entry in free), *own[path]])]
+
+    def _undecided(self, unbound: dict[int, EntryState]) -> tuple[list[EntryState], dict[str, list[int]]]:
+        """Those of `unbound` that no file is known to be, and the others by each file that may be theirs."""
+        if self._asked_unbound is None or self._asked_unbound[0] is not unbound:
+            free, own = [], defaultdict(list)
+            for number, entry in unbound.items():
+                files = self._own_files(number, False) if self.reading is not None else []
+                for path in files:
+                    own[path].append(number)
+                if not files:
+                    free.append(entry)
+            self._asked_unbound = unbound, free, own
+        return self._asked_unbound[1:]
 
     @cached_property
     def _of_text(self) -> dict[str, frozenset[int]]:
@@ -459,19 +495,26 @@ class ChangedNames:
                 and path not in judgement.stated_pending and path not in judgement.earlier_files
                 and path not in self.inherited and not self._blank(reading.blobs[path])]
         landed = judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate
+        beside = any(path in reading.files for path in here)
         doubtful = [number for number, entry in sorted(judgement.entries.items())
                     if entry.row.state == ACTIVE and entry.path in reading.blobs and number not in self.members
                     and (landed or reading.files.get(entry.path) != reading.blobs[entry.path]
-                         or any(path in reading.files for path in here))
+                         or beside)
                     and not judgement.as_recorded(number, entry.path)] if here else []
         if not doubtful:
             return {}
-        known = {path: self._recorded_title(path) for path in here if not recorded.knows(reading.blobs[path])}
+        titled, untitled = defaultdict(list), set()
+        for path in here:
+            if not recorded.knows(reading.blobs[path]):
+                if self._recorded_title(path):
+                    titled[judgement.owner(path)].append(path)
+                else:
+                    untitled.add(path)
+        order = {path: at for at, path in enumerate(here)}
         for number in doubtful:
             entry = judgement.entries[number]
             places = {registry.repo_path(place) for place in recorded.places(number)} | {judgement.lines.get(number)}
-            files = [path for path, titled in known.items()
-                     if (judgement.owner(path) == number if titled else path in places)]
+            files = sorted([*titled[number], *(place for place in places if place in untitled)], key=order.__getitem__)
             if not files or recorded.knows(reading.blobs[entry.path]) or self._recorded_title(entry.path):
                 continue
             if landed or reading.files.get(entry.path) != reading.blobs[entry.path] or any(path in reading.files for path in files):
@@ -577,12 +620,15 @@ class ChangedNames:
             return self.merge_next
         if turn.filled is not None:
             return self._emptied(turn, turn.filled)
-        if self._two_readings(turn):
-            homes = [in_next(path, "") for path in _ordered(turn.moved.values())]
-            files = f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
+        if self._once(self._two_readings, turn):
+            files = self._once(self._files_said, turn)
             return (f"if the files changed names: {self._way(turn, number, chosen=True)}; if each number is right where it stands: give "
                     f"{files} each a new title")
         return self._way(turn, number)
+
+    def _files_said(self, turn: Turn) -> str:
+        homes = [in_next(path, "") for path in _ordered(turn.moved.values())]
+        return f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
 
     def _two_readings(self, turn: Turn) -> bool:
         """Whether `turn` is an exchange or a longer round, which no line answered yet: the files changed names, or each

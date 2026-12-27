@@ -234,9 +234,13 @@ class RecordedDocuments:
     def _with_title(self, title: str) -> frozenset[int]:
         return self._whole._by_title.get(title, frozenset()) - self.elsewhere
 
+    def holders(self, blob: str | None) -> frozenset[int]:
+        """The entries that the text is recorded for, wherever their numbers were given."""
+        return self._whole._by_text.get(blob, frozenset())
+
     def holds(self, number: int, blob: str | None) -> bool:
         """Whether the text is recorded for the entry, for another too or not, wherever the number was given."""
-        return blob is not None and number in self._whole._by_text.get(blob, ())
+        return number in self.holders(blob)
 
     def knows(self, blob: str) -> bool:
         """Whether the text is recorded for an entry, one or more."""

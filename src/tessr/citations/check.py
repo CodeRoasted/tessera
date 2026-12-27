@@ -3287,11 +3287,12 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     by_number = {entry.row.number: entry for entry in unbound}
     released = {number for number, entry in judgement.entries.items() if entry.state == RELEASED}
     waiting = names.next_of if names is not None else lambda member: None
+    said: list[Any] = []
 
     def possible(member: str) -> list[EntryState]:
         """The unbound entries that the file may be: several, where no text tells them apart, else the one that its title does
         not tell apart either."""
-        several = [entry for entry in unbound if names is None or names.offers(entry.row.number, member, titles=False)]
+        several = unbound if names is None else names.several(member, by_number)
         return several if len(several) > 1 or names is None else \
             [entry for entry in several if names.offers(entry.row.number, member)]
 
@@ -3349,7 +3350,9 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             return f"if it is that entry: {moving.LINE_ELSEWHERE_NEXT}; if it is a new document: {adopt}"
         if len(entries) == 1:
             return f"if it is that entry: {command('tessr relink', [entries[0].entry_id, member])}; if it is a new document: {adopt}"
-        listed = ", ".join(entry.entry_id for entry in entries)
+        if not said or said[0] is not entries:  # one list for every file that nothing tells
+            said[:] = entries, ", ".join(entry.entry_id for entry in entries)
+        listed = said[1]
         return (f"if it is one of the unbound entries {listed}: {command('tessr relink', [Blank('<its id>'), member])}; if it is a new document: "
                 f"{adopt}")
 
