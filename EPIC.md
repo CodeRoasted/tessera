@@ -85,7 +85,14 @@ rounds found some of those reasons false. All were read again; a new one must be
 
 ## Questions for the owner
 
-None is open. Decided (H36): #443 lands as it is; the 18 tests absent on Windows or macOS are repaired on
+1. **The words of a finding when very many documents change names in one round.** Each finding's `next:` names every file
+   of the round, so the answer grows with the square of their number. `check --tree staged`, here: 800 documents 3.6 s and
+   12.5 MB of text, 1,600 11.1 s, 3,200 40 s; the engine itself takes 2.4 s at 1,600. The three other costs of a change of names in a
+   large registry are repaired in the join: 2,400 documents take 3 to 5 s.
+   Recommendation: past a small number, 20 files, the line says "the files that changed names", as it already does where a
+   name is not plain. One function and its criterion, in this join. If you prefer: after dev7, as a known limit.
+
+Decided (H36): #443 lands as it is; the 18 tests absent on Windows or macOS are repaired on
 `heph/names-land-2` (76a9ded6, 1bfe3f2a), which lands right after it. At the last join main's form of the three files
 (`test_hint_folder.py`, `test_cli_squash_text.py`, `test_gitio_paths_beside_a_pathspec.py`) is taken, and ours dropped.
 
@@ -229,9 +236,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 13:34 UTC: the judge's one point is repaired at 4fae32ce, he reads it again. The whole Linux run
-([52108379853](https://github.com/CodeRoasted/tessera/actions/runs/52108379853)) stopped at preflight for one red: five kept answers without main's guard,
-being repaired; it is started again after.
+Last look: 2026-12-27 13:45 UTC: the judge's one point and the five kept answers are repaired at 85ceae62; on it, at work:
+the whole Linux run ([52117422887](https://github.com/CodeRoasted/tessera/actions/runs/52117422887)) and the judge.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
