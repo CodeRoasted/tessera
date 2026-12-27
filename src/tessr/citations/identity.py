@@ -2420,6 +2420,8 @@ class CitationJudge:
         if rewriting.told.kept and now is not None:
             rewriting.kept.setdefault(line.tip, set()).add((citation.path, citation.line))
             return plain
+        if told.kind == ASKED:  # its rewrite withheld (`_unsure`): its own `next:` says what to do
+            return told
         held = next((fact for fact in entry.tree_nodes or [] if fact.address == told.target), None)
         return replace(told, diagnostic=rewriting.ask(Question(
             found, citation.path, citation.line, citation.address, line.tip, told.meaning or "",
