@@ -262,7 +262,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
    ([52068247462](https://github.com/CodeRoasted/tessera/actions/runs/52068247462)), the changed files on Windows
    ([52068292461](https://github.com/CodeRoasted/tessera/actions/runs/52068292461)): 3,780 passed, 3 failed, none by the
    product (two by the trial's workflow, one a test of our measure of time). The judge finds nothing that refuses there; his
-   last word waits for both.
+   last word waits for both. After it: small lines that he asked for, words of a move that git refuses at its end, and a
+   measure of time that was half blind on Windows (624accd2).
    Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
    136af528), and what the join repaired (its list is in the messages of its commits).
    Then, once piece 7 and the names that change hands are on main: that main merged, one whole Linux run and the changed
