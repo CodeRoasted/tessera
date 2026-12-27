@@ -13,8 +13,6 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-import pytest
-
 from support.recording_git import recorded, subcommands
 from support.rewritten import CITING, DEC_1, KEEP, UNHOOKED, desk, listing, said
 from support.world import World, run_bounded
@@ -223,9 +221,6 @@ NAMEABLE = [text for text in WRITTEN if os.name != "nt" or not set(text) & set('
 """Those that a file, a folder or a ref can be named on this system: Windows refuses a control character and each of `<>:"|?*`."""
 KINDS = ("words", "double", "single", "expansion", "escape", "typographic", "order")
 """What each text of `WRITTEN` tries."""
-AS_A_NAME = [pytest.param(text, id=kind, marks=pytest.mark.skipif(text not in NAMEABLE, reason="Windows refuses such a name"))
-             for text, kind in zip(WRITTEN, KINDS)]
-"""Each text of `WRITTEN` as a parameter: one test on every system, skipped where nothing can be named so."""
 _QUOTED = re.compile(r"""\"[^"$`\\!]*\"|(?<!\w)'(?:[^']|'"'"')*'""")
 """A quoted text: an apostrophe right after a letter is that of a word of ours, and opens none."""
 _CLAUSE = re.compile(r"; or |; |: | && |, then ")
