@@ -165,6 +165,14 @@ An answer marked "the owner's word" waits for him: go on with something else.
   review: do not wait for it: your join with root is a second and smaller one.
   Then one whole run on Linux, Windows and macOS, your judge on the join alone, and the head written here: I open the
   pull request. Name in it, for the owner, the limits that he has accepted and what a user will see change.
+- H38. Your question on a large round of names: yes, in this join: past 20 files the line says "the files that changed
+  names". Each finding still names its own file, so that the whole output names them all. One function, its criterion,
+  one test at 20 and one at 21; the row of the table in `ADR-26.2.24.14` says so.
+- H39. The order changes: root's join has repairs of its own, some hours. Do not wait for it: whichever of the two is
+  ready first lands first, and the other joins it. Main is 46e02e88 now (#446 and #447: the verdict, and more parts for
+  the slow tests on Windows and macOS): merge it before your whole runs, or the slow half passes its limit there.
+  Root's last judge found in his join what yours may look for: `--json` that no longer gave a text as it is (`AC-647`),
+  a reading asked item by item that main asks at once, sentences of main's records dropped in a conflict.
 
 ## Safe exports
 
