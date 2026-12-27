@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from support import kbimport
-from support.kb import Exporter
+from support.kb import Exporter, canonical, manifest_with, raw_zip, unzipped
 from support.kbrepos import ADR_1_MOVED, ADR_2, Sandbox, view_fixture
 from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.errors import TesseraError
@@ -109,12 +109,19 @@ def test_what_an_export_writes_is_merged_and_answers_each_question(exported, wor
     assert not wrong, "\n".join(wrong)
 
 
-@pytest.mark.parametrize("dangling", ["remove", "redact"])
-def test_a_brief_lists_each_citer_of_one_file_where_the_view_took_text_out_of_one_alone(exported, tmp_path, dangling):
-    # refs: AC-draft-32c1f8-15
-    run = exported("no-second", dangling)
+@pytest.mark.parametrize("without", ["JOB-1", "JOB-2"])
+def test_a_brief_lists_each_citer_of_one_file_where_one_alone_has_no_range(exported, tmp_path, without):
+    # refs: AC-draft-32c1f8-15, AC-326
+    """A view of ours gives the range of every Citation or of none (AC-326). A file of another hand, or of an exporter before
+    that rule, gives that of some."""
+    run = exported("whole", "allow")
+    members = unzipped(run.file.read_bytes())
+    held = [json.loads(line) for line in members["citations.jsonl"].decode("utf-8").splitlines()]
+    members["citations.jsonl"] = b"".join(canonical({**line, "range": None if line["root"] == without else {"line": 3, "start": 0, "end": 5}})
+                                            for line in held)
+    run.file.write_bytes(raw_zip(list(manifest_with(members).items())))
     lines = {line["root"]: line["range"] for line in run.citations() if line["to"] == DECISION and line["root"].startswith("JOB")}
-    assert set(lines) == {"JOB-1", "JOB-2"} and lines["JOB-1"] is None and lines["JOB-2"] is not None, f"the premise: {lines}"
+    assert set(lines) == {"JOB-1", "JOB-2"} and [job for job in lines if lines[job] is None] == [without], f"the premise: {lines}"
     groups = served(tmp_path / "served", run.file).brief(DECISION, None)["cited_by"]
     citers = [citer["address"] for group in groups if group["address"] == DECISION for citer in group["citers"]]
     assert sorted(citer for citer in citers if citer.startswith("JOB")) == ["JOB-1", "JOB-2"], groups

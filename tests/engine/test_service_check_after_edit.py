@@ -4,7 +4,7 @@ than once per registry, folds each path once per tree,
 and writes no object where git commits the bytes read as they are.
 
 In process, on a clone with three registries (two directories, one file): every git process the check spawns is
-recorded by an audit hook (its arguments and nothing else), the specs of every `Git.read_objects` call and every
+recorded by an audit hook (its arguments and nothing else), the questions of every `Git.objects` call and every
 `fold_key` call are recorded by wrappers, and the repository's object store is counted by `git count-objects -v`.
 Nothing here reads a clock or asserts a duration: the medians are a measurement document's."""
 
@@ -96,20 +96,26 @@ sys.addaudithook(_SPAWNS.hook)
 @contextmanager
 def recorded() -> Iterator[dict[str, list]]:
     """While open: `git`, each git process's arguments after `-C <worktree>` and its global options; `objects`, the
-    specs of each `Git.read_objects` call; `folded`, each path `fold_key` folded."""
+    questions of each `Git.objects` call, by which every object is read; `folded`, each path `fold_key` folded."""
     found: dict[str, list] = {"git": [], "objects": [], "folded": []}
-    read_objects, fold_key = Git.read_objects, template.fold_key
+    objects, fold_key, within = Git.objects, template.fold_key, []
 
-    def reading(self: Git, specs: list[str]):
-        found["objects"].append(list(specs))
-        return read_objects(self, specs)
+    def reading(self: Git, questions: list[str]):
+        if within:  # outside a request, the call that serves one asks again inside it
+            return objects(self, questions)
+        found["objects"].append(list(questions))
+        within.append(True)
+        try:
+            return objects(self, questions)
+        finally:
+            within.pop()
 
     def folding(path: str) -> str:
         found["folded"].append(path)
         return fold_key(path)
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(Git, "read_objects", reading)
+        patch.setattr(Git, "objects", reading)
         patch.setattr(template, "fold_key", folding)
         _SPAWNS.argv = []
         try:
