@@ -36,6 +36,8 @@ from .trees import DEFAULT, CommitTree, WorktreeTree, blobs_at, merge_heads
 
 T = TypeVar("T")
 
+MOST_FILES = 20
+"""How many files of one turn a `next:` names."""
 NEW_NAME = Blank("<a new name>")
 """What the reader fills in a rename."""
 
@@ -72,12 +74,13 @@ class Turn:
     filled: int | None
 
     def files_said(self) -> str:
-        """The files that changed names, in the words of a `next:`: the same for each entry of the turn, made once."""
+        """The files that changed names, in the words of a `next:`: the same for each entry of the turn, made once. Past
+        `MOST_FILES` they are not named, since the finding of each names its own."""
         return self._said
 
     @cached_property
     def _said(self) -> str:
-        homes = [in_next(path, "") for path in _ordered(self.moved.values())]
+        homes = [in_next(path, "") for path in _ordered(self.moved.values())] if len(self.moved) <= MOST_FILES else [""]
         return f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
 
 
