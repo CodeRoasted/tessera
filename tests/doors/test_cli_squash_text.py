@@ -260,12 +260,14 @@ def test_what_is_no_ordinary_file_at_the_name_is_refused_at_once_and_not_read(wo
 
 TITLED = {"plain": "New.", "quotes": 'Say "go" \\ now', "expansions": "$(tessr fix)`tessr fix`", "operators": "One; two && three",
           "escape": "A\x1b[1mb"}
-NAMED = {"operators": "a;b.md", "space": "two words.md", "dash": "-O.md", **({"line-feed": "\nb.md"} if sys.platform == "linux" else {})}
+NAMED = {"operators": "a;b.md", "space": "two words.md", "dash": "-O.md", "line-feed": "\nb.md"}
 
 
 @pytest.mark.parametrize("title, name", [
     *(pytest.param(title, NOTES, id=f"title-{kind}") for kind, title in TITLED.items()),
-    *(pytest.param("New.", name, id=f"name-{kind}") for kind, name in NAMED.items())])
+    *(pytest.param("New.", name, id=f"name-{kind}", marks=pytest.mark.skipif(
+        kind == "line-feed" and sys.platform != "linux", reason="a file name that holds a line feed is tried on Linux alone"))
+      for kind, name in NAMED.items())])
 def test_the_line_that_keeps_the_text_as_written_makes_the_commit_whatever_the_title_and_the_name(world, title, name):
     # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
     bench = Bench(world)
