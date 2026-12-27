@@ -85,7 +85,17 @@ rounds found some of those reasons false. All were read again; a new one must be
 
 ## Questions for the owner
 
-None is open. Decided (H34): on Windows the narrow limit stands in dev7, said in one sentence of the guide and of the
+1. **Absent tests in #443 (by the rule of H35).** Seen by collecting the names here with the tests' system flags set as on
+   each system, not by a run there: beside Linux, Windows lacks 18 names and macOS 1. Of them #443 brings 10:
+   `tests/doors/test_hint_folder.py` (9, Windows) and the case `name-line-feed` of `tests/doors/test_cli_squash_text.py`
+   (Windows and macOS). Main has the other 8 already, in `tests/foundation/test_gitio_paths_beside_a_pathspec.py`.
+   17 are marked on `--join-5` (892bc82e). The last one waits: its file cites the draft id that became `AC-647`, and the
+   hook takes neither id until #443 is on main; the change is written and tried.
+   Recommendation: let #443 land as it is validated, since it changes no product code to repair this; the join repairs all
+   18 before the release. **Until the join lands, a release's verdict on Windows and macOS would miss them.** If you want
+   it sooner: a commit of tests alone, right after #443.
+
+Decided (H34): on Windows the narrow limit stands in dev7, said in one sentence of the guide and of the
 decision record: a program that already runs on the machine, with the right to change the clone, can swap a folder for a
 link at the instant of a write. It is closed in the version after, with piece 8.
 
@@ -228,7 +238,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 1. **Piece 7 lands first, alone (H28)**: `--next-lines-final`, 5a57feaa, is ready for the pull request that the
    Product Owner opens. Its new criterion holds a draft id, `AC-draft-f3c4e1-1`; the plan of
    `tessr draft stop` would grant `AC-647`, and only the owner validates it. It joins today's main (#442) with no conflict.
-2. The rest (A7, A8, H29): `--join-5` (e9b56807) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
+2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
    lists, and the final content of piece 7, whose rule holds for their lines too. What the joins made has a judge of its
    own, who had refused it for three points; all are repaired, and on b669c552 nothing is left that he would refuse.
    - Linux, whole, at 1b9ee6d3 ([52068247462](https://github.com/CodeRoasted/tessera/actions/runs/52068247462)): one red, a
@@ -237,5 +247,6 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
      3,780 passed, 3 failed, none by the product. The first time it was 56.
    - The judge drew some 2,600 histories where a version cannot be read: no wrong rewrite, no right line refused, no
      changed answer without a notice.
-   **It waits for main:** #443, validated, lands today, then the names that change hands, `heph/names-land-2` (H35). Then: that main merged, both runs again, the judge's
-   "accepted", the commits grouped, the owner's page, `Status: done`.
+   **It waits for main:** #443, validated, lands today, then the names that change hands, `heph/names-land-2` (H35).
+   Then: that main merged (main's side for the three test files of #444), the last absent test marked, both runs again,
+   the judge's "accepted", the commits grouped, the owner's page, `Status: done`.
