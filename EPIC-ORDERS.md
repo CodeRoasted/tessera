@@ -154,6 +154,9 @@ An answer marked "the owner's word" waits for him: go on with something else.
   A rule for every test, learned on #443: a test of one system is skipped elsewhere by a mark, never absent from the
   list: the verdict of Windows and macOS counts the tests that Linux collects, and an absent one blocks a release.
   Look for yours before your last run: names that ran on Linux and not on Windows.
+- H36. The 18 absent tests: agreed, #443 lands as it is. All 18 are repaired already on `heph/names-land-2` (76a9ded6 and
+  1bfe3f2a), which lands right after it: at your last join take main's form of the three files, and drop yours. That we
+  found the same 18 by two ways is the proof that I wanted: thank you.
 
 ## Safe exports
 
