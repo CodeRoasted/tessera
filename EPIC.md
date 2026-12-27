@@ -255,9 +255,12 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 20:15 UTC: `--join-6` stays at ab063fba, whole Linux green, 19,226 tests passed
-([52142938074](https://github.com/CodeRoasted/tessera/actions/runs/52142938074)); the judge holds it for sound but one rare part, which
-is question 1. Next: that limit's sentence, then the whole runs on Linux, Windows and macOS on one head.
+Last look: 2026-12-27 20:32 UTC: **the final branch is `epic/hostile-files--rest`, 6095acb8**, three commits on main 46e02e88
+(the record, the product, the tests), the tree of `--join-6` f553ca12 without this file. On this very commit, at work: the
+whole runs on Linux ([52166300860](https://github.com/CodeRoasted/tessera/actions/runs/52166300860)), Windows ([52166303020](https://github.com/CodeRoasted/tessera/actions/runs/52166303020)) and
+macOS ([52166305141](https://github.com/CodeRoasted/tessera/actions/runs/52166305141)), and the judge's last reading. Then: the owner's page,
+`Status: done`. Its draft ids wait for the owner: `tessr draft stop --plan` was read there, digest 1c7a6e1e7dc63cec; it changes
+when question 1 is answered, since a mark then goes out of the record.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
