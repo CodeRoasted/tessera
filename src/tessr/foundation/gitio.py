@@ -1694,8 +1694,8 @@ class Git:
             if not _NAMED_ID.fullmatch(item):
                 raise _refused(Diagnostic("E-GIT", str(self.git_path("MERGE_HEAD")), "git's file of a merge in progress "
                                           "cannot be read", "the id of each merged commit", literal(item),
-                                          f"write in {file_in_next(str(self.git_path('MERGE_HEAD')))}, one on a line, the id of each "
-                                          f"commit that you were merging, which {in_next(str(self.git_path('MERGE_MSG')), 'MERGE_MSG beside it')} "
+                                          f"write in {file_in_next(Path(self.git_path('MERGE_HEAD')).as_posix())}, one on a line, the id of each "
+                                          f"commit that you were merging, which {in_next(Path(self.git_path('MERGE_MSG')).as_posix(), 'MERGE_MSG beside it')} "
                                           "names; to read an id, where that branch has not moved since: git rev-parse <the "
                                           "branch merged>; if you cannot find it, keep every file and let the next commit "
                                           "be no merge: git merge --quit"))
@@ -2187,7 +2187,7 @@ def read_private(path: Path) -> bytes | None:
         return None
     except OSError as exc:
         raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes",
-                                  str(exc), f"make it a file that you can read: {file_in_next(str(path))}")) from exc
+                                  str(exc), f"make it a file that you can read: {file_in_next(path.as_posix())}")) from exc
 
 
 def read_message(path: Path) -> bytes | None:
@@ -2210,7 +2210,7 @@ def read_message(path: Path) -> bytes | None:
     except OSError as exc:
         found = found or str(exc)
     raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes", found,
-                              f"make it a file that you can read: {file_in_next(str(path))}"))
+                              f"make it a file that you can read: {file_in_next(path.as_posix())}"))
 
 
 _STANDING = {stat.S_IFLNK: "a symbolic link", stat.S_IFDIR: "a folder", stat.S_IFIFO: "a named pipe",

@@ -1697,8 +1697,9 @@ def _repeated(text: str) -> bool:
     return True
 
 
-_NO_WORD = re.compile("[ ,?'()&:]")
-"""What no single word holds: a plain text with one of these is bounded by its quotes, or its reader takes it for ours."""
+_NO_WORD = re.compile(r"[ ,?'()&]|(?<!\A[A-Za-z]):|:(?!/)")
+"""What no single word holds: a plain text with one of these is bounded by its quotes, or its reader takes it for ours. The
+colon of a drive, at the start of a path of Windows, is of its word."""
 
 
 def in_next(text: str, otherwise: str, quotes: bool = False) -> str:
