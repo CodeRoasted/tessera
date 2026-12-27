@@ -883,7 +883,8 @@ setuid program of root's runs root's commands, whichever account started it.
   command fails `E-ENGINE-UNREACHABLE` at once. The account is the owner of the file that the command read, and not of
   what stands at its path before or after. Where the system refuses the read, as it does of root's, it is the owner of
   the file at the path. The command sends that engine nothing, and does not stop it. With the lock free, the command
-  starts its own engine, which replaces the file, whether it could read it or not.
+  starts its own engine, which replaces the file, whether it could read it or not. Until it has, the command takes the
+  file that it saw before it found the lock free for an ended engine's, however late its own engine is.
   - **A lock that the account may not open says nothing**: neither that it is held nor that it is free. It is a file
     that may not be opened, as any other under `$GIT_DIR/tessera/` but `engine.json`. The command is refused the same
     way as soon as it meets one that it may not open or write, and `next` is the second below.
