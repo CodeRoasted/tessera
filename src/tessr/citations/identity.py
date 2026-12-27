@@ -1652,6 +1652,17 @@ class Verdict:
     with."""
 
 
+def _unsure(verdict: Verdict, entry: _Entry) -> Verdict:
+    """`verdict` where a version that could have changed it was not read (`leftout`): the finding stands, and the rewrite
+    that `tessr fix` would make is the reader's choice."""
+    if verdict.kind != STALE:
+        return verdict
+    address, now = verdict.citation.address, entry.nodes.get(verdict.citation.address)
+    choice = pending.either(address, None if now is None else now.title, verdict.meaning or "", verdict.target)
+    return replace(verdict, kind=ASKED, diagnostic=replace(
+        verdict.diagnostic, rewrites=(), next=f"a version that could change this was not read, so no command rewrites it: {choice}"))
+
+
 @dataclass
 class Report:
     verdicts: list[Verdict]
@@ -2129,6 +2140,7 @@ class CitationJudge:
             if line is not None and self._reaches(tree, floors[citation], line.wrote):
                 with leftout.passing():
                     entered[(entry.entry_id, line)] = self._entered_from(entry, line, rewriting.told)
+        missed = leftout.older_paths() if rewriting is not None else set()
         self._read_origins([*origins.values(), *entered.values()])
         sections = _Sections(self, tree, judgements, entries, attributors, moved, merging,
                              head_table.blobs if head_table is not None else ())
@@ -2143,9 +2155,12 @@ class CitationJudge:
             line = old.lines.get((citation.path, citation.line))
             origin = entered.get((entry.entry_id, line)) if line is not None else None
             if origin is not None:
+                plain, verdicts[at] = verdicts[at], _unsure(verdicts[at], entry)
                 with leftout.passing():
-                    verdicts[at] = self._chosen(verdicts[at], self._verdict(citation, line.wrote, entry, origin, moved), entry,
+                    verdicts[at] = self._chosen(plain, self._verdict(citation, line.wrote, entry, origin, moved), entry,
                                                 line, rewriting)
+            elif not missed.isdisjoint(old.names.get(citation.path, {citation.path})):
+                verdicts[at] = _unsure(verdicts[at], entry)
         if rewriting is not None and rewriting.told.squash:
             self._ask_repaired(verdicts, entries, tree, judgements, rewriting, old, moved)
         if old.alike:
@@ -2157,7 +2172,8 @@ class CitationJudge:
                 ) -> tuple[list[tuple[Citation, str, _Entry]], list[Verdict], pending.Readings]:
         """`verdicts`, blame's, each Citation of a line in which Addresses alone changed, or of one alike to another that
         blame refuses or can give to its neighbour (`_neighbours`), read by `pending` instead (ADR-6.2); and what it
-        read. `attributed` beside them, less the Citations not judged where a file it takes was not read (`leftout`)."""
+        read. Where a version that this takes was not read (`leftout`), what is found is `_unsure`; with no reading, blame's
+        finding stands, and a Citation that it finds nothing of is left out, of `attributed` too: nobody knows."""
         tree = sections.tree
         if tree.commit is None or tree.label == LANDING:
             return attributed, verdicts, {}
@@ -2170,23 +2186,27 @@ class CitationJudge:
                     if _is_commit(attribution) and sections.divided(citation.path)}
         if not uncommitted and not refused:
             return attributed, verdicts, {}
-        unread: set[str] = set()
+        unread: set[tuple[str, int]] = set()
         found = pending.read(self.git, sections, tree, table.blobs, uncommitted, refused, unread)
         judged, out = [], []
         for one, verdict in zip(attributed, verdicts):
             citation, attribution, entry = one
-            if citation.path in unread and (citation.path, citation.line) in uncommitted | refused:
-                continue
-            reading = found.get((citation.path, citation.line, citation.start))
+            reading, sure = found.get((citation.path, citation.line, citation.start)), (citation.path, citation.line) not in unread
+            read = None
             with leftout.passing():
                 if reading is None:
-                    pass
+                    read = verdict if sure else None
                 elif reading.question is not None:
-                    verdict = Verdict(citation, ASKED, diagnostic=reading.question(citation))
+                    read = Verdict(citation, ASKED, diagnostic=reading.question(citation))
                 elif (credit := sections.introduced(citation.address, reading.credit, TREE)) != attribution:
                     origin = sections.origin(entry, credit, TREE) if _is_commit(credit) else None
-                    verdict = self._verdict(citation, credit, entry, origin, sections.moved)
-                out.append(verdict)
+                    read = self._verdict(citation, credit, entry, origin, sections.moved)
+                else:
+                    read = verdict
+            if read is None and verdict.kind != RESOLVES:
+                read, sure = verdict, False
+            if read is not None:
+                out.append(read if sure else _unsure(read, entry))
                 judged.append(one)
         return judged, out, found
 
@@ -2304,6 +2324,7 @@ class CitationJudge:
                 due.setdefault(place, []).append(at)
         if not due:
             return
+        whole = leftout.whole()
         lines: dict[str, set[int]] = {}
         for path, line in due:
             lines.setdefault(path, set()).add(line)
@@ -2328,6 +2349,9 @@ class CitationJudge:
                 now = next(fact.title for fact in entry.tree_nodes or [] if fact.address == verdict.citation.address)
                 verdicts[at] = Verdict(verdict.citation, ASKED, diagnostic=pending.lone_question(
                     verdict.citation, now, verdict.meaning or "", verdict.target))
+        for ats in due.values() if not whole() else ():  # what the old tip holds was not read whole
+            for at in ats:
+                verdicts[at] = _unsure(verdicts[at], entries[grammar.parse(verdicts[at].citation.address).entry_id])
 
     def _version_read(self, citation: Citation, line: OldLine, tree: Tree, judgements: dict[str, Judgement],
                       entries: dict[str, _Entry], told: Told) -> tuple[Citation, _Entry, _Origin] | None:
@@ -2836,6 +2860,7 @@ class CitationJudge:
             return Verdict(citation, OUTSIDE)
         if now is not None and now.title == start.title:
             return Verdict(citation, RESOLVES, start.title, start.title)
+        whole = leftout.whole()
         lineage = self._lineage(entry, start, (attribution, reader), labelled, sections)
         if lineage.followed and lineage.address == address:
             return Verdict(citation, RESOLVES, start.title, lineage.title)
@@ -2861,7 +2886,8 @@ class CitationJudge:
                                     f"{lineage.address}{brought}", lineage.address, address, STALE_NEXT,
                                     rewrites=(citation.rewritten(lineage.address, _follows(entry, lineage)),),
                                     path=citation.path)
-            return Verdict(citation, STALE, start.title, lineage.title, lineage.address, diagnostic)
+            stale = Verdict(citation, STALE, start.title, lineage.title, lineage.address, diagnostic)
+            return stale if whole() else _unsure(stale, entry)
         if lineage.followed:
             what = {"renamed": f"renames in place to {_quote(lineage.title)} at {lineage.address}" if under_way
                     else f"renamed in place to {_quote(lineage.title)} at {lineage.address}",
@@ -2874,8 +2900,8 @@ class CitationJudge:
                                     address, STALE_NEXT,
                                     rewrites=(citation.rewritten(lineage.address, _follows(entry, lineage)),),
                                     path=citation.path)
-            return Verdict(citation, STALE, start.title, lineage.title, lineage.address, diagnostic,
-                           moved=lineage.moved)
+            stale = Verdict(citation, STALE, start.title, lineage.title, lineage.address, diagnostic, moved=lineage.moved)
+            return stale if whole() else _unsure(stale, entry)
         return self._broken(citation, start.title, lineage, now, origin)
 
     def _broken(self, citation: Citation, meaning: str, lineage: Lineage, now: NodeFacts | None,
@@ -3033,17 +3059,20 @@ class CitationJudge:
                               "moved": tuple(cached["moved"]) if cached["moved"] is not None else None})
         tables = []
         previous = None
-        before = reader
+        before, whole = reader, leftout.whole()
         for label, blob, step_reader in labelled:
             tag = _form_tag(step_reader)
             if (blob, tag) == previous:
                 continue
             previous = (blob, tag)
-            ordered = self.read_facts(blob, entry.entry_id, step_reader) or []
-            reform = _is_form_step(before, step_reader)
-            tables.append((label, {fact.address: fact for fact in ordered}, ordered, reform))
-            before = step_reader
+            with leftout.passing():  # a version not read is no step: the next one is compared with the one before it
+                ordered = self.read_facts(blob, entry.entry_id, step_reader) or []
+                reform = _is_form_step(before, step_reader)
+                tables.append((label, {fact.address: fact for fact in ordered}, ordered, reform))
+                before = step_reader
         lineage = follow(start, tables, sections, entry.entry_id, confirmations, granted)
+        if not whole():
+            return lineage
         self.index.put("lineage", key, {"followed": lineage.followed, "address": lineage.address, "title": lineage.title,
                                         "step": lineage.step, "kind": lineage.kind, "found": lineage.found,
                                         "body": lineage.body, "found_body": lineage.found_body, "rooted_body": lineage.rooted_body,
@@ -3270,8 +3299,11 @@ class _Sections:
         return self.neighbours.graph(path)
 
     def tokens(self, path: str, oid: str, data: Callable[[], bytes]) -> tuple[list[Citation], dict[int, int]]:
-        with leftout.refusing(path, data(), partial(self.judge.holding, oid, path)):
+        failed = partial(leftout.refusing, path, data(), partial(self.judge.holding, oid, path))
+        with leftout.passing(), failed():
             return tokens_of(self.judge.index, self.judge.state, path, oid, data)
+        with failed():  # as a file that is no markdown: what each line writes, whatever the reader of its blocks fails on
+            return tokens_of(self.judge.index, self.judge.state, "", oid, data)
 
     def kept(self, kind: str, commit: str, path: str, shape: pending.Shape, addresses: Iterable[str]) -> pending.Kept:
         return pending.Kept(self.judge.index, kind, {

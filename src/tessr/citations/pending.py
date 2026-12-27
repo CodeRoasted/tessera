@@ -656,27 +656,23 @@ Readings = dict[tuple[str, int, int], Reading]
 
 
 def read(git: Git, sections: Sections, tree: Tree, blobs: dict[str, str], uncommitted: set[tuple[str, int]],
-         refused: set[tuple[str, int]], unread: set[str]) -> Readings:
+         refused: set[tuple[str, int]], unread: set[tuple[str, int]]) -> Readings:
     """The reading of each Citation of the lines of `tree` that blame credits to no commit (`uncommitted`) or refuses, by
-    path and line, and of the lines alike to them; none for a line that keeps blame's answer, nor for one of a file that
-    joins `unread`, since a reader failed on a file that its lines are read by (`leftout`)."""
+    path and line, and of the lines alike to them; none for a line that keeps blame's answer. `unread` gains the lines read
+    by a version that a reader failed on (`leftout`), with a reading or with none."""
     paths = sorted({path for path, _ in uncommitted | refused}, key=lambda path: path.encode("utf-8", "surrogateescape"))
     texts = tree.read_many(paths)
     out: Readings = {}
     for path in paths:
-        unread.add(path)
-        with leftout.passing():
-            out.update(_read_file(_File(git, sections, tree, path), blobs[path], texts[path] or b"", uncommitted, refused))
-            unread.remove(path)
-    return out
-
-
-def _read_file(file: _File, oid: str, data: bytes, uncommitted: set[tuple[str, int]], refused: set[tuple[str, int]]) -> Readings:
-    out: Readings = {}
-    for shape, held in file.lines(oid, data).items():
-        places = {(file.path, line) for line, _ in held}
-        if places & uncommitted or places & refused:
-            out.update(file.read(shape, held, bool(places & uncommitted)))
+        file, whole = _File(git, sections, tree, path), leftout.whole()
+        for shape, held in file.lines(blobs[path], texts[path] or b"").items():
+            places = {(path, line) for line, _ in held}
+            if places & uncommitted or places & refused:
+                unread |= places
+                with leftout.passing():
+                    out.update(file.read(shape, held, bool(places & uncommitted)))
+                    if whole():
+                        unread -= places
     return out
 
 
@@ -893,13 +889,18 @@ def lone_question(citation: Citation, title: str, was: str, to: str) -> Diagnost
     """The question about a line of `HEAD` with no other alike: `title`, the section its Address holds now; `was`, the one
     it cites in `HEAD`, which is at `to` now."""
     address = citation.address
-    said = in_next(address, "this line")
     return Diagnostic("E-CITE-STALE", citation.location,
                       f"{_is(address, title)} now, and in HEAD this line cites {literal(was)}, which is at {to} now: nothing "
                       "tells which one it means", to, address,
-                      f"if you meant {title_in_next(was, f'what {said} cited before')}: write {in_next(to, 'the address named above')}; "
-                      f"if you meant {title_in_next(title, f'what {said} cites now')}: {OWN_WORD}"
-                      + _no_word("this line", "it", "the address"), path=citation.path)
+                      either(address, title, was, to) + _no_word("this line", "it", "the address"), path=citation.path)
+
+
+def either(address: str, title: str | None, was: str, to: str) -> str:
+    """What to do with a line that cites `address`: one that means the section `was`, at `to` now, or the one there now,
+    `title`, None where there is none."""
+    said = in_next(address, "this line")
+    before = f"if you meant {title_in_next(was, f'what {said} cited before')}: write {in_next(to, 'the address named above')}"
+    return before if title is None else f"{before}; if you meant {title_in_next(title, f'what {said} cites now')}: {OWN_WORD}"
 
 
 def waits(citation: Citation, to: str, line: int) -> Diagnostic:

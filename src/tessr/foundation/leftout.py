@@ -290,6 +290,12 @@ def files() -> dict[str, Failure]:
             if place.commit == now.commit and place.path.startswith(now.scope)}
 
 
+def older_paths() -> set[str]:
+    """The path of each older version that the request has not read so far."""
+    left = _LEFT.get()
+    return {place.path for place in left.every() if place.commit is not None} if left is not None else set()
+
+
 def complete() -> bool:
     """Whether the request has read every file so far: what a store that outlives it asks, beside `gitio.failed`."""
     left = _LEFT.get()
