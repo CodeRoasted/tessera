@@ -474,3 +474,36 @@ def test_a_relative_path_is_read_from_a_folder_whose_folders_above_are_closed(pl
             closed.chmod(0o755)
         wrong += [] if said.code == 0 else [f"--- {said}"]
     assert not wrong, "\n".join(wrong)
+
+
+ODD = "no\x1bfolder"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such name")
+@pytest.mark.parametrize("command, what", [("verify", "a file that is not there"), ("text", "a file that is not there"),
+                                           ("verify", "a signature that is a folder")])
+def test_a_refusal_gives_the_path_as_it_is_in_json_and_escaped_in_print(place, command, what):
+    # refs: AC-draft-32c1f8-15, ADR-draft-32c1f8-13.2.9, AC-647
+    folder = place.folder(ODD, {FILE: place.files.of(OURS).read_bytes()}, trusted=False)
+    path = folder / FILE if what.startswith("a signature") else folder / f"none{ODD}.zip"
+    named = path
+    argv = [command, str(path)]
+    if what.startswith("a signature"):
+        named = folder / SIGNATURE
+        named.mkdir()
+        argv += ["--trust", str(folder / TRUST)]
+    told = place.run("kb", *argv, "--json")
+    printed = place.run("kb", *argv)
+    assert "\x1b" not in printed.out + printed.err and "\\x1b" in printed.err, printed
+    assert told.code != 0 and told.json()["error"]["location"] == str(named), told
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such name")
+def test_an_import_gives_the_path_as_it_is_in_json_and_escaped_in_print(place):
+    # refs: AC-draft-32c1f8-15, ADR-draft-32c1f8-13.2.9, AC-647
+    served = place.folder("served", {FILE: place.files.of(OURS).read_bytes()})
+    missing = served.parent / f"none{ODD}.zip"
+    argv = ("kb", "import", "--kb", str(served), str(missing))
+    told, printed = place.run(*argv, "--json"), place.run(*argv)
+    assert "\x1b" not in printed.out + printed.err and "\\x1b" in printed.err, printed
+    assert told.code != 0 and told.json()["error"]["location"] == str(missing), told

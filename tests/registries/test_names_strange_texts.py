@@ -5,9 +5,11 @@ reads that finding alone knows it. The commands hold each name as one word of a 
 from __future__ import annotations
 
 import shlex
+from pathlib import Path
 
 import pytest
 
+from support import exchanged
 from support.exchanged import Names, at, document, new_text, plan, relink
 from support.rewritten import REGISTRIES
 from support.strangers import quoted
@@ -97,3 +99,47 @@ def test_the_title_that_a_landed_entry_had_is_named_in_the_choice_or_in_what_was
     condition = f'if it is DEC-1, "{title}": ' if plain else "if it is DEC-1: "
     assert error["next"].startswith(f"{condition}tessr relink DEC-1 docs/dec/DEC-1-other.md; if it is a new document: ")
     assert error["found"].endswith(f"; DEC-1 was titled {quoted(title)}") is not plain, error
+
+
+# -- how many files changed names --------------------------------------------------------------------------------------------
+
+MOST_FILES = 20
+"""The files of one round that a line names; past it, each finding names its own alone."""
+
+
+def one_round(world, count: int) -> tuple[Path, list[str]]:
+    """The staged repository of `count` documents, each at the name of the one before it; and their paths."""
+    paths = [at(f"page{chr(97 + number // 26)}{chr(97 + number % 26)}") for number in range(count)]
+    texts = [f"# Page {number}\n\nOnly {number} says this.\n" for number in range(count)]
+    repo = local_repo_with(world, dict(zip(paths, texts)), exchanged.REGISTRIES, f"round-{count}", adopt=("docs/adr",))
+    for path, text in zip(paths, [texts[-1], *texts[:-1]]):
+        write_lf(repo / path, text)
+    world.git(repo, "add", "-A")
+    return repo, paths
+
+
+@pytest.mark.parametrize("count", [MOST_FILES, MOST_FILES + 1])
+def test_the_files_of_one_round_are_named_in_the_line_up_to_twenty(world, count):
+    # refs: AC-647, ADR-5.2, ADR-26.2.24.14
+    repo, paths = one_round(world, count)
+    files = f"{', '.join(paths[:-1])} and {paths[-1]}" if count <= MOST_FILES else "the files that changed names"
+    result = world.tessr(repo, "check", "--tree", "staged", "--json")
+    errors = {error["location"]: error for error in result.json()["errors"]}
+    assert (result.code, sorted(errors)) == (1, paths)
+    for path, moved_to in zip(paths, [*paths[1:], paths[0]]):
+        error = errors[path]
+        entry = error["message"].split()[0]
+        assert error["next"] == (f"if the files changed names: tessr relink {entry} {moved_to}; if each number is right where it "
+                                 f"stands: give {files} each a new title")
+        assert f"stands at {moved_to}" in error["message"], error
+    assert len({error["message"].split()[0] for error in errors.values()}) == count
+    shown = world.tessr(repo, "check", "--tree", "staged").err.splitlines()
+    assert sorted(line.removeprefix("  next: ") for line in shown if line.startswith("  next: ")) == \
+        sorted(error["next"] for error in errors.values())
+
+
+def test_the_answer_of_a_round_grows_with_its_files_and_not_with_their_square(world):
+    # refs: AC-647, ADR-draft-32c1f8-13.2.2
+    sizes = [len(world.tessr(one_round(world, count)[0], "check", "--tree", "staged", "--json").out)
+             for count in (MOST_FILES + 5, 4 * (MOST_FILES + 5))]
+    assert sizes[1] < 5 * sizes[0], sizes
