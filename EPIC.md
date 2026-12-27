@@ -255,7 +255,7 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 20:32 UTC: **the final branch is `epic/hostile-files--rest`, 6095acb8**, three commits on main 46e02e88
+Last look: 2026-12-27 21:04 UTC: **the final branch is `epic/hostile-files--rest`, 6095acb8**, three commits on main 46e02e88
 (the record, the product, the tests), the tree of `--join-6` f553ca12 without this file. On this very commit, at work: the
 whole runs on Linux ([52166300860](https://github.com/CodeRoasted/tessera/actions/runs/52166300860)), Windows ([52166303020](https://github.com/CodeRoasted/tessera/actions/runs/52166303020)) and
 macOS ([52166305141](https://github.com/CodeRoasted/tessera/actions/runs/52166305141)), and the judge's last reading. Then: the owner's page,
