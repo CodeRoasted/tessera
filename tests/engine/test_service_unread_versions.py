@@ -230,22 +230,6 @@ def test_what_is_kept_of_a_history_read_in_part_is_not_believed_once_it_is_read_
     assert (healthy.code, again.code, again.json()["errors"]) == (0, 0, []), (healthy, again)
 
 
-LATER = ({TWO: rules("Alpha", "Beta", "Gamma")}, {TWO: rules("New", "Alpha", "Beta", "Gamma")}, {NOTES: listing(2, 3)},
-         {TWO: rules("Other", "New", "Alpha", "Beta", "Gamma")})
-"""The list repaired beside a version that reads, then an item inserted: both rows are stale, by commits that all read."""
-
-
-def test_the_rows_that_the_versions_read_tell_are_judged_beside_one_that_fails(world):
-    # refs: AC-draft-32c1f8-5, ADR-6.2
-    repo, fails, error = listed_since(world, *LATER)
-    write_lf(fails, error)
-    healthy, found = compared(world, repo, fails, False, ("check", "--json"))
-    said = [{each["location"]: each["next"] for each in result.json()["errors"]} for result in (healthy, found)]
-    assert said[0] == {f"{NOTES}:3:3": "tessr fix", f"{NOTES}:4:3": "tessr fix"}, f"the premise: {said[0]}"
-    assert said[1].get(f"{NOTES}:4:3") == "tessr fix", f"its own versions read: {said[1]}"
-    assert (found.code, set(said[1])) == (1, set(said[0])), f"no finding goes: {said[1]}"
-
-
 SHAPES = {"a sentence": lambda *numbers: "# Notes\n" + "".join(
               f"\nRule {'ABC'[place]} is DEC-2.{number}.\n" for place, number in enumerate(numbers)),
           "a list": listing,
@@ -300,6 +284,17 @@ def test_rows_rightly_repaired_get_no_finding_beside_an_older_version_that_fails
         [{NOTES: texts[NOTES]}, {TWO: rules(*ITEMS), "other.md": "Its end.\n"}, {TWO: rules(*INSERTED)}, {NOTES: cites(2, 3)},
          {TWO: rules(*TWICE)}], {NOTES: cites(3, 4)})
     assert without == (0, []), "the premise"
+    assert beside == without
+
+
+def test_a_list_first_written_beside_a_version_that_fails_has_the_findings_of_a_history_without_it(world):
+    # refs: AC-draft-32c1f8-5, ADR-6.2
+    """The items came with that version, and the list was repaired once and is stale again. Git credits its first row to the
+    commit that wrote the list, where a history without that version holds no item: the second row alone is found stale."""
+    without, beside = beside_its_twin(world, TWO, rules(*ITEMS), [], [
+        {NOTES: listing(1, 2)}, {TWO: rules(*ITEMS), "other.md": "Its end.\n"}, {TWO: rules(*INSERTED)}, {NOTES: listing(2, 3)},
+        {TWO: rules(*TWICE)}], {})
+    assert without == (1, [("E-CITE-STALE", f"{NOTES}:4:3")]), "the premise"
     assert beside == without
 
 
