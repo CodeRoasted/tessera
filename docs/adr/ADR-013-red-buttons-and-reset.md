@@ -95,8 +95,12 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     `chapter-3.md` given `DEC-3`, is kept. So is a file in a folder that holds the number, since a template may number
     a folder. Beside each number that the path states and the configuration's template does not, the plan says why it
     is kept: `kept DEC-3: its path holds 3`, then the path. `tessr retire` ends it.
-  - **What it cannot tell.** Two documents that two histories gave one number, at one path, are one place, and are kept
-    as one; git stops the merge of the second, and a person chooses there. An unnumbered file renamed to its number and
+  - **What it tells and does not judge.** Two documents that two histories gave one number, at one path, are one place,
+    and are kept as one. Where the histories gave it under titles that differ, the plan says so: `kept DEC-7: two
+    histories gave it to docs/adr/DEC-7.md, as "Harbour gate" and as "Day shift"`. git stops the merge of the second,
+    and a person chooses there. After the reset nothing refuses either of them, since the Ledger holds both titles for
+    the number.
+  - **What it cannot tell.** An unnumbered file renamed to its number and
     edited in the same commit, with no `relink` line, has moved where nothing proves it, and is released.
   - **Rejected: each name read by the declaration that numbered it**, sought back through the configuration's history.
     That search ends at the Horizon and at a schema this build does not read, so it needs a reason, a printed step and a

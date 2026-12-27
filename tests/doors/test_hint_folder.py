@@ -32,6 +32,8 @@ ONE_CONTEXT = ("tessr: this folder is no Tessera clone; tessr and its MCP door r
 ABOVE = ("This session's folder is no Tessera clone: this door reads the one below it, widget, and every path in its "
          "answers is relative to this folder.")
 ENGINE_SECONDS = 10
+FOLDERS = [pytest.param(text, id=kind, marks=pytest.mark.skipif(
+    text not in NAMEABLE, reason="Windows refuses a character of this folder's name")) for kind, text in zip(KINDS, WRITTEN)]
 
 
 def session(world, folder: Path) -> tuple[int, str, str]:
@@ -106,7 +108,7 @@ def test_ac554_the_mcp_door_reads_the_clone_and_names_it(world):
         inside.close()
 
 
-@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
+@pytest.mark.parametrize("text", FOLDERS)
 def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_doors_instructions(world, text):
     # refs: AC-554, ADR-26.2.24.14
     """The folder of a submodule is named by the repository around it."""
@@ -126,7 +128,7 @@ def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_doors_instructions(wo
             door.close()
 
 
-@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
+@pytest.mark.parametrize("text", FOLDERS)
 def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_sessions_start_or_of_the_hints_note(world, text):
     # refs: AC-554, ADR-26.2.24.14, ADR-22.2
     ws = world.root / "ws"
@@ -138,7 +140,7 @@ def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_sessions_start_or_of_
         assert not loose(line) and not unprinted(line.encode("utf-8")), line
 
 
-@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
+@pytest.mark.parametrize("text", FOLDERS)
 def test_no_word_of_the_folders_of_two_clones_is_a_word_of_the_refusal_that_asks_for_one(world, text):
     # refs: ADR-37.2.3, ADR-26.2.24.14
     ws = world.root / "ws"

@@ -87,7 +87,8 @@ def test_ac30_a_file_whose_first_line_states_a_pending_id_is_told_to_relink_it(w
 def choice(path: str, title: str | None = "Shard") -> str:
     named = f', "{title}"' if title else ""
     return (f"if it is DEC-2{named}: tessr relink DEC-2 {path}; if it is a new document: take DEC-2 out of its name and its "
-            "first line, then adopt it: tessr adopt <its path> --plan")
+            "first line, adopt it with this, then change each citation of DEC-2 that means it: "
+            "tessr adopt <its path> --plan")
 
 
 @pytest.mark.parametrize("text", ["Sharding, with no id line.\n", "# DEC-2 — Partition\n\nBody.\n"],
@@ -102,14 +103,14 @@ def test_a_name_stating_the_pending_number_under_no_title_or_another_is_a_choice
     assert {location: error["next"] for location, error in found.items()} == {path: choice(path)}, found
 
 
-def second_clone(world, adopted: bool = False) -> Path:
-    """A clone that fetched DEC-2, which another clone minted as `Shard`, or adopted from a file that states no number,
-    and never landed."""
+def second_clone(world, adopted: str = "") -> Path:
+    """A clone that fetched DEC-2, which another clone minted as `Shard`, or adopted from a file that states no number
+    and holds the text `adopted`, and never landed."""
     remote = world.seeded_remote(DECISIONS, {"docs/decisions/DEC-1-first.md": "# DEC-1 — First\n\nBody.\n"})
     first = world.clone(remote, "first")
     ok(world.tessr(first, "setup", "converge"), "converge")
     if adopted:
-        write_lf(first / SHARD, "# Shard\n\nBody.\n")
+        write_lf(first / SHARD, adopted)
         given = ok(world.tessr(first, "adopt", SHARD), "adopt").out
         assert f"adopted DEC-2\t{SHARD}" in given, given
     else:
@@ -135,13 +136,15 @@ def test_a_pending_number_written_by_hand_in_another_clone_is_a_choice_and_its_s
     assert unregistered(world, second) == {}
 
 
-def test_the_choice_names_no_title_for_a_pending_adoption(world):
+@pytest.mark.parametrize("text, title", [("# Shard\n\nBody.\n", "Shard"), ("Body, under no title.\n", None)],
+                         ids=["with a title", "with none"])
+def test_the_choice_names_the_title_that_a_pending_adoption_recorded(world, text, title):
     # refs: AC-30
-    second, path = second_clone(world, adopted=True), "docs/decisions/DEC-2-cache.md"
+    second, path = second_clone(world, adopted=text), "docs/decisions/DEC-2-cache.md"
     write_lf(second / path, "# DEC-2 — Cache\n\nWritten by hand.\n")
     world.git(second, "add", "-A")
     found = unregistered(world, second)
-    assert {location: error["next"] for location, error in found.items()} == {path: choice(path, None)}, found
+    assert {location: error["next"] for location, error in found.items()} == {path: choice(path, title)}, found
 
 
 def test_ac30_a_file_stating_no_id_keeps_the_adoption_alone_beside_pending_entries(world):

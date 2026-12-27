@@ -1910,6 +1910,7 @@ The text is for people. A script reads `--json`, which prints this object canoni
 | `ignored`, `ignore_list` | beside `errors`, present when the Judged tree or the Default branch holds an ignore list (UGD-7.3) |
 | `projected` | see UGD-7.1 |
 | `unfinished` | the unfinished findings, each as its finding, present only when it holds one |
+| `retitled` | the changed titles that `notice[title]` tells, present only when it tells one (UGD-9.1) |
 | `untracked_judged` | the paths the verdict's untracked clause counts, sorted as UTF-8 bytes, present only when it holds one |
 | `untracked_links` | section 2.5 |
 | `debt`, `debt_grown` | section 2.4.2 |
@@ -2266,8 +2267,8 @@ adopts it.
 - When `check` exits 1 or 2, it prints `check`'s output. That is `check`'s standard output and standard error together,
   on standard output, unchanged but for its trailing newlines, which become one.
 - On a pass, it prints no finding, only the lines of each `notice[draft]`, `notice[move]`, `notice[shape]`,
-  `notice[sync]`, `notice[config]`, `notice[name]`, `notice[debt]`, `notice[rewrite]` and `notice[squash]`. Git then
-  prints its own summary of the commit.
+  `notice[moves]`, `notice[sync]`, `notice[config]`, `notice[name]`, `notice[title]`, `notice[debt]`, `notice[rewrite]`
+  and `notice[squash]`. Git then prints its own summary of the commit.
 
 On a terminal it colours that output as `check` does, and in a pipe it prints the plain bytes (UG-5.4).
 
@@ -2346,21 +2347,30 @@ When the policy is `true`, the staged adoption adopts, in one `adopt`, every can
 - every candidate whose name states an id of another numbering, such as `eip-1.md` in an `ERC` Registry, which only its
   own path adopts (UGD-16.1.2.3).
 
-Two more groups are withheld:
+Six more groups are withheld:
 
+- Every document that stands at the place of an Entry and is another (UGD-9.1).
 - In a shallow clone, every candidate of a Registry whose missing or moved Entry needs the history the clone lacks.
 - Every candidate of a Registry whose `storage` table the staged configuration changes, as the Desired state or the
   staged configuration places it. An adoption grants for good, and `tessr adopt` waits for that change to land
   (`tessr help adopt`).
+- The moved document of an Entry, when two files shift or exchange their names.
+- A file that can be the document of an Entry whose own file holds another text (UGD-9.3.8).
+- A file your branch did not create, that the Default branch changed since: merge that branch first (UGD-9.3.7).
 
 Each withheld candidate is printed after the `adopted` lines, in path order. No Ledger row is written for it, and the
-step exits 0. `check` then refuses the commit, with a `next:` naming `relink` or the move back (`tessr help relink`),
-or, for a name that states another numbering's id, the exclusion or the adoption by its path.
+step exits 0. `check` then refuses the commit, with a `next:` naming `relink`, the move back (`tessr help relink`) or
+the merge of the Default branch, or, for a name that states another numbering's id, the exclusion or the adoption by its
+path.
 
 | Case | The line printed | Its `--json` item |
 |---|---|---|
 | the Registry holds unbound entries | `withheld<TAB><path><TAB>(spec holds unbound SPEC-2, SPEC-3)` | `{"registry", "path", "unbound"}` |
 | the file of a retired Entry, moved | `withheld<TAB><path><TAB>(the file of SPEC-3, retired, moved from docs/spec/four.md)` | `{"registry", "path", "retired", "from"}` |
+| the file of an active Entry, moved in a shift or an exchange, or to another Registry's folder | `withheld<TAB><path><TAB>(the file of SPEC-3, moved from docs/spec/four.md)` | `{"registry", "path", "moved", "from"}` |
+| the file can be the document of an Entry whose own file holds another text | `withheld<TAB><path><TAB>(it may be SPEC-3, whose file docs/spec/four.md holds another text)` | `{"registry", "path", "text", "file"}` |
+| a file the branch did not create | `withheld<TAB><path><TAB>(main changed it since this branch forked)` | `{"registry", "path", "behind"}` |
+| another document stands at an Entry's place (UGD-9.1) | `withheld<TAB><path><TAB>(another document at the place of COIN-3)` | `{"registry", "path", "place"}` |
 | a shallow clone | `withheld<TAB><path><TAB>(git cannot prove which entry it is: this clone is shallow)` | `{"registry", "path", "unproven"}` |
 | the commit changes the storage | `withheld<TAB>technical_docs/adr/003-c.md<TAB>(the commit changes registries.decisions.storage; adopt it once the change lands)` | `{"registry", "path", "storage"}` |
 | the name states another numbering's id | `withheld<TAB>ERCS/eip-2.md<TAB>(the name states EIP-2, an id of another numbering; if it is a record of ercs, adopt it by its path)` | `{"registry", "path", "states"}` |

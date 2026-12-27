@@ -555,9 +555,10 @@ def moved_file(entry_id: str, recorded: str, retired: bool) -> str:
 
 def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
-    first line states (`"pending": [<id>]`), the pending entry whose earlier file it is, the unbound entries its
-    registry holds, the entry whose file it is, moved, the `storage` table the commit changes, or the history the
-    clone lacks to tell; or the id of another numbering its name states (`"states"`, ADR-5.2), with the way to adopt it.
+    first line states (`"pending": [<id>]`), the entry whose place it takes, the pending entry whose earlier file it is, the unbound entries its
+    registry holds, the entry whose file it is, moved, or can be while that entry's own file holds another text, the
+    `storage` table the commit changes, or the history the clone lacks to tell; or the id of another numbering its name
+    states (`"states"`, ADR-5.2), with the way to adopt it.
     Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
     if "states" in item:
         return (f"the name states {item['states']}, an id of another numbering; if it is a record of {item['registry']}, "
@@ -568,6 +569,12 @@ def withheld_reason(item: dict[str, Any]) -> str:
         return f"the file states {', '.join(item['pending'])}, pending"
     if "pending" in item:
         return f"the earlier file of {item['pending']}, pending"
+    if "place" in item:
+        return f"another document at the place of {item['place']}"
+    if "behind" in item:
+        return f"{item['behind']} changed it since this branch forked"
+    if "text" in item:
+        return f"it may be {item['text']}, whose file {item['file']} holds another text"
     if "unbound" in item:
         return f"{item['registry']} holds unbound {', '.join(item['unbound'])}"
     if "retired" in item or "moved" in item:

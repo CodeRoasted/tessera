@@ -949,6 +949,9 @@ NAME_NOTICE = "tessr: notice[name]: "
 """A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
 standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
 `tessr: `."""
+TITLE_NOTICE = "tessr: notice[title]: "
+"""A document that keeps its number under a title the branch changed (ADR-5.2): printed on standard output by `check` on
+any tree and by the commit hook, never a finding."""
 REWRITE_NOTICES = ("tessr: notice[rewrite]: ", "tessr: notice[squash]: ", "tessr: notice[anchor]: ")
 """The notices of work that git wrote again (ADR-6.2, AC-640 to -3): the lines alike that were not matched, the
 lines of a squash kept as written, and the Anchor offered; of `check` and the commit hook."""
@@ -1053,7 +1056,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if BEHIND_NOTICE.match(line) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
-            if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
+            if line.startswith((NAME_NOTICE, TITLE_NOTICE)) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
             if line.startswith(REWRITE_NOTICES) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
@@ -1168,7 +1171,11 @@ class World:
         objects and high-water mark included, less what an engine of the template left (`TEMPLATE_LEFT_BEHIND`), so
         no test shares an engine, a lock or a cache with another; its `$GIT_DIR` on another inode, it draws its own
         clone id at its first command (ADR-3.2). A world without
-        `templates` builds in place."""
+        `templates` builds in place.
+
+        `build` makes each repository where it stays, one of several below its directory as `<name>/<its name>`, and
+        moves none: on Windows a folder cannot be moved while the process of an engine that served it runs, which it does
+        for a moment after its lock is free, and a move that falls back to a copy cannot delete git's read-only objects."""
         if self.templates is None:
             return build(self, name)
         template = self.templates / key
@@ -1182,10 +1189,9 @@ class World:
                 builder.stop_all()
             assert built == template / name, f"{key}: built at {built}, not at {template / name}"
             write_lf(template / TEMPLATE_DONE, name + "\n")
-        runtime = template / name / ".git/tessera"
 
         def left_behind(directory: str, names: list[str]) -> set[str]:
-            return set(names) & TEMPLATE_LEFT_BEHIND if Path(directory) == runtime else set()
+            return set(names) & TEMPLATE_LEFT_BEHIND if Path(directory).parts[-2:] == (".git", "tessera") else set()
 
         path = self.root / name
         shutil.copytree(template / name, path, symlinks=True, ignore=left_behind)
@@ -1360,10 +1366,10 @@ class World:
         return self.git(repo, "rev-parse", "HEAD")
 
     def seeded_remote(self, registries: str = EXAMPLE_REGISTRIES, extra: dict[str, str] | None = None,
-                      remote: str = "origin", started: bool = True) -> Path:
+                      remote: str = "origin", started: bool = True, name: str = "remote.git") -> Path:
         """A bare remote whose main branch holds the configuration, its allocator naming `remote` (and optional extra
-        files); `started` as `bare` reads it."""
-        bare = self.bare(started=started)
+        files); `started` and `name` as `bare` reads them."""
+        bare = self.bare(name, started)
         seed = self.repo("seed")
         self.write_config(seed, registries, remote)
         for rel, text in (extra or {}).items():

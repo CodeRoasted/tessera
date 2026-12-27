@@ -27,7 +27,10 @@ per (tip, file path, the same keys), every row key the file held on the
 - `baseline-texts`: per (commit, storage path), the digests each markdown file of the storage is compared by
   (`held.Text`, ADR-21.2);
 - `ledger-records`: per registry, every locator and blob its Ledger recorded for each number, oldest first, up to the
-  head it names, from which the next read continues when that head stands on the new head's line (`held.recorded`);
+  head it names, from which the next read continues when that head stands on the new head's line
+  (`recorded_documents.recorded`);
+- `recorded-titles`: per registry, the title of each text its Ledger recorded, by blob; `titles`: per blob, the title of
+  one other document (`recorded_documents.RecordedDocuments`);
 - the citation table's `citations` and the identity judge's records (`identity.py`, `citations.py`).
 
 Serialisation is canonical JSON (sorted keys, no insignificant whitespace) and one newline, so two clones

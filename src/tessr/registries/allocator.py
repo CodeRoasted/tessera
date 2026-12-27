@@ -1900,7 +1900,7 @@ class Allocator:
             rendered = [render(number, title, day) for number, title in zip(numbers, titles)]
             rows = [ledger.Row(number, ledger.ACTIVE, locator, self.git.object_oid("blob", data))
                     for number, (locator, data) in zip(numbers, rendered)]
-            op = "".join(f"mint {number} {title}\n" for number, title in zip(numbers, titles))
+            op = "".join(f"mint {number} {ledger.title_line(title)}\n" for number, title in zip(numbers, titles))
             first, last = registry.entry_id(numbers[0]), registry.entry_id(numbers[-1])
             message = f"Mint {first}\n" if len(titles) == 1 else f"Mint {first} to {last}\n"
             passed = self.passed(registry, head, numbers)

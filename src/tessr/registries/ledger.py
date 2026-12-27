@@ -78,9 +78,10 @@ from typing import ParamSpec, TypeVar
 from ..config.declare import PREFIX as _PREFIX
 from ..documents.address import parse as parse_address
 from ..foundation.errors import TesseraError, fail, literal, operand
-from ..foundation.gitio import END_OF_OPTIONS, Git, failed, kept_property, named_lines, remembered
+from ..foundation.gitio import END_OF_OPTIONS, Git, failed, kept_property, named_lines, recorded_parents, remembered
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
                                FETCHED_RESET_PREFIX, LEDGER_PREFIX)
+from .states import shallow_error
 
 T = TypeVar("T")
 P = ParamSpec("P")
@@ -701,8 +702,20 @@ def _files(registry: str, counter: int, rows: list[Row] | tuple[Row, ...], grant
     return files
 
 
-def adopt_op(numbers: list[int]) -> str:
-    return "adopt " + " ".join(str(number) for number in sorted(numbers)) + "\n"
+_BLANKS = re.compile(r"[\s\x00-\x1f\x7f-\x9f]+")
+
+
+def title_line(title: str) -> str:
+    """`title` on one line of an `op`, and as two titles are compared (ADR-5.2): each run of blanks, control characters
+    and line separators as one space. An older build splits an `op` at each of those separators too."""
+    return _BLANKS.sub(" ", title).strip()
+
+
+def adopt_op(numbers: list[int], titles: dict[int, str | None] | None = None) -> str:
+    """The `op` lines of an adoption: its numbers, then the title of each document that has one, by number (ADR-5.2)."""
+    lines = {number: title_line(title or "") for number, title in sorted((titles or {}).items())}
+    return "adopt " + " ".join(str(number) for number in sorted(numbers)) + "\n" + "".join(
+        f"title {number} {title}\n" for number, title in lines.items() if title)
 
 
 def remove_op(row: Row) -> str:
@@ -1166,20 +1179,6 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     return answer
 
 
-def recorded_locators(git: Git, head: str, numbers: set[int]) -> dict[int, set[str]]:
-    """Every locator the ledger whose head is `head` recorded for each of `numbers`, on its first-parent chain: where
-    each entry was recorded at any time, its current locator included."""
-    commits = git.check("rev-list", "--first-parent", head).text.split()
-    found = git.read_paths([f"{commit}:entries" for commit in commits])
-    out: dict[int, set[str]] = {number: set() for number in numbers}
-    for commit in commits:
-        data = found[f"{commit}:entries"]
-        for row in (parse_entries(data) or ()) if data else ():
-            if row.number in out and row.locator:
-                out[row.number].add(row.locator)
-    return out
-
-
 def require_head(git: Git, registry: str, commit: str, remote: str = "") -> LedgerHead:
     """The ledger head of `registry` at `commit`; refused, naming the ref, when the ref holds something else."""
     return require_heads(git, {registry: commit}, remote)[registry]
@@ -1240,12 +1239,19 @@ def successors(head: LedgerHead | None, declared: Callable[[str], str]) -> dict[
 @dataclass(frozen=True)
 class GrantedUnder:
     """What one Ledger commit states of a number it gave: the `title` of a mint, None for an adoption; the `place` its row
-    records; the clone that gave it, None for an initialisation; and the commit."""
+    records; the clone that gave it, None for an initialisation; the commit; and the title an adoption records of its
+    document, `adopted`, which proves no draft: a file drafted for adoption is told by its place alone (ADR-2.2)."""
 
     title: str | None
     place: str | None
     clone: str | None
     commit: str
+    adopted: str | None = None
+
+    @property
+    def named(self) -> str | None:
+        """The title the number was given under, None where the Ledger records none."""
+        return self.title if self.title is not None else self.adopted
 
 
 def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[GrantedUnder]]:
@@ -1254,12 +1260,17 @@ def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[Gran
     commits = git.check("rev-list", head).text.split()
     ops = git.read_paths([f"{commit}:op" for commit in commits])
     given: list[tuple[str, int, str | None]] = []
+    adopted: dict[tuple[str, int], str] = {}
     for commit in commits:
         for line in (ops[f"{commit}:op"] or b"").decode("utf-8", "replace").split("\n"):
             verb, _, rest = line.partition(" ")
-            if verb == "mint":
+            if verb in ("mint", "title"):
                 number, _, title = rest.partition(" ")
-                given += [(commit, int(number), title)] if number.isdigit() and int(number) in numbers else []
+                if number.isdigit() and int(number) in numbers:
+                    if verb == "title":
+                        adopted[commit, int(number)] = title
+                    else:
+                        given.append((commit, int(number), title))
             elif verb == "adopt":
                 given += [(commit, int(number), None) for number in rest.split(" ")
                           if number.isdigit() and int(number) in numbers]
@@ -1269,7 +1280,81 @@ def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[Gran
         at = read[commit]
         row = at.row(number) if at is not None else None
         out.setdefault(number, []).append(GrantedUnder(title, row.locator if row is not None else None,
-                                                       at.minter_clone if at is not None else None, commit))
+                                                       at.minter_clone if at is not None else None, commit,
+                                                       adopted.get((commit, number))))
+    return out
+
+
+def ordered(git: Git, registry: str, head: str, kept: str | None = None) -> tuple[list[str], bool]:
+    """The commits of the Ledger of `registry` whose head is `head`, a join's every parent followed, by the longest path from
+    one with no parent, then by commit id, so no parent order and no date changes the order; and whether they continue the
+    head `kept`: then only those after it. No git process is started for them.
+    On a line of commits each stands after every one before it, so `kept` is continued only when no join lies between."""
+    parents: dict[str, tuple[str, ...]] = {}
+    hidden: set[str] = set()
+    line = [head]
+    while line[-1] != kept:
+        parents.update(_parents(git, registry, line[-1:], hidden))
+        above = parents[line[-1]]
+        if len(above) != 1:
+            break
+        line.append(above[0])
+    if line[-1] == kept:
+        return line[-2::-1], True
+    asked = [parent for parent in dict.fromkeys(parents[line[-1]])]
+    while asked:
+        parents.update(_parents(git, registry, asked, hidden))
+        asked = [parent for parent in dict.fromkeys(parent for commit in asked for parent in parents[commit])
+                 if parent not in parents]
+    depths = _depths(parents)
+    return sorted(depths, key=lambda commit: (depths[commit], commit)), False
+
+
+def _depths(parents: dict[str, tuple[str, ...]]) -> dict[str, int]:
+    """The length of the longest path to each commit from one with no parent."""
+    children: dict[str, list[str]] = {}
+    waiting = {commit: len(set(above)) for commit, above in parents.items()}
+    for commit, above in parents.items():
+        for parent in set(above):
+            children.setdefault(parent, []).append(commit)
+    depths = {commit: 0 for commit in parents}
+    ready = [commit for commit, count in waiting.items() if not count]
+    while ready:
+        commit = ready.pop()
+        for child in children.get(commit, ()):
+            depths[child] = max(depths[child], depths[commit] + 1)
+            waiting[child] -= 1
+            if not waiting[child]:
+                ready.append(child)
+    return depths
+
+
+def _parents(git: Git, registry: str, commits: list[str], hidden: set[str]) -> dict[str, tuple[str, ...]]:
+    """The parents of each of `commits`, read from its object; `hidden` gains those that the clone's shallow boundary
+    hides. Refused when one of `commits` is hidden: an order drawn from a part of the Ledger could give another document."""
+    if not hidden.isdisjoint(commits):
+        raise TesseraError(shallow_error(ledger_ref(registry), f"what the Ledger of {registry} recorded", "shallow"))
+    boundary = git.view().cut()
+    out = {}
+    for commit, found in zip(commits, git.objects([f"{commit}^{{commit}}" for commit in commits])):
+        out[commit] = tuple(recorded_parents(found))
+        if commit in boundary:
+            hidden.update(out[commit])
+    return out
+
+
+def granted_titles(git: Git, registry: str, head: str) -> dict[int, list[str]]:
+    """The titles each number was given under in the history of the Ledger of `registry` at `head` (`GrantedUnder.named`), newest
+    first; a number given under none is left out."""
+    commits = ordered(git, registry, head)[0]
+    ops = git.read_paths([f"{commit}:op" for commit in commits])
+    out: dict[int, list[str]] = {}
+    for commit in reversed(commits):
+        for line in (ops[f"{commit}:op"] or b"").decode("utf-8", "replace").split("\n"):
+            verb, _, rest = line.partition(" ")
+            number, _, title = rest.partition(" ")
+            if verb in ("mint", "title") and number.isdigit() and title:
+                out.setdefault(int(number), []).append(title)
     return out
 
 

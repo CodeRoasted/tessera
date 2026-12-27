@@ -79,8 +79,10 @@ def test_a_document_that_states_a_pending_id_names_the_title_granted_only_where_
     error, = errors(world, repo, "E-ENTRY-UNREGISTERED", "--tree", "staged")
     named = "" if title in STRANGE else f', "{title}"'
     assert error["next"] == (f"if it is DEC-2{named}: tessr relink DEC-2 {path}; if it is a new document: take DEC-2 out of "
-                             "its name and its first line, then adopt it: tessr adopt <its path> --plan")
-    ending = f"; DEC-2 was granted as {quoted(title)}"
+                             "its name and its first line, adopt it with this, then change each citation of DEC-2 that means it: "
+                             "tessr adopt <its path> --plan")
+    recorded = title.replace("\x1b", " ")  # a Ledger holds a title on one line, a space for each control character (ADR-5.2)
+    ending = f"; DEC-2 was granted as {quoted(recorded)}"
     assert error["found"].endswith(ending) is (title in STRANGE), error
 
 

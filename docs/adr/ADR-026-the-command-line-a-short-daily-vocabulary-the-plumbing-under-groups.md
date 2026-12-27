@@ -3001,10 +3001,40 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | is a retired Entry's file, moved byte for byte | `git mv <path> <its recorded path>` | built on 2026-11-26: the move back alone; the adoption under a new number leaves the line |
   | stands in a Registry holding an unbound Entry whose number its name does not state | the named choice of the table below | built on 2026-11-26: its second half reads `if it is a new document, tessr adopt <path>`, so each action follows `if` and the test below reads the line as a choice |
   | states a pending Entry's id, in its name or in its first line `# <id> — <title>`, under the title its number was given under | `tessr relink <id> <path>` | an adoption would give the document a second number, or be refused `E-ADOPT-NUMBER-TAKEN` where the name states the number |
-  | states a pending Entry's id under another title, or with none | the named choice of the table below: `if it is <id>, "<title it was given under>": tessr relink <id> <path>; if it is a new document: take <id> out of its name and its first line, then adopt it: tessr adopt <its path> --plan` | the number may be another clone's, and its document not landed yet |
+  | states a pending Entry's id under another title, or with none | the named choice of the table below: `if it is <id>, "<title it was given under>": tessr relink <id> <path>; if it is a new document: take <id> out of its name and its first line, adopt it with this, then change each citation of <id> that means it: tessr adopt <its path> --plan` | the number may be another clone's, and its document not landed yet |
+  | states a pending Entry's id under another title than the one its document has on the Default branch | `take <id> out of its name and its first line, adopt it with this, then change each citation of <id> that means it: tessr adopt <its path> --plan` | the number has landed with its document, so no relink is offered to another |
+  | stands at an Entry's place and is another document (ADR-5.2, *A place keeps its Entry's document*) | the named choice of the table below, where the Default branch holds no document at the place and the Entry is not retired; else its second action alone, never a relink | what landed, and what is retired, is no question; before that, the writer alone knows |
+  | holds the text of an Entry whose own file holds another (ADR-5.2, *A text left beside its home*), or may be its document as that file may (*Two files for one Entry*) | the named choice of the table below | a document renamed over a stub, and a page rewritten whose old text is kept, leave one tree |
   | is listed in `citations.debt` | the named choice of the table below | built on 2026-12-01 (the amendment after that table) |
   | any other | `tessr adopt <path>` | as built |
 
+  - **Another document at a place.** The message is the first below where the Default branch holds the Entry's document,
+    the second where it held it and deleted it, the third where it never held it, and the fourth for a retired Entry;
+    `row` is `file` in a directory Registry:
+
+    ```
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:7:3: COIN-3 is "Gamma" on origin/main, and the row added at its place is another document; expected COIN-3's document, found "Delta".
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:6:3: COIN-2 was "Beta" on origin/main, and the row added at its place is another document; expected COIN-2's document, found "Zeta".
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:7:3: COIN-3 was given to "Gamma", and the row added at its place is another document; expected COIN-3's document, found "Delta".
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:6:3: COIN-2 was "Beta" and is retired, and the row added at its place is another document; expected COIN-2's document, found "Zeta".
+    ```
+
+    The way out names what must follow the document, and ends on its command:
+    - for a row, `move its text into the row that this writes, delete it here, and change each citation of COIN-3 that
+      means it: tessr mint coins Delta`. Taking the id out of the row would lead nowhere: its empty key cell is
+      `E-FORM-ROWS`, and a title typed there is adopted with no id to read;
+    - for a file, `take COIN-3 out of its name and its first line, adopt it with this, then change each citation of
+      COIN-3 that means it: tessr adopt <its path> --plan`.
+
+    The choice is `if it is COIN-3, "Gamma": tessr relink COIN-3 <its place>; if it is a new document: <the way out>`.
+    `E-CITE-PENDING`, `E-RESOLVE-PENDING`, the `E-ENTRY-UNBOUND` of `resolve` and `E-ADOPT-NUMBER-TAKEN` give the same
+    `next:` while another document stands at the place. None of them names a relink or a restore that the place does not
+    admit.
+  - **Whose title a relink is offered under.** `tessr relink <id> <path>` stands alone, at a file or a row, only where
+    the candidate has the Entry's last title: the one its document has on the Default branch, else the one its number
+    was given under. `E-ENTRY-UNBOUND` names a candidate under the same condition, and else writes `<its file>`. Where
+    one of the two has no title, the answer is the one the rows above give. A row whose key states no number is outside
+    this condition: its key is its text, so a renamed key is a new title (AC-28).
   - **Why the adoption, which cannot be undone.** The finding is that a file of the folder has no number, and the
     folder is declared to hold entries: the adoption is the one action that makes the tree say what is declared,
     and it runs as printed. A grant is Tessera's daily act, never a red button: `tessr mint` grants at every new
@@ -3045,7 +3075,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       as `tessr mint` writes it, under the title that the Ledger commit of its number states, gets `tessr relink <id>
       <path>` alone. Under another title, or with none, it gets the named choice, which names the recorded title:
       nothing else tells the document that a clone minted and has not landed from a file someone numbered by hand. An
-      Entry that was adopted has no recorded title, so it gets the choice, less the title. Neither message says anything
+      Entry with no recorded title (ADR-5.2) gets the choice, less the title. Neither message says anything
       of an adoption being for good. The commit hook's adoption withholds both, its reason `(the file states <id>,
       pending)` and its `--json` item `{"registry", "path", "pending": [<id>]}`. The title is read by one walk of that
       Ledger's commits, for such a candidate alone.
@@ -3115,7 +3145,13 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ALLOC-REGRESSION`, where the remote's Ledger is behind the mark or on another history (AC-11) | the push, or the plan of a reset, by the owner; a fresh clone | whether the Ledger lost the head or its owner took it back is the owner's knowledge, and a wrong push or reset brings a mistake back for everyone (ADR-2.2) |
   | `E-ALLOC-REGRESSION`, where the remote holds no Ledger and no one head of the clone records every number, and `E-RESET-HISTORY` for a head that git still holds (AC-636) | the plan of a reset with one `--include <sha>` for each such head, the same with `--unknown released` | the same knowledge: a wrong default frees a lost number, or raises the floor for good (ADR-2.2) |
   | `E-ALLOC-REGRESSION`, a copy of a Ledger that the Ledger does not contain (AC-644) | the plan of a reset that includes it, or the declaration of its Registry again; its deletion | whether its numbers are this repository's or another's is the owner's knowledge: a wrong deletion loses numbers for good, a wrong reset brings in another repository's (ADR-1.2) |
-  | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out and `tessr adopt <its path> --plan` | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
+  | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out, `tessr adopt <its path> --plan`, and its citations changed | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
+  | `E-ENTRY-UNREGISTERED`, another document at the place of an Entry whose document the Default branch does not hold | `tessr relink <id> <its place>`, a number of its own for the document and its citations | a new number whose title changed and whose first commit a squash or an amend erased leaves the tree that a second document leaves (ADR-5.2) |
+  | `notice[title]`, a changed title whose document the Default branch does not hold, in a tree without the relink line | the same two, the first after `if it is still that document` | the notice stands beside every retitle of a new number, and a line obeyed for a second document would give it the number (ADR-5.2) |
+  | `E-FORM-ROWS` and `E-ADOPT-DUPLICATE`, two rows of one id, one of them under its Entry's title | the two rows made one, a number of its own for the other and its citations | a union merge leaves the same two rows where one branch retitled the row and the other edited it; a wrong mint gives the document a second number (ADR-9.2) |
+  | `E-ENTRY-UNREGISTERED`, a file that holds the text of an Entry whose own file holds another | that own file taken away and `tessr relink <id> <path>`, `tessr adopt <path> --plan` | whether the document was renamed, or rewritten with its old text kept, is the writer's knowledge; a wrong adoption gives the document a second number, a wrong relink takes the number from the page filled in (ADR-5.2) |
+  | `E-ENTRY-UNREGISTERED`, a file that may be the document of an Entry bound to another, the Ledger knowing neither that other file's text nor its title | the same two; where an active Entry is unbound beside them, its relink between the two | the document went back to a name or changed it, and was edited, or a page was written there: the same files, and a wrong answer gives the number to the page (ADR-5.2) |
+  | `E-ENTRY-UNBOUND`, where names changed hands and the files can mean two things: an exchange or a turn, a shift whose first name holds another text, one document put over another's | the two of the table in ADR-5.2, *A number stays with its document when names change hands* | whether the files changed names, or a text was written where it stands, is the writer's knowledge; a wrong relink moves a number that was right, a wrong new title leaves it on the other document (ADR-5.2) |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
   | `E-CITE-STALE`, a line of `HEAD` with no other alike that now cites another section of the Entry, where its own has moved (ADR-6.2) | the Address its section has now, a word added to the line | whether an earlier repair or the author wrote that Address is the writer's knowledge; a wrong rewrite moves a right Citation, and passes every check |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
@@ -4034,6 +4070,9 @@ inside its title is printed as a single one.
   | `if it is <id>, "<title>"` | `if it is <id>` |
   | `if it means "<title>"` | `if it means the document of <id>` |
   | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
+  | the name of an Entry's file, in `rename or delete <file>, then: tessr relink <id> <path>` | `the file that <id> is bound to` |
+  | the first name of a shift, in `if <file> is a new document` | `the file that holds another text` |
+  | the names in `give <files> each a new title`, where one or more is not plain | `the files that changed names` |
   | a declared name | `the name above` |
   | the syntax of a label, in `write the label as "<syntax>" (<shape>)` | `the syntax named above` |
   | a file-name template, in `rename it as <template> names a record` | `its registry's file_name` |
@@ -4042,7 +4081,9 @@ inside its title is printed as a single one.
   | any other text | `the <what it is> named above` |
 
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
-  "<new title>" now`, or `; <id> was granted as "<title>"`.
+  "<new title>" now`, or `; <id> was granted as "<title>"`. For an unbound Entry that has a title on the Default
+  branch, that last ending is `; <id> was titled "<title>"`. Where three files or more changed names and one name is not
+  plain, each finding names two of them, and only the whole output names them all.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
   it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it,
   and the title under `did you mean:` as it is, alone on its line: its own quotes end nothing there.

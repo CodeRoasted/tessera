@@ -56,8 +56,10 @@ of its file states, under no template of your configuration, says so: `kept DEC-
 
 - A file adopted by mistake whose path holds the number it was given, such as `chapter-3.md` as `DEC-3`, is kept.
   `tessr retire` ends it.
-- Two documents that two histories gave one number, at one path, are kept as one. git stops the merge of the second
-  file: give it another number there.
+- Two documents that two histories gave one number, at one path, are kept as one. Where their titles differ, the plan
+  says so: `kept DEC-7: two histories gave it to docs/adr/DEC-7.md, as "Harbour gate" and as "Day shift"`, listed under
+  `kept_twice` in `--json`. git stops the merge of the second file: give that document another number there. After the
+  reset, `check` accepts either of them at that path.
 - An unnumbered file since renamed to its number, and edited in the same commit with no `relink` line, is released.
 
 ## 3. The two refs an apply moves
