@@ -351,8 +351,8 @@ class ChangedNames:
         blob = self.reading.blobs.get(path) if self.reading is not None else None
         if blob is None or not lost:
             return None
-        found = next((number for number, entry in lost.items()
-                      if entry.path is None and self.judgement.recorded.holds(number, blob)), None)
+        found = min((number for number in self.judgement.recorded.holders(blob)
+                     if number in lost and lost[number].path is None), default=None)
         if found is not None:
             return found
         owner = self.judgement.owner(path)
@@ -626,6 +626,9 @@ class ChangedNames:
                     f"{files} each a new title")
         return self._way(turn, number)
 
+    def _writable(self, turn: Turn) -> bool:
+        return all(map(is_utf8, turn.moved.values()))
+
     def _files_said(self, turn: Turn) -> str:
         homes = [in_next(path, "") for path in _ordered(turn.moved.values())]
         return f"{', '.join(homes[:-1])} and {homes[-1]}" if all(homes) else "the files that changed names"
@@ -641,7 +644,7 @@ class ChangedNames:
     def _way(self, turn: Turn, number: int, chosen: bool = False) -> str:
         """The `next:` that keeps each number of `turn` with its document; `chosen`, as an action of a choice, whose
         condition stands in place of the words before a command."""
-        if not all(map(is_utf8, turn.moved.values())):
+        if not self._once(self._writable, turn):
             return "rename the file to a portable name: git mv <file> <portable name>"  # no line holds such a name (ADR-4.2)
         if self._obstacle(turn) is None:
             if self._written(number):
@@ -976,6 +979,9 @@ def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
     lost = [number for number in left if not stands[number]]
     titles = {number: recorded.title_of_entry(number, text) for number, text in base.texts.items()} if lost else {}
     shared, titled = Counter(titles.values()), defaultdict(list)
+    of_one: dict[int | None, dict[str, str]] = defaultdict(dict)
+    for path, blob in others.items() if lost else ():
+        of_one[recorded.of_text(blob)][path] = blob
     for number in lost:
         home, text = left[number]
         with leftout.of(judgement.tree):
@@ -983,7 +989,7 @@ def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
         if retitled:
             del stands[number]
             continue
-        found = _recorded_at(judgement, number, others)
+        found = _recorded_at(judgement, number, of_one[number])
         if not found and titles[number] and shared[titles[number]] == 1:
             for path in others if not titled else ():
                 titled[_title(judgement, path)].append(path)
@@ -1011,11 +1017,10 @@ def _by_elimination(reading: Reading, base: Base, stands: dict[int, list[str]], 
     return {number: paths for number, paths in fits.items() if len(paths) == 1 and claimed[paths[0]] == 1}
 
 
-def _recorded_at(judgement: Judgement, number: int, files: dict[str, str]) -> list[str]:
-    """Those of `files`, path to blob, that hold the text the Ledger records for the entry alone, else one that it
-    recorded before."""
+def _recorded_at(judgement: Judgement, number: int, held: dict[str, str]) -> list[str]:
+    """Those of `held`, the files whose text the Ledger recorded for the entry alone, path to blob, that hold the one it
+    records now, else all."""
     last = judgement.entries[number].row.blob
-    held = {path: blob for path, blob in files.items() if judgement.recorded.of_text(blob) == number}
     return [path for path, blob in held.items() if blob == last] or list(held)
 
 

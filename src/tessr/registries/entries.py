@@ -41,7 +41,7 @@ from .ledger import recorded_removals as ledger_removals
 from .ledger import RELEASED as RELEASED  # re-exported: the citations package reads every entry state from here
 from . import moves as moving
 from .drafts import row_draft
-from .kept_places import Retitled, SecondDocument, keep, says_number_alone
+from .kept_places import MOST_NAMED, Retitled, SecondDocument, keep, says_number_alone
 from .recorded_documents import RecordedDocuments, recorded_documents
 from .shown import History, drafted_places
 from .states import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, RESOLVING, SHALLOW, UNBOUND
@@ -430,10 +430,17 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
     if any(history_gap(git, tip, registry.horizon) is not None for tip in tips):
         return frozenset()
 
+    ever: dict[str, list[str]] = {}
+
+    def held_ever(number: int) -> list[str]:
+        if not ever:
+            ever.update(_ever_at(git, registry, list(strange.values()), tips))
+        return ever[bound[number]]
+
     def known(number: int) -> bool:
         """Whether a file of the tree is known for the document of the entry, by the record or by the history of its place."""
         return number in here or number in bound and (number not in strange or any(
-            its_own(number, blob) for blob in _ever_at(git, bound[number], tips)))
+            its_own(number, blob) for blob in held_ever(number)))
 
     def given(number: int, path: str) -> bool:
         return not known(number) and (number in others or not all(map(known, claims[path] - {number})))
@@ -451,15 +458,22 @@ def _place_of_others(git: Git, judgement: Judgement, absent: list[Row], default:
     tips = [tip for tip in dict.fromkeys((default, tree.commit)) if tip is not None]
     if not lost or any(history_gap(git, tip, registry.horizon) is not None for tip in tips):
         return frozenset()
-    return frozenset(number for number, path in lost.items() if (held := _ever_at(git, path, tips))
-                     and all(recorded.of_another(number, blob) for blob in held))
+    ever = _ever_at(git, registry, list(lost.values()), tips)
+    recorded.read_titles(blob for held in ever.values() for blob in held)
+    return frozenset(number for number, path in lost.items() if ever[path]
+                     and all(recorded.of_another(number, blob) for blob in ever[path]))
 
 
-def _ever_at(git: Git, path: str, tips: list[str]) -> list[str]:
-    """The blob of each text that a commit that one of `tips` reaches put at `path`."""
+def _ever_at(git: Git, registry: Registry, paths: list[str], tips: list[str]) -> dict[str, list[str]]:
+    """The blob of each text that a commit that one of `tips` reaches put at each of `paths`, files of `registry`, told by one
+    log, of their folder where they are more than a command line of git names."""
     steps = parse_raw(git.check("log", "--format=", "--raw", "--no-abbrev", "--no-renames", "-m", "-z", *tips, "--",
-                                path).stdout) if tips else []
-    return list(dict.fromkeys(step.new_blob for step in steps if step.status != "D"))
+                                *(paths if len(paths) <= MOST_NAMED else [registry.path])).stdout) if tips else []
+    held: dict[str, dict[str, None]] = {path: {} for path in paths}
+    for step in steps:
+        if step.status != "D" and step.path in held:
+            held[step.path][step.new_blob] = None
+    return {path: list(blobs) for path, blobs in held.items()}
 
 
 def _pending_elsewhere(git: Git, judgement: Judgement, default: str | None) -> frozenset[int]:

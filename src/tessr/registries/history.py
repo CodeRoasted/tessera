@@ -115,6 +115,17 @@ class BlobForms:
             self._outlines[blob] = _outline(canonical_body(item[1]) if item is not None else b"")
         return {blob: self._outlines[blob] for blob in blobs}
 
+    def by_lines(self, others: dict[str, str]) -> Callable[[str], dict[str, str]]:
+        """For a blob, those of `others`, blob to path, whose lines with no destination may be its own (`under_mask`)."""
+        lined: dict[bytes | None, dict[str, str]] = {}
+        for other, path in others.items():
+            lined.setdefault(self._plain.get(other), {})[other] = path
+
+        def of(blob: str) -> dict[str, str]:
+            mine = self._plain.get(blob)
+            return others if mine is None else {**lined.get(None, {}), **lined.get(mine, {})}
+        return of
+
     def under_mask(self, path: str, blob: str, others: dict[str, str]) -> set[str]:
         """Those of `others`, each with its path, that are `blob`, at `path`, under the masked form, each known or held by the last `ids` call that kept it:
         only blobs whose lines with no destination are the same are parsed."""
@@ -179,13 +190,21 @@ def same_entries(moving: dict[str, tuple[str, str]], candidates: dict[str, str],
         every = sorted({*(blob for _, blob in moving.values()), *candidates.values()})
         markdown = any(path.endswith(".md") for path, _ in moving.values())
         ids = forms.ids(every, frozenset(every) if markdown else frozenset())
+    alike: dict[str, list[str]] = {}
+    for name, added in candidates.items():
+        alike.setdefault(ids.get(added, added), []).append(name)
+    named: dict[str, list[str]] = {}
     out: dict[str, list[str]] = {}
     for key, (path, blob) in moving.items():
-        wanted = ids.get(blob, blob)
-        targets = [name for name, added in candidates.items() if ids.get(added, added) == wanted]
+        targets = alike.get(ids.get(blob, blob), [])
         if not targets and path.endswith(".md"):
-            alike = forms.under_mask(path, blob, {added: name for name, added in candidates.items()})
-            targets = [name for name, added in candidates.items() if added in alike]
+            if not named:
+                for name, added in candidates.items():
+                    named.setdefault(added, []).append(name)
+                order = {name: at for at, name in enumerate(candidates)}
+                lined = forms.by_lines({added: names[-1] for added, names in named.items()})
+            masked = forms.under_mask(path, blob, lined(blob))
+            targets = sorted((name for added in masked for name in named[added]), key=order.__getitem__)
         out[key] = targets
     return out
 
