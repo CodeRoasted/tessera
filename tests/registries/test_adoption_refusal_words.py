@@ -3,6 +3,8 @@ reason and the `next:` are true of that file, and follow the number that its nam
 
 from __future__ import annotations
 
+import pytest
+
 from support.world import local_repo_with, write_lf
 
 HEAD = """\
@@ -114,3 +116,20 @@ def test_ac25_a_refused_row_is_named_once_at_its_line_with_the_act_a_row_takes(w
     assert sorted(row_refusals(world, repo, "docs/rul.md")) == [
         ("E-ADOPT-DUPLICATE", f"docs/rul.md:{line}:4", found, act)
         for line, found in ((11, twin), (13, pair), (15, twin), (17, pair))]
+
+
+@pytest.mark.parametrize("template, repeated", [
+    ("{n:03}-{title}.md", "{n:03}-{title}.md"), ("{n:03} - {title}.md", '"{n:03} - {title}.md"'),
+    ("{n:03}; {title}.md", None), ("{n:03}={title}.md", None), ("{n:03} \u2014 {title}.md", None),
+], ids=["plain", "a-space", "semicolon", "equals", "dash"])
+def test_a_template_stands_in_a_next_where_it_is_plain_and_else_above_it(world, template, repeated):
+    # refs: ADR-26.2.24.14, AC-465
+    """What stands between the fields of a template is a text as any other, with a letter or with none."""
+    repo = local_repo_with(world, {"docs/dec/DEC-018.md": "# No title\n", "docs/dec/DEC-019.md": "# Nor here\n"},
+                           HEAD + directory("dec", "DEC", f'file_name = "{template}"\ncandidates = "named"\n'))
+    named = repeated if repeated is not None else "its registry's file_name"
+    found = refused(world, repo, "docs/dec/DEC-018.md", "docs/dec/DEC-019.md")
+    for _, reason, step in found:
+        assert template in reason, reason
+        assert step.startswith(f"rename it as {named} names a record, then adopt it there: git mv "), step
+    assert len(found) == 2, found

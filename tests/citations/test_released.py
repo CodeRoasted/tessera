@@ -13,6 +13,7 @@ import pytest
 
 from support.hiding import partial_clone
 from support.released import STATED, errors, ok, released_row, released_twice, released_unheld
+from support.strangers import KINDS, WRITTEN, loose
 from support.world import run_bounded, write_lf
 
 RENAMED = "docs/adr/cache.md"
@@ -457,3 +458,15 @@ def test_a_released_section_moved_into_a_draft_records_the_drafts_node_and_its_t
     assert fields[:5] == ["section", "DEC-2.decision", "Decision", target, "Settled"], fields
     assert re.fullmatch(r"[0-9a-f]{40}", fields[5]), fields
     assert (b / "docs/plan.md").read_text("utf-8") == f"# Plan\n\nSee DEC-2 and {target}.\n"
+
+
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+def test_no_word_of_the_id_that_a_released_line_gives_is_a_word_of_a_next(world, text):
+    # refs: ADR-6.2, ADR-26.2.24.14
+    """A line of the moves file is what any branch writes; the choice names its id in a command."""
+    _, b = adopted_again(world)
+    write_lf(b / ".tessera/moves", f"released\tDEC-2\t{text}\n")
+    world.git(b, "add", ".tessera/moves")
+    found = world.tessr(b, "check", "--tree", "worktree", "--json").json()["errors"]
+    steps = [error["next"] for error in found if error["code"] == "E-CITE-RELEASED"]
+    assert steps and not [step for step in steps if loose(step)], found

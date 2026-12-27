@@ -218,7 +218,7 @@ REFUSALS = [
                  ("<name> <operator> <value>", "<name> (the field is written)", "!<name> (the field is not written)"),
                  id="no-form"),
     pytest.param(("adr", "--where", "Status ="), "E-FIND-WHERE", ("<name> <operator> <value>",), id="no-value"),
-    pytest.param(("adr", "--section", "7"), "E-FIND-SECTION", ("1 Context, 2 Decision",), id="undeclared-section"),
+    pytest.param(("adr", "--section", "7"), "E-FIND-SECTION", ('"1 Context", "2 Decision"',), id="undeclared-section"),
     pytest.param(("glossary", "--depth", "0"), "E-FIND-SECTION", ("a row is one node",), id="depth-of-a-row"),
     pytest.param(("glossary", "--kind", "entry"), "E-FIND-SECTION", ("a row is one node",), id="kind-of-a-row"),
     pytest.param(("adr", "--kind", "paragraph"), "E-FIND-KIND", ("entry, heading, item",), id="no-kind"),

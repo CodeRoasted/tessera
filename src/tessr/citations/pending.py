@@ -23,7 +23,7 @@ from functools import partial
 from typing import Any, Protocol
 
 from ..documents.markdown import split_lines
-from ..foundation.errors import Diagnostic
+from ..foundation.errors import Diagnostic, in_next, literal, title_in_next
 from ..foundation.gitio import Git
 from ..registries.index import DerivedIndex
 from ..registries.trees import Tree
@@ -832,7 +832,7 @@ NAMED = 3
 
 
 def _is(address: str, title: str | None) -> str:
-    return f"{address} is no section" if title is None else f'{address} is "{title}"'
+    return f"{address} is no section" if title is None else f"{address} is {literal(title)}"
 
 
 def _no_word(lines: str, them: str, addresses: str) -> str:
@@ -844,10 +844,12 @@ def lone_question(citation: Citation, title: str, was: str, to: str) -> Diagnost
     """The question about a line of `HEAD` with no other alike: `title`, the section its Address holds now; `was`, the one
     it cites in `HEAD`, which is at `to` now."""
     address = citation.address
+    said = in_next(address, "this line")
     return Diagnostic("E-CITE-STALE", citation.location,
-                      f'{_is(address, title)} now, and in HEAD this line cites "{was}", which is at {to} now: nothing '
+                      f"{_is(address, title)} now, and in HEAD this line cites {literal(was)}, which is at {to} now: nothing "
                       "tells which one it means", to, address,
-                      f'if you meant "{was}": write {to}; if you meant "{title}": {OWN_WORD}'
+                      f"if you meant {title_in_next(was, f'what {said} cited before')}: write {in_next(to, 'the address named above')}; "
+                      f"if you meant {title_in_next(title, f'what {said} cites now')}: {OWN_WORD}"
                       + _no_word("this line", "it", "the address"), path=citation.path)
 
 
@@ -867,7 +869,7 @@ def rows_question(citation: Citation, title: str | None, lines: int, step: str |
         since = f"{_is(citation.address, title)} now, and nothing tells whether {these} {'was' if lines == 1 else 'were'} " \
                 "repaired since HEAD"
         if moved:
-            named = [f'"{was}", at {to} now' for was, to in moved[:NAMED]] + (
+            named = [f"{literal(was)}, at {to} now" for was, to in moved[:NAMED]] + (
                 [f"{len(moved) - NAMED} more"] if len(moved) > NAMED else [])
             since += ", where such lines cite " + (", ".join(named[:-1]) + ", and " if len(named) > 1 else "") + named[-1]
     else:

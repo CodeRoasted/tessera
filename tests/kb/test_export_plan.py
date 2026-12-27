@@ -8,8 +8,12 @@ and is not amended with it."""
 
 from __future__ import annotations
 
+import json
+
+import pytest
 
 from support.kb import graph, sha256
+from support.strangers import unprinted
 
 POLICY = 'schema = 1\n\n[views.public]\ninclude = ["ADR-1"]\n'
 
@@ -29,6 +33,15 @@ def test_ac331_the_plan_groups_the_leaving_citations_by_their_target_s_registry(
         ("adr", 4, 1), ("lexicon", 2, 1), ("tasks", 1, 1)], answer
     assert [target["target"] for target in answer["groups"][0]["targets"]] == ["ADR-2"], answer
     assert answer["shown"] == [{"registry": "adr", "entries": 1, "sections": 2}], answer
+
+
+@pytest.mark.parametrize("name, shown", [("a\x1b[2Jb", "a\\x1b[2Jb"), ("a\u202eb", "a\\u202eb"), ("a\nb", "a\\nb"), ("plain view", "plain view")],
+                         ids=["escape", "direction", "line-feed", "plain"])
+def test_ac331_the_name_of_a_view_is_told_on_the_plans_first_line_as_a_line_can_show_it(exporter, name, shown):
+    # refs: AC-331, ADR-26.2.24.14
+    run = exporter.run(POLICY.replace("[views.public]", f"[views.{json.dumps(name)}]"), name, "--plan")
+    assert run.code == 0, run.err
+    assert shown in run.out.split("\n")[0] and not unprinted((run.out + run.err).encode("utf-8")), run.out
 
 
 def test_ac331_the_same_view_without_plan_is_refused_listing_the_same_groups(exporter):

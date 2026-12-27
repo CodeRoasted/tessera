@@ -43,7 +43,7 @@ from dataclasses import dataclass
 
 from ..documents.address import PROVISIONAL_TOKEN, provisional_prefix
 from ..foundation import ownfiles
-from ..foundation.errors import Diagnostic, TesseraError, fail, literal
+from ..foundation.errors import Diagnostic, TesseraError, fail, in_next, literal
 from ..foundation.gitio import Git
 from ..config.config import DRAFT_ALL, DesiredState, Registry, source_ref
 from ..foundation.wire import REGISTRIES_FILE
@@ -349,16 +349,16 @@ class Moves:
             source, title, _, (target, _) = _keyed(move)
             out.append(Diagnostic(
                 "E-MOVES-CONFLICT", located(line.number),
-                f'{source} titled "{title}" is moved by two lines to different targets, so neither is followed',
+                f'{source} titled {literal(title)} is moved by two lines to different targets, so neither is followed',
                 "one target per section", f"{target} here, another at line {numbers}",
-                f"keep the one line that says where {source} went: {MOVES_NEXT}", path=MOVES_FILE))
+                f"keep the one line that says where {in_next(source, '<from>')} went: {MOVES_NEXT}", path=MOVES_FILE))
         for line, source, target, others in self.released_conflicts():
             numbers = ", ".join(str(other.number) for other in others)
             out.append(Diagnostic(
                 "E-MOVES-CONFLICT", located(line.number),
                 f"{source} is given two ids by two released lines, so neither is followed", "one id per released id",
                 f"{target} here, another at line {numbers}",
-                f"keep the one line that names the id {source}'s document was adopted under: {MOVES_NEXT}",
+                f"keep the one line that names the id {in_next(source, '<from>')}'s document was adopted under: {MOVES_NEXT}",
                 path=MOVES_FILE))
         return out
 
@@ -391,7 +391,7 @@ def relink_refused(line: int, entry_id: str, held: str, path: str) -> Diagnostic
 def relink_conflict_next(entry_id: str) -> str:
     """The `next:` of a `relink` conflict of `entry_id`, and of every finding of that entry or of a file a conflicting
     line names while it stands (ADR-5.2): keep one line, never `tessr relink`, which would write a third."""
-    return f"keep the one line that says where {entry_id} is: {MOVES_NEXT}"
+    return f"keep the one line that says where {in_next(entry_id, 'the Entry named above')} is: {MOVES_NEXT}"
 
 
 def released_refused(line: int, source: str, target: str) -> Diagnostic:

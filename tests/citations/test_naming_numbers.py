@@ -40,7 +40,7 @@ FIRST = "ADR-1"
 ADR_FILE = f"docs/adr/{FIRST}.md"
 TOKENS = [f"{PREFIX}-1", f"{PREFIX}-1.x", f"{PREFIX}-2", f"{PREFIX}-4", f"{PREFIX}-9"]
 BODY = (f"Prose: {', '.join(TOKENS)}; quoted `{PREFIX}-1`.\n\n```\n{PREFIX}-1\n```\n")
-NEXTS = ["write the name Ledger in its place"] * 2 + ["write the name Engine room in its place"] + \
+NEXTS = ["write the name Ledger in its place"] * 2 + ['write the name "Engine room" in its place'] + \
     ["write the words you mean: a name is never cited by a number"] * 2
 
 
