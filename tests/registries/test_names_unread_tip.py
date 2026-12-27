@@ -259,7 +259,7 @@ KEPT = ("left-alone", "each-edited-at-home", "gone")
     pytest.param(OTHERS, LANDED, tuple(BESIDE_A_MERGE), id="the-text-of-ours"),
     pytest.param(OTHERS, OTHERS, tuple(BESIDE_A_MERGE), id="the-text-of-the-merged"),
     pytest.param(EXCHANGED, LANDED, KEPT, id="exchanged-there-and-kept-as-ours"),
-    pytest.param(EXCHANGED, EXCHANGED, KEPT, id="exchanged-there-and-kept-so")])
+    pytest.param(EXCHANGED, EXCHANGED, ("gone",), id="exchanged-there-and-kept-so")])
 def test_a_merge_of_two_texts_whose_own_version_fails_passes_nothing_wrong_and_names_no_title_that_the_branch_kept(world, theirs, titles, acts):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
     """Each side of the merge holds its own text and title of each document, and the branch goes on from those of one."""
@@ -279,6 +279,35 @@ def test_a_merge_of_two_texts_whose_own_version_fails_passes_nothing_wrong_and_n
     without, beside = said
     assert [name for name in without if without[name] == SILENT] == [name for name in SILENT_ACTS if name in acts], f"the premise: {without}"
     assert not (wrong := differing(beside, without)), wrong
+
+
+@pytest.mark.parametrize("more", ["", "- One line more.\n"], ids=["the-same-texts", "edited"])
+def test_an_exchange_that_the_merge_or_the_branch_may_have_made_never_passes_with_no_word_whichever_did(world, more):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    """The merged side exchanged two documents. The merge kept that, and the branch leaves them there; or the merge kept
+    those of the default branch, and the branch exchanges them. The judged tree and both sides are the same: only the
+    version that fails tells one from the other, so the answers are the same: a refusal with its ways out, or, of texts
+    edited since, each changed title at least."""
+    fails = reading(world)
+    repo = adopted(world, NAMED)
+    write_lf(fails, "RuntimeError")
+    base, told, trees = committed(world, repo, {"other.md": "What the adoption wrote is committed too.\n"}), {}, {}
+    for name, kept in {"the merge": EXCHANGED, "the branch": LANDED}.items():
+        start = merged_by_hand(world, repo, base, held(NAMED, LANDED), held(NAMED, EXCHANGED), held(NAMED, kept, FAILS))
+        on_branch(world, repo, start, Tip(titles=EXCHANGED), lambda at, had: held(at, had, more))
+        commit(world, repo)
+        told[name] = answer(world, repo, *HEAD)
+        trees[name] = [world.git(repo, "rev-parse", f"{at}^{{tree}}") for at in ("HEAD", "main^1", "main^2", "main")]
+    merge, branch = trees.values()
+    assert merge[:3] == branch[:3] and merge[3] != branch[3], "the premise"
+    assert told["the merge"] == told["the branch"], told
+    code, errors, changed = told["the branch"]
+    if more:
+        assert code == 1 or [number for number, *_ in changed] == ["DEC-1", "DEC-2"], told
+        return
+    assert (code, [each[:2] for each in errors]) == (1, [("E-ENTRY-UNBOUND", path) for path in NAMED[:2]]), told
+    for number, (_, _, way), other in ((1, errors[0], NAMED[1]), (2, errors[1], NAMED[0])):
+        assert f"tessr relink DEC-{number} {other}" in way and "a new title" in way, told
 
 
 def by_the_hook(world: World, repo: Path) -> tuple[int, list[str]]:
