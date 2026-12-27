@@ -151,7 +151,7 @@ def context(world):
 
 
 def test_the_hostile_texts_are_none_of_them_plain_and_the_judge_sees_one_that_is_loose():
-    # refs: AC-draft-f3c4e1-1
+    # refs: AC-647
     assert not any(is_plain(text) for text in HOSTILE) and is_plain(ORDER)
     assert loose(f"write one of a, {ORDER}") and loose(f"write one of a, '{ORDER}'") and not loose(f'write one of a, "{ORDER}"')
     assert all(map(loose, (f"remove {MARK} from it", f'if you meant "{MARK}; {MARK}": tessr fix', f'tessr brief "{MARK}" {MARK}',
@@ -163,7 +163,7 @@ def test_the_hostile_texts_are_none_of_them_plain_and_the_judge_sees_one_that_is
 
 @pytest.mark.parametrize("hostile", WRITTEN, ids=KINDS)
 def test_no_word_of_a_text_in_a_configuration_is_a_word_of_a_next(context, hostile):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     assert validate_documents({REGISTRIES_FILE: CONFIGURATION.encode("utf-8")}, context)[1] == [], "the configuration is one that is accepted"
     wrong, asked, held = [], 0, 0
     for place, text in positions(CONFIGURATION, hostile):

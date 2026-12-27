@@ -41,7 +41,7 @@ include = ["/src", "/pyproject.toml", "/README*", "/docs/pypi/README.md", "/LICE
 testpaths = ["tests"]
 markers = [
     "slow: criteria whose verdict or figure reads time or the CPUs, so they need the machine to themselves; run serially (tools/suite.py)",
-    "lazy_fetch_deadline: criteria that prove the lazy fetch's 5 s deadline, whose engines keep it; every other test's engines give the lazy fetch the harness's 60 s (tests/support/world.py, LAZY_FETCH_ENV)",
+    "lazy_fetch_deadline: criteria that prove the 5 s deadline of a lazy fetch or of a session's fetch, whose engines keep it; every other test's engines give each the harness's 60 s (tests/support/world.py, LAZY_FETCH_ENV)",
 ]
 
 # The one linter, pinned with its hash in .github/test-requirements.txt and run by the tests and tessera workflows

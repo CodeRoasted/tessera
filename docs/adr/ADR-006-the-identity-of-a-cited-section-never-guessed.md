@@ -463,7 +463,7 @@ stopped for editing a section nobody cites.
       documents of its numbers are checked against them`, then `  next: ask for each branch that you squashed: tessr
       check --tree staged --was <branch>`. Somebody squashes one branch, or a few, and each head costs git processes of
       its own.
-    - **What it costs** (AC-draft-f3c4e1-1). The time is linear in the size of the text, in the commits it names and in
+    - **What it costs** (AC-647). The time is linear in the size of the text, in the commits it names and in
       the message of each commit read. The git processes grow with the heads alone. The names of files whose number a
       branch decides go to git on its standard input, or are not given to it, never on a command line, whose length the
       system bounds.
@@ -858,18 +858,17 @@ stopped for editing a section nobody cites.
     and the landing step. A repository that lands by rebase keeps lines its history never needs, and the moves file
     keeps every line. A Default branch that edits the section after B gives the merge commit another body before the
     step: CI refuses it, and the branch, once it takes in the Default branch, gets the notice again.
-- **The moves file merges by union.** `.tessera/.gitattributes` holds the line `moves merge=union`, written with
-  the moves file by the first command that creates it (`fix renumber`, `fix confirm`, `relink`, `adopt
-  --provisional`, `mint --provisional`, `sync`, `registry migrate`), and never rewritten once it exists. Two branches that each append
-  lines then merge with no conflict marker: git keeps both sides' lines. A line both sides wrote counts once,
-  at its first occurrence. What a union can produce that the engine refuses is exactly what two people decided
-  differently: two `section` or `confirm` lines for one Address, title and body with different targets, two
-  `relink` lines for one id with different paths, each `E-MOVES-CONFLICT` at both lines, for a person to choose.
-  The grant order of `draft` and `adopt` lines a union interleaves is the order the merged file states, which
-  `sync --plan` shows before anything is granted. A repository whose root `.gitattributes`, or
-  `.git/info/attributes`, sets another merge driver for that path keeps it: git's own precedence decides, and
-  without union a merge of two appends conflicts as any text file does, its markers then refused
-  `E-MOVES-LINE` until resolved.
+- **The moves file merges by union.** `.tessera/.gitattributes` holds the line `moves merge=union`, written with the
+  moves file by the first command that creates it (`fix renumber`, `fix confirm`, `relink`, `adopt --provisional`, `mint
+  --provisional`, `sync`, `registry migrate`), and never rewritten once it exists. Two branches that each append lines
+  then merge with no conflict marker: git keeps both sides' lines. A line both sides wrote counts once, at its first
+  occurrence. What a union can produce that the engine refuses is exactly what two people decided differently: two
+  `section` or `confirm` lines for one Address, title and body with different targets, two `relink` lines for one id
+  with different paths, neither an old line (ADR-5.2), each `E-MOVES-CONFLICT` at both lines, for a person to choose.
+  The grant order of `draft` and `adopt` lines a union interleaves is the order the merged file states, which `sync
+  --plan` shows before anything is granted. A repository whose root `.gitattributes`, or `.git/info/attributes`, sets
+  another merge driver for that path keeps it: git's own precedence decides, and without union a merge of two appends
+  conflicts as any text file does, its markers then refused `E-MOVES-LINE` until resolved.
 - **The moves file is kept, not compacted.** A `section` or `confirm` line covers a break for every branch that
   will ever merge the step, so no time comes when it is safe to drop it; a line deleted makes its citations
   `E-CITE-IDENTITY` again, never another verdict. A `relink` line is different: once `sync` records it on the
@@ -943,6 +942,11 @@ stopped for editing a section nobody cites.
     the step, found as binding finds it (an exact move from the former storage, ADR-5.2), and walks on there. The
     relocation's step is a move like any other, and the nodes it moves byte for byte are followed in silence; one
     that also changes the Document form is a form step (above).
+  - At a step where names changed hands, two files that shift or exchange their names (ADR-5.2), it continues where the
+    Entry was. Where the Entry moved with its document, that is the path that held the document before the step. Where
+    the number stayed as it stands, it is the Entry's own path. The record of the Ledger tells the two, and the `relink`
+    lines tell them where it does not know the document (ADR-5.2). A merge that brings the change of names is such a
+    step.
   - The meaning of a Citation is read at its introducing commit, in the configuration that commit declares, whether
     or not the chain reaches that commit. When that commit's tree holds a node at the Address and the chain does not
     reach it, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now

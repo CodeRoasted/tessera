@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 import re
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -175,6 +175,11 @@ class Tree:
                     out[path] = files[path]
         return out
 
+    def differing_from(self, held: dict[str, str | None]) -> list[str]:
+        """The paths of `held` whose file may not be the blob that `held` gives, None for none."""
+        blobs = self.blobs(list(held))
+        return [path for path, oid in held.items() if blobs[path] != oid]
+
 
 class StoredTree(Tree):
     """A tree whose files are blobs git already stores (a commit's, the index's): every path is read once per tree,
@@ -234,16 +239,56 @@ class CommitTree(StoredTree):
                     files[path.decode("utf-8", "surrogateescape")] = oid
             listed = by_prefix(unlisted, files.items())
             found.update(listed)
-            if not failed():
-                with _commit_listings_lock:
-                    for prefix, held in listed.items():
-                        while len(_commit_listings) >= COMMIT_LISTINGS:
-                            _commit_listings.pop(next(iter(_commit_listings)))
-                        _commit_listings[(worktree, self.commit, prefix)] = held
+            self._memoise(listed)
         return {prefix: dict(found[prefix]) for prefix in prefixes}
+
+    def _memoise(self, listed: dict[str, dict[str, str | None]]) -> None:
+        """Keep each listing of `listed`, by prefix, unless the request's reader has failed (ADR-29.2.2)."""
+        if failed():
+            return
+        with _commit_listings_lock:
+            for prefix, held in listed.items():
+                while len(_commit_listings) >= COMMIT_LISTINGS:
+                    _commit_listings.pop(next(iter(_commit_listings)))
+                _commit_listings[(str(self.git.worktree), self.commit, prefix)] = held
+
+    def listed(self, prefix: str) -> dict[str, str | None]:
+        """`files(prefix)`, read from the commit's tree objects by the request's one object reader: no git process of
+        its own. A `prefix` the commit holds no directory at lists nothing."""
+        key = (str(self.git.worktree), self.commit, prefix)
+        with _commit_listings_lock:
+            known = _commit_listings.get(key)
+        if prefix in self._files or known is not None:
+            return self.files(prefix)
+        found: dict[str, str | None] = {}
+        level = [("" if prefix == ROOT else f"{prefix}/", f"{self.commit}:{'' if prefix == ROOT else prefix}")]
+        while level:
+            read = self.git.objects([question for _, question in level])
+            beneath = []
+            for (folder, _), held in zip(level, read):
+                if held is None or held[1] != "tree":
+                    continue
+                for mode, name, oid in tree_records(held[2], len(held[0]) // 2):
+                    if mode == _FOLDER_MODE:
+                        beneath.append((f"{folder}{name}/", oid))
+                    elif mode in _REGULAR_MODES:
+                        found[folder + name] = oid
+            level = beneath
+        self._memoise({prefix: found})
+        return self.files(prefix)
 
     def _spec(self, path: str) -> str:
         return f"{self.commit}:{path}"
+
+
+def tree_records(data: bytes, width: int) -> Iterator[tuple[str, str, str]]:
+    """The records of a git tree object, whose object ids are `width` bytes long: each mode, name and object id."""
+    at = 0
+    while at < len(data):
+        named, ended = data.index(b" ", at), data.index(b"\0", at)
+        yield (data[at:named].decode("ascii"), data[named + 1:ended].decode("utf-8", "surrogateescape"),
+               data[ended + 1:ended + 1 + width].hex())
+        at = ended + 1 + width
 
 
 class PastTree(CommitTree):
@@ -256,7 +301,7 @@ class PastTree(CommitTree):
         while folders:
             read, below = self.git.objects(list(folders.values())), {}
             for folder, found in zip(folders, read):
-                for mode, name, oid in _entries_of(found[2], len(found[0]) // 2):
+                for mode, name, oid in tree_records(found[2], len(found[0]) // 2):
                     path = folder + name
                     if mode in _REGULAR_MODES:
                         files[path] = oid
@@ -264,17 +309,6 @@ class PastTree(CommitTree):
                         below[f"{path}/"] = oid
             folders = below
         return by_prefix(prefixes, files.items())
-
-
-def _entries_of(data: bytes, size: int) -> list[tuple[str, str, str]]:
-    """The entries of a tree object, each its mode, name and object id of `size` bytes."""
-    out, at = [], 0
-    while at < len(data):
-        end = data.index(b"\0", at)
-        mode, _, name = data[at:end].partition(b" ")
-        out.append((mode.decode("ascii"), name.decode("utf-8", "surrogateescape"), data[end + 1:end + 1 + size].hex()))
-        at = end + 1 + size
-    return out
 
 
 class BlobTree(StoredTree):
@@ -359,6 +393,7 @@ class WorktreeTree(Tree):
         self._committed: Memo[str, bytes | None] = Memo()
         self._staged: IndexListing | None = None
         self._modified: set[str] | None = None
+        self._changed_under: Memo[str, frozenset[str]] = Memo()
         self._shown: Memo[str, bytes | None] = Memo()
         self._followed: Memo[str, bytes | None] = Memo()
         self._unindexed: Memo[str, None] = Memo()
@@ -445,17 +480,35 @@ class WorktreeTree(Tree):
                 self._modified = found
         return found
 
+    def changes_under(self, prefixes: Iterable[str]) -> list[RawRecord]:
+        """What differs under `prefixes` between the index and the disk, one record a path (`git diff-files --raw`):
+        its paths answer for a file there, which then needs no listing of the whole tree (`_differs`)."""
+        prefixes = tuple(prefixes)
+        records = parse_raw(self.git.check("diff-files", "--raw", "--no-renames", "--no-abbrev", "-z", "--",
+                                           *prefixes).stdout)
+        changed = frozenset(record.path for record in records)
+        self._changed_under.update({prefix.rstrip("/"): changed for prefix in prefixes})
+        return records
+
+    def _differs(self, path: str) -> bool:
+        """Whether git finds the tracked `path` changed on the disk, from a listing this tree already read."""
+        if self._modified is None:
+            for folder in (ROOT, *(path[:at] for at, char in enumerate(path) if char == "/"), path):
+                if folder in self._changed_under:
+                    return path in self._changed_under[folder]
+        return path in self.modified()
+
     def regular(self, path: str) -> bool:
         """A regular file of this tree: on the disk as one, and, when tracked, a regular file in the index."""
         if path == self.proposed:
             return True
         staged = self._index().get(path)
-        return self._on_disk(path) and (staged is None or staged[0] in _REGULAR_MODES or path in self.modified())
+        return self._on_disk(path) and (staged is None or staged[0] in _REGULAR_MODES or self._differs(path))
 
     def _unchanged(self, path: str) -> str | None:
         """The index's blob id of a path git holds unmodified there (no buffer, no `diff-files` record)."""
         staged = self._index().get(path)
-        if staged is None or path in self.overlay or path in self.modified():
+        if staged is None or path in self.overlay or self._differs(path):
             return None
         return staged[1]
 
@@ -567,6 +620,14 @@ class WorktreeTree(Tree):
                 return self._disk(path)
             return self._shown.setdefault(path, data)
         return self._shown[path]
+
+    def differing_from(self, held: dict[str, str | None]) -> list[str]:
+        """As for any tree; while no listing says which files changed, each whose bytes on the disk are not the blob's,
+        so none is asked of git."""
+        if self._modified is not None:
+            return super().differing_from(held)
+        return [path for path, oid in held.items() if (data := self.shown(path)) is None
+                or self.git.object_oid("blob", data) != oid]
 
     def differing(self, paths: set[str]) -> list[str]:
         """The paths of `paths` whose bytes may differ from the index's: a `diff-files` record or an editor buffer."""

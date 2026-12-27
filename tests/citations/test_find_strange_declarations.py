@@ -30,21 +30,21 @@ def refused(body: dict, declared: list[dict]) -> tuple[str, str]:
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 @pytest.mark.parametrize("place", ["key", "prefix"])
 def test_no_word_of_the_registries_a_file_lists_is_a_word_of_a_next(place, text):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     code, step = refused({}, rows(**{place: text}))
     assert code == "E-FIND-REGISTRY" and not loose(step), step
 
 
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_no_word_of_what_a_field_of_a_file_cites_is_a_word_of_a_next(text):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     code, step = refused({"registry": "dec", "where": ["by cites nope"]}, rows(cites=text))
     assert code == "E-FIND-VALUE" and not loose(step), step
 
 
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_no_word_of_a_value_that_a_field_takes_is_a_word_of_a_next(text):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     code, step = refused({"registry": "dec", "where": ["Status = nope"]}, rows(state=text))
     assert code == "E-FIND-VALUE" and not loose(step), step
 

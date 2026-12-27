@@ -1568,12 +1568,27 @@ class Git:
         """Whether this store holds the commit `oid` (`stored`)."""
         return bool(self.stored([f"{oid}^{{commit}}"]))
 
-    def obtained(self, oid: str) -> bool:
-        """Whether this store holds the object `oid`, once it is fetched where the store does not: for an object that may be in no repository, whose no is an answer (ADR-29.2.5)."""
-        if self.stored([oid]):
-            return True
-        self._bring([oid])
-        return bool(self.stored([oid]))
+    def obtained(self, oids: list[str]) -> set[str]:
+        """Those of `oids` that this store holds, once those it does not are fetched, all of them together: for objects that
+        may be in no repository, whose no is an answer (ADR-29.2.5)."""
+        held = self.stored(oids)
+        lacked = [oid for oid in oids if oid not in held]
+        if not lacked:
+            return held
+        self._bring(lacked)
+        return held | self.stored(lacked)
+
+    def recorded(self, oids: list[str]) -> set[str]:
+        """`obtained`, for the texts that a Ledger recorded, which every check asks for: a whole store is asked with no
+        process and no fetch."""
+        held = self.stored(oids)
+        return held if len(held) == len(set(oids)) or self._whole() else self.obtained(oids)
+
+    def _whole(self) -> bool:
+        """Whether this store lacks nothing that its history names: git filled no pack of it from a promisor remote, each of
+        which it marks, and it borrows from no other store."""
+        objects = self.store().objects
+        return not (objects / "info" / "alternates").exists() and not any((objects / "pack").glob("pack-*.promisor"))
 
     def merge_base(self, left: str, right: str) -> str | None:
         """The best common ancestor of two commits; of several, the newest, then the one of the smallest id: git alone
@@ -1581,7 +1596,7 @@ class Git:
         bases = self.run("merge-base", "--all", left, right).text.split()
         if len(bases) < 2:
             return bases[0] if bases else None
-        dates = {base: _committed_at(item[2]) for base, item in zip(bases, self.objects(bases))}
+        dates = {base: committed_at(item[2]) for base, item in zip(bases, self.objects(bases))}
         return min(bases, key=lambda base: (-dates[base], base))
 
     def _unbatched(self, question: str) -> Found | None:
@@ -2172,7 +2187,7 @@ def recorded_parents(commit: Found) -> list[str]:
     return [line[len(b"parent "):].decode("ascii") for line in header.split(b"\n") if line.startswith(b"parent ")]
 
 
-def _committed_at(commit: bytes) -> int:
+def committed_at(commit: bytes) -> int:
     """The committer date of a commit's bytes as git reads it: 0 where its line holds none."""
     found = _COMMITTER_DATE.search(commit.partition(b"\n\n")[0])
     return 0 if found is None else int(found.group(1))

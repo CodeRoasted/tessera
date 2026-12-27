@@ -76,6 +76,12 @@ def _a_record_renamed_and_edited(world, repo):
     write_lf(repo / "-other-1.md", "# Other\n\nEvery word of it is another.\n")
 
 
+def _a_record_renamed_under_its_title(world, repo):
+    """The line of the entry names the one file that has its title (ADR-26.2.24.7), which nothing else says is its document."""
+    (repo / RECORD).rename(repo / "-other-1.md")
+    write_lf(repo / "-other-1.md", "# First\n\nEvery word of it is another.\n")
+
+
 def _a_record_gone(world, repo):
     (repo / RECORD).unlink()
 
@@ -110,7 +116,7 @@ def _a_new_name(world, repo):
 CASES = {
     "adopt-a-file": (_a_new_record, "E-ENTRY-UNREGISTERED", "tessr adopt"),
     "relink-a-file": (_a_record_renamed_and_edited, "E-ENTRY-UNREGISTERED", "tessr relink"),
-    "relink-from-the-entry": (_a_record_renamed_and_edited, "E-ENTRY-UNBOUND", "tessr relink"),
+    "relink-from-the-entry": (_a_record_renamed_under_its_title, "E-ENTRY-UNBOUND", "tessr relink"),
     "restore-a-file": (_a_record_gone, "E-ENTRY-UNBOUND", "git checkout"),
     "move-back-off-the-template": (_a_record_off_the_template, "E-ENTRY-NAME", "git mv"),
     "move-back-to-its-registry": (_a_note_moved_to_the_root, "E-ENTRY-UNREGISTERED", "git mv"),
@@ -136,7 +142,7 @@ def commands(step: str, verb: str) -> list[str]:
 @pytest.mark.skipif(os.name == "nt", reason="the line is run by a POSIX shell")
 @pytest.mark.parametrize("case", CASES)
 def test_the_command_that_names_a_file_of_the_root_takes_its_name_as_a_name(world, case):
-    # refs: ADR-26.2.24.14, ADR-29.2.4, AC-draft-f3c4e1-1
+    # refs: ADR-26.2.24.14, ADR-29.2.4, AC-647
     happened, code, verb = CASES[case]
     repo = rooted(world)
     assert findings(world, repo, code) == {}

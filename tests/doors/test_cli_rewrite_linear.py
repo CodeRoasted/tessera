@@ -1,5 +1,5 @@
 """What git gives of a branch is read in time proportional to its size, and starts no git process for each commit or
-file of it (ADR-6.2, AC-draft-f3c4e1-1): the commits a squash lists, the ids that a text names, the
+file of it (ADR-6.2, AC-647): the commits a squash lists, the ids that a text names, the
 message of a commit, and the names of many files."""
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ def plain_seconds(bench: Bench) -> float:
 
 @pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 def test_a_check_of_a_squash_of_thousands_of_commits_starts_as_many_git_processes_as_of_five(world):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     bench = Bench(world)
     bench.forked()
     log = by_git(bench.here)
@@ -85,7 +85,7 @@ def test_a_check_of_a_squash_of_thousands_of_commits_starts_as_many_git_processe
 
 @ON_LINUX
 def test_a_squash_of_four_times_the_commits_takes_about_four_times_as_long(world):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     bench = Bench(world)
     bench.forked()
 
@@ -99,7 +99,7 @@ def test_a_squash_of_four_times_the_commits_takes_about_four_times_as_long(world
 
 @ON_LINUX
 def test_a_text_that_names_four_times_the_commits_a_clone_lacks_takes_about_four_times_as_long(world):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     bench = Bench(world)
     bench.squashed()
     text = bench.here.repo / ".git/SQUASH_MSG"
@@ -120,7 +120,7 @@ def test_a_text_that_names_four_times_the_commits_a_clone_lacks_takes_about_four
 
 @ON_LINUX
 def test_a_message_that_names_four_times_the_separate_works_takes_about_four_times_as_long(world):
-    # refs: AC-draft-f3c4e1-1, ADR-6.2
+    # refs: AC-647, ADR-6.2
     bench = Bench(world)
     bench.squashed()
     (bench.here.repo / ".git/SQUASH_MSG").unlink()
@@ -150,7 +150,7 @@ def test_a_message_that_names_four_times_the_separate_works_takes_about_four_tim
 
 @ON_LINUX
 def test_a_commit_after_a_reset_over_a_message_of_four_times_the_size_takes_about_four_times_as_long(world):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
+    # refs: AC-647, AC-642, ADR-6.2
     """The commit reset to is packed, as one that was fetched, and its message holds no two parts alike."""
     bench = Bench(world)
     bench.git("switch", "-q", "-c", "work")
@@ -183,7 +183,7 @@ def test_a_commit_after_a_reset_over_a_message_of_four_times_the_size_takes_abou
 
 @pytest.mark.skipif(sys.platform != "linux", reason="another system takes no path so long")
 def test_a_thousand_files_of_long_names_are_each_judged(world):
-    # refs: AC-draft-f3c4e1-1, AC-640, ADR-6.2
+    # refs: AC-647, AC-640, ADR-6.2
     bench = Bench(world)
     folder = "/".join(["d" * 240] * 10)
     names = [f"{folder}/{number:04}{'n' * 81}.md" for number in range(1000)]

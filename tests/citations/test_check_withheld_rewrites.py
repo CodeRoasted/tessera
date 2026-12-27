@@ -160,7 +160,7 @@ def test_ac371_a_retired_entrys_own_heading_is_never_withheld(world):
 
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_no_word_of_the_successor_that_a_pushed_ledger_records_is_a_word_of_a_next(world, text):
-    # refs: AC-draft-f3c4e1-1, AC-371, ADR-26.2.24.14
+    # refs: AC-647, AC-371, ADR-26.2.24.14
     """A Ledger's line of a successor holds no blank, and nothing else is asked of it, since anybody who can push writes it.
     It stops nothing: each command ends as it does with a successor of the usual kind."""
     repo, _ = fixture(world)

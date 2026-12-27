@@ -62,7 +62,7 @@ def found(world, text: str, third: str) -> list[tuple[str, str]]:
 
 @pytest.mark.parametrize("text", [text for text in WRITTEN if text.isprintable()], ids=[kind for kind in KINDS if kind != "escape"])
 def test_no_word_of_a_shape_is_a_word_of_a_next(world, text):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     told = found(world, text, text)
     assert len(told) >= 7 and {code for code, _ in told} >= {"E-SHAPE-SECTION", "E-SHAPE-FIELD", "E-SHAPE-LINES"}, told
     assert not [step for _, step in told if loose(step)], told

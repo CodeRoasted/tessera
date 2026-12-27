@@ -471,10 +471,11 @@ def windows_launcher(source: str) -> bytes:
 ENGINE_STARTS_ENV = "TESSR_TEST_ENGINE_STARTS"
 """The directory where every engine process a world's environment starts records itself (`ENGINE_STARTS_SHIM`)."""
 LAZY_FETCH_ENV = "TESSR_TEST_LAZY_FETCH_SECONDS"
-"""The deadline, in seconds, that every engine process a world's environment starts gives a lazy fetch in place of the
-product's `LAZY_FETCH_SECONDS` (`ENGINE_STARTS_SHIM`): set to `WAIT_SECONDS` in every world but one whose test is marked
-`lazy_fetch_deadline`, whose engines keep the product's 5 s. The product reads no such variable: the harness's own
-`sitecustomize` rebinds the constant before the engine imports it."""
+"""The deadline, in seconds, that every engine process a world's environment starts gives a lazy fetch and a session's
+fetch, in place of the product's `LAZY_FETCH_SECONDS` and `SESSION_FETCH_SECONDS` (`ENGINE_STARTS_SHIM`): set to
+`WAIT_SECONDS` in every world but one whose test is marked `lazy_fetch_deadline`, whose engines keep the product's 5 s of
+each. The product reads no such variable: the harness's own `sitecustomize` rebinds the constants before the engine
+reads them."""
 SPAWNS_RECORDED = """import os as _os, subprocess as _subprocess, uuid as _uuid
 
 
@@ -506,6 +507,7 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
     if _os.environ.get("TESSR_TEST_LAZY_FETCH_SECONDS"):
         import tessr.engine.service as _service
         _service.LAZY_FETCH_SECONDS = float(_os.environ["TESSR_TEST_LAZY_FETCH_SECONDS"])
+        _service.SESSION_FETCH_SECONDS = _service.LAZY_FETCH_SECONDS
     import tessr.foundation.lock as _lock
     _start = [_lock.open_lock(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{_os.getpid()}.lock"))]
     _lock.try_lock(_start[0])
@@ -551,10 +553,11 @@ ADR-31.2.7) can exit, and a stop run after it, before then. The engine deletes i
 engine's start is in flight from its spawn until it takes its clone's engine lock or exits, with no instant uncounted
 (`starts_in_flight`). Any other process, or one that runs outside a world's environment, records nothing.
 
-An engine process first takes, as its lazy fetch's deadline, the seconds `LAZY_FETCH_ENV` names, when it names any. The
-product's fixed 5 s is a property AC-287's tests of the deadline prove, with the product's own value; any other test
-needs the fetch to succeed, and its verdict must not depend on how loaded the runner is (hosted Windows, 8 workers:
-AC-314's fetch test, run 40 times beside tests/citations, once answered as a run whose fetch passed its 5 s)."""
+An engine process first takes, as the deadline of its lazy fetch and of its session's fetch, the seconds `LAZY_FETCH_ENV`
+names, when it names any. The product's fixed 5 s is a property that the tests of each deadline prove (AC-287, AC-560),
+with the product's own value; any other test needs the fetch to succeed, and its verdict must not depend on how loaded
+the runner is (hosted Windows, 8 workers: AC-314's fetch test, run 40 times beside tests/citations, once answered as a
+run whose fetch passed its 5 s; the first read of a fresh clone, once in 240, as one whose session's fetch did)."""
 
 
 def _spawns_recorded() -> type[subprocess.Popen]:
@@ -589,6 +592,21 @@ def shortened_client_waits(directory: Path, seconds: float) -> dict[str, str]:
     AC-183's tests of the deadline keep the real one, and test_client_waits.py proves both lengths."""
     directory.mkdir(parents=True, exist_ok=True)
     write_sitecustomize(directory, CLIENT_WAITS_SHIM.format(seconds=float(seconds)))
+    return {"PYTHONPATH": path_first(directory, str(SRC))}
+
+
+ONE_START_SHIM = """if _sys.orig_argv[1:3] == ["-m", "tessr"]:
+    import tessr.doors.client as _client
+    _client.START_TIMEOUT_SECONDS = _client.START_INTERVAL_SECONDS = {seconds!r}
+"""
+
+
+def one_start(directory: Path, engine: str = "") -> dict[str, str]:
+    """The environment in which a `tessr` command starts its engine once, however late that engine takes its lock: a
+    `sitecustomize` in `directory`, first on its `PYTHONPATH`, gives the client's wait before another start, 2 s, and its
+    start deadline, `WAIT_SECONDS`. For a test that counts what a command starts: on a slow machine the client starts a
+    second engine, which finds the lock taken and ends, having run git (ADR-3.2). `engine`: what else each process runs."""
+    write_sitecustomize(directory, ONE_START_SHIM.format(seconds=float(WAIT_SECONDS)) + engine)
     return {"PYTHONPATH": path_first(directory, str(SRC))}
 
 
@@ -952,6 +970,9 @@ NAME_NOTICE = "tessr: notice[name]: "
 """A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
 standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
 `tessr: `."""
+TITLE_NOTICE = "tessr: notice[title]: "
+"""A document that keeps its number under a title the branch changed (ADR-5.2): printed on standard output by `check` on
+any tree and by the commit hook, never a finding."""
 REWRITE_NOTICES = ("tessr: notice[rewrite]: ", "tessr: notice[squash]: ", "tessr: notice[anchor]: ")
 """The notices of work that git wrote again (ADR-6.2, AC-640 to -3): the lines alike that were not matched, the
 lines of a squash kept as written, and the Anchor offered; of `check` and the commit hook."""
@@ -1062,7 +1083,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if BEHIND_NOTICE.match(line) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
-            if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
+            if line.startswith((NAME_NOTICE, TITLE_NOTICE)) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
             if line.startswith(REWRITE_NOTICES) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
@@ -1177,7 +1198,11 @@ class World:
         objects and high-water mark included, less what an engine of the template left (`TEMPLATE_LEFT_BEHIND`), so
         no test shares an engine, a lock or a cache with another; its `$GIT_DIR` on another inode, it draws its own
         clone id at its first command (ADR-3.2). A world without
-        `templates` builds in place."""
+        `templates` builds in place.
+
+        `build` makes each repository where it stays, one of several below its directory as `<name>/<its name>`, and
+        moves none: on Windows a folder cannot be moved while the process of an engine that served it runs, which it does
+        for a moment after its lock is free, and a move that falls back to a copy cannot delete git's read-only objects."""
         if self.templates is None:
             return build(self, name)
         template = self.templates / key
@@ -1191,10 +1216,9 @@ class World:
                 builder.stop_all()
             assert built == template / name, f"{key}: built at {built}, not at {template / name}"
             write_lf(template / TEMPLATE_DONE, name + "\n")
-        runtime = template / name / ".git/tessera"
 
         def left_behind(directory: str, names: list[str]) -> set[str]:
-            return set(names) & TEMPLATE_LEFT_BEHIND if Path(directory) == runtime else set()
+            return set(names) & TEMPLATE_LEFT_BEHIND if Path(directory).parts[-2:] == (".git", "tessera") else set()
 
         path = self.root / name
         shutil.copytree(template / name, path, symlinks=True, ignore=left_behind)
@@ -1369,10 +1393,10 @@ class World:
         return self.git(repo, "rev-parse", "HEAD")
 
     def seeded_remote(self, registries: str = EXAMPLE_REGISTRIES, extra: dict[str, str] | None = None,
-                      remote: str = "origin", started: bool = True) -> Path:
+                      remote: str = "origin", started: bool = True, name: str = "remote.git") -> Path:
         """A bare remote whose main branch holds the configuration, its allocator naming `remote` (and optional extra
-        files); `started` as `bare` reads it."""
-        bare = self.bare(started=started)
+        files); `started` and `name` as `bare` reads them."""
+        bare = self.bare(name, started)
         seed = self.repo("seed")
         self.write_config(seed, registries, remote)
         for rel, text in (extra or {}).items():
