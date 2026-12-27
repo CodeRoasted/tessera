@@ -4812,9 +4812,7 @@ def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement],
             recorded = registry.repo_path(entry.row.locator)
             if recorded not in held or mine.get(entry.path) is None:
                 continue
-            landed = held[recorded] if held[recorded] == mine[entry.path] or judgement.recorded is None else \
-                judgement.recorded.standing(default.commit, {recorded: held[recorded]}).get(recorded, held[recorded])
-            same = history.follow_targets({entry.entry_id: (recorded, landed)},
+            same = history.follow_targets({entry.entry_id: (recorded, held[recorded])},
                                           {entry.path: mine[entry.path]}, forms)
             if entry.path in held or same[entry.entry_id] != entry.path:
                 out.append({"id": entry.entry_id, "path": entry.path, **({"held": True} if entry.path in held else {})})
