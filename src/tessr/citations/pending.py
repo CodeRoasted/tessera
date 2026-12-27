@@ -631,9 +631,10 @@ class Kept:
 
 class Sections(Protocol):
     """What the citation judge knows of the sections cited (`identity._Sections`): `uncommitted` is the credit of the
-    judged tree's own lines, and the name of its version."""
+    judged tree's own lines, and the name of its version; `unknown`, how many answers of `leads` a version not read hid."""
 
     uncommitted: str
+    unknown: int
     merging: tuple[str, ...]
 
     def beneath(self, commit: str) -> Tree: ...
@@ -673,7 +674,8 @@ def read(git: Git, sections: Sections, tree: Tree, blobs: dict[str, str], uncomm
          refused: set[tuple[str, int]], unread: set[tuple[str, int]]) -> Readings:
     """The reading of each Citation of the lines of `tree` that blame credits to no commit (`uncommitted`) or refuses, by
     path and line, and of the lines alike to them; none for a line that keeps blame's answer. `unread` gains the lines whose
-    file has a version among those read that a reader fails on (`leftout`): passed over, or where it cannot be, no reading."""
+    file has a version among those read that a reader fails on (`leftout`): passed over, or where it cannot be, no reading;
+    and those beside one whose meaning such a version hides."""
     paths = sorted({path for path, _ in uncommitted | refused}, key=lambda path: path.encode("utf-8", "surrogateescape"))
     texts = tree.read_many(paths)
     out: Readings = {}
@@ -683,10 +685,11 @@ def read(git: Git, sections: Sections, tree: Tree, blobs: dict[str, str], uncomm
             places = {(path, line) for line, _ in held}
             if places & uncommitted or places & refused:
                 unread |= places
+                unknown = sections.unknown
                 with leftout.passing():
                     found = file.read(shape, held, bool(places & uncommitted))
                     out.update(found if whole() else {place: replace(reading, sure=False) for place, reading in found.items()})
-                    if not file.failed:
+                    if not file.failed and sections.unknown == unknown:
                         unread -= places
     return out
 

@@ -3289,6 +3289,8 @@ class _Sections:
                                                                for entry_id, entry in entries.items()}
         self._attributors = attributors
         self._leads: dict[tuple[str, str, str], str | _Gone | pending.Unread] = {}
+        self._hidden: set[tuple[str, str, str]] = set()
+        self.unknown = 0
         self._floors: dict[str, str | None] = {}
         self._decided: dict[frozenset[str], str] = {}
         self._renamed: dict[str, dict[str, str]] = {}
@@ -3439,8 +3441,11 @@ class _Sections:
         slot = (address, credit, at)
         if slot not in self._leads:
             self._leads[slot] = pending.Unread(credit, address)
+            self._hidden.add(slot)
             with leftout.passing():
                 self._leads[slot] = self._lead(address, credit, at) or self._leads[slot]
+                self._hidden.remove(slot)
+        self.unknown += slot in self._hidden
         return self._leads[slot]
 
     def _lead(self, address: str, credit: str, at: str) -> "str | _Gone | None":
