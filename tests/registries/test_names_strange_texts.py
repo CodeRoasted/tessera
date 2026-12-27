@@ -34,7 +34,7 @@ def commands(line: str) -> list[list[str]]:
 
 @pytest.mark.parametrize("home", HOMES, ids=IDS)
 def test_the_file_an_entry_is_bound_to_is_named_in_the_choice_or_in_what_was_found(world, home):
-    # refs: AC-28, AC-draft-f3c4e1-1, ADR-5.2, ADR-26.2.24.14
+    # refs: AC-28, AC-647, ADR-5.2, ADR-26.2.24.14
     names = held_at(world, home)
     names.holds({"third": names.text(home), home: new_text("Arrivals")})
     [error] = names.errors()
@@ -46,7 +46,7 @@ def test_the_file_an_entry_is_bound_to_is_named_in_the_choice_or_in_what_was_fou
 
 @pytest.mark.parametrize("home", HOMES, ids=IDS)
 def test_the_files_that_exchanged_names_are_each_named_in_every_finding(world, home):
-    # refs: AC-28, AC-draft-f3c4e1-1, ADR-5.2, ADR-26.2.24.14
+    # refs: AC-28, AC-647, ADR-5.2, ADR-26.2.24.14
     names = held_at(world, home)
     names.holds({home: document(6), "other": document(5)})
     found = {error["location"]: error for error in names.errors()}
@@ -62,7 +62,7 @@ def test_the_files_that_exchanged_names_are_each_named_in_every_finding(world, h
 
 @pytest.mark.parametrize("home", HOMES, ids=IDS)
 def test_the_file_that_holds_another_text_is_the_one_every_finding_says_so_of(world, home):
-    # refs: AC-28, AC-draft-f3c4e1-1, ADR-5.2, ADR-26.2.24.14
+    # refs: AC-28, AC-647, ADR-5.2, ADR-26.2.24.14
     """Beside `other.md`, where the finding of DEC-6 is: another document stands there too."""
     names = held_at(world, home)
     names.holds({"third": document(6), "other": document(5), home: new_text("Arrivals")})
@@ -85,7 +85,7 @@ TITLED = REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name
 @pytest.mark.parametrize("title", ["Cold store", "R&D (new)", 'Say "go" now', "One; two", "a\u202eb"],
                          ids=["words", "marks", "quotes", "semicolon", "right-to-left"])
 def test_the_title_that_a_landed_entry_had_is_named_in_the_choice_or_in_what_was_found(world, title):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.7, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.7, ADR-26.2.24.14
     """Another document states the number of an Entry whose file is gone."""
     repo = local_repo_with(world, {"docs/dec/DEC-1-first.md": f"# DEC-1 — {title}\n\nBody.\n"}, TITLED, adopt=("docs/dec",))
     (repo / "docs/dec/DEC-1-first.md").unlink()

@@ -1,5 +1,5 @@
 """No date of a commit keeps the hook from telling what a `git reset` moved, or costs a git process more
-(ADR-6.2, AC-draft-f3c4e1-1): a commit is read by its parents, whatever its
+(ADR-6.2, AC-647): a commit is read by its parents, whatever its
 date says. After a pull and after a switch, where nothing went back, the hook starts as many git processes as in a
 clone with no reflog."""
 
@@ -79,7 +79,7 @@ def told(bench: Bench, log: Path | None, dates: list[str], turn: int) -> tuple[s
 
 @pytest.mark.parametrize("kinds", DATES)
 def test_the_commit_after_a_reset_is_told_the_same_at_the_same_cost_whatever_the_dates(world, kinds):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
+    # refs: AC-647, AC-642, ADR-6.2
     """Beside commits of ordinary dates, new to the engine as each of the others is: before them, and after them all. What is
     told is held on every system, its cost where git's processes are counted."""
     bench = Bench(world)
@@ -112,7 +112,7 @@ PULLED = 900
 @pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 @pytest.mark.parametrize("step", ["pull", "switch"])
 def test_a_commit_after_a_pull_or_a_switch_starts_as_many_git_processes_as_with_no_reflog(world, step):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
+    # refs: AC-647, AC-642, ADR-6.2
     bench = Bench(world)
     log = by_git(bench.here)
     stream = "".join(f"commit refs/heads/ahead\ncommitter {WHO} {NOW - DAY + number} +0000\ndata 5\nahead\n"

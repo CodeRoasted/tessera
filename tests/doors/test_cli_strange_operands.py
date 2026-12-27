@@ -142,7 +142,7 @@ def commands(step: str, verb: str) -> list[str]:
 @pytest.mark.skipif(os.name == "nt", reason="the line is run by a POSIX shell")
 @pytest.mark.parametrize("case", CASES)
 def test_the_command_that_names_a_file_of_the_root_takes_its_name_as_a_name(world, case):
-    # refs: ADR-26.2.24.14, ADR-29.2.4, AC-draft-f3c4e1-1
+    # refs: ADR-26.2.24.14, ADR-29.2.4, AC-647
     happened, code, verb = CASES[case]
     repo = rooted(world)
     assert findings(world, repo, code) == {}

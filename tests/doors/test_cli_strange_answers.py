@@ -56,7 +56,7 @@ MOVE = ("registry", "move", "dec", "--path", "docs/new")
     (linked, (*MOVE, "--plan")), (linked, MOVE),
 ], ids=["fix-plan", "fix", "sync-plan", "sync", "move-plan", "move"])
 def test_an_act_tells_each_file_on_one_line_whatever_its_name_holds(world, build, argv):
-    # refs: ADR-26.2.24.14, AC-draft-f3c4e1-1
+    # refs: ADR-26.2.24.14, AC-647
     done = run_bounded(["tessr", *argv], cwd=build(world), env=world.env, capture_output=True)
     lines = (done.stdout + done.stderr).decode("utf-8").split("\n")
     assert any(SHOWN in line for line in lines), lines

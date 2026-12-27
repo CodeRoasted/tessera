@@ -4864,7 +4864,7 @@ which change only where their output is quoted.
 - AC-377 — tessr setup agents asks before it adds its block to a file the project holds, and every answer has a written form
 - AC-385 — The wording of a refusal says one thing, and names the template, the tree, the list and the column it means
 - AC-39 — Error shape
-- AC-draft-f3c4e1-1 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
+- AC-647 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
 - AC-219 — The fetch for a number above the Ledger view
 - AC-248 — setup detect writes the Document form and the shape through the statement reader
 - AC-265 — tessr status prints its head, a padded registries table with titles, and short notices

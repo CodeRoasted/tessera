@@ -1,5 +1,5 @@
 """The processor time of a command, that of its clone's engine and of every git process either starts included
-(AC-draft-f3c4e1-1), each measurement bounded: a command past its limit is killed, its engine with it. A clock is read
+(AC-647), each measurement bounded: a command past its limit is killed, its engine with it. A clock is read
 nowhere, so the load of the machine decides nothing."""
 
 from __future__ import annotations

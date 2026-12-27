@@ -463,7 +463,7 @@ stopped for editing a section nobody cites.
       documents of its numbers are checked against them`, then `  next: ask for each branch that you squashed: tessr
       check --tree staged --was <branch>`. Somebody squashes one branch, or a few, and each head costs git processes of
       its own.
-    - **What it costs** (AC-draft-f3c4e1-1). The time is linear in the size of the text, in the commits it names and in
+    - **What it costs** (AC-647). The time is linear in the size of the text, in the commits it names and in
       the message of each commit read. The git processes grow with the heads alone. The names of files whose number a
       branch decides go to git on its standard input, or are not given to it, never on a command line, whose length the
       system bounds.

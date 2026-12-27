@@ -1,5 +1,5 @@
 """Each value that a `next:` of the source writes passes through a helper of `foundation/errors.py` (ADR-26.2.24.14,
-AC-draft-f3c4e1-1), or is of a kind listed with its reason (`support.nextexempt`). The source is read, never run (`support.nextsources`), and its
+AC-647), or is of a kind listed with its reason (`support.nextexempt`). The source is read, never run (`support.nextsources`), and its
 reader is proven first on planted lines."""
 
 from __future__ import annotations
@@ -155,14 +155,14 @@ def planted(tmp_path: Path, text: str) -> list[Leak]:
 
 @pytest.mark.parametrize("kind", REFUSED)
 def test_the_reader_refuses_a_value_that_no_helper_wrote(tmp_path, kind):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     text, line, value = REFUSED[kind]
     assert [(leak.line, leak.value) for leak in planted(tmp_path, text)] == [(line, value)]
 
 
 @pytest.mark.parametrize("kind", PASSED)
 def test_the_reader_passes_what_a_helper_or_our_own_words_wrote(tmp_path, kind):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     assert planted(tmp_path, PASSED[kind]) == []
 
 
@@ -197,7 +197,7 @@ def test_each_helper_that_the_reader_trusts_is_one_of_those_below():
 
 @pytest.mark.parametrize("name", [*BESIDE, *QUOTED])
 def test_a_helper_of_the_words_gives_one_word_bare_a_plain_text_quoted_and_no_other(name):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     write = {**BESIDE, **QUOTED}[name]
     assert [write(text) for text in WORDS] == [f'"{text}"' if name in QUOTED else text for text in WORDS]
     assert [write(text) for text in SEVERAL] == [f'"{text}"' for text in SEVERAL]
@@ -206,7 +206,7 @@ def test_a_helper_of_the_words_gives_one_word_bare_a_plain_text_quoted_and_no_ot
 
 
 def test_the_label_of_a_field_stands_between_its_own_marks_where_it_is_plain():
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     """Its author copies it, so no quote bounds it: the schema admits 32 letters, digits, spaces, `'` and `-`."""
     admitted = ["Done when", "Owner", "A", "It's A-1", "A" + "b" * 31]
     declared = json.loads((ROOT / "src/tessr/config/schema/tessera-config-15.json").read_text("utf-8"))
@@ -224,7 +224,7 @@ def objects(held: object) -> list[dict]:
 
 @pytest.mark.parametrize("name", TYPED)
 def test_a_helper_of_a_command_gives_one_word_that_a_shell_reads_back(name):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     for text in (*WORDS, *SEVERAL, *ODD, *UNSEEN, f"-{MARK}", f"={MARK}", f"~{MARK}", f"#{MARK}"):
         read_back = [word.removeprefix("--path=").removeprefix("./") if text.startswith("-") else word
                      for word in shlex.split(TYPED[name](text))]
@@ -235,7 +235,7 @@ def test_a_helper_of_a_command_gives_one_word_that_a_shell_reads_back(name):
 
 @pytest.mark.runs_scripts
 def test_each_value_of_a_next_in_the_source_passes_through_a_helper():
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     _, count, leaks, seconds = read()
     print(f"{count} places read in {seconds:.1f} s of processor time")
     assert count > 700, f"{count} places: the reader no longer finds where a next is built"
@@ -245,7 +245,7 @@ def test_each_value_of_a_next_in_the_source_passes_through_a_helper():
 
 @pytest.mark.runs_scripts
 def test_no_exemption_is_left_that_nothing_needs():
-    # refs: AC-draft-f3c4e1-1
+    # refs: AC-647
     sources, *_ = read()
     unused = sorted((sources.exempt | sources.closed) - sources.used)
     assert not unused, unused

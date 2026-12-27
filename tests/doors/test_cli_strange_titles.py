@@ -42,7 +42,7 @@ def beside(finding: str) -> str:
 
 @pytest.mark.parametrize("titles", [PLAIN, list(NOT_PLAIN.values())], ids=["plain", "not-plain"])
 def test_each_of_many_titles_stands_in_its_next_only_where_it_is_plain(world, titles):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     bench = Bench(world)
     old = bench.squashed([*titles, "Last."], notes=citing(len(titles) + 1))
     told = findings(shown(bench.tessr("check", "--tree", "staged", code=1)), "E-CITE-STALE")
@@ -64,7 +64,7 @@ def test_each_of_many_titles_stands_in_its_next_only_where_it_is_plain(world, ti
 
 @pytest.mark.parametrize("which", ["old", "new"])
 def test_in_the_choice_of_one_line_each_half_names_its_title_or_what_the_address_cites(world, which):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-26.2.24.14
+    # refs: AC-647, AC-642, ADR-26.2.24.14
     bench, wrong = Bench(world), {}
     for name, title in {"plain": PLAIN[1], **{name: NOT_PLAIN[name] for name in ("ascii-22", "ascii-3b", "escape")}}.items():
         old = bench.squashed(*((title, "Beta."),) if which == "old" else (), **{"new": title} if which == "new" else {})
@@ -79,7 +79,7 @@ def test_in_the_choice_of_one_line_each_half_names_its_title_or_what_the_address
 
 
 def test_the_title_of_the_criterion_is_written_with_its_marks_escaped(world):
-    # refs: AC-draft-f3c4e1-1
+    # refs: AC-647
     bench = Bench(world)
     bench.squashed(new='Say "go" \\ now')
     finding, _ = shown(bench.tessr("check", "--tree", "staged", code=1))[:2]
@@ -90,7 +90,7 @@ def test_the_title_of_the_criterion_is_written_with_its_marks_escaped(world):
 
 @pytest.mark.parametrize("name", ["ascii-3b", "escape", None])
 def test_the_hooks_of_a_squash_and_of_its_commit_say_the_same(world, name):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-26.2.24.14
+    # refs: AC-647, AC-642, ADR-26.2.24.14
     bench, title = Bench(world), NOT_PLAIN.get(name, "New.")
     bench.forked(new=title)
     bench.git("switch", "-q", "main")
@@ -102,7 +102,7 @@ def test_the_hooks_of_a_squash_and_of_its_commit_say_the_same(world, name):
 
 @pytest.mark.parametrize("name", ["ascii-22", "direction", None])
 def test_after_a_rebase_each_half_reads_so(world, name):
-    # refs: AC-draft-f3c4e1-1, AC-641, ADR-26.2.24.14
+    # refs: AC-647, AC-641, ADR-26.2.24.14
     bench, title = Bench(world), NOT_PLAIN.get(name, "New.")
     old = bench.forked(new=title)
     output = bench.git("rebase", "-q", "main")
@@ -116,7 +116,7 @@ def test_after_a_rebase_each_half_reads_so(world, name):
 @pytest.mark.parametrize("name", ["ascii-60", "c1-control", None])
 @pytest.mark.parametrize("which", ["old", "new"])
 def test_after_a_reset_the_notice_holds_both_titles_and_its_next_the_plain_one(world, which, name):
-    # refs: AC-draft-f3c4e1-1, AC-642, ADR-26.2.24.14
+    # refs: AC-647, AC-642, ADR-26.2.24.14
     bench, title = Bench(world), NOT_PLAIN.get(name, "Other.")
     old_title, new_title = (title, "New.") if which == "old" else ("Alpha.", title)
     bench.git("switch", "-q", "-c", "topic")
@@ -136,7 +136,7 @@ def test_after_a_reset_the_notice_holds_both_titles_and_its_next_the_plain_one(w
 # -- today's words, kept ---------------------------------------------------------------------------------------------------------------
 
 def test_the_words_for_plain_titles_are_those_of_the_criteria_before(world):
-    # refs: AC-draft-f3c4e1-1, AC-640, AC-641, AC-642
+    # refs: AC-647, AC-640, AC-641, AC-642
     """The writers of this module's words and those of the older criteria agree."""
     assert one_choice() == either(None) and choice() == f'  next: {meant("Alpha.")}write DEC-1.2; {meant_now("New.")}nothing to do'
     bench = Bench(world)
@@ -157,7 +157,7 @@ MARK = "Zqx"
 
 
 def test_no_word_of_a_random_title_stands_outside_a_quoted_title_or_changes_a_command(world):
-    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    # refs: AC-647, ADR-26.2.24.14
     draw = random.Random("titles of a stranger")
     titles = [f"{MARK}{number}{''.join(draw.choices(PIECES, k=draw.randint(1, 5)))}{MARK}" for number in range(120)]
     bench = Bench(world)
