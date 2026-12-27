@@ -13,13 +13,13 @@ import pytest
 from support.drafted import drafted_fixture
 from support.lacking import forgotten
 from support.mcp import engine_post
-from support.oddfiles import (FILES, HEADINGS, NODES, NOTES, PARSER, ROWS, TWO, UNREADABLE, citers, committed,
+from support.oddfiles import (FAILING_READER, FILES, HEADINGS, NODES, NOTES, PARSER, ROWS, TWO, UNREADABLE, citers, committed,
                               failing_reader, held, item, judged, left_out, odd_repo, put)
 from support.restore import LEXICON, land
 from support.rewritten import CITING, forked
 from support.rewritten import NOTES as WORK
 from support.view import ok
-from support.world import write_lf
+from support.world import write_lf, write_sitecustomize
 
 INTERNAL = "E-ENGINE-INTERNAL"
 BAD, JOBS = "bad.md", "docs/jobs.md"
@@ -182,3 +182,40 @@ def test_the_plan_of_an_export_names_the_file_and_the_export_is_refused(world):
     assert named(planned.err, BAD), planned.err[-600:]
     refused = world.tessr(repo, "kb", "export", "public", "--out", "public.kb.zip")
     assert refused.code != 0 and not (repo / "public.kb.zip").exists(), refused.err[-600:]
+
+
+SLOW_TO_DELETE = """
+import shutil as _shutil, time as _time
+def _slow(path, *args, _was=_shutil.rmtree, **more):
+    _was(path, *args, **more)
+    if "tessera" in str(path) and "index" in str(path):
+        _time.sleep(0.3)
+_shutil.rmtree = _slow
+"""
+"""A `sitecustomize` that holds a deletion of the Derived index at its end, when another request writes in it again."""
+
+
+def test_requests_at_once_that_meet_the_index_deleted_answer_as_one_alone(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-29.2.5
+    """A file that fails has the index deleted once an engine; each engine of a round starts with none."""
+    failing_reader(world, after=0.2)
+    write_sitecustomize(world.root / "failing-reader", FAILING_READER + SLOW_TO_DELETE)
+    repo = odd_repo(world)
+    put(world, repo, {BAD: f"{UNREADABLE} DEC-1\n", NOTES: "See DEC-1 and DEC-99.\n"})
+    asked = [("check", "--json"), ("brief", "DEC-1", "--json"), ("system", "graph"), ("check", "--tree", "staged", "--json")]
+    alone = [world.tessr(repo, *argv) for argv in asked]
+    for turn in range(3):
+        forgotten(world, repo)
+        said: list = [None] * 16
+
+        def ask(at: int) -> None:
+            said[at] = world.tessr(repo, *asked[at % len(asked)])
+
+        asking = [threading.Thread(target=ask, args=(at,)) for at in range(len(said))]
+        for one in asking:
+            one.start()
+        for one in asking:
+            one.join(120)
+        wrong = [f"tessr {' '.join(asked[at % len(asked)])}: {(got.err or got.out)[-400:] if got else 'no answer'}"
+                 for at, got in enumerate(said) if got is None or got.code != alone[at % len(asked)].code]
+        assert not wrong, f"round {turn}: {len(wrong)} of {len(said)}\n" + "\n".join(wrong[:3])

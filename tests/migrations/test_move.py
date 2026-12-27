@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shlex
+import stat
 import sys
 import tomllib
 from pathlib import Path
@@ -15,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from support.check import stamp_block
+from support.leading import CITES, PROSE, landing_place
 from support.tense import assert_plan_then_write
 from support.move import (AC_14, AC_DIRECTORY, CITING, GUIDE_FILES, GUIDE_NEW, GUIDE_README, GUIDE_REGISTRIES, SPEC_DOC,
                           criteria_repo, criterion, declare_file, errors, guide_repo, relocation_repo, write)
@@ -1308,3 +1311,17 @@ def test_ac290_registry_move_plans_would_rewrite_link_and_writes_rewrote(world):
     assert head == f'next: git commit -m "Move guide to {GUIDE_NEW}"', "the write's own last line (AC-348)"
     assert sorted(shlex.split(files)) == world.git(repo, "diff", "--cached", "--no-renames", "--name-only").splitlines(), then
     assert_plan_then_write(plan.out, body)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such mode")
+def test_a_file_whose_link_a_move_rewrites_keeps_its_mode(world):
+    # refs: ADR-draft-32c1f8-13.2.6, AC-125
+    clone = landing_place(world, {f"{PROSE}/{name}": "See [the first](../dec/DEC-001-first.md).\n" for name in ("own.md", "run.md")})
+    modes = {CITES: 0o640, f"{PROSE}/own.md": 0o600, f"{PROSE}/run.md": 0o755}
+    for path, mode in modes.items():
+        (clone.path / path).chmod(mode)
+    clone.commit()
+    ran = clone.run("registry", "move", "dec", "--path", "docs/far/dec")
+    assert ran.code == 0, ran
+    assert ["far/dec/DEC-001" in (clone.path / path).read_text("utf-8") for path in modes] == [True] * 3, "the premise"
+    assert {path: stat.S_IMODE((clone.path / path).stat().st_mode) for path in modes} == modes

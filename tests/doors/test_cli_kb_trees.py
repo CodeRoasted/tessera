@@ -170,6 +170,26 @@ def test_a_link_met_from_a_folder_whose_folders_above_are_closed_is_still_refuse
     tree.silent()
 
 
+@pytest.mark.skipif(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                    reason="no folder is closed to root, nor on Windows")
+@pytest.mark.parametrize("out, written", [("m.kb.zip", True), ("hop/m.kb.zip", False)], ids=["beside", "through-a-link"])
+def test_nothing_is_written_through_a_link_from_a_folder_whose_folders_above_are_closed(tree, out, written):
+    # refs: AC-draft-32c1f8-15, AC-draft-32c1f8-6
+    closed, away = tree.path / "docs/closed", tree.world.root / "away"
+    here = closed / "w"
+    tree.files.put(here / "kb", OURS)
+    away.mkdir()
+    os.symlink(away, here / "hop")
+    tree.commit()
+    try:
+        done = run_bounded(["sh", "-c", 'cd docs/closed/w && chmod 0 .. && exec "$@"', "sh", sys.executable, "-m", "tessr",
+                            "kb", "merge", "kb", "--out", out], cwd=tree.path, env=tree.world.env, capture_output=True, encoding="utf-8")
+    finally:
+        closed.chmod(0o755)
+    assert (done.returncode == 0, (here / "m.kb.zip").exists()) == (written, written), done
+    assert list(away.iterdir()) == [] and "Traceback" not in done.stderr, done
+
+
 def test_a_link_outside_the_tree_that_git_gives_is_followed(tree):
     # refs: AC-draft-32c1f8-15
     place = tree.world.root / "work"
