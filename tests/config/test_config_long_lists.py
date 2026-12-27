@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 import pytest
 
-from support.linear import seconds_of
+from support.linear import STEP_SECONDS, seconds_of
 from support.oddfiles import CONFIG, REGISTRIES, odd_repo, put
 from support.world import configured
 from tessr.config.config import REGISTRIES_FILE, format_context, validate_documents
@@ -120,4 +120,4 @@ def test_nothing_is_read_of_a_list_too_long(context):
     assert [code for code, _, _ in found_in(context, unknown)] == ["E-CONFIG-SCHEMA"] * 2
     taken, ordinary = (min(seconds_of(lambda text=text: found_in(context, text)) for _ in range(3))
                        for text in (long, unknown))
-    assert taken <= 3 * ordinary, f"{taken:.3f} s, and {ordinary:.3f} s for an ordinary refusal"
+    assert taken <= 3 * ordinary + STEP_SECONDS, f"{taken:.3f} s, and {ordinary:.3f} s for an ordinary refusal"

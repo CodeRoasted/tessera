@@ -9,6 +9,7 @@ from collections.abc import Callable
 
 import pytest
 
+from support import linear as measuring
 from support.linear import FIRST_SECONDS, HERE_SECONDS, MOST, assert_linear, growth, seconds_of, used_here
 
 ROUND = 400
@@ -44,6 +45,44 @@ def test_a_linear_reader_passes_and_a_quadratic_one_fails():
         judge(quadratic)
     assert growth(lambda count: lambda: linear(b"a" * count), 40_000) < MOST
     assert growth(lambda count: lambda: quadratic(b"a" * count), 4_000) > MOST
+
+
+def test_the_floor_of_the_measure_is_three_steps_of_this_system_s_clock_or_more():
+    steps, last = [], time.process_time()
+    while len(steps) < 5:
+        if (now := time.process_time()) != last:
+            steps.append(now - last)
+            last = now
+    assert 3 * min(steps) <= HERE_SECONDS, steps
+
+
+class Stepping:
+    """A processor clock that goes on by whole ticks, as Windows' does, `now` being what it stands for."""
+
+    def __init__(self, now: float):
+        self.now = now
+
+    def process_time(self) -> float:
+        return self.now * 64 // 1 / 64
+
+
+@pytest.mark.parametrize("milliseconds", [2, 5, 10, 20, 40, 80, 200, 800])
+def test_a_clock_that_steps_hides_no_quadratic_reader(monkeypatch, milliseconds):
+    """Of any constant, `milliseconds` for a text of 40 KB, from any place between two steps, at the floor of Windows."""
+    def verdict(power: int, phase: int) -> bool:
+        clock = Stepping(phase / 16 / 64)
+        monkeypatch.setattr(measuring, "time", clock)
+
+        def read(data: bytes) -> None:
+            clock.now += milliseconds / 1000 * (len(data) / 40_000) ** power
+
+        try:
+            assert_linear(used_here(read), text, 40_000, FIRST_SECONDS)
+        except AssertionError:
+            return False
+        return True
+
+    assert [(verdict(1, phase), verdict(2, phase)) for phase in range(16)] == [(True, False)] * 16
 
 
 @pytest.mark.parametrize("at", range(4, 12))

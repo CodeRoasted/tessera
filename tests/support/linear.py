@@ -34,8 +34,13 @@ the second in one of the shorter and the least of two of the longer, since what 
 built at its first use, falls in one run alone."""
 FIRST_SECONDS = 0.05
 """The least processor time of the shorter of two texts compared: below it, the fixed work hides growth."""
-HERE_SECONDS = 0.01
-"""The same for a reader called in this process, where no fixed work stands beside the read and the clock is finer."""
+STEP_SECONDS = 1 / 64 if os.name == "nt" else 0.0
+"""What the processor clock goes on by at once: Windows charges a process by whole ticks, though it says that its clock is
+finer. A read of less reads there as nothing, or as one tick."""
+HERE_SECONDS = 0.01 if os.name != "nt" else FIRST_SECONDS
+"""The same for a reader called in this process, where no fixed work stands beside the read and the clock is finer. Not so on
+Windows: under four of its steps a quadratic reader can pass for a linear one, so the texts there grow until one takes
+as many."""
 SMALLEST = 2_500
 JUDGED, JUDGED_SHORT = 160_000, 40_000
 """The length a text is read at, at least, whatever the time. A regular expression can be quadratic with a constant so
