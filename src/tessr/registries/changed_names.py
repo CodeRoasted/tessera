@@ -91,6 +91,9 @@ class Reading:
     def __init__(self, git: Git, index: DerivedIndex, judgement: Judgement, coordinate: str):
         self.git, self.index, self.judgement, self.coordinate = git, index, judgement, coordinate
         self.default = CommitTree(git, DEFAULT, coordinate)
+        self.sides: dict[str, frozenset[str]] = {}
+        """The titles that the two sides of a merge gave the document at each path of `files` whose own version, the merge's,
+        does not read, where they differ: nothing says which of them it held."""
 
     @cached_property
     def files(self) -> dict[str, str]:
@@ -103,18 +106,11 @@ class Reading:
         standing = self.judgement.recorded.standing(commit, differing)
         if standing == {path: [blob] for path, blob in differing.items()}:
             return files
-        return {path: self._nearest(standing[path]) if path in differing else blob for path, blob in files.items()
+        if commit == self.coordinate:
+            titles = {path: frozenset(map(self.judgement.recorded.title, blobs)) for path, blobs in standing.items()}
+            self.sides = {path: held for path, held in titles.items() if len(held) > 1}
+        return {path: standing[path][0] if path in differing else blob for path, blob in files.items()
                 if path in standing or path not in differing}
-
-    def _nearest(self, blobs: list[str]) -> str:
-        """The one of `blobs`, the versions of the two sides of a merge, whose title a document of the judged tree has, the
-        first parent's before the other's: a change of names is then seen, whichever side its documents came from."""
-        return blobs[0] if len(blobs) == 1 else next(
-            (blob for blob in blobs if self.judgement.recorded.title(blob) in self._titles), blobs[0])
-
-    @cached_property
-    def _titles(self) -> frozenset[str]:
-        return frozenset(_title(self.judgement, path) for path in self.blobs) - {""}
 
     @cached_property
     def blobs(self) -> dict[str, str]:
@@ -439,7 +435,8 @@ class ChangedNames:
             if blob in (None, landed):
                 continue
             title = _title(judgement, entry.path)
-            if not title or landed is not None and recorded.title(landed) == title or recorded.has_title(number, title):
+            if not title or landed is not None and title in reading.sides.get(entry.path, {recorded.title(landed)}) \
+                    or recorded.has_title(number, title):
                 continue
             at = reading.files.get(reading.base.homes.get(number))
             was = recorded.title(at) if at is not None else ""
@@ -666,7 +663,7 @@ class ChangedNames:
         return turn.members == turn.moved.keys() and len(turn.moved) > 1 \
             and set(turn.left.values()) == set(turn.moved.values()) \
             and all(turn.left[number] == turn.homes.get(number) != path for number, path in turn.moved.items()) \
-            and not any(number in self.judgement.lines for number in turn.moved)
+            and not any(number in self.judgement.lines and home not in self.reading.sides for number, home in turn.homes.items())
 
     def _way(self, turn: Turn, number: int, chosen: bool = False) -> str:
         """The `next:` that keeps each number of `turn` with its document; `chosen`, as an action of a choice, whose
@@ -803,7 +800,7 @@ def changed_names(git: Git, index: DerivedIndex, judgement: Judgement, coordinat
     crossed = _crossed(judgement)
     if tree.kind == "commit" and tree.commit == coordinate and not unbound and not named and not crossed:
         return nothing
-    if not crossed and not unbound and not named and not _name_taken(reading):
+    if not crossed and not unbound and not named and not _name_taken(reading) and not reading.sides:
         return nothing
     base = reading.base
     turns, stands = _turns(reading, base)
@@ -859,12 +856,13 @@ def _own_documents(reading: Reading) -> Base:
         blob = reading.files[home]
         owner = recorded.owner(blob)
         retitled = owner not in (None, number) and recorded.retitled(blob, judgement.entries[number].row.blob)
-        owners[number] = number if retitled else owner
+        owners[number] = number if retitled or home in reading.sides else owner
     elsewhere = {owner for number, owner in owners.items() if owner not in (None, number)}
 
     def at_home(number: int) -> bool:
         owner = owners[number]
-        return number not in elsewhere if owner is None else owner == number or owners.get(owner) == owner
+        return number not in elsewhere if owner is None else owner == number \
+            or owners.get(owner) == owner and bound[owner] not in reading.sides
 
     known = {number for number, entry in entries.items() if entry.state != PENDING}
     homes, texts = {}, {}
@@ -994,7 +992,8 @@ def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
     known by its text, under the move rule's two forms, else by a text recorded for that entry alone, else by its title. An
     entry whose document stays at its home, edited, is left out."""
     judgement, blobs, recorded = reading.judgement, reading.blobs, reading.judgement.recorded
-    still = {number for number, home in base.homes.items() if blobs.get(home) == base.texts[number]}
+    still = {number for number, home in base.homes.items() if blobs.get(home) == base.texts[number]
+             and home not in reading.sides}
     settled = {base.homes[number] for number in still
                if number in base.known or judgement.entries[number].row.state == RETIRED}
     others = {path: blob for path, blob in blobs.items() if path not in settled}
@@ -1009,7 +1008,13 @@ def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
     of_one: dict[int | None, dict[str, str]] = defaultdict(dict)
     for path, blob in others.items() if lost else ():
         of_one[recorded.of_text(blob)][path] = blob
-    for number in lost:
+    for number in [number for number in left if base.homes[number] in reading.sides]:
+        found = _beside_sides(reading, base, number, others)
+        if found is None:
+            del stands[number]
+        else:
+            stands[number] = found
+    for number in [number for number in lost if base.homes[number] not in reading.sides]:
         home, text = left[number]
         with leftout.of(judgement.tree):
             retitled = home in others and recorded.retitled(others[home], text, lambda home=home: judgement.tree.read(home), home)
@@ -1026,6 +1031,21 @@ def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
         else:
             stands[number] = found
     return {**stands, **_by_elimination(reading, base, stands, titles, others)}
+
+
+def _beside_sides(reading: Reading, base: Base, number: int, others: dict[str, str]) -> list[str] | None:
+    """The files other than its home that may be the document of the entry, whose home a merge left with the text of one of
+    its two sides, nothing says which (`Reading.sides`): each with a title that either gave it. None where nothing is asked:
+    its home alone has such a title. A file that the branch left as it found it, or that is the entry's by the record,
+    stands where the tree binds the entry to it."""
+    judgement, home = reading.judgement, base.homes[number]
+    entry = judgement.entries[number]
+    if entry.path in others and (judgement.owner(entry.path) == number
+                                 or reading.forked([entry.path]).get(entry.path) == others[entry.path]):
+        return [entry.path] if entry.path != home else None
+    found = [path for path in others if _title(judgement, path) in reading.sides[home]]
+    return None if found == [home] else \
+        sorted((path for path in found if path != home), key=lambda path: judgement.owner(path) != number)[:1]
 
 
 def _by_elimination(reading: Reading, base: Base, stands: dict[int, list[str]], titles: dict[int, str],
