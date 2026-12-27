@@ -229,8 +229,9 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Last look: 2026-12-27 12:26 UTC: the judge's one point is repaired at 4fae32ce (61 new cases green); on it, at work: the
-whole Linux run ([52108379853](https://github.com/CodeRoasted/tessera/actions/runs/52108379853)).
+Last look: 2026-12-27 12:42 UTC: the judge's one point is repaired at 4fae32ce, he reads it again. The whole Linux run
+([52108379853](https://github.com/CodeRoasted/tessera/actions/runs/52108379853)) stopped at preflight for one red: five kept answers without main's guard,
+being repaired; it is started again after.
 
 1. Piece 7 is on main: #443, `AC-647`.
 2. The rest (A7, A8, H29): `--join-5` (892bc82e) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
