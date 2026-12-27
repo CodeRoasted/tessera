@@ -89,7 +89,7 @@ def test_a_file_given_by_a_path_that_holds_a_link_is_refused_and_not_served(tree
     commands = [("kb", "verify", "--trust", f"{SERVED}/{TRUST}"), ("kb", "import", "--kb", SERVED)]
     if link != SIGNATURE:
         commands += [("kb", "text"), ("kb", "verify")]
-    text, wrong = os.readlink(tree.path / link), []
+    text, wrong = os.readlink(tree.path / link).removeprefix("\\\\?\\"), []  # what Windows puts before an absolute path
     for command in commands:
         for path in (name, str(tree.path / name)):
             result = tree.run(*command, path)

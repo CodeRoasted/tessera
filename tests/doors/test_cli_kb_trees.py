@@ -234,7 +234,8 @@ def test_a_name_given_in_a_folder_below_the_top_of_the_tree_is_still_in_the_tree
 def test_a_refusal_shows_the_path_as_it_was_given(tree):
     # refs: AC-draft-32c1f8-15
     """`..` after a link goes up from where the link leads: read by its letters alone, the path names another place. Windows
-    reads it so: there the way through `hop` names no file, and is not asked for."""
+    itself reads it so: there the way through `hop` names no file, and is not asked for, and each other path is shown as the
+    system reads it, `..` taken out."""
     tree.files.put(tree.path / "docs", OURS)
     (tree.path / "docs/deep/er").mkdir(parents=True)
     write_lf(tree.path / "docs/deep/er/note.md", "# Note\n")
@@ -245,7 +246,7 @@ def test_a_refusal_shows_the_path_as_it_was_given(tree):
     after_a_link = () if os.name == "nt" else (f"hop/../../{FILE}",)
     for given in (*after_a_link, f"docs/../{FILE}", f"docs/deep/../../{FILE}"):
         said = refused(tree.run("kb", "text", given), "hop" if given.startswith("hop") else FILE)
-        if given not in f"{said['location']} {said['found']}":
+        if (FILE if os.name == "nt" else given) not in f"{said['location']} {said['found']}":
             wrong.append(f"{given}: {said}")
     assert not wrong, "\n".join(wrong)
     tree.silent()
