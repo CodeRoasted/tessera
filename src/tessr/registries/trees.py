@@ -721,7 +721,8 @@ def versions_before(git: Git, commit: str, path: str, blob: Callable[[str], str 
     commit that holds it: a history is read as if a version that a reader fails on were not there
     (ADR-draft-32c1f8-13.2.5). None where no version reads, or where no file stood there before. A merge can have two, one
     of each side that changed the file, the first parent's first: none says alone what the merge held."""
-    listed = [line.split() for line in git.check("rev-list", "--topo-order", "--parents", commit, "--", path).lines]
+    # The full history: a merge that kept one side's version that fails has a parent that git would leave out of it.
+    listed = [line.split() for line in git.check("rev-list", "--full-history", "--parents", commit, "--", path).lines]
     above = {each: parents for each, *parents in listed}
 
     def reached(starts: Iterable[str], through: Callable[[str], bool]) -> list[str]:
