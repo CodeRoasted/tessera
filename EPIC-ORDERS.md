@@ -144,6 +144,16 @@ An answer marked "the owner's word" waits for him: go on with something else.
   look further, and repair nothing in the product for it. I have that test made steady after you.
   So one thing is left before I open the pull request: your judge's word on what changed since 48502968. Write it here
   with the head, 5a57feaa or its successor. No other whole Windows run is needed if `src/` does not change.
+- H34. Your question on writes through links on Windows: the owner says yes: the narrow limit stands in dev7, said in one
+  sentence of the guide and of the decision record: a program that already runs on the machine, with the right to change
+  the clone. It is closed in the version after, with piece 8. Links that a branch brings stay refused everywhere.
+- H35. #443 (piece 7) is validated and lands today; #444, steady tests, is on main (7a3ea54d): it touches
+  `tests/citations/test_citations_time.py` and `tests/documents/test_markdown_time.py`, as you do: keep its way of
+  measuring there (sizes 16 times apart, limit 64). The names that change hands land next: `heph/names-land-2`: do not
+  begin your last join before they are on main.
+  A rule for every test, learned on #443: a test of one system is skipped elsewhere by a mark, never absent from the
+  list: the verdict of Windows and macOS counts the tests that Linux collects, and an absent one blocks a release.
+  Look for yours before your last run: names that ran on Linux and not on Windows.
 
 ## Safe exports
 
