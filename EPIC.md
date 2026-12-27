@@ -151,7 +151,8 @@ Windows taken away. `src` has not changed since. Nothing more is looked for on `
 
 ## Found beside the pieces, for after the release
 
-- When an older version cannot be read, `check` can show no finding for an Entry whose row is gone. It names the version.
+- When an older version cannot be read, all is judged as if it were not there (AC-draft-32c1f8-5): `check` can then show no
+  finding for an Entry whose row is gone, or for a line whose section changed since that version alone. It names the version.
 - An odd knowledge file that Tessera accepts can still end one command (the hint, `status` of its registry, `brief`,
   `kb verify`), against AC-draft-32c1f8-15: it stops no `tessr check`. Some small files still cost the engine's load, or
   `find`, the square of their size. Main has both.
