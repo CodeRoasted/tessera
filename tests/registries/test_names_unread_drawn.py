@@ -254,7 +254,7 @@ def wrong(repository: Repository, drawn: Drawn) -> str:
     return f"beside:  {beside}\nwithout: {without}\nreads:   {reads}"
 
 
-SEEDS = [("named", 2), ("named", 10), ("numbered", 2)]
+SEEDS = [("named", 2), ("named", 5), ("numbered", 2)]
 HISTORIES = int(os.environ.get("TESSR_TEST_DRAWN_HISTORIES", "12"))
 
 

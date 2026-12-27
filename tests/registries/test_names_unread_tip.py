@@ -24,7 +24,8 @@ NAMED = ("docs/adr/alpha.md", "docs/adr/beta.md", "docs/adr/gamma.md")
 NUMBERED = ("docs/adr/DEC-1.md", "docs/adr/DEC-2.md", "docs/adr/DEC-3.md")
 THIRD = "docs/adr/third.md"
 FIRST, LANDED = ("Alpha", "Beta", "Gamma"), ("Omega", "Psi", "Chi")
-BODIES = {"Alpha": "a", "Beta": "b", "Gamma": "c", "Omega": "a", "Psi": "b", "Chi": "c", "Newer": "d"}
+BODIES = {"Alpha": "a", "Beta": "b", "Gamma": "c", "Omega": "a", "Psi": "b", "Chi": "c", "Newer": "d",
+          "Sigma": "a", "Tau": "b", "Rho": "c"}
 """Each title, and what tells the text of its document from every other."""
 Files = dict[str, str | None]
 Act = Callable[[tuple[str, ...], tuple[str, ...]], Files]
@@ -201,6 +202,82 @@ def test_documents_that_change_hands_are_judged_as_without_the_tip_s_version_tha
     without, beside = said
     passing = {name for name in acts if without[name] == SILENT}
     assert passing - FACES.keys() == acts.keys() & RIGHT.keys(), f"the premise: {without}"
+    assert not (wrong := differing(beside, without)), wrong
+
+
+# -- a merge whose own version fails ----------------------------------------------------------------------------------------------
+
+BESIDE_A_MERGE: dict[str, Act] = {
+    "left-alone": lambda at, had: {"other.md": "Another.\n"}, "each-edited-at-home": RIGHT["each-edited-at-home"],
+    **{name: WRONG[name] for name in ("exchange", "one-replaced")}, **{name: FACES[name] for name in ("gone", "a-new-title")}}
+SILENT_ACTS = ["left-alone", "each-edited-at-home", "a-new-title"]
+
+
+def merged_by_hand(world: World, repo: Path, base: str, ours: Files, theirs: Files, own: Files) -> str:
+    """The default branch set to a merge, on `base`, of its own commit of `ours` and of a branch's `theirs`: it holds `own`."""
+    world.git(repo, "switch", "-q", "-C", "topic", base)
+    committed(world, repo, theirs)
+    world.git(repo, "switch", "-q", "-C", "main", base)
+    committed(world, repo, ours)
+    world.git(repo, "merge", "-q", "--no-ff", "--no-commit", "-s", "ours", "topic")
+    put(world, repo, own)
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "a branch lands")
+    return world.git(repo, "rev-parse", "HEAD")
+
+
+def held(at: tuple[str, ...], titles: tuple[str, ...], more: str = "") -> Files:
+    return {path: page(title, more) for path, title in zip(at, titles)}
+
+
+@pytest.mark.parametrize("titles, more", [(LANDED, {}), (("Psi", "Omega", "Chi"), lines((1, NAMED[1]), (2, NAMED[0])))],
+                         ids=["other-titles", "changed-hands"])
+def test_a_merge_whose_own_version_fails_is_judged_by_the_version_of_the_branch_that_it_merged(world, titles, more):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    fails, tip = reading(world), Tip(titles=titles)
+    repo = adopted(world, NAMED)
+    write_lf(fails, "RuntimeError")
+    base, said = world.git(repo, "rev-parse", "HEAD"), []
+    for ending in ("", FAILS):
+        start, told = merged_by_hand(world, repo, base, {"other.md": "Ours.\n"}, {**held(NAMED, titles), **more},
+                                     {**held(NAMED, titles, ending), **more}), {}
+        for name, act in BESIDE_A_MERGE.items():
+            on_branch(world, repo, start, tip, act)
+            commit(world, repo)
+            told[name] = answer(world, repo, *HEAD)
+        said.append(told)
+    without, beside = said
+    assert [name for name in without if without[name] == SILENT] == SILENT_ACTS, f"the premise: {without}"
+    assert not (wrong := differing(beside, without)), wrong
+
+
+OTHERS, EXCHANGED = ("Sigma", "Tau", "Rho"), ("Psi", "Omega", "Chi")
+KEPT = ("left-alone", "each-edited-at-home", "gone")
+"""The acts whose answer does not depend on which side an exchanged text came from."""
+
+
+@pytest.mark.parametrize("theirs, titles, acts", [
+    pytest.param(OTHERS, LANDED, tuple(BESIDE_A_MERGE), id="the-text-of-ours"),
+    pytest.param(OTHERS, OTHERS, tuple(BESIDE_A_MERGE), id="the-text-of-the-merged"),
+    pytest.param(EXCHANGED, LANDED, KEPT, id="exchanged-there-and-kept-as-ours"),
+    pytest.param(EXCHANGED, EXCHANGED, KEPT, id="exchanged-there-and-kept-so")])
+def test_a_merge_of_two_texts_whose_own_version_fails_passes_nothing_wrong_and_names_no_title_that_the_branch_kept(world, theirs, titles, acts):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-5.2
+    """Each side of the merge holds its own text and title of each document, and the branch goes on from those of one."""
+    fails, tip = reading(world), Tip(titles=titles)
+    repo = adopted(world, NAMED)
+    write_lf(fails, "RuntimeError")
+    base, said = world.git(repo, "rev-parse", "HEAD"), []
+    for ending in ("", FAILS):
+        start, told = merged_by_hand(world, repo, base, held(NAMED, LANDED), held(NAMED, theirs),
+                                     held(NAMED, titles, ending)), {}
+        for name in acts:
+            on_branch(world, repo, start, tip, BESIDE_A_MERGE[name])
+            commit(world, repo)
+            code, errors, changed = answer(world, repo, *HEAD)
+            told[name] = code, [each[:2] for each in errors], [(number, title) for number, _, title, _ in changed]
+        said.append(told)
+    without, beside = said
+    assert [name for name in without if without[name] == SILENT] == [name for name in SILENT_ACTS if name in acts], f"the premise: {without}"
     assert not (wrong := differing(beside, without)), wrong
 
 
