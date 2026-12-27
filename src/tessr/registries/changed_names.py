@@ -15,10 +15,10 @@ document while that entry's file holds another text (`ChangedNames.beside`), and
 from __future__ import annotations
 
 import heapq
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Iterable
+from typing import Any, Callable, Iterable, TypeVar
 
 from ..config.config import ROOT
 from ..config.template import NUMBERED, REFUSED
@@ -28,11 +28,13 @@ from ..foundation.errors import Blank, Diagnostic, adoption, command, in_next, i
 from ..foundation.gitio import Git, committed_at, remembered
 from . import history
 from . import moves as moving
-from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, Judgement, borne_out, first_line_number, holding, judge
+from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, EntryState, Judgement, borne_out, first_line_number, holding, judge
 from .index import DerivedIndex
 from .kept_places import Retitled
 from .ledger import ACTIVE, RETIRED, VACATED
 from .trees import DEFAULT, CommitTree, WorktreeTree, merge_heads
+
+T = TypeVar("T")
 
 NEW_NAME = Blank("<a new name>")
 """What the reader fills in a rename."""
@@ -90,7 +92,8 @@ class Reading:
     def forms(self) -> history.BlobForms:
         """A file git does not store yet is read from the judged tree."""
         def unstored(wanted: list[str]) -> dict[str, bytes]:
-            paths = [path for path, blob in self.blobs.items() if blob in set(wanted)]
+            held = set(wanted)
+            paths = [path for path, blob in self.blobs.items() if blob in held]
             return {self.blobs[path]: data for path, data in self.judgement.tree.read_many(paths).items()
                     if data is not None}
         return history.BlobForms(self.git, unstored=unstored)
@@ -234,8 +237,7 @@ class ChangedNames:
                                       else recorded.text_of_another(number, self.reading.blobs[path])):
             return False
         blob = self.reading.blobs.get(path)
-        others = {other for other in self.stands if path in self._stands_at(other, titles)} \
-            | {other for other, text in self.texts.items() if text == blob}
+        others = self._standing[titles].get(path, frozenset()) | self._of_text.get(blob, frozenset())
         own = self._own_files(number, titles)
         return (not own or path in own) and (not others or number in others or recorded.holds(number, blob))
 
@@ -247,9 +249,31 @@ class ChangedNames:
     def _own_files(self, number: int, titles: bool) -> list[str]:
         """The files that hold the document of entry `number`: those of a change of names, else the unregistered files
         that are its by the record."""
-        return self._stands_at(number, titles) or [path for path in self.judgement.unregistered
-                                                    if self.judgement.recorded.holds(number, self.reading.blobs[path])
-                                                    or titles and self.judgement.owner(path) == number]
+        if (number, titles) not in self._own:
+            self._own[number, titles] = self._stands_at(number, titles) or [
+                path for path in self.judgement.unregistered
+                if self.judgement.recorded.holds(number, self.reading.blobs[path]) or titles and self._owners[path] == number]
+        return self._own[number, titles]
+
+    @cached_property
+    def _own(self) -> dict[tuple[int, bool], list[str]]:
+        return {}
+
+    @cached_property
+    def _owners(self) -> dict[str, int | None]:
+        """The entry whose document each unregistered file is by the record."""
+        return {path: self.judgement.owner(path) for path in self.judgement.unregistered}
+
+    @cached_property
+    def _of_text(self) -> dict[str, frozenset[int]]:
+        """The entries whose document each text is, by its blob."""
+        return _numbers((text, number) for number, text in self.texts.items())
+
+    @cached_property
+    def _standing(self) -> dict[bool, dict[str, frozenset[int]]]:
+        """The entries whose document each file holds (`_stands_at`), by path, with titles and without."""
+        return {titles: _numbers((path, number) for number in self.stands for path in self._stands_at(number, titles))
+                for titles in (True, False)}
 
     def _stands_at(self, number: int, titles: bool) -> list[str]:
         """The files of `stands` for entry `number`; without `titles`, those of a change of names or of a recorded text."""
@@ -270,7 +294,11 @@ class ChangedNames:
 
     def merges(self, number: int) -> bool:
         """Whether the document of the entry, which the tree binds nowhere, stands at a file that the branch did not create."""
-        return any(self.homeless(path) == number for path in self.inherited)
+        return number in self._merging
+
+    @cached_property
+    def _merging(self) -> frozenset[int | None]:
+        return frozenset(map(self.homeless, self.inherited))
 
     def unbound_next(self, number: int) -> str | None:
         """The `next:` of the unbound entry `number` that no relink and no restore of its file answers (ADR-5.2): the line
@@ -283,8 +311,7 @@ class ChangedNames:
     def homeless(self, path: str) -> int | None:
         """The active entry that the tree binds nowhere, and whose document the file at `path` is: it holds a text recorded
         for that entry, or has the title of a pending one."""
-        lost = {number: entry for number, entry in sorted(self.judgement.entries.items())
-                if entry.row.state == ACTIVE and (entry.path is None or entry.state == PENDING)}
+        lost = self._lost
         blob = self.reading.blobs.get(path) if self.reading is not None else None
         if blob is None or not lost:
             return None
@@ -296,6 +323,11 @@ class ChangedNames:
         if owner not in lost or lost[owner].state != PENDING:
             return None
         return None if owner not in self.reading.base.known and self._disowned(owner, path) else owner
+
+    @cached_property
+    def _lost(self) -> dict[int, EntryState]:
+        return {number: entry for number, entry in sorted(self.judgement.entries.items())
+                if entry.row.state == ACTIVE and (entry.path is None or entry.state == PENDING)}
 
     def _disowned(self, number: int, path: str) -> bool:
         """Whether the entry's recorded text states its id, as `tessr mint` writes it, and the file at `path` does not: its
@@ -332,7 +364,7 @@ class ChangedNames:
         judgement, reading, recorded = self.judgement, self.reading, self.judgement.recorded
         if reading is None or judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate:
             return []
-        out = []
+        out, titled = [], defaultdict(list)
         for number, entry in sorted(judgement.entries.items()):
             if entry.row.state != ACTIVE or entry.path is None or number in self.members:
                 continue
@@ -344,8 +376,9 @@ class ChangedNames:
                 continue
             at = reading.files.get(reading.base.homes.get(number))
             was = recorded.title(at) if at is not None else ""
-            whose = next((other for other, text in sorted(reading.base.texts.items())
-                          if other != number and recorded.title_of_entry(other, text) == title), None)
+            for other, text in sorted(reading.base.texts.items()) if not titled else ():
+                titled[recorded.title_of_entry(other, text)].append(other)
+            whose = next((other for other in titled.get(title, ()) if other != number), None)
             if was not in ("", title) and whose is not None and reading.forked([entry.path]).get(entry.path) != blob:
                 out.append(Retitled(judgement.registry, number, entry.path, was, title, True, False, self._id(whose)))
         return out
@@ -405,7 +438,11 @@ class ChangedNames:
 
     def _landed_at(self, blob: str) -> list[str]:
         """Every path where the default branch's commit holds the text."""
-        return [path for path, held in self.reading.default.listed(ROOT).items() if held == blob]
+        return self._landed_paths.get(blob, [])
+
+    @cached_property
+    def _landed_paths(self) -> dict[str | None, list[str]]:
+        return _paths(self.reading.default.listed(ROOT))
 
     @cached_property
     def asked(self) -> dict[str, int]:
@@ -618,8 +655,22 @@ class ChangedNames:
         acts.append(self._renames(first, free, now=Blank("<that new name>")))
         return f"{'' if chosen else 'to put the names back: '}{' && '.join(acts)}"
 
+    @cached_property
+    def _asked_turns(self) -> dict[tuple[Callable[[Turn], Any], int], Any]:
+        return {}
+
+    def _once(self, asked: Callable[[Turn], T], turn: Turn) -> T:
+        """What `asked` answers of `turn`, one of `turns`: each entry of it asks."""
+        key = asked.__func__, id(turn)
+        if key not in self._asked_turns:
+            self._asked_turns[key] = asked(turn)
+        return self._asked_turns[key]
+
     def _obstacle(self, turn: Turn) -> str | None:
         """Why no `relink` lines can bind every entry of `turn` to its document, None when they can."""
+        return self._once(self._find_obstacle, turn)
+
+    def _find_obstacle(self, turn: Turn) -> str | None:
         registry, entries = self.judgement.registry, self.judgement.entries
         if turn.filled is not None:
             return f"{turn.left[turn.filled]} holds another text"
@@ -652,6 +703,9 @@ class ChangedNames:
     def _behind(self, turn: Turn) -> bool:
         """Whether the default branch moved a document of `turn` that the judged tree holds, edited or not, where their fork
         held it."""
+        return self._once(self._find_behind, turn)
+
+    def _find_behind(self, turn: Turn) -> bool:
         blobs, files, owner = self.reading.blobs, self.reading.files, self.judgement.recorded.owner
         forked = self.reading.forked(_ordered(turn.moved.values()))
         return any(blob == blobs.get(path) != files.get(path) for path, blob in forked.items()) or any(
@@ -750,6 +804,21 @@ def _own_documents(reading: Reading) -> Base:
     return Base(reading.coordinate, homes, texts, frozenset(known), names, places)
 
 
+def _numbers(pairs: Iterable[tuple[str, int]]) -> dict[str, frozenset[int]]:
+    out: dict[str, set[int]] = defaultdict(set)
+    for value, number in pairs:
+        out[value].add(number)
+    return {value: frozenset(numbers) for value, numbers in out.items()}
+
+
+def _paths(files: dict[str, str | None]) -> dict[str | None, list[str]]:
+    """The paths of `files`, path to blob, that hold each text, by its blob, in their order."""
+    out: dict[str | None, list[str]] = {}
+    for path, blob in files.items():
+        out.setdefault(blob, []).append(path)
+    return out
+
+
 def _ordered(paths: Iterable[str]) -> list[str]:
     return sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
 
@@ -781,13 +850,15 @@ def _name_taken(reading: Reading) -> bool:
     if any(judgement.registry.id_number(entry_id) is not None for _, entry_id, _
            in moving.read(reading.default, judgement.registry.declared_form).relink_lines):
         return True
+    at: dict[str, list[int]] = defaultdict(list)
+    for number, entry in judgement.entries.items():
+        at[entry.path or ""].append(number)
     for path, targets in history.same_entries(left, changed, reading.forms).items():
         if len(targets) > 1 and any(target in files for target in targets):
             return True
         if len(targets) != 1 or targets[0] == path:
             continue
-        others = [entry for number, entry in judgement.entries.items()
-                  if entry.path == targets[0] and recorded.get(number) != path]
+        others = [number for number in at.get(targets[0], ()) if recorded.get(number) != path]
         if targets[0] in files or others:
             return True
     return False
@@ -798,22 +869,25 @@ def _turns(reading: Reading, base: Base) -> tuple[list[Turn], dict[int, list[str
     home no longer does."""
     judgement, blobs = reading.judgement, reading.blobs
     stands = _stands(reading, base)
+    places = {path: other for table in (base.homes, base.places) for other, path in table.items()}
     moved = {number: paths[0] for number, paths in stands.items() if len(paths) == 1 and paths[0] != base.homes[number]
-             and not _anothers(judgement, base, number, paths[0], blobs[paths[0]])}
+             and not _anothers(judgement, places, number, paths[0], blobs[paths[0]])}
     names = {number: _name_left(judgement, base, number, path) for number, path in moved.items()}
-    for number, home in _bound_elsewhere(judgement, base, stands).items():
+    elsewhere = _bound_elsewhere(judgement, base, stands)
+    recorded = _recorded(judgement) if elsewhere else {}
+    for number, home in elsewhere.items():
         entry = judgement.entries[number]
         moved[number] = home
-        names[number] = entry.path if entry.path and entry.state != FOLLOWED else _recorded(judgement)[number]
-    claimed = list(moved.values())
+        names[number] = entry.path if entry.path and entry.state != FOLLOWED else recorded[number]
+    claimed = Counter(moved.values())
     moved = {number: path for number, path in moved.items()
-             if claimed.count(path) == 1 and not _bound_by_hand(judgement, number, (base.homes[number], path))}
+             if claimed[path] == 1 and not _bound_by_hand(judgement, number, (base.homes[number], path))}
     moved = _changing(judgement, base, moved, names)
     links = _links(judgement, base, moved, names)
     held = judgement.tree.files(judgement.registry.path)
     settled = {home for number, home in base.homes.items() if number not in stands and number not in moved
                and judgement.entries[number].state != FOLLOWED and judgement.entries[number].path == home}
-    turns, seen = [], set()
+    turns, seen, taken = [], set(), set(moved.values())
     for number in sorted(moved):
         if number in seen or not (links.get(number) or _followed_onto_another(judgement, number, moved[number], stands)):
             continue
@@ -828,7 +902,7 @@ def _turns(reading: Reading, base: Base) -> tuple[list[Turn], dict[int, list[str
                           frozenset(n for n in members if n in stands and not stands[n]), away,
                           {member: names[member] for member in away},
                           next((member for member in away if names[member] in held
-                                and names[member] not in moved.values() and names[member] not in settled), None)))
+                                and names[member] not in taken and names[member] not in settled), None)))
     return turns, stands
 
 
@@ -849,11 +923,13 @@ def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
                if number in base.known or judgement.entries[number].row.state == RETIRED}
     others = {path: blob for path, blob in blobs.items() if path not in settled}
     left = {number: (home, base.texts[number]) for number, home in base.homes.items() if number not in still}
-    stands = {number: [path for path, blob in others.items() if blob == text] for number, (_, text) in left.items()}
+    alike = _paths(others) if left else {}
+    stands = {number: alike.get(text, []) for number, (_, text) in left.items()}
     stands |= history.same_entries({number: at for number, at in left.items() if recorded.held(at[1])}, others,
                                    reading.forms)
     lost = [number for number in left if not stands[number]]
     titles = {number: recorded.title_of_entry(number, text) for number, text in base.texts.items()} if lost else {}
+    shared, titled = Counter(titles.values()), defaultdict(list)
     for number in lost:
         home, text = left[number]
         with leftout.of(judgement.tree):
@@ -862,8 +938,10 @@ def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
             del stands[number]
             continue
         found = _recorded_at(judgement, number, others)
-        if not found and titles[number] and list(titles.values()).count(titles[number]) == 1:
-            found = [path for path in others if _title(judgement, path) == titles[number]]
+        if not found and titles[number] and shared[titles[number]] == 1:
+            for path in others if not titled else ():
+                titled[_title(judgement, path)].append(path)
+            found = titled.get(titles[number], [])
         if home in found:
             del stands[number]
         else:
@@ -895,9 +973,9 @@ def _recorded_at(judgement: Judgement, number: int, files: dict[str, str]) -> li
     return [path for path, blob in held.items() if blob == last] or list(held)
 
 
-def _anothers(judgement: Judgement, base: Base, number: int, path: str, blob: str) -> bool:
-    """Whether the file at `path` holds a text recorded for the entry whose place that is, and not for entry `number`."""
-    places = {path: other for table in (base.homes, base.places) for other, path in table.items()}
+def _anothers(judgement: Judgement, places: dict[str, int], number: int, path: str, blob: str) -> bool:
+    """Whether the file at `path` holds a text recorded for the entry whose place that is by `places`, and not for entry
+    `number`."""
     return path in places and judgement.recorded.holds(places[path], blob) and not judgement.recorded.holds(number, blob)
 
 
@@ -910,12 +988,12 @@ def _bound_elsewhere(judgement: Judgement, base: Base, stands: dict[int, list[st
     """The home of each active entry whose document it still holds, edited or not (it has none of `stands`), while
     the tree binds the entry to another path or to none: what a line of `base`, or a move, that no `sync` has recorded
     leaves (ADR-5.2)."""
-    homes = [(home, base.texts.get(number)) for number, home in base.homes.items()]
+    homes = Counter((home, base.texts.get(number)) for number, home in base.homes.items())
     out = {}
     for number, home in base.homes.items():
         entry = judgement.entries.get(number)
         if entry is not None and entry.row.state == ACTIVE and entry.path != home \
-                and homes.count((home, base.texts.get(number))) == 1 \
+                and homes[home, base.texts.get(number)] == 1 \
                 and number not in stands:
             out[number] = home
     return out
@@ -941,15 +1019,17 @@ def _changing(judgement: Judgement, base: Base, moved: dict[int, str], names: di
     them. At any other name the entry stays, its file rewritten."""
     present, recorded = judgement.tree.files(judgement.registry.path), base.places
 
-    def stays(number: int) -> bool:
-        others = [other for other in moved if other != number]
-        return names[number] in present and all(
-            moved[other] != names[number] and moved[number] not in (names[other], base.homes[other], recorded.get(other))
-            for other in others)
+    def left(number: int) -> set[str | None]:
+        return {names[number], base.homes[number], recorded.get(number)}
 
-    while any(map(stays, moved)):
-        moved = {number: path for number, path in moved.items() if not stays(number)}
-    return moved
+    while True:
+        taken, given = Counter(moved.values()), Counter(name for number in moved for name in left(number))
+        kept = {number: path for number, path in moved.items()
+                if names[number] not in present or taken[names[number]] > (path == names[number])
+                or given[path] > (path in left(number))}
+        if len(kept) == len(moved):
+            return moved
+        moved = kept
 
 
 def _links(judgement: Judgement, base: Base, moved: dict[int, str], names: dict[int, str]) -> dict[int, set[int]]:

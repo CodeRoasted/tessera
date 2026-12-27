@@ -409,8 +409,12 @@ class LedgerHead:
         number it grants binds a name, so a global ledger that owns a number holds one."""
         return bool(self.names)
 
-    def row(self, number: int) -> Row | None:
-        return next((row for row in self.rows if row.number == number), None)
+    @kept_property
+    def _numbered(self) -> dict[int, Row]:
+        return {row.number: row for row in reversed(self.rows)}
+
+    def row(self, number: int | None) -> Row | None:
+        return self._numbered.get(number)
 
     def by_number(self) -> dict[int, Row]:
         return {row.number: row for row in self.rows}

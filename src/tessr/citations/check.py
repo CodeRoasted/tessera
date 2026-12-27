@@ -3075,6 +3075,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
     document's finding, C3's, since its restore would write over it (ADR-5.2)."""
     out: list[Diagnostic] = []
     unaddressable: dict[str, RefusedForm] = {}
+    titles = LastTitles(tree.git, index, judgement, state.coordinate)
     for number in sorted(judgement.entries):
         entry = judgement.entries[number]
         conflict = (relinking or {}).get(entry.entry_id)
@@ -3091,7 +3092,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
                 conflict = names.unbound_next(number)
             offers = {} if names is None else {"offers": names.offers_alone}
             unbound = unbound_error(tree.git, registry, entry, tree.label, sole_candidate(
-                registry, judgement, entry, titled=LastTitles(tree.git, index, judgement, state.coordinate).admit, **offers),
+                registry, judgement, entry, titled=titles.admit, **offers),
                                     state.default_ref if landed else None, judgement.staged_moves.get(number))
             out.extend(replace(diagnostic, about=(diagnostic.code, registry.key, number),
                                next=diagnostic.next if conflict is None else conflict)
@@ -3198,7 +3199,7 @@ def migrating_labels(git: Git, cache: dict, registry: Registry, tree: Tree, foun
 
 
 def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, judgement: Judgement,
-                       member: str, stated: int | None) -> tuple[str, str] | None:
+                       titles: LastTitles, member: str, stated: int | None) -> tuple[str, str] | None:
     """The `next:` of an unregistered candidate, with what `found` then ends with, a text that this line names and does not
     repeat, that states the number of an Entry this clone's Ledger holds and that is
     no plain adoption, None for any other. A pending Entry (AC-30, ADR-26.2.24.7): its relink alone where the candidate
@@ -3211,7 +3212,7 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
     if pending is not None:
         given = ledger.granted_under(git, judgement.head.commit, {pending.row.number}).get(pending.row.number, []) \
             if judgement.head.commit else []
-        number, titles = pending.row.number, LastTitles(git, index, judgement, state.coordinate)
+        number = pending.row.number
         title, landed = titles.title(member), titles.landed(number)
         if title and landed and title != landed:
             return own_number(registry, pending.entry_id, title), ""
@@ -4755,10 +4756,7 @@ def _stale_relink(state: DesiredState, judgements: dict[str, Judgement], changes
         return f"{entry_id} is bound at its recorded locator {entry.member}"
     if entry.state == RETIRED:
         return f"{entry_id} is retired"
-    judgement = judgements[registry.key]
-    held = path in {declared_place(registry, member) for member in
-                    (*judgement.candidates, *(other.member for other in judgement.entries.values() if other.member))}
-    return None if held else f"this tree holds no {path}"
+    return None if path in judgements[registry.key].places else f"this tree holds no {path}"
 
 
 def names_changed(git: Git, index: DerivedIndex, state: DesiredState, judgements: dict[str, Judgement]
@@ -5815,6 +5813,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             left = replace(judgements[key], unregistered=[member for member in judgements[key].unregistered
                                                           if member not in held and member not in (hooked or ())]
                            ) if held or hooked else judgements[key]
+            titles = LastTitles(git, index, left, state.coordinate)
             errors += [error for error in unregistered_errors(
                 state, registry, left,
                 lambda entry, registry=registry: removing_commit(git, registry, entry.row, tree.commit,
@@ -5823,8 +5822,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                                                  claims_read), members if key in flying else None,
                 lambda number, key=key: tree.kind in ("worktree", "index")
                 and uncommitted(git, index, state, key, number, claims_read),
-                partial(stated_holder_next, git, index, state, registry, left), changes[key],
-                LastTitles(git, index, left, state.coordinate))
+                partial(stated_holder_next, git, index, state, registry, left, titles), changes[key], titles)
                        if error.next != "tessr sync" or judging_branch() is None]
             flown.update((location, (registry, member)) for location, member in members.items())
     errors += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))

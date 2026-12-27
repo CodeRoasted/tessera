@@ -7660,7 +7660,7 @@ class Service:
                    and not judgement.holds_another(row.number)}
         held_by = {row.locator: row.number for row in head.rows if row.state == ledger.ACTIVE}
         while waits := [number for number, row in movable.items()
-                        if held_by.get(row.locator, number) not in (number, *movable)]:
+                        if (owner := held_by.get(row.locator, number)) != number and owner not in movable]:
             for number in waits:
                 del movable[number]
         if movable:

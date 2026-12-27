@@ -84,11 +84,11 @@ def _row_document(data: bytes, row: FileRow) -> Document:
 
 
 def _rows_by_number(data: bytes, table: RowTable) -> dict[int, tuple[Document, ...]]:
-    out: dict[int, tuple[Document, ...]] = {}
+    out: dict[int, list[Document]] = {}
     for row in (*table.rows, *table.duplicates):
         if row.number is not None:
-            out[row.number] = (*out.get(row.number, ()), _row_document(data, row))
-    return out
+            out.setdefault(row.number, []).append(_row_document(data, row))
+    return {number: tuple(documents) for number, documents in out.items()}
 
 
 def says_number_alone(registry: Registry, row: Row) -> bool:
@@ -597,6 +597,10 @@ class LastTitles:
     def __init__(self, git: Git, index: DerivedIndex, judgement: Judgement, default: str | None):
         self.git, self.index, self.judgement, self.default = git, index, judgement, default
 
+    @cached_property
+    def _commits(self) -> _Commits:
+        return _Commits(self.git, self.index, self.judgement, self.default)
+
     def landed(self, number: int) -> str | None:
         """The title of the document that the default branch holds at the place of entry `number`, None for none."""
         registry, head = self.judgement.registry, self.judgement.head
@@ -604,7 +608,7 @@ class LastTitles:
         if self.default is None or row is None or not row.locator \
                 or row.locator.startswith(LOCATOR_MARK) != registry.is_file:
             return None
-        found = _Commits(self.git, self.index, self.judgement, self.default).at(self.default, number)
+        found = self._commits.at(self.default, number)
         return found[0].title if found else None
 
     def of(self, number: int) -> str | None:
@@ -613,7 +617,11 @@ class LastTitles:
         landed = self.landed(number)
         if landed is not None or head is None or head.projected or not head.commit:
             return landed or None
-        return next(iter(given_titles(self.git, self.index, self.judgement.registry, head.commit).get(number, [])), None)
+        return next(iter(self._given.get(number, [])), None)
+
+    @cached_property
+    def _given(self) -> dict[int, list[str]]:
+        return given_titles(self.git, self.index, self.judgement.registry, self.judgement.head.commit)
 
     def title(self, member: str) -> str:
         """The title of the candidate `member`, an id of the registry before it left out."""

@@ -22,7 +22,9 @@ records the new locator."""
 
 from __future__ import annotations
 
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Any, Callable, Iterable
 
 from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at_many, relocated
@@ -201,9 +203,19 @@ class Judgement:
                 self.tree.blobs([place])[place], lambda place=place: self.tree.read(place), place)
                 for place in (self.registry.repo_path(row.locator), path))
 
+    @cached_property
+    def places(self) -> frozenset[str]:
+        """Every candidate and every place of an entry, as a line of the moves file names it (`declared_place`)."""
+        return frozenset(declared_place(self.registry, member) for member in
+                         (*self.candidates, *(entry.member for entry in self.entries.values() if entry.member)))
+
+    @cached_property
+    def _second_of(self) -> dict[int, SecondDocument]:
+        return {second.number: second for second in self.seconds.values()}
+
     def second_at(self, number: int) -> SecondDocument | None:
         """The second document at the place of entry `number`, None where none stands."""
-        return next((second for second in self.seconds.values() if second.number == number), None)
+        return self._second_of.get(number)
 
     def row_errors(self) -> list[Diagnostic]:
         """The refusals of a File registry's file, in its order: those of `twins` in place of the ones that two rows of
@@ -619,12 +631,16 @@ def answered_again(judgement: Judgement) -> dict[int, str]:
         return {}
     moved = {number: entry.path for number, entry in judgement.entries.items() if entry.state == RELINKED
              and entry.path in map(registry.repo_path, judgement.recorded.places(number))}
-    while True:
-        recorded = {registry.repo_path(head.row(number).locator) for number in moved}
-        kept = {number: path for number, path in moved.items() if path in recorded}
-        if kept == moved:
-            return moved
-        moved = kept
+    onto: dict[str, list[int]] = defaultdict(list)
+    for number, path in moved.items():
+        onto[path].append(number)
+    recorded = {registry.repo_path(head.row(number).locator) for number in moved}
+    ahead = [number for number, path in moved.items() if path not in recorded]
+    while ahead:
+        number = ahead.pop()
+        if moved.pop(number, None) is not None:
+            ahead += onto[registry.repo_path(head.row(number).locator)]
+    return moved
 
 
 def holding(judgement: Judgement, lines: dict[int, str]) -> dict[int, str]:
@@ -642,19 +658,28 @@ def holding(judgement: Judgement, lines: dict[int, str]) -> dict[int, str]:
     at: dict[int, str] = {}
     for row in head.rows if head is not None else ():
         if row.state == ACTIVE and not row.locator.startswith(LOCATOR_MARK) \
-                and row.number not in head.shielded | judgement.elsewhere:
+                and row.number not in head.shielded and row.number not in judgement.elsewhere:
             at[row.number] = registry.repo_path(row.locator)
             if at[row.number] in files:
                 recorded[at[row.number]] = row.number
 
     def settled(held: dict[int, str]) -> dict[int, str]:
-        while True:
-            given = set(held.values())
-            kept = {number: path for number, path in held.items()
-                    if recorded.get(path, number) in held and (at[number] not in files or at[number] in given or judgement.untold(number, path))}
-            if kept == held:
-                return held
-            held = kept
+        """Those of `held` that hold together. A line is asked again only when one that it rests on is taken away."""
+        given, onto, leaving = Counter(held.values()), defaultdict(list), defaultdict(list)
+        for number, path in held.items():
+            onto[recorded.get(path, number)].append(number)
+            leaving[at[number]].append(number)
+        ahead = list(held)
+        while ahead:
+            number = ahead.pop()
+            path = held.get(number)
+            if path is None or recorded.get(path, number) in held and (
+                    at[number] not in files or given[at[number]] or judgement.untold(number, path)):
+                continue
+            del held[number]
+            given[path] -= 1
+            ahead += [*onto[number], *(leaving[path] if not given[path] else ())]
+        return held
 
     candidates = set(judgement.candidates)
     held = settled({number: lines[number] for number in sorted(lines) if number in at and lines[number] in candidates})
@@ -1063,15 +1088,18 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
     relinked, judgement.old_lines = lines.paths, lines.old
     if relinked and absent:
         taken = {entry.member for entry in judgement.entries.values() if entry.member is not None}
-        for row, key in list(absent):
+        candidates, left = set(judgement.candidates), []
+        for row, key in absent:
             path, _, named = relinked.get(row.number, "").partition(LOCATOR_MARK)
             written = keys.get(named) if path == registry.path else None
             member = None if written is None else registry.repo_path(LOCATOR_MARK + written)
-            if member in judgement.candidates and member not in taken:
+            if member in candidates and member not in taken:
                 judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), RELINKED,
                                                            registry.path, written)
                 taken.add(member)
-                absent.remove((row, key))
+            else:
+                left.append((row, key))
+        absent = left
     if absent:
         reason = history_gap(git, tree.commit, registry.horizon)
         seen: set[str] = set()
