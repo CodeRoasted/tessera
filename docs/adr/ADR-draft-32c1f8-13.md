@@ -155,11 +155,11 @@ is judged as one, its path written `<scope>::<path>`.
     version's own commit get no verdict, even where the versions around it agree.
   - Where a line of that commit has no verdict, or a finding whose rewrite is withheld, a change of such a line has no
     verdict, nor a row added alike to it.
-- **The names of documents (ADR-5.2) are judged so too.** For the Default branch's tip and for the commit where the
-  branch left it, a version that fails is replaced by the one before it that reads, found in one place
-  (`trees.version_before`). Where none reads, the title that the Ledger gave the number under says whose the document
-  is.
-  - **One question takes no step back**: whether a rename needs a `relink` line (`check.unfollowed`). It is asked of the
+- **The names of documents (ADR-5.2) are judged so too.** At the Default branch's tip, at the commit where the
+  branch left it, and at each commit of an Entry's history that must say whose a document is, a version that fails is
+  replaced by the one before it that reads, found in one place (`trees.version_before`). Where none reads, the title
+  that the Ledger gave the number under says whose the document is.
+  - **One question that compares two versions takes no step back**: whether a rename needs a `relink` line (`check.unfollowed`). It is asked of the
     commits as git holds them, since git compares those once the branch lands. With a step back, the branch would pass
     with no word, and the Default branch would turn red.
   - So a branch that mends a document and renames it in one commit can be refused `E-ENTRY-UNBOUND`, as any document

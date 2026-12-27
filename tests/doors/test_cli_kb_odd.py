@@ -476,7 +476,7 @@ def test_a_relative_path_is_read_from_a_folder_whose_folders_above_are_closed(pl
     assert not wrong, "\n".join(wrong)
 
 
-ESCAPE_IN_IT = "no\x1bfolder"
+ODD = "no\x1bfolder"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such name")
@@ -484,8 +484,8 @@ ESCAPE_IN_IT = "no\x1bfolder"
                                            ("verify", "a signature that is a folder")])
 def test_a_refusal_gives_the_path_as_it_is_in_json_and_escaped_in_print(place, command, what):
     # refs: AC-draft-32c1f8-15, ADR-draft-32c1f8-13.2.9, AC-647
-    folder = place.folder(ESCAPE_IN_IT, {FILE: place.files.of(OURS).read_bytes()}, trusted=False)
-    path = folder / FILE if what.startswith("a signature") else folder / f"none{ESCAPE_IN_IT}.zip"
+    folder = place.folder(ODD, {FILE: place.files.of(OURS).read_bytes()}, trusted=False)
+    path = folder / FILE if what.startswith("a signature") else folder / f"none{ODD}.zip"
     named = path
     argv = [command, str(path)]
     if what.startswith("a signature"):
@@ -502,7 +502,7 @@ def test_a_refusal_gives_the_path_as_it_is_in_json_and_escaped_in_print(place, c
 def test_an_import_gives_the_path_as_it_is_in_json_and_escaped_in_print(place):
     # refs: AC-draft-32c1f8-15, ADR-draft-32c1f8-13.2.9, AC-647
     served = place.folder("served", {FILE: place.files.of(OURS).read_bytes()})
-    missing = served.parent / f"none{ESCAPE_IN_IT}.zip"
+    missing = served.parent / f"none{ODD}.zip"
     argv = ("kb", "import", "--kb", str(served), str(missing))
     told, printed = place.run(*argv, "--json"), place.run(*argv)
     assert "\x1b" not in printed.out + printed.err and "\\x1b" in printed.err, printed
