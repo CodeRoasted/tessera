@@ -232,39 +232,14 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 1. **Piece 7 lands first, alone (H28)**: `--next-lines-final`, 5a57feaa, is ready for the pull request that the
    Product Owner opens. Its new criterion holds a draft id, `AC-draft-f3c4e1-1`; the plan of
    `tessr draft stop` would grant `AC-647`, and only the owner validates it. It joins today's main (#442) with no conflict.
-2. The rest (A7, A8, H29): `--join-5` (1b9ee6d3) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
-   lists, and the final content of piece 7, whose rule now holds for their lines too. Its first whole Linux run
-   ([52024087912](https://github.com/CodeRoasted/tessera/actions/runs/52024087912), at 7727653a) stopped at the preflight:
-   15 failed of 1,997: words that the rule changed, exemptions to bring up to date, five measures of time that pass here
-   alone, one house rule. All settled at 5bc2c8b4; the whole run
-   again, [52031429064](https://github.com/CodeRoasted/tessera/actions/runs/52031429064): **20,448 passed, 4 failed**. Two by the
-   product, repaired: a wrong commit named where a submodule or a link took the place of a Registry's file (b8be305b; the
-   link on main too), one git process more (a76afd00). Two by the tests, repaired (b3222369); one of them had looked like a leak and is none:
-   a folder is opened there, no file. At work on b3222369: the whole Linux run
-   ([52043327469](https://github.com/CodeRoasted/tessera/actions/runs/52043327469)) and the 113 changed test files on Windows
-   ([52043362853](https://github.com/CodeRoasted/tessera/actions/runs/52043362853)): 3,671 passed and 56
-   failed, sorted: four by the product, repaired at c1b1a650; the others by
-   premises of the tests, at work; nothing private came out. A trial on a real Windows then ([52048068231](https://github.com/CodeRoasted/tessera/actions/runs/52048068231)):
-   where git makes a true link, the knowledge folder and its trust file behind it are refused, eight cases of eight, by the
-   door already open; where git writes the link as a plain file, they are refused too, by another code; the manual's
-   example replays, and git can take away a folder that the engine served. The
-   judge of the join refuses a76afd00 for now: the findings are not the same as
-   without a version that cannot be read (15 red cases written, twin histories among them); a
-   notice that takes a path out of a printed line; requests at once over a failing file. Honest use is main's, line for
-   line. All repaired at 5c1a3126
-   (one rule: the history is read as if a version that cannot be read were not there); on it, at work: the whole Linux run
-   ([52060350221](https://github.com/CodeRoasted/tessera/actions/runs/52060350221)), stopped at its preflight by one red
-   of 2,469, being repaired, and the changed files on Windows
-   ([52060490843](https://github.com/CodeRoasted/tessera/actions/runs/52060490843)): 56 reds became 15: six by
-   the put-back of a move, the product's; seven where a test reads a Windows path; two by the trial's workflow. The judge
-   read 5c1a3126: his first point is closed in every form, over some 1,180 drawn histories; three smaller ones were new with
-   the repairs. All repaired at 1b9ee6d3; on it, at work: the whole Linux run
-   ([52068247462](https://github.com/CodeRoasted/tessera/actions/runs/52068247462)), the changed files on Windows
-   ([52068292461](https://github.com/CodeRoasted/tessera/actions/runs/52068292461)): 3,780 passed, 3 failed, none by the
-   product (two by the trial's workflow, one a test of our measure of time). The judge finds nothing that refuses there; his
-   last word waits for both. After it: small lines that he asked for, words of a move that git refuses at its end, and a
-   measure of time that was half blind on Windows (624accd2).
-   Read by no judge yet: the joins, two small repairs of piece 5 (53b54da9,
-   136af528), and what the join repaired (its list is in the messages of its commits).
-   Then, once piece 7 and the names that change hands are on main: that main merged, one whole Linux run and the changed
-   files on Windows, a judge for the joins alone, the commits grouped, the owner's page, `Status: done`.
+2. The rest (A7, A8, H29): `--join-5` (b669c552) holds pieces 2, 4, 5 and 6, each accepted by its judge, the limit on
+   lists, and the final content of piece 7, whose rule holds for their lines too. What the joins made has a judge of its
+   own, who had refused it for three points; all are repaired, and he finds nothing more that refuses.
+   - Linux, whole, at 1b9ee6d3 ([52068247462](https://github.com/CodeRoasted/tessera/actions/runs/52068247462)): one red, a
+     printed command that main's list asks to be judged; judged and tried since.
+   - Windows, the 113 changed test files ([52068292461](https://github.com/CodeRoasted/tessera/actions/runs/52068292461)):
+     3,780 passed, 3 failed, none by the product. The first time it was 56.
+   - The judge drew some 2,600 histories where a version cannot be read: no wrong rewrite, no right line refused, no
+     changed answer without a notice.
+   **It waits for main:** #443, then the names that change hands (H29). Then: that main merged, both runs again, the judge's
+   "accepted", the commits grouped, the owner's page, `Status: done`. The owner's answer to question 1 is needed by then.
