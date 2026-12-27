@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from support.recording_git import recorded, recording
+from support.recording_git import counting, recorded, told
 from support.view import ok
 from support.world import write_lf as _write_lf
 
@@ -47,15 +47,6 @@ column = "Work"
 key = "text"
 """
 BEFORE = {"check": 30, "validation": 249, "mint dec": 36, "mint wip": 34}
-
-
-def told(call: list[str]) -> str:
-    """A git's subcommand and its arguments, the options git takes before it left out."""
-    rest = list(call)
-    while rest and rest[0].startswith("-"):
-        if rest.pop(0) in ("-C", "-c"):
-            rest.pop(0)
-    return " ".join(rest)[:100]
 
 
 def write_lf(path: Path, text: str) -> None:
@@ -111,7 +102,7 @@ def test_no_act_starts_more_git_processes_than_before(world, act):
         drafting(world, clone, "One of b", "Two of b")
     argv = argv or ("draft", "stop", "--digest", digest(world, clone))
     world.tessr(clone, "system", "engine", "stop")
-    env, log = recording(world)
+    env, log = counting(world)
     ok(world.tessr(clone, *argv, env=env), act)
     world.tessr(clone, "system", "engine", "stop")
     ran = [told(call) for call in recorded(log)]

@@ -7,27 +7,26 @@ from collections import Counter
 import pytest
 
 from support.pending import ALPHA, BETA, GAMMA, NEW, ROWS, Scene, at, bare, built
-from support.recording_git import recorded, recording, subcommand_at
+from support.recording_git import counting, recorded, subcommand_at
 from support.world import index_root, removed
 
 CHECK = ("check", "--tree", "HEAD")
 
 
 REV_PARSES = 8
-"""Every check runs these. On a loaded machine it runs one more now and then, before the rule too, so that they are held
-apart and the counts below are without them."""
+"""Every check runs these, held apart: the counts below are without them."""
 
 
 def counted(scene: Scene) -> Counter:
     """The git processes of `check --tree HEAD`, by subcommand, in an engine of its own, `rev-parse` left out."""
-    env, log = recording(scene.world, f"recording-{len(list(scene.world.root.glob('recording-*')))}")
+    env, log = counting(scene.world, f"recording-{len(list(scene.world.root.glob('recording-*')))}")
     done = scene.tessr(*CHECK, env=env)
     assert done.code == 0, done.out + done.err
     commands = [argv[place] for argv in recorded(log) if (place := subcommand_at(argv)) is not None]
     assert commands, "the recording git was never run"
     scene.tessr("system", "engine", "stop")
     found = Counter(commands)
-    assert found.pop("rev-parse") <= REV_PARSES + 1, "a `rev-parse` more than a slow start runs"
+    assert found.pop("rev-parse") <= REV_PARSES, commands
     return found
 
 

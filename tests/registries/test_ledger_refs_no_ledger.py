@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from support.lacking import emptied, ended, loose
-from support.recording_git import recorded, recording
+from support.recording_git import counting, recorded
 from support.straycopy import (ALLOC, BASE, CHECK, CONVERGE, DEC, FETCH, HEAD, MINT, NOTES, OTHER, REGRESSED, Stray, answer, local,
                                nexts, refused_at, stray)
 from support.straycopy import withdrawn as withdrawn_dec
@@ -207,7 +207,7 @@ def test_a_ref_that_holds_no_ledger_costs_a_mint_no_git_process(world):
         s.ok(repo, *FETCH)
         s.ok(repo, *MINT)  # what a first mint after a fetch settles is paid
         s.ok(repo, "system", "engine", "stop")
-        env, log = recording(world, name)
+        env, log = counting(world, name)
         result = world.tessr(repo, *MINT, env=env)
         assert result.code == 0, result.out + result.err
         s.ok(repo, "system", "engine", "stop")

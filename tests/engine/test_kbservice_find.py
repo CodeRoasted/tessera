@@ -21,6 +21,7 @@ everything, signed with a key generated here, and imported into a folder that ho
 
 from __future__ import annotations
 
+import gc
 import json
 import subprocess
 import time
@@ -588,6 +589,7 @@ def test_ac580_a_query_over_its_budget_is_refused_with_the_same_bytes_in_the_clo
     assert over.find({"registry": "notes", "regex": "filler"})["total"]["passages"] > 0
     matched: list[str] = []
     monkeypatch.setattr(Pattern, "matches_a_line", lambda self, text: matched.append(self.source) or False)
+    gc.collect()  # one that the suite's own heap triggers inside the window cost over 75 ms on Windows (AC-580's other test)
     started = time.thread_time()  # this thread's own CPU time, as AC-580 counts it: a wait for a CPU is the machine's load
     with pytest.raises(TesseraError) as refused:
         over.find(query)
