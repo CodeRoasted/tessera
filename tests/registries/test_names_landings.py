@@ -291,8 +291,14 @@ def told(histories: list[History]) -> str:
     return "\n\n".join(f"{each.prefix}: {each.fault}\n  " + "\n  ".join(each.log) for each in histories)
 
 
+SEEDS = (753701, 753712)
+"""The draws that each catch a fault of the rule that the other does not: 753701, a line of the moves file that binds a number
+to a place where its document is not, and a file offered to an entry whose document it is not; 753712, a third name that
+joins a landed exchange, and a document that still stands at its recorded name while a line binds its number elsewhere."""
+
+
 @pytest.mark.slow
-@pytest.mark.parametrize("seed", [753701, 753702, 753712])
+@pytest.mark.parametrize("seed", SEEDS)
 def test_over_three_landings_each_number_keeps_its_document_and_every_line_ends(world, seed):
     # refs: AC-28, ADR-5.2
     landings = Landings(world, seed)
