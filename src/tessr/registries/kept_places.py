@@ -16,6 +16,7 @@ replaced gives them to it."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from functools import cache, cached_property
@@ -26,20 +27,25 @@ from ..config.template import NUMBERED, Field
 from ..documents.forms import document_title
 from ..documents.markdown import plain_text
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, read_rows
+from ..foundation import leftout
 from ..foundation.errors import Diagnostic, command, literal, title_in_next
 from ..foundation.gitio import Git, remembered
 from . import moves as moving
-from .index import DerivedIndex
+from .index import UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, Row, granted_titles, title_line
 from .states import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND
-from .trees import history_cut, merge_heads, tree_records
+from .trees import Tree, history_cut, merge_heads, tree_records, versions_before, blobs_at
 
 if TYPE_CHECKING:
     from .entries import Judgement
 
+_LOGGED = re.compile(rb"\x01[0-9a-f]{40,64}")
 TREE = ""
 """The judged tree, where a walk begins, as a commit is named."""
 _REGULAR = ("100644", "100755")
+MOST_NAMED = 8
+"""How many places a command line of git names. Past them it asks for every one of the registry, since a system bounds the
+length of a command line, and what is asked of too many is left out here."""
 
 KeysSeen = Callable[[Registry, str], Iterable[str]]
 """Every row key the file of a File registry has held on the first-parent history of a commit (`entries.keys_seen`)."""
@@ -64,8 +70,13 @@ class Document:
         return self.data.rstrip(b"\r\n") == other.data.rstrip(b"\r\n")
 
 
-def _file_document(registry: Registry, data: bytes) -> Document:
-    return Document(data, title_line(entry_title(registry, document_title(data))))
+def _file_document(registry: Registry, tree: Tree, data: bytes, path: str) -> Document:
+    """The document of the file at `path` of `tree`: with no title, which judges nothing, where a reader fails on
+    it (`leftout.reading`)."""
+    title = ""
+    with leftout.of(tree), leftout.reading(path, data):
+        title = document_title(data)
+    return Document(data, title_line(entry_title(registry, title)))
 
 
 def _row_document(data: bytes, row: FileRow) -> Document:
@@ -73,11 +84,11 @@ def _row_document(data: bytes, row: FileRow) -> Document:
 
 
 def _rows_by_number(data: bytes, table: RowTable) -> dict[int, tuple[Document, ...]]:
-    out: dict[int, tuple[Document, ...]] = {}
+    out: dict[int, list[Document]] = {}
     for row in (*table.rows, *table.duplicates):
         if row.number is not None:
-            out[row.number] = (*out.get(row.number, ()), _row_document(data, row))
-    return out
+            out.setdefault(row.number, []).append(_row_document(data, row))
+    return {number: tuple(documents) for number, documents in out.items()}
 
 
 def says_number_alone(registry: Registry, row: Row) -> bool:
@@ -200,8 +211,8 @@ class _Commits:
         self.git, self.index, self.judgement, self.default = git, index, judgement, default
         self._folders: dict[tuple[str, str], str | None] = {}
         self._names: dict[str, dict[str, str]] = {}
-        self._rows: dict[tuple[str, str], dict[int, tuple[Document, ...]]] = {}
-        self._files: dict[str, Document] = {}
+        self._versions: dict[tuple[str, str], dict[int, tuple[Document, ...]] | Document | None] = {}
+        self._before: dict[tuple[str, str, str], list[str]] = {}
 
     @cached_property
     def former(self) -> Registry | None:
@@ -234,28 +245,51 @@ class _Commits:
         return self._names.get(self._folders[commit, folder] or "", {}).get(name)
 
     def at(self, commit: str, number: int) -> tuple[Document, ...]:
-        """The documents `commit` holds at the place of entry `number`: none, one, or two rows of one id."""
+        """The documents `commit` holds at the place of entry `number`: none, one, or two: rows of one id, or what the two
+        sides of a merge held where its own version does not read."""
         found = self._documents_of(self.judgement.registry, commit, number)
         if any(document.title for document in found) or self.former is None:
             return found
         return self._documents_of(self.former, commit, number) or found
 
     def _documents_of(self, registry: Registry, commit: str, number: int) -> tuple[Document, ...]:
-        blob = self.blob(commit, self.file_of(registry, number))
+        path = self.file_of(registry, number)
+        blob = self.blob(commit, path)
         if blob is None:
             return ()
-        if not registry.is_file:
-            if blob not in self._files:
-                self._files[blob] = _file_document(registry, self.git.read_paths([blob])[blob])
-            return (self._files[blob],)
-        slot = registry.prefix + registry.path, blob
-        if slot not in self._rows:
-            data = self.git.read_paths([blob])[blob]
+        slot = registry.prefix + path, blob
+        if slot not in self._versions:
+            self._versions[slot] = self._read(registry, commit, path, blob)
+        found = self._versions[slot]
+        if found is None:
+            return tuple(document for before in self._read_before(registry, commit, path)
+                         for document in self._documents_of(registry, before, number))
+        return (found,) if isinstance(found, Document) else found.get(number, ())
+
+    def _read(self, registry: Registry, commit: str, path: str, blob: str) -> dict[int, tuple[Document, ...]] | Document | None:
+        """What the version `blob` of the file at `path`, that of `commit`, holds: its document, or its rows by number; None
+        where a reader fails on it, which is said (`leftout.reading`)."""
+        data = self.git.read_paths([blob])[blob]
+        with leftout.older(commit), leftout.reading(path, data):
+            if not registry.is_file:
+                return Document(data, title_line(entry_title(registry, document_title(data))))
             # Only the default branch's own version is worth a record: the walk's versions are read for a suspect alone.
             table = self.index.rows(data, registry) if commit == self.default else read_rows(
                 data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
-            self._rows[slot] = _rows_by_number(data, table)
-        return self._rows[slot].get(number, ())
+            return None if table is UNREAD_ROWS else _rows_by_number(data, table)
+        return None
+
+    def _read_before(self, registry: Registry, commit: str, path: str) -> list[str]:
+        """The newest commits that `commit` stands on whose version of the file at `path` reads (`versions_before`)."""
+        slot = registry.prefix, commit, path
+        if slot not in self._before:
+            def reads(older: str, blob: str) -> bool:
+                at = registry.prefix + path, blob
+                if at not in self._versions:
+                    self._versions[at] = self._read(registry, older, path, blob)
+                return self._versions[at] is not None
+            self._before[slot] = list(versions_before(self.git, commit, path, lambda older: self.blob(older, path), reads).values())
+        return self._before[slot]
 
     def held(self, numbers: list[int], keys_seen: KeysSeen) -> dict[int, tuple[Document, ...]]:
         """Every document that the first-parent history of the default branch has held at each place, the newest first:
@@ -267,15 +301,25 @@ class _Commits:
         if not numbers:
             return {}
         declared = [self.judgement.registry, *([self.former] if self.former is not None else [])]
-        paths = sorted({self.file_of(each, number) for each in declared for number in numbers})
-        ids = f"({'|'.join(registry.prefixes)})-({'|'.join(map(str, numbers))})([^0-9]|$)"
-        commits = self.git.check(
-            "log", "--no-patch", "--format=%H", "--first-parent", "--diff-merges=first-parent",
+        places = {number: {self.file_of(each, number) for each in declared} for number in numbers}
+        paths = sorted(set().union(*places.values()))
+        which = "|".join(map(str, numbers)) if len(numbers) <= MOST_NAMED else "[0-9]+"
+        ids = f"({'|'.join(registry.prefixes)})-({which})([^0-9]|$)"
+        out = self.git.check(
+            "log", "--name-only", "-z", "--format=%x01%H", "--first-parent", "--diff-merges=first-parent",
             "--root", "--no-renames", "--no-ext-diff", "--no-textconv", "--text",
             *([f"-G{ids}"] if registry.is_file else []), self.default, "--",
-            *paths).text.split()
-        return {number: tuple(document for commit in commits for document in self.at(commit, number))
-                for number in numbers}
+            *(paths if len(paths) <= MOST_NAMED else sorted({each.path for each in declared}))).stdout
+        touching: dict[str, list[tuple[int, str]]] = {path: [] for path in paths}
+        at, commit = 0, ""
+        for token in out.split(b"\0"):
+            token = token.lstrip(b"\n")
+            if _LOGGED.fullmatch(token):
+                at, commit = at + 1, token[1:].decode("ascii")
+            elif (path := token.decode("utf-8", "surrogateescape")) in touching:
+                touching[path].append((at, commit))
+        return {number: tuple(document for _, commit in sorted({each for path in places[number] for each in touching[path]})
+                              for document in self.at(commit, number)) for number in numbers}
 
 
 # -- the branch's history ---------------------------------------------------------------------------------------------
@@ -492,17 +536,17 @@ def _standing(git: Git, judgement: Judgement, commits: _Commits, standing: dict,
     differing = set(tree.differing_from({entry.path: commits.blob(commits.default, entry.path)
                                          for entry in standing.values()}))
     changed = {number: entry.path for number, entry in standing.items() if entry.path in differing
-               and suspect(number, _file_document(registry, tree.shown(entry.path) or b""))}
+               and suspect(number, _file_document(registry, tree, tree.shown(entry.path) or b"", entry.path))}
     texts = tree.read_many(list(changed.values())) if changed else {}
-    documents = {number: _file_document(registry, texts[path] or b"") for number, path in changed.items()}
+    documents = {number: _file_document(registry, tree, texts[path] or b"", path) for number, path in changed.items()}
     return {number: document for number, document in documents.items() if suspect(number, document)}
 
 
 def _followed_own(judgement: Judgement, commits: _Commits, number: int) -> bool:
     """Whether the file git follows entry `number` to has the title of the document the default branch holds at its
     place, so it is the Entry's, with no history read."""
-    data = judgement.tree.read(judgement.entries[number].path) or b""
-    title = _file_document(judgement.registry, data).title
+    path = judgement.entries[number].path
+    title = _file_document(judgement.registry, judgement.tree, judgement.tree.read(path) or b"", path).title
     return bool(title) and title in [document.title for document in commits.at(commits.default, number)]
 
 
@@ -517,8 +561,11 @@ def _twins(judgement: Judgement, commits: _Commits, given: dict[int, list[str]])
     """The refusal of the rows of each key that two rows or more have, by key, where one alone has the title of the
     Entry's document (ADR-9.2): one at each other row."""
     registry, table, out = judgement.registry, judgement.rows, {}
-    for key in dict.fromkeys(row.key for row in table.duplicates):
-        rows = [row for row in (*table.rows, *table.duplicates) if row.key == key]
+    alike: dict[str, list[FileRow]] = {row.key: [] for row in table.duplicates}
+    for row in (*table.rows, *table.duplicates):
+        if row.key in alike:
+            alike[row.key].append(row)
+    for key, rows in alike.items():
         number = rows[0].number
         entry = judgement.entries.get(number) if number is not None else None
         if entry is None or not says_number_alone(registry, entry.row):
@@ -547,6 +594,10 @@ class LastTitles:
     def __init__(self, git: Git, index: DerivedIndex, judgement: Judgement, default: str | None):
         self.git, self.index, self.judgement, self.default = git, index, judgement, default
 
+    @cached_property
+    def _commits(self) -> _Commits:
+        return _Commits(self.git, self.index, self.judgement, self.default)
+
     def landed(self, number: int) -> str | None:
         """The title of the document that the default branch holds at the place of entry `number`, None for none."""
         registry, head = self.judgement.registry, self.judgement.head
@@ -554,7 +605,7 @@ class LastTitles:
         if self.default is None or row is None or not row.locator \
                 or row.locator.startswith(LOCATOR_MARK) != registry.is_file:
             return None
-        found = _Commits(self.git, self.index, self.judgement, self.default).at(self.default, number)
+        found = self._commits.at(self.default, number)
         return found[0].title if found else None
 
     def of(self, number: int) -> str | None:
@@ -563,14 +614,18 @@ class LastTitles:
         landed = self.landed(number)
         if landed is not None or head is None or head.projected or not head.commit:
             return landed or None
-        return next(iter(given_titles(self.git, self.index, self.judgement.registry, head.commit).get(number, [])), None)
+        return next(iter(self._given.get(number, [])), None)
+
+    @cached_property
+    def _given(self) -> dict[int, list[str]]:
+        return given_titles(self.git, self.index, self.judgement.registry, self.judgement.head.commit)
 
     def title(self, member: str) -> str:
         """The title of the candidate `member`, an id of the registry before it left out."""
         judgement, registry = self.judgement, self.judgement.registry
         if registry.is_file:
             return title_line(self._row(member).title)
-        return _file_document(registry, judgement.tree.read(member) or b"").title
+        return _file_document(registry, judgement.tree, judgement.tree.read(member) or b"", member).title
 
     def _row(self, member: str) -> FileRow:
         return self.judgement.rows.find(self.judgement.registry.locator(member)[len(LOCATOR_MARK):])
@@ -595,12 +650,30 @@ class LastTitles:
             unrepeated(entry_id, was, "was titled" if self.landed(number) else "was granted as")
 
 
+def landed_rows(git: Git, index: DerivedIndex, registry: Registry, commit: str) -> RowTable:
+    """The rows of the file of `registry` at the default branch's `commit`, once a request: those of the newest version that
+    reads (`versions_before`), the first parent's of two, none where none does."""
+    def read(at: str) -> RowTable:
+        spec = f"{at}:{registry.path}"
+        with leftout.older(at):
+            return index.rows(git.read_paths([spec])[spec], registry)
+
+    def found() -> RowTable:
+        table = read(commit)
+        if table is not UNREAD_ROWS:
+            return table
+        before = versions_before(git, commit, registry.path, lambda at: blobs_at(git, at, [registry.path]).get(registry.path),
+                                 lambda at, _: read(at) is not UNREAD_ROWS)
+        return next(map(read, before.values()), table)
+    return remembered(("landed-rows", git.reader_key, registry, commit), found)
+
+
 def holds(git: Git, index: DerivedIndex, registry: Registry, default: str, member: str) -> bool:
     """Whether the default branch's commit `default`, which declares `registry`, holds a document at `member`, a file or
     `<file>#<key>`."""
-    path, _, key = member.partition(LOCATOR_MARK) if registry.is_file else (member, "", "")
-    data = git.read_paths([f"{default}:{path}"])[f"{default}:{path}"]
-    if data is None or not registry.is_file:
-        return data is not None
+    if not registry.is_file:
+        return git.read_paths([f"{default}:{member}"])[f"{default}:{member}"] is not None
+    key = member.partition(LOCATOR_MARK)[2]
     number = registry.id_number(key)
-    return any(row.key == key or number is not None and row.number == number for row in index.rows(data, registry).rows)
+    rows = landed_rows(git, index, registry, default).rows
+    return any(row.key == key or number is not None and row.number == number for row in rows)

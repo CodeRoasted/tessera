@@ -1,17 +1,20 @@
 """The address grammar:
 
     address  := id ( "." segment )*
-    id       := PREFIX "-" n                 n: decimal, no leading zero, at most `MAX_DIGITS` digits
+    id       := PREFIX "-" n                 n: decimal, no leading zero
     segment  := anchor | slug | position | label-part
 
 A segment is checked here only for its characters (ASCII letters, digits and `-`, or the letters, marks
-and numbers a `unicode` slug keeps); which segments resolve is the document form's (`forms.py`)."""
+and numbers a `unicode` slug keeps); which segments resolve is the document form's (`forms.py`). A number of more than
+`MAX_DIGITS` digits is that of no Entry (ADR-draft-32c1f8-13.2.3): an Address that writes one is read as any other whose
+number was never granted (`LongNumber`)."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 
+from ..foundation.numbers import MAX_DIGITS, number_of
 from ..foundation.slug import category_class
 
 _ID = re.compile(r"([A-Z][A-Z0-9]{0,7})-([1-9][0-9]*)\Z")
@@ -19,15 +22,39 @@ _PROVISIONAL = re.compile(r"([A-Z][A-Z0-9]{0,7})-draft-[0-9a-f]{6}-[1-9][0-9]*\Z
 PROVISIONAL_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Z][A-Z0-9]{0,7}-draft-[0-9a-f]{6}-[1-9][0-9]*")
 """A provisional id written in a text, bounded as a Citation's token is: what a grant rewrites."""
 _SEGMENT_CLASSES = frozenset("ncedNL")
-MAX_DIGITS = 4300
-"""The digits the number of an id holds at most, its leading zeros aside: the most Python converts by default."""
 
 
-def number_of(digits: str) -> int | None:
-    """The number the ASCII digits `digits` write, leading zeros or not; None for one of more than `MAX_DIGITS`, which
-    is the number of no id."""
-    read = digits.lstrip("0")
-    return int(read or "0") if len(read) <= MAX_DIGITS else None
+class LongNumber(int):
+    """A number of more than `MAX_DIGITS` digits: written as it is, equal to itself alone, and above every number that
+    `number_of` reads. Python writes no such integer, so its value stands for each of them."""
+
+    digits: str
+
+    def __new__(cls, digits: str) -> LongNumber:
+        made = super().__new__(cls, 10 ** MAX_DIGITS)
+        made.digits = digits
+        return made
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, LongNumber) and other.digits == self.digits
+
+    def __ne__(self, other: object) -> bool:
+        return not self == other
+
+    def __hash__(self) -> int:
+        return hash(self.digits)
+
+    def __repr__(self) -> str:
+        return self.digits
+
+    def __format__(self, spec: str) -> str:
+        return self.digits
+
+
+def cited_number(digits: str) -> int:
+    """The number an id writes in the ASCII digits `digits`, leading zeros or not, a `LongNumber` past `MAX_DIGITS`."""
+    number = number_of(digits)
+    return number if number is not None else LongNumber(digits.lstrip("0"))
 
 
 @dataclass(frozen=True)
@@ -56,13 +83,16 @@ def parse(text: str) -> Address | None:
     match = _ID.match(head)
     if match is None:
         return None
-    number = number_of(match.group(2))
-    if number is None:
-        return None
     segments = tuple(rest.split(".")) if rest else ()
     if not all(_segment_ok(segment) for segment in segments) or (rest == "" and text.endswith(".")):
         return None
-    return Address(match.group(1), number, segments)
+    return Address(match.group(1), cited_number(match.group(2)), segments)
+
+
+def states_long(text: str) -> bool:
+    """Whether `text` is an Address whose number is that of no Entry, for its length."""
+    parsed = parse(text)
+    return parsed is not None and isinstance(parsed.number, LongNumber)
 
 
 def entry_of(address: str) -> str:

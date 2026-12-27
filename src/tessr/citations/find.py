@@ -28,7 +28,7 @@ reads."""
 from __future__ import annotations
 
 import shlex
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Protocol, Sequence
 
 from .. import quantity
@@ -37,6 +37,7 @@ from ..documents.markdown import SourceLine
 from ..documents.passages import Passage, Weights, terms, text_of
 from ..documents.shapes import ADDRESSES, DATE, ENUM, GRANTED, HEADINGS_CLOSED, TEXT, is_date
 from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, operand, sent
+from ..foundation.numbers import number_of
 from ..foundation.pattern import DIALECT, SIZE_MAX, Pattern, PatternError, compiled
 from ..foundation.scope import SCOPE_NAME
 from ..foundation.slug import nfc, slug
@@ -225,9 +226,10 @@ def _ranges(text: str, option: str) -> Ranges:
                         f"write {option} as numbers and ranges: {option} 10..20,35,40..")
 
     def number(digits: str) -> int:
-        if not digits or not digits.isascii() or not digits.isdigit():
+        read = number_of(digits)
+        if read is None:
             raise refusal()
-        return int(digits)
+        return read
 
     out = []
     for piece in text.split(","):
@@ -255,7 +257,7 @@ def _count(value: Any, option: str, low: int, high: int | None, default: int) ->
     if value is None:
         return default
     read = value if isinstance(value, int) and not isinstance(value, bool) else (
-        int(value) if isinstance(value, str) and value.isascii() and value.isdigit() else None)
+        number_of(value) if isinstance(value, str) else None)
     if read is None or read < low or (high is not None and read > high):
         bound = f"a whole number from {low} to {high}" if high is not None else f"a whole number, {low} or more"
         raise _refused("E-FIND-RANGE", f"{option} is out of range", bound, sent(value),
@@ -1148,6 +1150,22 @@ def unmatched(query: Query, done: _Run) -> str | None:
         return (f"no passage holds every word ({counts}); to keep a passage that holds one of them: "
                 f"{query.command(any=True)}")
     return None
+
+
+def left_out(query: Query, answer: dict[str, Any], unnumbered: list[Entry]) -> list[Entry] | None:
+    """Those of `unnumbered`, rows that no number names, that `answer` leaves out though `query` asks for them
+    (ADR-23.2.6): its filters keep them, `--n` aside, which asks for one only where the answer finds nothing. None where
+    the budget does not allow the search, made for a notice alone, which refuses no query."""
+    if not unnumbered or query.numbers is not None and answer["total"]["entries"]:
+        return []
+    asked = replace(query, numbers=None)
+    registries = [("", unnumbered)]
+    try:
+        _budget(asked, registries)
+    except TesseraError:
+        return None
+    kept = {id(entry) for entry, _ in _Run(asked, registries, dry=False).run()}
+    return [entry for entry in unnumbered if id(entry) in kept]
 
 
 def find(query: Query, source: Source, rows: list[dict[str, Any]]) -> dict[str, Any]:

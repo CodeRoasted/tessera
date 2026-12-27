@@ -20,6 +20,7 @@ from typing import Any, Callable
 from ..config.config import Registry
 from ..documents import address as grammar
 from ..documents.forms import NodeTable, node_table
+from ..documents.markdown import line_bytes, line_texts, plain_text, split_row
 from ..documents.rows import TABLE
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, literal, quoted
 from ..foundation.continuation import LIMIT as COMPLETIONS_MAX, STEM
@@ -173,8 +174,11 @@ def card(graph: Graph, found: dict[str, Any], by_name: bool = False) -> dict[str
     span = graph.span_of(found["address"]) if found["state"] != RETIRED else None
     fields = None
     if span is not None and registry.is_file and registry.rows.on == TABLE:
-        row = graph.index.rows(graph.judgements[registry.key].data, registry).find(entry.key)
-        fields = [list(pair) for pair in row.fields]
+        data = graph.judgements[registry.key].data
+        row = graph.index.rows(data, registry).find(entry.key)
+        first, end = line_bytes(data, row.header_line, row.header_line)
+        header = [plain_text(cell.text, {}) for cell in split_row(line_texts(data[first:end])[0])]
+        fields = [*(list(pair) for pair in row.fields), *([name, ""] for name in header[len(row.fields):])]
     return {"address": found["address"], "title": span.title if span is not None else None,
             "registry": registry.key, "registry_title": registry.title, "state": found["state"],
             "path": found.get("path"), "line": span.line if span is not None else None,
@@ -192,11 +196,23 @@ def resolution(graph: Graph, address: str) -> dict[str, Any] | None:
         return None
 
 
+def counts(graph: Graph, citation: Citation | NameCitation) -> bool:
+    """Whether `citation` writes a name's number that this clone only counts (`NamesJudgement.counted`), so that nothing
+    says which name it is; never a Citation by a name, whose count is read back from that name alone."""
+    return not isinstance(citation, NameCitation) and graph.is_global(citation.address) and graph.names.counted
+
+
+def count_card(graph: Graph, address: str) -> dict[str, Any]:
+    """The card of a name's number that this clone only counts (`counts`): the number, `counted`, and no name."""
+    return {"address": address, "registry": graph.state.names.key, "counted": True}
+
+
 def reference_target(graph: Graph, path: str, line: int, column: int) -> Target | None:
     """What references answer on at a position: the node of its line (`at`), or a citation that resolves
     (`resolution`); a citation that does not resolve answers nothing (AC-83)."""
     found = at(graph, path, line, column)
-    if found is None or (found.citation is not None and resolution(graph, found.address) is None):
+    if found is None or (found.citation is not None and (counts(graph, found.citation)
+                                                         or resolution(graph, found.address) is None)):
         return None
     return found
 
@@ -240,7 +256,7 @@ class _FormErrors:
             registry, entry = _entry(self.graph, entry_id)
             data = (self.graph.judgements[registry.key].data if registry.is_file
                     else self.graph.tree.read(entry.path))
-            table = self.graph.index.entry_addresses(registry, data, entry.entry_id, entry.key)
+            table = self.graph.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
             first = table["errors"][0] if table["errors"] else None
             self._known[entry_id] = None if first is None else check.RefusedForm(
                 f"{entry.path}:{first['line']}:{first['column']}", first["code"],
@@ -300,7 +316,9 @@ class Classes:
 
     def of(self, citation: Citation | NameCitation) -> tuple[str | None, str | None]:
         """The class of a citation of this file, before the ignore list (`settled`), and for `REFUSED` the code C4
-        gives it (`check.ROUTED` for a routed section address)."""
+        gives it (`check.ROUTED` for a routed section address). A name's number only counted opens no row."""
+        if counts(self.graph, citation):
+            return (None, None) if self.historic else (REFUSED, check.NAME_NUMBER)
         slot = (citation.address, self._place(citation))
         if slot not in self._by_address:
             self._by_address[slot] = self._decide(citation)
@@ -427,16 +445,18 @@ def locate(graph: Graph, path: str, line: int, column: int, units: str) -> dict[
     position, its token's range, the cited node's location (on a citation of a retired id, its tombstone) and its card.
     Off a citation, a node's own line included, the address is None; on a citation with no location (it does not
     resolve, its retired id's declaration site is gone, or it writes a retired name the tree no longer declares), the
-    definition and the card are None, so the token, the definition and the card are decided by `opening`, the one
+    definition and the card are None (a name's number only counted keeps `count_card`), so the token, the definition and the card are decided by `opening`, the one
     routine `citations` reads."""
     target = at(graph, path, line, column)
     if target is None or target.citation is None:
         return {"address": None}
     lines = Lines(graph.tree)
     token = lines.token(target.citation, units)
-    found = None if graph.withdrawn(target.citation) else opening(graph, target.address)
+    counted = counts(graph, target.citation)
+    found = None if counted or graph.withdrawn(target.citation) else opening(graph, target.address)
     if found is None:
-        return {"address": target.address, "range": token, "card": None, "definition": None}
+        return {"address": target.address, "range": token, "card": count_card(graph, target.address) if counted else None,
+                "definition": None}
     resolved, site = found
     return {"address": target.address, "range": token,
             "card": card(graph, resolved, isinstance(target.citation, NameCitation)), "definition": definition(site)}
@@ -570,10 +590,13 @@ def classification(graph: Graph, path: str, units: str, reach: check.Reach) -> l
             found.extend((line, start, end, modifier, None) for line, start, end in item.pieces)
         else:
             found.append((item.line, item.start, item.end, modifier, None))
+    withdrawn: dict[str, bool] = {}  # One question a name, however often the file writes it.
     for named in graph.table.names:
         if named.path != path or named.address is None:
             continue
-        kind = RETIRED_GONE if graph.withdrawn(named) else classes.of(named)[0]
+        if named.name not in withdrawn:
+            withdrawn[named.name] = graph.withdrawn(named)
+        kind = RETIRED_GONE if withdrawn[named.name] else classes.of(named)[0]
         if kind not in (OPENS, RETIRED_GONE):
             continue
         for line, start, end in named.pieces:
@@ -672,8 +695,13 @@ def listed(graph: Graph, before: str) -> tuple[list[dict[str, Any]], int]:
     if not alternatives:
         return items, -1
     number = re.search(rf"(?<![A-Za-z0-9_-])({alternatives})-([0-9]*)\Z", before)
-    segment = re.search(rf"(?<![A-Za-z0-9_-])((?:{alternatives})-[1-9][0-9]*(?:\.{_SEGMENT}+)*)\.({_SEGMENT}*)\Z",
-                        before)
+    # Only the text's last run of segments is searched, or each id of a long line would be read to where the run breaks.
+    run = len(before)
+    while run > 0 and (before[run - 1] == "-" or before[run - 1].isalnum()
+                       or before[run - 1] == "." and before[run:run + 1] != "."):
+        run -= 1
+    segment = re.compile(rf"(?<![A-Za-z0-9_-])((?:{alternatives})-[1-9][0-9]*(?:\.{_SEGMENT}+)*)\.({_SEGMENT}*)\Z"
+                         ).search(before, run)
     if number is not None:
         registry = graph.prefixes[number.group(1)]
         judgement = graph.judgements[registry.key]
@@ -852,6 +880,8 @@ def completion_card(graph: Graph, label: str) -> dict[str, Any] | None:
     answers nothing on."""
     parsed = grammar.parse(label)
     if parsed is not None:
+        if graph.is_global(label) and graph.names.counted:
+            return count_card(graph, label)
         found = opening(graph, label)
         return None if found is None else card(graph, found[0])
     if graph.names is None:
@@ -1063,10 +1093,10 @@ def rename(graph: Graph, path: str, line: int, column: int, new_name: str | None
 
 def term_at(graph: Graph, path: str, line: int, column: int) -> str | None:
     """The brief's argument at a position: the address at it, else the word (letters, digits, `_`, `-`) under
-    the cursor."""
+    the cursor. A name whose number only counts is asked as written: the Ledger may give it another (ADR-23.2.6)."""
     target = at(graph, path, line, column)
     if target is not None:
-        return target.address
+        return target.citation.name if isinstance(target.citation, NameCitation) and graph.names.counted else target.address
     text = Lines(graph.tree).text(path, line)
     for match in re.finditer(r"[\w-]+", text):
         if match.start() <= column <= match.end():

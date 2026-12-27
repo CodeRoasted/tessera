@@ -9,11 +9,13 @@ import stat
 import sys
 import threading
 import time
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path, PurePath
 from typing import Any, Callable
+from weakref import WeakValueDictionary
 
-from .errors import TesseraError, fail, operand
+from .errors import TesseraError, fail, file_in_next, operand
 from .wire import is_hex
 
 
@@ -30,6 +32,33 @@ LINK_MET = frozenset({errno.ELOOP, errno.EMLINK})
 RETRY_SECONDS = 2.0
 RETRY_INTERVAL_SECONDS = 0.01
 PROVISIONAL_FILE = "provisional.json"
+
+
+OPEN: WeakValueDictionary[str | tuple[int, str], Any] = WeakValueDictionary()
+"""The folders whose files are named from the open folder, by path: the cache folder of each knowledge folder that this
+process reaches, judged (`walk.enter_cache`), for as long as the `Runtime` that keeps its files there; and a folder of the
+working tree while a file is written in it (`ownfiles`), by the thread that writes too: it closes the folder after, and no
+other thread may hold it then."""
+
+
+TREE: list[str | None] = []
+"""The git working tree that git gives where this command runs, None for none; empty until it was asked (`walk.git_tree`)."""
+
+
+@contextmanager
+def spot(path: str | os.PathLike[str]) -> Iterator[tuple[str | os.PathLike[str], int | None]]:
+    """How `path` is named: from its open folder, the name there and the folder's descriptor, or as it is, and None. A
+    refusal of the system names `path` whole."""
+    above = os.path.dirname(path)
+    folder = (OPEN.get((threading.get_ident(), above)) or OPEN.get(above)) if OPEN else None
+    if folder is None:
+        yield path, None
+        return
+    try:
+        yield folder.at(os.path.basename(path)), folder.fd
+    except OSError as refusal:
+        refusal.filename = str(path)
+        raise
 
 
 def _retried(action: Callable[[], None]) -> None:
@@ -53,7 +82,24 @@ def _retried(action: Callable[[], None]) -> None:
 
 def rename(source: Path, target: Path) -> None:
     """`os.replace(source, target)`, retried as `_retried` says; when it still fails, both keep their bytes."""
-    _retried(lambda: os.replace(source, target))
+    def replace() -> None:
+        with spot(source) as (old, above), spot(target) as (new, folder):
+            if folder is None:
+                os.replace(old, new)
+            else:
+                os.replace(old, new, src_dir_fd=above, dst_dir_fd=folder)
+
+    _retried(replace)
+
+
+def link_text(path: str | os.PathLike[str], folder: int | None = None) -> str:
+    """The text of the link at `path`, a name in the open `folder` where one is given. Windows gives an absolute one with the
+    prefix of a path that it takes as it is, `\\\\?\\C:\\…` or `\\\\?\\UNC\\…`: left there, the same folder would have two names."""
+    text = os.readlink(path, dir_fd=folder)
+    if os.name != "nt" or not text.startswith("\\\\?\\"):
+        return text
+    bare = text[4:]
+    return f"\\\\{bare[4:]}" if bare[:4].upper() == "UNC\\" else bare if bare[1:3] == ":\\" else text
 
 
 def read_bytes(path: Path) -> bytes:
@@ -61,8 +107,17 @@ def read_bytes(path: Path) -> bytes:
     file onto refuses its readers for that moment (`PermissionError [Errno 13]`, a derived-index record read while it
     was written again, hosted windows-2025, CPython 3.12.10, 2026-12-04)."""
     read: list[bytes] = []
-    _retried(lambda: read.append(path.read_bytes()))
+    _retried(lambda: read.append(content(path)))
     return read[0]
+
+
+def content(path: Path) -> bytes:
+    """`path`'s bytes, read from its open folder where it has one (`spot`)."""
+    with spot(path) as (name, folder):
+        if folder is None:
+            return path.read_bytes()
+        with open(name, "rb", opener=lambda name, flags: os.open(name, flags, dir_fd=folder)) as file:
+            return file.read()
 
 
 def read_message_file(path: Path) -> bytes | None:
@@ -113,13 +168,29 @@ def read_regular(path: str | os.PathLike[str]) -> bytes | None:
         if refusal.errno in LINK_MET:
             return None
         raise
+    if not opened_regular(fd):
+        return None
     with open(fd, "rb") as file:
-        return file.read() if stat.S_ISREG(os.fstat(fd).st_mode) else None
+        return file.read()
+
+
+def opened_regular(fd: int) -> bool:
+    """Whether a regular file is open at `fd`, closed where it is not: `open` refuses the descriptor of a folder and leaves
+    it open."""
+    if stat.S_ISREG(os.fstat(fd).st_mode):
+        return True
+    os.close(fd)
+    return False
 
 
 def remove(path: Path) -> None:
     """`path` deleted, retried as `_retried` says; an absent file is no failure."""
-    _retried(lambda: path.unlink(missing_ok=True))
+    def unlink() -> None:
+        with spot(path) as (name, folder):
+            with suppress(FileNotFoundError):
+                os.unlink(name, dir_fd=folder)
+
+    _retried(unlink)
 
 
 def is_terminal(stream: Any) -> bool:
@@ -225,7 +296,8 @@ def _discard(path: Path) -> None:
 
 
 def _created(path: Path, mode: int) -> int:
-    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
+    with spot(path) as (name, folder):
+        return os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode, dir_fd=folder)
 
 
 def extended(path: Path) -> Path:
@@ -290,12 +362,11 @@ def write_new(path: Path, data: bytes) -> bool:
     here leaves no part of a document. Post: `path` holds `data`, synced; or `Unwritten`, and no file at `path`."""
     try:
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
+            with spot(path) as (name, folder):
+                if folder is None:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                os.close(os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644, dir_fd=folder))
         except (FileExistsError, NotADirectoryError):
-            return False
-        try:
-            os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644))
-        except FileExistsError:
             return False
     except OSError as refusal:
         raise unwritten(path, refusal) from refusal
@@ -311,11 +382,12 @@ def nameless(path: Path) -> int:
     """A new file at `path` opened for writing, which the OS frees once this process ends, however it ends: its name is
     deleted at once on POSIX, and by Windows with its last handle (`O_TEMPORARY`). A name that cannot be deleted while
     the file is open is left to the caller."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600)
-    if os.name != "nt":
-        with suppress(OSError):
-            os.unlink(path)
-    return fd
+    with spot(path) as (name, folder):
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600, dir_fd=folder)
+        if os.name != "nt":
+            with suppress(OSError):
+                os.unlink(name, dir_fd=folder)
+        return fd
 
 
 _NO_ROOM = {errno.ENOSPC, errno.EDQUOT}
@@ -342,7 +414,7 @@ def no_room_refusal(path: str, refusal: OSError, phase: str, resend: bool) -> Te
         "read the state before sending it again: tessr status && git status"
     return fail("E-ENGINE-EXHAUSTED", "engine", "the disk has no room for a file the request writes",
                 "room for the whole file", f"{path}: {said(refusal)}, {phase}",
-                f"free space on the disk that holds {operand(path)}, then {then}")
+                f"free space on the disk that holds {file_in_next(path)}, then {then}")
 
 
 PRIVATE_SDDL = "D:P(A;;FA;;;{sid})"
@@ -486,7 +558,7 @@ def _recorded_clone_id(data: bytes | None) -> tuple[str, str] | None:
 
 def _read_or_none(path: Path) -> bytes | None:
     try:
-        return path.read_bytes()
+        return content(path)
     except FileNotFoundError:
         return None
 
@@ -534,13 +606,15 @@ class Runtime:
         whose device and inode its engine records at start and judges every request by (ADR-3.2)."""
 
     @classmethod
-    def at(cls, directory: Path, served: str) -> "Runtime":
+    def at(cls, directory: Path, served: str, opened: Any = None) -> "Runtime":
         """The runtime of an engine that serves no clone (a knowledge folder's, ADR-30.2.7): its files in `directory`,
-        created when missing, and `served`, the resolved path of what it serves, where a clone's runtime names its
+        created when missing, or that of the open folder `opened`, and `served`, the resolved path of what it serves, where a clone's runtime names its
         `$GIT_DIR`."""
         runtime = cls.__new__(cls)
         runtime.dir = directory
-        runtime.dir.mkdir(parents=True, exist_ok=True)
+        runtime.opened = opened
+        if opened is None:
+            runtime.dir.mkdir(parents=True, exist_ok=True)
         runtime.git_dir = served
         return runtime
 
@@ -587,10 +661,8 @@ class Runtime:
             os.close(fd)
 
     def _read_json(self, name: str, default: Any) -> Any:
-        path = self.dir / name
-        if not path.exists():
-            return default
-        return json.loads(path.read_text("utf-8"))
+        found = _read_or_none(self.dir / name)
+        return default if found is None else json.loads(found.decode("utf-8"))
 
     def _write_json(self, name: str, value: Any) -> None:
         text = json.dumps(value, sort_keys=True, indent=1, ensure_ascii=False) + "\n"

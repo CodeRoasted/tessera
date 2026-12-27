@@ -67,8 +67,8 @@ def pattern_problem(value: str, unit: Unit) -> str | None:
 
 def covered(unit: Unit, patterns: Iterable[str]) -> bool:
     """Whether the patterns an earlier answer gave cover `unit` whole: every file of it holding a finding matched."""
-    patterns = list(patterns)
-    return bool(patterns) and all(any(wildmatch.matches(pattern, path) for pattern in patterns) for path in unit.paths)
+    patterns = tuple(patterns)
+    return bool(patterns) and all(wildmatch.first(patterns, path) is not None for path in unit.paths)
 
 
 @dataclass

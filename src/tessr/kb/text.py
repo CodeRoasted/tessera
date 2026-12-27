@@ -11,7 +11,7 @@ import argparse
 import json
 import sys
 
-from .container import README, TEXT, Merged, opened, read_any
+from .container import README, TEXT, Merged, opened, read_any, writable
 
 NOTICE_BYTES = 400_000
 """Past this size, about 100 000 tokens at about 4 bytes a token, the single-file form is whole only in a large
@@ -19,7 +19,7 @@ context: the command says so on standard error (ADR-30.2.3)."""
 
 
 def text(args: argparse.Namespace) -> int:
-    held = read_any(opened(args.file), args.file)
+    held = read_any(opened(args.file), writable(args.file))
     if isinstance(held, Merged):
         form = held.members[README] + b"".join(part.members[README] + part.members[TEXT] for part in held.parts)
     else:

@@ -8,18 +8,20 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from copy import copy
-from functools import cached_property
-from typing import Any
+from functools import cached_property, partial
+from typing import Any, TypeVar
 
 from ..config.config import Registry
 from ..documents.forms import body_text
 from ..documents.forms import document_title
 from ..documents.markdown import front_matter_end, parse
+from ..foundation import leftout
 from ..foundation.errors import literal
 from ..foundation.gitio import Git, remembered
 from .index import DerivedIndex
 from .kept_places import entry_title, given_titles
 from .ledger import VACATED, LedgerHead, ordered, read_heads, title_line
+from .trees import blobs_at, holder, versions_before
 
 RECORDS = "ledger-records"
 """The derived index's record of every row a Ledger recorded, by number, oldest first, up to the head it names."""
@@ -39,6 +41,7 @@ Record = tuple[str, str]
 """What a Ledger commit records of one Entry: its locator and its blob."""
 Bytes = Callable[[], bytes | None]
 """The bytes of a document that git may not store yet, a file of the working tree's."""
+T = TypeVar("T")
 
 
 class RecordedDocuments:
@@ -53,6 +56,7 @@ class RecordedDocuments:
         self._whole = self
         self._read: dict[str, str] = {}
         self._obtained: dict[str, bool] = {}
+        self._unread: dict[tuple[Callable[[bytes], Any], str], leftout.Unread] = {}
 
     def leaving(self, numbers: frozenset[int]) -> RecordedDocuments:
         """This record, read where `numbers` are given on a branch that has not landed."""
@@ -97,7 +101,7 @@ class RecordedDocuments:
         unread = [blob for blob in self._by_text if blob not in kept]
         for start in range(0, len(unread), TEXTS_READ):
             read = self._texts(unread[start:start + TEXTS_READ])
-            kept.update((blob, document_title(data)) for blob, data in read.items())
+            kept.update((blob, title) for blob, data in read.items() if (title := self._told(document_title, blob, data)) is not None)
         if any(blob in kept for blob in unread):
             self.index.put(RECORDED_TITLES, key, kept)
         return {blob: self._shown(title) for blob, title in kept.items()}
@@ -113,21 +117,47 @@ class RecordedDocuments:
 
     # -- the title of a text ---------------------------------------------------------------------------------------------
 
+    def _told(self, reader: Callable[[bytes], T], blob: str, data: bytes, path: str | None = None) -> T | None:
+        """What `reader` gives of `data`, the text `blob`; None where it fails on it, which each ask says (`leftout.again`):
+        of the file at `path` of the tree being read, else of the commit that holds the text (ADR-draft-32c1f8-13.2.5)."""
+        with leftout.passing():
+            if (reader, blob) in self._unread:
+                raise leftout.again(self._unread[reader, blob])
+            try:
+                with leftout.refusing(path or self.registry.path, data, None if path is not None else partial(self._holder, blob)):
+                    return reader(data)
+            except leftout.Unread as exc:
+                self._unread[reader, blob] = exc
+                raise
+        return None
+
+    def _holder(self, blob: str) -> tuple[str, str]:
+        """The path and the commit of a recorded text: the Ledger's own commit where no branch ever held it, as for a mint
+        that was edited before its commit."""
+        place = next((locator for records in self._whole._records.values() for locator, held in records if held == blob), "")
+        return holder(self.git, blob, self.registry.path) or (self.registry.repo_path(place) if place else self.registry.path,
+                                                              self.head.commit)
+
     def _shown(self, title: str) -> str:
         return title_line(entry_title(self.registry, title))
 
-    def title(self, blob: str, read: Bytes | None = None) -> str:
+    def title(self, blob: str, read: Bytes | None = None, path: str | None = None) -> str:
         """The title of the document whose text is `blob`, on one line, an id of the registry before it left out; empty for
-        one with none, or that this clone does not hold."""
-        self.read_titles([blob], self._texts if read is None else lambda blobs: {blob: read()})
+        one with none, that this clone does not hold, or that a reader fails on. `read` and `path`, for a file of the tree
+        being read, in every question of a document: its bytes, and its place, where a failure is said (`_told`)."""
+        self.read_titles([blob], self._texts if read is None else lambda blobs: {blob: read()},
+                         {} if path is None else {blob: path})
         return self._read.get(blob, "")
 
-    def read_titles(self, blobs: Iterable[str], texts: Callable[[list[str]], Mapping[str, bytes | None]] | None = None) -> None:
+    def read_titles(self, blobs: Iterable[str], texts: Callable[[list[str]], Mapping[str, bytes | None]] | None = None,
+                    paths: Mapping[str, str] | None = None) -> None:
         """The title of each of `blobs` that no index holds, read with the others by `texts`, else as this clone holds
-        them: what `title` then answers with no read of its own."""
-        unread = []
+        them: what `title` then answers with no read of its own. `paths`: where those of the tree being read stand."""
+        unread, paths = [], paths or {}
         for blob in dict.fromkeys(blobs):
-            if blob not in self._read:
+            if (document_title, blob) in self._unread:
+                self._told(document_title, blob, b"")
+            elif blob not in self._read:
                 kept = self.index.get(TITLES, {"blob": blob})
                 if kept is None:
                     unread.append(blob)
@@ -135,15 +165,28 @@ class RecordedDocuments:
                     self._read[blob] = self._shown(kept["title"])
         for start in range(0, len(unread), TEXTS_READ):
             for blob, data in (texts or self._texts)(unread[start:start + TEXTS_READ]).items():
-                if data is not None:
-                    title = document_title(data)
+                if data is not None and (title := self._told(document_title, blob, data, paths.get(blob))) is not None:
                     self.index.put(TITLES, {"blob": blob}, {"title": title})
                     self._read[blob] = self._shown(title)
 
+    def reads(self, blob: str) -> bool:
+        """Whether no reader fails on the title of the text `blob`."""
+        self.read_titles([blob])
+        return (document_title, blob) not in self._unread
+
+    def standing(self, commit: str, files: Mapping[str, str]) -> dict[str, list[str]]:
+        """`files`, path to the blob that `commit` holds there, each with its own version alone, or, where a reader fails on it,
+        with the ones before it that read (`versions_before`), and left out where there is none."""
+        self.read_titles(files.values())
+        out = {path: [blob] if self.reads(blob) else list(versions_before(
+            self.git, commit, path, lambda older, path=path: blobs_at(self.git, older, [path]).get(path),
+            lambda _, blob: self.reads(blob))) for path, blob in files.items()}
+        return {path: blobs for path, blobs in out.items() if blobs}
+
     def title_of_entry(self, number: int, blob: str) -> str:
         """The title of the entry's document, whose text is `blob`: the one it was given under last where this clone lacks
-        that text."""
-        return self.title(blob) or ("" if self.held(blob) else next(iter(self._whole._given.get(number, ())), ""))
+        that text, or no reader reads it."""
+        return self.title(blob) or ("" if self.held(blob) and self.reads(blob) else next(iter(self._whole._given.get(number, ())), ""))
 
     def said(self, number: int, blob: str) -> str:
         """What a person can know the entry's recorded document `blob` by, said of the entry: its title, else its first
@@ -153,20 +196,23 @@ class RecordedDocuments:
         data = self.text(blob)
         if data is None:
             return ""
-        lines = parse(data).source
+        read = self._told(parse, blob, data)
+        if read is None:
+            return ""
+        lines = read.source
         line = next((title_line(line.text) for line in lines[front_matter_end(lines):] if line.text.strip()), "")
         if not line:
             return "was a page with no text"
         return f"began {literal(line if len(line) <= FIRST_LINE else line[:FIRST_LINE] + '…')}"
 
-    def retitled(self, blob: str, was: str, read: Bytes | None = None) -> bool:
+    def retitled(self, blob: str, was: str, read: Bytes | None = None, path: str | None = None) -> bool:
         """Whether the document `blob` is the text `was` under another title, a text that is not empty."""
-        body = self._body(blob, read)
+        body = self._body(blob, read, path)
         return bool(body) and body == self._body(was)
 
-    def _body(self, blob: str, read: Bytes | None = None) -> str:
+    def _body(self, blob: str, read: Bytes | None = None, path: str | None = None) -> str:
         data = read() if read is not None else self._texts([blob]).get(blob) if blob else None
-        return body_text(data) if data is not None else ""
+        return (self._told(body_text, blob, data, path) or "") if data is not None else ""
 
     def held(self, blob: str) -> bool:
         """Whether this clone holds the text: a mint records one that no commit may ever hold."""
@@ -202,9 +248,13 @@ class RecordedDocuments:
     def _with_title(self, title: str) -> frozenset[int]:
         return self._whole._by_title.get(title, frozenset()) - self.elsewhere
 
+    def holders(self, blob: str | None) -> frozenset[int]:
+        """The entries that the text is recorded for, wherever their numbers were given."""
+        return self._whole._by_text.get(blob, frozenset())
+
     def holds(self, number: int, blob: str | None) -> bool:
         """Whether the text is recorded for the entry, for another too or not, wherever the number was given."""
-        return blob is not None and number in self._whole._by_text.get(blob, ())
+        return number in self.holders(blob)
 
     def knows(self, blob: str) -> bool:
         """Whether the text is recorded for an entry, one or more."""
@@ -218,24 +268,24 @@ class RecordedDocuments:
         """The one entry that the text is recorded for; None for none, or for two."""
         return _alone(self._with_text(blob))
 
-    def owner(self, blob: str, read: Bytes | None = None) -> int | None:
+    def owner(self, blob: str, read: Bytes | None = None, path: str | None = None) -> int | None:
         """The one entry whose document it is, by its text, else by its title; None where nothing says one."""
         if self.knows(blob):
             return self.of_text(blob)
-        title = self.title(blob, read)
+        title = self.title(blob, read, path)
         return _alone(self._with_title(title)) if title else None
 
-    def of_another(self, number: int, blob: str, read: Bytes | None = None) -> bool:
+    def of_another(self, number: int, blob: str, read: Bytes | None = None, path: str | None = None) -> bool:
         """Whether the document is recorded for others, one or more, and not for entry `number`. The entry's own title is
         asked first: a document that keeps it needs no title of any other."""
         if self.knows(blob):
             return not self.holds(number, blob)
-        title = self.title(blob, read)
+        title = self.title(blob, read, path)
         return bool(title) and not self.has_title(number, title) and self.knows_title(title)
 
-    def untold(self, blob: str, read: Bytes | None = None) -> bool:
+    def untold(self, blob: str, read: Bytes | None = None, path: str | None = None) -> bool:
         """Whether nothing says whose the document is: its text is recorded for no entry, and it has no title."""
-        return not self.knows(blob) and not self.title(blob, read)
+        return not self.knows(blob) and not self.title(blob, read, path)
 
     def text_of_another(self, number: int, blob: str) -> bool:
         """`of_another`, by the text alone."""

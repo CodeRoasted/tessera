@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+from ..foundation import leftout
 from ..foundation.gitio import Git
 from . import moves as moving
 from .ledger import DraftPair
@@ -75,10 +76,13 @@ def drafted_places(history: History, owners: Mapping[Place, str], granted: tuple
     commits = history.commits([moving.MOVES_FILE, *paths])
     objects = git.object_ids([f"{commit}:{path}" for commit in commits for path in (moving.MOVES_FILE, *paths)])
     whole = {path for path, key in concerned if key is None}
-    stored = {(path, objects[f"{commit}:{path}"][0]) for commit in commits for path in paths
+    stored = {(path, objects[f"{commit}:{path}"][0]): commit for commit in commits for path in paths
               if path not in whole and objects[f"{commit}:{path}"] is not None}
     read = git.read_paths(sorted({blob for _, blob in stored})) if stored else {}
-    versions = {(path, blob): rows(path, read[blob]) for path, blob in stored}
+    versions = {}
+    for (path, blob), commit in stored.items():
+        with leftout.older(commit):
+            versions[path, blob] = rows(path, read[blob])
     shown: set[Place] = set()
     own: dict[Place, str] = {}
 
@@ -102,7 +106,8 @@ def drafted_places(history: History, owners: Mapping[Place, str], granted: tuple
     if staged is not None:
         def beneath(path: str) -> Mapping[str, str] | None:
             data = _read(staged, path)
-            return None if data is None else {} if path in whole else rows(path, data)
+            with leftout.of(staged):
+                return None if data is None else {} if path in whole else rows(path, data)
 
         show(history.tips[0] if history.tips else "", lines[""], beneath)
     return {place: own.get(place) for place in shown}

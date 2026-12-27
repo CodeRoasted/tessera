@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 
 from ..config.config import Registry
 from ..documents.rows import LOCATOR_MARK
+from ..foundation import leftout
 from ..foundation.errors import TesseraError
 from ..foundation.gitio import Git
 from ..registries.entries import SHALLOW, Judgement, history_gap, judge, proven_paths, shallow_error
@@ -117,7 +118,8 @@ class Standing:
         if not registry.is_file:
             return registry.repo_path(locator) in self.tree.files(registry.path)
         data = self.tree.read(registry.path)
-        return data is not None and self.index.rows(data, registry).find(locator[len(LOCATOR_MARK):]) is not None
+        with leftout.of(self.tree):
+            return data is not None and self.index.rows(data, registry).find(locator[len(LOCATOR_MARK):]) is not None
 
     def _end(self, commit: str, row: Row) -> str:
         """Where the moves that git proves lead from the place of `row`; that place where the tree holds it, or where none

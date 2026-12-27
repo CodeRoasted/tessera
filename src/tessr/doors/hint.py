@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 
 from ..foundation import notes
+from ..foundation.errors import TesseraError
 from ..foundation.created import created
 from ..foundation.wire import DOOR_HEADER, HINT_DOOR, canonical_json
 from .client import LATE, STARTING, UNREACHABLE, Below, Client, Located, chosen, clone_header, survey
@@ -48,14 +49,24 @@ def _answer(started: float, session: bool, slow: bool) -> bytes:
     below a folder that is no Tessera clone (`_session`)."""
     if session:
         return _session(Path.cwd(), started)
-    found = survey(Path.cwd())
-    located = chosen(found, Path.cwd())
-    client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)}, located.kb,
-                    git_dir=located.git_dir)
+    client = refused = None
+    try:
+        found = survey(Path.cwd())
+        located = chosen(found, Path.cwd())
+        client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)}, located.kb,
+                        git_dir=located.git_dir)
+    except TesseraError as refusal:
+        from ..foundation.walk import Misplaced  # here: only a refusal needs it
+
+        if not isinstance(refusal, Misplaced):
+            raise
+        refused = refusal.diagnostics[0].code
     hook = json.loads(sys.stdin.buffer.read())
     prompt = hook.get("prompt") if isinstance(hook, dict) else None
     if not isinstance(prompt, str):
         return b""
+    if client is None:  # a knowledge folder, or its cache, that this account may not read
+        return _absent(True, notes.REFUSED, notes.FOLDER_ENGINE, refused)
     tree = WORKTREE if located.kb is None else DEFAULT
     read = isinstance(found, Located)
     engine = notes.CLONE_ENGINE if located.kb is None else notes.FOLDER_ENGINE

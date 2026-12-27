@@ -23,6 +23,7 @@ from concurrent.futures.process import BrokenProcessPool
 from typing import Any
 
 from ..foundation.gitio import SpawnRefused
+from ..foundation.leftout import Failure, failure_of
 
 CHUNKS_PER_WORKER = 4
 """Each scan is cut into this many chunks per worker, so a worker that draws large files does not keep the others
@@ -37,6 +38,18 @@ source and flags, and the slug policy."""
 
 Result = tuple[dict[str, list[list]], dict[str, Any] | None]
 """One file's scan: its `citations` record and its scope record, None for a file that has none."""
+
+
+def attempted(task: Callable[..., Any], *args: Any) -> Any:
+    """What `task` derives of one file, or its `Failure`: the other files of its chunk are read all the same
+    (ADR-draft-32c1f8-13.2.5)."""
+    try:
+        return task(*args)
+    except Exception as exc:
+        failure = failure_of(exc)
+        if failure is None:
+            raise
+        return failure
 
 
 class Lost(Exception):
@@ -105,30 +118,31 @@ def _ended_with(parent: multiprocessing.process.BaseProcess) -> None:
     os._exit(1)
 
 
-def _scan_chunk(inputs: Inputs, chunk: list[Job]) -> list[Result]:
+def _scan_chunk(inputs: Inputs, chunk: list[Job]) -> list[Result | Failure]:
     """In a worker: each file's scan, in the order of `chunk`."""
     from .citations import _scan_record
 
     source, flags, padded_source, padded_flags, slugs = inputs
     pattern, padded = re.compile(source, flags), re.compile(padded_source, padded_flags)
-    return [_scan_record(path, data, pattern, padded, slugs) for path, data in chunk]
+    return [attempted(_scan_record, path, data, pattern, padded, slugs) for path, data in chunk]
 
 
 def _keys_chunk(inputs: tuple[Any, str, list[str], str, Any], chunk: list[tuple[str, bytes]]
-                ) -> list[tuple[tuple[str, int | None], ...]]:
+                ) -> list[tuple[tuple[str, int | None], ...] | Failure]:
     """In a worker: each version's row keys and numbers, in the order of `chunk` (`rows.row_keys`), never its table."""
     from ..documents.rows import row_keys
 
     rows, prefix, peers, slugs, former = inputs
-    return [row_keys(data, rows, prefix, peers, slugs, former) for _, data in chunk]
+    return [attempted(row_keys, data, rows, prefix, peers, slugs, former) for _, data in chunk]
 
 
-def _nodes_chunk(inputs: None, chunk: list[tuple[str, tuple[bytes, str, Any, str, bool]]]) -> list[dict[str, Any]]:
+def _nodes_chunk(inputs: None, chunk: list[tuple[str, tuple[bytes, str, Any, str, bool]]]
+                 ) -> list[dict[str, Any] | Failure]:
     """In a worker: each document's or row's `nodes` record, its address table, in the order of `chunk`
     (`index.address_value`)."""
     from ..registries.index import address_value
 
-    return [address_value(*job) for _, job in chunk]
+    return [attempted(address_value, *job) for _, job in chunk]
 
 
 class ScanPool:
@@ -184,7 +198,7 @@ class ScanPool:
                 self._executor = None
         executor.shutdown(wait=False, cancel_futures=True)
 
-    def scan(self, inputs: Inputs, jobs: list[Job]) -> Iterator[tuple[str, Result]]:
+    def scan(self, inputs: Inputs, jobs: list[Job]) -> Iterator[tuple[str, Result | Failure]]:
         """Each file's path and scan (`derive` of `_scan_chunk`)."""
         return self.derive(_scan_chunk, inputs, jobs)
 

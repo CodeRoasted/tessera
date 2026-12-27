@@ -21,11 +21,15 @@ from __future__ import annotations
 
 import hashlib
 import re
+from contextlib import nullcontext
 from dataclasses import dataclass
+from functools import partial
 from typing import Callable, Iterable
 
 from ..documents.markdown import canonical_body, masked_form
+from ..foundation import leftout
 from ..foundation.gitio import Git
+from .trees import holder
 
 @dataclass
 class Track:
@@ -46,6 +50,8 @@ class Step:
 
     deleted: dict[str, str]
     added: dict[str, str]
+    commit: str | None = None
+    """The commit that makes it, None for a step to the index or to the working tree."""
 
 
 _DESTINATION = re.compile(rb"\](?=[(:])")
@@ -109,23 +115,38 @@ class BlobForms:
             self._outlines[blob] = _outline(canonical_body(item[1]) if item is not None else b"")
         return {blob: self._outlines[blob] for blob in blobs}
 
-    def under_mask(self, blob: str, others: Iterable[str]) -> set[str]:
-        """Those of `others` that are `blob` under the masked form, each known or held by the last `ids` call that kept it:
+    def by_lines(self, others: dict[str, str]) -> Callable[[str], dict[str, str]]:
+        """For a blob, those of `others`, blob to path, whose lines with no destination may be its own (`under_mask`)."""
+        lined: dict[bytes | None, dict[str, str]] = {}
+        for other, path in others.items():
+            lined.setdefault(self._plain.get(other), {})[other] = path
+
+        def of(blob: str) -> dict[str, str]:
+            mine = self._plain.get(blob)
+            return others if mine is None else {**lined.get(None, {}), **lined.get(mine, {})}
+        return of
+
+    def under_mask(self, path: str, blob: str, others: dict[str, str]) -> set[str]:
+        """Those of `others`, each with its path, that are `blob`, at `path`, under the masked form, each known or held by the last `ids` call that kept it:
         only blobs whose lines with no destination are the same are parsed."""
         mine = self._plain.get(blob)
-        alike = [other for other in dict.fromkeys(others) if mine is None or self._plain.get(other) in (None, mine)]
+        alike = [other for other in others if mine is None or self._plain.get(other) in (None, mine)]
         if not alike:
             return set()
-        masked = self.masked_ids([blob, *alike])
+        masked = self.masked_ids({**{other: others[other] for other in alike}, blob: path})
         return {other for other in alike if masked[blob] is not None and masked[other] == masked[blob]}
 
-    def masked_ids(self, blobs: list[str]) -> dict[str, str | None]:
-        """The masked ids of `blobs`, each known or held by the last `ids` call that kept it."""
-        for blob in blobs:
+    def masked_ids(self, paths: dict[str, str]) -> dict[str, str | None]:
+        """The masked ids of the blobs of `paths`, each with its path, each known or held by the last `ids` call that kept
+        it; none for one that could not be read, which then shows no move."""
+        for blob in paths:
             if blob not in self._masked:
-                masked = masked_form(self._held[blob])
-                self._masked[blob] = None if masked is None else self.git.object_oid("blob", masked)
-        return {blob: self._masked[blob] for blob in blobs}
+                masked, self._masked[blob] = None, None
+                with leftout.reading(paths[blob], self._held[blob], partial(holder, self.git, blob, paths[blob])):
+                    masked = masked_form(self._held[blob])
+                if masked is not None:
+                    self._masked[blob] = self.git.object_oid("blob", masked)
+        return {blob: self._masked[blob] for blob in paths}
 
 
 def _outline(text: bytes) -> tuple[bytes, int]:
@@ -169,13 +190,21 @@ def same_entries(moving: dict[str, tuple[str, str]], candidates: dict[str, str],
         every = sorted({*(blob for _, blob in moving.values()), *candidates.values()})
         markdown = any(path.endswith(".md") for path, _ in moving.values())
         ids = forms.ids(every, frozenset(every) if markdown else frozenset())
+    alike: dict[str, list[str]] = {}
+    for name, added in candidates.items():
+        alike.setdefault(ids.get(added, added), []).append(name)
+    named: dict[str, list[str]] = {}
     out: dict[str, list[str]] = {}
     for key, (path, blob) in moving.items():
-        wanted = ids.get(blob, blob)
-        targets = [name for name, added in candidates.items() if ids.get(added, added) == wanted]
+        targets = alike.get(ids.get(blob, blob), [])
         if not targets and path.endswith(".md"):
-            alike = forms.under_mask(blob, candidates.values())
-            targets = [name for name, added in candidates.items() if added in alike]
+            if not named:
+                for name, added in candidates.items():
+                    named.setdefault(added, []).append(name)
+                order = {name: at for at, name in enumerate(candidates)}
+                lined = forms.by_lines({added: names[-1] for added, names in named.items()})
+            masked = forms.under_mask(path, blob, lined(blob))
+            targets = sorted((name for added in masked for name in named[added]), key=order.__getitem__)
         out[key] = targets
     return out
 
@@ -196,7 +225,8 @@ def apply_step(tracks: dict[str, Track], step: Step, is_candidate: Callable[[str
     candidates = {path: step.added[path] for path in step.added if is_candidate(path) and path not in locators}
     moving = {locator: (track.current, step.deleted[track.current]) for locator, track in tracks.items()
               if locator not in step.added and track.current is not None and track.current in step.deleted}
-    targets = follow_targets(moving, candidates, forms)
+    with leftout.older(step.commit) if step.commit is not None else nullcontext():
+        targets = follow_targets(moving, candidates, forms)
     for locator, track in tracks.items():
         if locator in step.added:
             track.seen = True
@@ -218,7 +248,7 @@ def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
         index += 1
         if token.startswith(b"\x01"):
             if header is not None:
-                out.append((header[0], header[1], Step(deleted, added)))
+                out.append((header[0], header[1], Step(deleted, added, header[0])))
             fields = token[1:].decode("ascii").split()
             header = (fields[0], fields[1] if len(fields) > 1 else None)
             deleted, added = {}, {}
@@ -233,7 +263,7 @@ def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
             if status in ("A", "T") and new_mode.startswith("100"):
                 added[path] = new_blob
     if header is not None:
-        out.append((header[0], header[1], Step(deleted, added)))
+        out.append((header[0], header[1], Step(deleted, added, header[0])))
     return out
 
 
