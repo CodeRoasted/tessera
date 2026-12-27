@@ -291,7 +291,7 @@ class ChangedNames:
         every file whose text nothing tells."""
         if self.reading is None:
             return self._undecided(unbound)[0]
-        if path in self.inherited:
+        if not unbound or path in self.inherited:  # with none, the Ledger's history is not asked
             return []
         blob = self.reading.blobs.get(path)
         holders = self.judgement.recorded.holders(blob)
