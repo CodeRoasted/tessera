@@ -90,8 +90,7 @@ class Contacts(NamedTuple):
 def _contacts(git: Git) -> Contacts:
     asked = git.run("config", "--null", "--get-regexp", rf"{PROMISING}|^remotes\.")
     if asked.returncode not in (0, 1):  # 1: there is none
-        raise untold("git's configuration", asked.stderr.decode("utf-8", "replace").strip() or f"exit status {asked.returncode}",
-                     "correct git's configuration, then run the command again")
+        raise untold("git's configuration", asked.stderr.decode("utf-8", "replace").strip() or f"exit status {asked.returncode}")
     groups: dict[str, list[str]] = {}
     for key, value in settings(asked.name):
         if key.startswith("remotes."):
@@ -144,9 +143,7 @@ def named_beside(git: Git, repository: str | None, folder: str, home: str | None
             continue  # git contacts none
         paths = None if name.startswith("-") else _paths(git, (), False, name, folder, home)
         if paths is None:
-            raise untold(name, "no address of this remote",
-                         f"correct {in_next(f'remote.{name}.url', 'the address of this remote')} in git's configuration, which "
-                         "holds its address, then run the command again")
+            raise no_address(name)
         for path in paths:
             here = True
             if (unnamed := _unnamed(path)) is not None:
@@ -154,10 +151,17 @@ def named_beside(git: Git, repository: str | None, folder: str, home: str | None
     return here
 
 
-def untold(at: str, found: str, following: str) -> TesseraError:
+def untold(at: str, found: str, following: str = "correct git's configuration, then run the command again") -> TesseraError:
     """The refusal of a git that could contact, beside its remote, another that git fails to tell."""
     return fail(UNREACHABLE, at, "git does not say which repository it would contact", "the address of each remote", visible(found),
                 following)
+
+
+def no_address(remote: str) -> TesseraError:
+    """The refusal of the remote `remote`, of which git gives no address."""
+    return untold(remote, "no address of this remote",
+                  f"correct {in_next(f'remote.{remote}.url', 'the address of this remote')} in git's configuration, which holds "
+                  "its address, then run the command again")
 
 
 def refused_protocol(at: str, said: str) -> TesseraError:
@@ -282,7 +286,7 @@ class Lines:
         home = self.git.environment.variables.get("HOME")
         addresses = _addresses(self.git, (), push, remote, str(self.git.worktree), home)
         if addresses is None:
-            raise untold(remote, "no address of this remote")
+            raise no_address(remote)
         for address in addresses:
             name = _protocol(address, home)
             if name not in FILE and name not in self.git.root_s_protocols():
