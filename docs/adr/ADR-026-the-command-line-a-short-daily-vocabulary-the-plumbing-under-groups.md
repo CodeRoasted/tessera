@@ -4071,6 +4071,7 @@ inside its title is printed as a single one.
   | `if it means "<title>"` | `if it means the document of <id>` |
   | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
   | the name of an Entry's file, in `rename or delete <file>, then: tessr relink <id> <path>` | `the file that <id> is bound to` |
+  | the first name of a shift, in `if <file> is a new document` | `the file that holds another text` |
   | the names in `give <files> each a new title`, where one or more is not plain | `the files that changed names` |
   | a declared name | `the name above` |
   | the syntax of a label, in `write the label as "<syntax>" (<shape>)` | `the syntax named above` |

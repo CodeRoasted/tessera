@@ -3045,7 +3045,7 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
     if not landed_pending(git, index, registry, entry.row, state.coordinate):
         return relink, ""
     this, other = "row" if registry.is_file else "file", in_next(entry.member, "")
-    return (f"if {entry.entry_id} is this {this}: {relink}; if {entry.entry_id} is {other or f'the {this} it is bound to'}: "
+    return (f"if {entry.entry_id} is this {this}: {relink}; if {entry.entry_id} is {other or f'the {this} that {entry.entry_id} is bound to'}: "
             f"take {entry.entry_id} out of {'this row' if registry.is_file else 'this file' + chr(39) + 's name and first line'}, "
             "then adopt it: tessr adopt <its path> --plan",
             "" if other else f"; {entry.entry_id} is bound to {literal(entry.member)}")
@@ -3226,14 +3226,16 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     files = Folded(()) if registry.is_file else judgement.tree.folded(registry.path)
 
     def add(member: str, diagnostic: Diagnostic) -> None:
-        instead = (relinking or {}).get(member)
+        instead, said = (relinking or {}).get(member), ""
         if instead is None and member not in drafted and member not in judgement.stated_pending:
             instead = waiting(member)
+            said = names.refilled_said(member) if instead is not None else ""
         if instead is None and member not in drafted and names is not None and member in names.inherited:
             instead = names.merge_next
         if instead is not None and flown is not None:
             flown.pop(diagnostic.location, None)
-        out.append(diagnostic if instead is None else adoption_said(replace(diagnostic, next=instead)))
+        out.append(diagnostic if instead is None else adoption_said(
+            replace(diagnostic, next=instead, found=diagnostic.found + said)))
 
     for member in judgement.unregistered:
         if registry.is_file:

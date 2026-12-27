@@ -161,11 +161,6 @@ class ChangedNames:
         """The misplaced entries `check` refuses: all but those whose own line is written and waits for another's."""
         return [number for number in self.misplaced if not self._waits(number)]
 
-    @property
-    def next(self) -> str | None:
-        """The `next:` of the first refused entry: every unregistered file that is no refused entry's document has it."""
-        return self._next(self.refused[0]) if self.refused else None
-
     def left(self, number: int) -> str:
         """The name the moved document of entry `number` left, where its finding is."""
         return next(turn.left[number] for turn in self.turns if number in turn.left)
@@ -173,11 +168,32 @@ class ChangedNames:
     def next_of(self, path: str) -> str | None:
         """The `next:` of the unregistered file at `path` while an entry is refused, None once none is, and for the document
         of a pending entry, whose own answer it has."""
+        number = self._answering(path)
+        return None if number is None else self._next(number)
+
+    def _answering(self, path: str) -> int | None:
+        """The refused entry whose `next:` the unregistered file at `path` has (`next_of`): the one whose document it is,
+        else the first."""
         owner = self.documents.get(path)
         if owner in self.refused:
-            return self._next(owner)
+            return owner
         lost = self.homeless(path) if self.refused else None
-        return None if lost is not None and self.judgement.entries[lost].state == PENDING else self.next
+        pending = lost is not None and self.judgement.entries[lost].state == PENDING
+        return None if pending or not self.refused else self.refused[0]
+
+    def refilled_said(self, path: str) -> str:
+        """What `found` ends with where the `next:` of the unregistered file at `path` (`next_of`) does not repeat the first
+        name of a shift (ADR-26.2.24.14)."""
+        number = self._answering(path)
+        turn = None if number is None else self.misplaced[number]
+        name = None if turn is None or self._behind(turn) else self._refilled_home(turn)
+        return "" if name is None or in_next(name, "") else f"; {literal(name)} holds another text"
+
+    @staticmethod
+    def _refilled_home(turn: Turn) -> str | None:
+        """The home that the first entry of a shift left and that holds another text, None where `turn` has none."""
+        name = None if turn.filled is None else turn.left[turn.filled]
+        return name if turn.filled is not None and name == turn.homes[turn.filled] else None
 
     def next_for(self, number: int) -> str | None:
         """The `next:` of the misplaced entry `number`, None for any other."""
@@ -561,9 +577,9 @@ class ChangedNames:
         """The `next:` of a turn whose entry `first` left a name that holds another text (ADR-5.2): a choice, the name
         freed of a new document, or, where that name is the entry's home, the entry rewritten there and its old text
         taken off the name of another."""
-        name = turn.left[first]
-        if name != turn.homes[first]:
-            return self.renamed(name)
+        name = self._refilled_home(turn)
+        if name is None:
+            return self.renamed(turn.left[first])
         return (f"if {in_next(name, 'the file that holds another text')} is a new document: {self.renamed(name, chosen=True)}; if it is {self._id(first)} rewritten: "
                 f"{self.renamed(turn.moved[first], chosen=True)}")
 

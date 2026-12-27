@@ -73,7 +73,10 @@ def test_the_file_that_holds_another_text_is_the_one_every_finding_says_so_of(wo
         assert error["next"].startswith(f"if {shown} is a new document: ")
         assert commands(error["next"]) == [["git", "mv", home, "<a", "new", "name>"],
                                            ["git", "mv", at("other"), "<a", "new", "name>"]]
-        assert error["code"] != UNBOUND or f"({home} holds another text)" in error["message"], error
+        if error["code"] == UNBOUND:
+            assert f"({home} holds another text)" in error["message"], error
+        assert error["found"].endswith(f"; {quoted(home)} holds another text") \
+            is (error["code"] == UNREGISTERED and home in STRANGE), error
 
 
 TITLED = REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n}-{title}.md"\n')
