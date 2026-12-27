@@ -253,7 +253,7 @@ the door's next read asks again once 60 s have passed.
 (UGD-7.1). So the two can answer differently for a number above your clone's Ledger view. The command line fetches,
 then judges. The door judges the view as it stands, and its refusal keeps the `next:` that names the fetch.
 
-The JSON says which answer you hold:
+The JSON of these three says which answer you hold (that of `find` has no `fetched`):
 
 - the door's answer carries `"fetched": null`, and `brief` and `resolve` carry `ledger_digest`, the digest of the
   ledger heads they read (UGD-4);
@@ -673,15 +673,17 @@ the note is the header and that line, and the notice that part alone.
 | `reading` | the engine has not yet read every document of the tree: the title table, or, where the Global registry has no Ledger, its creation | `- partial: tessr is still reading this tree's documents, so matches by name or title may be missing` | `partial, still reading` |
 
 An `unfetched` answer holds the items of the registries whose Ledger is here, so none in a fresh clone. Once a fetch
-succeeds and brings no Ledger of a Registry, that Registry is read from its files. A `reading` one holds the address and
-name classes while the title table is built, and the address class alone, without the Global registry's Addresses, while
-its creation is read. The engine builds both in the background, the creation first, and the prompts after it get the
-whole answer. `tessr brief`, on the command line or through the MCP door, has no deadline.
+succeeds and brings no Ledger of a Registry, that Registry is read from its files. While your clone lacks the Global
+registry's Ledger, the first answer of each new engine is `unfetched`. A `reading` one holds the address and name
+classes while the title table is built, and the address class alone, without the Global registry's Addresses, while its
+creation is read. The engine builds both in the background, the creation first, and the prompts after it get the whole
+answer. `tessr brief`, on the command line or through the MCP door, has no deadline.
 
 `tessr system hint --json` carries `"partial"`, `"partial_reason"`, the reason or `null`, and `"missing"`, the classes
 the answer lacks in class order: `["address", "name", "title", "near", "unresolved"]` under `unfetched`, `["title",
 "near", "unresolved"]` while the title table is built, `["name", "title", "near", "unresolved"]` while the Global
-registry's creation is read, and `[]` when whole.
+registry's creation is read, and `[]` when whole. An answer that counts the rows of names, for want of their Ledger
+(UGD-12.5.2), adds `"missing_ledgers"`; an `unfetched` one never does.
 
 The deadline of 1,000 ms counts from the hook process's creation, as the system reports it, or from the hook's first
 line where the system reports none. With no engine running, the hook starts one and waits for it within that
@@ -695,13 +697,14 @@ waiting for it. Claude Code gives the hook 3 s before it stops it. At a Tessera 
 | no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this clone is starting.` | `tessr: no hint, engine starting` |
 | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
 | the hook reached its first line past the deadline | `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` | `tessr: no hint, slow start` |
-| the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
+| the engine refused the prompt, or `tessr` refuses the knowledge folder that it finds (KBG-3.1) | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
 | no request could reach an engine: the OS refused its start, no socket could be created, a directory stood in place of `engine.json`, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
 | over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
 | over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
 
 It prints nothing for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is
-no Tessera clone and reads no knowledge folder (section 9).
+no Tessera clone and has no knowledge folder here or above (section 9). Where `tessr` refuses that folder, the session's
+start prints nothing.
 
 ### 8.5. The session's fetch
 
@@ -714,8 +717,9 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
   whether or not the hook still waits.
   The engine queues the fetch only in remote mode, and when the configuration's `[allocator] remote` names a remote of
   the clone's own git configuration. The clone must hold no declared Registry's Ledger, or lack the one of a Registry
-  that gained a numbered document since its declaration. On one engine, a fetch that succeeded is queued again only once
-  the Default branch has moved in the clone, or once the remote or its URL has changed.
+  that gained a numbered document since its declaration, or that of the Global registry. On one engine, a fetch
+  that succeeded is queued again only once the Default branch has moved in the clone, or once the remote or its URL has
+  changed.
 - **What it fetches.** The ledgers, the reset refs and the floors of that remote, in one atomic fetch into the clone's
   view, as a command's lazy fetch does: never a branch, a tag or a foreign Scope. It writes refs under
   `refs/tessera/` alone.
@@ -748,8 +752,8 @@ nothing is queued, or the engine has not answered by the deadline, the session p
 ## 9. Over an imported knowledge base
 
 Outside a clone, the door answers from a knowledge folder: the folder `--kb <folder>` names, else the one
-`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it. `--kb` serves its folder
-inside a clone too; `TESSR_KB_DIR` is not read there.
+`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it, if it is yours or root's
+(KBG-3.1). `--kb` serves its folder inside a clone too; `TESSR_KB_DIR` is not read there.
 
 The folder holds knowledge base files, `<name>.kb.zip`, each beside its signature, `<name>.kb.manifest.json.sig`, and
 one `trust.toml`. The engine reads a file whole, then admits it when a key the trust file pins verifies its signature,

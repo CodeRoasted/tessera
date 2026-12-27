@@ -256,11 +256,13 @@ working tree), and each read must answer the same question the same way whicheve
   - **What a kill leaves.** A process killed between the two steps leaves its temporary file,
     `.<name>.<pid>.<thread>.tmp`, beside the document. Nothing removes it and git does not ignore it: `git status`
     shows it, `git add -A` takes it, and it is deleted by hand.
+  - **No command writes in a folder that a link leads out of the clone** or into its git directory: it is refused
+    (ADR-draft-32c1f8-13.2.6).
   - **A symbolic link is replaced, never followed.** Where the file to write is one, the whole file takes the link's
     place, and the target, inside the repository or outside, keeps its bytes: nothing is lost, and git shows the change
     of kind. Written through, a command could change a file that no repository holds. A command is refused where a file
     that Tessera names itself is a link, and it leaves the link of `AGENTS.md` and `CLAUDE.md` to each other
-    (ADR-39.2.1, ADR-39.2.2).
+    (ADR-39.2.1, ADR-39.2.2). It is refused too where a File registry's file is one (ADR-draft-32c1f8-13.2.6).
   - **What breaks if this is wrong.** A command cuts a document to the bytes that were free, prints that it wrote it,
     and exits 0: what the file held and no commit holds is lost.
 - **A full disk is a limit, never a defect** (AC-632). A write the disk has no room for (`ENOSPC`, `EDQUOT`;

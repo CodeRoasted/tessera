@@ -24,10 +24,10 @@ that is read there.
   names come from `tessr`, and neither from git's list of the tree nor from the person who types the command:
   `.tessera/registries.toml`, `.tessera/ignore.toml`, `.tessera/moves`, `.tessera/.gitattributes`, `.gitattributes`,
   `views.toml` where the command names no other, and each file that `tessr setup agents` manages, `llms.txt` among them.
-  So are a hook where `core.hooksPath` names a folder of the working tree, and `.tessera/kb` with its `trust.toml` in a
-  git working tree where no option and no variable names the knowledge folder. The command that needs one is refused, and
-  each door gives the refusal. So no byte of the target is in an answer, a message, a plan, a log, a record or a file
-  that `tessr` writes. A key that the target holds would otherwise be named in the log of a CI job.
+  So is a hook where `core.hooksPath` names a folder of the working tree. The knowledge folder has its own rule
+  (ADR-draft-32c1f8-13.2.9). The command that needs one is refused, and each door gives the refusal. So no byte of the
+  target is in an answer, a message, a plan, a log, a record or a file that `tessr` writes. A key that the target holds
+  would otherwise be named in the log of a CI job.
 - **The refusal** is `E-ENGINE-UNREACHABLE`, `found` naming the path, the link on it and the text of that link, which
   the tree itself holds. Where the link is a folder above the file, its `next` is `make <link> a folder of the clone,
   not a link, then run the command again`; section 2.2 gives the other. It comes before a file is written and before a

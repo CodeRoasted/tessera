@@ -397,6 +397,19 @@ Sections 13 to 15 give each endpoint's request and answer.
 
 ## 13. The read endpoints
 
+An answer that leaves out a file that Tessera failed to read has `"unread_files"`, one `{"path", "commit", "reason"}`
+for each, through the MCP door too. `commit` is null for a file of the Judged tree, the commit's id for an older version
+of one and for a file of a foreign Scope, whose path is `<scope>::<path>`, and `"the index"` for a staged version below
+the working tree. `check` gives a finding at a file of the Judged tree instead (UGD-20.2). It lists the older versions,
+as `/v1/rewritten` does, whose `"unread"` is another thing (section 16.3).
+
+In `find`, `brief`, `resolve`, `list`, `status`, `cites`, `citers`, `kinds` and the hint, an object that holds a name's
+number counted from the rows, for want of the Global registry's Ledger, adds `"uncertain"`, the list of those numbers.
+`find`, `list` and `status` add `"unregistered"`, `{"registry", "names", "more"?, "next"}`, when they leave out a name
+that the Ledger does not hold. Each is present only then (UGD-12.5.2). `/v1/fix`, and a plan of `/v1/adopt` for names,
+which fetch nothing, add `"missing_next"` where numbers are so counted: the `next:` of the `notice[ledger]` that the
+command line prints.
+
 ### 13.1. `GET /v1/status`
 
 The request has no body, or `{"lazy_fetch": true}` (section 6.2), as `tessr status` sends it. The answer holds:
@@ -625,7 +638,8 @@ The request is `{"text", "tree"?}`. `tree` may be left out: an engine over a clo
 engine over an imported knowledge base reads its one commit. The MCP door's `hint` sends `{"text"}` alone; the Prompt
 hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and `default` outside one. The answer is
 `{"coordinate", "items": [{"address", "entry", "title", "class", "span", "why", "superseded_by", "cut", "anchor",
-"global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`, UGD-6.8.4).
+"global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing", "missing_ledgers"?}`
+(`tessr help system hint`, UGD-6.8.4).
 `entry` is the Address of the Entry of the node an item names, `null` for an `unresolved` item, which names none.
 Every `unresolved` item adds `highest`, the Address `/v1/kinds` gives as `highest` for the Registry of its prefix,
 `null` when no Registry has that prefix or `/v1/list` gives none of it.
@@ -719,8 +733,9 @@ of strings or one string, split as a shell splits words.
 The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
 last hits left out until the answer fits its `max_bytes`. An answer that still passes them is `E-MCP-BOUND`.
 
-The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It never
-fetches.
+The query is read against the configuration before any Ledger or document is, so a refusal reads neither. It takes no
+`lazy_fetch`: where the clone lacks a Ledger that a fetch could bring, it first waits for the session's (UGD-6.8.5),
+even for a query that is then refused.
 
 ### 13.21. `POST /v1/kb/import`
 
@@ -848,8 +863,10 @@ numbers too, `"beyond"` lists them, one `{"first", "last"}` for each run.
 
 For the Global registry's key (UG-12.1), the answer is `{"plan": false, "id", "number", "address", "path",
 "provisional": false, "ledger", "names"}`. Each of `names` is `{"name", "citations", "files", "lines": [{"path", "line",
-"column", "text", "first"}]}`, every Citation listed. With `"plan": true` the request is a read, and the answer is
-`{"plan": true, "registry", "path", "names", "configuration"}`.
+"column", "text", "first"}]}`, every Citation listed. Of the citations of one line, under any of the answer's names, the
+first in column order has the line in `text`. Each other has `text` null and `"same_as"`, the `<line>:<column>` of that
+one. So it is in each preview of `/v1/adopt` and `/v1/retire`. With `"plan": true` the request is a read, and the answer
+is `{"plan": true, "registry", "path", "names", "configuration"}`.
 
 ### 14.10. `POST /v1/retire`
 

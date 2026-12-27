@@ -887,8 +887,10 @@ stopped for editing a section nobody cites.
     id. A move to `-` ends it there: its citations are `E-CITE-DROPPED`, naming the title they meant, and
     no rewrite is offered.
   - Two lines with one `<from>`, `<from-title>` and `<body>` and different targets (above) are refused
-    `E-MOVES-CONFLICT`, located at both lines, and neither is followed. Identical lines count once. A line
-    written before `<body>` existed, with five fields, covers its Address and title whatever the body.
+    `E-MOVES-CONFLICT`, located at both lines, and neither is followed. Of more lines, each names the first five others,
+    in line order, then how many are left: `<target> here, another at line 2, 3, 4, 5, 6 and <k> more`. So it is for
+    each kind of line that can conflict. Identical lines count once. A line written before `<body>` existed, with five
+    fields, covers its Address and title whatever the body.
   - A line covers only the trees that hold it. A move recorded on a branch that never lands changes no
     verdict elsewhere, and a move reverted with its commit is gone. Deleting a line makes each Citation it
     covered `E-CITE-IDENTITY` again, never another verdict, except a line that covers a form step: deleting it
@@ -1415,6 +1417,8 @@ stopped for editing a section nobody cites.
     floors outside every review, and every history read walks to the root. With one key for both purposes, each
     advance for speed forgets. With a start that may move back, or a reinstall that reads from the first commit, a
     restarted number is read as taken again, or one number names two documents.
+- **A version of a file that a reader fails on** is passed over, as if the history did not hold it
+  (ADR-draft-32c1f8-13.2.5).
 - **A shallow clone never guesses**: a Citation whose introduction lies beyond the boundary cannot
   be judged (exit 2), unless that boundary lies at or behind the horizon (above).
 - **The minimum git version is 2.34.1** (RUL-36); below it the Citation judge refuses to start,
