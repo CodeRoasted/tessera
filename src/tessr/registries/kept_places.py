@@ -16,6 +16,7 @@ replaced gives them to it."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from functools import cache, cached_property
@@ -38,9 +39,13 @@ from .trees import Tree, history_cut, merge_heads, tree_records
 if TYPE_CHECKING:
     from .entries import Judgement
 
+_LOGGED = re.compile(rb"\x01[0-9a-f]{40,64}")
 TREE = ""
 """The judged tree, where a walk begins, as a commit is named."""
 _REGULAR = ("100644", "100755")
+MOST_NAMED = 8
+"""How many places a command line of git names. Past them it asks for every one of the registry, since a system bounds the
+length of a command line, and what is asked of too many is left out here."""
 
 KeysSeen = Callable[[Registry, str], Iterable[str]]
 """Every row key the file of a File registry has held on the first-parent history of a commit (`entries.keys_seen`)."""
@@ -299,15 +304,25 @@ class _Commits:
         if not numbers:
             return {}
         declared = [self.judgement.registry, *([self.former] if self.former is not None else [])]
-        paths = sorted({self.file_of(each, number) for each in declared for number in numbers})
-        ids = f"({'|'.join(registry.prefixes)})-({'|'.join(map(str, numbers))})([^0-9]|$)"
-        commits = self.git.check(
-            "log", "--no-patch", "--format=%H", "--first-parent", "--diff-merges=first-parent",
+        places = {number: {self.file_of(each, number) for each in declared} for number in numbers}
+        paths = sorted(set().union(*places.values()))
+        which = "|".join(map(str, numbers)) if len(numbers) <= MOST_NAMED else "[0-9]+"
+        ids = f"({'|'.join(registry.prefixes)})-({which})([^0-9]|$)"
+        out = self.git.check(
+            "log", "--name-only", "-z", "--format=%x01%H", "--first-parent", "--diff-merges=first-parent",
             "--root", "--no-renames", "--no-ext-diff", "--no-textconv", "--text",
             *([f"-G{ids}"] if registry.is_file else []), self.default, "--",
-            *paths).text.split()
-        return {number: tuple(document for commit in commits for document in self.at(commit, number))
-                for number in numbers}
+            *(paths if len(paths) <= MOST_NAMED else sorted({each.path for each in declared}))).stdout
+        touching: dict[str, list[tuple[int, str]]] = {path: [] for path in paths}
+        at, commit = 0, ""
+        for token in out.split(b"\0"):
+            token = token.lstrip(b"\n")
+            if _LOGGED.fullmatch(token):
+                at, commit = at + 1, token[1:].decode("ascii")
+            elif (path := token.decode("utf-8", "surrogateescape")) in touching:
+                touching[path].append((at, commit))
+        return {number: tuple(document for _, commit in sorted({each for path in places[number] for each in touching[path]})
+                              for document in self.at(commit, number)) for number in numbers}
 
 
 # -- the branch's history ---------------------------------------------------------------------------------------------
