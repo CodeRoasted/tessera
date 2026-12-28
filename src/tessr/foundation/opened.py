@@ -1,16 +1,18 @@
 """The folders that root's `tessr` opened, and every name below them (ADR-3.2.2, "Another account"): another account can
 put a clone of its own, or a link, at a path that root is about to read or write. So root's process opens the folders of a
 clone once, reads their owner from what it opened, and names each file from there, following no link. Any other account's
-process names files by their path, as before: `spot` answers it the path alone."""
+process names files by their path, but for those of a folder that it opened itself (`OPEN`): `spot` is the one way for both."""
 from __future__ import annotations
 
 import errno
 import os
 import stat
+import threading
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import BinaryIO
 from types import TracebackType
+from typing import Any, BinaryIO
+from weakref import WeakValueDictionary
 
 from . import environment as environments
 from .errors import TesseraError, fail, in_next, operand, visible
@@ -26,6 +28,13 @@ _ABOVE = getattr(os, "O_PATH", 0) | _FOLDER
 _FILE = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
 _KINDS = {stat.S_IFLNK: "a symbolic link", stat.S_IFDIR: "a folder", stat.S_IFIFO: "a named pipe",
           stat.S_IFSOCK: "a socket", stat.S_IFCHR: "a device", stat.S_IFBLK: "a device"}
+
+
+OPEN: WeakValueDictionary[str | tuple[int, str], Any] = WeakValueDictionary()
+"""The folders whose files are named from the open folder, by path: the cache folder of each knowledge folder that this
+process reaches, judged (`walk.enter_cache`), for as long as the `Runtime` that keeps its files there; and a folder of the
+working tree while a file is written in it (`ownfiles`), by the thread that writes too: it closes the folder after, and no
+other thread may hold it then. Root's process names its files from `CLONE` instead."""
 
 
 def is_root() -> bool:
@@ -169,6 +178,25 @@ def moved(path: str, left: str = "holds other text") -> Misplaced:
     return Misplaced(refused.diagnostics[0])
 
 
+def link_text(path: str | os.PathLike[str], folder: int | None = None) -> str:
+    """The text of the link at `path`, a name in the open `folder` where one is given. Windows gives an absolute one with the
+    prefix of a path that it takes as it is, `\\\\?\\C:\\…` or `\\\\?\\UNC\\…`: left there, the same folder would have two names."""
+    text = os.readlink(path, dir_fd=folder)
+    if os.name != "nt" or not text.startswith("\\\\?\\"):
+        return text
+    bare = text[4:]
+    return f"\\\\{bare[4:]}" if bare[:4].upper() == "UNC\\" else bare if bare[1:3] == ":\\" else text
+
+
+def opened_regular(fd: int) -> bool:
+    """Whether a regular file is open at `fd`, closed where it is not: `open` refuses the descriptor of a folder and leaves
+    it open."""
+    if stat.S_ISREG(os.fstat(fd).st_mode):
+        return True
+    os.close(fd)
+    return False
+
+
 def is_link(name: str, folder: int | None) -> bool:
     try:
         return stat.S_ISLNK(os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode)
@@ -214,19 +242,24 @@ def open_folder(path: str, gives: bool = False, own: bool = False) -> Folder:
 
 class Spot:
     """Where a file is named: `folder`, an open folder, and its `name` there; or no folder, and its whole path. `root`,
-    the open folder of the clone that it lies below. A block that ends closes `folder`."""
+    root's alone: the open folder of the clone that it lies below. A block that ends closes `folder`, but for one of `OPEN`,
+    `kept`; a refusal of the system that leaves the block names the whole path."""
 
-    __slots__ = ("folder", "name", "path", "root")
+    __slots__ = ("folder", "kept", "name", "path", "root")
 
-    def __init__(self, path: str, name: str, folder: int | None = None, root: Folder | None = None):
-        self.path, self.name, self.folder, self.root = path, name, folder, root
+    def __init__(self, path: str, name: str, folder: int | None = None, root: Folder | None = None, kept: Any = None):
+        self.path, self.name, self.folder, self.root, self.kept = path, name, folder, root, kept
 
     def __enter__(self) -> "Spot":
         return self
 
     def __exit__(self, kind: type[BaseException] | None, value: BaseException | None, trace: TracebackType | None) -> None:
-        if self.folder is not None:
+        if self.folder is None:
+            return
+        if self.kept is None:
             os.close(self.folder)
+        if isinstance(value, OSError) and value.filename == self.name:
+            value.filename = self.path
 
     @property
     def gives(self) -> bool:
@@ -269,10 +302,12 @@ def _scratch() -> str:
 
 def spot(path: str | os.PathLike[str], make: Callable[[str, int, str, Folder], None] | None = None) -> Spot:
     """Where `path` is named. For root, below a folder that it opened, each folder on the way opened in turn with no link
-    followed; `make`, given, makes one that is not there."""
+    followed; `make`, given, makes one that is not there. For another account, from its folder where that is one of `OPEN`."""
     given = os.fsdecode(path)
     if not is_root():
-        return Spot(given, given)
+        above = os.path.dirname(given)
+        kept = (OPEN.get((threading.get_ident(), above)) or OPEN.get(above)) if OPEN else None
+        return Spot(given, given) if kept is None else Spot(given, kept.at(os.path.basename(given)), kept.fd, kept=kept)
     whole = os.path.abspath(given)
     root = _held(whole)
     if root is None:
@@ -332,15 +367,14 @@ def _down(name: str, folder: int, path: str, root: Folder, make: Callable[[str, 
         below = _entered(name, folder, path)
     if root.own and (owner := os.fstat(below).st_uid) != ROOT:
         os.close(below)
-        raise foreign_cache(path, owner)
+        raise foreign_cache(path, f"{visible(path)}, which belongs to {account(owner)}")
     os.close(folder)
     return below
 
 
-def foreign_cache(path: str, owner: int) -> TesseraError:
+def foreign_cache(path: str, found: str) -> TesseraError:
     return fail(UNREACHABLE, path, "the cache folder of root's command belongs to another account", "a folder of root's",
-                f"{path}, which belongs to {account(owner)}",
-                "set XDG_CACHE_HOME to a folder of root's, then run the command again")
+                found, "set XDG_CACHE_HOME to a folder of root's, then run the command again")
 
 
 def gift(fd: int, owner: int, group: int) -> None:
@@ -399,8 +433,8 @@ def stream_at(at: Spot, anew: bool = False) -> BinaryIO:
     """The file at `at` open to be read. What is opened is what is judged: for root, a link is not followed, a named pipe is
     not waited on, and nothing is read but a regular file that the clone's account may read too. `anew`: a file that `tessr`
     makes again whatever stands there, and whose text it never shows, so whatever else stands there is no file."""
-    if at.folder is None:
-        return open(at.path, "rb")
+    if at.root is None:
+        return open(at.name, "rb", opener=lambda name, flags: os.open(name, flags, dir_fd=at.folder))
     try:
         fd = os.open(at.name, os.O_RDONLY | _FILE, dir_fd=at.folder)
     except OSError as refusal:
@@ -459,8 +493,8 @@ def open_private(path: str | os.PathLike[str], flags: int) -> int:
     """The log or the lock at `path` open, made of mode 0600 where it is not there. For root, only a regular file with one
     name: another name can lie outside the clone. Anything else there is refused, and not waited on."""
     with spot(path) as at:
-        if at.folder is None:
-            return os.open(path, flags, 0o600)
+        if at.root is None:
+            return os.open(at.name, flags, 0o600, dir_fd=at.folder)
         try:
             fd = os.open(at.name, flags | _FILE, 0o600, dir_fd=at.folder)
         except OSError as refusal:

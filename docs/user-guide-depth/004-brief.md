@@ -156,7 +156,7 @@ excluded from citation scope: 0 files
 - A title is never a name. `tessr brief Postgres` is refused, although `DEC-1`'s title holds the word. An Entry whose
   title has the argument's slug is a suggestion of the refusal, never an answer.
 - A name that no Ledger row binds has no Address yet. It is refused `E-ENTRY-UNREGISTERED`, and its `next:` names
-  `tessr adopt <file>#<name> --plan` (UG-12.2).
+  `tessr system fetch`, then, if it is still refused, `tessr adopt <file>#<name> --plan` (UG-12.2).
 
 ### 2.3. An argument no step finds
 
@@ -394,6 +394,7 @@ bound on a table row's `node.text` and `node.table_header` (UGD-6).
 | `configuration` | the configuration that judged the tree (UGD-7.1) |
 | `ledger_digest` | the 12 hex digits of the stamp's ledgers part: the first of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>` the head the brief read, empty when the clone's view holds none |
 | `fetched` | `"run"` when this run fetched the ledgers, `"earlier"` where the stamp says `fetched earlier` (UGD-7.2), else `null` |
+| `unread_files` | the files Tessera failed to read, which `notice[unread]` names (UGD-20.2), each `{"path", "commit", "reason"}`, present only when there is one (UGD-21.13) |
 | `engine_version` | the engine's version (UGD-21) |
 | `resolved.by` | `address`, or `name` (with `name`, the name matched) |
 | `entry` | in `node`, in each item of `cites` and in each group of `cited_by` and each of its citers: the Address of the Entry of the node the item names by `address`, equal to `address` when that node is an Entry, `null` where the item names no node, as a dangling Citation's item or a citer outside every Entry. A reader cites it as it cites an Address the brief returned, never one it derived by cutting a section's labels |
@@ -482,6 +483,9 @@ takes the same query and answers the bytes `tessr find --json` prints (UGD-6.3.1
   its Entry's.
 - A passage is a run of non-blank lines of one part, the lines of its child nodes left to them. A run over 4,000
   characters is split at line ends.
+- Where the clone lacks a Ledger that the query needs, and the fetch fails, as offline, the query is refused
+  `E-CHECK-LEDGER`, exit 2, `next: tessr system fetch && tessr status <key>`. A query that names no Registry needs every
+  Ledger. After a fetch that succeeds, an absent Ledger is read as `brief` reads it (UGD-7.1.19.6).
 - An Entry the tree holds no text of has no part: row 0 counts it by its state, and no later row does.
 - The operands are read wherever they are typed, the first as the Registry and the others as words; a word that begins
   with `-` goes after `--`.
@@ -597,6 +601,7 @@ left out until the answer fits its bytes.
   write the field, and a value is read at the Entry itself, so `from` is `null` and `default` is `false`. `lines` is the
   first and last line shown. `matched` holds the query's words the passage holds, and is there for a query with words or
   a pattern. Under `--list`, `text` is `null`.
+- `"uncertain"` and `"unregistered"` are added as UGD-12.5.2 says.
 - `"next"` is added when several words are asked for and no passage holds them all: the query to run with `--any`.
 - `bounds` is `{"max_results", "max_bytes", "truncated"}`. A page that is not the last adds the Truncation record
   `{"field": "hits", "total", "offset", "returned", "next_offset"}`, and passages left out by the cap of 3 an Entry add

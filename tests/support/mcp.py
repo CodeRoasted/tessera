@@ -40,18 +40,19 @@ class Mcp:
     """One `tessr system mcp` process: newline-delimited JSON-RPC in and out, every line it writes kept in order."""
 
     def __init__(self, world, repo: Path, client: str | None = CLIENT, era: str = LEGACY,
-                 info: str | None = None, env: dict[str, str] | None = None, asked: str = "2025-03-26"):
+                 info: str | None = None, env: dict[str, str] | None = None, asked: str = "2025-03-26",
+                 options: tuple[str, ...] = ()):
         """`client` is the launch argument (`--client`, UGD-6 S1; None: launched without it); `era` the protocol
         era the host speaks (UGD-6): a legacy host sends `initialize` asking the revision `asked`, with
         `info` as `clientInfo.name` (by default the launch name); a modern host sends no handshake and puts the
         per-request `_meta` on every request (`call`); `env` overrides the world's environment (a build of
-        `test_engine.build_environments`)."""
+        `test_engine.build_environments`); `options` stand last on the launch (`--kb <dir>`)."""
         self.repo = repo
         self.era = era
         if repo not in world.clones:
             world.clones.append(repo)
         launch = ["--client", client] if client is not None else []
-        self.proc = subprocess.Popen([INTERPRETER, "-m", "tessr", "system", "mcp", *launch], cwd=repo,
+        self.proc = subprocess.Popen([INTERPRETER, "-m", "tessr", "system", "mcp", *launch, *options], cwd=repo,
                                      env={**world.env, **INTERPRETER_ENV, **(env or {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE)
         world.doors.append(self.proc)

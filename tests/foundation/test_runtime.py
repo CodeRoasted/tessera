@@ -11,8 +11,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from support.world import SYMLINKS, WAIT_SECONDS, joined
-from tessr.foundation import clonefiles, runtime
+from support.world import SYMLINKS, WAIT_SECONDS, joined, write_lf
+from tessr.foundation import clonefiles, opened, runtime
 from tessr.foundation.runtime import RETRY_INTERVAL_SECONDS, RETRY_SECONDS, write_atomic
 
 MIXED = b"one\ntwo\r\nthree\n"
@@ -144,3 +144,19 @@ def test_a_link_made_for_a_file_leads_to_a_file_only_while_its_target_is_one(tmp
     assert not clonefiles.leads_to_file(link)
     target.rmdir()
     assert link.is_symlink() and not clonefiles.leads_to_file(link)
+
+
+def test_what_is_open_and_is_no_regular_file_is_closed(tmp_path):
+    # refs: ADR-29.2.5
+    """A reader that refuses a pipe or a folder leaves no descriptor of it: an engine meets thousands."""
+    read, write = os.pipe()
+    os.close(write)
+    assert not opened.opened_regular(read)
+    with pytest.raises(OSError):
+        os.fstat(read)
+    write_lf(tmp_path / "a.md", "A.\n")
+    kept = os.open(tmp_path / "a.md", os.O_RDONLY)
+    try:
+        assert opened.opened_regular(kept) and os.read(kept, 3) == b"A.\n"
+    finally:
+        os.close(kept)

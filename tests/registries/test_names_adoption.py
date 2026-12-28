@@ -295,12 +295,12 @@ def test_adr23_offline_the_projection_s_verdict_stands(world):
     assert (checked.code, located(checked), checked.json()["fetched"]) == (0, [], None), checked.out
 
 
-def test_adr23_rows_the_default_branch_holds_fetch_nothing(world):
-    """The default branch's tree, every row of which its commit holds: the projection binds them as convergence does,
-    so `check` fetches nothing, `"fetched"` null."""
+def test_adr23_rows_the_default_branch_holds_fetch_the_ledgers_too(world):
+    """The default branch's tree, every row of which its commit holds: the projection binds them as convergence does, and
+    `check` still fetches once, since the files alone do not show a bound name that lost its row."""
     _, other, _ = window_clones(world)
     checked = world.tessr(other, "check", "--tree", "default", "--json")
-    assert (checked.code, located(checked), checked.json()["fetched"]) == (0, [], None), checked.out
+    assert (checked.code, located(checked), checked.json()["fetched"]) == (0, [], "run"), checked.out
 
 
 def test_adr23_a_declaration_not_landed_fetches_nothing_for_a_row_it_adds(world):

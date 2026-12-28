@@ -19,13 +19,14 @@ a move of the horizon to it or after it frees the numbers the floor holds (ADR-6
 from __future__ import annotations
 
 import re
-import tomllib
 from dataclasses import dataclass, replace
 from typing import Any
 
 from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
-from ..config.declare import PREFIX, command as declaring
+from ..config.declare import PREFIX
+from ..foundation import toml
 from ..foundation.errors import TesseraError, command, fail, flagged, in_next, literal, sent
+from ..config.declare import command as declaring
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..registries.allocator import Allocator
@@ -385,8 +386,8 @@ def last_declaration(git: Git, commit: str, key: str) -> tuple[str | None, Regis
     for found in commits:
         data = read[f"{found}:{REGISTRIES_FILE}"]
         try:
-            document = tomllib.loads(data.decode("utf-8")) if data is not None else {}
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            document = toml.loads(data.decode("utf-8")) if data is not None else {}
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             continue
         registries = document.get("registries")
         table = document.get("global")

@@ -17,9 +17,10 @@ from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, O
                                unportable)
 from ..documents.forms import document_title
 from ..documents.rows import LOCATOR_MARK
-from ..foundation import clonefiles
+from ..foundation import clonefiles, leftout
 from ..foundation.errors import (Blank, Diagnostic, TesseraError, adoption, command, fail, file_in_next, in_next, is_utf8, literal, operand,
                                  pattern_in_next, renaming)
+from ..foundation.numbers import number_of
 from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
@@ -589,8 +590,10 @@ def _plans(state: DesiredState, tree: Tree, judgements: dict[str, Judgement], ch
             outcome = registry.template.parse(registry.locator(path))
             number = outcome.number if outcome.kind == NUMBERED else None
             tracked = tree.tracked(path) if isinstance(tree, WorktreeTree) else True
+            with leftout.refusing(path, texts[path]):
+                title = document_title(texts[path] or b"")
             candidates.append(Candidate(path, registry.locator(path), number, blobs[path], tracked=tracked,
-                                        title=document_title(texts[path] or b"")))
+                                        title=title))
         plans[key] = AdoptionPlan(registry, candidates, unbound_numbers(judgements[key]))
     if errors:
         errors.sort(key=lambda diag: (diag.location.encode("utf-8", "surrogateescape"), diag.code))
@@ -767,11 +770,12 @@ def states_prefix(registry: Registry, path: str) -> OffTemplate | None:
                 continue
             rest = name[len(written) + 1:]
             digits = rest[:len(rest) - len(rest.lstrip("0123456789"))]
-            if not digits or int(digits) < 1:
+            number = number_of(digits)
+            if not number:
                 continue
             title = rest[len(digits):].removesuffix(".md")
             title = title[1:] if title[:1] in _SEPARATORS else title
-            return OffTemplate(prefix, int(digits), title or None)
+            return OffTemplate(prefix, number, title or None)
     return None
 
 
@@ -789,10 +793,11 @@ def leading_number(path: str) -> OffTemplate | None:
     name = posixpath.basename(path).removesuffix(".md")
     digits = name[:len(name) - len(name.lstrip("0123456789"))]
     title = name[len(digits) + 1:]
-    if not digits or int(digits) < 1 or is_year(digits) or name[len(digits):len(digits) + 1] not in _SEPARATORS \
+    number = number_of(digits)
+    if not number or is_year(digits) or name[len(digits):len(digits) + 1] not in _SEPARATORS \
             or not title:
         return None
-    return OffTemplate("", int(digits), title)
+    return OffTemplate("", number, title)
 
 
 def _off_named(registry: Registry, paths: Iterable[str]) -> list[str]:

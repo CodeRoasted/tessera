@@ -240,56 +240,27 @@ def _allowed(place: str, owners: list[tuple[str, int]]) -> None:
         raise untrusted(place, *others[0])
 
 
-def enter_cache(root: Path) -> str:
-    """Root's process opens the cache folder `root` of a knowledge folder, whose engine writes below it; its path, with no
-    link in it. It must be root's own, or, where it is not there, the nearest folder above it that is."""
+def lend(holder: str, folder: str, other: str, owner: int, files: Callable[[Path], list[Path]]) -> Folder:
+    """The knowledge folder `folder` of `holder`, which root's process found and nobody named (ADR-3.2.2), and on whose way
+    `other` belongs to the account `owner`: open and held where `safe.directory` names `holder`, with no link below that one,
+    each of `files` of it a file that its owner may read. Any other is refused before a file is opened."""
     _python()
-    whole = os.path.realpath(root)
-    near = whole
-    while not os.path.lexists(near):
-        near = os.path.dirname(near)
-    above = opened.open_folder(near, own=True)
-    if above.owner != ROOT:
-        raise opened.foreign_cache(near, above.owner)
-    opened.hold([above], ROOT)
-    return whole
-
-
-def enter_knowledge(holder: Path, folder: str, files: Callable[[Path], list[Path]]) -> None:
-    """Root's process may read the knowledge folder `folder` of `holder`, which it found and nobody named (ADR-3.2.2): `holder`
-    and each folder below it are root's, a link among them and what it leads to included, and it is then read by its path; or
-    `safe.directory` names `holder`, and the folder is held open, each of `files` of it a file that its owner may read. Any
-    other is refused before a file is opened."""
-    if not is_root():
-        return
-    _python()
-    at, owners = str(holder), [_owned(str(holder))]
-    for part in folder.split("/"):
-        at = f"{at.rstrip('/')}/{part}"
-        owners += [(at, os.lstat(at).st_uid), _owned(at)]
-    other = next(((path, owner) for path, owner in owners if owner != ROOT), None)
-    if other is None:
-        return
     refuse_unchecked(environments.current().variables)
-    if not named(str(holder)):
-        raise untrusted(str(holder / folder), *other, message="a file there could stop root's command or fill "
+    if not named(holder):
+        raise untrusted(os.path.join(holder, folder), other, owner, message="a file there could stop root's command or fill "
                         "its memory, and another account owns the knowledge folder",
                         served=_KNOWLEDGE, owned="folder")
     top = opened.open_folder(os.path.realpath(holder))
     with opened.spot_below(top, f"{top.path.rstrip('/')}/{folder}/.") as spot:
         kept = Folder(os.path.dirname(spot.path), os.dup(spot.folder))
-    kept.owner = other[1]
-    kept.group = os.stat(other[0]).st_gid
+    kept.owner = owner
+    kept.group = os.lstat(other).st_gid
     before = opened.CLONE.owner
-    opened.hold([kept], other[1])
+    opened.hold([kept], owner)
     opened.CLONE.lent = kept.path
     opened.refuse_misplaced(files(Path(kept.path)))
     opened.hold([], before)
-
-
-def _owned(path: str) -> tuple[str, int]:
-    """The folder that `path` leads to, and its owner."""
-    return os.path.realpath(path), os.stat(path).st_uid
+    return kept
 
 
 def store(path: Path) -> None:
@@ -326,10 +297,9 @@ def _git_dir_told(link: Path) -> str:
         return os.fsdecode(file.read(1 << 16)).partition("gitdir:")[2].strip() if stat.S_ISREG(os.fstat(file.fileno()).st_mode) else ""
 
 
-def found(cwd: Path, checked: bool = False) -> tuple[Path, Path] | None:
-    """The working tree that root's command runs in and its git directory, as git finds them itself, open (`enter`). None
-    where git finds none, or one that root is not served in, which `unfound` then says.
-    `checked`: this run has asked already whether its git checks owners."""
+def given(cwd: Path, checked: bool = False) -> tuple[Path, Path] | None:
+    """The working tree that root's command runs in and its git directory, as git finds them itself; None where git finds
+    none, or refuses its owner. `checked`: this run has asked already whether its git checks owners."""
     variables = environments.current().variables
     refuse_sudo(variables)
     if not checked:
@@ -344,15 +314,21 @@ def found(cwd: Path, checked: bool = False) -> tuple[Path, Path] | None:
                    "run it in the clone's working tree, with GIT_DIR and GIT_WORK_TREE unset")
     done = Git(tree, finding=True).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
     lines = done.lines if done.returncode == 0 else []
-    if len(lines) != 2:
+    return (Path(lines[0]), Path(lines[1])) if len(lines) == 2 else None
+
+
+def found(cwd: Path, checked: bool = False) -> tuple[Path, Path] | None:
+    """`given`, open (`enter`); None too where root is not served in that clone, which `unfound` then says."""
+    told = given(cwd, checked)
+    if told is None:
         return None
     try:
-        enter(Path(lines[0]), Path(lines[1]))
+        enter(*told)
     except TesseraError as refusal:
         if refusal.diagnostics[0].code == UNREACHABLE:
             return None
         raise
-    return Path(lines[0]), Path(lines[1])
+    return told
 
 
 def asked_from(cwd: Path, variables: Mapping[str, str]) -> Path:

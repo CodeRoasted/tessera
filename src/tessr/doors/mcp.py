@@ -40,7 +40,7 @@ from .. import product_version
 from ..foundation.errors import NAMED_CLONE, TesseraError, fail, in_next, recorded, rendered, sent, visible
 from ..foundation.lock import exclusive
 from ..foundation.logstamp import trace
-from ..foundation.runtime import BINARY, is_terminal, write_all
+from ..foundation.runtime import BINARY, current_folder, is_terminal, write_all
 from ..foundation.wire import (BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, FIND_KINDS, FIND_ORDERS, MCP_DOOR, build_digest,
                                canonical_json)
 from ..kb import kbfolder as folders
@@ -677,15 +677,18 @@ class Server:
             reports = f", reports {quoted(info['name'])}" + (f" {quoted(info['version'])}" if "version" in info else "")
         self.log.event(f"client {self.name}: {verdict}, era {era}{reports}")
 
+    def _client(self) -> Client:
+        """A client of what the door reads; a knowledge folder is judged by each one made (`Client`)."""
+        located = chosen(self.found, self.cwd)
+        return Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name, **clone_header(located.clone)},
+                      located.kb, git_dir=located.git_dir)
+
     def _admit(self, era: str, info: Any) -> Admission:
         """The admission on the launch name: one `POST /v1/door/admit`, the session's first one introduced
         in the log (`_introduce`). A refusal raises `Refused`, failed when the engine failed or could not be
         reached."""
         try:
-            located = chosen(self.found, self.cwd)
-            client = Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name,
-                                               **clone_header(located.clone)}, located.kb,
-                            git_dir=located.git_dir)
+            client = self._client()
             status, payload = client.request("POST", "/v1/door/admit", {"door": MCP_DOOR, "client": self.name})
         except TesseraError as exc:
             status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
@@ -810,7 +813,8 @@ class Server:
                 return _error_result(refusal.to_json()), False
             method, path, body = _request(name, arguments, admission.bounds)
             try:
-                status, payload = admission.client.request(method, path, body)
+                client = admission.client if self.admission is None or admission.client.kb is None else self._client()
+                status, payload = client.request(method, path, body)
             except TesseraError as exc:
                 status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
             if "error" in payload:
@@ -904,14 +908,20 @@ def main(client: str | None, kb: str | None = None) -> int:
     log: DoorLog | None = None
     try:
         terminal = is_terminal(sys.stdin)
-        log, clone = DoorLog.opened(MCP_DOOR, Path.cwd(), terminal)
+        try:
+            cwd, untold = current_folder(), None
+        except TesseraError as refused:  # each call is answered with it, as with any refused launch
+            cwd, untold = Path(os.curdir), refused
+        log, clone = DoorLog.opened(MCP_DOOR, cwd, terminal)
         if clone is not None:
             # The source that answers: the folder `--kb` names wins over the clone the log lives in (ADR-30.2.7).
-            log.start(visible(f"knowledge folder {folders.resolved(Path.cwd() / kb)}" if kb else f"clone {clone.as_posix()}"))
+            log.start(visible(f"knowledge folder {folders.resolved(cwd / kb)}" if kb else f"clone {clone.as_posix()}"))
         name, found, call_log, refusal = client or "", None, None, None
         try:
             name = launch_name(client)
-            found = survey(Path.cwd(), kb)
+            if untold is not None:
+                raise untold
+            found = survey(cwd, kb)
             call_log = open_call_log(dict(os.environ))
         except TesseraError as exc:
             log.event(f"error {recorded(exc.to_json())}", error=True)
@@ -922,7 +932,7 @@ def main(client: str | None, kb: str | None = None) -> int:
         if terminal:
             log.notice(NOTICE)
         build_digest()  # the door's build, taken before its first message (a stale client)
-        server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, Path.cwd(), name, call_log, log=log, found=found,
+        server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, cwd, name, call_log, log=log, found=found,
                         refusal=refusal)
         try:
             status = interrupt.serve(log, server.run)

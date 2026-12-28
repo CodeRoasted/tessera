@@ -14,7 +14,10 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from bisect import bisect_left
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+from itertools import accumulate
 
 from ..foundation.errors import IGNORE, NEXT_LINE
 
@@ -55,17 +58,32 @@ class Written:
     end: int
 
 
+class Ranges:
+    """Character ranges of one line, sorted once, so that each token of a long line is not compared with every one."""
+
+    def __init__(self, ranges: Iterable[tuple[int, int]]):
+        ordered = sorted(ranges)
+        self.starts = [low for low, _ in ordered]
+        self.ends = list(accumulate((high for _, high in ordered), max))
+
+    def overlap(self, start: int, end: int) -> bool:
+        """Whether one of them starts before `end` and ends after `start`."""
+        before = bisect_left(self.starts, end)
+        return before > 0 and self.ends[before - 1] > start
+
+
 def written(text: str, excluded: list[tuple[int, int]]) -> list[Written]:
     """The directives of one line, left to right, outside the `excluded` character ranges (a markdown file's code
     spans and link destinations). A word inside another directive's reason is part of that reason; after a closing
     `-->`, the line is read for another directive."""
     out: list[Written] = []
+    outside = Ranges(excluded)
     position = 0
     while True:
         match = _WORD.search(text, position)
         if match is None:
             return out
-        if any(low <= match.start() < high for low, high in excluded):
+        if outside.overlap(match.start(), match.start() + 1):
             position = match.end()
             continue
         close = text.find(COMMENT_END, match.end())
@@ -95,8 +113,9 @@ class Unread:
 class Directive:
     """A directive of a file of the Citation scope (ADR-7.2): its file, line and 0-based column, its form, its reason
     (empty for none), the line it names (`target`, None for a `NEXT_LINE` on its file's last line) and what it takes
-    out there (`unread`), in line and column order, read as if no other directive named that line. It cites nothing
-    (`address`), so a table's restriction keeps it by its path alone."""
+    out there (`unread`), in line and column order, read as if no other directive named that line. Where an earlier
+    directive of the file names the same line, that one alone lists it, and `same_as` is its line and 0-based column.
+    It cites nothing (`address`), so a table's restriction keeps it by its path alone."""
 
     path: str
     line: int
@@ -105,6 +124,7 @@ class Directive:
     reason: str
     target: int | None
     unread: tuple[Unread, ...] = ()
+    same_as: tuple[int, int] | None = None
 
     address = None
 
@@ -121,6 +141,16 @@ class Directive:
         return NEXT_LINE if self.form == NEXT else IGNORE
 
     def to_json(self) -> dict[str, object]:
-        return {"path": self.path, "line": self.line, "column": self.column, "form": self.form,
-                "target": self.target, "reason": self.reason, "unread": [item.to_json() for item in self.unread]}
+        out = {"path": self.path, "line": self.line, "column": self.column, "form": self.form,
+               "target": self.target, "reason": self.reason, "unread": [item.to_json() for item in self.unread]}
+        return out if self.same_as is None else {**out, "same_as": f"{self.same_as[0]}:{self.same_as[1] + 1}"}
+
+
+def taking(directives: list[Directive], taken: dict[tuple[str, int], list[Unread]]) -> list[Directive]:
+    """`directives` with what they take out (ADR-8.2), `taken` by path and line: each thing listed by the directive
+    that lists its line, beside what that one lists already."""
+    return [directive if directive.same_as is not None or (directive.path, directive.target) not in taken
+            else replace(directive, unread=tuple(sorted([*directive.unread, *taken[directive.path, directive.target]],
+                                                        key=lambda item: (item.line, item.start))))
+            for directive in directives]
 

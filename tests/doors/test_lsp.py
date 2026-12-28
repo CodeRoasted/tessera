@@ -2272,8 +2272,9 @@ def unreadable_worktree_configuration(world) -> Path:
 
 def ledgers_never_fetched(world) -> Path:
     """A clone of a remote whose ledgers it never fetched: `check` runs C1 and refuses each ledger (`E-CHECK-LEDGER`),
-    so no citation is judged, the id never granted included; the global registry's name and number resolve against
-    its ledger's projected creation, which binds the lexicon's rows (ADR-23.2.6), grey, never red."""
+    so no citation is judged, the id never granted included; the global registry's name resolves against its
+    ledger's projected creation, which binds the lexicon's rows, and its number, which that creation only counts, leads
+    nowhere (ADR-23.2.6): no token of it, and none red."""
     repo = unconverged(world)
     write_lf(repo / "README.md", text("README.md") + "Never granted: DEC-99. Granted: DEC-1.\n")
     return repo
@@ -2303,7 +2304,7 @@ UNJUDGED_CITES = [(*written(2, "DEC-1"), CITATION), (*written(2, "DEC-3"), CITAT
                  ("E-CONFIG-SYNTAX", ".tessera/registries.toml:1:10"), UNJUDGED_CITES, id="configuration-unreadable"),
     pytest.param(ledgers_never_fetched, "README.md",
                  ("E-CHECK-LEDGER", "refs/tessera/alloc/dec"),
-                 [(*written(2, "Ledger", text("README.md")), CITATION), (*written(2, "LEX-3", text("README.md")), CITATION)],
+                 [(*written(2, "Ledger", text("README.md")), CITATION)],
                  id="ledgers-never-fetched"),
     pytest.param(undecided_projection, CITES,
                  ("E-CHECK-LEDGER", "refs/tessera/alloc/note"), UNJUDGED_CITES, id="projection-undecided"),

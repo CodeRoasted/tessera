@@ -409,7 +409,7 @@ def objects(git: Git, folder: Path, lacked: list[str]) -> TesseraError | None:
 
 def _local(git: Git) -> bool:
     """Whether the clone's Ledgers are in it alone, or its mode cannot be read."""
-    import tomllib  # a refusal's alone
+    from . import toml  # a refusal's alone
 
     from . import ownfiles
     from .wire import REGISTRIES_FILE
@@ -417,7 +417,7 @@ def _local(git: Git) -> bool:
     if not git.remotes():
         return True
     try:
-        held = tomllib.loads(ownfiles.text(git.worktree, REGISTRIES_FILE) or "")
+        held = toml.loads(ownfiles.text(git.worktree, REGISTRIES_FILE) or "")
         return not held["allocator"]["remote"]
     except (OSError, ValueError, KeyError, TypeError, TesseraError):
         return True

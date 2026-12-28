@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..config.config import DesiredState
-from ..foundation.errors import operand, visible
+from ..foundation.errors import in_next, operand, visible
 from ..foundation.gitio import Git, stripped
 from . import ledger, moves
 from .forks import holder_next
@@ -65,8 +65,8 @@ def gone_next(git: Git, state: DesiredState, registry: str, act: str | None = No
             f"the owner of these numbers puts it back at a terminal: {asking_command(git, state)}"
     route = holder_next(git, state, ledger.ledger_ref(registry)) or "tessr explain E-ALLOC-ABSENT"
     if act is not None:
-        return f"if {operand(state.remote)} is a fork or a copy: {route}; if its ledger was deleted: {act}"
-    return (f"if {operand(state.remote)} is a fork or a copy: {route}; if its ledger was deleted, the owner of these "
+        return f"if {in_next(state.remote, 'the remote')} is a fork or a copy: {route}; if its ledger was deleted: {act}"
+    return (f"if {in_next(state.remote, 'the remote')} is a fork or a copy: {route}; if its ledger was deleted, the owner of these "
             f"numbers puts it back at a terminal: {asking_command(git, state)}")
 
 

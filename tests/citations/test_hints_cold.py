@@ -154,13 +154,36 @@ def test_ac559_a_title_alone_while_still_reading_answers_no_item(world):
     assert items(whole(world, clone, TITLE_ONLY)) == [("DOC-2", "title")]
 
 
+def names_never_started(world, name: str) -> Path:
+    """A clone that fetched its ledgers, the remote holding none of the Global registry, and whose engine then ended: a
+    new one, which remembers no fetch that answered, meets no record of the tree."""
+    remote = cold_remote(world)
+    world.git(remote, "update-ref", "-d", "refs/tessera/alloc/lexicon")
+    clone = world.clone(remote, name)
+    answered(world, clone)
+    assert world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/").split() == [
+        "refs/tessera/fetched/origin/doc"], "the premise: the remote answered without the names' Ledger"
+    emptied(world, clone)
+    return clone
+
+
+def answered(world, clone: Path) -> None:
+    """A fetch that `clone`'s running engine makes, and that answers."""
+    fetched = world.tessr(clone, "system", "fetch")
+    assert fetched.code == 0, fetched.out + fetched.err
+
+
 def test_ac559_the_global_registrys_creation_is_read_off_the_prompts_path(world):
-    """Ledgers fetched, the Global registry's Ledger absent, and no record of the tree in the Derived index: the first
-    answer is `reading`, the name class and those after it missing, its one item `DOC-1`; the background build reads
-    the creation, then the title table, and the whole answer follows. An engine started again on the index that build
-    wrote answers whole at once."""
-    clone = world.clone(cold_remote(world), "creation")
-    world.git(clone, "fetch", "-q", "origin", "+refs/tessera/alloc/doc:refs/tessera/fetched/origin/doc")
+    """Ledgers fetched, the Global registry's Ledger absent here and on the remote: the first answer of a new engine is
+    `unfetched`, its one item `DOC-1`. Once a fetch of that engine has answered, with no record of the tree in the
+    Derived index, the next is `reading`, the name class and those after it missing, its one item `DOC-1`; the background
+    build reads the creation, then the title table, and the whole answer follows. An engine started again on the index
+    that build wrote answers whole once its own fetch has answered."""
+    clone = names_never_started(world, "creation")
+    new = asked(world, clone)
+    assert (new["partial"], new["partial_reason"], items(new)) == (True, "unfetched", [("DOC-1", "address")]), new
+    emptied(world, clone)
+    answered(world, clone)
     first = asked(world, clone)
     assert (first["partial"], first["partial_reason"], first["missing"]) == (
         True, "reading", ["name", "title", "near", "unresolved"]), first
@@ -169,6 +192,7 @@ def test_ac559_the_global_registrys_creation_is_read_off_the_prompts_path(world)
     assert items(complete) == WHOLE, complete
     assert_part_of(first, complete, "the creation not read")
     assert world.tessr(clone, "system", "engine", "stop").code == 0
+    answered(world, clone)
     again = asked(world, clone)
     assert again == complete, f"an engine started on the build's records did not answer whole at once: {again}"
     lexicon = clone / "docs/lexicon.md"
@@ -178,6 +202,7 @@ def test_ac559_the_global_registrys_creation_is_read_off_the_prompts_path(world)
         f"a tree whose declaring file changed was answered from the creation of the tree before it: {edited}")
     assert items(whole(world, clone, "the holder of DOC-1")) == [("DOC-1", "address"), ("LEX-2", "name")]
     emptied(world, clone)
+    answered(world, clone)
     written = asked(world, clone, SPANS)
     assert (written["partial_reason"], written["missing"], items(written)) == (
         "reading", ["name", "title", "near", "unresolved"], [("DOC-1", "address")]), (
@@ -219,9 +244,9 @@ def test_ac559_the_creation_pauses_before_each_file_it_scans(world, monkeypatch)
     made before the creation is kept is the creation's, at least 2 per document."""
     from tessr.engine.service import Service
 
-    clone = world.clone(cold_remote(world), "paused")
-    world.git(clone, "fetch", "-q", "origin", "+refs/tessera/alloc/doc:refs/tessera/fetched/origin/doc")
+    clone = names_never_started(world, "paused")
     service = Service(clone)
+    service.fetch(plan_only=False)
     service.rebuild_index()
     paused: list[int] = []
     original = Service._after_prompts

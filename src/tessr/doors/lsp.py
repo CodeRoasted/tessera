@@ -56,13 +56,14 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from .. import product_version, quantity
-from ..foundation.errors import TesseraError, fail, operand, recorded, rendered, shown_answer, visible
+from ..foundation.errors import TesseraError, fail, recorded, rendered, shown_answer, visible
 from ..foundation.gitio import Git
 from ..foundation.logstamp import trace
-from ..foundation.runtime import is_terminal
+from ..foundation.numbers import number_of
+from ..foundation.runtime import current_folder, is_terminal
 from ..foundation.wire import UNANSWERED, build_digest, canonical_json
-from .cli import UNPAINTED, brief_text
-from .client import Client, declares, find_worktree
+from .cli import UNPAINTED, brief_text, names_notices
+from .client import Client, declares, find_worktree, read_log
 from .doorlog import (ANSWERED, CANCELLED, FAILED, REFUSED, SLOW_MS, DoorLog, Interrupt, bare, milliseconds,
                       outcome_text, quoted)
 
@@ -263,11 +264,11 @@ class Frames:
                 name, _, value = line.partition(b":")
                 if name.strip().lower() == b"content-length":
                     written = value.strip()
-                    if not (written.isdigit() and written.isascii()):
+                    length = number_of(written)
+                    if length is None:
                         self.lost = f"a Content-Length of {quoted(written.decode('utf-8', 'replace'))}, " \
                             "not a non-negative integer"
                         return out
-                    length = int(written)
             if length is None:
                 self.lost = "a header block with no Content-Length"
                 return out
@@ -329,9 +330,13 @@ def _card_markdown(card: dict[str, Any]) -> str:
     """The hover card: address and title, registry key and title, path:line, state, then the lead
     paragraph (labelled: the markerless summary) or a table row's fields. A global
     entry's card is headed by its name alone, never its number (ADR-23.2.10), and shows the name's meaning under its
-    header line, as `tessr explain` prints it. A foreign node's card that no local clone opens ends with the setting
+    header line, as `tessr explain` prints it. A name's number that this clone only counts (`counted`) says so in place of
+    a name (ADR-23.2.6). A foreign node's card that no local clone opens ends with the setting
     that would (`clone_setting`, ADR-33.2.5)."""
     card = shown_answer(card)
+    if card.get("counted"):
+        return (f"**{card['address']}**\n\nthis clone holds no ledger of {card['registry']}, so it cannot say which name "
+                "this number is")
     if card.get("global") and card["title"]:
         head = f"**{card['title']}**"
     else:
@@ -876,7 +881,7 @@ class Server:
             failure = fail("E-ENGINE-UNREACHABLE", client.runtime.endpoint_path.as_posix(),
                            "the engine cannot be started or reached, or its answer cannot be read",
                            "a complete answer from the engine",
-                           f"{type(exc).__name__}: {exc}", f"read {operand(client.runtime.log_path.as_posix())} for its report")
+                           f"{type(exc).__name__}: {exc}", f"{read_log(client.runtime)} for its report")
             error = _engine_error({"error": failure.to_json()})
             self._failure(clone, error)
             raise error from exc
@@ -885,7 +890,7 @@ class Server:
             if "error" not in payload:
                 failure = fail("E-ENGINE-UNREACHABLE", client.runtime.endpoint_path.as_posix(),
                                "the engine answered no error with a failing status", "an answer of status 200",
-                               f"status {status}", f"read {operand(client.runtime.log_path.as_posix())} for its report")
+                               f"status {status}", f"{read_log(client.runtime)} for its report")
                 error = _engine_error({"error": failure.to_json()})
                 self._failure(clone, error)
                 raise error
@@ -1218,7 +1223,8 @@ class Server:
         else:
             raise ResponseError(INVALID_REQUEST, f"{BRIEF_COMMAND} takes [{{\"address\": string}}] or "
                                                  f"[uri string, {{\"line\": int, \"character\": int}}]")
-        return brief_text(shown_answer(payload), UNPAINTED, False)
+        text = brief_text(shown_answer(payload), UNPAINTED, False)
+        return "\n".join([text, *names_notices(payload, text, UNPAINTED)])
 
     # -- notifications and diagnostics -----------------------------------------------------------------
 
@@ -1488,12 +1494,13 @@ def main() -> int:
     """Serve the window (UGD-5): the log opened at start, and on a terminal three lines on standard error before
     the first read. An interrupt ends the process with status 130, its exit line written and no traceback, whatever
     its other threads are doing; an exception the server did not expect is logged with its traceback, also on
-    standard error, and ends it with status 1."""
+    standard error, and ends it with status 1. Where the system does not tell the current folder, the refusal is the
+    caller's to print, before anything is read."""
+    cwd = current_folder()
     interrupt = Interrupt()
     log: DoorLog | None = None
     try:
         terminal = is_terminal(sys.stdin)
-        cwd = Path.cwd()
         log, _ = DoorLog.opened(LSP_DOOR, cwd, terminal)
         log.start(f"cwd {visible(cwd.as_posix())}")
         if terminal:

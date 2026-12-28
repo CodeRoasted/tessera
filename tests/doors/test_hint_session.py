@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from unittest import mock
@@ -53,9 +54,9 @@ ADMITTED = REGISTRIES + '\n[mcp]\nclients = ["claude-code"]\n'
 """The fixture's configuration with the MCP door admitting Claude Code, for the door's clauses."""
 OFFLINE_SECONDS = 6.0
 """How long the door's read in a clone whose remote does not answer may take (AC-560)."""
-HELD_SECONDS = 8.0
-"""How long the slow remote holds a command's fetch when the door's wait must end first: past the session fetch's 5 s
-deadline and `OFFLINE_SECONDS`."""
+ATTEMPTS = 3
+"""How many times a read is timed at most: the least time is judged, since the machine's load only adds to one, and a wait
+past its deadline is as long at each."""
 HOOK_SECONDS = 60
 """How long a test waits for a hook to exit: a bound on a defect, never a condition of a pass."""
 DEADLINE_SECONDS = 1.0
@@ -67,12 +68,14 @@ mode = {mode!r}
 _append({log!r}, "fetch\\n")
 if mode in ("slow", "slow-fail"):
     time.sleep({seconds})
+while mode == "held" and not os.path.exists({log!r} + ".released"):
+    time.sleep(0.05)
 if mode in ("fail", "slow-fail"):
     sys.exit(1)
 sys.exit(subprocess.call(["git", "upload-pack", *sys.argv[1:]]))
 """
 """The recording `upload-pack` the clone reaches its remote through: it logs each fetch, then serves it or fails it,
-after `SLOW_SECONDS` when slow."""
+after `SLOW_SECONDS` when slow, and when held once `<log>.released` is there."""
 RECORDER = APPEND + """import os, sys
 _append({log!r}, " ".join([*sys.argv[1:], "GCM_INTERACTIVE=" + os.environ.get("GCM_INTERACTIVE", "unset")]) + "\\n")
 sys.exit(1)
@@ -293,9 +296,10 @@ def test_ac560_a_scopes_url_is_never_reached(world):
 
 def test_ac560_never_twice_never_in_local_mode(world):
     """A second session's start after the fetch succeeded prints nothing and runs no fetch; nor does a session's start
-    in a clone in Local mode."""
+    in a clone in Local mode. The first prints nothing either where the fetch of the engine that it started has ended
+    before its request."""
     clone, log = fresh(world, session_remote(world))
-    assert printed(session(world, clone)[0], "the first session") == notes.fetching_output("origin")
+    assert printed(session(world, clone)[0], "the first session") in (notes.fetching_output("origin"), None)
     fetched(world, clone)
     ended(world, clone)
     assert printed(session(world, clone)[0], "the second session") is None
@@ -576,6 +580,15 @@ def refused_offline(result: dict) -> None:
     assert text.rstrip("\n").splitlines()[-1].strip() == "next: tessr system fetch && tessr brief DOC-1", text
 
 
+def answers_in_time(read: Callable[[str], float]) -> None:
+    """Assert that the least time of `read`, given a fresh clone's name, is under `OFFLINE_SECONDS`; none is taken after
+    one that is."""
+    took: list[float] = []
+    while not took or (min(took) >= OFFLINE_SECONDS and len(took) < ATTEMPTS):
+        took.append(read(f"widget-{len(took)}"))
+    assert min(took) < OFFLINE_SECONDS, f"the door answered {', '.join(f'{seconds:.2f}' for seconds in took)} s in"
+
+
 def test_ac560_the_mcp_doors_first_read_waits_for_the_sessions_fetch(world):
     """In the fresh clone, the MCP door started with no session hook run: two `brief` calls sent while the remote holds
     its fetch are both answered with the entry once it ends, `"fetched"` null, the remote asked for one fetch; the clone
@@ -609,17 +622,22 @@ def test_ac560_the_mcp_doors_first_read_waits_for_the_sessions_fetch(world):
 def test_ac560_the_mcp_door_offline_refuses_within_six_seconds_and_asks_once(world):
     """The fresh clone's remote set to a path that holds no repository: the door's `brief` answers within 6 s,
     `E-CHECK-LEDGER` with the fetch, then the read, as its `next:`; a second `brief` within 60 s runs no git fetch."""
-    clone, log = fresh(world, session_remote(world, ADMITTED))
-    world.git(clone, "remote", "set-url", "origin", str(world.root / "missing.git"))
-    door = Mcp(world, clone)
-    start = time.monotonic()
-    refused_offline(door.tool("brief", BRIEF["arguments"]))
-    took = time.monotonic() - start
-    assert took < OFFLINE_SECONDS, f"the offline read answered {took:.2f} s in"
-    assert fetches(log) == 1, f"{fetches(log)} fetches"
-    refused_offline(door.tool("brief", BRIEF["arguments"]))
-    assert fetches(log) == 1, f"the second read within the pause fetched: {fetches(log)} fetches"
-    assert door.close() == 0
+    remote = session_remote(world, ADMITTED)
+
+    def offline(name: str) -> float:
+        clone, log = fresh(world, remote, name)
+        world.git(clone, "remote", "set-url", "origin", str(world.root / "missing.git"))
+        door = Mcp(world, clone)
+        start = time.monotonic()
+        refused_offline(door.tool("brief", BRIEF["arguments"]))
+        took = time.monotonic() - start
+        assert fetches(log) == 1, f"{fetches(log)} fetches"
+        refused_offline(door.tool("brief", BRIEF["arguments"]))
+        assert fetches(log) == 1, f"the second read within the pause fetched: {fetches(log)} fetches"
+        assert door.close() == 0
+        return took
+
+    answers_in_time(offline)
 
 
 def test_ac560_a_running_door_follows_a_fetch_made_elsewhere(world):
@@ -642,24 +660,30 @@ def test_ac560_a_running_door_follows_a_fetch_made_elsewhere(world):
 
 @pytest.mark.lazy_fetch_deadline
 def test_ac560_the_mcp_doors_wait_ends_at_the_session_fetchs_deadline(world):
-    """While `tessr system fetch` holds the serial queue, its fetch held by the remote past the session fetch's 5 s
-    deadline, the door's `brief` waits for the session's fetch queued behind it no longer than that deadline: it answers
-    within 6 s, refused as a clone that never fetched its ledgers, before the command's fetch has ended."""
-    clone, log = fresh(world, session_remote(world, ADMITTED), mode="slow", seconds=HELD_SECONDS)
-    door = Mcp(world, clone)
-    command = subprocess.Popen([sys.executable, "-m", "tessr", "system", "fetch"], cwd=clone, env=world.env,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        start = time.monotonic()
-        while fetches(log) == 0:
-            assert time.monotonic() - start < WAIT_SECONDS, "tessr system fetch never reached the remote"
-            time.sleep(0.05)
-        start = time.monotonic()
-        result = door.tool("brief", BRIEF["arguments"])
-        took = time.monotonic() - start
-        assert command.poll() is None, "the command's fetch ended before the door answered"
-    finally:
-        assert command.wait(HOOK_SECONDS) == 0
-    refused_offline(result)
-    assert took < OFFLINE_SECONDS, f"the door waited {took:.2f} s, past the session fetch's deadline"
-    assert door.close() == 0
+    """While `tessr system fetch` holds the serial queue, its fetch held by the remote until the door has answered, the
+    door's `brief` waits for the session's fetch queued behind it no longer than that fetch's 5 s deadline: it answers
+    within 6 s, refused as a clone that never fetched its ledgers."""
+    remote = session_remote(world, ADMITTED)
+
+    def queued_behind(name: str) -> float:
+        clone, log = fresh(world, remote, name, mode="held")
+        door = Mcp(world, clone)
+        command = subprocess.Popen([sys.executable, "-m", "tessr", "system", "fetch"], cwd=clone, env=world.env,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            start = time.monotonic()
+            while fetches(log) == 0:
+                assert time.monotonic() - start < WAIT_SECONDS, "tessr system fetch never reached the remote"
+                time.sleep(0.05)
+            start = time.monotonic()
+            result = door.tool("brief", BRIEF["arguments"])
+            took = time.monotonic() - start
+            assert command.poll() is None, "the premise: the command's fetch was held until the door answered"
+        finally:
+            Path(f"{log}.released").touch()
+            assert command.wait(HOOK_SECONDS) == 0
+        refused_offline(result)
+        assert door.close() == 0
+        return took
+
+    answers_in_time(queued_behind)

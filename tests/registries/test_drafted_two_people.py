@@ -20,8 +20,8 @@ from support.drafted import cache, findings, second
 from support.restore import refs_of
 from support.view import ok
 from support.world import git_shell, run_bounded, write_lf
-from tessr.engine import service as engine
 from tessr.engine.service import Service
+from tessr.foundation import ownfiles
 from tessr.foundation.errors import TesseraError
 from tessr.foundation.runtime import unwritten
 
@@ -115,7 +115,7 @@ def stopped_between_two_files(world, monkeypatch, at: str) -> tuple[Path, str]:
     again. With it, the refusal it printed."""
     with arranging("the set-up"):
         _, a = drafting(world)
-        service, write_new, rewrite_file = in_process(world, a), engine._write_new, engine.rewrite_file
+        service, write_new, write_atomic = in_process(world, a), ownfiles.write_new, ownfiles.write_atomic
 
         def appears(path: Path, data: bytes) -> bool:
             if path == a / SECOND == a / at:
@@ -125,11 +125,11 @@ def stopped_between_two_files(world, monkeypatch, at: str) -> tuple[Path, str]:
         def denied(path: Path, *args, **options) -> None:
             if path == a / PLAN == a / at:
                 raise unwritten(path, PermissionError(13, "Permission denied"))
-            rewrite_file(path, *args, **options)
+            write_atomic(path, *args, **options)
 
         with monkeypatch.context() as patch, pytest.raises(TesseraError) as refused:
-            patch.setattr(engine, "_write_new", appears)
-            patch.setattr(engine, "rewrite_file", denied)
+            patch.setattr(ownfiles, "write_new", appears)
+            patch.setattr(ownfiles, "write_atomic", denied)
             service.draft_stop()
         assert refused.value.diagnostics[0].code == "E-SYNC-CONFLICT", refused.value
         if at == SECOND:

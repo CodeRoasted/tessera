@@ -17,7 +17,9 @@ from pathlib import Path, PurePath
 from typing import Any, Callable, NamedTuple
 
 from . import clonefiles, opened
-from .errors import TesseraError, fail, operand
+from .clonefiles import read_regular as read_regular
+from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, operand, visible
+from .opened import OPEN as OPEN, link_text as link_text
 from .wire import is_hex
 
 
@@ -31,6 +33,50 @@ RETRY_SECONDS = 2.0
 RETRY_INTERVAL_SECONDS = 0.01
 PROVISIONAL_FILE = "provisional.json"
 DOORS_FILE = "doors.json"
+
+
+TREE: list[str | None] = []
+"""The git working tree that git gives where this command runs, None for none; empty until it was asked (`walk.git_tree`)."""
+
+
+def current_folder() -> Path:
+    """The folder that this process runs in, whole; refused (`untold`) where the system does not tell it."""
+    try:
+        return Path(os.getcwd())
+    except OSError as refusal:
+        raise untold(refusal) from None
+
+
+def untold(refusal: OSError) -> TesseraError:
+    """What a door answers where the system refused `os.getcwd` with `refusal`: `walk.Misplaced` below a folder closed to the
+    account, which macOS tells the path of no folder of, else the same words of a folder that is gone."""
+    from .walk import Misplaced  # here: only this refusal needs it
+
+    closed = isinstance(refusal, PermissionError)
+    path = _path_of_current() if closed else None
+    place = "the current folder" if path is None else visible(path)
+    away = f"run it outside {'this folder' if path is None else in_next(path, 'the folder named above')}"
+    return (Misplaced if closed else TesseraError)(Diagnostic(
+        "E-ENGINE-UNREACHABLE", place, "the system does not tell the path of the current folder",
+        "a path that this account may look at" if closed else "a folder that is still there", f"{place}: {refusal.strerror}",
+        f"{away}, or have a person open it to this account" if closed else away))
+
+
+def _path_of_current() -> str | None:
+    """The path of the current folder as macOS gives it for an open folder, which it does below a closed one too; None where
+    the system has no such answer."""
+    try:
+        import fcntl
+
+        fd = os.open(os.curdir, os.O_RDONLY)
+    except (ImportError, OSError):
+        return None
+    try:
+        return os.fsdecode(fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0]) or None
+    except (AttributeError, OSError):  # Linux names no such request
+        return None
+    finally:
+        os.close(fd)
 
 
 def _retried(action: Callable[[], None]) -> None:
@@ -53,13 +99,16 @@ def _retried(action: Callable[[], None]) -> None:
 
 
 def rename(source: Path, target: Path) -> None:
-    """`os.replace(source, target)`, retried as `_retried` says; when it still fails, both keep their bytes. For root,
-    each is named from the folder that it opened (`opened.spot`), as every file this module makes, reads or deletes."""
-    with opened.spot(source) as made, opened.spot(target) as at:
-        if made.folder is None and at.folder is None:
-            _retried(lambda: os.replace(source, target))
-        else:
-            os.rename(made.name, at.name, src_dir_fd=made.folder, dst_dir_fd=at.folder)
+    """`os.replace(source, target)`, retried as `_retried` says; when it still fails, both keep their bytes. Each is named
+    as `opened.spot` names it, as every file this module makes, reads or deletes."""
+    def replace() -> None:
+        with opened.spot(source) as made, opened.spot(target) as at:
+            if made.folder is None and at.folder is None:
+                os.replace(source, target)
+            else:
+                os.replace(made.name, at.name, src_dir_fd=made.folder, dst_dir_fd=at.folder)
+
+    _retried(replace)
 
 
 def read_bytes(path: Path, anew: bool = False) -> bytes:
@@ -74,13 +123,6 @@ def read_bytes(path: Path, anew: bool = False) -> bytes:
     return read[0]
 
 
-TRUST_BYTES = 1 << 20
-SIGNATURE_BYTES = 1 << 16
-KNOWLEDGE_BYTES = 1 << 30
-"""The most that is read of a trust file, of a signature and of a Knowledge base file, which another account may have put in
-a folder found above the current one: far above what each holds."""
-
-
 def read_message_file(path: Path) -> bytes | None:
     """`clonefiles.read_regular`, retried as `read_bytes` is: git may write the file while it is read."""
     read: list[bytes | None] = []
@@ -88,31 +130,15 @@ def read_message_file(path: Path) -> bytes | None:
     return read[0]
 
 
-def read_knowledge(path: Path, limit: int) -> bytes:
-    """`path`'s bytes, a file of a knowledge folder, as `read_bytes` reads them. In one of another account that root found
-    (`opened.lent`), it is read as a file of that account's clone is, and a file of more than `limit` bytes is an `OSError`."""
-    if not opened.lent(path):
-        return read_bytes(path)
-    with opened.stream(path) as file:
-        data = file.read(limit + 1)
-    if len(data) > limit:
-        raise OSError(errno.EFBIG, f"more than {limit} bytes", str(path))
-    return data
 
 
 def remove(path: Path) -> None:
     """`path` deleted, retried as `_retried` says; an absent file is no failure."""
-    with suppress(FileNotFoundError), opened.spot(path) as at:
-        if at.folder is None:
-            _retried(lambda: path.unlink(missing_ok=True))
-        else:
+    def unlink() -> None:
+        with suppress(FileNotFoundError), opened.spot(path) as at:
             os.unlink(at.name, dir_fd=at.folder)
 
-
-def remove_folder(path: Path) -> None:
-    """The empty folder `path` deleted."""
-    with opened.spot(path) as at:
-        os.rmdir(path if at.folder is None else at.name, dir_fd=at.folder)
+    _retried(unlink)
 
 
 def freshen(path: Path) -> None:
@@ -237,7 +263,8 @@ def _discard(path: Path) -> None:
 
 
 def _created(path: Path, mode: int) -> int:
-    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
+    with opened.spot(path) as at:
+        return os.open(at.name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode, dir_fd=at.folder)
 
 
 def extended(path: Path) -> Path:
@@ -284,7 +311,7 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
     the file must still hold them, and the new one takes its owner and its mode (`opened.replaced`); in a working tree,
     a new file is given to the owner of its folder."""
     with opened.spot(path) as at:
-        if at.folder is None:
+        if at.root is None:
             write_whole(path, data, lambda tmp: _created(tmp, mode), sync, place)
             _wrote(path)
             return
@@ -301,23 +328,6 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
         alone = old is not None or at.root.own
         write_whole(path, data, lambda tmp: _created_new(tmp, 0o600 if alone else mode), sync, place, given)
     _wrote(path)
-
-
-def rewrite(path: Path, before: bytes, after: bytes) -> None:
-    """`after` in the place of `before`, what the file `path` held when it was read, its mode kept."""
-    found = None if opened.is_root() else clonefiles.seen(path)  # root's takes the mode of the file it replaces
-    if found is None and not opened.is_root():
-        raise clonefiles.refused(opened.moved(os.fsdecode(path), "is gone"))
-    mode = 0o600 if found is None else stat.S_IMODE(found.st_mode)
-    write_atomic(path, after, mode, before=before)
-
-
-def rewrite_text(path: Path, before: str, after: str, raw: bytes | None = None) -> None:
-    """`after` in the place of `before`, the text of `path` as Python read it: each line ending as LF. `raw`: the bytes that
-    stand there now, where the caller has read them."""
-    raw = read_bytes(path) if raw is None else raw
-    same = raw.decode("utf-8", "surrogateescape").replace("\r\n", "\n").replace("\r", "\n") == before
-    write_atomic(path, after.encode("utf-8"), before=raw if same else before.encode("utf-8"))
 
 
 _PROMISED = re.compile(rb"(?:[0-9a-f]{40,64} [^\n]+\n)*")
@@ -401,12 +411,11 @@ def write_new(path: Path, data: bytes) -> bool:
     here leaves no part of a document. Post: `path` holds `data`, synced; or `Unwritten`, and no file at `path`."""
     try:
         try:
-            opened.make_folder(path.parent)
-        except (FileExistsError, NotADirectoryError):
-            return False
-        try:
+            with opened.spot(path) as at:
+                if at.kept is None:
+                    opened.make_folder(path.parent)
             _taken(path)
-        except FileExistsError:
+        except (FileExistsError, NotADirectoryError):
             return False
     except OSError as refusal:
         raise unwritten(path, refusal) from refusal
@@ -421,7 +430,7 @@ def write_new(path: Path, data: bytes) -> bool:
 def _taken(path: Path) -> None:
     """The empty file `path`, made where nothing stands."""
     with opened.spot(path) as at:
-        fd = os.open(path if at.folder is None else at.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644, dir_fd=at.folder)
+        fd = os.open(at.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644, dir_fd=at.folder)
         try:
             if at.gives:
                 above = os.fstat(at.folder)
@@ -434,11 +443,14 @@ def nameless(path: Path) -> int:
     """A new file at `path` opened for writing, which the OS frees once this process ends, however it ends: its name is
     deleted at once on POSIX, and by Windows with its last handle (`O_TEMPORARY`). A name that cannot be deleted while
     the file is open is left to the caller."""
-    fd = _created_new(path, 0o600) if opened.is_root() else \
-        os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600)
+    if opened.is_root():
+        fd = _created_new(path, 0o600)
+    else:
+        with opened.spot(path) as at:
+            fd = os.open(at.name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600, dir_fd=at.folder)
     if os.name != "nt":
-        with suppress(OSError):
-            remove(path)
+        with suppress(OSError), opened.spot(path) as at:
+            os.unlink(at.name, dir_fd=at.folder)
     return fd
 
 
@@ -466,7 +478,7 @@ def no_room_refusal(path: str, refusal: OSError, phase: str, resend: bool) -> Te
         "read the state before sending it again: tessr status && git status"
     return fail("E-ENGINE-EXHAUSTED", "engine", "the disk has no room for a file the request writes",
                 "room for the whole file", f"{path}: {said(refusal)}, {phase}",
-                f"free space on the disk that holds {operand(path)}, then {then}")
+                f"free space on the disk that holds {file_in_next(path)}, then {then}")
 
 
 PRIVATE_SDDL = "D:P(A;;FA;;;{sid})"
@@ -692,13 +704,15 @@ class Runtime:
         whose device and inode its engine records at start and judges every request by (ADR-3.2)."""
 
     @classmethod
-    def at(cls, directory: Path, served: str) -> "Runtime":
+    def at(cls, directory: Path, served: str, opened_folder: Any = None) -> "Runtime":
         """The runtime of an engine that serves no clone (a knowledge folder's, ADR-30.2.7): its files in `directory`,
-        created when missing, and `served`, the resolved path of what it serves, where a clone's runtime names its
-        `$GIT_DIR`."""
+        created when missing, or that of the open folder `opened_folder`, and `served`, the resolved path of what it serves,
+        where a clone's runtime names its `$GIT_DIR`."""
         runtime = cls.__new__(cls)
         runtime.dir = directory
-        opened.make_folder(runtime.dir)
+        runtime.opened = opened_folder
+        if opened_folder is None:
+            opened.make_folder(runtime.dir)
         runtime.git_dir = served
         return runtime
 

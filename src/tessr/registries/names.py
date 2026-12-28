@@ -24,14 +24,15 @@ declare them, and their states in a judged tree.
 from __future__ import annotations
 
 import re
-import tomllib
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, GlobalRegistry
 from ..config.positions import string_positions
+from ..documents import address as grammar
 from ..documents.markdown import (TableCell, cells_under, parse, plain_text, plain_text_sources, split_lines,
                                   table_rows)
+from ..foundation import leftout, toml
 from ..foundation.errors import (Diagnostic, TesseraError, adoption, branch_in_next, in_next, literal, name_in_next,
                                  operand, quoted)
 from ..foundation.gitio import Git, failed
@@ -39,7 +40,7 @@ from ..foundation.slug import nfc, slug, word_character
 from . import moves as moving
 from .entries import BOUND, PENDING, UNBOUND
 from .index import DerivedIndex
-from .ledger import ACTIVE, RELEASED, RETIRED, BuiltCommit, LedgerHead, NameBinding, Row, with_names
+from .ledger import ACTIVE, RELEASED, RETIRED, BuiltCommit, LedgerHead, NameBinding, Row, successors, with_names
 from .shown import History, drafted_places
 from .trees import DEFAULT, CommitTree, Tree, index_beneath, merge_heads, parse_raw
 
@@ -149,9 +150,19 @@ def _aliases(cell: TableCell, path: str, line: int, offset: int) -> list[Declare
 
 def declaring_rows(path: str, data: bytes | None, registry: GlobalRegistry) -> tuple[list[DeclaringRow], list[Diagnostic]]:
     """The declaring rows of one declaring file, in file order, and the rows refused `E-FORM-ROWS` (an empty name
-    cell). An absent file declares nothing."""
+    cell). An absent file declares nothing, nor does one left out because it could not be read (`UNREAD_ROWS`)."""
     if data is None:
         return [], []
+    with leftout.reading(path, data):
+        return _declaring_rows(path, data, registry)
+    return UNREAD_ROWS
+
+
+UNREAD_ROWS: tuple[list[DeclaringRow], list[Diagnostic]] = ([], [])
+"""The declaring rows of a file no reader could read, told by its identity."""
+
+
+def _declaring_rows(path: str, data: bytes, registry: GlobalRegistry) -> tuple[list[DeclaringRow], list[Diagnostic]]:
     document = parse(data, tables=True)
     rows: list[DeclaringRow] = []
     errors: list[Diagnostic] = []
@@ -226,8 +237,8 @@ def registry_declarations(data: bytes | None) -> list[tuple[str, str, str]]:
     <title>)` for its `title`, a name only where a ledger binds it to that registry's entry (`registries_seen`). A
     version that does not parse as TOML declares nothing, and a value that is no string is no name."""
     try:
-        document = tomllib.loads(data.decode("utf-8")) if data is not None else {}
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        document = toml.loads(data.decode("utf-8")) if data is not None else {}
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return []
     tables = document.get("registries")
     out: list[tuple[str, str, str]] = []
@@ -247,8 +258,8 @@ def global_declarations(data: bytes | None) -> list[tuple[str, str, str, str | N
     <file>, <column>, <aliases column or None>)` for each declaring file of its `[global]` table. A version that does
     not parse as TOML, or whose table names no column, declares nothing."""
     try:
-        table = tomllib.loads(data.decode("utf-8")).get("global") if data is not None else None
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        table = toml.loads(data.decode("utf-8")).get("global") if data is not None else None
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return []
     rows = table.get("rows") if isinstance(table, dict) else None
     if not isinstance(rows, dict) or not isinstance(rows.get("column"), str) or not isinstance(table.get("files"), list):
@@ -302,6 +313,12 @@ class NamesJudgement:
     """Each declaring file's lines as `resolution.global_row` last split them, with the bytes they were split from:
     reused only for those very bytes, so a file is split once per judgement however many rows are read in it."""
 
+    @property
+    def counted(self) -> bool:
+        """Whether its numbers only count the rows (`check.Counted`): its head is the creation's, not a Ledger's. What
+        puts a name beside a number asks this first."""
+        return self.head is not None and self.head.projected
+
     def declared(self) -> dict[str, DeclaredName]:
         """Each name the tree declares, at its first declaration."""
         out: dict[str, DeclaredName] = {}
@@ -318,6 +335,12 @@ class NamesJudgement:
         return {bound.name: replace(bound, state=RETIRED) if bound.name in self.held
                 else replace(bound, state=bound.restored_from) if bound.name in self.unrestored else bound
                 for bound in self.head.names}
+
+    def unnumbered(self) -> list[DeclaringRow]:
+        """The rows of the declaring files of which the ledger holds no name, in path then line order."""
+        bound = self.bindings()
+        return [row for row in self.rows if row.registry is None
+                and not any(declared.name in bound for declared in row.names)]
 
     def row_of(self, number: int) -> DeclaringRow | None:
         """The row declaring entry `number` in this tree: the first, in path then line order, holding a name the ledger
@@ -339,6 +362,27 @@ class NamesJudgement:
         return kept[3].get(number)
 
 
+def _rows_as_recorded(path: str, head: LedgerHead | None, slugs: str) -> list[DeclaringRow]:
+    """The rows the Ledger records in the declaring file at `path`: what stands for its rows where a reader failed on the
+    file (ADR-40.2.5), so that no name is refused for want of reading it. Each is at the file's first line,
+    and holds the names the Ledger binds to its number and has not released."""
+    if head is None:
+        return []
+    bindings = {bound.name: bound for bound in head.names}
+    rows = []
+    for row in head.rows:
+        if row.locator.rpartition("#")[0] != path:
+            continue
+        primary = ledger_primary(row, bindings, slugs)
+        names = [name for name, bound in bindings.items() if bound.number == row.number and bound.state != RELEASED]
+        names.sort(key=lambda name: name != primary)
+        if names:
+            rows.append(DeclaringRow(path, 1, tuple(DeclaredName(name, at == 0, path, 1, 0, 0)
+                                                    for at, name in enumerate(names)), (), None, ""))
+    return rows
+
+
+@leftout.of_tree(3)
 def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tree,
                 index: DerivedIndex) -> NamesJudgement:
     """The global registry of `state`, the configuration that judges `tree`, in `tree` against the ledger head `head`
@@ -351,9 +395,9 @@ def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tr
     contents = tree.read_many(list(registry.files))
     rows = registry_rows(state)
     for path in sorted(registry.files, key=lambda name: name.encode("utf-8", "surrogateescape")):
-        found, errors = declaring_rows(path, contents.get(path), registry)
-        rows.extend(found)
-        judgement.errors.extend(errors)
+        found = declaring_rows(path, contents.get(path), registry)
+        judgement.errors.extend(found[1])
+        rows.extend(_rows_as_recorded(path, head, state.slugs) if found is UNREAD_ROWS else found[0])
     judgement.rows = sorted(rows, key=_path_order)
     declared = set(judgement.declared())
     released = {bound.name for bound in (head.names if head is not None else ()) if bound.state == RELEASED}
@@ -460,15 +504,17 @@ def _tips(git: Git, tree: Tree) -> tuple[str, ...]:
     return (tree.commit, *(merge_heads(git) if tree.kind in ("index", "worktree") else ()))
 
 
-def _versions(git: Git, tips: tuple[str, ...], path: str) -> list[bytes]:
-    """Every version of `path` a commit reachable from `tips` holds. `--full-history` keeps git from following one
-    parent of a merge whose file equals that parent's, the simplification that would drop the side a merge brought."""
+def _versions(git: Git, tips: tuple[str, ...], path: str) -> list[tuple[str, bytes]]:
+    """Every version of `path` a commit reachable from `tips` holds, each with a commit that wrote it. `--full-history`
+    keeps git from following one parent of a merge whose file equals that parent's, the simplification that would drop
+    the side a merge brought."""
     out = git.check("log", "--full-history", "--diff-merges=first-parent", "--root", "--raw",
                     "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--", path).stdout
-    blobs = sorted({record.new_blob for record in parse_raw(out)
-                    if record.status in ("A", "M", "T") and record.new_mode.startswith("100")})
-    found = git.read_objects(blobs) if blobs else {}
-    return [found[blob][1] for blob in blobs if found.get(blob)]
+    wrote = {record.new_blob: token[:end].decode("ascii") for token in out.split(b"\x01")[1:]
+             for end in [token.index(b"\0")] for record in parse_raw(token[end:])
+             if record.status in ("A", "M", "T") and record.new_mode.startswith("100")}
+    found = git.read_objects(sorted(wrote)) if wrote else {}
+    return [(wrote[blob], found[blob][1]) for blob in sorted(wrote) if found.get(blob)]
 
 
 def _configurations(git: Git, tips: tuple[str, ...], index: DerivedIndex) -> dict[str, list[tuple]]:
@@ -481,8 +527,8 @@ def _configurations(git: Git, tips: tuple[str, ...], index: DerivedIndex) -> dic
     cached = index.get("name-history", key)
     if cached is None:
         versions = _versions(git, tips, REGISTRIES_FILE)
-        cached = {"registries": sorted({item for data in versions for item in registry_declarations(data)}),
-                  "global": sorted({item for data in versions for item in global_declarations(data)},
+        cached = {"registries": sorted({item for _, data in versions for item in registry_declarations(data)}),
+                  "global": sorted({item for _, data in versions for item in global_declarations(data)},
                                    key=lambda item: (*item[:3], item[3] or ""))}
         index.put("name-history", key, {kind: [list(item) for item in items] for kind, items in cached.items()})
     return {kind: [tuple(item) for item in items] for kind, items in cached.items()}
@@ -510,15 +556,25 @@ def names_seen(git: Git, registry: GlobalRegistry, tree: Tree, index: DerivedInd
             key = {"tips": list(tips), "path": path, "column": column, "aliases": aliases}
             cached = index.get("name-history", key)
             if cached is None:
-                cached = sorted({declared.name for data in _versions(git, tips, path)
-                                 for row in declaring_rows(path, data, reader)[0] for declared in row.names})
-                index.put("name-history", key, cached)
+                whole = leftout.whole()
+                cached = sorted({declared.name for commit, data in _versions(git, tips, path)
+                                 for row in _rows_at(commit, path, data, reader) for declared in row.names})
+                if whole():
+                    index.put("name-history", key, cached)
             names.update(cached)
         if tree.kind in ("index", "worktree") and path in registry.files:
-            data = index_beneath(git, tree).read_many([path]).get(path)
-            names.update(declared.name for row in declaring_rows(path, data, registry)[0] for declared in row.names)
+            staged = index_beneath(git, tree)
+            with leftout.of(staged):
+                names.update(declared.name for row in declaring_rows(path, staged.read_many([path]).get(path), registry)[0]
+                             for declared in row.names)
         seen.update((name, path) for name in names)
     return seen
+
+
+def _rows_at(commit: str, path: str, data: bytes | None, reader: GlobalRegistry) -> list[DeclaringRow]:
+    """The declaring rows of the version `data` of the file at `path`, that of `commit`."""
+    with leftout.older(commit):
+        return declaring_rows(path, data, reader)[0]
 
 
 def registries_seen(git: Git, tree: Tree, index: DerivedIndex, head: LedgerHead | None) -> dict[str, str]:
@@ -904,9 +960,29 @@ def declared_at(git: Git, commit: str | None, registry: GlobalRegistry) -> froze
     readers = own or [(path, registry) for path in registry.files]
     files = CommitTree(git, DEFAULT, commit).read_many([path for path, _ in readers])
     for path, reader in readers:
-        rows, _ = declaring_rows(path, files.get(path), reader)
-        names.extend(declared.name for row in rows for declared in row.names)
+        names.extend(declared.name for row in _rows_at(commit, path, files.get(path), reader) for declared in row.names)
     return frozenset(names)
+
+
+def named_by_number(named: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
+    """What a Citation of the Global registry's number `number` stands for (ADR-23.2.10), as `(name, address)`, one of
+    them or neither: the name of an active entry, its primary one, as the row that declares it in the judged tree
+    writes it first; a retired entry's successor's, the one its Ledger records, or that successor's address where it is
+    an entry of another registry, whose number is no number of this one; neither for a retired entry with none, a
+    released one, a number never granted, an entry no row of the tree declares, and every number that only counts the
+    rows (`NamesJudgement.counted`)."""
+    if named.counted:
+        return None, None
+    status = named.entries.get(number)
+    if status == RETIRED:
+        successor = successors(named.head, state.as_declared).get(number)
+        parsed = grammar.parse(successor) if successor is not None else None
+        if parsed is not None and parsed.prefix not in named.registry.prefixes:
+            return None, successor
+        number = parsed.number if parsed is not None else None
+        status = named.entries.get(number) if number is not None else None
+    row = named.row_of(number) if status == BOUND else None
+    return (row.names[0].name if row is not None else None), None
 
 
 def projected_only(git: Git, state: DesiredState, judgement: NamesJudgement) -> bool:

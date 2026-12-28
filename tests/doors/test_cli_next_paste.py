@@ -282,10 +282,10 @@ class _Package:
         return []
 
     def _returned(self, module: Path, function: ast.AST) -> list[tuple[Path, ast.AST]]:
-        """What a call of `function` returns: of the functions of that name, the one that a bare name's import names, or that of
-        the module that stands before the dot."""
+        """What a call of `function` returns: of the functions of that name, the one that a bare name's import names, else
+        the one of its own module, or that of the module that stands before the dot."""
         found = self.returns.get(_name(function), [])
-        source = self.imported.get((module, _name(function))) if isinstance(function, ast.Name) else \
+        source = self.imported.get((module, _name(function)), module.stem) if isinstance(function, ast.Name) else \
             _name(function.value) if isinstance(function, ast.Attribute) and isinstance(function.value, ast.Name) else None
         return [(path, value) for path, value in found if path.stem == source] or found
 

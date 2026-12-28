@@ -23,6 +23,7 @@ from collections import deque
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Collection, Iterable
 
+from ..foundation import leftout
 from ..foundation.gitio import Git
 from ..foundation.wire import canonical_json
 from ..registries.index import DerivedIndex
@@ -390,7 +391,8 @@ class Neighbours:
         held = self.index.get("neighbours", key)
         if held is None:
             held = self._among(cited, former, texts)
-            self.index.put("neighbours", key, held)
+            if leftout.complete():
+                self.index.put("neighbours", key, held)
         return {cited[at][:2] for at in held}
 
     def _among(self, cited: list[tuple[str, int, str, str, frozenset[str]]], former: dict[str, str],

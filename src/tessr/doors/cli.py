@@ -23,12 +23,13 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
 from ..foundation.opened import beyond
-from ..foundation.runtime import is_terminal, pid_space
+from ..foundation.runtime import current_folder, is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
                                withheld_reason, yes_no)
 
 if TYPE_CHECKING:
+    from ..foundation.walk import Folder
     from .client import Client, Located
 
 CONFIGURATION_HEX = 12
@@ -171,7 +172,7 @@ def _moved(command: str, top: str | None) -> str:
 def _elsewhere(top: Path) -> str | None:
     """`top` where the reader stands in another folder, else None: this process's folder, or, in a hook, which git runs
     at the top, the one its command was run in (`GIT_PREFIX`)."""
-    here = Path.cwd() / os.environ.get(PREFIX_ENV, "")
+    here = current_folder() / os.environ.get(PREFIX_ENV, "")
     return None if here.resolve() == top.resolve() else top.as_posix()
 
 
@@ -1381,15 +1382,15 @@ def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
 
     if command.split(" ", 1)[0] in OWN_REPOSITORY:
         try:
-            return Located(find_worktree(Path.cwd()))
+            return Located(find_worktree(current_folder()))
         except TesseraError:
             if command != "setup converge":
                 raise
-            served = locate(Path.cwd(), kb)
+            served = locate(current_folder(), kb)
             if served.kb is None:
                 raise
             return served
-    located = locate(Path.cwd(), kb)
+    located = locate(current_folder(), kb)
     if located.clone is not None and command not in FOLDER_READS:
         raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "
                    f"it, {located.clone}, and changes nothing in it from here", "a read: tessr brief, resolve, status, "
@@ -1398,26 +1399,28 @@ def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
     return located
 
 
-def _merge_folder(named: str | None) -> Path:
-    """The knowledge folder `tessr kb merge` reads (ADR-30.2.8): the one it names, else the one found as every command
-    finds it outside a clone (ADR-30.2.7). Inside a clone none is found, and `TESSR_KB_DIR` is not read there: refused
+def _merge_folder(named: str | None) -> tuple[Path, Folder]:
+    """The knowledge folder `tessr kb merge` reads (ADR-30.2.8), and the same open and judged: the one it names, else the one
+    found as every command finds it outside a clone (ADR-30.2.7). Inside a clone none is found, and `TESSR_KB_DIR` is not read there: refused
     `E-KB-IN-CLONE`, naming the folder to give."""
+    from ..kb import kbfolder as folders
     from .client import Located, survey  # here: only a merge that names no folder looks for one
 
     if named is not None:
         folder = Path(named)
-        if not folder.is_dir():
+        held = folders.opened(folder)
+        if held is None:
             raise fail("E-CLI-USAGE", named, "the knowledge folder is no directory", "a directory holding *.kb.zip "
                        "files and their trust.toml", named, "name a knowledge folder: tessr kb merge <folder>")
-        return folder
-    found = survey(Path.cwd())
+        return folder, held
+    found = survey(current_folder())
     if isinstance(found, Located) and found.kb is not None:
-        return found.kb
+        return found.kb, folders.entered(*folders.ASKED[found.kb])
     if isinstance(found, Located):
         raise fail("E-KB-IN-CLONE", str(found.worktree), "this folder reads a clone of a Tessera repository, so no "
                    "knowledge folder is found here", "a knowledge folder", str(found.worktree),
                    "name the knowledge folder: tessr kb merge <folder>")
-    raise fail("E-CLI-USAGE", str(Path.cwd()), "no knowledge folder is found here", "a folder named by "
+    raise fail("E-CLI-USAGE", str(current_folder()), "no knowledge folder is found here", "a folder named by "
                "TESSR_KB_DIR, or .tessera/kb/ here or above", "none",
                "name the knowledge folder: tessr kb merge <folder>")
 
@@ -1541,7 +1544,9 @@ def _brief_list(args: argparse.Namespace) -> dict[str, Any]:
     if args.offset is not None and args.listed is None:
         raise fail("E-CLI-USAGE", "tessr brief", "--offset pages the block --list names", "--offset with --list",
                    "--offset without --list", f"tessr brief {operand(args.term)} --list cited-by --offset {args.offset}")
-    if args.offset is not None and not (args.offset.isascii() and args.offset.isdigit()):
+    from ..foundation.numbers import number_of  # here: no command but this one loads it
+
+    if args.offset is not None and number_of(args.offset) is None:
         raise fail("E-CLI-USAGE", "tessr brief", "--offset is a position in the block", "--offset 0 or more",
                    f"--offset {args.offset}", f"tessr brief {operand(args.term)} --list {args.listed}")
     if args.listed is None:
@@ -1562,7 +1567,7 @@ def _was(args: argparse.Namespace) -> dict[str, list[str]]:
 def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[str, str, dict[str, Any] | None]:
     """The engine request the command `command` (its path, `fix renumber`) sends for `args`."""
     if command == "kb import":
-        return "POST", "/v1/kb/import", {"path": os.path.abspath(args.file)}
+        return "POST", "/v1/kb/import", {"path": os.path.join(os.getcwd(), args.file)}
     if command == "status":
         if args.registry is None:
             return "GET", "/v1/status", dict(LAZY_FETCH)
@@ -1773,8 +1778,9 @@ a move notice, a sync notice, a configuration notice, a scope notice and a name 
 horizon notice and a debt notice, one each; a moves notice, one (ADR-26.2.24.13, ADR-5.2); a ledger notice, two
 (ADR-2.2); a title notice, one (ADR-5.2); a notice of a squash or of a rewritten work, two, but for `ONE_LINE_NOTICES`,
 and an Anchor's after it, one (ADR-6.2). A `next:` line that follows those goes with them."""
-ONE_LINE_NOTICES = ("tessr: notice[squash]: this squash lists", f"tessr: notice[rewrite]: {EACH_CHOICE}")
-"""The first words of the forms of a notice of two lines that name nothing to run, so have one."""
+ONE_LINE_NOTICES = ("tessr: notice[squash]: this squash lists", f"tessr: notice[rewrite]: {EACH_CHOICE}",
+                    "tessr: notice[unread]: ")
+"""The first words of the notices that name nothing to run, so have one line."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -1904,7 +1910,7 @@ def _post_merge(reached: Callable[[], Client], git: Git, colour: _Colour) -> int
     parents = read.text.split() if read.returncode == 0 else []
     if len(parents) != 3 or parents[0] != parents[2]:
         return EXIT_OK
-    captured = io.StringIO()
+    captured, payload = io.StringIO(), {}
     with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
         try:
             _, payload = reached().request("POST", "/v1/check", {"tree": "HEAD", "changed": False, "fetched": False,
@@ -1915,6 +1921,7 @@ def _post_merge(reached: Callable[[], Client], git: Git, colour: _Colour) -> int
             print(colour.errors(str(exc)), file=sys.stderr)
             code = exc.exit_code
     if code == EXIT_OK:
+        _notice_unread(payload, colour)
         return code
     print(captured.getvalue().rstrip("\n"))
     print(POST_MERGE_REFUSED)
@@ -1972,9 +1979,10 @@ def _judged_rewrite(reached: Callable[[], Client], tips: list[str], word: str, c
         judged = answer.get("judged") is True
     except (TesseraError, Uninstalled) as caught:
         exc = caught if isinstance(caught, TesseraError) else uninstalled(caught)
-        judged, errors, code = False, exc.to_json(), exc.exit_code
+        answer, judged, errors, code = {}, False, exc.to_json(), exc.exit_code
     if errors:
         print(colour.errors(rendered(errors, CHECK_SUGGESTS)))
+    _notice_unread(answer, colour)
     if judged:
         return answer, code
     for tip in tips:
@@ -2888,7 +2896,7 @@ def _configuration_part(payload: dict[str, Any]) -> str:
     configuration = payload["configuration"]
     if configuration["source"] != "default":
         return _source_line(payload, configuration)
-    lands = (f", and takes effect once it lands on {configuration['branch']}"
+    lands = (f", and takes effect once it lands on {configuration.get('branch')}"
              if REGISTRIES_FILE in configuration["worktree_differs"] else "")
     differs = f" (your working tree differs{lands})" if configuration["worktree_differs"] else ""
     return f"default branch {configuration['commit'][:CONFIGURATION_HEX]}{differs}"
@@ -2933,7 +2941,9 @@ def _registry_text(payload: dict[str, Any], verbose: bool, paint: _Paint) -> str
     if item.get("fetched") is False:
         lines = [f"{head}unknown (ledgers not fetched){forms}"]
     elif item["counter"] is None:
-        lines = [f"{head}none (no ledger; its initialisation does not decide everything){forms}"]
+        why = (": its numbers here only count the rows" if _names_missing(payload)
+               else "; its initialisation does not decide everything")
+        lines = [f"{head}none (no ledger{why}){forms}"]
     else:
         counter = f'{item["counter"]} ({PROJECTED})' if item.get("projected") else item["counter"]
         lines = [f'{head}{counter} · {counts["active"]} active, {counts["retired"]} retired, '
@@ -3320,6 +3330,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return note_text(payload)
     if command == "status" and payload.get("mode") == KNOWLEDGE_MODE:
         return _knowledge_text(payload)
+    if command in PREVIEWING:
+        _tell_texts(payload)
     if command == "kb import":
         return "\n".join([*(f"imported {_part_line(part)}" for part in payload["imported"]),
                           f"lasts: {payload['lasts']}", paint.next(payload["next"])])
@@ -3334,7 +3346,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return brief_text(payload, paint, verbose)
     if command == "find":
         from .found import find_text
-        return find_text(payload, paint.next, stamp_line(payload["coordinate"], payload, _ledgers_part(payload)))
+        return find_text(payload, paint.next, stamp_line(payload["coordinate"], payload, _ledgers_part(payload))
+                         if "ledger_digest" in payload else None)  # several parts of a knowledge base share no stamp
     if command == "setup hooks":
         wrote = "would write" if payload.get("plan") else "wrote"
         return "\n".join([*(f"{wrote if hook['changed'] else 'unchanged'} {hook['path']}" for hook in payload["hooks"]),
@@ -3483,8 +3496,12 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "setup declare" and payload["declared"].get("global"):
         return _global_declared_text(payload, paint)
     if command == "setup horizon":
-        lines = [horizon_notice(item, paint) for item in payload["frees"]] or [
-            f"the horizon {payload['start'][:HORIZON_HEX]} {'would free' if payload['plan'] else 'frees'} no number"]
+        unread = any(item["commit"] is not None for item in payload.get("unread_files", ()))
+        lines = [horizon_notice(item, paint) for item in payload["frees"]]
+        if unread or not lines:
+            lines.append(f"the horizon {payload['start'][:HORIZON_HEX]} " + (
+                "may free a number that a version not read states" if unread else
+                "would free no number" if payload["plan"] else "frees no number"))
         lines.extend(f"{'carried' if payload['written'] else 'would carry'} debt: {item['from']} -> {item['to']}"
                      for item in payload.get("debt_renames", ()))
         lines.extend(f"{'dropped' if payload['written'] else 'would drop'} debt: {path} (no finding left)"
@@ -3628,13 +3645,14 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "resolve":
         if payload["state"] == "retired":
             chain = "; ".join(f"superseded by {_hop(hop)}, {hop['state']}" for hop in payload.get("superseded_by", []))
-            return (f"{payload['address']}\tretired" + (f"\t{payload['reason']}" if payload["reason"] else "")
+            return (f"{payload['address']}\tretired" + (f"\t{payload['reason']}" if payload.get("reason") else "")
                     + (f"\t({chain})" if chain else ""))
-        lines, spans = payload["lines"], payload["bytes"]
+        lines, spans = payload.get("lines"), payload.get("bytes")  # a knowledge base's view can hide both, and a card has no path
         moved = (f"\t(moved from {payload['followed_from']})" if "followed_from" in payload
                  else f"\t(recorded as {payload['recorded_as']}, until tessr sync)" if "recorded_as" in payload else "")
-        return (f"{payload['address']}\t{payload['path']}:{lines[0]}-{lines[1]}\tbytes {spans[0]}-{spans[1]}"
-                f"\t{payload['state']}{moved}")
+        return (f"{payload['address']}\t{payload['path'] or payload.get('text_absent', '')}"
+                + (f":{lines[0]}-{lines[1]}" if lines else "") + (f"\tbytes {spans[0]}-{spans[1]}" if spans else "")
+                + f"\t{payload['state']}{moved}")
     if command == "registry migrate":
         lines = [payload["diff"].rstrip("\n")] if payload["diff"] else ["nothing to migrate"]
         lines.extend(f"{_rewrote(payload)} {item['from']} -> {item['to']} at {item['path']}:{item['line']}:"
@@ -3660,6 +3678,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines.extend(f"{path} stays (untracked)" for path in payload["untracked"])
         lines.extend(f"stays: {path} (no entry: adopt it where its registry is, or move it yourself)"
                      for path in payload["stays"])
+        lines.extend(f"not deleted: {visible(item['path'])} (the old text of {visible(item['of'])}: delete it yourself)"
+                     for item in payload.get("kept", ()))
         lines.extend(f"staged {path} (not committed)" for path in payload["staged"] if not payload["plan"])
         if payload["next"] is not None:
             lines.append(paint.next(payload["next"]))
@@ -3752,6 +3772,23 @@ def _creation_lines(names: list[dict[str, Any]] | tuple[()]) -> list[str]:
     creation's line."""
     return [f'  would bind "{item["name"]}" to {item["id"]}: {quantity(item["citations"], "citation", "citations")} '
             f'in {quantity(item["files"], "file", "files")}' for item in names]
+
+
+PREVIEWING = ("mint", "adopt", "retire", "ledger restore")
+"""The commands whose answer may preview the citations of names."""
+
+
+def _tell_texts(payload: dict[str, Any]) -> None:
+    """Give each citation that `payload` previews the text of its line: an answer writes it once, and names that
+    citation in `same_as` of the line's others, which may be listed before it."""
+    names = [name for item in payload.get("names", ()) if isinstance(item, dict) for name in item.get("names", (item,))]
+    lines = [line for item in [*names, payload.get("release", {}), *payload.get("releases", ())]
+             for line in item.get("lines", ())]
+    texts = {(line["path"], f"{line['line']}:{line['column']}"): line["text"] for line in lines
+             if line["text"] is not None}
+    for line in lines:
+        if line["text"] is None:
+            line["text"] = texts[line["path"], line["same_as"]]
 
 
 def _preview_lines(previews: list[dict[str, Any]], plan: bool, held: str | None = None) -> list[str]:
@@ -3880,8 +3917,8 @@ def _name_state(held: dict[str, Any] | None) -> str:
     successor is recorded; empty for an active name."""
     if held is None:
         return ""
-    state = held["state"] if held["restored_from"] is None else f"restored from {held['restored_from']}"
-    return f" · {state}" + (f' · succeeded by "{held["successor"]}"' if held["successor"] is not None else "")
+    state = held.get("state") if held.get("restored_from") is None else f"restored from {held['restored_from']}"
+    return f" · {state}" + (f' · succeeded by "{held["successor"]}"' if held.get("successor") is not None else "")
 
 
 def _brief_head(payload: dict[str, Any], verbose: bool) -> list[str]:
@@ -4489,12 +4526,71 @@ def behind_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 
 def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each Registry `check`, the commit hook or `status` judged by its files alone though a
-    number landed after its declaration, which shows that a Ledger may be missing (ADR-2.2)."""
+    number landed after its declaration, which shows that a Ledger may be missing (ADR-2.2); not the Global registry's,
+    whose rows show none (`unread_names`)."""
     explained = "tessr explain E-ALLOC-ABSENT"
     then = f"fetch the ledgers: tessr system fetch; if this notice stays: {explained}" if payload.get("remote") else explained
     return [f"tessr: {paint.notice('ledger')}: {item['registry']}: this clone holds no ledger of {item['registry']}, though "
             f"{item['landed']} landed after its declaration: this answer reads the files alone, where a retired entry "
-            f"reads as bound\n{paint.next(then, '  ')}" for item in payload.get("missing", ())]
+            f"reads as bound\n{paint.next(then, '  ')}" for item in payload.get("missing", ()) if item["landed"] is not None]
+
+
+def _names_missing(payload: dict[str, Any]) -> list[str]:
+    """The key of the Global registry, where the answer lists it under `missing`: its item names no landed number. A
+    hint's `missing` lists classes, its note printing no number."""
+    return [item["registry"] for item in payload.get("missing", ()) if isinstance(item, dict) and item["landed"] is None]
+
+
+def _unfetched(payload: dict[str, Any]) -> bool:
+    """Whether `check` judged a remote's clone with no answer to the fetch that a missing Ledger starts."""
+    return bool(payload.get("remote")) and payload.get("fetched") is None
+
+
+def unread_names(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[ledger]` of a `check` that lacks the Ledger of the names because its fetch failed (ADR-23.2.6): once
+    one answered, in Local mode, and of the staged tree, which starts none, `--json` alone says it."""
+    if not _unfetched(payload) or payload["coordinate"]["tree"] == "staged":
+        return []
+    return [f"tessr: {paint.notice('ledger')}: {key}: this clone holds no ledger of {key}: this answer reads the files "
+            f"alone, where a retired name reads as bound\n{paint.next(FETCH_NEXT, '  ')}"
+            for key in _names_missing(payload)]
+
+
+def names_notices(payload: dict[str, Any], text: str, paint: _Paint) -> list[str]:
+    """The `notice[ledger]` of an answer whose `text` prints a name's number that is only counted, that was asked by one,
+    or that finds none by `--n` (ADR-23.2.6), its `next:` a plan's own, else by whether the declaration landed and the
+    run's fetch answered; and of one that leaves out names the Ledger does not hold (`unregistered`)."""
+    lines = []
+    uncertain, printed = _uncertain(payload), set(re.findall(r"[\w-]+", text))
+    if uncertain and "resolved" in payload and payload["resolved"]["by"] == "address":
+        printed.add(payload["resolved"]["address"])
+    sought = (any(stage["filter"].startswith("--n ") for stage in payload.get("stages", ()))
+              and not payload["total"]["entries"])
+    for key in {*_names_missing(payload), *(key for key, item in payload.get("projected", {}).items() if "uncertain" in item)}:
+        if not sought and uncertain.isdisjoint(printed):
+            continue
+        then = payload.get("missing_next") or wire.count_next(
+            key not in payload.get("configuration", {}).get("declares", ()), _unfetched(payload))
+        lines.append(f"tessr: {paint.notice('ledger')}: {key}: this clone holds no ledger of {key}: its numbers here only "
+                     f"count the rows\n{paint.next(then, '  ')}")
+    left = payload.get("unregistered")
+    if left is not None:
+        names, key = [literal(name) for name in left["names"]], left["registry"]
+        rest = max(len(names) - 3, 0) + left.get("more", 0)
+        listed = ", ".join(names[:3]) + (f" and {rest} more" if rest else "")
+        files = left["next"].partition("tessr adopt ")[2].removesuffix(" --plan").removeprefix("--plan -- ")
+        said = (f"holds no number for {listed}, which {files} declares" if names else
+                f"does not hold every name that {files} declares, and this answer may leave one out")
+        lines.append(f"tessr: {paint.notice('ledger')}: {key}: this clone's ledger of {key} {said}\n"
+                     f"{paint.next(left['next'], '  ')}")
+    return lines
+
+
+def _uncertain(value: Any) -> set[str]:
+    """Every number that an answer says is only counted."""
+    if isinstance(value, dict):
+        return {*value.get("uncertain", ()), *(number for item in value.values() for number in _uncertain(item))}
+    return {number for item in value for number in _uncertain(item)} if isinstance(value, list) else set()
 
 
 LACKED_NAMED = 5
@@ -5179,8 +5275,15 @@ def _reader_left(descriptor: int) -> None:
     os.close(devnull)
 
 
-def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour, verbose: bool = False,
-           selection: _Selection | None = None, changed: bool = False, debt: bool = False) -> int:
+def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour, *told: Any, **asked: Any) -> int:
+    """`_printed`, then what the answer says it leaves out (`_notice_unread`)."""
+    code = _printed(payload, command, as_json, colour, *told, **asked)
+    _notice_unread(payload, colour)
+    return code
+
+
+def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour, verbose: bool = False,
+             selection: _Selection | None = None, changed: bool = False, debt: bool = False) -> int:
     """`payload`, the answer to `command` (its path, `fix renumber`), printed: as JSON, a refusal on standard error, or
     its text, a stamped command's stamp in full under `verbose`, and `fix --plan`'s always (ADR-26.2.20); the exit
     code. `check` prints the findings on standard error and the rest on standard output, `fix --plan` its plan alone
@@ -5254,7 +5357,11 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                     if command == "check" else []:
                 print(notice)
             how = None if command != "check" or changed or "debt" not in payload else LISTED if debt else COUNTED
-            print(_human("check", payload, colour.out, verbose or command == "fix", how))
+            text = _human("check", payload, colour.out, verbose or command == "fix", how)
+            for notice in names_notices(payload, text, colour.err) or (
+                    unread_names(payload, colour.err) if command == "check" else []):
+                print(notice, file=sys.stderr)
+            print(text)
             for line in floor_notices(shown_answer(payload), colour.out):
                 print(line)
         return payload["exit"]
@@ -5279,7 +5386,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                        if command == "status" else []),
                      *floor_notices(payload, colour.out)]:
             print(line)
-        for line in passed_lines(payload, colour.err):
+        for line in [*passed_lines(payload, colour.err),
+                     *names_notices(payload, text, colour.err)]:
             print(colour.errors(line), file=sys.stderr)
         if "refusal" in payload:
             print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)
@@ -5469,7 +5577,7 @@ HOOK_WRITES = frozenset({"mint", "sync", "adopt", "relink", "fix", "fix renumber
 """The commands that write what a commit will carry, which name `tessr setup hooks` in a clone with no pre-commit hook
 whether or not standard error is a terminal, and on a terminal only under `--plan`, which writes nothing
 (ADR-26.2.24.5)."""
-HOOK_PATH = "hooks/pre-commit"
+HOOK = "pre-commit"
 UNHOOKED = "no pre-commit hook: its commits are not checked"
 UNTOLD = "no post-rewrite hook: what a rebase moves is not checked"
 
@@ -5500,10 +5608,10 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     """What this run says before it names `tessr setup hooks` after its output (ADR-26.2.16, ADR-26.2.24.5): a command of
     `HOOK_WRITES` that wrote, whatever standard error is; one of `HOOK_READS`, `check` not on the staged tree, or of
     `HOOK_WRITES` under `--plan`, with standard error a terminal; never under `--json` or after a refusal; `UNHOOKED` in
-    a clone where `git rev-parse --git-path hooks/pre-commit` names no file, `UNTOLD` in one whose pre-commit hook is
-    Tessera's and which has no post-rewrite hook, as an earlier build left it (ADR-26.2.18). None otherwise, and
-    where that git fails, the act being done, or where root leaves that folder alone (ADR-3.2.2). The line is the CLI
-    door's: no engine request carries it."""
+    a clone where git runs no `pre-commit` file, or one of a folder that Windows and git take for two
+    (`hooksfolder.hook_path`), `UNTOLD` in one whose pre-commit hook is Tessera's and which has no post-rewrite hook, as an
+    earlier build left it (ADR-26.2.18). None otherwise, and where git does not tell that folder, the act being done, or
+    where root leaves it alone (ADR-3.2.2). The line is the CLI door's: no engine request carries it."""
     if args.json or "error" in payload or command not in HOOK_READS | HOOK_WRITES:
         return None
     wrote = command in HOOK_WRITES and not getattr(args, "plan", False)
@@ -5511,13 +5619,14 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
         return None
     if command == "check" and args.tree == "staged":
         return None
+    from ..foundation import hooksfolder, ownfiles
+
     try:
-        asked = Git(worktree).run("rev-parse", "--git-path", HOOK_PATH)
+        hook = hooksfolder.hook_path(Git(worktree), HOOK)
+    except hooksfolder.TwoFolders:
+        return UNHOOKED
     except TesseraError:
         return None
-    if asked.returncode != 0:
-        return None
-    hook = worktree / asked.text.strip()
     if beyond(hook):
         return None
     if not (clonefiles.is_file(hook) or clonefiles.is_link(hook)):
@@ -5525,10 +5634,33 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     told = hook.with_name(wire.POST_REWRITE)
     if clonefiles.is_file(told) or clonefiles.is_link(told):
         return None
-    from ..foundation import ownfiles
-
-    script = ownfiles.configured(worktree, worktree / ownfiles.GIT, hook)
+    try:
+        script = ownfiles.configured(worktree, hook)
+    except ownfiles.LeadsOut:
+        return None
     return UNTOLD if script is not None and script.startswith(b"#!/bin/sh\n# Tessera pre-commit hook") else None
+
+
+def _notice_unread(payload: dict[str, Any], colour: _Colour) -> None:
+    """`notice[unread]` on standard error, after standard output is flushed (ADR-40.2.5): one for each file
+    the answer leaves out because a reader failed on it, then for the first `UNREAD_NAMED` older versions of one, and the
+    count of the others."""
+    files = payload.get("unread_files", [])
+    if files and not sys.stdout.closed:
+        sys.stdout.flush()
+    said = [f"{visible(item['path'])}: {visible(item['reason'])}; this answer leaves it out"
+            for item in files if item["commit"] is None]
+    older = [f"{visible(item['path'])} at {item['commit'][:12]}: {visible(item['reason'])}; what it would have shown is "
+             "not checked" for item in files if item["commit"] is not None]
+    said += older[:UNREAD_NAMED]
+    if len(older) > UNREAD_NAMED:
+        said.append(f"and {len(older) - UNREAD_NAMED} more (--json lists every one)")
+    for line in said:
+        print(f"tessr: {colour.err.notice('unread')}: {line}", file=sys.stderr)
+
+
+UNREAD_NAMED = 5
+"""How many older versions `notice[unread]` names."""
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
@@ -5720,7 +5852,7 @@ def _own_policy(client: Any) -> Callable[[Path], bytes]:
     def read(path: Path) -> bytes:
         from ..foundation import ownfiles
 
-        found = ownfiles.configured(client.worktree, client.worktree / ownfiles.GIT, Path.cwd() / path)
+        found = ownfiles.configured(client.worktree, current_folder() / path)
         if found is None:
             absent = errno.EISDIR if os.path.isdir(path) else errno.ENOENT
             raise OSError(absent, os.strerror(absent), str(path))
@@ -5733,6 +5865,7 @@ def _graph_read(client: Any) -> Callable[[str], dict[str, Any]]:
     an answer that refuses the read raised as the refusal it carries, printed as every refusal of `tessr` is."""
     def read(tree: str) -> dict[str, Any]:
         _, payload = client.request("POST", "/v1/graph", {"tree": tree})
+        _notice_unread(payload, _Colour.decided("auto"))
         if "error" in payload:
             refused = payload["error"]
             raise TesseraError([Diagnostic.from_json(item) for item in refused] if isinstance(refused, list)
@@ -5806,7 +5939,7 @@ def _run(argv: list[str] | None) -> int:
             return verify(args)
         if command == "kb merge":
             from ..kb.merge import command as merge
-            return merge(args, _merge_folder(args.folder))
+            return merge(args, *_merge_folder(args.folder))
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
             return serve_mcp(args.client, args.kb)

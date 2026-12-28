@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, Any, Collection, Mapping, NamedTuple
 
 from ..documents import address as grammar
 from ..foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError, operand
+from ..foundation.numbers import MAX_DIGITS, number_of
 from ..foundation.slug import casefold, slug
 from ..foundation.spelling import distance, one_apart
 from ..config.config import Registry
@@ -98,10 +99,14 @@ def candidates(graph: Graph, argument: str, code: str,
                excluded: frozenset[str] = frozenset()) -> tuple[dict[str, Any], ...]:
     """The suggestions of the resolution refusal `code` for `argument`, nearest first, at most `LIMIT`: the one
     candidate function of "did you mean", read by refusals and by the prompt hint's near class (ADR-22), which passes
-    as `excluded` the Addresses that are no candidate (the project's own Entry, ADR-22.2)."""
+    as `excluded` the Addresses that are no candidate (the project's own Entry, ADR-22.2). A name's number that is only
+    counted says so, `uncertain`, and has no name beside it where the argument is a number (ADR-23.2.6)."""
     ranked = {"E-RESOLVE-UNKNOWN": _unknown, "E-RESOLVE-SECTION": _section, "E-RESOLVE-ADDRESS": _address,
               "E-BRIEF-TERM": _term}[code](graph, argument)
-    return _kept(graph, argument, ranked, excluded)
+    items = _kept(graph, argument, ranked, excluded)
+    if graph.names is None or not graph.names.counted:
+        return items
+    return tuple({**item, "uncertain": [item["address"]]} if graph.is_global(item["address"]) else item for item in items)
 
 
 def addressed(source: Any, argument: str, excluded: frozenset[str] = frozenset()) -> tuple[dict[str, Any], ...]:
@@ -162,7 +167,7 @@ def _title(graph: Graph, registry: Registry, entry: EntryState) -> str | None:
 def one_edit(number: int) -> set[int]:
     """The numbers whose digit string is at Damerau–Levenshtein distance 1 from `number`'s (`distance`): one digit
     inserted, deleted or replaced, or two adjacent digits swapped. An empty string, or a longer one that opens on a
-    zero, writes no number, since `str` never writes one so; nor does one of more than `grammar.MAX_DIGITS` digits.
+    zero, writes no number, since `str` never writes one so; nor does one of more than `MAX_DIGITS` digits.
     Spelled out rather than measured against every number held, so a lookup of each costs the same whatever the
     Registry's size."""
     digits = str(number)
@@ -170,7 +175,7 @@ def one_edit(number: int) -> set[int]:
     spelled |= {digits[:at] + digit + digits[at:] for at in range(len(digits) + 1) for digit in DIGITS}
     spelled |= {digits[:at] + digit + digits[at + 1:] for at in range(len(digits)) for digit in DIGITS}
     spelled |= {digits[:at] + digits[at + 1] + digits[at] + digits[at + 2:] for at in range(len(digits) - 1)}
-    return {int(text) for text in spelled if text != digits and 0 < len(text) <= grammar.MAX_DIGITS
+    return {int(text) for text in spelled if text != digits and 0 < len(text) <= MAX_DIGITS
             and (text[0] != "0" or text == "0")}
 
 
@@ -215,7 +220,7 @@ def _unknown_global(graph: Graph, parsed: grammar.Address) -> list[tuple[Any, st
         state = graph.names.entries[number]
         if state not in (BOUND, RETIRED):
             continue
-        row = global_row(graph.tree, graph.names, number) if state == BOUND else None
+        row = global_row(graph.tree, graph.names, number) if state == BOUND and not graph.names.counted else None
         why = "distance 1" + (RETIRED_SUGGESTION if state == RETIRED else "")
         found.append(((abs(number - parsed.number), number), graph.state.names.entry_id(number),
                       row["name"] if row is not None else None, why))
@@ -284,7 +289,7 @@ def _padded(graph: Graph, address: str) -> list[tuple[Any, str, str | None, str]
         state = graph.names.entries.get(parsed.number) if graph.names is not None else None
         if state not in (BOUND, RETIRED) or parsed.segments:
             return []
-        row = global_row(graph.tree, graph.names, parsed.number) if state == BOUND else None
+        row = global_row(graph.tree, graph.names, parsed.number) if state == BOUND and not graph.names.counted else None
         return [(CASE, address, row["name"] if row is not None else None,
                  "padded" + (RETIRED_SUGGESTION if state == RETIRED else ""))]
     registry = graph.prefixes[parsed.prefix]
@@ -307,7 +312,7 @@ def _address_candidates(graph: Any, argument: str) -> list[tuple[Any, str, str |
     match = _LOOSE_ID.match(argument)
     if match is None:
         return []
-    prefix, number, rest = match.group(1), grammar.number_of(match.group(2)), match.group(3)
+    prefix, number, rest = match.group(1), number_of(match.group(2)), match.group(3)
     if number is None:
         return []
     folded = casefold(prefix)

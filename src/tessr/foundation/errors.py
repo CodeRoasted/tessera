@@ -375,8 +375,9 @@ CATALOG: dict[str, Code] = {
         (
          "No engine answered within 15 s of being started, this process cannot create the socket it reaches its"
          " engine with, a directory stands where the engine writes its state file, a link leads a file that Tessera"
-         " names itself out of the clone or into its git directory, or root's command met a clone, a remote or a file that"
-         " another account controls. The refusal's next: line says what to do."),
+         " names itself out of the clone or into its git directory, root's command met a clone, a remote or a file that"
+         " another account controls, the system does not tell the current folder, or, on Windows, a .. follows a link in"
+         " the path of the hooks folder. The refusal's next: line says what to do."),
         "docs/user-guide/019-engine-and-command-line.md#1-the-engine"),
     "E-ENGINE-VERSION": Code(
         EXIT_ENVIRONMENT,
@@ -899,6 +900,19 @@ CATALOG: dict[str, Code] = {
          "conflict. git show :2:<file> prints your side whole, and git show :3:<file> the other one; neither "
          "writes anything."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
+    "E-CHECK-DEPTH": Code(
+        EXIT_REFUSED,
+        (
+         "A markdown file holds more than 32 block quotes and list items, images, or parentheses of a link "
+         "destination, inside one another. What passes that is read as plain text, not as a page shows it, so a "
+         "Citation could hide there. Nest it less."),
+        "docs/user-guide-depth/008-citing-in-depth.md#283-a-file-nested-very-deep"),
+    "E-CHECK-BINARY": Code(
+        EXIT_REFUSED,
+        (
+         "A markdown file holds a NUL byte in its first 8,000 bytes, so git calls it binary and its citations are "
+         "not read. Save it as UTF-8 text with no NUL byte."),
+        "docs/user-guide-depth/008-citing-in-depth.md#284-a-markdown-file-with-a-nul-byte"),
     "E-DEBT-STALE": Code(
         EXIT_REFUSED,
         (
@@ -1700,8 +1714,9 @@ def _repeated(text: str) -> bool:
     return True
 
 
-_NO_WORD = re.compile("[ ,?'()&:]")
-"""What no single word holds: a plain text with one of these is bounded by its quotes, or its reader takes it for ours."""
+_NO_WORD = re.compile(r"[ ,?'()&]|(?<!\A[A-Za-z]):|:(?!/)")
+"""What no single word holds: a plain text with one of these is bounded by its quotes, or its reader takes it for ours. The
+colon of a drive, at the start of a path of Windows, is of its word."""
 
 
 def in_next(text: str, otherwise: str, quotes: bool = False) -> str:
@@ -1760,6 +1775,11 @@ def listed_in_next(names: Iterable[str], what: str) -> str:
     is not plain."""
     named = [in_next(name, "") for name in names]
     return ", ".join(named) if all(named) else f"the {what}{'' if len(named) == 1 else 's'} named above"
+
+
+def unrepeated(text: str, words: str) -> str:
+    """What `found` adds, after `words`, of a `text` that the `next:` cannot repeat (`in_next`): nothing where it can."""
+    return "" if in_next(text, "") else f"{words} {visible(text)}"
 
 
 def branch_in_next(branch: str, quotes: bool = False) -> str:

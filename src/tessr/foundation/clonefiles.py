@@ -27,15 +27,13 @@ from typing import TypeVar
 
 from .environment import may
 from .errors import TesseraError
-from .opened import Foldered, Linked, Misplaced, is_root, linked, moved, read, spot, spot_in, stream_at
+from .opened import LINK_MET, Foldered, Linked, Misplaced, is_root, link_text, linked, moved, opened_regular, read, spot, spot_in, stream, stream_at
 
 Name = str | bytes | os.PathLike[str]
 T = TypeVar("T")
 UNFOLLOWED = (os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
               | getattr(os, "O_CLOEXEC", 0))
 """Opens a file to read it, never through a link in its place, nor waiting for a pipe's writer."""
-LINK_MET = frozenset({errno.ELOOP, errno.EMLINK})
-"""What the system answers `UNFOLLOWED` where a link stands."""
 
 
 _TOLD: contextvars.ContextVar[Callable[[Misplaced], TesseraError] | None] = contextvars.ContextVar("told", default=None)
@@ -172,7 +170,7 @@ def runs(path: Name) -> bool:
 def content(path: Name) -> bytes:
     """The bytes of the file `path`."""
     if not is_root():
-        with open(path, "rb") as file:
+        with stream(path) as file:
             return file.read()
     return _read(lambda: read(path)[0])
 
@@ -190,8 +188,10 @@ def read_regular(path: Name) -> bytes | None:
         if refusal.errno in LINK_MET:
             return None
         raise
+    if not opened_regular(fd):
+        return None
     with open(fd, "rb") as file:
-        return file.read() if stat.S_ISREG(os.fstat(fd).st_mode) else None
+        return file.read()
 
 
 def judged(path: Name) -> bytes:
@@ -235,7 +235,7 @@ def content_in(folder: Path, path: str) -> bytes:
 def target(path: Name) -> str:
     """What the link `path` names."""
     with spot(path) as at:
-        return os.readlink(path if at.folder is None else at.name, dir_fd=at.folder)
+        return link_text(at.name, at.folder)
 
 
 def names(folder: Name) -> list[str]:

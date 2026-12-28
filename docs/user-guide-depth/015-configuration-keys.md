@@ -205,6 +205,9 @@ These are the keys every configuration holds, and the ones each Registry needs:
 | `horizon.start` | Optional: a full commit id, the Horizon. It is a first-parent commit of the Default branch, and no read of Tessera looks behind it (UG-18.5). When it is absent, every read starts at the first commit. It only moves forward. `tessr setup horizon` writes it, and `check` verifies the commit that moves it (`E-CHECK-START`). `tessr init` and a first `tessr setup declare` write the newest Horizon ever declared on the Default branch. |
 | `identity.vouched` | Optional: the Address of the ruling under which a repository's first identity baseline is declared without its verification (UGD-7.1). It is refused beside any later declaration. |
 
+A list of patterns, or a storage's `include` (section 6), holds at most 128,000 characters in all its strings, and the
+`include` and the `exclude` of one storage hold as many together. More is refused `E-CONFIG-SCHEMA` at the key.
+
 `project.scope` has a default, and `tessr init` asks for it:
 
 - On a terminal, `tessr init` asks it as `Scope [<default>] (from <remote>'s URL)`, naming where the default comes
@@ -300,7 +303,8 @@ These rules are checked after the schema. Each break is refused with `E-CONFIG-S
   at `docs/rulings` both validate, and `{title}/{PREFIX}-{n}.md` at `.` beside `docs/rulings` is refused. A storage at
   `.` declares `candidates = "named"`. No path `include` lists is a candidate of another directory Registry (section 6),
   its folder compared as this rule compares it: what that Registry leaves out, by its `exclude`, by the four names or
-  by its template under `"named"`, the outer one may list (UG-15.4).
+  by its template under `"named"`, the outer one may list (UG-15.4). Of several registries on one path, or that list one
+  file, each after the first, in key order, is refused once, naming the first.
 - S5. `file_name`, `exclude`, `candidates` and `include` are refused on a file storage.
 - S6. A Registry has a `rows` table if and only if its storage is a file.
 - S8. A File registry's path is not a candidate of any directory Registry, by its folder or by `include`, compared as in
@@ -343,9 +347,9 @@ An error is located at a key path in its file, as `.tessera/registries.toml#regi
 element is written with its index, as `registries.decisions.document.labels[0].syntax`. A duplicate element is located
 at its own index, the later of the two.
 
-One rule holds beyond the published schema, refused with `E-CONFIG-SCHEMA`: a shape's section declares `title`,
-`label` or both. The error is located at the section. The published schema admits `required` and every shape and
-syntax on each label rule: what a rule carries under its `on` is S22 (section 8).
+Two rules hold beyond the published schema, refused with `E-CONFIG-SCHEMA`: the length of a list (section 4), and a
+shape's section declares `title`, `label` or both. The error is located at the section. The published schema admits
+`required` and every shape and syntax on each label rule: what a rule carries under its `on` is S22 (section 8).
 
 The published schema uses eleven formats of Tessera's own:
 

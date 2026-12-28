@@ -18,6 +18,7 @@ from typing import NamedTuple
 import pytest
 
 from support.appending import APPEND
+from support.failingwrites import WHOLE
 from support.world import (SRC, Result, World, local_repo_with, padded_storage, path_first, write_lf,
                            write_sitecustomize)
 
@@ -65,7 +66,7 @@ LOG = f"# Log\n\n{WORDS}"
 NAMES = f"# Words\n\n{WORDS}\n| Name | Aliases |\n|---|---|\n"
 
 FAULT_ENV = "TESSR_TEST_WRITE_FAULT"
-FAULT_SHIM = APPEND + """
+FAULT_SHIM = APPEND + WHOLE + """
 import errno as _errno, fnmatch as _fnmatch, json as _json, os as _os
 
 _open, _write, _fsync, _close, _replace = _os.open, _os.write, _os.fsync, _os.close, _os.replace
@@ -99,7 +100,7 @@ def _opened(path, flags, *rest, **options):
     _ours.discard(fd)
     _halved.discard(fd)
     fault = _armed()
-    if fault is not None and flags & (_os.O_WRONLY | _os.O_RDWR) and _named(fault, path):
+    if fault is not None and flags & (_os.O_WRONLY | _os.O_RDWR) and _named(fault, _whole(path, options.get("dir_fd"))):
         _ours.add(fd)
     return fd
 
@@ -134,7 +135,7 @@ def _closed(fd):
 
 def _replaced(source, target, **options):
     fault = _armed()
-    if fault is not None and fault["step"] == "replace" and _named(fault, target):
+    if fault is not None and fault["step"] == "replace" and _named(fault, _whole(target, options.get("dst_dir_fd"))):
         _refuse(fault)
     return _replace(source, target, **options)
 

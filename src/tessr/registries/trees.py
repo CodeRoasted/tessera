@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Iterable, Iterator
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -20,6 +22,7 @@ from ..foundation.environment import Remembered
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, Pathspec, failed
 from ..foundation import ownfiles
+from ..foundation.leftout import IN_NAME
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -27,6 +30,8 @@ if TYPE_CHECKING:
 DEFAULT = "default"
 WORKTREE = "worktree"
 STAGED = "staged"
+INDEX = "the index"
+"""What names the index beneath a working tree in the place of a commit (`Tree.older`)."""
 _REGULAR_MODES = ("100644", "100755")
 _FOLDER_MODE = "40000"
 _BLOB_MODES = (*_REGULAR_MODES, "120000")
@@ -102,6 +107,11 @@ class Tree:
 
     kind = ""
     proposed: str | None = None
+    older: str | None = None
+    """What a failure to read a file of it names beside its path (`leftout.of`): its commit, for a tree the judged one is
+    only compared with; None for the judged tree."""
+    scope: str = ""
+    """The Scope whose repository it is of, `<scope>::`; empty for this one."""
 
     def __init__(self, git: Git, label: str, commit: str | None):
         self.git = git
@@ -209,6 +219,10 @@ class CommitTree(StoredTree):
 
     kind = "commit"
 
+    def __init__(self, git: Git, label: str, commit: str | None):
+        super().__init__(git, label, commit)
+        self.older = commit
+
     def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
         worktree = str(self.git.worktree)
         with _commit_listings_lock:
@@ -303,9 +317,10 @@ class BlobTree(StoredTree):
     """Blobs git stores, each under a name its reader gives it: many texts of a file, read as the files of one tree."""
 
     kind = "blobs"
+    older = IN_NAME
 
     def __init__(self, git: Git, held: dict[str, str]):
-        """`held`: the blob id of each name."""
+        """`held`: the blob id of each name, `<commit>/<path>` (`leftout.IN_NAME`)."""
         super().__init__(git, "history", None)
         self.held = held
 
@@ -469,19 +484,24 @@ class WorktreeTree(Tree):
             listed = self.git.check(*MODIFIED)
             found = {raw.decode("utf-8", "surrogateescape") for raw in listed.stdout.split(b"\0") if raw}
             if listed.stderr:
-                found.update(path for path, (mode, _) in self._index().items() if mode in _REGULAR_MODES
-                             and not clonefiles.regular(Path(self.git.worktree) / path))
+                found |= self._unseen()
             if not failed():
                 self._modified = found
         return found
 
+    def _unseen(self) -> set[str]:
+        """The tracked paths that the disk shows no regular file at, those that git could not look at among them."""
+        return {path for path, (mode, _) in self._index().items() if mode in _REGULAR_MODES
+                and not clonefiles.regular(Path(self.git.worktree) / path)}
+
     def changes_under(self, prefixes: Iterable[str]) -> list[RawRecord]:
         """What differs under `prefixes` between the index and the disk, one record a path (`git diff-files --raw`):
-        its paths answer for a file there, which then needs no listing of the whole tree (`_differs`)."""
+        its paths, with those git could not look at (`modified`), answer for a file there, which then needs no listing of
+        the whole tree (`_differs`)."""
         prefixes = tuple(prefixes)
-        records = parse_raw(self.git.check("diff-files", "--raw", "--no-renames", "--no-abbrev", "-z", "--",
-                                           *prefixes).stdout)
-        changed = frozenset(record.path for record in records)
+        listed = self.git.check("diff-files", "--raw", "--no-renames", "--no-abbrev", "-z", "--", *prefixes)
+        records = parse_raw(listed.stdout)
+        changed = frozenset(record.path for record in records) | (self._unseen() if listed.stderr else set())
         self._changed_under.update({prefix.rstrip("/"): changed for prefix in prefixes})
         return records
 
@@ -630,8 +650,10 @@ class WorktreeTree(Tree):
                       key=lambda path: path.encode("utf-8", "surrogateescape"))
 
     def rewritable(self, paths: list[str]) -> None:
-        """Refuse an in-place rewrite of a file whose git conversion changes more than its line endings
-        (`E-REWRITE-FILTER`): its locations, found in git's bytes, would not hold on the disk's."""
+        """Refuse an in-place rewrite of a file that a link leads out of the clone (`ownfiles`), and of one whose git
+        conversion changes more than its line endings (`E-REWRITE-FILTER`): its locations, found in git's bytes, would not
+        hold on the disk's."""
+        ownfiles.allow_folders(self.git.worktree, paths)
         committed = self.read_many(paths)
         for path in sorted(paths, key=lambda name: name.encode("utf-8", "surrogateescape")):
             disk = self.shown(path)
@@ -658,7 +680,9 @@ def index_beneath(git: Git, tree: Tree) -> IndexTree:
     """The index beneath `tree`, a judged tree of kind `index` or `worktree`, read through `git`: its files the blobs
     of the index listing `tree` already read, so a request lists the index of a judged tree once (ADR-29.2.1)."""
     if isinstance(tree, (IndexTree, WorktreeTree)):
-        return IndexTree(git, "staged", tree.commit, tree.index_listing())
+        beneath = IndexTree(git, "staged", tree.commit, tree.index_listing())
+        beneath.older = INDEX if isinstance(tree, WorktreeTree) else None
+        return beneath
     raise ValueError(f"a {tree.kind} tree has no index beneath it")
 
 
@@ -677,6 +701,60 @@ def read_index(git: Git) -> IndexListing:
         else:
             staged_above.setdefault(path, version)
     return IndexListing(found, {path: version for path, version in staged_above.items() if path not in found})
+
+
+def holder(git: Git, blob: str, under: str, *others: str) -> tuple[str, str] | None:
+    """The path and the oldest commit of a branch, of `HEAD` or of the commits `others` that gave a file at or under the path `under` the bytes of
+    `blob`; None where no commit did, as for bytes that the working tree alone holds."""
+    tips = {head_commit(git), *git.refs("refs/heads/").values(), *git.refs("refs/remotes/").values(), *others} - {None}
+    out = git.check("log", *sorted(tips), "--full-history", "--diff-merges=separate", "--root", "--raw", "--no-renames",
+                    "--no-abbrev", "-z", "--format=%x01%H", f"--find-object={blob}", "--",
+                    *_literal([under])).stdout if tips else b""
+    for token in reversed(out.split(b"\x01")[1:]):
+        for record in parse_raw(token.partition(b"\0")[2]):
+            if record.new_blob == blob:
+                return record.path, token[:token.index(b"\0")].decode("ascii")
+    return None
+
+
+def blobs_at(git: Git, commit: str, paths: Iterable[str]) -> dict[str, str]:
+    """The blob that `commit` holds at each of `paths`, one it holds no file at left out."""
+    held = git.object_ids([f"{commit}:{path}" for path in dict.fromkeys(paths)])
+    return {question.split(":", 1)[1]: found[0] for question, found in held.items() if found is not None and found[1] == "blob"}
+
+
+def versions_before(git: Git, commit: str, path: str, blob: Callable[[str], str | None],
+                    reads: Callable[[str, str], bool]) -> dict[str, str]:
+    """The newest version of the file at `path` in the history of `commit`, itself included, that `reads`, by its `blob`, with a
+    commit that holds it: a history is read as if a version that a reader fails on were not there
+    (ADR-40.2.5). None where no version reads, or where no file stood there before. A merge can have two, one
+    of each side that changed the file, the first parent's first: none says alone what the merge held."""
+    # The full history: a merge that kept one side's version that fails has a parent that git would leave out of it.
+    listed = [line.split() for line in git.check("rev-list", "--full-history", "--parents", commit, "--", path).lines]
+    above = {each: parents for each, *parents in listed}
+
+    def reached(starts: Iterable[str], through: Callable[[str], bool]) -> list[str]:
+        """Each commit met from `starts`, the nearest first, the parents asked of those `through` alone."""
+        met, ahead = dict.fromkeys(starts), deque(starts)
+        while ahead:
+            each = ahead.popleft()
+            for parent in above.get(each, ()) if through(each) else ():
+                if parent not in met:
+                    met[parent] = None
+                    ahead.append(parent)
+        return list(met)
+
+    held = cache(blob)
+
+    def fails(each: str) -> bool:
+        return (found := held(each)) is not None and not reads(each, found)
+    ends = [each for each in reached([line[0] for line in listed[:1]], fails) if not fails(each)]
+    older = set(reached([parent for each in ends for parent in above.get(each, ())], lambda _: True)) if len(ends) > 1 else set()
+    out: dict[str, str] = {}
+    for each in ends:
+        if each not in older and (found := held(each)) is not None:
+            out.setdefault(found, each)
+    return out
 
 
 def head_commit(git: Git) -> str | None:
@@ -704,7 +782,7 @@ def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, byte
                    "--tree worktree with buffers", f"--tree {label} with {quantity(len(overlay), 'buffer', 'buffers')}",
                    "judge the working tree, or send no buffer")
     if label == DEFAULT:
-        return CommitTree(git, DEFAULT, default_commit)
+        return _judged(CommitTree(git, DEFAULT, default_commit))
     if label == WORKTREE:
         return WorktreeTree(git, WORKTREE, head_commit(git), overlay, proposed)
     if label == STAGED:
@@ -714,7 +792,12 @@ def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, byte
         raise fail("E-CLI-USAGE", "--tree", "the judged tree names no commit",
                    "default, worktree, staged or a revision of this clone", f'"{label}"',
                    "pass --tree default, worktree, staged or an existing revision")
-    return CommitTree(git, label, commit)
+    return _judged(CommitTree(git, label, commit))
+
+
+def _judged(tree: Tree) -> Tree:
+    tree.older = None
+    return tree
 
 
 def has_grafts(git: Git) -> bool:

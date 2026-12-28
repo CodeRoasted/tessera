@@ -21,7 +21,7 @@ Tessera reads every text file your repository tracks:
 | source code, YAML, plain text | yes, read whole: a comment that names `DEC-12` cites it |
 | a file matched by `citations.exclude` | no |
 | a line that a directive takes out (section 7) | no |
-| a binary file | no |
+| a binary file | no. A `.md` file with a NUL byte is refused, since its citations would be hidden |
 
 So in markdown, an id between backticks is an example. `[DEC-2](docs/decisions/DEC-2-cache-reads.md)` cites `DEC-2`
 once, by its text.

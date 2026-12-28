@@ -7,14 +7,16 @@ from __future__ import annotations
 
 import os
 import shutil
+from pathlib import Path
 
 import pytest
 
 from support.landedrepo import CONFIG
 from support.linked import SECRET, Clone, outcome, stranger
-from support.world import SYMLINKS, Result, write_lf
+from support.world import SYMLINKS, Result, run_bounded, write_lf
 
 pytestmark = SYMLINKS
+WINDOWS = pytest.mark.skipif(os.name != "nt", reason="elsewhere the system and git's shell read a path alike")
 
 SKILL = ".claude/skills/tessera/SKILL.md"
 FOR_AGENTS = ("AGENTS.md", "CLAUDE.md", "llms.txt", SKILL, ".claude/skills/tessera-map/SKILL.md",
@@ -128,7 +130,8 @@ def test_a_hooks_folder_spelled_past_a_link_is_the_one_that_the_system_opens(wor
     clone.link("deep/hk/pre-commit", clone.secret)
     world.git(clone.path, "config", "core.hooksPath", "way/../hk")
     result = clone.run("setup", "hooks")
-    assert (refused(result, "deep/hk/pre-commit"), clone.reads()) == (True, []), outcome(result)
+    named = "way/../hk" if os.name == "nt" else "deep/hk/pre-commit"  # Windows opens another folder than git, and is refused both
+    assert (refused(result, named), clone.reads()) == (True, []), outcome(result)
 
 
 def test_a_hooks_folder_outside_that_a_link_of_the_tree_leads_to_is_refused(world):
@@ -142,6 +145,41 @@ def test_a_hooks_folder_outside_that_a_link_of_the_tree_leads_to_is_refused(worl
     result = clone.run("setup", "hooks")
     assert (result.code, "error[E-ENGINE-UNREACHABLE]: way" in result.err, clone.reads()) == (2, True, []), outcome(result)
     assert [hook.name for hook in beside.iterdir()] == ["pre-commit"]
+
+
+def junction(path: Path, to: Path) -> None:
+    import _winapi  # Windows only
+
+    _winapi.CreateJunction(str(to), str(path))
+
+
+@WINDOWS
+@pytest.mark.parametrize("lead", ["link", "junction"])
+@pytest.mark.parametrize("spelled", ["way/../hk", "way/in/../../hk"])
+def test_a_hooks_folder_that_windows_and_git_take_for_two_stands_for_no_command(world, lead, spelled):
+    # refs: AC-320, AC-634
+    """Tessera's own hooks stand where Windows leads. git runs the hook of the other folder, and each command that tells
+    whether the hooks stand says that none does, or is refused."""
+    clone = stranger(world, HOOK)
+    world.git(clone.path, "config", "core.hooksPath", "hk")
+    assert clone.run("setup", "hooks").code == 0
+    hooks = {hook.name: hook.read_bytes() for hook in (clone.path / "hk").iterdir()}
+    (clone.path / "deep/er/in").mkdir(parents=True)
+    (clone.path / "deep/hk").mkdir()
+    write_lf(clone.path / "deep/hk/pre-commit", "#!/bin/sh\necho the hook that git runs\n")
+    clone.link("way", "deep/er") if lead == "link" else junction(clone.path / "way", clone.path / "deep/er")
+    world.git(clone.path, "config", "core.hooksPath", spelled)
+    ran = run_bounded(["git", "commit", "--allow-empty", "-m", "a change"], cwd=clone.path, env=world.env, capture_output=True,
+                      encoding="utf-8")
+    assert (ran.returncode, "the hook that git runs" in ran.stdout + ran.stderr) == (0, True), ran
+    for command in ("setup hooks", "setup clear --plan"):
+        result = clone.run(*command.split())
+        assert refused(result, spelled) and "way is a link to " in result.err, outcome(result)
+        assert "core.hooksPath by a path with no .. after a link" in result.err, outcome(result)
+    minted = clone.run("mint", "dec", "A title")
+    assert (minted.code, "notice[hook]: this clone has no pre-commit hook" in minted.err) == (0, True), outcome(minted)
+    assert {hook.name: hook.read_bytes() for hook in (clone.path / "hk").iterdir()} == hooks
+    assert [hook.name for hook in (clone.path / "deep/hk").iterdir()] == ["pre-commit"]
 
 
 def test_the_hooks_folder_of_the_git_directory_may_be_the_accounts_link_out_of_the_clone(world):
