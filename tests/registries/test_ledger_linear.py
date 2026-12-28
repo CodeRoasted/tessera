@@ -69,16 +69,11 @@ def _filled(name: str, size: int) -> dict[str, bytes]:
     return {file: text(size).encode("utf-8") for file, text in FILES[name].items()}
 
 
-SHORT = 160_000
-"""The bytes of the shorter commit read in this process: enough that the reads which every commit costs, about 1 ms on the
-desk, hide no growth."""
-
-
 @pytest.mark.parametrize("filled", FILES)
 def test_the_time_to_read_a_ledger_commit_grows_with_its_bytes(world, filled):
     # refs: AC-652, ADR-40.2.2
     git = Git(world.repo("ledger"))
-    short, long = (_commit(git, _filled(filled, size)) for size in (SHORT, SHORT * TIMES))
+    short, long = (_commit(git, _filled(filled, size)) for size in (JUDGED_SHORT, JUDGED_SHORT * TIMES))
     in_proportion(lambda: ledger.read_head(git, short), lambda: ledger.read_head(git, long))
 
 
