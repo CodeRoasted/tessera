@@ -58,8 +58,7 @@ def _two_folders(worktree: Path, named: Path, link: Path) -> TwoFolders:
         "E-ENGINE-UNREACHABLE", visible(named.as_posix()), "a .. follows a link in the path of this clone's hooks folder: Windows "
         "and git take it for two folders, so git would not run the hooks that tessr writes",
         "a hooks folder whose path has no .. after a link", f"{shown_link} is {leads}",
-        "name the hooks folder in core.hooksPath by a path with no .. after a link, then run the command again; to see what "
-        "names it: git config --show-origin core.hooksPath"))
+        "name the hooks folder in core.hooksPath by a path with no .. after a link, then run the command again"))
 
 
 def shown(worktree: Path, path: Path) -> str:
