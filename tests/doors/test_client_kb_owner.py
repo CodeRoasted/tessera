@@ -199,7 +199,8 @@ def shim(three, source: str) -> dict[str, str]:
     with tempfile.TemporaryDirectory() as made:
         write_sitecustomize(Path(made), source)
         three.as_root("mkdir", "-p", str(folder))
-        three.as_root("cp", "-r", "--no-preserve=mode", f"{made}/.", str(folder))
+        three.as_root("cp", *map(str, Path(made).glob("*.py")), str(folder))
+        three.as_root("chmod", "-R", "a+rX", str(folder))
     return three.environment(three.user, PYTHONPATH=f"{folder}:{three.package}")
 
 
