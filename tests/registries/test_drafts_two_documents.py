@@ -14,7 +14,7 @@ import pytest
 
 from support.view import ok
 from support.strangers import quoted
-from support.world import Result
+from support.world import Result, one_start
 from support.world import write_lf as _write_lf
 
 DEC, WIP = "refs/tessera/alloc/dec", "refs/tessera/alloc/wip"
@@ -79,8 +79,9 @@ def validate(world, repo: Path, commit: bool = True) -> Result:
 
 
 def share(world, a: Path, b: Path) -> None:
-    """`b` given the clone part of `a`, the first 6 digits of its clone id."""
-    ok(world.tessr(b, "status"), "b draws its clone id")
+    """`b` given the clone part of `a`, the first 6 digits of its clone id. No engine of `b`'s holds the id that it had:
+    one that a slow `status` starts second would serve on, and answer no client that reads the new one."""
+    ok(world.tessr(b, "status", env=one_start(world.root / "one-start")), "b draws its clone id")
     world.tessr(b, "system", "engine", "stop")
     ids = [repo / ".git/tessera/clone-id" for repo in (a, b)]
     part = ids[0].read_text("ascii")[:6]
