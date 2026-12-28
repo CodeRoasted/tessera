@@ -23,6 +23,7 @@ from support.kbodd import DEEPEST, MANIFEST, MERGE, ODD, every_key, every_part_o
 from support.world import write_lf, write_sitecustomize
 
 SOUND = "y.kb.zip"
+UNTOLD = "the system does not tell the path of the current folder"
 AT_ONCE_SECONDS = 20
 """Long after a loaded machine has answered: only a command that waits for a writer takes it."""
 BRIEF = ("brief", "ADR-1")
@@ -486,7 +487,45 @@ def test_a_relative_path_is_read_from_a_folder_whose_folders_above_are_closed(pl
 def test_on_macos_a_relative_path_below_a_closed_folder_is_refused_with_a_code(place):
     # refs: AC-659
     """Whether the folder stands in a git working tree cannot be told there."""
-    wrong = [f"--- {said}" for said in below_a_closed_folder(place) if not said.whole or said.code == 0 or OURS in said.out]
+    for said in below_a_closed_folder(place):
+        parts = refusal(said.err)
+        assert (said.code, said.out, parts["code"], parts["message"]) == (2, "", "E-ENGINE-UNREACHABLE", UNTOLD), said
+        assert parts["next"].startswith("run it outside "), said
+
+
+CLOSED, GONE = "cd closed/w && chmod 0 ..", "cd closed/w && rmdir ../w"
+
+
+@POSIX
+@pytest.mark.parametrize("before", [pytest.param(GONE, id="gone"), pytest.param(CLOSED, id="closed", marks=pytest.mark.skipif(
+    sys.platform != "darwin", reason="elsewhere the system tells the path of such a folder"))])
+def test_where_the_system_does_not_tell_the_current_folder_no_door_ends_in_a_traceback(place, before):
+    # refs: AC-661, AC-659
+    if os.geteuid() == 0:
+        pytest.skip("no folder is closed to root")
+    closed, wrong = place.path / "closed", []
+
+    def run(*argv: str, **options) -> Said:
+        (closed / "w").mkdir(parents=True, exist_ok=True)
+        try:
+            return place.run(*argv, shell_first=before, **options)
+        finally:
+            closed.chmod(0o755)
+
+    for argv in (BRIEF, ("status",), ("check",), ("init",), ("setup", "hooks"), ("setup", "converge"), ("kb", "merge"),
+                 ("system", "hint", "ADR-1"), ("system", "pre-commit"), ("system", "engine", "status"), ("system", "lsp")):
+        said = run(*argv)
+        if not (said.code == 2 and said.out == "" and "error[E-ENGINE-UNREACHABLE]: " in said.err and UNTOLD in said.err
+                and "next: run it outside " in said.err and "Traceback" not in said.err):
+            wrong.append(f"--- {argv}: {said}")
+    for argv in (("--hook", "claude-code"), ("--hook", "claude-code", "--session")):
+        said = run("system", "hint", *argv, input=json.dumps({"prompt": "ADR-1"}).encode())
+        if (said.code, said.err, "E-ENGINE-UNREACHABLE" in said.out) != (0, "", before == CLOSED and len(argv) == 2):
+            wrong.append(f"--- {argv}: {said}")
+    door = run("system", "mcp", "--client", "claude-code", input=calls(("brief", {"address": "ADR-1"})))
+    told = answers(door.out, 1)
+    if "Traceback" in door.err or not (told[0][0] and UNTOLD in told[0][1]):
+        wrong.append(f"--- mcp: {door}")
     assert not wrong, "\n".join(wrong)
 
 

@@ -9,7 +9,6 @@ that holds everything was made or changed."""
 from __future__ import annotations
 
 import json
-import sys
 import tempfile
 from pathlib import Path
 
@@ -167,9 +166,6 @@ def test_a_folder_that_the_system_does_not_let_the_user_look_in_is_refused(three
     closed_to_the_user(three, here, three.shared / ".tessera")
 
 
-@pytest.mark.xfail(sys.platform == "darwin", strict=True, raises=AssertionError, reason=(
-    "macOS tells no process the path of its folder below one that is closed to its account: tessr reads nothing and ends in a "
-    "traceback (PermissionError of os.getcwd), not in the refusal"))
 def test_a_folder_of_the_user_below_one_closed_to_it_is_refused(three):
     # refs: AC-661
     closed = three.folder(three.shared / "b", three.other, 0o700)

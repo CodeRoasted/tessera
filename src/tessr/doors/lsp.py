@@ -60,7 +60,7 @@ from .. import product_version, quantity
 from ..foundation.errors import TesseraError, fail, rendered
 from ..foundation.gitio import Git
 from ..foundation.numbers import number_of
-from ..foundation.runtime import is_terminal
+from ..foundation.runtime import current_folder, is_terminal
 from ..foundation.wire import UNANSWERED, build_digest, canonical_json
 from .cli import UNPAINTED, brief_text, names_notices
 from .client import Client, declares, find_worktree, read_log
@@ -1491,12 +1491,13 @@ def main() -> int:
     """Serve the window (UGD-5): the log opened at start, and on a terminal three lines on standard error before
     the first read. An interrupt ends the process with status 130, its exit line written and no traceback, whatever
     its other threads are doing; an exception the server did not expect is logged with its traceback, also on
-    standard error, and ends it with status 1."""
+    standard error, and ends it with status 1. Where the system does not tell the current folder, the refusal is the
+    caller's to print, before anything is read."""
+    cwd = current_folder()
     interrupt = Interrupt()
     log: DoorLog | None = None
     try:
         terminal = is_terminal(sys.stdin)
-        cwd = Path.cwd()
         log, _ = DoorLog.opened(LSP_DOOR, cwd, terminal)
         log.start(f"cwd {cwd.as_posix()}")
         if terminal:

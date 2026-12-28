@@ -25,7 +25,7 @@ from .residue import CONFIGURATION, HISTORY, NAME, TEXT, Residue
 from .view import NO_TARGET, Cut, Leaving, cut
 from ..foundation import ownfiles, walk
 from ..foundation.errors import command, key_in_next, literal, operand, place_in_next, toml_in_next, visible
-from ..foundation.runtime import is_terminal, write_atomic
+from ..foundation.runtime import current_folder, is_terminal, write_atomic
 from ..foundation.wire import POLICY_FILE, REGISTRIES_FILE, answered_yes
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -219,7 +219,7 @@ def write(path: Path, data: bytes) -> Path:
     working tree that the command runs in, through no link that leads out of it (`ownfiles`); where the account no longer
     reaches the current folder, only the way to the file's own folder is looked at (`_trees`). Answers `path`, or where it is
     written in that tree."""
-    here = Path.cwd()
+    here = current_folder()
     try:
         trees = _trees(here, path)
         name = ownfiles.given(Path(trees[-1]), here / path) if trees else None

@@ -213,7 +213,10 @@ def _top(anchor: str) -> Folder:
 
 def _here() -> Folder:
     """The current folder, opened as itself: this account can be shut out of one above it, which counts for a tree then."""
-    path = Path(os.getcwd())
+    try:
+        path = Path(os.getcwd())
+    except PermissionError as refusal:
+        raise runtime.untold(refusal) from None
     return _opened(str(path), os.curdir, None, tuple(str(folder) for folder in (*reversed(path.parents), path) if _holds_git(folder)))
 
 

@@ -21,7 +21,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
-from ..foundation.runtime import is_terminal, pid_space
+from ..foundation.runtime import current_folder, is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
                                withheld_reason, yes_no)
@@ -168,7 +168,7 @@ def _moved(command: str, top: str | None) -> str:
 def _elsewhere(top: Path) -> str | None:
     """`top` where the reader stands in another folder, else None: this process's folder, or, in a hook, which git runs
     at the top, the one its command was run in (`GIT_PREFIX`)."""
-    here = Path.cwd() / os.environ.get(PREFIX_ENV, "")
+    here = current_folder() / os.environ.get(PREFIX_ENV, "")
     return None if here.resolve() == top.resolve() else top.as_posix()
 
 
@@ -1378,15 +1378,15 @@ def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
 
     if command.split(" ", 1)[0] in OWN_REPOSITORY:
         try:
-            return Located(find_worktree(Path.cwd()))
+            return Located(find_worktree(current_folder()))
         except TesseraError:
             if command != "setup converge":
                 raise
-            served = locate(Path.cwd(), kb)
+            served = locate(current_folder(), kb)
             if served.kb is None:
                 raise
             return served
-    located = locate(Path.cwd(), kb)
+    located = locate(current_folder(), kb)
     if located.clone is not None and command not in FOLDER_READS:
         raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "
                    f"it, {located.clone}, and changes nothing in it from here", "a read: tessr brief, resolve, status, "
@@ -1409,14 +1409,14 @@ def _merge_folder(named: str | None) -> tuple[Path, Folder]:
             raise fail("E-CLI-USAGE", named, "the knowledge folder is no directory", "a directory holding *.kb.zip "
                        "files and their trust.toml", named, "name a knowledge folder: tessr kb merge <folder>")
         return folder, held
-    found = survey(Path.cwd())
+    found = survey(current_folder())
     if isinstance(found, Located) and found.kb is not None:
         return found.kb, folders.entered(*folders.ASKED[found.kb])
     if isinstance(found, Located):
         raise fail("E-KB-IN-CLONE", str(found.worktree), "this folder reads a clone of a Tessera repository, so no "
                    "knowledge folder is found here", "a knowledge folder", str(found.worktree),
                    "name the knowledge folder: tessr kb merge <folder>")
-    raise fail("E-CLI-USAGE", str(Path.cwd()), "no knowledge folder is found here", "a folder named by "
+    raise fail("E-CLI-USAGE", str(current_folder()), "no knowledge folder is found here", "a folder named by "
                "TESSR_KB_DIR, or .tessera/kb/ here or above", "none",
                "name the knowledge folder: tessr kb merge <folder>")
 
@@ -5573,7 +5573,7 @@ HOOK_WRITES = frozenset({"mint", "sync", "adopt", "relink", "fix", "fix renumber
 """The commands that write what a commit will carry, which name `tessr setup hooks` in a clone with no pre-commit hook
 whether or not standard error is a terminal, and on a terminal only under `--plan`, which writes nothing
 (ADR-26.2.24.5)."""
-HOOK_PATH = "hooks/pre-commit"
+HOOK = "pre-commit"
 UNHOOKED = "no pre-commit hook: its commits are not checked"
 UNTOLD = "no post-rewrite hook: what a rebase moves is not checked"
 
@@ -5604,9 +5604,9 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     """What this run says before it names `tessr setup hooks` after its output (ADR-26.2.16, ADR-26.2.24.5): a command of
     `HOOK_WRITES` that wrote, whatever standard error is; one of `HOOK_READS`, `check` not on the staged tree, or of
     `HOOK_WRITES` under `--plan`, with standard error a terminal; never under `--json` or after a refusal; `UNHOOKED` in
-    a clone where `git rev-parse --git-path hooks/pre-commit` names no file, `UNTOLD` in one whose pre-commit hook is
-    Tessera's and which has no post-rewrite hook, as an earlier build left it (ADR-26.2.18). None otherwise. The line is
-    the CLI door's: no engine request carries it."""
+    a clone where git runs no `pre-commit` file, or one of a folder that Windows and git take for two
+    (`hooksfolder.hook_path`), `UNTOLD` in one whose pre-commit hook is Tessera's and which has no post-rewrite hook, as an
+    earlier build left it (ADR-26.2.18). None otherwise. The line is the CLI door's: no engine request carries it."""
     if args.json or "error" in payload or command not in HOOK_READS | HOOK_WRITES:
         return None
     wrote = command in HOOK_WRITES and not getattr(args, "plan", False)
@@ -5614,14 +5614,17 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
         return None
     if command == "check" and args.tree == "staged":
         return None
-    hook = worktree / Git(worktree).check("rev-parse", "--git-path", HOOK_PATH).text.strip()
+    from ..foundation import hooksfolder, ownfiles
+
+    try:
+        hook = hooksfolder.hook_path(Git(worktree), HOOK)
+    except hooksfolder.TwoFolders:
+        return UNHOOKED
     if not (os.path.isfile(hook) or os.path.islink(hook)):
         return UNHOOKED
     told = hook.with_name(wire.POST_REWRITE)
     if os.path.isfile(told) or os.path.islink(told):
         return None
-    from ..foundation import ownfiles
-
     try:
         script = ownfiles.configured(worktree, hook)
     except ownfiles.LeadsOut:
@@ -5838,7 +5841,7 @@ def _own_policy(client: Any) -> Callable[[Path], bytes]:
     def read(path: Path) -> bytes:
         from ..foundation import ownfiles
 
-        found = ownfiles.configured(client.worktree, Path.cwd() / path)
+        found = ownfiles.configured(client.worktree, current_folder() / path)
         if found is None:
             absent = errno.EISDIR if os.path.isdir(path) else errno.ENOENT
             raise OSError(absent, os.strerror(absent), str(path))

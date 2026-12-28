@@ -19151,6 +19151,9 @@ stands in a git working tree, no command prints `PRIVATE`, and no file it writes
   `E-KB-SIGNATURE`. The door's `import` of a path that holds a NUL is `E-KB-MEMBER`.
 - **What the shell opened.** `tessr kb text /dev/stdin` prints a file that the shell opened there, in a folder closed to
   the account too, and so does `/dev/fd/<n>`.
+- **A path typed below a closed folder.** On macOS, which does not tell the current folder below one of mode 0700 of
+  another account, `tessr kb text x.kb.zip` typed there exits 2 with `E-ENGINE-UNREACHABLE`, says `the system does not
+  tell the path of the current folder`, and its `next:` begins with `run it outside`.
 - A refusal of `d/../x.kb.zip` names that path, `..` included, and `x.kb.zip` on Windows.
 
 ## AC-660 — A name's number is read from the Ledger, fetched first; where there is none, the read says that it counts rows

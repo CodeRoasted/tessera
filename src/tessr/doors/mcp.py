@@ -40,7 +40,7 @@ from typing import Any, BinaryIO, Callable, Iterator, NamedTuple
 from .. import product_version
 from ..foundation.errors import NAMED_CLONE, TesseraError, fail, in_next, rendered, sent
 from ..foundation.lock import exclusive
-from ..foundation.runtime import BINARY, is_terminal, write_all
+from ..foundation.runtime import BINARY, current_folder, is_terminal, write_all
 from ..foundation.wire import (BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, FIND_KINDS, FIND_ORDERS, MCP_DOOR, build_digest,
                                canonical_json)
 from ..kb import kbfolder as folders
@@ -908,14 +908,20 @@ def main(client: str | None, kb: str | None = None) -> int:
     log: DoorLog | None = None
     try:
         terminal = is_terminal(sys.stdin)
-        log, clone = DoorLog.opened(MCP_DOOR, Path.cwd(), terminal)
+        try:
+            cwd, untold = current_folder(), None
+        except TesseraError as refused:  # each call is answered with it, as with any refused launch
+            cwd, untold = Path(os.curdir), refused
+        log, clone = DoorLog.opened(MCP_DOOR, cwd, terminal)
         if clone is not None:
             # The source that answers: the folder `--kb` names wins over the clone the log lives in (ADR-30.2.7).
-            log.start(f"knowledge folder {folders.resolved(Path.cwd() / kb)}" if kb else f"clone {clone.as_posix()}")
+            log.start(f"knowledge folder {folders.resolved(cwd / kb)}" if kb else f"clone {clone.as_posix()}")
         name, found, call_log, refusal = client or "", None, None, None
         try:
             name = launch_name(client)
-            found = survey(Path.cwd(), kb)
+            if untold is not None:
+                raise untold
+            found = survey(cwd, kb)
             call_log = open_call_log(dict(os.environ))
         except TesseraError as exc:
             log.event(f"error {exc}", error=True)
@@ -926,7 +932,7 @@ def main(client: str | None, kb: str | None = None) -> int:
         if terminal:
             log.notice(NOTICE)
         build_digest()  # the door's build, taken before its first message (a stale client)
-        server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, Path.cwd(), name, call_log, log=log, found=found,
+        server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, cwd, name, call_log, log=log, found=found,
                         refusal=refusal)
         try:
             status = interrupt.serve(log, server.run)
