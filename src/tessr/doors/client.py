@@ -1359,7 +1359,7 @@ def _appending(path: Path) -> BinaryIO:
     duplicates the handle, its access unchanged, into the inheritable one an engine is given. A refusal is the OS's
     `OSError`."""
     if os.name != "nt":
-        return open(open_private(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_CLOEXEC", 0)), "ab")
+        return open(open_private(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_CLOEXEC", 0), 0o666), "ab")
     import ctypes  # Windows only, at an engine start: no other process loads it for this
     import msvcrt
     from ctypes import wintypes

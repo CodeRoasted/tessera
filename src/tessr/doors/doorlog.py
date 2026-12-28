@@ -166,7 +166,7 @@ class DoorLog:
                 size = 0
             if size and size + len(data) > LOG_LIMIT:
                 rename(self.path, self.path.with_name(f"{self.path.name}.1"))
-            fd = open_private(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
+            fd = open_private(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY, 0o644)
             try:
                 write_all(fd, data)
             finally:

@@ -88,7 +88,7 @@ def exclusive(fd: int) -> Iterator[None]:
 
 def open_lock(path) -> int:
     """The lock file's descriptor, the file created owner-readable when absent."""
-    return open_private(path, os.O_RDWR | os.O_CREAT | BINARY)
+    return open_private(path, os.O_RDWR | os.O_CREAT | BINARY, 0o600)
 
 
 def held(path) -> bool:

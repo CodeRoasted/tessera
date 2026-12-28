@@ -58,17 +58,17 @@ start deadline, lock wait and answer wait end to end (15 s, 15 s and 90 s); past
 the test fails, naming the command (`run_bounded`)."""
 
 
-def run_bounded(argv: list[str], **options) -> subprocess.CompletedProcess:
-    """`subprocess.run(argv, **options)`, bounded: a process that has not exited `COMMAND_SECONDS` after it started
+def run_bounded(argv: list[str], seconds: float = COMMAND_SECONDS, **options) -> subprocess.CompletedProcess:
+    """`subprocess.run(argv, **options)`, bounded: a process that has not exited `seconds` after it started
     is killed, and the test fails with a message naming the command, where it ran, and what it wrote to its error
     stream. A program named bare is the one the PATH of the environment it is given names, on Windows as on POSIX
     (`on_its_path`)."""
     try:
-        return subprocess.run(on_its_path(argv, options.get("env")), timeout=COMMAND_SECONDS, **options)
+        return subprocess.run(on_its_path(argv, options.get("env")), timeout=seconds, **options)
     except subprocess.TimeoutExpired as expired:
         told = expired.stderr.decode("utf-8", "replace") if isinstance(expired.stderr, bytes) else expired.stderr
         raise AssertionError(f"{' '.join(map(str, argv))} in {options.get('cwd') or os.getcwd()} had not exited "
-                             f"{COMMAND_SECONDS} s after it started; its error stream: {told!r}") from None
+                             f"{seconds} s after it started; its error stream: {told!r}") from None
 
 
 def on_its_path(argv: list, env: dict[str, str] | None) -> list:

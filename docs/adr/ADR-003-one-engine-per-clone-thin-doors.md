@@ -734,9 +734,9 @@ setuid program of root's runs root's commands, whichever account started it.
 - **In a clone of another account, that account can read what git and the clone need of what root's `tessr` leaves, and
   neither root's `engine.json` nor its locks and logs.**
   - **No other account ever reads root's `engine.json`, nor a lock or a log that root's `tessr` made.** Whoever reads
-    that `engine.json` runs programs with root's rights. So each of these files is made with mode 0600, whatever the
-    umask and whoever runs `tessr`: `engine.json`, `engine.lock`, `clone-id.lock`, `engine.log` and the logs of the
-    doors. No rule here gives one of them another mode or another owner. A log that the account made before stays its
+    that `engine.json` runs programs with root's rights. So root's `tessr` makes each of these files with mode 0600,
+    whatever the umask: `engine.json`, `engine.lock`, `clone-id.lock`, `engine.log` and the logs of the doors. No rule
+    here gives one of them another mode or another owner. A log that the account made before stays its
     own, and root's engine adds its lines there: they hold no value of a variable (*Secrets*).
   - **The rest is readable.** `tessr` and its git have root's umask without the bits that take reading away: 022 for 027
     and for 077. Otherwise git lists none of the refs in a folder that root made, and exits 0, and the account cannot

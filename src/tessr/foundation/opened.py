@@ -489,12 +489,12 @@ def flush(folder: str | os.PathLike[str]) -> None:
             os.close(fd)
 
 
-def open_private(path: str | os.PathLike[str], flags: int) -> int:
-    """The log or the lock at `path` open, made of mode 0600 where it is not there. For root, only a regular file with one
-    name: another name can lie outside the clone. Anything else there is refused, and not waited on."""
+def open_private(path: str | os.PathLike[str], flags: int, mode: int) -> int:
+    """The log or the lock at `path` open, made of `mode` where it is not there, and for root of mode 0600. For root, only a
+    regular file with one name: another name can lie outside the clone. Anything else there is refused, and not waited on."""
     with spot(path) as at:
         if at.root is None:
-            return os.open(at.name, flags, 0o600, dir_fd=at.folder)
+            return os.open(at.name, flags, 0o600 if is_root() else mode, dir_fd=at.folder)
         try:
             fd = os.open(at.name, flags | _FILE, 0o600, dir_fd=at.folder)
         except OSError as refusal:
