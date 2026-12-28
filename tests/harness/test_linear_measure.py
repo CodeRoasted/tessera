@@ -1,5 +1,6 @@
 """The measure that judges a reader linear (`support.linear`), judged itself: a quadratic reader fails, and what falls in one
-read alone, or a collection of what the test process held before, makes no linear reader fail."""
+read alone, a collection of what the test process held before, or memory that costs more past some length makes no linear
+reader fail."""
 
 from __future__ import annotations
 
@@ -9,11 +10,14 @@ from collections.abc import Callable
 
 import pytest
 
+from support import growth
 from support import linear as measuring
-from support.linear import FIRST_SECONDS, HERE_SECONDS, assert_linear, seconds_of, used_here
+from support.growth import TIMES
+from support.linear import HERE_SECONDS, assert_read_linear, seconds_of
 
 ROUND = 400
 """The bytes that a planted reader takes in one step."""
+JUDGED = 40_000
 
 
 def busy(steps: float) -> int:
@@ -31,12 +35,12 @@ def quadratic(data: bytes) -> int:
     return busy((len(data) / 40) ** 2 / 4)
 
 
-def text(size: int) -> bytes:
-    return b"a" * size
+def text(size: int) -> str:
+    return "a" * size
 
 
 def judge(read: Callable[[bytes], object]) -> None:
-    assert_linear(used_here(read), text, 40_000, HERE_SECONDS)
+    assert_read_linear(read, text, judged=JUDGED)
 
 
 def test_a_linear_reader_passes_and_a_quadratic_one_fails():
@@ -45,13 +49,13 @@ def test_a_linear_reader_passes_and_a_quadratic_one_fails():
         judge(quadratic)
 
 
-def test_the_floor_of_the_measure_is_three_steps_of_this_system_s_clock_or_more():
+def test_the_floor_of_the_measure_is_six_steps_of_this_system_s_clock_or_more():
     steps, last = [], time.process_time()
     while len(steps) < 5:
         if (now := time.process_time()) != last:
             steps.append(now - last)
             last = now
-    assert 3 * min(steps) <= HERE_SECONDS, steps
+    assert 6 * min(steps) <= HERE_SECONDS, steps
 
 
 class Stepping:
@@ -64,39 +68,63 @@ class Stepping:
         return self.now * 64 // 1 / 64
 
 
+FIXED = 20e-6
+"""What a read takes whatever its text."""
+
+
+def verdict(monkeypatch, cost: Callable[[int], float], phase: int = 0) -> bool:
+    """Whether a reader passes that takes `FIXED` seconds and `cost` of its text's length, by a clock that steps, begun
+    `phase` sixteenths of a step after one."""
+    clock = Stepping(phase / 16 / 64)
+    monkeypatch.setattr(measuring, "time", clock)
+    monkeypatch.setattr(growth, "time", clock)
+
+    def read(data: bytes) -> None:
+        clock.now += FIXED + cost(len(data))
+
+    try:
+        judge(read)
+    except AssertionError:
+        return False
+    return True
+
+
 @pytest.mark.parametrize("milliseconds", [2, 5, 10, 20, 40, 80, 200, 800])
 def test_a_clock_that_steps_hides_no_quadratic_reader(monkeypatch, milliseconds):
-    """Of any constant, `milliseconds` for a text of 40 KB, from any place between two steps, at the floor of Windows."""
-    def verdict(power: int, phase: int) -> bool:
-        clock = Stepping(phase / 16 / 64)
-        monkeypatch.setattr(measuring, "time", clock)
-
-        def read(data: bytes) -> None:
-            clock.now += milliseconds / 1000 * (len(data) / 40_000) ** power
-
-        try:
-            assert_linear(used_here(read), text, 40_000, FIRST_SECONDS)
-        except AssertionError:
-            return False
-        return True
-
-    assert [(verdict(1, phase), verdict(2, phase)) for phase in range(16)] == [(True, False)] * 16
+    """Of any constant, `milliseconds` for a text of 40 KB, from any place between two steps."""
+    linear, quadratic = ([verdict(monkeypatch, lambda size: milliseconds / 1000 * (size / 40_000) ** power, phase)
+                          for phase in range(16)] for power in (1, 2))
+    assert (linear, quadratic) == ([True] * 16, [False] * 16)
 
 
-@pytest.mark.parametrize("at", range(4, 12))
-def test_what_falls_in_one_read_alone_makes_no_linear_reader_fail(at):
-    """Whichever read it is: three of an empty text come first."""
-    calls = []
+@pytest.mark.parametrize("milliseconds", [2, 13, 40, 200])
+def test_a_byte_that_costs_three_times_as_much_past_some_length_makes_no_linear_reader_fail(monkeypatch, milliseconds):
+    """A machine that gives long texts slower memory: 12 times as long for four times the bytes, 13 ms in the shorter."""
+    for step in (10_000, 40_000, 160_000, 640_000):
+        assert verdict(monkeypatch, lambda size: milliseconds / 1000 * size / 40_000 * (3 if size > step else 1)), step
 
-    def read(data: bytes) -> int:
-        calls.append(len(data))
-        if len(calls) == at:
-            until = time.process_time() + 20 * FIRST_SECONDS
-            while time.process_time() < until:
-                pass
-        return linear(data)
 
-    judge(read)
+@pytest.mark.parametrize("which", [1, 2])
+def test_what_falls_in_one_read_alone_makes_no_linear_reader_fail(which):
+    """In whichever read it is: the first or the second of each length that the judge reads."""
+    reads: list[int] = []
+
+    def planted(size: int | None) -> Callable[[bytes], int]:
+        def read(data: bytes) -> int:
+            reads.append(len(data) // ROUND)
+            if reads[-1] == size and reads.count(size) == which:
+                until = time.process_time() + 10 * HERE_SECONDS
+                while time.process_time() < until:
+                    pass
+            return linear(data)
+        return read
+
+    judge(planted(None))
+    lengths = sorted(size for size in set(reads) if reads.count(size) >= which)
+    assert len(lengths) >= 3 and lengths[-1] >= TIMES * lengths[1], lengths
+    for size in lengths:
+        reads.clear()
+        judge(planted(size))
 
 
 def test_a_collection_in_a_read_goes_over_what_the_read_made_alone():

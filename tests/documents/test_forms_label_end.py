@@ -30,7 +30,7 @@ def test_a_heading_that_ends_in_no_label_has_none(text):
 
 @pytest.mark.parametrize("shape", ENDS)
 @pytest.mark.parametrize("unit", ["1", "1.", " 1"], ids=["digits", "numbers", "words"])
-def test_a_heading_of_four_times_the_digits_takes_about_four_times_as_long(shape, unit):
+def test_the_time_to_look_for_a_label_grows_with_the_digits(shape, unit):
     # refs: AC-652, ADR-40.2.2
     """The heading ends in no label, so nothing found early ends the read."""
     compiled = compile_rule(LabelRule("heading", shape, "{label}", "end"))
