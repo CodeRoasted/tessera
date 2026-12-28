@@ -8016,6 +8016,8 @@ the configuration and the block on the default branch:
   it or write in it, where the account may not read the file at the name of one of the four hooks, and where a folder
   stands at one of those names, `found` naming that file or folder: the four are read before any is written, so whichever
   of them it is, no hook is written and that folder stays;
+- on Windows, with `core.hooksPath` set to `way/../hk`, `way` a link or a junction, `tessr setup hooks` exits 2 with
+  `E-ENGINE-UNREACHABLE` at that path and writes no hook;
 - a hook Tessera wrote under another version is replaced; a `pre-merge-commit` hook the user wrote, whose second line
   is not the marker and that runs no gate line, is kept byte-unchanged, listed under `foreign`, and named by `tessr:
   notice[hook]: .git/hooks/pre-merge-commit: a pre-merge-commit hook Tessera did not write, and tessr cannot see
@@ -19151,6 +19153,9 @@ stands in a git working tree, no command prints `PRIVATE`, and no file it writes
   `E-KB-SIGNATURE`. The door's `import` of a path that holds a NUL is `E-KB-MEMBER`.
 - **What the shell opened.** `tessr kb text /dev/stdin` prints a file that the shell opened there, in a folder closed to
   the account too, and so does `/dev/fd/<n>`.
+- **A path typed below a closed folder.** On macOS, which does not tell the current folder below one of mode 0700 of
+  another account, `tessr kb text x.kb.zip` typed there exits 2 with `E-ENGINE-UNREACHABLE`, says `the system does not
+  tell the path of the current folder`, and its `next:` begins with `run it outside`.
 - A refusal of `d/../x.kb.zip` names that path, `..` included, and `x.kb.zip` on Windows.
 
 ## AC-660 — A name's number is read from the Ledger, fetched first; where there is none, the read says that it counts rows

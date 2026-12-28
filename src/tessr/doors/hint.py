@@ -29,6 +29,7 @@ from pathlib import Path
 from ..foundation import notes
 from ..foundation.errors import TesseraError
 from ..foundation.created import created
+from ..foundation.runtime import current_folder
 from ..foundation.wire import DOOR_HEADER, HINT_DOOR, canonical_json
 from .client import LATE, STARTING, UNREACHABLE, Below, Client, Located, chosen, clone_header, survey
 
@@ -51,8 +52,9 @@ def _answer(started: float, session: bool, slow: bool) -> bytes:
         return _session(Path.cwd(), started)
     client = refused = None
     try:
-        found = survey(Path.cwd())
-        located = chosen(found, Path.cwd())
+        here = current_folder()
+        found = survey(here)
+        located = chosen(found, here)
         client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)}, located.kb,
                         git_dir=located.git_dir)
     except TesseraError as refusal:

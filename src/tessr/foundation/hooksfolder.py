@@ -9,9 +9,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-from .errors import fail
+from .errors import Diagnostic, TesseraError, fail, visible
 from .gitio import Git
-from .runtime import said
+from .runtime import link_text, said
 
 REFUSED = frozenset({errno.ENOENT, errno.ENOTDIR, errno.EEXIST, errno.EACCES, errno.EPERM, errno.EROFS, errno.ELOOP,
                      errno.ENAMETOOLONG, errno.EINVAL, errno.EISDIR})
@@ -19,10 +19,46 @@ REFUSED = frozenset({errno.ENOENT, errno.ENOTDIR, errno.EEXIST, errno.EACCES, er
 hook's name; `EINVAL` is Python's word for each error of Windows that has no other, an unreachable share's among them."""
 
 
+class TwoFolders(TesseraError):
+    """The refusal of a hooks folder whose path Windows and git's shell lead to two folders: `E-ENGINE-UNREACHABLE`."""
+
+
 def hook_path(git: Git, hook: str) -> Path:
-    """Where git runs `hook` from in this clone: under `git rev-parse --git-path hooks`."""
-    folder = Path(git.check("rev-parse", "--git-path", "hooks").text.strip())
-    return (folder if folder.is_absolute() else git.worktree / folder) / hook
+    """Where git runs `hook` from in this clone: under `git rev-parse --git-path hooks`. On Windows, `TwoFolders` where a `..`
+    of that path follows a link."""
+    named = Path(git.check("rev-parse", "--git-path", "hooks").text.strip())
+    folder = named if named.is_absolute() else git.worktree / named
+    link = _climbed(folder) if os.name == "nt" else None
+    if link is not None:
+        raise _two_folders(git.worktree, named, link)
+    return folder / hook
+
+
+def _climbed(folder: Path) -> Path | None:
+    """The first link or junction that a `..` of `folder`, a whole path, follows: Windows takes both names off the path, and
+    the shell that git runs a hook with climbs from where the link leads."""
+    at = Path(folder.anchor)
+    for name in folder.parts[1:]:
+        if name != os.pardir:
+            at /= name
+        elif os.path.islink(at) or os.path.isjunction(at):
+            return at
+        else:
+            at = at.parent
+    return None
+
+
+def _two_folders(worktree: Path, named: Path, link: Path) -> TwoFolders:
+    shown_link = visible(shown(worktree, link))
+    try:
+        leads = f"a link to {visible(link_text(link))}"
+    except OSError:
+        leads = "a link"
+    return TwoFolders(Diagnostic(
+        "E-ENGINE-UNREACHABLE", visible(named.as_posix()), "a .. follows a link in the path of this clone's hooks folder: Windows "
+        "and git take it for two folders, so git would not run the hooks that tessr writes",
+        "a hooks folder whose path has no .. after a link", f"{shown_link} is {leads}",
+        "name the hooks folder in core.hooksPath by a path with no .. after a link, then run the command again"))
 
 
 def shown(worktree: Path, path: Path) -> str:

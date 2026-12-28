@@ -1,6 +1,9 @@
 """Time and size in proportion to a file: texts made of one construct each, of any length, and the comparison of two
-lengths. A reader that is linear in what it reads takes four times as long for four times the bytes, a quadratic one
-sixteen; eight stands between them. Processor time alone is read, so another process's load decides no verdict."""
+lengths. Processor time alone is read.
+
+A reader called in this process is judged on lengths `TIMES` apart, as `support.growth` judges a work. Through the engine,
+where one command costs as much as a long text, on lengths four times apart: a linear reader takes four times as long, a
+quadratic one sixteen, and eight stands between them."""
 
 from __future__ import annotations
 
@@ -20,7 +23,9 @@ from pathlib import Path
 
 import pytest
 
+from support import growth
 from support.builds import engine_serving
+from support.growth import LIMIT, ROUNDS, TIMES
 from support.world import WAIT_SECONDS, World
 from tessr.citations.directives import IGNORE
 
@@ -36,10 +41,14 @@ FIRST_SECONDS = 0.05
 STEP_SECONDS = 1 / 64 if os.name == "nt" else 0.0
 """What the processor clock goes on by at once: Windows charges a process by whole ticks, though it says that its clock is
 finer. A read of less reads there as nothing, or as one tick."""
-HERE_SECONDS = 0.01 if os.name != "nt" else FIRST_SECONDS
-"""The same for a reader called in this process, where no fixed work stands beside the read and the clock is finer. Not so on
-Windows: under four of its steps a quadratic reader can pass for a linear one, so the texts there grow until one takes
-as many."""
+HERE_SECONDS = 0.1
+"""The processor time of a spell of a reader called in this process, run as often as fills it: six steps of Windows' clock."""
+LONGEST_SECONDS = 0.04
+"""What one read of the longest text judged takes there, at least: a text read in less is made longer, since a quadratic part
+can hide under what is fast."""
+FARTHER_SECONDS = 0.5
+"""What a read may take, at most, for one of a text `FACTOR` times as long to be asked for: a square reader takes 16 times that,
+under `CAP_SECONDS`."""
 SMALLEST = 2_500
 JUDGED, JUDGED_SHORT = 160_000, 40_000
 """The length a text is read at, at least, whatever the time. A regular expression can be quadratic with a constant so
@@ -218,28 +227,28 @@ def _capped() -> Iterator[None]:
         signal.signal(signal.SIGPROF, before)
 
 
-def seconds_of(work: Callable[[], object]) -> float:
-    """The processor time that one run of `work` takes this process, `Endless` past `CAP_SECONDS`. What the process held
-    before is kept from the collector meanwhile: a test process that has run a thousand tests holds millions of objects, and
-    one collection of them takes longer than the read that it falls in. The objects of `work` are collected as ever."""
+@contextlib.contextmanager
+def _alone() -> Iterator[None]:
+    """The block under `_capped`, and what the process held before kept from the collector meanwhile: a test process that has
+    run a thousand tests holds millions of objects, and one collection of them takes longer than the read that it falls in.
+    The objects that the block makes are collected as ever."""
     gc.freeze()
     try:
         with _capped():
-            began = time.process_time()
-            work()
-            return time.process_time() - began
+            yield
     finally:
         gc.unfreeze()
 
 
-def used_here(read: Callable[[bytes], object], head: str = "", mark: str = "") -> Callable[[bytes], Callable[[], float]]:
-    """A measure of `read`, a reader of bytes: the processor time it takes this process to read `head` and a text."""
-    def measured(text: bytes) -> Callable[[], float]:
-        def once() -> float:
-            data = head.encode("utf-8") + fresh(text, mark)
-            return seconds_of(lambda: read(data))
-        return once
-    return measured
+def seconds_of(work: Callable[[], object], spell: float = 0.0) -> float:
+    """The processor time that a run of `work` takes this process, `Endless` past `CAP_SECONDS`: one run, or the mean of as
+    many as fill `spell` seconds."""
+    with _alone():
+        if spell:
+            return growth.spell(work, spell)
+        began = time.process_time()
+        work()
+        return time.process_time() - began
 
 
 def ratios(measured: Callable[[bytes], Callable[[], float]], text: Callable[[int], bytes],
@@ -278,8 +287,54 @@ def assert_linear(measured: Callable[[bytes], Callable[[], float]], text: Callab
 
 def assert_read_linear(read: Callable[[bytes], object], text: Text, head: str = "", mark: str = "",
                        judged: int = JUDGED) -> None:
-    """`assert_linear` of `read`, called in this process on `head` and a text (`used_here`)."""
-    assert_linear(used_here(read, head, mark), lambda size: text(size).encode("utf-8"), judged, HERE_SECONDS)
+    """Assert that `read`, called in this process on `head` and a text, takes less than `LIMIT` times as long for `TIMES` the
+    bytes (`_growth`).
+
+    The longer text is twice `judged` or more, and takes `LONGEST_SECONDS` or more. A growth of more than half of `LIMIT` is no
+    verdict yet while a longer text can be read (`FARTHER_SECONDS`): a quadratic part shows so, and so does memory that costs
+    three or four times as much past some length. Texts `FACTOR` times as long tell them apart: the first grows on, the
+    second does not.
+
+    A ladder of shorter texts, read once each, leads there: one that takes more than `MOST` times as long as the one before is
+    compared at once, so a quadratic reader is told before a text that it would not end. That single measure passes no
+    verdict."""
+    def work(size: int) -> Callable[[], object]:
+        whole = head.encode("utf-8"), text(size).encode("utf-8") if size else b""
+        return lambda: read(whole[0] + fresh(whole[1], mark))
+
+    growth.keep_memory()
+    empty = seconds_of(work(0), HERE_SECONDS)
+    size, before = 2 * judged, 0.0
+    while size > 4 * FACTOR * SMALLEST:
+        size //= FACTOR
+    while size <= LARGEST:
+        now = seconds_of(work(size)) - empty
+        last = size >= 2 * judged
+        if now >= LONGEST_SECONDS and (last or now > MOST * before):
+            times, told = _growth(work(size // TIMES), work(size), empty)
+            print(f"{size // TIMES} bytes, then {size}: {told}")
+            farthest = now >= FARTHER_SECONDS or size * FACTOR > LARGEST
+            assert times < LIMIT or not farthest, f"{TIMES} times the {size // TIMES} bytes took {told}"
+            if last and times and (times <= LIMIT / 2 or farthest):
+                return
+        size, before = size * FACTOR, now
+
+
+def _growth(short: Callable[[], object], long: Callable[[], object], empty: float) -> tuple[float, str]:
+    """How many times as long `long` takes as `short`, less `empty`, what a read of no text takes, and the same in words; 0
+    where `short` is mostly that fixed work, so that it tells nothing. The least of `ROUNDS` spells of each, taken in turn,
+    since a load only adds to a spell; no more are taken once they show half of `LIMIT` or less,
+    or twice it in two."""
+    spells: list[tuple[float, float]] = []
+    while len(spells) < ROUNDS:
+        spells.append((seconds_of(short, HERE_SECONDS), seconds_of(long, HERE_SECONDS)))
+        least, most = map(min, zip(*spells))
+        if least < 2 * empty:
+            return 0.0, "nothing: a read of no text takes as long as the shorter"
+        times = (most - empty) / (least - empty)
+        if times <= LIMIT / 2 or times >= 2 * LIMIT and len(spells) == 2:
+            break
+    return times, f"{times:.1f} times as long: {spells}, {empty} with no text"
 
 
 # -- The same measure through the engine -----------------------------------------------------------------------------

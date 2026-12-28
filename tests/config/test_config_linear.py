@@ -63,7 +63,7 @@ def context(world):
 
 
 @pytest.mark.parametrize("construct", [*TOML, *DECLARED])
-def test_a_configuration_of_four_times_the_bytes_takes_about_four_times_as_long(context, construct):
+def test_the_time_to_judge_a_configuration_grows_with_its_bytes(context, construct):
     # refs: AC-652, ADR-40.2.2
     assert_read_linear(lambda data: validate_documents({REGISTRIES_FILE: data}, context),
                        {**TOML, **DECLARED}[construct], HEAD + allocator(""), COMMENT,
@@ -71,7 +71,7 @@ def test_a_configuration_of_four_times_the_bytes_takes_about_four_times_as_long(
 
 
 @pytest.mark.parametrize("construct", [*TOML, "items"])
-def test_an_ignore_list_of_four_times_the_bytes_takes_about_four_times_as_long(context, construct):
+def test_the_time_to_judge_an_ignore_list_grows_with_its_bytes(context, construct):
     # refs: AC-652, ADR-40.2.2
     assert_read_linear(lambda data: ignore.read(data, context), {**TOML, "items": ITEMS}[construct], mark=COMMENT,
                        judged=JUDGED_SHORT)

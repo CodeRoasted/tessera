@@ -15,7 +15,7 @@ from pathlib import Path, PurePath
 from typing import Any, Callable
 from weakref import WeakValueDictionary
 
-from .errors import TesseraError, fail, file_in_next, operand
+from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, operand, visible
 from .wire import is_hex
 
 
@@ -43,6 +43,46 @@ other thread may hold it then."""
 
 TREE: list[str | None] = []
 """The git working tree that git gives where this command runs, None for none; empty until it was asked (`walk.git_tree`)."""
+
+
+def current_folder() -> Path:
+    """The folder that this process runs in, whole; refused (`untold`) where the system does not tell it."""
+    try:
+        return Path(os.getcwd())
+    except OSError as refusal:
+        raise untold(refusal) from None
+
+
+def untold(refusal: OSError) -> TesseraError:
+    """What a door answers where the system refused `os.getcwd` with `refusal`: `walk.Misplaced` below a folder closed to the
+    account, which macOS tells the path of no folder of, else the same words of a folder that is gone."""
+    from .walk import Misplaced  # here: only this refusal needs it
+
+    closed = isinstance(refusal, PermissionError)
+    path = _path_of_current() if closed else None
+    place = "the current folder" if path is None else visible(path)
+    away = f"run it outside {'this folder' if path is None else in_next(path, 'the folder named above')}"
+    return (Misplaced if closed else TesseraError)(Diagnostic(
+        "E-ENGINE-UNREACHABLE", place, "the system does not tell the path of the current folder",
+        "a path that this account may look at" if closed else "a folder that is still there", f"{place}: {refusal.strerror}",
+        f"{away}, or have a person open it to this account" if closed else away))
+
+
+def _path_of_current() -> str | None:
+    """The path of the current folder as macOS gives it for an open folder, which it does below a closed one too; None where
+    the system has no such answer."""
+    try:
+        import fcntl
+
+        fd = os.open(os.curdir, os.O_RDONLY)
+    except (ImportError, OSError):
+        return None
+    try:
+        return os.fsdecode(fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0]) or None
+    except (AttributeError, OSError):  # Linux names no such request
+        return None
+    finally:
+        os.close(fd)
 
 
 @contextmanager

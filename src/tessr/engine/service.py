@@ -4389,10 +4389,11 @@ class Service:
     def _hooked(self) -> bool:
         """Whether this clone's `pre-commit` hook runs the gate: one Tessera wrote (ADR-26.2.11's marker), or another
         that carries its verdict (`_gate`). One that a link leads out of the clone does not: `tessr setup hooks`, which
-        this answer names, refuses it, as it refuses a folder that the account may not read."""
+        this answer names, refuses it, as it refuses a folder that the account may not read, and one that Windows and git
+        take for two."""
         try:
             script = ownfiles.configured(self.worktree, hooksfolder.hook_path(self.git, HOOKS[0]))
-        except (ownfiles.LeadsOut, PermissionError):
+        except (ownfiles.LeadsOut, hooksfolder.TwoFolders, PermissionError):
             return False
         return script is not None and script.startswith(_hook_marker(HOOKS[0])) or script is not None and _gate(script, HOOKS[0]).recognised
 

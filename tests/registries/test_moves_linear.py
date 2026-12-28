@@ -54,7 +54,7 @@ def _judged(data: bytes) -> None:
 
 
 @pytest.mark.parametrize("kind", TEXTS)
-def test_a_moves_file_of_four_times_the_bytes_takes_about_four_times_as_long(kind):
+def test_the_time_to_judge_a_moves_file_grows_with_its_bytes(kind):
     # refs: AC-652, ADR-40.2.2
     assert_read_linear(_judged, TEXTS[kind], mark="# ", judged=JUDGED_SHORT)
 
