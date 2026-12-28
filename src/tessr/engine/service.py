@@ -3907,8 +3907,7 @@ class Service:
         return find_answer(body, declarations, state.slugs, source,
                            lambda: _with_highest(self._kind_rows_in(state, source.graph.heads), source.graph),
                            lambda: {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
-                                    **self._ledger_stamp(state, _freshness(reach, False))}, state.scope,
-                           clone_measure(state), told)
+                                    **self._ledger_digest(state)}, state.scope, clone_measure(state), told)
 
     # -- the Knowledge graph (ADR-30.2.1) -------------------------------------------------------------------
 
@@ -4941,7 +4940,7 @@ class Service:
         return {**coordinate, **found, **self._ledger_stamp(state, _freshness(reach, observed))}
 
     def _ledger_stamp(self, state: DesiredState, fetched: str | None) -> dict[str, Any]:
-        """The ledger clause of the stamp of `brief`, `resolve`, `find` and `status <registry>` (ADR-26.2.8): `ledger_digest` (`_ledger_digest`); and
+        """The ledger clause of the stamp of `brief`, `resolve` and `status <registry>` (ADR-26.2.8): `ledger_digest` (`_ledger_digest`); and
         `fetched`, `FETCHED_BY_RUN`, `FETCHED_EARLIER` or None."""
         return {**self._ledger_digest(state), "fetched": fetched}
 

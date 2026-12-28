@@ -94,6 +94,7 @@ def views_left(two) -> tuple[Path, Path]:
     two.trusts_with_remote(clone)
     said = two.tessr(ROOT, clone, "check")
     assert said.code == 1 and b"DEC-999" in said.err, f"the premise: root is served: {said}"
+    two.serving(clone)
     two.kill_engines()
     two.as_root("sh", "-c", 'chown -R "$1" "$2" && chown -R 0:0 "$3"', "sh", f"{two.user}:{two.user}", str(runtime), str(views))
     assert [entry for entry, (_, owner, *_) in two.tree(views).items() if owner == ROOT], "the premise: root's engine left a view"

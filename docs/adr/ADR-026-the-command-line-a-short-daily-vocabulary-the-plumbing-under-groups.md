@@ -565,8 +565,8 @@ staged tree never fetches for that, whoever judges it.
 - **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched by
   this run)` after a lazy fetch, ` (stated fetched)` under `--fetched`, where ADR-8.2 takes that statement, and `
   (fetched earlier)` where the view lacks a declared Ledger and the clone's last fetch answers for it. It is so for each
-  command whose stamp holds that part: `check`, `brief`, `resolve`, `find` and `status <registry>`. `check` computes it
-  from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by
+  command whose stamp holds that part: `check`, `brief`, `resolve` and `status <registry>`; `find`'s ends with the digest
+  alone. `check` computes it from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by
   this run` after a lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, `ledgers: fetched earlier` in
   the third case, and stays `ledgers:` otherwise, the heads below it those the answer was judged at; `brief`, `resolve`
   and `status <registry>` end their block with one line, `ledgers: <12 hex>`, with the same words after it. The 12 hex
@@ -574,7 +574,7 @@ staged tree never fetches for that, whoever judges it.
   by bytes, `<head>` the full head the answer read, empty when the view holds none: two clones holding the same heads
   print the same digest.
 - **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` and `"earlier"` where the stamp says
-  so, else `null`. `brief`, `resolve`, `find` and `status <registry>` answer `"ledger_digest"`, the 12 hex digits, and
+  so, else `null`. `brief`, `resolve` and `status <registry>` answer `"ledger_digest"`, the 12 hex digits, and
   `"fetched"`, `"run"`, `"earlier"` or `null`. Every door answers these fields; the MCP door makes no lazy fetch, so it
   never answers `"run"`.
 - **The argument.** Tessera's determinism is a property of the stamp, never of the command line: every answer is a

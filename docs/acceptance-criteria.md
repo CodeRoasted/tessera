@@ -19494,7 +19494,8 @@ number that was never allocated.
   - `tessr check` in one environment fetches once. After it, in another, with another `HOME` that gives the remote the
     same URL, a hover of the language server and a Prompt hint answer as in the first. `check`, `status`, `brief` of a
     number that the files state, five commits, a merge commit and a session start fetch nothing. The stamp of `check`,
-    `brief`, `resolve`, `find` and `status <registry>` ends `(fetched earlier)`, and their `"fetched"` is `"earlier"`.
+    `brief`, `resolve` and `status <registry>` ends `(fetched earlier)`, and their `"fetched"` is `"earlier"`. `find`
+    has the stamp alone: it ends with the digest of the ledgers, and its JSON has no `"fetched"`.
   - A commit that cites a number that no file states fetches once, then is refused. Where another clone has started the
     Ledger and granted that number meanwhile, the same commit fetches once more and is refused `E-CITE-PENDING`, since no
     document of the number has landed.

@@ -85,6 +85,7 @@ def test_an_engine_of_root_s_refuses_a_request_made_under_sudo(two):
     assert two.tessr(ROOT, clone, "status", env=env).code == 0
     served = two.posted(ROOT, clone, "GET", "/v1/status", env)
     assert '"registries"' in served, f"the premise: the engine serves such a request without SUDO_UID: {served}"
+    two.serving(clone)
     before = lines(calls)
     said = two.posted(ROOT, clone, "GET", "/v1/status", {**env, "SUDO_UID": str(two.user)})
     assert UNREACHABLE in said and SUDO_NEXT in said, said
