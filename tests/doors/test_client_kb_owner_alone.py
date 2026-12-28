@@ -138,6 +138,9 @@ def test_an_engine_answers_for_the_folder_that_it_opened_and_not_for_one_put_the
     assert prints(said[0], OTHER) and prints(said[1], OTHER), said
 
 
+IN_A_NAMESPACE = pytest.mark.skipif(sys.platform != "linux", reason="a user namespace is Linux's alone")
+
+
 def overflow() -> int:
     """The number that the system gives for every account that a namespace leaves out."""
     return int(Path("/proc/sys/kernel/overflowuid").read_text("ascii"))
@@ -145,8 +148,6 @@ def overflow() -> int:
 
 def mapped(world, cwd: Path, number: int, *argv: str, **env: str) -> Result:
     """`tessr <argv>` in a user namespace that maps this account alone, to `number`."""
-    if sys.platform != "linux":
-        pytest.skip("a user namespace is Linux's alone")
     inside = ["unshare", "--user", f"--map-user={number}", f"--map-group={number}"]
     try:
         tried = run_bounded([*inside, "true"], capture_output=True)
@@ -159,6 +160,7 @@ def mapped(world, cwd: Path, number: int, *argv: str, **env: str) -> Result:
     return Result(done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8"))
 
 
+@IN_A_NAMESPACE
 def test_where_the_system_maps_the_account_alone_its_own_folder_is_read(world, files, above):
     # refs: AC-661
     files.put(above / "a/.tessera/kb", OURS)
@@ -166,6 +168,7 @@ def test_where_the_system_maps_the_account_alone_its_own_folder_is_read(world, f
     assert prints(said, OURS), said
 
 
+@IN_A_NAMESPACE
 def test_an_account_shown_as_the_number_of_those_left_out_owns_no_folder_but_is_served_one_it_names(world, files, above):
     # refs: AC-661
     kb = files.put(above / "a/.tessera/kb", OURS)

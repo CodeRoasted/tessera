@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from support.kb import Exporter, unzipped
-from support.kbfolders import FILE, OURS, PRIVATE, TRUST, Files, answers, calls, ended, refusal
+from support.kbfolders import FILE, KNOWS_ITS_FOLDER, OURS, PRIVATE, TRUST, Files, answers, calls, ended, refusal
 from support.kbimport import key, trust
 from support.kblinks import SIGNATURE
 from support.kbodd import DEEPEST, MANIFEST, MERGE, ODD, every_key, every_part_of_a_registry, holding_first, nested, packed, rewritten
@@ -454,10 +454,9 @@ def test_an_import_refuses_what_the_shell_opened_since_the_engine_has_none_of_it
             assert said.refused and refusal(said.err)["code"] == "E-KB-MEMBER", said
 
 
-@POSIX
-def test_a_relative_path_is_read_from_a_folder_whose_folders_above_are_closed(place):
-    # refs: AC-659
-    """The shell entered the folder, and the one above was closed since: no path from the root leads there any more."""
+def below_a_closed_folder(place) -> list[Said]:
+    """What each command says of files given by a relative path, from a folder that the shell entered before the one above
+    was closed: no path from the root leads there any more."""
     if os.geteuid() == 0:
         pytest.skip("no folder is closed to root")
     closed = place.path / "closed"
@@ -465,14 +464,29 @@ def test_a_relative_path_is_read_from_a_folder_whose_folders_above_are_closed(pl
     place.folder("closed/w/kb", {})
     shutil.copyfile(place.files.of(OURS), closed / "w" / SOUND)
     shutil.copyfile(closed / "w/kb" / TRUST, closed / "w" / TRUST)
-    wrong = []
+    said = []
     for argv in (("text", SOUND), ("text", f"./kb/../{SOUND}"), ("verify", SOUND), ("verify", SOUND, "--trust", TRUST),
                  ("merge", "kb", "--out", "m.kb.zip")):
         try:
-            said = place.run("kb", *argv, shell_first='cd closed/w && chmod 0 ..')
+            said.append(place.run("kb", *argv, shell_first='cd closed/w && chmod 0 ..'))
         finally:
             closed.chmod(0o755)
-        wrong += [] if said.code == 0 else [f"--- {said}"]
+    return said
+
+
+@POSIX
+@KNOWS_ITS_FOLDER
+def test_a_relative_path_is_read_from_a_folder_whose_folders_above_are_closed(place):
+    # refs: AC-659
+    wrong = [f"--- {said}" for said in below_a_closed_folder(place) if said.code != 0]
+    assert not wrong, "\n".join(wrong)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="elsewhere the system tells the path of such a folder")
+def test_on_macos_a_relative_path_below_a_closed_folder_is_refused_with_a_code(place):
+    # refs: AC-659
+    """Whether the folder stands in a git working tree cannot be told there."""
+    wrong = [f"--- {said}" for said in below_a_closed_folder(place) if not said.whole or said.code == 0 or OURS in said.out]
     assert not wrong, "\n".join(wrong)
 
 

@@ -12,14 +12,20 @@ import os
 import re
 import shutil
 import signal
+import sys
 import time
 import zipfile
 from pathlib import Path
+
+import pytest
 
 from support.kb import Exporter, graph, public, rewritten
 from support.kbimport import key, manifest_of, trust
 from support.world import WAIT_SECONDS, knowledge_engines_left, starts_in_flight, write_lf
 
+KNOWS_ITS_FOLDER = pytest.mark.skipif(sys.platform == "darwin", reason=(
+    "macOS tells no process the path of its folder below one that is closed: getcwd gives Permission denied"))
+"""A command that works in a folder below a closed one, entered before."""
 FILE = "x.kb.zip"
 TRUST = "trust.toml"
 PRIVATE, OURS, OTHER = "zqxprivatexqz", "zqxoursxqz", "zqxotherxqz"
