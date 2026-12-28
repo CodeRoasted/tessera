@@ -93,7 +93,7 @@ def test_a_query_in_a_fresh_clone_fetches_once_and_the_next_fetches_nothing(worl
     with traced.count() as second:
         two = ok(world.tessr(clone, "find", *query, "--json")).json()
     assert (first, second) == ([1], [0])
-    assert one == two and "fetched" not in one and sorted(found(one)) == whole(query), one
+    assert one == two and one["fetched"] is None and sorted(found(one)) == whole(query), one
 
 
 @each_query
