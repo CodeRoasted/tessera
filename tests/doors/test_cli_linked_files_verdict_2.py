@@ -165,6 +165,7 @@ def test_a_hooks_folder_that_windows_and_git_take_for_two_stands_for_no_command(
     assert clone.run("setup", "hooks").code == 0
     hooks = {hook.name: hook.read_bytes() for hook in (clone.path / "hk").iterdir()}
     (clone.path / "deep/er/in").mkdir(parents=True)
+    (clone.path / "deep/hk").mkdir()
     write_lf(clone.path / "deep/hk/pre-commit", "#!/bin/sh\necho the hook that git runs\n")
     clone.link("way", "deep/er") if lead == "link" else junction(clone.path / "way", clone.path / "deep/er")
     world.git(clone.path, "config", "core.hooksPath", spelled)
