@@ -46,7 +46,7 @@ def test_the_hooks_stand_in_the_folder_that_git_runs_them_from(world, where, way
         top = world.root / "trees" / "other"
         world.git(clone.path, "worktree", "add", "-q", "-b", "other", str(top))
     (top / "deep/er").mkdir(parents=True)
-    os.symlink("deep/er", top / "way", target_is_directory=True)
+    os.symlink(Path("deep/er"), top / "way", target_is_directory=True)  # Windows follows no link whose text holds a "/"
     here = top
     if where == "through-a-link":
         here = world.root / "elsewhere" / "seen"

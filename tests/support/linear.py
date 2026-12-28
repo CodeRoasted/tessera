@@ -46,6 +46,9 @@ HERE_SECONDS = 0.1
 LONGEST_SECONDS = 0.04
 """What one read of the longest text judged takes there, at least: a text read in less is made longer, since a quadratic part
 can hide under what is fast."""
+FARTHER_SECONDS = 0.5
+"""What a read may take, at most, for one of a text `FACTOR` times as long to be asked for: a square reader takes 16 times that,
+under `CAP_SECONDS`."""
 SMALLEST = 2_500
 JUDGED, JUDGED_SHORT = 160_000, 40_000
 """The length a text is read at, at least, whatever the time. A regular expression can be quadratic with a constant so
@@ -288,10 +291,12 @@ def assert_read_linear(read: Callable[[bytes], object], text: Text, head: str = 
     bytes (`_growth`).
 
     The longer text is twice `judged` or more, and takes `LONGEST_SECONDS` or more. One that takes more than half of `LIMIT` is
-    no verdict yet: a quadratic part about as long as the linear one shows so, and so does memory that costs more past some
-    length. Texts `FACTOR` times as long tell them apart. A ladder of shorter texts, read once each, leads there: one that
-    takes more than `MOST` times as long as the one before is judged at once, so a quadratic reader is told before a text
-    that it would not end. That single measure passes no verdict."""
+    no verdict yet while a longer one can be read (`FARTHER_SECONDS`): a quadratic part about as long as the linear one shows
+    so, and so does memory that costs more past some length. Texts `FACTOR` times as long tell them apart.
+
+    A ladder of shorter texts, read once each, leads there: one that takes more than `MOST` times as long as the one before is
+    judged at once, so a quadratic reader is told before a text that it would not end. That single measure passes no
+    verdict."""
     def work(size: int) -> Callable[[], object]:
         whole = head.encode("utf-8"), text(size).encode("utf-8") if size else b""
         return lambda: read(whole[0] + fresh(whole[1], mark))
@@ -308,7 +313,7 @@ def assert_read_linear(read: Callable[[bytes], object], text: Text, head: str = 
             times, told = _growth(work(size // TIMES), work(size), empty)
             print(f"{size // TIMES} bytes, then {size}: {told}")
             assert times < LIMIT, f"{TIMES} times the {size // TIMES} bytes took {told}"
-            if last and 0 < times <= LIMIT / 2:
+            if last and times and (times <= LIMIT / 2 or now >= FARTHER_SECONDS):
                 return
         size, before = size * FACTOR, now
 
