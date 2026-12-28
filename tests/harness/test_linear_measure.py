@@ -18,6 +18,8 @@ from support.linear import HERE_SECONDS, assert_read_linear, seconds_of
 ROUND = 400
 """The bytes that a planted reader takes in one step."""
 JUDGED = 40_000
+TOLD = "times as long|s of processor time"
+"""What says that a reader is quadratic: a growth past the limit, or a read past `CAP_SECONDS` on a slow machine."""
 
 
 def busy(steps: float) -> int:
@@ -45,7 +47,7 @@ def judge(read: Callable[[bytes], object]) -> None:
 
 def test_a_linear_reader_passes_and_a_quadratic_one_fails():
     judge(linear)
-    with pytest.raises(AssertionError, match="times as long"):
+    with pytest.raises(AssertionError, match=TOLD):
         judge(quadratic)
 
 
@@ -150,5 +152,5 @@ def test_a_reader_whose_own_objects_grow_the_collections_is_still_judged():
             made.append([[number] for number in range(200)])
             gc.collect()
 
-    with pytest.raises(AssertionError, match="times as long"):
+    with pytest.raises(AssertionError, match=TOLD):
         judge(read)
