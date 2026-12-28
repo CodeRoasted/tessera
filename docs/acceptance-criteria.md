@@ -14567,7 +14567,8 @@ hook with "see DOC-1".
 - **Queued once, never waited on.** With the clone fresh, the session hook exits 0 within its 1 000 ms deadline plus
   the time to print, with empty standard error, and prints the note `tessr: this clone lacks ledgers; tessr is
   fetching them from its remote origin in the background. Until that ends, the prompt hint names no address of their
-  registries and says so.` and the notice `tessr: fetching this clone's ledgers from origin`. Against a remote that
+  registries and says so.` and the notice `tessr: fetching this clone's ledgers from origin`. Where the fetch of the
+  engine that it started has ended before its request, it may print nothing. Against a remote that
   answers the fetch only after 3 s, the hook has exited before the fetch ends. Once the fetch has ended, the clone holds
   the remote's ledger refs in its view, the prompt hook's answer is no longer `unfetched`, and `DOC-1` is an item once
   the hint is whole.

@@ -123,7 +123,9 @@ class Accounts:
             (pytest.fail if on_github() else pytest.skip)(reason)
         self.world, self.files, self.runs = world, files, 0
         self.user, self.other = nameless(2)
-        self.root = Path(os.path.realpath(tempfile.mkdtemp(prefix="tessr-kb-accounts-")))
+        self.root = Path(os.path.realpath(tempfile.mkdtemp(prefix="tessr-kb-accounts-",
+                                                           dir="/tmp" if sys.platform == "darwin" else None)))
+        """On macOS, `TMPDIR` lies in a folder that its own account alone may enter."""
         self.root.chmod(0o755)
         self.package = package_copy(self.root / "package")
         self.as_root("chmod", "-R", "a+rX", str(self.root))

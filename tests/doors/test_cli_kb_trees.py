@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from support.kbfolders import FILE, OURS, PRIVATE, TRUST, Files, ended, holding
+from support.kbfolders import FILE, KNOWS_ITS_FOLDER, OURS, PRIVATE, TRUST, Files, ended, holding
 from support.kbimport import trust
 from support.kblinks import FOUND, NAMED, OUTSIDE, UNREACHABLE, Tree, left_out, refused
 from support.world import SYMLINKS, Result, run_bounded, write_lf
@@ -172,7 +172,8 @@ def test_a_link_met_from_a_folder_whose_folders_above_are_closed_is_still_refuse
 
 @pytest.mark.skipif(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0,
                     reason="no folder is closed to root, nor on Windows")
-@pytest.mark.parametrize("out, written", [("m.kb.zip", True), ("hop/m.kb.zip", False)], ids=["beside", "through-a-link"])
+@pytest.mark.parametrize("out, written", [pytest.param("m.kb.zip", True, id="beside", marks=KNOWS_ITS_FOLDER),
+                                          pytest.param("hop/m.kb.zip", False, id="through-a-link")])
 def test_nothing_is_written_through_a_link_from_a_folder_whose_folders_above_are_closed(tree, out, written):
     # refs: AC-659, AC-655
     closed, away = tree.path / "docs/closed", tree.world.root / "away"

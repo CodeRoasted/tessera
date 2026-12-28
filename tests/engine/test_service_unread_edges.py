@@ -19,7 +19,7 @@ from support.restore import LEXICON, land
 from support.rewritten import CITING, forked
 from support.rewritten import NOTES as WORK
 from support.view import ok
-from support.world import write_lf, write_sitecustomize
+from support.world import ONE_START_SHIM, WAIT_SECONDS, write_lf, write_sitecustomize
 
 INTERNAL = "E-ENGINE-INTERNAL"
 BAD, JOBS = "bad.md", "docs/jobs.md"
@@ -197,9 +197,12 @@ _shutil.rmtree = _slow
 
 def test_requests_at_once_that_meet_the_index_deleted_answer_as_one_alone(world):
     # refs: AC-654, ADR-40.2.5, ADR-29.2.5
-    """A file that fails has the index deleted once an engine; each engine of a round starts with none."""
+    """A file that fails has the index deleted once an engine; each engine of a round starts with none. Each command starts
+    one engine and waits for the one that serves: 16 that each start another every 2 s hold a small machine for longer
+    than a client waits, this test's and those that run beside it."""
     failing_reader(world, after=0.2)
-    write_sitecustomize(world.root / "failing-reader", FAILING_READER + SLOW_TO_DELETE)
+    write_sitecustomize(world.root / "failing-reader",
+                        FAILING_READER + SLOW_TO_DELETE + ONE_START_SHIM.format(seconds=float(WAIT_SECONDS)))
     repo = odd_repo(world)
     put(world, repo, {BAD: f"{UNREADABLE} DEC-1\n", NOTES: "See DEC-1 and DEC-99.\n"})
     asked = [("check", "--json"), ("brief", "DEC-1", "--json"), ("system", "graph"), ("check", "--tree", "staged", "--json")]

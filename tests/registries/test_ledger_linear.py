@@ -1,14 +1,14 @@
 """The time a Ledger commit takes to read: in proportion to its files, each filled with lines or with one long line. A
-person who can push a ref of a Ledger chooses its bytes (`support.linear`)."""
+person who can push a ref of a Ledger chooses its bytes (`support.growth`, and `support.linear` through the engine)."""
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
 
 import pytest
 
-from support.linear import HERE_SECONDS, ID, JUDGED_SHORT, ON_LINUX, Text, assert_linear, fresh, judged_in, numbered, repeated
+from support.growth import TIMES, in_proportion
+from support.linear import ID, JUDGED_SHORT, ON_LINUX, Text, assert_linear, fresh, judged_in, numbered, repeated
 from tessr.foundation.gitio import Git
 from tessr.registries import ledger
 
@@ -70,20 +70,11 @@ def _filled(name: str, size: int) -> dict[str, bytes]:
 
 
 @pytest.mark.parametrize("filled", FILES)
-def test_a_ledger_commit_of_four_times_the_bytes_takes_about_four_times_as_long(world, filled):
+def test_the_time_to_read_a_ledger_commit_grows_with_its_bytes(world, filled):
     # refs: AC-652, ADR-40.2.2
     git = Git(world.repo("ledger"))
-
-    def measured(size: bytes) -> Callable[[], float]:
-        commit = _commit(git, _filled(filled, int(size)) if size else {})
-
-        def once() -> float:
-            began = time.process_time()
-            ledger.read_head(git, commit)
-            return time.process_time() - began
-        return once
-
-    assert_linear(measured, lambda size: str(size).encode("ascii"), JUDGED_SHORT, HERE_SECONDS)
+    short, long = (_commit(git, _filled(filled, size)) for size in (JUDGED_SHORT, JUDGED_SHORT * TIMES))
+    in_proportion(lambda: ledger.read_head(git, short), lambda: ledger.read_head(git, long))
 
 
 @pytest.fixture(scope="module")
