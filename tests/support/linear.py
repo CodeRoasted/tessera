@@ -290,12 +290,13 @@ def assert_read_linear(read: Callable[[bytes], object], text: Text, head: str = 
     """Assert that `read`, called in this process on `head` and a text, takes less than `LIMIT` times as long for `TIMES` the
     bytes (`_growth`).
 
-    The longer text is twice `judged` or more, and takes `LONGEST_SECONDS` or more. One that takes more than half of `LIMIT` is
-    no verdict yet while a longer one can be read (`FARTHER_SECONDS`): a quadratic part about as long as the linear one shows
-    so, and so does memory that costs more past some length. Texts `FACTOR` times as long tell them apart.
+    The longer text is twice `judged` or more, and takes `LONGEST_SECONDS` or more. A growth of more than half of `LIMIT` is no
+    verdict yet while a longer text can be read (`FARTHER_SECONDS`): a quadratic part shows so, and so does memory that costs
+    three or four times as much past some length. Texts `FACTOR` times as long tell them apart: the first grows on, the
+    second does not.
 
     A ladder of shorter texts, read once each, leads there: one that takes more than `MOST` times as long as the one before is
-    judged at once, so a quadratic reader is told before a text that it would not end. That single measure passes no
+    compared at once, so a quadratic reader is told before a text that it would not end. That single measure passes no
     verdict."""
     def work(size: int) -> Callable[[], object]:
         whole = head.encode("utf-8"), text(size).encode("utf-8") if size else b""
@@ -312,8 +313,9 @@ def assert_read_linear(read: Callable[[bytes], object], text: Text, head: str = 
         if now >= LONGEST_SECONDS and (last or now > MOST * before):
             times, told = _growth(work(size // TIMES), work(size), empty)
             print(f"{size // TIMES} bytes, then {size}: {told}")
-            assert times < LIMIT, f"{TIMES} times the {size // TIMES} bytes took {told}"
-            if last and times and (times <= LIMIT / 2 or now >= FARTHER_SECONDS):
+            farthest = now >= FARTHER_SECONDS or size * FACTOR > LARGEST
+            assert times < LIMIT or not farthest, f"{TIMES} times the {size // TIMES} bytes took {told}"
+            if last and times and (times <= LIMIT / 2 or farthest):
                 return
         size, before = size * FACTOR, now
 
@@ -321,7 +323,8 @@ def assert_read_linear(read: Callable[[bytes], object], text: Text, head: str = 
 def _growth(short: Callable[[], object], long: Callable[[], object], empty: float) -> tuple[float, str]:
     """How many times as long `long` takes as `short`, less `empty`, what a read of no text takes, and the same in words; 0
     where `short` is mostly that fixed work, so that it tells nothing. The least of `ROUNDS` spells of each, taken in turn,
-    since a load only adds to a spell; no more are taken once they show half of `LIMIT` or less."""
+    since a load only adds to a spell; no more are taken once they show half of `LIMIT` or less,
+    or twice it in two."""
     spells: list[tuple[float, float]] = []
     while len(spells) < ROUNDS:
         spells.append((seconds_of(short, HERE_SECONDS), seconds_of(long, HERE_SECONDS)))
@@ -329,7 +332,7 @@ def _growth(short: Callable[[], object], long: Callable[[], object], empty: floa
         if least < 2 * empty:
             return 0.0, "nothing: a read of no text takes as long as the shorter"
         times = (most - empty) / (least - empty)
-        if times <= LIMIT / 2:
+        if times <= LIMIT / 2 or times >= 2 * LIMIT and len(spells) == 2:
             break
     return times, f"{times:.1f} times as long: {spells}, {empty} with no text"
 

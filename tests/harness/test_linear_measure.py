@@ -97,11 +97,17 @@ def test_a_clock_that_steps_hides_no_quadratic_reader(monkeypatch, milliseconds)
     assert (linear, quadratic) == ([True] * 16, [False] * 16)
 
 
+@pytest.mark.parametrize("step", [10_000, 40_000, 160_000, 640_000])
 @pytest.mark.parametrize("milliseconds", [2, 13, 40, 200])
-def test_a_byte_that_costs_three_times_as_much_past_some_length_makes_no_linear_reader_fail(monkeypatch, milliseconds):
-    """A machine that gives long texts slower memory: 12 times as long for four times the bytes, 13 ms in the shorter."""
-    for step in (10_000, 40_000, 160_000, 640_000):
-        assert verdict(monkeypatch, lambda size: milliseconds / 1000 * size / 40_000 * (3 if size > step else 1)), step
+def test_a_byte_that_costs_more_past_some_length_makes_no_linear_reader_fail(monkeypatch, milliseconds, step):
+    """Memory that long texts pay for: 3.6 times as much was seen on hosted macOS, and 12 times as long for four times the
+    bytes on Linux."""
+    def cost(times: float) -> Callable[[int], float]:
+        return lambda size: milliseconds / 1000 * size / 40_000 * (times if size > step else 1)
+
+    assert verdict(monkeypatch, cost(3.6))
+    if milliseconds == 2 and step < 640_000:  # quick enough for a longer text to be asked, which pays throughout
+        assert verdict(monkeypatch, cost(5))
 
 
 @pytest.mark.parametrize("which", [1, 2])
