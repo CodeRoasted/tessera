@@ -374,8 +374,9 @@ CATALOG: dict[str, Code] = {
         EXIT_ENVIRONMENT,
         (
          "No engine answered within 15 s of being started, this process cannot create the socket it reaches its"
-         " engine with, a directory stands where the engine writes its state file, or a link leads a file that Tessera"
-         " names itself out of the clone or into its git directory. The refusal's next: line says"
+         " engine with, a directory stands where the engine writes its state file, a link leads a file that Tessera"
+         " names itself out of the clone or into its git directory, the system does not tell the current folder, or, on"
+         " Windows, a .. follows a link in the path of the hooks folder. The refusal's next: line says"
          " what to do."),
         "docs/user-guide/019-engine-and-command-line.md#1-the-engine"),
     "E-ENGINE-VERSION": Code(

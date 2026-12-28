@@ -157,7 +157,7 @@ def junction(path: Path, to: Path) -> None:
 @pytest.mark.parametrize("lead", ["link", "junction"])
 @pytest.mark.parametrize("spelled", ["way/../hk", "way/in/../../hk"])
 def test_a_hooks_folder_that_windows_and_git_take_for_two_stands_for_no_command(world, lead, spelled):
-    # refs: AC-634
+    # refs: AC-320, AC-634
     """Tessera's own hooks stand where Windows leads. git runs the hook of the other folder, and each command that tells
     whether the hooks stand says that none does, or is refused."""
     clone = stranger(world, HOOK)

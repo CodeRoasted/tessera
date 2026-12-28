@@ -8016,6 +8016,8 @@ the configuration and the block on the default branch:
   it or write in it, where the account may not read the file at the name of one of the four hooks, and where a folder
   stands at one of those names, `found` naming that file or folder: the four are read before any is written, so whichever
   of them it is, no hook is written and that folder stays;
+- on Windows, with `core.hooksPath` set to `way/../hk`, `way` a link or a junction, `tessr setup hooks` exits 2 with
+  `E-ENGINE-UNREACHABLE` at that path and writes no hook;
 - a hook Tessera wrote under another version is replaced; a `pre-merge-commit` hook the user wrote, whose second line
   is not the marker and that runs no gate line, is kept byte-unchanged, listed under `foreign`, and named by `tessr:
   notice[hook]: .git/hooks/pre-merge-commit: a pre-merge-commit hook Tessera did not write, and tessr cannot see
