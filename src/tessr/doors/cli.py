@@ -5636,7 +5636,7 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
         return None
     try:
         script = ownfiles.configured(worktree, hook)
-    except ownfiles.LeadsOut:
+    except TesseraError:
         return None
     return UNTOLD if script is not None and script.startswith(b"#!/bin/sh\n# Tessera pre-commit hook") else None
 

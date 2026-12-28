@@ -1223,8 +1223,9 @@ class Server:
         else:
             raise ResponseError(INVALID_REQUEST, f"{BRIEF_COMMAND} takes [{{\"address\": string}}] or "
                                                  f"[uri string, {{\"line\": int, \"character\": int}}]")
-        text = brief_text(shown_answer(payload), UNPAINTED, False)
-        return "\n".join([text, *names_notices(payload, text, UNPAINTED)])
+        shown = shown_answer(payload)
+        text = brief_text(shown, UNPAINTED, False)
+        return "\n".join([text, *names_notices(shown, text, UNPAINTED)])
 
     # -- notifications and diagnostics -----------------------------------------------------------------
 
