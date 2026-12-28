@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import COMMAND_SECONDS, REPO, clone_under_test, fetch_origin_ledgers, run_bounded
+from support.world import REPO, clone_under_test, fetch_origin_ledgers, run_bounded
 
 ORIGIN_TIP = "refs/dogfood/origin-tip"
 """Where the clone holds the origin's default branch, fetched with its ledgers in one fetch (`fetch_origin_ledgers`)."""
@@ -48,7 +48,7 @@ def clone(tmp_path_factory, launcher_environment):
             tessr(path, "system", "engine", "stop")
 
 
-def tessr(cwd: Path, *argv: str, seconds: float = COMMAND_SECONDS) -> subprocess.CompletedProcess:
+def tessr(cwd: Path, *argv: str, seconds: float | None = None) -> subprocess.CompletedProcess:
     env = {**os.environ, "PYTHONPATH": str(REPO / "src")}
     return run_bounded([sys.executable, "-m", "tessr", *argv], seconds, cwd=cwd, env=env, capture_output=True,
                        encoding="utf-8")

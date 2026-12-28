@@ -113,6 +113,7 @@ def test_a_folder_of_views_that_root_left_stops_no_user(two, name):
                                    f'exec "{two.git_program}" "$@"\n').parent
     said = two.tessr(two.user, clone, "check", env=two.environment(two.user, PATH=f"{path}:{two.path}"))
     assert said.code == 1 and b"DEC-999" in said.err, f"the user's own answer: {said}"
+    two.serving(clone)
     two.kill_engines()
     found = two.tree(runtime)
     assert found[name][1] == ROOT and any(entry.startswith(f"{name}/") for entry in found), f"{name} holds root's: {sorted(found)}"
@@ -125,9 +126,11 @@ def test_the_next_engine_of_root_s_deletes_the_views_put_aside(two):
     # refs: AC-draft-6aa761-1
     clone, runtime = views_left(two)
     assert two.tessr(two.user, clone, "check").code == 1
+    two.serving(clone)
     two.kill_engines()
     assert ".view.1" in two.tree(runtime), "the premise: the user's engine put root's views aside"
     assert two.tessr(ROOT, clone, "check").code == 1
+    two.serving(clone)
     two.kill_engines()
     left = sorted(entry for entry in two.tree(runtime) if entry.startswith(".view.") and "/" not in entry)
     assert not left, f"the views put aside are still there: {left}"
