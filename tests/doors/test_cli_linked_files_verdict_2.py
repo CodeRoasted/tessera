@@ -177,7 +177,7 @@ def test_a_hooks_folder_that_windows_and_git_take_for_two_stands_for_no_command(
         assert refused(result, spelled) and "way is a link to " in result.err, outcome(result)
         assert "core.hooksPath by a path with no .. after a link" in result.err, outcome(result)
     minted = clone.run("mint", "dec", "A title")
-    assert (minted.code, "notice[hook]: no pre-commit hook" in minted.err) == (0, True), outcome(minted)
+    assert (minted.code, "notice[hook]: this clone has no pre-commit hook" in minted.err) == (0, True), outcome(minted)
     assert {hook.name: hook.read_bytes() for hook in (clone.path / "hk").iterdir()} == hooks
     assert [hook.name for hook in (clone.path / "deep/hk").iterdir()] == ["pre-commit"]
 
