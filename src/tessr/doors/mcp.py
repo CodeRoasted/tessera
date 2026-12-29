@@ -31,15 +31,15 @@ import re
 import sys
 import threading
 import time
-import traceback
 import uuid
 from collections import deque
 from pathlib import Path
 from typing import Any, BinaryIO, Callable, Iterator, NamedTuple
 
 from .. import product_version
-from ..foundation.errors import NAMED_CLONE, TesseraError, fail, in_next, rendered, sent
+from ..foundation.errors import NAMED_CLONE, TesseraError, fail, in_next, recorded, rendered, sent, visible
 from ..foundation.lock import exclusive
+from ..foundation.logstamp import trace
 from ..foundation.runtime import BINARY, current_folder, is_terminal, write_all
 from ..foundation.wire import (BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, FIND_KINDS, FIND_ORDERS, MCP_DOOR, build_digest,
                                canonical_json)
@@ -437,7 +437,7 @@ def refused_start(error: Any) -> str:
     its first diagnostic, the code and the `next:` line first, since a host shows that message cut near 200
     characters. Every other message keeps the one rendered shape (`rendered`)."""
     first = (error if isinstance(error, list) else [error])[0]
-    return f"tessr: error[{first['code']}] next: {first['next']} ({first['message']})"
+    return visible(f"tessr: error[{first['code']}] next: {first['next']} ({first['message']})")
 
 
 class Refusal(NamedTuple):
@@ -612,8 +612,8 @@ class Server:
                 self.cause = "the input ended"
                 return EXIT_SERVED
             if isinstance(message, Exception):
-                self.send({"id": None, "error": {"code": PARSE_ERROR, "message": str(message)}})
-                self.log.event(f"error a message the door cannot read: {message}", error=True)
+                self.send({"id": None, "error": {"code": PARSE_ERROR, "message": visible(str(message))}})
+                self.log.event(f"error a message the door cannot read: {visible(str(message))}", error=True)
                 continue
             if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
                 self.send({"id": None, "error": {"code": INVALID_REQUEST, "message": "not a JSON-RPC 2.0 message"}})
@@ -664,7 +664,7 @@ class Server:
     def _error(self, error: Any) -> None:
         """A failure of the engine, or of the client reaching it: an `error` event, in the log and on standard
         error."""
-        self.log.event(f"error {rendered(error)}", error=True)
+        self.log.event(f"error {recorded(error)}", error=True)
 
     def _introduce(self, verdict: str, era: str, info: Any) -> None:
         """The log's `client` line, once a session's first admission is decided: the launch name, `verdict`, the
@@ -717,7 +717,7 @@ class Server:
                                                      "a per-request protocol version is refused")
             requested = meta[VERSION_KEY]
             if requested != CURRENT_REVISION:
-                raise ProtocolError(UNSUPPORTED_VERSION, f"unsupported protocol version {requested}",
+                raise ProtocolError(UNSUPPORTED_VERSION, f"unsupported protocol version {visible(str(requested))}",
                                     {"supported": list(SUPPORTED_VERSIONS), "requested": requested})
             if not isinstance(meta.get(CAPABILITIES_KEY), dict):
                 raise ProtocolError(INVALID_PARAMS, f"the request's _meta carries no {CAPABILITIES_KEY}")
@@ -739,7 +739,7 @@ class Server:
             return {"tools": served_tools(self.found)}, False
         if method == "tools/call":
             return self._call(params)
-        raise ProtocolError(METHOD_NOT_FOUND, f"tessr system mcp does not serve {method}")
+        raise ProtocolError(METHOD_NOT_FOUND, f"tessr system mcp does not serve {visible(str(method))}")
 
     def _start_refused(self, exc: Refused) -> ProtocolError:
         """The session's first admission refused: the verdict held for the process, and the error that answers it."""
@@ -773,7 +773,7 @@ class Server:
         if method == "tools/call":
             result, ending = self._call(params)
             return {**stamp, **result}, ending
-        raise ProtocolError(METHOD_NOT_FOUND, f"tessr system mcp does not serve {method}")
+        raise ProtocolError(METHOD_NOT_FOUND, f"tessr system mcp does not serve {visible(str(method))}")
 
     def _initialize(self, params: Any) -> dict[str, Any]:
         """The handshake: the admission, then the client's requested revision when the door speaks it, else
@@ -796,7 +796,7 @@ class Server:
         (UGD-6 S2)."""
         name = params.get("name") if isinstance(params, dict) else None
         if name not in _BY_NAME:
-            raise ProtocolError(INVALID_PARAMS, f"unknown tool {name}")
+            raise ProtocolError(INVALID_PARAMS, f"unknown tool {visible(str(name))}")
         arguments = params.get("arguments", {})
         failure = _schema_failure(name, arguments)
         if failure is not None:
@@ -915,7 +915,7 @@ def main(client: str | None, kb: str | None = None) -> int:
         log, clone = DoorLog.opened(MCP_DOOR, cwd, terminal)
         if clone is not None:
             # The source that answers: the folder `--kb` names wins over the clone the log lives in (ADR-30.2.7).
-            log.start(f"knowledge folder {folders.resolved(cwd / kb)}" if kb else f"clone {clone.as_posix()}")
+            log.start(visible(f"knowledge folder {folders.resolved(cwd / kb)}" if kb else f"clone {clone.as_posix()}"))
         name, found, call_log, refusal = client or "", None, None, None
         try:
             name = launch_name(client)
@@ -924,7 +924,7 @@ def main(client: str | None, kb: str | None = None) -> int:
             found = survey(cwd, kb)
             call_log = open_call_log(dict(os.environ))
         except TesseraError as exc:
-            log.event(f"error {exc}", error=True)
+            log.event(f"error {recorded(exc.to_json())}", error=True)
             if terminal:
                 log.exited(exc.exit_code, LAUNCH_REFUSED)
                 return exc.exit_code
@@ -944,6 +944,6 @@ def main(client: str | None, kb: str | None = None) -> int:
         return status
     except Exception:
         failed = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
-        failed.event(f"error {traceback.format_exc()}", error=True)
+        failed.event(f"error {trace(sys.exception())}", error=True)
         failed.exited(EXIT_REFUSED, "an exception the door did not expect")
         return EXIT_REFUSED

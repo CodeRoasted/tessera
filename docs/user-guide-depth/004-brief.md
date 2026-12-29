@@ -292,6 +292,9 @@ A node the tree no longer holds: the brief prints its text where the tree's hist
 
 Past a shallow clone's boundary: the brief prints the line
 `last text: needs history this shallow clone lacks (git fetch --unshallow)`, and no text.
+With `--json`, and in the MCP door's `brief`, `node.text` is `null` there. Where Tessera
+refuses root the remote that this command would contact (`E-ENGINE-UNREACHABLE`, UGD-20), `node.next` holds what root is
+to do in its place, and the printed line shows it. No other answer holds `node.next`.
 
 The brief of a removed Entry's Address with segments, `TK-1.notes`, reads as a retired Entry's does: a task may cite a
 closed task's section, and its brief answers. `resolve` of either still refuses `E-RESOLVE-REMOVED`.
@@ -390,7 +393,7 @@ bound on a table row's `node.text` and `node.table_header` (UGD-6).
 | `coordinate` | `{"tree", "head", "differ", "digest"}`: the stamp of UGD-7.2 as fields, `digest` `null` when no path differs |
 | `configuration` | the configuration that judged the tree (UGD-7.1) |
 | `ledger_digest` | the 12 hex digits of the stamp's ledgers part: the first of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>` the head the brief read, empty when the clone's view holds none |
-| `fetched` | `"run"` when this run fetched the ledgers, else `null` |
+| `fetched` | `"run"` when this run fetched the ledgers, `"earlier"` where the stamp says `fetched earlier` (UGD-7.2), else `null` |
 | `unread_files` | the files Tessera failed to read, which `notice[unread]` names (UGD-20.2), each `{"path", "commit", "reason"}`, present only when there is one (UGD-21.13) |
 | `engine_version` | the engine's version (UGD-21) |
 | `resolved.by` | `address`, or `name` (with `name`, the name matched) |

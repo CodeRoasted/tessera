@@ -23,7 +23,6 @@
 
 from __future__ import annotations
 
-import os
 import posixpath
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,7 +32,7 @@ from .. import quantity
 from ..config.config import DesiredState, Registry
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
 from ..documents.destinations import Resolved, resolve
-from ..foundation import leftout
+from ..foundation import clonefiles, leftout
 from ..foundation.errors import Diagnostic, is_utf8
 from ..foundation.gitio import Git, ignored_paths
 from ..foundation.landing import stage
@@ -74,7 +73,7 @@ class TrackedPaths:
             if tree.kind == "worktree":
                 root = Path(git.worktree)
                 self.paths = {path: None for path in self.paths
-                              if os.path.lexists(root / path)}
+                              if clonefiles.stands(root / path)}
                 if tree.proposed is not None:
                     self.paths[tree.proposed] = None
                 self.paths.update(dict.fromkeys(untracked))

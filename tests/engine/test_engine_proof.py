@@ -16,11 +16,12 @@ import secrets
 import shutil
 import socket
 import struct
+from typing import Any
 from urllib.parse import quote
 
 import pytest
 
-from support.serving import credential, local_clone, proven_by, recording_closes, serve_in_thread
+from support.serving import asked_of, credential, local_clone, proven_by, recording_closes, serve_in_thread
 from support.world import SYMLINKS
 from tessr import API_VERSION
 from tessr.engine import connections as connections_module
@@ -45,6 +46,12 @@ def _head(port: int, method: str, path: str, headers: dict[str, str], length: in
     if expect:
         lines.append("Expect: 100-continue")
     return ("\r\n".join(lines) + "\r\n\r\n").encode("ascii")
+
+
+def _status_asked(port: int, engine: Any, credentials: dict[str, str]) -> bytes:
+    """The engine's answer to a whole `GET /v1/status` under `credentials`, sent in one step."""
+    body = json.dumps(asked_of(engine, "GET", "/v1/status")).encode("utf-8")
+    return _exchange(port, _head(port, "GET", "/v1/status", credentials, len(body)), body)[1]
 
 
 def _to_close(sock: socket.socket) -> bytes:
@@ -102,9 +109,9 @@ def test_every_answer_to_a_request_the_proof_admitted_carries_the_engine_s_proof
     served = serve_in_thread(world, monkeypatch, repo)
     port, key, clone = served.engine.port, served.engine.key, served.engine.clone
     sent = credential(key, clone, "GET", "/v1/status")
-    _, answer = _exchange(port, _head(port, "GET", "/v1/status", sent))
+    answer = _status_asked(port, served.engine, sent)
     assert _status(answer) == 200 and _proof_of(answer) == proven_by(key, clone, sent[NONCE_HEADER]), answer[:400]
-    body = json.dumps({"registry": "dec", "tree": "worktree"}).encode("utf-8")
+    body = json.dumps(asked_of(served.engine, "POST", "/v1/list", {"registry": "dec", "tree": "worktree"})).encode("utf-8")
     sent = credential(key, clone, "POST", "/v1/list")
     go_ahead, answer = _exchange(port, _head(port, "POST", "/v1/list", sent, len(body), expect=True), body)
     expected = proven_by(key, clone, sent[NONCE_HEADER])
@@ -184,7 +191,7 @@ def test_ac241_any_spelling_and_any_encoding_of_the_clone_s_git_dir_reach_its_en
     link.symlink_to(repo, target_is_directory=True)
     for header in (git_dir_header((link / ".git").as_posix()), quote(git_dir, safe="")):
         sent = _named(key, clone_id, header, "GET", "/v1/status")
-        _, answer = _exchange(port, _head(port, "GET", "/v1/status", sent))
+        answer = _status_asked(port, served.engine, sent)
         assert _status(answer) == 200 and _proof_of(answer) == engine_proof(key, sent[NONCE_HEADER], clone_id, header), (
             header, answer[:400])
 
@@ -200,8 +207,7 @@ def test_ac241_a_request_naming_another_directory_is_refused_and_the_engine_keep
         sent = _named(key, clone_id, git_dir_header(directory), "GET", "/v1/status")
         _, answer = _exchange(port, _head(port, "GET", "/v1/status", sent))
         assert _status(answer) == 403 and _proof_of(answer) is None, (directory, answer[:400])
-    _, served_on = _exchange(port, _head(port, "GET", "/v1/status", credential(key, served.engine.clone, "GET",
-                                                                                 "/v1/status")))
+    served_on = _status_asked(port, served.engine, credential(key, served.engine.clone, "GET", "/v1/status"))
     assert _status(served_on) == 200 and served.thread.is_alive(), served_on[:400]
 
 
@@ -240,7 +246,7 @@ def test_a_bearer_credential_is_refused_shutdown_included(world, monkeypatch):
         _, answer = _exchange(port, _head(port, method, path, bearer, len(body) if body else None), body)
         assert _status(answer) == 403 and _proof_of(answer) is None, f"{method} {path}: {answer[:400]!r}"
     sent = credential(served.engine.key, served.engine.clone, "GET", "/v1/status")
-    _, answer = _exchange(port, _head(port, "GET", "/v1/status", sent))
+    answer = _status_asked(port, served.engine, sent)
     assert _status(answer) == 200, f"the engine stopped serving after the bearer requests: {answer[:400]!r}"
 
 

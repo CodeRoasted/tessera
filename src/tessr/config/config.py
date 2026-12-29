@@ -16,14 +16,15 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
+from ..foundation.environment import Remembered
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, branch_in_next, fail, in_next, key_in_next, operand
 from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, after_operation, changes, folder_documents, free,
                                   land, literal, uncommitted)
 from ..foundation.landing import commit as commit_line
 from ..foundation.gitio import Git, Memo, Repository, failed, kept_property, remembered, remote_fault, scope_url_fault
 from ..foundation.numbers import number_of
-from ..foundation import ownfiles, toml
-from ..foundation.runtime import leads_to_file
+from ..foundation.opened import repair
+from ..foundation import clonefiles, ownfiles, toml
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
@@ -1976,12 +1977,12 @@ def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
         spec = f"{head}:{REGISTRIES_FILE}"
         if head is None or git.object_ids([spec])[spec] is None:
             following = UNDECLARED_NEXT
-        elif (git.worktree / REGISTRIES_FILE).is_dir():
+        elif clonefiles.is_folder(git.worktree / REGISTRIES_FILE):
             following = ASIDE_NEXT + ("you staged it" if uncommitted(git, REGISTRIES_FILE) else "HEAD holds it")
         else:
             following = RESTORE_NEXT if free(git, REGISTRIES_FILE) else RESTAGE_NEXT
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, "the configuration file is absent from the working tree",
-                   "a file", "nothing", following, path=REGISTRIES_FILE)
+                   "a file", "nothing", following if following == UNDECLARED_NEXT else repair(following), path=REGISTRIES_FILE)
     return {REGISTRIES_FILE: data}
 
 
@@ -2133,7 +2134,7 @@ def no_record(git: Git, remote: str) -> tuple[str, str]:
             if ref and ref != head_ref(remote)]
     if not held:
         checked_out = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
-        own = operand(checked_out.text.strip()) if checked_out.returncode == 0 else "<branch>"
+        own = operand(checked_out.name) if checked_out.returncode == 0 else "<branch>"
         return (", and this clone holds no branch of it",
                 f"if the remote holds no branch yet: git push -u {operand(remote)} {own} && {set_head_next(remote)}; "
                 f"else: git fetch {operand(remote)} && {set_head_next(remote)}")
@@ -2305,7 +2306,7 @@ def fetch_and_record_next(git: Git, remote: str) -> str:
     return then if covered else f"git remote set-branches --add {operand(remote)} '*' && {then}"
 
 
-_KEPT: Memo[tuple[str, str], tuple[tuple[bytes, bytes], str]] = Memo()
+_KEPT: Remembered[tuple[tuple[bytes, bytes], str]] = Remembered("remote heads", Memo)
 """The kept answers (ADR-1.2): for a clone's worktree and a remote it records no HEAD for, the branch the remote's
 `HEAD` named when asked, a branch the clone held, with what it was asked over (`_asked_over`). It outlives the request,
 so a request whose reader failed keeps nothing in it (ADR-29.2.2); each slot is replaced, never piled up."""
@@ -2361,7 +2362,7 @@ def recorded_head(git: Git, remote: str) -> str:
     it; an empty remote on a detached `HEAD` is refused so too."""
     ref = head_ref(remote)
     result = git.run("symbolic-ref", "--quiet", ref)
-    target = result.text.strip() if result.returncode == 0 else ""
+    target = result.name if result.returncode == 0 else ""
     prefix = f"refs/remotes/{remote}/"
     if target.startswith(prefix) and target != ref:
         branch = target[len(prefix):]
@@ -2428,7 +2429,7 @@ def merge_first(git: Git, remote: str, branch: str) -> str:
 def checked_out(git: Git) -> str | None:
     """The branch checked out, None on a detached `HEAD`."""
     current = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
-    return current.text.strip() if current.returncode == 0 else None
+    return current.name if current.returncode == 0 else None
 
 
 Documents = list[tuple[Registry, list[str]]]
@@ -2503,7 +2504,7 @@ def bringing(git: Git, registries: Iterable[Registry], remote: str, branch: str,
         git, "ls-files", "-z", "--cached", "--others", "--exclude-standard")} if directories else {}
     names = sorted(standing.keys() - held, key=lambda path: path.encode("utf-8", "surrogateescape"))
     for registry in directories:
-        own = [name for name in names if registry.is_candidate(name) and leads_to_file(git.worktree / standing[name])]
+        own = [name for name in names if registry.is_candidate(name) and clonefiles.leads_to_file(git.worktree / standing[name])]
         if not own:
             continue
         waits = any(registry.template.parse(registry.locator(name)).kind != NUMBERED for name in own)
@@ -2637,7 +2638,7 @@ def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) 
             raise stale_record(remote, branch)
         absent = fail("E-CONFIG-SOURCE", ref, "the default branch is absent", "a commit", "nothing",
                       first_landing(git, remote, branch) or f"commit the configuration on {branch_in_next(branch)}")
-        unborn = git.run("symbolic-ref", "--quiet", "HEAD").text.strip() == ref and git.resolve("HEAD") is None
+        unborn = git.run("symbolic-ref", "--quiet", "HEAD").name == ref and git.resolve("HEAD") is None
         raise DesiredAbsent(absent.diagnostics[0], branch, None) if unborn else absent
     return ref, commit, branch, remote
 
@@ -2856,7 +2857,7 @@ def bump_in_flight(git: Git) -> tuple[str, str, int, dict[str, Any]] | None:
 
 
 DECLARED_CACHE_ENTRIES = 64
-_declared_at: dict[tuple[str, str], dict[str, Registry] | None] = {}
+_declared_at: Remembered[dict[str, Registry] | None] = Remembered("declared registries", dict)
 
 
 def declared_registries(git: Git, contents: dict[str, bytes | None],

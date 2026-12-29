@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
+from . import clonefiles
 from .errors import Diagnostic, TesseraError, fail, visible
 from .gitio import Git
 from .runtime import link_text, said
@@ -84,10 +85,10 @@ def refusing(worktree: Path, folder: Path) -> Iterator[None]:
 def makeable(folder: Path) -> None:
     """Post: `folder` is there, or the nearest thing above it that is there is a folder that this account may write in;
     else the `OSError` that making it would meet. It makes nothing."""
-    above = next((at for at in (folder, *folder.parents) if os.path.lexists(at)), None)
+    above = next((at for at in (folder, *folder.parents) if clonefiles.stands(at)), None)
     if above is None:
         raise _met(errno.ENOENT, folder)
-    if not os.path.isdir(above):
+    if not clonefiles.is_folder(above):
         raise _met(errno.ENOTDIR, above)
     if above != folder:
         writable(above)
@@ -95,7 +96,7 @@ def makeable(folder: Path) -> None:
 
 def replaceable(hook: Path) -> None:
     """Post: no folder stands at `hook`; else the `OSError` that writing the hook there would meet."""
-    if hook.is_dir() and not hook.is_symlink():
+    if clonefiles.is_folder(hook) and not clonefiles.is_link(hook):
         raise _met(errno.EISDIR, hook)
 
 

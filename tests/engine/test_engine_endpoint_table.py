@@ -114,7 +114,7 @@ def test_a_door_refuses_every_request_but_its_rows_naming_them_in_the_tables_ord
     refused = []
     for method, path in [*probes(), WRONG_METHOD[door]]:
         try:
-            gate.gate(method, path, door, "c")
+            gate.gate(method, path, door)
         except TesseraError as error:
             diagnostic = error.diagnostics[0]
             assert (diagnostic.code, diagnostic.location, diagnostic.expected, diagnostic.found) == (
@@ -169,7 +169,7 @@ def test_ac269_the_engine_state_is_a_read_no_door_may_call():
 def test_ac269_a_door_asking_for_the_engine_state_is_refused_as_a_row_it_may_not_call(door):
     code, allowed = DOORS[door]
     with pytest.raises(TesseraError) as refused:
-        engine(_Open).gate(*ENGINE_STATE, door, "c")
+        engine(_Open).gate(*ENGINE_STATE, door)
     diagnostic = refused.value.diagnostics[0]
     assert (diagnostic.code, diagnostic.location, diagnostic.expected, diagnostic.found) == (
         code, "/v1/engine", ", ".join(f"{method} {path}" for method, path in allowed), "GET /v1/engine"), diagnostic

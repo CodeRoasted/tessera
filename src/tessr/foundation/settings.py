@@ -72,3 +72,26 @@ def engine_settings(environ: Mapping[str, str]) -> Settings:
                        f"set {variable} to {kind}, or unset it for the default ({_shown(default)})")
         values.append(value)
     return Settings(*values)
+
+
+ANSWER_MARGIN_SECONDS = 15.0
+"""What one operation is given beyond the mint retry budget in the answer bound (ADR-3.3.4): two cycles of
+the machine and the Entry's write. A Ledger write that retries past them sends interim answers (`Engine.lost`), so
+the margin never stands for a count of attempts."""
+
+
+def answer_seconds(retry_seconds: float) -> float:
+    """The answer bound the engine names in `engine.json`: twice the sum of its mint retry budget and
+    `ANSWER_MARGIN_SECONDS`, the longest silence a client waits through (ADR-3.3.4). A side effect behind one operation
+    that waits out the budget is answered within it; a Ledger write that goes on past the budget, until its eighth
+    lost attempt (ADR-2.2, *The bound*), resets the wait of every client it serves or holds on the queue with each
+    interim answer (`Engine.lost`), so the bound holds the 10 s between two of them and the attempts in flight, never
+    the whole write."""
+    return 2 * (retry_seconds + ANSWER_MARGIN_SECONDS)
+
+
+def mint_retry_seconds(environ: Mapping[str, str]) -> float:
+    """The mint retry budget alone, as `engine_settings` reads it: a command's own, whatever its engine was started
+    with (ADR-3.2.2)."""
+    return engine_settings({name: environ[name] for name in ("TESSR_MINT_RETRY_SECONDS",) if name in environ}
+                           ).retry_seconds

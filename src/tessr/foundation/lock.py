@@ -10,7 +10,8 @@ import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from .runtime import BINARY, spot
+from .opened import open_private
+from .runtime import BINARY
 
 if os.name == "nt":
     import msvcrt
@@ -87,8 +88,7 @@ def exclusive(fd: int) -> Iterator[None]:
 
 def open_lock(path) -> int:
     """The lock file's descriptor, the file created owner-readable when absent."""
-    with spot(path) as (name, folder):
-        return os.open(name, os.O_RDWR | os.O_CREAT | BINARY, 0o600, dir_fd=folder)
+    return open_private(path, os.O_RDWR | os.O_CREAT | BINARY, 0o600)
 
 
 def held(path) -> bool:

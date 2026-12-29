@@ -20,7 +20,7 @@ if sys.argv[1] == "without":
             delattr(os, word)
 from tessr.foundation.errors import TesseraError
 from tessr.foundation.gitio import read_message
-from tessr.foundation.runtime import read_regular
+from tessr.foundation.clonefiles import read_regular
 told = {}
 for name in sys.argv[3:]:
     path = Path(sys.argv[2]) / name

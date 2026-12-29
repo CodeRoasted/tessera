@@ -1660,7 +1660,7 @@ def _side(side: str, path: str) -> str:
 
 def unified_diff(path: str, before: str, after: str) -> str:
     """The unified diff of the file `path`, as git reads one: LF alone ends a line, and a last line without one is
-    followed by git's marker."""
+    followed by git's marker. A path that a line cannot show is between double quotes, as git writes one."""
     lines = difflib.unified_diff(*(re.findall("[^\n]*\n|[^\n]+", text) for text in (before, after)),
                                  _side("a", path), _side("b", path))
     return "".join(line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n" for line in lines)

@@ -36,6 +36,8 @@ that is read there.
   next, and the command manages another, `status` goes on and exits 0, and `notice[agents]` names that file, unread.
 - **A link in the place of a folder above the file** is followed inside the clone. Section 2.2 rules a link at the
   file's own name.
+- **For root, a link in the place of such a folder leads out wherever it ends**, and `tessr` looks at nothing that a
+  link names (ADR-3.2.2). Every other rule of this record holds for root as it stands.
 - **`AGENTS.md` and `CLAUDE.md` may be a link to each other**, and that link is left alone, always: it is one text under
   two names. The block goes into the one that is a file, no question is asked of the other, and neither `--edit` nor a
   later run turns the link into a copy.

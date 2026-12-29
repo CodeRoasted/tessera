@@ -176,6 +176,8 @@ const flushes = new Map<string, Fence>()
 let quietUntil = 0
 /** True while the last contact found no engine; its return redraws every reply. */
 let engineDown = false
+/** The `engine.json`, as read, last found to belong to the session's account: its key names one engine, asked about once. */
+let owned: string | null = null
 
 export const register: Register = (on, options) => {
   const openWith = typeof options.openWith === 'string' ? options.openWith.trim() : ''
@@ -192,6 +194,7 @@ export const register: Register = (on, options) => {
     answers.clear()
     quietUntil = 0
     engineDown = false
+    owned = null
     return next(e)
   })
 
@@ -356,16 +359,56 @@ async function cloneAt($: EngineInterface, cwd: string): Promise<Clone | null> {
   return (await $.fs.exists(`${root}/.tessera/registries.toml`)) ? { root, gitdir } : null
 }
 
+/**
+ * The session's environment as the engine is told it (ADR-3.2.2): what git finds its programs and its configuration by,
+ * each variable asked of the host by its own name, the one way the host gives one. One that is not set is not sent.
+ */
+async function environmentOf($: EngineInterface): Promise<Record<string, string>> {
+  const asked = {
+    PATH: await $.env.get('PATH'),
+    HOME: await $.env.get('HOME'),
+    XDG_CONFIG_HOME: await $.env.get('XDG_CONFIG_HOME'),
+    GIT_CONFIG_GLOBAL: await $.env.get('GIT_CONFIG_GLOBAL'),
+    ...(windows
+      ? {
+          USERPROFILE: await $.env.get('USERPROFILE'),
+          HOMEDRIVE: await $.env.get('HOMEDRIVE'),
+          HOMEPATH: await $.env.get('HOMEPATH'),
+          PROGRAMDATA: await $.env.get('PROGRAMDATA'),
+          SYSTEMROOT: await $.env.get('SYSTEMROOT'),
+          TEMP: await $.env.get('TEMP'),
+        }
+      : {}),
+  }
+  return Object.fromEntries(Object.entries(asked).filter((held): held is [string, string] => typeof held[1] === 'string'))
+}
+
 /** The bullet Claude Code draws on this host: its macOS glyph on macOS, else its other one. */
 async function bulletOf($: EngineInterface): Promise<string> {
   return (await $.session.info()).platform === 'macos' ? BULLET_MACOS : BULLET
 }
 
 /**
+ * True when the `engine.json` read as `text` belongs to the session's account. The host's `$.fs.stat` names no owner, so
+ * on Linux and macOS `test -O` is asked, and the file read again after it, so that the answer is about this text; no
+ * program that answers is a no. On Windows nothing is asked: an engine writes the file readable by its own account alone,
+ * so that the session read it is all the host can tell.
+ */
+async function ofThisAccount($: EngineInterface, path: string, text: string): Promise<boolean> {
+  if (windows || text === owned) return true
+  const program = await programOf($, 'test')
+  if (program === null || (await $.process.run([program, '-O', path])).exitCode !== 0) return false
+  if ((await $.fs.read(path)) !== text) return false
+  owned = text
+  return true
+}
+
+/**
  * The engine serving the clone now, read from its `engine.json`, with the clone id its `clone-id` holds, which both
  * proofs carry beside the clone's `$GIT_DIR` (ADR-3.2): the engine draws or checks that id at its start, so the mod
  * reads it as the engine left it and never writes it. Null when no engine is advertised, when the file names no key,
- * an engine of a build before the key, which serves this mod nothing, or when no clone id is there to prove.
+ * an engine of a build before the key, which serves this mod nothing, when no clone id is there to prove, or when the
+ * file is not known to belong to the session's account (`ofThisAccount`): nothing is then sent to its engine (ADR-3.2.2).
  */
 async function engineOf($: EngineInterface, at: Clone): Promise<Engine | null> {
   const path = `${at.gitdir}/tessera/engine.json`
@@ -374,7 +417,9 @@ async function engineOf($: EngineInterface, at: Clone): Promise<Engine | null> {
   let info: { port?: unknown; key?: unknown; build?: unknown; api?: unknown }
   let cloneId: string
   try {
-    info = JSON.parse(await $.fs.read(path)) as typeof info
+    const text = await $.fs.read(path)
+    if (!(await ofThisAccount($, path, text))) return null
+    info = JSON.parse(text) as typeof info
     cloneId = (await $.fs.read(idPath)).split('\n')[0] ?? ''
   } catch {
     return null
@@ -600,7 +645,13 @@ async function resolve($: EngineInterface, at: Clone, keys: string[], since: num
       await unreachable($)
       return
     }
-    const answer = await call($, engine, '/v1/text-links', { text: keys.join('\n'), tree: 'worktree', units: 'utf-16' })
+    const answer = await call($, engine, '/v1/text-links', {
+      text: keys.join('\n'),
+      tree: 'worktree',
+      units: 'utf-16',
+      environment: await environmentOf($),
+      worktree: at.root,
+    })
     if (answer === null || answer.status !== 200) {
       await unreachable($)
       return

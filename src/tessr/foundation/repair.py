@@ -7,11 +7,14 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from .errors import operand
+from . import clonefiles, ownfiles
+from .errors import TesseraError, operand
 from .objectview import alternate, named_from
+from .opened import stream
 from .runtime import read_bytes
 from .wire import REGISTRIES_FILE
 from .words import page
@@ -46,12 +49,12 @@ class Unset(NamedTuple):
     last: str
 
     @classmethod
-    def here(cls) -> Unset:
-        """Of the variables that this process holds."""
-        names = [name for name in LEADING if name in os.environ]
+    def of(cls, variables: Mapping[str, str]) -> Unset:
+        """Of `variables`, those of the command that is refused, whose shell runs the line."""
+        names = [name for name in LEADING if name in variables]
         if not names:
             return cls("", "")
-        if "GIT_DIR" in os.environ:
+        if "GIT_DIR" in variables:
             names.append("GIT_DIR")
         return cls(f"unset {' '.join(sorted(names))} && ", "; in fish, set -e stands for unset")
 
@@ -77,6 +80,7 @@ class Places:
     def __init__(self, git: Git):
         self.top = Path(os.path.abspath(git.worktree))
         self.git_dir = git.shared_dir()
+        self.unset = Unset.of(git.environment.variables)
         self.within = self.git_dir == self.top / ".git"
 
     def written(self, name: str) -> str:
@@ -87,7 +91,7 @@ class Places:
 
     def listings(self) -> list[str]:
         """The names of the multi-pack-index files that the store has."""
-        return [name for name in LISTINGS if os.path.lexists(self.git_dir / "objects/pack" / name)]
+        return [name for name in LISTINGS if clonefiles.stands(self.git_dir / "objects/pack" / name)]
 
     def line(self, *commands: str) -> str:
         """`commands` as one line, each run once the one before it succeeded; a multi-pack-index is moved first."""
@@ -101,7 +105,7 @@ class Places:
         number = 1
         while True:
             name = "repair" if number == 1 else f"repair-{number}"
-            if all(not os.path.lexists(path) or path.is_dir() and not any(path.iterdir())
+            if all(not clonefiles.stands(path) or clonefiles.is_folder(path) and not clonefiles.names(path)
                    for path in (self.git_dir / name, self.git_dir / "objects" / name)):
                 return name
             number += 1
@@ -109,10 +113,11 @@ class Places:
     def half_moved(self) -> str | None:
         """The folder of a repair that was stopped between its two moves: the store has no folder `pack`, the old packs
         lie in this one and the new one still waits in the store's folder of that name."""
-        if os.path.lexists(self.git_dir / "objects/pack"):
+        if clonefiles.stands(self.git_dir / "objects/pack"):
             return None
-        return next((path.name for path in sorted(self.git_dir.glob("repair*"))
-                     if (path / "pack").is_dir() and (self.git_dir / "objects" / path.name).is_dir()), None)
+        return next((name for name in sorted(clonefiles.names(self.git_dir)) if name.startswith("repair")
+                     and clonefiles.is_folder(self.git_dir / name / "pack")
+                     and clonefiles.is_folder(self.git_dir / "objects" / name)), None)
 
 
 def aside(git: Git, path: Path, name: str) -> str:
@@ -131,7 +136,7 @@ def free(folder: Path, name: str) -> str:
     """`<name>.aside`, with a number after it where that name is taken in `folder`: no move takes the place of a file
     that an earlier one kept, and two names can be written alike."""
     kept, number = f"{name}.aside", 1
-    while os.path.lexists(folder / kept):
+    while clonefiles.stands(folder / kept):
         number += 1
         kept = f"{name}.aside-{number}"
     return kept
@@ -143,7 +148,7 @@ def store_line(git: Git, said: str, lacked: list[str]) -> str:
     places = Places(git)
     stopped = places.half_moved()
     if stopped is not None:
-        store, unset = places.git_dir / "objects", Unset.here()
+        store, unset = places.git_dir / "objects", places.unset
         return (f"end the repair that was stopped before its last move: {unset.first}"
                 f"mv {operand(str(store / stopped))} {operand(str(store / 'pack'))}{unset.last}")
     named = NAMED_PACK.search(said)
@@ -164,8 +169,8 @@ def damaged_packs(git: Git, folder: Path, named: str | None, read: bool) -> Pack
     alone is damaged where the pack ends with its own checksum. To `read` is to compare each pack's own checksum too:
     git can stop at a damaged object without a word."""
     files: dict[str, set[str]] = {}
-    for path in sorted(folder.iterdir()) if folder.is_dir() else ():
-        if (found := PACK_FILE.fullmatch(path.name)) is not None:
+    for listed in sorted(clonefiles.names(folder)):
+        if (found := PACK_FILE.fullmatch(listed)) is not None:
             files.setdefault(found.group(1), set()).add(found.group(2))
     algorithm = git.object_format()
     unindexed, damaged = [], []
@@ -186,7 +191,7 @@ def whole(path: Path, algorithm: str) -> bool:
     not let this account read is not called damaged."""
     digest = hashlib.new(algorithm)
     try:
-        with open(path, "rb") as file:
+        with stream(path) as file:
             left = os.fstat(file.fileno()).st_size - digest.digest_size
             if left <= 0:
                 return False
@@ -197,7 +202,7 @@ def whole(path: Path, algorithm: str) -> bool:
                 digest.update(read)
                 left -= len(read)
             return file.read() == digest.digest()
-    except OSError:
+    except (OSError, TesseraError):
         return True
 
 
@@ -206,7 +211,7 @@ def index_line(places: Places, name: str) -> str:
     the damaged index leads to."""
     folder = places.path(places.folder())
     pack = places.path(f"objects/pack/{name}.pack")
-    unset = Unset.here() if places.listings() else Unset("", "")
+    unset = places.unset if places.listings() else Unset("", "")
     leads = at_git_dir(places.git_dir) if unset.first and not places.within else ""
     line = places.line(f"mkdir -p {folder}", f"GIT_OBJECT_DIRECTORY={folder} git {leads}index-pack {pack}")
     return f"write the index of a pack again: {unset.first}{line}{unset.last}"
@@ -216,29 +221,32 @@ def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
     """The history taken again from a remote, with every object of the clone's own packs; in a partial clone, the first
     of the `damaged` packs moved aside where all that it holds came from the remote, which gives it again. Post: a line
     that moves the packs away has first written each object that git finds in them, or has stopped."""
-    guide, unset = page(PACK_GUIDE), Unset.here()
+    guide, unset = page(PACK_GUIDE), places.unset
     name_of_folder = places.folder()
     packs = places.git_dir / "objects/pack"
-    if git.promisors():
+    promisors = git.promisors()
+    if promisors is None:
+        return f"follow {guide}"
+    if promisors:
         name = damaged[0]
-        held = {path.suffix: path.name for path in sorted(packs.glob(f"{name}.*"))}
+        held = {Path(listed).suffix: listed for listed in sorted(clonefiles.names(packs)) if listed.startswith(f"{name}.")}
         if ".promisor" not in held:
             return f"follow {guide}"
         files = " ".join(places.path(f"objects/pack/{held[suffix]}")
                          for suffix in sorted(held, key=lambda one: (FIRST.index(one) if one in FIRST else len(FIRST), one)))
         kept = places.path(f"{name_of_folder}/pack")
         line = places.line(f"mkdir -p {kept}", f"mv {files} {kept}/")
-        return f"move the damaged pack aside, which git fetches again: {unset.first}{line}{unset.last}"
+        return git.kept_from_promisors() or f"move the damaged pack aside, which git fetches again: {unset.first}{line}{unset.last}"
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
     folder = places.path(name_of_folder)
     form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
     configuration = operand(str(places.git_dir / "config"))
     fetched = operand(alternate(places.written(f"{name_of_folder}/objects")))
-    unlisted = [name for name in damaged if os.path.lexists(packs / f"{name}.pack")
-                and not (os.path.lexists(packs / f"{name}.idx") and whole(packs / f"{name}.idx", git.object_format()))]
-    hiding = [*(path.name for path in sorted(packs.glob("pack-*.keep"))),
-              *(f"{name}.idx" for name in unlisted if os.path.lexists(packs / f"{name}.idx"))]
+    unlisted = [name for name in damaged if clonefiles.stands(packs / f"{name}.pack")
+                and not (clonefiles.stands(packs / f"{name}.idx") and whole(packs / f"{name}.idx", git.object_format()))]
+    hiding = [*(name for name in sorted(clonefiles.names(packs)) if name.startswith("pack-") and name.endswith(".keep")),
+              *(f"{name}.idx" for name in unlisted if clonefiles.stands(packs / f"{name}.idx"))]
     made = f"objects/{name_of_folder}"
     apart, leads = ((f"--git-dir={folder} ", "") if places.within else
                     (at_git_dir(places.git_dir / name_of_folder, places.top), at_git_dir(places.git_dir)))
@@ -268,10 +276,10 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     moves = [aside(git, folder / "pack" / name, name) for name in places.listings()]
     if lacked:
         stands = git.objects_dir() / lacked[0][:2] / lacked[0][2:]
-        if os.path.lexists(stands):
+        if clonefiles.stands(stands):
             moves.append(aside(git, stands, lacked[0]))
     first = "".join(f"{move} && " for move in moves)
-    unset = first_unset = Unset.here() if moves else Unset("", "")
+    unset = first_unset = places.unset if moves else Unset("", "")
     leads = at_git_dir(places.git_dir) if unset.first else ""
     goes = at_git_dir(places.git_dir, places.top) if leads else ""
     why = "move aside what can keep git from reading its objects, then " if moves else ""
@@ -280,8 +288,7 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     fetch = (f"git {goes}{UNGRAPHED} -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head "
              f"{UNMAINTAINED} {source}")
     if refs_lack(git, places.git_dir):
-        unset = Unset.here()
-        apart = places.git_dir / "no-refs"
+        unset, apart = places.unset, places.git_dir / "no-refs"
         form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
         fetch = (f"git init -q --bare {form}{operand(str(apart))} && GIT_OBJECT_DIRECTORY={operand(str(folder))} "
                  f"git {at_git_dir(apart, places.top)}-c include.path={operand(str(places.git_dir / 'config'))} fetch -q --no-tags "
@@ -298,7 +305,9 @@ def refs_lack(git: Git, git_dir: Path) -> bool:
     """Whether a ref, or the detached `HEAD` of a worktree, names an object that the store lacks: a fetch into the clone
     then exits 1, though the object has come."""
     listed = git._run(("for-each-ref", "--format=%(objectname)"), None).text.split()
-    for head in (git_dir / "HEAD", *git_dir.glob("worktrees/*/HEAD")):
+    linked = git_dir / "worktrees"
+    trees = [linked / name for name in clonefiles.names(linked)]
+    for head in (git_dir / "HEAD", *(tree / "HEAD" for tree in trees)):
         try:
             listed.append(read_bytes(head).decode("ascii", "replace").strip())
         except OSError:
@@ -315,7 +324,7 @@ def bringing(git: Git) -> str | None:
     """The remote an object that this clone lacks is fetched from: its promisor remote, else the one that the
     configuration names, else `origin`, else the first it has; None when it has none."""
     remotes = git._remotes()
-    for name in (*git.promisors(), _allocator_remote(git), "origin", *remotes):
+    for name in (*(git.promisors() or ()), _allocator_remote(git), "origin", *remotes):
         if name in remotes:
             return name
     return None
@@ -325,7 +334,7 @@ def _allocator_remote(git: Git) -> str | None:
     from . import toml
 
     try:
-        allocator = toml.loads((Path(git.worktree) / REGISTRIES_FILE).read_text("utf-8")).get("allocator")
-    except (OSError, ValueError):
+        allocator = toml.loads(ownfiles.text(git.worktree, REGISTRIES_FILE) or "").get("allocator")
+    except (OSError, ValueError, TesseraError):
         return None
     return allocator.get("remote") if isinstance(allocator, dict) else None

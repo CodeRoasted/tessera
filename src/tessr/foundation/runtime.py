@@ -5,17 +5,21 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import stat
 import sys
 import threading
 import time
-from collections.abc import Iterator
-from contextlib import contextmanager, suppress
+from collections.abc import Iterable
+from contextlib import nullcontext, suppress
+from contextvars import ContextVar
 from pathlib import Path, PurePath
-from typing import Any, Callable
-from weakref import WeakValueDictionary
+from typing import Any, Callable, NamedTuple
 
+from . import clonefiles, opened
+from .clonefiles import read_regular as read_regular
 from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, operand, visible
+from .opened import OPEN as OPEN, link_text as link_text
 from .wire import is_hex
 
 
@@ -23,22 +27,12 @@ BINARY = getattr(os, "O_BINARY", 0)
 """The flag every `os.open` that writes carries: on Windows, without it the C runtime opens a text-mode descriptor
 whose writes turn each LF into CR LF, and an existing CR LF into CR CR LF (on Windows 11, CPython 3.12.10, surveyed
 2026-10-28); elsewhere it is 0."""
-UNFOLLOWED = os.O_RDONLY | BINARY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
-"""Opens a file to read it, never through a link in its place, nor waiting for a pipe's writer."""
-LINK_MET = frozenset({errno.ELOOP, errno.EMLINK})
-"""What the system answers `UNFOLLOWED` where a link stands."""
 
 
 RETRY_SECONDS = 2.0
 RETRY_INTERVAL_SECONDS = 0.01
 PROVISIONAL_FILE = "provisional.json"
-
-
-OPEN: WeakValueDictionary[str | tuple[int, str], Any] = WeakValueDictionary()
-"""The folders whose files are named from the open folder, by path: the cache folder of each knowledge folder that this
-process reaches, judged (`walk.enter_cache`), for as long as the `Runtime` that keeps its files there; and a folder of the
-working tree while a file is written in it (`ownfiles`), by the thread that writes too: it closes the folder after, and no
-other thread may hold it then."""
+DOORS_FILE = "doors.json"
 
 
 TREE: list[str | None] = []
@@ -85,22 +79,6 @@ def _path_of_current() -> str | None:
         os.close(fd)
 
 
-@contextmanager
-def spot(path: str | os.PathLike[str]) -> Iterator[tuple[str | os.PathLike[str], int | None]]:
-    """How `path` is named: from its open folder, the name there and the folder's descriptor, or as it is, and None. A
-    refusal of the system names `path` whole."""
-    above = os.path.dirname(path)
-    folder = (OPEN.get((threading.get_ident(), above)) or OPEN.get(above)) if OPEN else None
-    if folder is None:
-        yield path, None
-        return
-    try:
-        yield folder.at(os.path.basename(path)), folder.fd
-    except OSError as refusal:
-        refusal.filename = str(path)
-        raise
-
-
 def _retried(action: Callable[[], None]) -> None:
     """`action`, retried on `PermissionError` every 10 ms for at most 2 s from the first refusal, then the refusal
     raised. On Windows a rename onto a file, or its deletion, is refused while another handle holds the file open
@@ -121,116 +99,55 @@ def _retried(action: Callable[[], None]) -> None:
 
 
 def rename(source: Path, target: Path) -> None:
-    """`os.replace(source, target)`, retried as `_retried` says; when it still fails, both keep their bytes."""
+    """`os.replace(source, target)`, retried as `_retried` says; when it still fails, both keep their bytes. Each is named
+    as `opened.spot` names it, as every file this module makes, reads or deletes."""
     def replace() -> None:
-        with spot(source) as (old, above), spot(target) as (new, folder):
-            if folder is None:
-                os.replace(old, new)
+        with opened.spot(source) as made, opened.spot(target) as at:
+            if made.folder is None and at.folder is None:
+                os.replace(source, target)
             else:
-                os.replace(old, new, src_dir_fd=above, dst_dir_fd=folder)
+                os.replace(made.name, at.name, src_dir_fd=made.folder, dst_dir_fd=at.folder)
 
     _retried(replace)
 
 
-def link_text(path: str | os.PathLike[str], folder: int | None = None) -> str:
-    """The text of the link at `path`, a name in the open `folder` where one is given. Windows gives an absolute one with the
-    prefix of a path that it takes as it is, `\\\\?\\C:\\…` or `\\\\?\\UNC\\…`: left there, the same folder would have two names."""
-    text = os.readlink(path, dir_fd=folder)
-    if os.name != "nt" or not text.startswith("\\\\?\\"):
-        return text
-    bare = text[4:]
-    return f"\\\\{bare[4:]}" if bare[:4].upper() == "UNC\\" else bare if bare[1:3] == ":\\" else text
-
-
-def read_bytes(path: Path) -> bytes:
+def read_bytes(path: Path, anew: bool = False) -> bytes:
     """`path`'s bytes, the read retried as `_retried` says: on Windows a file another thread or process is renaming a
     file onto refuses its readers for that moment (`PermissionError [Errno 13]`, a derived-index record read while it
-    was written again, hosted windows-2025, CPython 3.12.10, 2026-12-04)."""
+    was written again, hosted windows-2025, CPython 3.12.10, 2026-12-04). `anew`: a file that `tessr` makes again
+    whatever stands there, so for root a link is no file (`opened.read`)."""
+    if anew and opened.is_root():
+        return opened.read(path, anew)[0]
     read: list[bytes] = []
-    _retried(lambda: read.append(content(path)))
+    _retried(lambda: read.append(clonefiles.content(path)))
     return read[0]
-
-
-def content(path: Path) -> bytes:
-    """`path`'s bytes, read from its open folder where it has one (`spot`)."""
-    with spot(path) as (name, folder):
-        if folder is None:
-            return path.read_bytes()
-        with open(name, "rb", opener=lambda name, flags: os.open(name, flags, dir_fd=folder)) as file:
-            return file.read()
 
 
 def read_message_file(path: Path) -> bytes | None:
-    """`read_regular`, retried as `read_bytes` is: git may write the file while it is read."""
+    """`clonefiles.read_regular`, retried as `read_bytes` is: git may write the file while it is read."""
     read: list[bytes | None] = []
-    _retried(lambda: read.append(read_regular(path)))
+    _retried(lambda: read.append(clonefiles.read_regular(path)))
     return read[0]
 
 
-def leads_to_file(path: str | os.PathLike[str]) -> bool:
-    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less two refusals. A name
-    too long for the system is no file's. On Windows a symbolic link made for a file whose target is a directory is
-    refused its stat (`PermissionError [WinError 5]`) instead of answered with the directory's; it leads to a directory,
-    so to no file. Every other refusal is raised, as `Path.is_file()` raises it."""
-    try:
-        return Path(path).is_file()
-    except PermissionError:
-        if os.name == "nt" and os.path.islink(path) and os.path.isdir(os.path.realpath(path)):
-            return False
-        raise
-    except OSError as refusal:
-        if refusal.errno == errno.ENAMETOOLONG:
-            return False
-        raise
-
-
-def regular(path: str | os.PathLike[str]) -> bool:
-    """Whether a regular file stands at `path`, a path of a working tree, and no link to one. Where its own link leads is
-    never looked at, and nothing stands below a link into a folder that the account may not enter: git says so too."""
-    try:
-        return stat.S_ISREG(os.lstat(path).st_mode)
-    except (FileNotFoundError, NotADirectoryError):
-        return False
-    except OSError as refusal:
-        if refusal.errno in (errno.ELOOP, errno.ENAMETOOLONG) or any(folder.is_symlink() for folder in Path(path).parents):
-            return False
-        raise
-
-
-def read_regular(path: str | os.PathLike[str]) -> bytes | None:
-    """The bytes of the regular file at `path`, asked of what was opened; None where a link or anything else stands, one put
-    there since the caller looked included. An absent file is `FileNotFoundError` on every system."""
-    if not hasattr(os, "O_NOFOLLOW") and not stat.S_ISREG(os.lstat(path).st_mode):
-        return None
-    try:
-        fd = os.open(path, UNFOLLOWED)
-    except OSError as refusal:
-        if refusal.errno in LINK_MET:
-            return None
-        raise
-    if not opened_regular(fd):
-        return None
-    with open(fd, "rb") as file:
-        return file.read()
-
-
-def opened_regular(fd: int) -> bool:
-    """Whether a regular file is open at `fd`, closed where it is not: `open` refuses the descriptor of a folder and leaves
-    it open."""
-    if stat.S_ISREG(os.fstat(fd).st_mode):
-        return True
-    os.close(fd)
-    return False
 
 
 def remove(path: Path) -> None:
     """`path` deleted, retried as `_retried` says; an absent file is no failure."""
     def unlink() -> None:
-        with spot(path) as (name, folder):
-            with suppress(FileNotFoundError):
-                os.unlink(name, dir_fd=folder)
+        with suppress(FileNotFoundError), opened.spot(path) as at:
+            os.unlink(at.name, dir_fd=at.folder)
 
     _retried(unlink)
+
+
+def freshen(path: Path) -> None:
+    """`path`'s modification time set to now; one that is gone is no failure."""
+    with suppress(FileNotFoundError), opened.spot(path) as at:
+        if at.folder is None:
+            os.utime(path)
+        else:
+            os.utime(at.name, dir_fd=at.folder, follow_symlinks=False)
 
 
 def is_terminal(stream: Any) -> bool:
@@ -251,10 +168,10 @@ def is_terminal(stream: Any) -> bool:
     return bool(kernel32.GetConsoleMode(msvcrt.get_osfhandle(stream.fileno()), ctypes.byref(mode)))
 
 
-def remove_tree(path: Path | str) -> None:
+def remove_tree(path: Path | str, quiet: bool = False) -> None:
     """The directory `path` deleted with everything under it, retried as `_retried` says. On Windows a read-only file
     cannot be deleted (`PermissionError [WinError 5]`), and git writes its pack files and loose objects read-only, so
-    each file is made writable first; and a file a process that has just ended still held is refused for a moment
+    each file is made writable first, save with `quiet`, which tries once and leaves what it cannot delete; and a file a process that has just ended still held is refused for a moment
     (`PermissionError [WinError 32]`, a scratch object directory right after its `git cat-file` ended, hosted
     windows-2025, CPython 3.12.10, 2026-12-04). Elsewhere a file's mode does not decide its deletion."""
     import shutil  # here: only the deletion of a directory needs it, and every command line pays for an import at the top
@@ -264,9 +181,13 @@ def remove_tree(path: Path | str) -> None:
             for directory, _, files in os.walk(path):
                 for name in files:
                     os.chmod(os.path.join(directory, name), stat.S_IWRITE)
-        shutil.rmtree(path)
+        shutil.rmtree(at.name if at.folder is not None else path, dir_fd=at.folder)
 
-    _retried(remove)
+    with suppress(FileNotFoundError) if quiet else nullcontext(), opened.spot(path) as at:
+        if quiet:
+            shutil.rmtree(at.name if at.folder is not None else path, ignore_errors=True, dir_fd=at.folder)
+        else:
+            _retried(remove)
 
 
 TEMPORARY_NAME_BYTES = 180
@@ -277,9 +198,14 @@ def temporary_name(path: Path) -> Path:
     """The temporary file a write of `path` fills before its rename: in the same directory, named after the process
     and the thread, so two threads of one engine writing one file never share it: on Windows the second rename of a
     shared one is refused, on POSIX one writer finds it gone. A file name may be 255 bytes long, so the temporary one
-    holds at most the first `TEMPORARY_NAME_BYTES` of it."""
+    holds at most the first `TEMPORARY_NAME_BYTES` of it. Root's is one that nobody can foretell, so that another account
+    cannot take it first."""
     name = path.name.encode("utf-8", "surrogateescape")
     kept = path.name if len(name) <= TEMPORARY_NAME_BYTES else name[:TEMPORARY_NAME_BYTES].decode("utf-8", "ignore")
+    if opened.is_root():
+        import secrets  # root's alone: no other command pays for it
+
+        return path.with_name(f".{kept}.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(8)}.tmp")
     return path.with_name(f".{kept}.{os.getpid()}.{threading.get_ident()}.tmp")
 
 
@@ -314,12 +240,13 @@ def write_all(fd: int, data: bytes) -> None:
         left = left[count:]
 
 
-def _fill(path: Path, fd: int, data: bytes, sync: bool) -> None:
-    """`data` whole in `path`, the new file `fd` is open on, synced with `sync` and closed; on any failure, the file
-    deleted: a file system may refuse its room at the write, at the sync or at the close."""
+def _fill(path: Path, fd: int, data: bytes, sync: bool, given: Callable[[int], None] = lambda fd: None) -> None:
+    """`data` whole in `path`, the new file `fd` is open on, `given` to its owner, synced with `sync` and closed; on any
+    failure, the file deleted: a file system may refuse its room at the write, at the sync or at the close."""
     try:
         try:
             write_all(fd, data)
+            given(fd)
             if sync:
                 os.fsync(fd)
         finally:
@@ -336,8 +263,8 @@ def _discard(path: Path) -> None:
 
 
 def _created(path: Path, mode: int) -> int:
-    with spot(path) as (name, folder):
-        return os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode, dir_fd=folder)
+    with opened.spot(path) as at:
+        return os.open(at.name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode, dir_fd=at.folder)
 
 
 def extended(path: Path) -> Path:
@@ -351,13 +278,13 @@ def extended(path: Path) -> Path:
 
 
 def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bool = True,
-                place: Callable[[Path, Path], None] = rename) -> None:
+                place: Callable[[Path, Path], None] = rename, given: Callable[[int], None] = lambda fd: None) -> None:
     """`data` at `path`, whole or not at all: every byte in a temporary file beside it, which `create` opens, synced and
     closed, then moved over `path` by `place`. Post: `path` holds `data`; or `Unwritten`, `path` as it was, and no
     temporary file."""
     tmp = temporary_name(path)
     try:
-        _fill(tmp, create(tmp), data, sync)
+        _fill(tmp, create(tmp), data, sync, given)
         try:
             place(tmp, path)
         except BaseException:
@@ -367,18 +294,88 @@ def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bo
         raise unwritten(path, refusal) from refusal
 
 
+ON_WRITE: ContextVar[Callable[[Path], None] | None] = ContextVar("tessr_on_write", default=None)
+"""Given the path of each whole file that this thread puts in its place, while a side effect runs (`acted.acting`)."""
+
+
+def _wrote(path: Path) -> None:
+    told = ON_WRITE.get()
+    if told is not None:
+        told(path)
+
+
 def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
-                 place: Callable[[Path, Path], None] = rename) -> None:
+                 place: Callable[[Path, Path], None] = rename, before: bytes | None = None) -> None:
     """`write_whole` with a temporary file of `mode`; the rename is retried for at most 2 s while another handle holds
-    `path` open (`rename`)."""
-    write_whole(path, data, lambda tmp: _created(tmp, mode), sync, place)
+    `path` open (`rename`). In root's own cache, which holds whole documents, each file is root's alone. `before`: the bytes that this write's caller read at `path`, which `data` rewrites. For root
+    the file must still hold them, and the new one takes its owner and its mode (`opened.replaced`); in a working tree,
+    a new file is given to the owner of its folder."""
+    with opened.spot(path) as at:
+        if at.root is None:
+            write_whole(path, data, lambda tmp: _created(tmp, mode), sync, place)
+            _wrote(path)
+            return
+        old = opened.replaced(at, before)
+
+        def given(fd: int) -> None:
+            if old is not None:
+                opened.gift(fd, old.st_uid, old.st_gid)
+                os.fchmod(fd, old.st_mode & 0o777)
+            elif at.gives:
+                above = os.fstat(at.folder)
+                opened.gift(fd, above.st_uid, above.st_gid)
+
+        alone = old is not None or at.root.own
+        write_whole(path, data, lambda tmp: _created_new(tmp, 0o600 if alone else mode), sync, place, given)
+    _wrote(path)
+
+
+_PROMISED = re.compile(rb"(?:[0-9a-f]{40,64} [^\n]+\n)*")
+"""What git writes in the mark of a pack that it fetched from a promisor remote: the ids and the refs it asked for."""
+
+
+def unseal() -> None:
+    """In another account's clone, each mark of a pack that root's git fetched from a promisor remote (`.promisor`) made
+    readable: git gives it the mode 0600 whatever the umask, and a copy of the clone that lacks it is read as damaged.
+
+    A new file takes its place, and only where it holds what git writes there: the account can give this name to a
+    secret of root's, such as `engine.json`, whose mode must then not change, nor its text be copied."""
+    clone = opened.CLONE
+    if clone.owner == opened.ROOT:
+        return
+    for folder in clone.folders.values():
+        if folder.gives:
+            continue
+        packs = f"{folder.path}/objects/pack"
+        try:
+            with opened.spot(f"{packs}/any") as at:
+                assert at.folder is not None
+                changed = os.fstat(at.folder).st_mtime_ns
+                if clone.unsealed.get(packs) == changed:
+                    continue
+                for name in os.listdir(at.folder):
+                    if name.endswith(".promisor"):
+                        unseal_mark(Path(packs, name))
+                clone.unsealed[packs] = os.fstat(at.folder).st_mtime_ns
+        except (OSError, TesseraError):
+            continue
+
+
+def unseal_mark(mark: Path) -> None:
+    """The mark `mark` of a pack that root's git fetched made readable, where it holds what git writes there."""
+    data, found = opened.read(mark, anew=True)
+    if found.st_uid == opened.ROOT and not found.st_mode & 0o044 and _PROMISED.fullmatch(data):
+        write_atomic(mark, data, mode=0o444, sync=False)
+
+
+def _created_new(path: Path, mode: int) -> int:
+    with opened.spot(path) as at:
+        return os.open(at.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=at.folder)
 
 
 def move(source: Path, target: Path, prefix: str) -> None:
     """The file `source` renamed to `target`; from another disk, copied first beside `target`, under a name that starts with
     `prefix`. Post: `target` is whole; or `Unwritten`, no file at `target` and none beside it."""
-    import shutil  # as in `remove_tree`
-
     try:
         try:
             rename(source, target)
@@ -387,7 +384,7 @@ def move(source: Path, target: Path, prefix: str) -> None:
                 raise
             beside = target.with_name(f"{prefix}{target.name}.{os.getpid()}.{threading.get_ident()}")
             try:
-                shutil.copy(source, beside)
+                _copied(source, beside)
                 rename(beside, target)
             except BaseException:
                 _discard(beside)
@@ -396,38 +393,65 @@ def move(source: Path, target: Path, prefix: str) -> None:
         raise unwritten(target, refusal) from refusal
 
 
+def _copied(source: Path, target: Path) -> None:
+    """The file `source`, its bytes and its mode, at `target`; for root, each named from the folder that it opened."""
+    import shutil  # as in `remove_tree`
+
+    if not opened.is_root():
+        shutil.copy(source, target)
+        return
+    with opened.stream(source) as held, open(_created_new(target, 0o600), "wb") as made:
+        shutil.copyfileobj(held, made)
+        os.fchmod(made.fileno(), os.fstat(held.fileno()).st_mode & 0o777)
+
+
 def write_new(path: Path, data: bytes) -> bool:
     """A file created at `path` with `data`, its missing parent directories too; False, and nothing written, when `path`
     exists or lies under a file. `path` is taken by an empty file, which the whole one then replaces, so a process killed
     here leaves no part of a document. Post: `path` holds `data`, synced; or `Unwritten`, and no file at `path`."""
     try:
         try:
-            with spot(path) as (name, folder):
-                if folder is None:
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                os.close(os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644, dir_fd=folder))
+            with opened.spot(path) as at:
+                if at.kept is None:
+                    opened.make_folder(path.parent)
+            _taken(path)
         except (FileExistsError, NotADirectoryError):
             return False
     except OSError as refusal:
         raise unwritten(path, refusal) from refusal
     try:
-        write_atomic(path, data)
+        write_atomic(path, data, before=b"")
     except BaseException:
         _discard(path)
         raise
     return True
 
 
+def _taken(path: Path) -> None:
+    """The empty file `path`, made where nothing stands."""
+    with opened.spot(path) as at:
+        fd = os.open(at.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644, dir_fd=at.folder)
+        try:
+            if at.gives:
+                above = os.fstat(at.folder)
+                opened.gift(fd, above.st_uid, above.st_gid)
+        finally:
+            os.close(fd)
+
+
 def nameless(path: Path) -> int:
     """A new file at `path` opened for writing, which the OS frees once this process ends, however it ends: its name is
     deleted at once on POSIX, and by Windows with its last handle (`O_TEMPORARY`). A name that cannot be deleted while
     the file is open is left to the caller."""
-    with spot(path) as (name, folder):
-        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600, dir_fd=folder)
-        if os.name != "nt":
-            with suppress(OSError):
-                os.unlink(name, dir_fd=folder)
-        return fd
+    if opened.is_root():
+        fd = _created_new(path, 0o600)
+    else:
+        with opened.spot(path) as at:
+            fd = os.open(at.name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600, dir_fd=at.folder)
+    if os.name != "nt":
+        with suppress(OSError), opened.spot(path) as at:
+            os.unlink(at.name, dir_fd=at.folder)
+    return fd
 
 
 _NO_ROOM = {errno.ENOSPC, errno.EDQUOT}
@@ -598,14 +622,19 @@ def _recorded_clone_id(data: bytes | None) -> tuple[str, str] | None:
 
 def _read_or_none(path: Path) -> bytes | None:
     try:
-        return content(path)
+        return read_bytes(path, anew=True)
     except FileNotFoundError:
         return None
 
 
+_MARKS = threading.Lock()
+_ANSWERS = threading.Lock()
+"""Held from the read of the High-water file to the write that follows from it, and never while a git runs (ADR-2.2): one
+engine serves a clone, and each of its environments has a `Runtime` of its own."""
 HIGH_WATER_FILE = "high-water.json"
-HELD_FILE = "held.json"
 """This clone's High-water mark of each Ledger (ADR-2.2), under `$GIT_DIR/tessera/`."""
+HELD_FILE = "held.json"
+"""What its runs found of the Ledger heads that git still holds (`Runtime.held_read`), beside it."""
 
 
 def _is_commit(found: Any) -> bool:
@@ -622,6 +651,14 @@ def _is_held(found: Any) -> bool:
         and all(type(number) is int for number in head["numbers"]) for head in found["heads"])
 
 
+def _held_in(data: bytes | None) -> dict[str, dict[str, Any]]:
+    try:
+        read = json.loads(data.decode("utf-8")) if data is not None else {}
+    except ValueError:
+        return {}
+    return {ref: one for ref, one in read.items() if _is_held(one)} if isinstance(read, dict) else {}
+
+
 _JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
 
 
@@ -629,32 +666,53 @@ def held_clone_id(git_dir: Path) -> str | None:
     """The clone id the clone at `git_dir` holds (`Runtime.clone_id`), None when it holds none of its own yet: read, never
     drawn."""
     recorded = _recorded_clone_id(_read_or_none(git_dir / "tessera" / CLONE_ID_FILE))
-    stat = os.stat(git_dir)
-    return recorded[0] if recorded is not None and recorded[1] == f"{stat.st_dev} {stat.st_ino}" else None
+    at = clonefiles.seen(git_dir)
+    return recorded[0] if None not in (recorded, at) and recorded[1] == f"{at.st_dev} {at.st_ino}" else None
+
+
+class Answer(NamedTuple):
+    """What a fetch of the ledgers that succeeded was read with (ADR-22.2.5): the remote's name, its address as a digest,
+    and the commit of the default branch, None where the clone locates none. No remote where no fetch answers."""
+
+    turn: int = 0
+    """How many answers ended before this one: two of one fetch's source with another's between them are not equal."""
+    remote: str | None = None
+    address: str | None = None
+    commit: str | None = None
+    ledgers: tuple[str, ...] = ()
+    """The Ledgers, in order, that the view held once that fetch had ended, or that a read met there since: it says of none
+    of them that it does not exist, whatever a plain `git fetch --prune` took from the view."""
+
+    def holds(self, remote: str, address: str | None, commit: str | None) -> bool:
+        """Whether it answers for `remote` at `address` and a default branch at `commit`: a Ledger it does not name does
+        not exist yet. The remote's name counts too, since the clone holds one view per name."""
+        return address is not None and (self.remote, self.address, self.commit) == (remote, address, commit)
+
+    def stands(self, now: Answer) -> bool:
+        """Whether `now`, the clone's answer at present, is still this one, whatever Ledger a read named since."""
+        return self._replace(ledgers=()) == now._replace(ledgers=())
 
 
 class Runtime:
-    answered: tuple[str, str, str | None] | None = None
-    """In memory alone (ADR-22.2.5): the remote of the last fetch of the ledgers that succeeded, and the commit of the
-    default branch it was read with, None where the clone locates none."""
+    _answered = Answer()
 
     def __init__(self, git_dir: Path):
         self.dir = git_dir / "tessera"
-        self.dir.mkdir(parents=True, exist_ok=True)
+        opened.make_folder(self.dir)
         self.git_dir = git_dir.resolve().as_posix()
         """The path of `$GIT_DIR`, every link resolved: the directory a client names in `X-Tessera-Git-Dir`, and the one
         whose device and inode its engine records at start and judges every request by (ADR-3.2)."""
 
     @classmethod
-    def at(cls, directory: Path, served: str, opened: Any = None) -> "Runtime":
+    def at(cls, directory: Path, served: str, opened_folder: Any = None) -> "Runtime":
         """The runtime of an engine that serves no clone (a knowledge folder's, ADR-30.2.7): its files in `directory`,
-        created when missing, or that of the open folder `opened`, and `served`, the resolved path of what it serves, where a clone's runtime names its
-        `$GIT_DIR`."""
+        created when missing, or that of the open folder `opened_folder`, and `served`, the resolved path of what it serves,
+        where a clone's runtime names its `$GIT_DIR`."""
         runtime = cls.__new__(cls)
         runtime.dir = directory
-        runtime.opened = opened
-        if opened is None:
-            runtime.dir.mkdir(parents=True, exist_ok=True)
+        runtime.opened = opened_folder
+        if opened_folder is None:
+            opened.make_folder(runtime.dir)
         runtime.git_dir = served
         return runtime
 
@@ -680,8 +738,9 @@ class Runtime:
         it to draw, a client and the engine it starts, draw one id between them."""
         from .lock import exclusive, open_lock  # lock.py imports this module's BINARY, so it is imported here
 
-        stat = os.stat(self.dir.parent)
-        place = f"{stat.st_dev} {stat.st_ino}"
+        with opened.spot(self.dir.parent) as at:
+            found = os.stat(self.dir.parent if at.folder is None else at.name, dir_fd=at.folder)
+        place = f"{found.st_dev} {found.st_ino}"
         path = self.dir / CLONE_ID_FILE
         recorded = _recorded_clone_id(_read_or_none(path))
         if recorded is not None and recorded[1] == place:
@@ -700,25 +759,26 @@ class Runtime:
         finally:
             os.close(fd)
 
-    def _read_json(self, name: str, default: Any) -> Any:
-        found = _read_or_none(self.dir / name)
-        return default if found is None else json.loads(found.decode("utf-8"))
+    def _held(self, name: str) -> tuple[Any, bytes | None]:
+        """The value of the file `name` and the bytes that gave it, None and None where there is no such file."""
+        try:
+            data = read_bytes(self.dir / name)
+        except FileNotFoundError:
+            return None, None
+        return json.loads(data.decode("utf-8")), data
 
-    def _write_json(self, name: str, value: Any) -> None:
+    def _write_json(self, name: str, value: Any, before: bytes | None) -> None:
+        """`value` in the file `name`, which held `before`, None where it was not there."""
         text = json.dumps(value, sort_keys=True, indent=1, ensure_ascii=False) + "\n"
-        write_atomic(self.dir / name, text.encode("utf-8", "backslashreplace"))
+        write_atomic(self.dir / name, text.encode("utf-8", "backslashreplace"), before=before)
 
-    def _write_marks(self, marks: dict[str, dict[str, Any]]) -> None:
-        """Write the High-water file, on the disk when this returns: its rename too, which `write_atomic` leaves to the
+    def _write_marks(self, marks: dict[str, dict[str, Any]], before: bytes | None) -> None:
+        """Write the High-water file, which held `before`, on the disk when this returns: its rename too, which `write_atomic` leaves to the
         system (ADR-2.2). Windows opens no directory to flush one."""
-        self._write_json(HIGH_WATER_FILE, marks)
+        self._write_json(HIGH_WATER_FILE, marks, before)
         if os.name != "nt":
             try:
-                fd = os.open(self.dir, os.O_RDONLY)
-                try:
-                    os.fsync(fd)
-                finally:
-                    os.close(fd)
+                opened.flush(self.dir)
             except OSError as refusal:
                 raise unwritten(self.high_water_path, refusal) from refusal
 
@@ -738,19 +798,22 @@ class Runtime:
         marks, each `{"ledger": <commit>, "counter": <n>}`, is refused `E-ALLOC-MARK` at the file (ADR-34.2.7): it is the
         clone's protection against a rewound Ledger, so it is never read as empty, and only `tessr system fetch
         --rebuild-marks` writes it again."""
-        found = self.high_water_found()
+        return self._marks()[0]
+
+    def _marks(self) -> tuple[dict[str, dict[str, Any]], bytes | None]:
+        """`high_water`, and the bytes it was read from."""
+        marks, data, found = self._high_water_read()
         if found is not None:
             raise fail("E-ALLOC-MARK", self.high_water_location(), "this clone's record of the ledger heads it saw does "
                        "not read", "one mark per registry", found,
                        "rebuild it from this clone's ledger view: tessr system fetch --rebuild-marks")
-        return self._read_json(HIGH_WATER_FILE, {})
+        return marks, data
 
     def high_water_read(self) -> dict[str, dict[str, Any]] | None:
         """This clone's marks as a judgement reads them (ADR-2.2): None when the High-water file does not read, never a
         refusal: a judgement then reads the view as it stands (ADR-34.2.7), and no mark moves by what it read."""
-        if self.high_water_found() is not None:
-            return None
-        return self._read_json(HIGH_WATER_FILE, {})
+        marks, _, found = self._high_water_read()
+        return marks if found is None else None
 
     def held_read(self) -> dict[str, dict[str, Any]]:
         """What this clone's runs found of the Ledger heads git holds, by the ref of the view (ADR-2.2): `log`, the text of
@@ -759,86 +822,124 @@ class Runtime:
         no longer gives. An entry in any other form is left out, and a file that does not read holds none: the next run that
         gives a number searches again."""
         try:
-            read = self._read_json(HELD_FILE, {})
-        except (OSError, ValueError):
+            return _held_in(_read_or_none(self.dir / HELD_FILE))
+        except OSError:
             return {}
-        return {ref: one for ref, one in read.items() if _is_held(one)} if isinstance(read, dict) else {}
 
     def held_write(self, ref: str, found: dict[str, Any]) -> None:
         """Record `found` (`held_read`) for `ref`. A file that cannot be written refuses nothing: the next run searches."""
         with suppress(OSError):
-            self._write_json(HELD_FILE, {**self.held_read(), ref: found})
+            before = _read_or_none(self.dir / HELD_FILE)
+            self._write_json(HELD_FILE, {**_held_in(before), ref: found}, before)
 
     def high_water_found(self) -> str | None:
         """What the High-water file holds that is no mark (ADR-34.2.7), as a refusal's `found` says it; None when the
         file is absent or reads."""
-        path = self.high_water_path
-        if not path.exists():
-            return None
+        return self._high_water_read()[2]
+
+    def _high_water_read(self) -> tuple[dict[str, dict[str, Any]], bytes | None, str | None]:
+        """The marks, the bytes they were read from, and what those hold that is no mark."""
         try:
-            marks = json.loads(path.read_bytes().decode("utf-8"))
+            data = read_bytes(self.high_water_path)
+        except FileNotFoundError:
+            return {}, None, None
+        try:
+            marks = json.loads(data.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            return "a file that is no JSON"
+            return {}, data, "a file that is no JSON"
         if not isinstance(marks, dict):
-            return f"a JSON {_JSON_KINDS.get(type(marks), 'value')}, no object"
+            return {}, data, f"a JSON {_JSON_KINDS.get(type(marks), 'value')}, no object"
         for registry, mark in marks.items():
             if not isinstance(mark, dict) or not (is_hex(mark.get("ledger"), 40) or is_hex(mark.get("ledger"), 64)) \
                     or type(mark.get("counter")) is not int or mark["counter"] < 0:
-                return f"the mark of {registry}, which holds no ledger commit and counter"
-        return None
+                return {}, data, f"the mark of {registry}, which holds no ledger commit and counter"
+        return marks, data, None
 
     def rebuild_high_water(self, marks: dict[str, dict[str, Any]]) -> None:
         """Write `marks` in place of a High-water file that does not read (ADR-34.2.7), never one that reads."""
-        self._write_marks(marks)
+        with _MARKS:
+            _, before, found = self._high_water_read()
+            if found is not None:
+                self._write_marks(marks, before)
 
-    def set_high_water(self, registry: str, ledger: str, counter: int) -> None:
-        marks = self.high_water()
-        if marks.get(registry) == {"ledger": ledger, "counter": counter}:
-            return
-        marks[registry] = {"ledger": ledger, "counter": counter}
-        self._write_marks(marks)
+    def move_high_water(self, registry: str, judged: str | None, ledger: str, counter: int) -> bool:
+        """The mark of `registry` moved to `ledger`, only while it is still at `judged`, None for none; whether it was."""
+        with _MARKS:
+            marks, before = self._marks()
+            if marks.get(registry, {}).get("ledger") != judged:
+                return False
+            mark = {"ledger": ledger, "counter": counter}
+            if marks.get(registry) != mark:
+                self._write_marks({**marks, registry: mark}, before)
+            return True
 
     def record_fetch(self) -> None:
         """Leave the High-water file after a fetch of the ledgers, holding no mark where the remote holds no Ledger: that
         it is there shows that the remote was read (`has_fetched`, ADR-8.2)."""
-        if not self.high_water_path.exists():
-            self._write_marks({})
+        with _MARKS:
+            if not clonefiles.exists(self.high_water_path):
+                self._write_marks({}, None)
 
-    def fetch_answered(self, remote: str, address: str | None, commit: str | None) -> None:
-        """A fetch of the ledgers of `remote` succeeded, read with the default branch at `commit`; `address`, the one the
-        remote had before that fetch began (`Git.fetch_address`), so that one moved meanwhile is asked again. Not kept
-        without an address, nor once the request's reader has failed (ADR-29.2.2): one more fetch then answers."""
+    @property
+    def answered(self) -> Answer:
+        """What the clone's last fetch of the ledgers answered, in memory alone (ADR-22.2.5): one for the clone, whichever
+        environment fetched, since it belongs to the view that the same fetch wrote."""
+        return self._answered
+
+    def fetch_begins(self, remote: str, address: str | None) -> None:
+        """A fetch of the ledgers of `remote`, at `address` (`Git.fetch_address`), None where that is not known, is about to
+        begin: an answer it is not known to read again ends, since the view it stands for may change."""
+        with _ANSWERS:
+            if address is None or (remote, address) != (self._answered.remote, self._answered.address):
+                self._answered = Answer(self._answered.turn + 1)
+
+    def fetch_answered(self, remote: str, address: str | None, commit: str | None, ledgers: Iterable[str]) -> None:
+        """The fetch that `fetch_begins` told of succeeded, read with the default branch at `commit`, and left `ledgers` in
+        the view. Not kept without an address, nor once the request's reader has failed (ADR-29.2.2): one more fetch then answers."""
         from .gitio import failed  # gitio.py imports this module, so it is imported here
 
         if address is not None and not failed():
-            self.answered = remote, address, commit
+            with _ANSWERS:
+                self._answered = Answer(self._answered.turn, remote, address, commit, tuple(sorted(ledgers)))
 
-    def answers(self, remote: str, address: str | None, commit: str | None) -> bool:
-        """Whether that fetch still answers for `remote` at `address`, and a default branch at `commit`: a Ledger it did not
-        bring does not exist yet (ADR-22.2.5). The remote's name counts too, since the clone holds one view per name."""
-        return self.answered == (remote, address, commit)
+    def ledgers_met(self, answer: Answer, ledgers: Iterable[str]) -> None:
+        """A read that took `answer` met `ledgers` in the view: the answer names them from here on, unless
+        the request's reader has failed."""
+        from .gitio import failed  # gitio.py imports this module, so it is imported here
+
+        met = set() if failed() else set(ledgers)
+        with _ANSWERS:
+            if self._answered.remote is not None and answer.stands(self._answered) and not met <= set(self._answered.ledgers):
+                self._answered = self._answered._replace(ledgers=tuple(sorted(met | set(self._answered.ledgers))))
 
     def has_fetched(self) -> bool:
         """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""
-        return self.high_water_path.exists()
+        return clonefiles.exists(self.high_water_path)
 
-    def drop_high_water(self, registry: str) -> None:
-        marks = self.high_water()
-        if marks.pop(registry, None) is not None:
-            self._write_marks(marks)
+    def end_high_water(self, registry: str, judged: str) -> bool:
+        """The mark of `registry` ended, only while it is still at `judged`; whether it was."""
+        with _MARKS:
+            marks, before = self._marks()
+            if marks.get(registry, {}).get("ledger") != judged:
+                return False
+            marks.pop(registry)
+            self._write_marks(marks, before)
+            return True
 
     # The provisional sequence (UGD-15): {"next": k}, the `k` of this clone's next Provisional id, counting its
     # provisional mints across all its registries. It records no draft: the tree and the ledgers' maps are a draft's
     # whole state (ADR-2.2).
     def next_provisional(self) -> int:
         """The `k` of this clone's next Provisional id, the sequence advanced past it."""
-        k = self._read_json(PROVISIONAL_FILE, {"next": 1})["next"]
-        self._write_json(PROVISIONAL_FILE, {"next": k + 1})
+        held, before = self._held(PROVISIONAL_FILE)
+        k = 1 if before is None else held["next"]
+        self._write_json(PROVISIONAL_FILE, {"next": k + 1}, before)
         return k
 
     # Door states: door -> "open" | "closed"; an absent file or door is open.
     def doors(self) -> dict[str, str]:
-        return self._read_json("doors.json", {})
+        return self._held(DOORS_FILE)[0] or {}
 
     def set_door(self, door: str, state: str) -> None:
-        self._write_json("doors.json", {**self.doors(), door: state})
+        held, before = self._held(DOORS_FILE)
+        self._write_json(DOORS_FILE, {**(held or {}), door: state}, before)

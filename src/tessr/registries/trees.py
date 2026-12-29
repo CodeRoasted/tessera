@@ -4,7 +4,6 @@ leaves the working tree, the git index and every ref unchanged (`GIT_OPTIONAL_LO
 
 from __future__ import annotations
 
-import os
 import re
 import threading
 from collections import deque
@@ -18,11 +17,12 @@ from .. import quantity
 from ..config.config import ROOT
 from ..config.template import Folded
 from ..documents.markdown import line_texts
+from ..foundation import clonefiles
+from ..foundation.environment import Remembered
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, Pathspec, failed
 from ..foundation import ownfiles
 from ..foundation.leftout import IN_NAME
-from ..foundation.runtime import read_regular, regular
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -208,7 +208,7 @@ class StoredTree(Tree):
 
 
 COMMIT_LISTINGS = 256
-_commit_listings: dict[tuple[str, str, str], dict[str, str | None]] = {}
+_commit_listings: Remembered[dict[str, str | None]] = Remembered("commit listings", dict)
 _commit_listings_lock = threading.Lock()
 
 
@@ -402,7 +402,7 @@ class WorktreeTree(Tree):
         self.proposed = proposed
         root = Path(git.worktree)
         self.overlay = {path: data for path, data in (overlay or {}).items()
-                        if path == proposed or regular(root / path)}
+                        if path == proposed or clonefiles.regular(root / path)}
 
     def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
         out = self.git.check("ls-files", "-z", "-s", "--cached", "--others", "--exclude-standard", "--",
@@ -424,12 +424,20 @@ class WorktreeTree(Tree):
             files[self.proposed] = None
         return by_prefix(prefixes, files.items())
 
+    def links(self) -> list[str]:
+        """The paths where a link stands and the index holds no link: git ignores none of them."""
+        out = self.git.check("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout
+        entries = self._index()
+        names = sorted({record.decode("utf-8", "surrogateescape") for record in out.split(b"\0") if record})
+        return [path for path in names if clonefiles.is_link(Path(self.git.worktree) / path)
+                and (path not in entries or entries[path][0] in _REGULAR_MODES)]
+
     def tracked(self, path: str) -> bool:
         """Whether the index holds `path` at stage 0."""
         return path in self._index()
 
     def _on_disk(self, path: str) -> bool:
-        return regular(Path(self.git.worktree) / path)
+        return clonefiles.regular(Path(self.git.worktree) / path)
 
     def index_entries(self) -> dict[str, tuple[str, str]]:
         """The index's stage-0 entries, path -> (mode, blob id), as this tree read them once: the listing its stamp
@@ -484,7 +492,7 @@ class WorktreeTree(Tree):
     def _unseen(self) -> set[str]:
         """The tracked paths that the disk shows no regular file at, those that git could not look at among them."""
         return {path for path, (mode, _) in self._index().items() if mode in _REGULAR_MODES
-                and not regular(Path(self.git.worktree) / path)}
+                and not clonefiles.regular(Path(self.git.worktree) / path)}
 
     def changes_under(self, prefixes: Iterable[str]) -> list[RawRecord]:
         """What differs under `prefixes` between the index and the disk, one record a path (`git diff-files --raw`):
@@ -526,7 +534,7 @@ class WorktreeTree(Tree):
         any git failure when it holds nothing."""
         found = self.committed_blobs(paths)
         absent = sorted({path for path, oid in found.items() if oid is None})
-        hashed = dict(zip(absent, self.git.check("hash-object", "--", *absent).text.split())) if absent else {}
+        hashed = dict(zip(absent, self.git.hashed_as_they_stand(absent))) if absent else {}
         self._hashed.update(hashed)
         return {path: found[path] or hashed[path] for path in paths}
 
@@ -594,7 +602,7 @@ class WorktreeTree(Tree):
         if path in self._shown:
             return self._shown[path]
         return self._shown.setdefault(path, ownfiles.held(self.git.worktree, path) if path.startswith(ownfiles.FOLDER)
-                                      else read_regular(Path(self.git.worktree) / path))
+                                      else clonefiles.read_regular(Path(self.git.worktree) / path))
 
     def followed(self, path: str) -> bytes | None:
         """The bytes of `path`, a file that Tessera names itself, the links of its folders followed and none at its own
@@ -838,4 +846,4 @@ def shallow_short_of(git: Git, tip: str | None, start: str | None) -> bool:
 
 
 def symlink(git: Git, path: str) -> bool:
-    return os.path.islink(Path(git.worktree) / path)
+    return clonefiles.is_link(Path(git.worktree) / path)

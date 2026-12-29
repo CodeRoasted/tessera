@@ -44,7 +44,7 @@ GIT_SHIM = '''import contextvars
 import json
 import os
 
-from tessr.foundation import gitio
+from tessr.foundation import environment, gitio
 
 _log = os.environ["TESSR_TEST_GIT_LOG"]
 _run = gitio.Git.run
@@ -64,11 +64,13 @@ def _logged_reader(self):
 
 
 def _one_per_process(self, specs):
-    """Each spec read by a reader of its own: in a context outside the request, which starts one for the read and ends
-    it before it returns (ADR-29.2.1)."""
-    out = {}
+    """Each spec read by a reader of its own: in a context outside the request, but of its environment (ADR-3.2.2), which
+    starts one for the read and ends it before it returns (ADR-29.2.1)."""
+    out, asking = {}, environment.caller()
     for spec in specs:
-        out.update(contextvars.Context().run(_read_objects, self, [spec]))
+        apart = contextvars.Context()
+        apart.run(environment._CALLER.set, asking)
+        out.update(apart.run(_read_objects, self, [spec]))
     return out
 
 

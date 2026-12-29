@@ -12,13 +12,16 @@ trace, the processes the engine started alone, not git's own children."""
 from __future__ import annotations
 
 import json
+import os
 import random
+import re
 from pathlib import Path
 
 import pytest
 
 from support.recovery import cleared
 from support.regressed import rejoined, restored
+from support.serving import as_a_command
 from support.world import EXAMPLE_REGISTRIES, local_repo_with, write_lf
 from tessr.engine.service import MintRequest, Service
 from tessr.foundation.errors import TesseraError
@@ -58,9 +61,9 @@ class Engine:
         self.trace = trace
         self.before_push = before
         self.after_push = after
-        monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
-        self.service = Service(clone, clock=self.clock, sleep=self.clock.sleep, rng=random.Random(474))
-        monkeypatch.delenv("GIT_TRACE2_EVENT")
+        self.asker = as_a_command(clone, {**os.environ, "GIT_TRACE2_EVENT": str(trace)})
+        with self.asker.asking():
+            self.service = Service(clone, clock=self.clock, sleep=self.clock.sleep, rng=random.Random(474))
         self.service.lost = lambda: self.told.append(self.clock.now)
         built = self.service.allocator
 
@@ -102,9 +105,10 @@ class Engine:
         served: each request's outcome, the entry or the refusal, the fetches and pushes it ran in order, and
         the sleeps it took."""
         ran, slept = len(self.commands()), len(self.clock.sleeps)
-        self.service.begin_operation()
-        outcomes = self.service.mint(list(requests))
-        self.service.advance(self.service.seen())
+        with self.asker.asking():
+            self.service.begin_operation()
+            outcomes = self.service.mint(list(requests))
+            self.service.advance(self.service.seen())
         network = [command for command in self.commands()[ran:] if command in ("fetch", "push")]
         return outcomes, network, self.clock.sleeps[slept:]
 
@@ -142,7 +146,9 @@ class Rival:
     next number of `dec`, `limit` times at most, so that a push of `a` it runs before loses."""
 
     def __init__(self, b: Path, limit: int | None = None):
-        self.service = Service(b)
+        self.asker = as_a_command(b)
+        with self.asker.asking():
+            self.service = Service(b)
         self.limit = limit
         self.minted = 0
 
@@ -150,9 +156,10 @@ class Rival:
         if self.limit is not None and self.minted >= self.limit:
             return
         self.minted += 1
-        self.service.begin_operation()
-        (outcome,) = self.service.mint([MintRequest("dec", f"b {self.minted}", provisional=False)])
-        self.service.advance(self.service.seen())
+        with self.asker.asking():
+            self.service.begin_operation()
+            (outcome,) = self.service.mint([MintRequest("dec", f"b {self.minted}", provisional=False)])
+            self.service.advance(self.service.seen())
         assert isinstance(outcome, dict), f"b's mint {self.minted} was refused: {outcome}"
 
 
@@ -278,8 +285,9 @@ def test_ac472_after_another_clones_grant_and_a_fetch_two_mints_fetch_first_and_
         world, monkeypatch, tmp_path):
     _, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
     b_mints(world, b, "b grants")
-    engine.service.begin_operation()
-    engine.service.fetch(plan_only=False)
+    with engine.asker.asking():
+        engine.service.begin_operation()
+        engine.service.fetch(plan_only=False)
     networks = []
     for n in (1, 2, 3):
         engine.clock.now += BUDGET
@@ -358,8 +366,9 @@ def test_ac472_a_draft_a_plan_and_local_mode_run_what_they_ran(world, monkeypatc
     (draft,), network, _ = engine.serve(MintRequest("dec", "a draft", provisional=True))
     assert network == [] and draft["provisional"], f"a draft mint runs nothing against the remote (AC-534): {network}"
     ran = len(engine.commands())
-    engine.service.begin_operation()
-    planned = engine.service.mint_plan(MintRequest("dec", "a plan", provisional=False, plan=True))
+    with engine.asker.asking():
+        engine.service.begin_operation()
+        planned = engine.service.mint_plan(MintRequest("dec", "a plan", provisional=False, plan=True))
     assert planned["id"] == "DEC-3" and "push" not in engine.commands()[ran:], planned
     assert world.remote_refs(remote) == before
     local = local_repo_with(world, {}, registries=EXAMPLE_REGISTRIES, name="local")
@@ -475,15 +484,19 @@ def test_ac473_a_remote_that_holds_no_ledger_takes_no_ref(world, monkeypatch, tm
     as_a_fetch_first_ends(world, a, engine, outcome)
 
 
-def test_ac473_an_unreachable_remote_is_refused_as_a_fetch_first_mint_is(world, monkeypatch, tmp_path):
+def test_ac473_an_unreachable_remote_is_refused_with_the_number_its_push_may_have_taken(world, monkeypatch, tmp_path):
+    """Nobody can tell whether the push landed, so the refusal names the number and the mint writes nothing (ADR-2.2,
+    "After a read-back that fails")."""
     _, a, _, engine, _ = owned(world, monkeypatch, tmp_path)
     world.git(a, "remote", "set-url", "origin", str(world.root / "gone.git"))
     outcome, network = engine.attempt("unreachable")
     assert network == ["push", "fetch"], network
     error = outcome.diagnostics[0]
     assert (error.code, outcome.exit_code) == ("E-ALLOC-REMOTE", 2), outcome
+    assert re.search(r"; DEC-3 may be taken, by commit [0-9a-f]{12}$", error.message), error.message
+    assert error.next == ('if this clone should reach the remote, once it answers: tessr mint dec "unreachable"; if you work '
+                          "offline: run the command again with --provisional"), error.next
     assert not (a / "docs/dec/DEC-3.md").exists()
-    as_a_fetch_first_ends(world, a, engine, outcome)
 
 
 @pytest.mark.parametrize(("budget", "attempts"), [(0.0, 8), (9.5 * CYCLE, 10)], ids=["the count", "the budget"])
@@ -493,7 +506,7 @@ def test_ac473_the_retries_after_a_lost_first_push_share_one_budget_counted_from
     With no budget the eighth lost attempt refuses, the first push among the eight; with a budget of 9.5 cycles the
     tenth does, the first to end 9.5 cycles after that push began."""
     _, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
-    engine.service.retry_seconds = budget
+    engine.asker.variables["TESSR_MINT_RETRY_SECONDS"] = str(budget)
     rival = Rival(b)
     engine.before_push = rival.mints
     outcome, network = engine.attempt("always beaten")
@@ -506,7 +519,7 @@ def test_ac473_the_retries_after_a_lost_first_push_share_one_budget_counted_from
         f"each lost attempt the mint went on from, the first push's among them, is told: {engine.told}")
 
 
-def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_mint_and_leaves_a_gap(
+def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_mint_once_its_file_is_written(
         world, monkeypatch, tmp_path):
     remote, a, b = two_clones(world)
     engine = Engine(a, monkeypatch, tmp_path / "a.trace")
@@ -525,9 +538,11 @@ def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_min
     assert (error.code, error.location) == ("E-ALLOC-REGRESSION", notes), outcome
     assert "design-notes (not among your arguments)" in error.message, error.message
     assert world.ledger_file(remote, REF, "counter") == "3\n", "the push landed: DEC-3 is granted"
-    assert not (a / "docs/dec/DEC-3.md").exists(), "the refused mint wrote its file"
+    written = a / "docs/dec/DEC-3.md"
+    assert written.is_file() and "lands, then refused" in written.read_text("utf-8"), "the number is taken, so its document is written"
+    assert "DEC-3" in error.message, f"the refusal names what was written: {error.message}"
     status = world.tessr(a, "status", "dec", "--json")
-    assert [entry["state"] for entry in status.json()["entries"] if entry["address"] == "DEC-3"] == ["pending"], \
+    assert [entry["state"] for entry in status.json()["entries"] if entry["address"] == "DEC-3"] == ["bound"], \
         status.out
     again, network = engine.attempt("fetches first")
     assert network == ["fetch"], f"the view of design-notes stands off its mark: {network}"
@@ -568,7 +583,7 @@ def contended(world, monkeypatch, tmp_path, cycle: float, rivals: int | None = N
     `a`'s engine and `b`'s."""
     remote, a, b = two_clones(world)
     engine = Engine(a, monkeypatch, tmp_path / "a.trace", cycle=cycle)
-    engine.service.retry_seconds = budget
+    engine.asker.variables["TESSR_MINT_RETRY_SECONDS"] = str(budget)
     rival = Rival(b, rivals)
     engine.before_push = rival.mints
     return remote, a, engine, rival
@@ -651,11 +666,12 @@ def test_ac520_a_retirement_whose_pushes_all_lose_is_refused_by_the_same_rule(wo
     engine.clock.now += BUDGET
     engine.before_push = rival.mints
     ran = len(engine.commands())
-    engine.service.begin_operation()
-    try:
-        retired = engine.service.retire("DEC-1", "withdrawn", force=True, now=True)
-    except TesseraError as refusal:
-        retired = refusal
+    with engine.asker.asking():
+        engine.service.begin_operation()
+        try:
+            retired = engine.service.retire("DEC-1", "withdrawn", force=True, now=True)
+        except TesseraError as refusal:
+            retired = refusal
     refused(retired, 8, 102.4)
     pushes = engine.commands()[ran:].count("push")
     assert pushes == 8 and rival.minted == 8, f"no ninth push: {pushes} pushes, {rival.minted} mints of b"

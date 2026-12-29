@@ -11,6 +11,7 @@ read-back, right after the push (`Engine.after`). Clone `b` is another clone's e
 
 from __future__ import annotations
 
+import os
 import random
 import stat
 from pathlib import Path
@@ -18,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from support.several import KEEP, PREFIXES, SEVERAL, alloc, git_commands
+from support.serving import as_a_command
 from support.world import local_repo_with, write_lf
 from tessr.engine.service import MintRequest, Service
 from tessr.foundation.errors import TesseraError
@@ -53,9 +55,9 @@ class Engine:
         self.before = None
         self.after = None
         self.pushed: list[tuple[str, ...]] = []
-        monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
-        self.service = Service(clone, clock=self.clock, sleep=self.clock.sleep, rng=random.Random(536))
-        monkeypatch.delenv("GIT_TRACE2_EVENT")
+        self.asker = as_a_command(clone, {**os.environ, "GIT_TRACE2_EVENT": str(trace)})
+        with self.asker.asking():
+            self.service = Service(clone, clock=self.clock, sleep=self.clock.sleep, rng=random.Random(536))
         built = self.service.allocator
 
         def allocator(state):
@@ -82,12 +84,13 @@ class Engine:
         """`job` served as the engine serves a write: an operation begun, its answer or its refusal, then the marks
         its reads moved; with the fetches and pushes it ran, in order, and the push arguments it gave git."""
         ran, pushed = len(git_commands(self.trace, children=False)), len(self.pushed)
-        self.service.begin_operation()
-        try:
-            outcome = job(self.service)
-        except TesseraError as refusal:
-            outcome = refusal
-        self.service.advance(self.service.seen())
+        with self.asker.asking():
+            self.service.begin_operation()
+            try:
+                outcome = job(self.service)
+            except TesseraError as refusal:
+                outcome = refusal
+            self.service.advance(self.service.seen())
         commands = git_commands(self.trace, children=False)[ran:]
         network = [argv[0] for argv in commands if argv and argv[0] in ("fetch", "push")]
         return outcome, network, [argv for argv in commands if argv and argv[0] == "push"], self.pushed[pushed:]
@@ -97,7 +100,8 @@ class Engine:
 
     def validate(self):
         """The validation: its plan read, then applied by its digest, as `tessr draft stop --digest` applies it."""
-        planned = self.service.draft_stop(plan_only=True)
+        with self.asker.asking():
+            planned = self.service.draft_stop(plan_only=True)
         digest = planned["sync"]["digest"]
         return self.run(lambda service: service.draft_stop(digest=digest))
 
@@ -106,14 +110,17 @@ class Rival:
     """Clone `b`'s engine in the test's process, on the real clock: `mints(key)` grants `b` the next number of `key`."""
 
     def __init__(self, b: Path):
-        self.service = Service(b)
+        self.asker = as_a_command(b)
+        with self.asker.asking():
+            self.service = Service(b)
         self.count = 0
 
     def mints(self, *keys: str) -> list[str]:
         self.count += 1
-        self.service.begin_operation()
-        outcomes = self.service.mint([MintRequest(key, f"b {self.count} in {key}", provisional=False) for key in keys])
-        self.service.advance(self.service.seen())
+        with self.asker.asking():
+            self.service.begin_operation()
+            outcomes = self.service.mint([MintRequest(key, f"b {self.count} in {key}", provisional=False) for key in keys])
+            self.service.advance(self.service.seen())
         for outcome in outcomes:
             assert isinstance(outcome, dict), f"b's mint was refused: {outcome}"
         return [outcome["id"] for outcome in outcomes]
@@ -502,6 +509,12 @@ def next_attempt(world, remote: Path, a: Path, engine: Engine, branch: Branch) -
     assert not isinstance(outcome, TesseraError), outcome
     assert carried == [], f"the next attempt runs no push: {carried}"
     assert mappings(outcome) == {branch.adr["id"]: "DEC-1", branch.tasks["id"]: "TK-2"}, outcome
+    written(world, remote, a)
+
+
+def written(world, remote: Path, a: Path) -> None:
+    """The files of `adr` and `tasks` as their grants have them, and one row per grant."""
+    assert (a / "docs/adr/DEC-1.md").exists()
     assert (a / "docs/tasks/TK-2.md").exists() and (a / "docs/tasks/candidate.md").exists()
     assert world.ledger_file(remote, alloc("tasks"), "entries").splitlines()[0].split("\t")[:3] == \
         ["1", "active", "candidate.md"], "the candidate holds the number its Ledger's row binds"
@@ -517,7 +530,6 @@ def test_ac536_a_regression_at_the_read_back(world, monkeypatch, tmp_path):
     ok(world.tessr(a, "system", "fetch"))
     stopped(world, a)
     seen = world.remote_refs(remote)[alloc("notes")]
-    tree = branch.tree()
     engine = Engine(a, monkeypatch, tmp_path / "a.trace")
     engine.before = lambda index, keys: world.git(remote, "update-ref", alloc("notes"), f"{seen}~1") if index == 0 \
         else None
@@ -526,11 +538,14 @@ def test_ac536_a_regression_at_the_read_back(world, monkeypatch, tmp_path):
     error = outcome.diagnostics[0]
     assert (error.code, outcome.exit_code, error.location) == ("E-ALLOC-REGRESSION", 1, alloc("notes")), outcome
     ends(outcome, "; already landed: adr (DEC-1); tasks (TK-1, TK-2)")
-    assert branch.tree() == tree, "a regression writes no file"
+    written(world, remote, a)
     assert "draft\t" in world.ledger_file(remote, alloc("adr"), "map") and \
         world.ledger_file(remote, alloc("tasks"), "map").count("\t") >= 2
     world.git(remote, "update-ref", alloc("notes"), seen)
-    next_attempt(world, remote, a, engine, branch)
+    tree = branch.tree()
+    outcome, network, _, carried = engine.sync()
+    assert not isinstance(outcome, TesseraError) and carried == [], f"the next attempt runs no push: {outcome}, {carried}"
+    assert branch.tree() == tree, "what the regression wrote is whole: the next attempt changes no file"
 
 
 def test_ac536_a_read_back_that_fails(world, monkeypatch, tmp_path):

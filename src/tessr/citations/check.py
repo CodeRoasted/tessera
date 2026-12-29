@@ -75,14 +75,14 @@ from ..documents.markdown import MAX_DEPTH
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
-from ..foundation import leftout, ownfiles, toml
+from ..foundation import clonefiles, leftout, ownfiles, toml
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Blank, Diagnostic,
                                  Rewrite, TesseraError, adoption, branch_in_next, command, file_in_next, files_in_next,
                                  in_next, is_utf8, key_in_next, listed_in_next, literal, name_in_next, operand,
                                  place_in_next, quoted, renaming, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, named_file, stage, under_way
-from ..foundation.runtime import held_clone_id, regular
+from ..foundation.runtime import held_clone_id
 from ..foundation.wire import FETCH_NEXT, build_digest, count_next, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
@@ -297,6 +297,9 @@ STATED = "stated"
 """`Outcome.fetched` of a run told the ledgers were just fetched (`check --fetched`)."""
 FETCHED_BY_RUN = "run"
 """`Outcome.fetched` of a second judgement, after the lazy fetch of the run (ADR-26.2.8)."""
+FETCHED_EARLIER = "earlier"
+"""`Outcome.fetched` of a run whose view lacks a declared Ledger for which the clone's last fetch answers
+(`Reach.earlier`, ADR-22.2.5)."""
 
 
 @dataclass
@@ -356,7 +359,8 @@ class Outcome:
     C4 did not run, or ran on the changed paths alone."""
     fetched: str | None = None
     """How fresh the ledgers judged against were, as the stamp says (ADR-26.2.8): `STATED` under `check --fetched`,
-    `FETCHED_BY_RUN` after the run's own lazy fetch, None for the ledgers as last fetched."""
+    `FETCHED_BY_RUN` after the run's own lazy fetch, `FETCHED_EARLIER` where the clone's last fetch answers for a
+    Ledger the view lacks, None for the ledgers as last fetched."""
     snapshot: Snapshot | None = None
     """The tree this judgement read, its stamp and its configuration, for a second judgement after a lazy fetch; None
     when the run read no configuration (a shallow clone's refusal, an unreadable configuration), and never on the
@@ -583,7 +587,7 @@ def _link_blob(git: Git, path: str) -> str | None:
     """The blob git would commit for a symbolic link the disk holds at `path`, its target's text, as the index holds
     one staged: a link is then told from a deleted path, which has the zero id; None for no link."""
     full = Path(git.worktree) / path
-    return git.object_oid("blob", os.fsencode(os.readlink(full))) if full.is_symlink() else None
+    return git.object_oid("blob", os.fsencode(clonefiles.target(full))) if clonefiles.is_link(full) else None
 
 
 def unwritten(git: Git, tree: Tree, state: DesiredState | None, coordinate: dict[str, Any]) -> bool:
@@ -655,7 +659,7 @@ def judged_coordinate(git: Git, tree: WorktreeTree, state: DesiredState) -> Coor
     stores = []
     for scope in sorted(state.scopes):
         path = foreign_scopes.store(git, scope)
-        if (path / "HEAD").is_file():
+        if clonefiles.is_file(path / "HEAD"):
             stores.append((scope, tuple(sorted(foreign_scopes.store_git(path).refs(*foreign_scopes.HELD).items()))))
     return Coordinate(
         build=build_digest(),
@@ -816,7 +820,7 @@ class Landing:
 def landing(git: Git, tree: Tree, remote: str, branch: str) -> Landing:
     """The `Landing` of a split configuration change judged in `tree`."""
     current = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
-    checked_out = current.text.strip() if current.returncode == 0 else None
+    checked_out = current.name if current.returncode == 0 else None
     beneath = tree.commit if tree.kind in ("index", "worktree") and tree.commit is not None else None
     head = _flat(plain_config(git, beneath)[REGISTRIES_FILE]) if beneath is not None else {}
     return Landing(remote, branch, checked_out == branch, head,
@@ -2072,10 +2076,11 @@ Ledger, which the reader fetches, since a read that gives no number needs none."
 
 
 def asks_fetch(diagnostics: Iterable[Diagnostic]) -> bool:
-    """Whether a judgement holds a finding whose `next:` names the refresh (`FETCH_NEXT`) among `REFRESHED`: the
-    one test that starts a lazy fetch (ADR-26.2.8). Under `--fetched`, or once fetched, no such `next:` is written. A
-    name that the Ledger at hand does not hold starts none (`OLDER_LEDGER`, ADR-23.2.6)."""
-    return any(item.code in REFRESHED and FETCH_NEXT in item.next and not item.next.startswith(OLDER_LEDGER)
+    """Whether a judgement holds a finding among `REFRESHED` whose `next:` names the refresh (`FETCH_NEXT`), or that rests
+    on what an earlier fetch answered (`Diagnostic.earlier`): the one test that starts a lazy fetch (ADR-26.2.8). Under
+    `--fetched`, or once fetched, there is none. A name that the Ledger at hand does not hold starts none (`OLDER_LEDGER`,
+    ADR-23.2.6)."""
+    return any(item.code in REFRESHED and (item.earlier or FETCH_NEXT in item.next) and not item.next.startswith(OLDER_LEDGER)
                for item in diagnostics)
 
 
@@ -2176,8 +2181,8 @@ class LedgerView:
     """For each declared registry whose ledger the view lacks, the way back from the purge of it this clone can put
     back (`ledger.held_purge`, ADR-34.2.6), which its refusals name first."""
     answered: bool = False
-    """Whether the engine's last fetch of the ledgers answers for this view (`Runtime.answers`, ADR-22.2.5): a Ledger absent
-    from it is absent on the remote. Never for a run that makes its own fetch."""
+    """Whether the clone's last fetch of the ledgers answers for this view (`Runtime.answered`, ADR-22.2.5): a Ledger
+    absent from it was absent on the remote."""
 
 
 @dataclass
@@ -2481,7 +2486,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     None and undecided by nothing (the Prompt hint's, ADR-22.2.4); and each absent ledger
     judged as its initialisation, once the clone shows the ledgers were fetched (another declared registry's
     ledger is present, or local mode) or a fetch of the ledgers found it absent, the run's own (`observed`, ADR-8.2) or
-    the engine's last (`LedgerView.answered`): the initial commit convergence would write on a working tree equal to `tree`,
+    the clone's last (`LedgerView.answered`): the initial commit convergence would write on a working tree equal to `tree`,
     by convergence's own function, used only when convergence would write it without refusal, every candidate of the
     registry's storage is one of its rows, and every citation of its prefix (provisional ones aside, and those of a file
     `citations.debt` lists, judged against the projection as debt, ADR-8.2 as amended on 2026-12-08) names one of its
@@ -2774,8 +2779,9 @@ def names_head(git: Git, state: DesiredState, refs: dict[str, str]) -> ledger.Le
 
 
 def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None = None,
-                    bumping: bool = False) -> Diagnostic:
-    """`E-CHECK-LEDGER` for an absent ledger whose initialisation does not decide the judged tree; `declared`, whether
+                    bumping: bool = False, earlier: bool = False) -> Diagnostic:
+    """`E-CHECK-LEDGER` for an absent ledger whose initialisation does not decide the judged tree; `earlier`, whether an
+    earlier fetch alone says that it is absent (`Reach.earlier`); `declared`, whether
     the judged tree's own declaration of the registry is what judges it (AC-135), not the default branch's (AC-134); `bumping`, whether it
     is a schema bump that waits to land."""
     remedy = item.branch if declared else item.bump if bumping and item.bump is not None else item.landed
@@ -2783,7 +2789,7 @@ def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None 
                       f"the ledger of registry {key} is not in this clone, and its initialisation does not decide the "
                       "judged tree", "a fetched ledger, or a tree its initialisation decides", item.found,
                       ledger.undo_first(key, undo, remedy), path=NOWHERE,
-                      after=item.after, wrapped=item.wrapped)
+                      after=item.after, wrapped=item.wrapped, earlier=earlier)
 
 
 STOP_SHALLOW = "shallow"
@@ -2808,7 +2814,7 @@ class Reach:
         `first`, `check`'s reading, which judges the first configuration by its own (`configuration`); `observed`, a
         judgement after the run's own fetch of the ledgers, which shows they were fetched where no Ledger of the
         view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`); so does the
-        engine's last fetch where it answers for the view (`LedgerView.answered`), and
+        clone's last fetch where it answers for the view (`LedgerView.answered`), and
         `--fetched` where Tessera ever fetched in this clone. `read`, a read verb's reading, which judges the tree by its
         own configuration where the default branch cannot be located (`configuration`). `base`, the base of
         `--changed` (`configuration`)."""
@@ -2855,6 +2861,15 @@ class Reach:
                 self._viewed = ((state.coordinate, state.remote, tuple(state.ledger_keys())), view)
         return tree, state, errors, readable, form
 
+    def as_fetched(self, view: dict[str, str]) -> "Reach | None":
+        """This reading as one after the run's own fetch, which left `view`: None where it read another view, or where the
+        clone's last fetch did not answer for it, since its projection then differs."""
+        if not self.readable or self.ledgers.view != view or not self.ledgers.answered:
+            return None
+        same = copy.copy(self)
+        same._observed = True
+        return same
+
     @property
     def readable(self) -> bool:
         """Whether C1 lets the other arms run (`configuration`)."""
@@ -2874,8 +2889,15 @@ class Reach:
     @property
     def observed(self) -> bool:
         """Whether a fetch shows that a Ledger absent from the view is absent on the remote: the run's own, or the
-        engine's last where it answers for the view (`LedgerView.answered`)."""
+        clone's last where it answers for the view (`LedgerView.answered`)."""
         return self._observed or self.ledgers.answered
+
+    @property
+    def earlier(self) -> bool:
+        """Whether the view lacks a declared Ledger for which the clone's last fetch answers, and no fetch of the run's own:
+        the run's fetch may still bring it, so a refusal that rests on it asks for that fetch (ADR-26.2.8)."""
+        return (self.ledgers.answered and not self._observed
+                and any(key not in self.ledgers.refs for key in self.configured[1].ledger_keys()))
 
     @property
     def declares(self) -> tuple[str, ...]:
@@ -2952,7 +2974,7 @@ class Reach:
         if item is None:
             return None
         return undecided_error(key, item, isinstance(bump, Declaration) and key in bump.declares, undo,
-                               isinstance(bump, Bump))
+                               isinstance(bump, Bump), self.earlier)
 
 
 def shallow_refusal(git: Git, tree_label: str, overlay: dict[str, bytes] | None) -> Outcome:
@@ -4299,8 +4321,8 @@ def _section_error(citation: Citation, entry_id: str, sections: Sections, table_
 def tracked_names(git: Git) -> frozenset[str]:
     """The file name of every path the git index tracks, read once per state of the index: the names whose text, cited
     as an address, `E-CITE-SECTION` offers to put in a code span."""
-    index = git.git_dir() / "index"
-    stamp = (git.worktree, index.stat().st_mtime_ns if index.exists() else None)
+    index = clonefiles.seen(git.git_dir() / "index")
+    stamp = (git.worktree, None if index is None else index.st_mtime_ns)
     if _TRACKED_NAMES.get("stamp") == stamp:
         return _TRACKED_NAMES["names"]
     listed = git.check("ls-files", "-z").stdout.split(b"\0")
@@ -4927,7 +4949,7 @@ def checked_out_branch(git: Git, state: DesiredState) -> str | None:
     detached: the branch a staged tree is judged on (`branch_of`), and the working tree's unfinished findings with it
     (ADR-8.2)."""
     named = git.run("symbolic-ref", "--quiet", "HEAD")
-    branch = named.text.strip().removeprefix("refs/heads/")
+    branch = named.name.removeprefix("refs/heads/")
     return branch if named.returncode == 0 and branch and branch != state.default_branch else None
 
 
@@ -5679,6 +5701,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     judged = {**selected_configuration(git, state, bump, ignore_list=True),
               "baseline": located.to_json() if located is not None else None}
     refs = reach.ledgers.refs
+    if said is None and reach.earlier:
+        said = FETCHED_EARLIER
     taken = replace(taken, view=reach.ledgers.view) if taken is not None else None
     ledgers = {key: refs.get(key) for key in sorted(state.ledger_keys())}
     if reach.stop == STOP_UNFETCHED:
@@ -5688,8 +5712,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     projection = reach.projection
     if reach.stop == STOP_UNDECIDED:
         declares = bump.declares if isinstance(bump, Declaration) else ()
-        refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key), isinstance(bump, Bump))
-                   for key, item in projection.undecided.items()]
+        refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key), isinstance(bump, Bump),
+                                   reach.earlier) for key, item in projection.undecided.items()]
         return Outcome(coordinate, ledgers, _sorted(errors + refused + leftout.findings(leftout.files())), arms, judged,
                        fetched=said, snapshot=taken,
                        unobserved=projection.lacks)
@@ -6402,7 +6426,7 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
     debt"): the new paths read are the files `git add` would hold, hashed by `Git.hashed`. A blob found at two new
     paths is no move. Empty with no commit, or when no listed path is gone."""
     root = Path(git.worktree)
-    gone = [path for path in listed if not os.path.exists(root / path)]
+    gone = [path for path in listed if not clonefiles.exists(root / path)]
     head = head_commit(git) if gone else None
     if head is None:
         return {}
@@ -6414,11 +6438,11 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
             head_blobs[path.decode("utf-8", "surrogateescape")] = meta.split()[2].decode("ascii")
     listed_now = git.check("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout
     new = [path for path in (record.decode("utf-8", "surrogateescape") for record in listed_now.split(b"\0") if record)
-           if path not in head_blobs and os.path.isfile(root / path)]
+           if path not in head_blobs and clonefiles.is_file(root / path)]
     if not new:
         return {}
     by_blob: dict[str, list[str]] = {}
-    for path, blob in git.hashed(new, lambda path: (root / path).read_bytes()).items():
+    for path, blob in git.hashed(new, lambda path: clonefiles.content(root / path)).items():
         by_blob.setdefault(blob, []).append(path)
     return {path: by_blob[head_blobs[path]][0] for path in gone
             if path in head_blobs and len(by_blob.get(head_blobs[path], [])) == 1}
@@ -6676,15 +6700,15 @@ def _differing_files(git: Git, commit: str, paths: set[str]) -> set[str]:
             if (path := name.decode("utf-8", "surrogateescape")) in paths:
                 mode, _, blob = meta.decode("ascii").split()
                 committed[path] = (mode, blob)
-    files = [path for path in listed if path in committed and regular(git.worktree / path)]
-    hashed = git.hashed(files, lambda path: (git.worktree / path).read_bytes()) if files else {}
+    regular = [path for path in listed if path in committed and clonefiles.regular(git.worktree / path)]
+    hashed = git.hashed(regular, lambda path: clonefiles.content(git.worktree / path)) if regular else {}
     modes = git.run("config", "--bool", "core.fileMode").stdout.strip() != b"false"
     differ = set()
     for path in listed:
         if path not in hashed:
             differ.add(path)
             continue
-        mode = "100755" if os.access(git.worktree / path, os.X_OK) else "100644"
+        mode = "100755" if clonefiles.runs(git.worktree / path) else "100644"
         if hashed[path] != committed[path][1] or (modes and mode != committed[path][0]):
             differ.add(path)
     return differ

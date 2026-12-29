@@ -33,6 +33,7 @@ from ..config.config import CANDIDATES_ALL, REGISTRIES_FILE, ROOT, DesiredState,
 from ..config.template import DEFAULT_TEMPLATE, parse_template
 from ..documents.shapes import ENFORCE_NEW
 from ..foundation import toml
+from ..foundation.environment import Remembered
 from ..foundation.gitio import Git, failed
 from ..registries.entries import Judgement
 from ..registries.index import DerivedIndex
@@ -44,7 +45,7 @@ from .citations import Citation, CitationTable
 from .held import Held, every_text, unchanged
 
 BASELINES_KEPT = 64
-_baselines: dict[tuple[str, str, str, str], str] = {}
+_baselines: Remembered[str] = Remembered("rollout baselines", dict)
 
 JUDGED = "tree"
 """B when the judged tree stands for the registry's adoption commit (ADR-21.2): it declares the registry under

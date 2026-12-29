@@ -46,6 +46,7 @@ from ..documents.address import PROVISIONAL_TOKEN, provisional_prefix, states_lo
 from ..documents.rows import LOCATOR_MARK
 from ..foundation import ownfiles, toml
 from ..foundation.errors import Diagnostic, TesseraError, fail, in_next, literal
+from ..foundation import denied
 from ..foundation.gitio import Git
 from ..foundation.numbers import number_of
 from ..config.config import DRAFT_ALL, DesiredState, Registry, source_ref
@@ -607,7 +608,9 @@ def guard_shared(git: Git, location: str, state: DesiredState | None) -> None:
     writes, and it refuses `E-DRAFT-SHARED` while the working tree drafts every act, by its line, read from its Moves
     file and from `HEAD`'s (ADR-34.2.11.3), or by the policy the Default branch's commit sets now
     (`drafting_policy`, ADR-34.2.11.4), outside the validation (`VALIDATING`), so a command the up-front refusals miss
-    fails closed."""
+    fails closed. Before it, what another account left in git's way, and a copy that took the clone's place, refuse too
+    (ADR-3.2.2)."""
+    denied.before_ledger(git, state is not None and state.local_mode)
     if VALIDATING.get():
         return
     drafting = worktree_drafting(git, drafting_policy(git, state))

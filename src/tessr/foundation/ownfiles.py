@@ -12,7 +12,11 @@ say, the path is judged again.
 
 Every other file of the working tree that a command creates, replaces or deletes goes through here too, whoever named it
 (ADR-40.2.6): `entered` opens the folder it is in, refuses one that leads out, and the file is named from
-there."""
+there.
+
+For root a link in the place of a folder leads out too, wherever it leads (ADR-3.2.2): `_link` finds the first link on
+a path and looks at nothing that it names. The file is then read and written from the folders that root opened
+(`opened.spot`), which refuse a link put there since."""
 
 from __future__ import annotations
 
@@ -26,10 +30,12 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import NamedTuple
 
-from . import walk
-from .errors import Diagnostic, TesseraError, file_in_next, visible
-from .runtime import LINK_MET, OPEN, UNFOLLOWED, leads_to_file, link_text, opened_regular, rename, write_atomic, write_new
+from . import clonefiles, opened, walk
+from .clonefiles import UNFOLLOWED, leads_to_file
+from .errors import Diagnostic, file_in_next, visible
+from .opened import LINK_MET, OPEN, Misplaced, is_root, opened_regular, repair
 from .runtime import remove as _removed
+from .runtime import rename, write_atomic, write_new
 
 GIT = ".git"
 FOLDER = ".tessera/"
@@ -38,7 +44,7 @@ NAMED = (f"{FOLDER}registries.toml", f"{FOLDER}ignore.toml", f"{FOLDER}moves", f
 """The files of that folder that Tessera reads by name."""
 
 
-class LeadsOut(TesseraError):
+class LeadsOut(Misplaced):
     """The refusal of a file whose path ends outside the clone, or in its git directory, and of a link in the place of the
     file: `E-ENGINE-UNREACHABLE`."""
 
@@ -57,8 +63,8 @@ def _git_directory(folder: str) -> bool:
     """Whether `folder` is a git directory, by its name or by what git itself asks of one: its `HEAD`, and its refs or the
     folder that it shares them with. So one of any name is, however git was told of it: `GIT_DIR`, a `.git` file, a bare
     repository."""
-    return os.path.basename(folder).casefold() == GIT or os.path.lexists(os.path.join(folder, "HEAD")) and (
-        os.path.isdir(os.path.join(folder, "refs")) or os.path.isfile(os.path.join(folder, "commondir")))
+    return os.path.basename(folder).casefold() == GIT or clonefiles.stands(os.path.join(folder, "HEAD")) and (
+        clonefiles.is_folder(os.path.join(folder, "refs")) or clonefiles.is_file(os.path.join(folder, "commondir")))
 
 
 def _within(end: str, root: str) -> bool:
@@ -128,9 +134,17 @@ def _folder(root: str, folder: str, opened: bool = False) -> tuple[walk.Way, boo
     return way, not way.links and way.path == plain or _inside(way, root)
 
 
+def _link(worktree: Path, path: str) -> str | None:
+    """Root's: the first link on `path`, a folder on the way or its own name; None where it has none."""
+    return next(_links(str(worktree), path), None)
+
+
 def _place(worktree: Path, path: str) -> tuple[str, str, bool]:
     """The working tree with no link in its path, where `path`, relative to it with `/`, stands, the links of its folders
-    followed, and its own where `_follows` says so, and whether it may be read and written there."""
+    followed, and its own where `_follows` says so, and whether it may be read and written there. For root, `path` as it is,
+    and whether no link is on it."""
+    if is_root():
+        return str(worktree), os.path.join(worktree, path), _link(worktree, path) is None
     root = os.path.realpath(worktree)
     if _follows(path):
         way, inside = _folder(root, path)
@@ -153,37 +167,44 @@ def _links(root: str, path: str) -> Iterator[str]:
     """Each name on the path `path` of the working tree `root`, its own last, that a link stands at."""
     parts = path.split("/")
     for at in ("/".join(parts[:count]) for count in range(1, len(parts) + 1)):
-        if os.path.islink(os.path.join(root, at)):
+        if clonefiles.is_link(os.path.join(root, at)):
             yield at
 
 
 def _refusal(worktree: Path, path: str, kind: str = "file") -> LeadsOut:
     """Names `path`, a file or a folder as `kind` says, the first link on it that leads out, or else its own, and the text of
     that link, which the tree itself holds. The end of a chain of links is not shown: a link outside the clone is the
-    machine's own."""
-    root = os.path.realpath(worktree)
-    link = next((at for at in _links(root, path) if (at != path or kind == "folder") and not _folder(root, at)[1]), path)
+    machine's own. Root is told whole paths."""
+    if is_root():
+        link = _link(worktree, path) or path
+    else:
+        root = os.path.realpath(worktree)
+        link = next((at for at in _links(root, path) if (at != path or kind == "folder") and not _folder(root, at)[1]), path)
     try:
-        leads = f"a link to {visible(link_text(os.path.join(worktree, link)))}"
-    except OSError:
+        leads = f"a link to {visible(clonefiles.target(os.path.join(worktree, link)))}"
+    except (OSError, Misplaced):
         leads = "a link"
+    own = link == path and f"{path}/" != FOLDER and kind == "file"
+    if is_root():
+        path, link = os.path.join(worktree, path), os.path.join(worktree, link)
     shown, by = visible(path), visible(link)
-    if link == path and f"{path}/" != FOLDER and kind == "file":
+    if own:
         return LeadsOut(Diagnostic(
             "E-ENGINE-UNREACHABLE", shown, "this file is a link, and tessr reads and writes no file of its own through one",
-            "a file, not a link", f"{shown} is {leads}", walk.unlink_file(file_in_next(path))))
+            "a file, not a link", f"{shown} is {leads}", repair(walk.unlink_file(file_in_next(path)))))
     return LeadsOut(Diagnostic(
-        "E-ENGINE-UNREACHABLE", shown, f"a link leads this {kind} out of the clone or into its git directory, so tessr neither reads nor writes it",
+        "E-ENGINE-UNREACHABLE", shown, f"a link leads this {kind} out of the clone or into its git directory, so tessr neither reads nor writes it"
+        if not is_root() else f"a link stands on the way to this {kind}, and root's tessr follows none",
         f"a {kind} inside the working tree and outside its git directory",
         f"{shown} is {leads}" if link == path else f"{shown} is reached through {by}, {leads}",
-        walk.unlink_folder(link)))
+        repair(walk.unlink_folder(link))))
 
 
 def _end(worktree: Path, path: str) -> Path:
     """Where the file `path` stands, inside the clone; else `LeadsOut`."""
     _, end, inside = _place(worktree, path)
     if not inside:
-        raise _refusal(worktree, path)
+        raise clonefiles.refused(_refusal(worktree, path)) if is_root() else _refusal(worktree, path)
     return Path(end)
 
 
@@ -205,9 +226,17 @@ def allow_folders(worktree: Path, paths: Iterable[str]) -> None:
     root, judged = os.path.realpath(worktree), set()
     for path in paths:
         folder = path.rpartition("/")[0]
-        if folder not in judged and not _folder(root, folder)[1]:
+        if folder not in judged and is_root():
+            _refuse_link(worktree, folder, path)
+        elif folder not in judged and not _folder(root, folder)[1]:
             raise _refusal(worktree, path)
         judged.add(folder)
+
+
+def _refuse_link(worktree: Path, folder: str, path: str, kind: str = "file") -> None:
+    """Root's: `path`, a `kind`, refused where a link is on the path of `folder`."""
+    if folder and _link(worktree, folder) is not None:
+        raise clonefiles.refused(_refusal(worktree, path, kind))
 
 
 def _true(root: str, folder: str, way: walk.Way) -> str:
@@ -220,7 +249,9 @@ def _true(root: str, folder: str, way: walk.Way) -> str:
 
 def place(worktree: Path, path: str) -> str:
     """The true name of the file `path`, which a command writes and prints: that of its folder, the links on it followed
-    inside the clone, and its own."""
+    inside the clone, and its own. Root's is `path`: its command writes through no link."""
+    if is_root():
+        return path
     folder, _, name = path.rpartition("/")
     root = os.path.realpath(worktree)
     return "/".join(part for part in (_true(root, folder, _folder(root, folder)[0]), name) if part)
@@ -236,7 +267,13 @@ def shown(worktree: Path, path: Path) -> str:
 
 def given(worktree: Path, path: Path) -> str | None:
     """The true name in the working tree of the file to write at `path`, which a person types; None where it is not in the
-    tree, or in a git directory, as the person asked. Refused where a link of the tree leads it there."""
+    tree, or in a git directory, as the person asked. Refused where a link of the tree leads it there, and for root where one
+    is on the way."""
+    if is_root():
+        name = _spelled(worktree, path)
+        if name is not None:
+            _refuse_link(worktree, name.rpartition("/")[0], name)
+        return name
     root = os.path.realpath(worktree)
     way = _walk(path.parent, root)
     _close(way)
@@ -263,6 +300,8 @@ def linked(worktree: Path, path: str, kind: str) -> Linked | None:
     root = os.path.realpath(worktree)
     if path == ".":
         return None
+    if is_root():
+        return _refuse_link(worktree, path, path, kind)
     way, inside = _folder(root, path)
     if not inside:
         raise _refusal(worktree, path, kind)
@@ -298,7 +337,10 @@ def below(worktree: Path, path: Path) -> list[str]:
     """The name in the working tree of `path`, an absolute path that the account or its git configuration spells, such as a
     hook's, when a branch can hold what stands there; none in a git directory or elsewhere, which only the account names.
     For `_end` to judge, a link of the tree at the file's own name keeps that name, and a file that a link of the tree leads
-    out is named below that link."""
+    out is named below that link. Root's follows no link, so it takes the path as it is spelled."""
+    if is_root():
+        name = _spelled(worktree, path)
+        return [] if name is None else [name]
     root = os.path.realpath(worktree)
     way = _walk(path, root)
     itself = next((link for link in way.links if link.last and _within(link.folder.path, root)), None)
@@ -311,6 +353,22 @@ def below(worktree: Path, path: Path) -> list[str]:
     return [] if out is None else [f"{out}/{path.name}"]
 
 
+def _spelled(worktree: Path, path: Path) -> str | None:
+    """Root's: the name of `path` in the working tree, as it is spelled; None where it is not in the tree, or in a git
+    directory."""
+    whole = os.path.normpath(path)
+    name = os.path.relpath(whole, worktree)
+    if name == os.curdir or name.split(os.sep, 1)[0] == os.pardir or _in_git(worktree, name):
+        return None
+    return name
+
+
+def _in_git(worktree: Path, name: str) -> bool:
+    """Root's: whether a folder on the path `name` of the working tree, or what it names, is a git directory."""
+    parts = name.split("/")
+    return any(_git_directory(os.path.join(worktree, *parts[:count])) for count in range(1, len(parts) + 1))
+
+
 def is_file(worktree: Path, path: str) -> bool:
     return leads_to_file(_end(worktree, path))
 
@@ -318,6 +376,8 @@ def is_file(worktree: Path, path: str) -> bool:
 def held(worktree: Path, path: str) -> bytes | None:
     """The bytes of the file `path`; None where no file stands there."""
     end = _end(worktree, path)
+    if is_root():
+        return clonefiles.held(end, lambda: _refusal(worktree, path))
     if not leads_to_file(end):
         return None
     try:
@@ -344,7 +404,7 @@ def configured(worktree: Path, path: Path) -> bytes | None:
     links lead; None where no file stands there."""
     for name in below(worktree, path):
         return held(worktree, name)
-    return path.read_bytes() if leads_to_file(path) else None
+    return clonefiles.content(path) if leads_to_file(path) else None
 
 
 def text(worktree: Path, path: str) -> str | None:
@@ -355,7 +415,10 @@ def text(worktree: Path, path: str) -> str | None:
 
 def entered(worktree: Path, folder: str, make: bool) -> walk.Folder:
     """The folder `folder`, open, its links followed, made first with `make`; refused where it leads out. It is opened once,
-    and judged by where it was opened. The caller closes it; every other folder on the way is closed here."""
+    and judged by where it was opened. The caller closes it; every other folder on the way is closed here. Root's is opened
+    from the folders that it holds, with no link on the way."""
+    if is_root():
+        return _held_open(worktree, folder, make)
     way = at = None
     try:
         way, inside = _folder(os.path.realpath(worktree), folder, opened=True)
@@ -375,14 +438,27 @@ def entered(worktree: Path, folder: str, make: bool) -> walk.Folder:
     return at
 
 
+def _held_open(worktree: Path, folder: str, make: bool) -> walk.Folder:
+    """`entered`, for root."""
+    whole = os.path.join(worktree, folder) if folder else str(worktree)
+    if opened.beyond(whole):  # a tree that this command writes in and no clone of it is served, such as that of an export's file
+        opened.hold([opened.open_folder(str(worktree), gives=True)], opened.CLONE.owner)
+    _refuse_link(worktree, folder, folder, "folder")
+    if make:
+        opened.make_folder(whole)
+    with opened.spot(os.path.join(whole, "any")) as at:
+        assert at.folder is not None
+        return walk.Folder(whole, os.dup(at.folder), "", ())
+
+
 @contextmanager
 def _spot(worktree: Path, path: str, make: bool = False) -> Iterator[tuple[Path, walk.Folder]]:
     """Where `path` is created, replaced or deleted: its own name, in the folder it is in (`entered`). For as long as the
-    block lasts, the file is named from that open folder (`runtime.spot`), so that a link put in the folder's place since
+    block lasts, the file is named from that open folder (`opened.spot`), so that a link put in the folder's place since
     leads nothing out. A link at the file's own name is replaced, never followed (ADR-3)."""
     folder, _, name = path.rpartition("/")
     at = entered(worktree, folder, make)
-    spot = Path(worktree, path) if at.path == _plain(os.path.realpath(worktree), folder) else Path(at.path, name)
+    spot = Path(worktree, path) if is_root() or at.path == _plain(os.path.realpath(worktree), folder) else Path(at.path, name)
     key = (threading.get_ident(), os.path.dirname(spot))
     OPEN[key] = at
     try:
@@ -392,20 +468,31 @@ def _spot(worktree: Path, path: str, make: bool = False) -> Iterator[tuple[Path,
         at.close()  # now, not when the refusal that left the block is forgotten
 
 
-def write(worktree: Path, path: str, data: bytes, mode: int | None = 0o644) -> None:
+def write(worktree: Path, path: str, data: bytes, before: bytes | None, mode: int | None = 0o644) -> None:
     """`put` for a file that Tessera names itself, which is no link."""
     _end(worktree, path)
-    put(worktree, path, data, mode)
+    try:
+        put(worktree, path, data, before, mode)
+    except opened.Linked:  # put there since `_end` looked
+        raise _refusal(worktree, path) from None
 
 
-def put(worktree: Path, path: str, data: bytes, mode: int | None = None, make: bool = True) -> None:
+def revise(worktree: Path, path: str, before: str | None, after: str) -> None:
+    """`write` for a file whose text, `before`, was read as `text` reads it."""
+    raw = None if before is None else held(worktree, path)
+    same = raw is not None and raw.decode("utf-8", "surrogateescape").replace("\r\n", "\n").replace("\r", "\n") == before
+    write(worktree, path, after.encode("utf-8"), raw if same or before is None else before.encode("utf-8"))
+
+
+def put(worktree: Path, path: str, data: bytes, before: bytes | None, mode: int | None = None, make: bool = True) -> None:
     """The file `path` holding `data`, its folders made where they are not there, with `make`; `mode` None keeps the mode of
-    the file that it replaces."""
+    the file that it replaces. `before`: what this command read there, None where it found no file, which must still stand
+    there for root (`runtime.write_atomic`)."""
     with _spot(worktree, path, make) as (spot, folder):
         if mode is None:
             found = folder.stat(spot.name)
             mode = stat.S_IMODE(found.st_mode) if found is not None and stat.S_ISREG(found.st_mode) else 0o644
-        write_atomic(spot, data, mode=mode)
+        write_atomic(spot, data, mode=mode, before=before)
 
 
 def create(worktree: Path, path: str, data: bytes) -> bool:
@@ -435,7 +522,7 @@ def prune(worktree: Path, path: str, among: Container[str] | None = None) -> Non
     while path and (among is None or path in among):
         try:
             with _spot(worktree, path) as (spot, folder):
-                if os.listdir(spot):
+                if clonefiles.names(spot):
                     return
                 os.rmdir(folder.at(spot.name), dir_fd=folder.fd)
         except OSError as refusal:
@@ -448,7 +535,9 @@ def prune(worktree: Path, path: str, among: Container[str] | None = None) -> Non
 
 def through(worktree: Path, path: str) -> list[str]:
     """`path` and the one path of the working tree that its own link names, by that link's text; none where no link stands
-    there, or where the text goes through another link."""
+    there, or where the text goes through another link. For root, `path` and what its own link names, by that link's text alone."""
+    if is_root():
+        return _named(worktree, path)
     root = os.path.realpath(worktree)
     at = os.path.join(root, *path.split("/"))
     try:
@@ -459,3 +548,14 @@ def through(worktree: Path, path: str) -> list[str]:
     if not end.startswith(root + os.sep) or _walked(os.path.dirname(named), root).path != os.path.dirname(end):
         return []
     return [path, Path(end).relative_to(root).as_posix()]
+
+
+def _named(worktree: Path, path: str) -> list[str]:
+    if _link(worktree, path) != path:
+        return []
+    try:
+        text = clonefiles.target(os.path.join(worktree, path))
+    except (OSError, Misplaced):  # no link any more
+        return []
+    named = os.path.relpath(os.path.normpath(os.path.join(worktree, os.path.dirname(path), text)), worktree)
+    return [path] if named.startswith(os.pardir) else [path, named]

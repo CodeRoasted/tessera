@@ -14,21 +14,25 @@ import stat
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, Callable
 
 from .. import API_VERSION, product_version, quantity
-from ..foundation import runtime
+from ..foundation import environment as environments
 from ..foundation.errors import TesseraError, fail, in_next, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
-from ..foundation.lock import held
-from ..foundation.runtime import (CLONE_ID_FILE, Runtime, content, lock_holder_step, log_holder_step,
-                                  nameless, no_room, no_room_refusal, remove, said, spot, unwritten, write_whole)
-from ..foundation.settings import engine_settings
+from ..foundation.lock import held, open_lock, try_lock
+from ..foundation.opened import is_root, open_private, read, repair, spot
+from ..foundation import clonefiles, cloneowner, denied, runtime
+from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step, nameless, no_room, no_room_refusal,
+                                  remove, said, unwritten, write_whole)
+from ..foundation.settings import RETRY_ENV, answer_seconds, engine_settings, mint_retry_seconds
 from ..kb import kbfolder as folders
-from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, FETCH_NEXT, GIT_DIR_HEADER, KEY_BYTES, LEDGER_WRITES,
-                               NAMED_CLONES, NONCE_BYTES, NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME,
+from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLONE_HEADER, FETCH_NEXT, GIT_DIR_HEADER, KEY_BYTES,
+                               LEDGER_WRITES, NAMED_CLONES, NONCE_BYTES, NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME,
                                REGISTRIES_FILE, SEARCH_ENTRIES, SEARCHED, STOPPING_MESSAGE, build_digest, client_proof,
                                clone_value, disk_build, engine_proof, git_dir_header, is_hex, is_read, own_build, same_proof)
 
@@ -123,8 +127,9 @@ def is_directory(path: Path) -> bool:
     """Whether a directory stands at `path`, a symbolic link to one being none (ADR-3.2). The file system is asked, never
     a failed read: on Windows, reading a directory fails as reading a file without the right to does."""
     try:
-        with spot(path) as (name, folder):
-            return stat.S_ISDIR(os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode)
+        with spot(path) as at:
+            found = at.stat()
+        return found is not None and stat.S_ISDIR(found.st_mode)
     except OSError:
         return False
 
@@ -477,6 +482,10 @@ def clone_header(clone: str | None) -> dict[str, str]:
 def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
     """The git working tree `cwd` lies in and its git directory, both from one `git rev-parse` (ADR-22.2); None
     outside any working tree."""
+    if is_root():
+        found = cloneowner.found(cwd)
+        runtime.TREE[:] = [None if found is None else str(found[0])]
+        return found
     result = Git(cwd).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
     lines = result.lines if result.returncode == 0 else []
     runtime.TREE[:] = [lines[0] if len(lines) == 2 else None]
@@ -484,6 +493,12 @@ def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
 
 
 def _no_repository(cwd: Path) -> TesseraError:
+    refused = cloneowner.unfound(cwd)
+    if refused is None and denied.looks():
+        near = cloneowner.nearest(cloneowner.asked_from(cwd, os.environ))
+        refused = denied.nowhere(near.git_dir) if near is not None else None
+    if refused is not None:
+        return refused
     return fail("E-GIT", str(cwd), "not inside a git working tree", "a git repository", "no repository",
                 "if the project has a clone elsewhere: run the command inside it; if this directory is the project: "
                 "git init")
@@ -492,7 +507,8 @@ def _no_repository(cwd: Path) -> TesseraError:
 def declares(worktree: Path) -> bool:
     """Whether `worktree`'s root holds the configuration file, or a link in its place, which the engine refuses where it leads
     out of the clone. It opens nothing; a clone whose file stands, as almost every one does, loads no more code for it."""
-    if os.path.isfile(worktree / REGISTRIES_FILE):
+    path = worktree / REGISTRIES_FILE
+    if clonefiles.is_file(path):
         return True
     from ..foundation import ownfiles
 
@@ -570,6 +586,14 @@ def _is_clone(directory: Path) -> bool:
     return stat.S_ISREG(config) and (stat.S_ISDIR(git) or stat.S_ISREG(git))
 
 
+def _entered(worktree: Path, checked: bool) -> Path:
+    """The git directory of `worktree`, for root, both open (`cloneowner.found`)."""
+    found = cloneowner.found(worktree, checked)
+    if found is None:
+        raise _no_repository(worktree)
+    return found[1]
+
+
 class Client:
     """`headers` are sent on every request: a door's name and its client's, none for the CLI."""
 
@@ -580,6 +604,7 @@ class Client:
         It is judged here, by the way it was asked for, and what is then reached is the folder that this judged: a door that
         lives long makes a client for each call. `git_dir`: the clone's git directory when the door has already read it
         (`Located.git_dir`), else asked of git."""
+        cloneowner.refuse_sudo(os.environ)
         if kb is not None:
             opened = _judged(*folders.ASKED.get(kb, (kb, None)))
             worktree = kb = Path(folders.resolved(opened))
@@ -587,22 +612,83 @@ class Client:
         self.worktree = worktree
         self.kb = kb
         self.headers = dict(headers or {})
-        directory = (folders.cache_dir(opened, dict(os.environ)) if kb is not None
-                     else git_dir if git_dir is not None else Git(worktree).git_dir())
-        try:
+        if kb is not None:
+            directory = folders.cache_dir(opened, dict(os.environ))
+        elif is_root():
+            directory = _entered(worktree, git_dir is not None)
+        else:
+            directory = git_dir if git_dir is not None else Git(worktree).git_dir()
+        with self._written(directory, directory / "tessera"):
             self.runtime = Runtime(directory) if kb is None else Runtime.at(
                 directory, folders.resolved(opened), folders.opened_cache(opened, dict(os.environ)))
-        except OSError as refused:
-            raise self._unwritable(directory, refused) from refused
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
         # (`request`): what a door's log reads to say which engine serves it (UGD-5, the log's `engine` line).
         self.engines_started = 0
         self.answered_by: int | None = None
         # The last overlay encoded (`_encoded`): its items, and their JSON as UTF-8 bytes.
         self._overlay: tuple[tuple[tuple[str, str], ...], bytes] | None = None
+        # The account whose file `engine.json` was when it was last read, or refused (`_own`).
+        self._whose: int | None = None
         # This clone's id and its `$GIT_DIR` as `X-Tessera-Git-Dir` names it, which every proof carries (`_identity`,
         # ADR-3.2): read at the first request or engine start, which draws a copied clone's id.
         self._clone: tuple[str, str] | None = None
+
+    @contextmanager
+    def _told(self, runtime: Path | None = None) -> Iterator[None]:
+        """What another account left in the `tessera/` of the clone refused with its way out (ADR-3.2.2), before the folder is
+        made where a killed line has left its copy."""
+        folder = self.runtime.dir if runtime is None else runtime
+        if self.kb is None and denied.looks() and not folder.is_dir():
+            stopped = denied.killed(folder.parent, [folder.name])
+            if stopped is not None:
+                raise stopped
+        try:
+            yield
+        except PermissionError as refused:
+            another = denied.under(folder, refused) if self.kb is None else None
+            if another is None:
+                raise
+            raise another from None
+
+    @contextmanager
+    def _written(self, path: Path, runtime: Path | None = None) -> Iterator[None]:
+        """What this client cannot write or open at `path`, a file of the clone's `.git/tessera/`: another account's refused as
+        `_told` says, any other as `_unwritable` says."""
+        try:
+            with self._told(runtime):
+                yield
+        except OSError as refused:
+            raise self._unwritable(path, refused) from refused
+
+    def _own(self, found: tuple[dict[str, Any] | None, bytes | None], running: bool) -> tuple[dict[str, Any] | None, bytes | None]:
+        """`found`, what `_endpoint_read` has just read, `running` telling whether the lock is held. An engine of another account's is sent nothing, and
+        never stopped: refused at once. The file of such an engine, ended, is deleted by who takes the lock after it
+        (`_forget_ended`, `denied.forget_engine`): so the file is looked at again for `TAKING_SECONDS`."""
+        until = time.monotonic() + TAKING_SECONDS
+        while running and self._whose is not None and hasattr(os, "geteuid") and self._whose != os.geteuid():
+            if time.monotonic() > until:
+                raise denied.engine(self.runtime.dir, self._whose)
+            time.sleep(POLL_SECONDS)
+            running, found = self.engine_running(), self._endpoint_read()
+        return found
+
+    def _forget_ended(self) -> None:
+        """The `engine.json` that another account's ended engine left is deleted before an engine is started in its place, with
+        the lock held, so that no command takes it for the file of the new one, however late that one starts."""
+        if not hasattr(os, "geteuid"):
+            return
+        try:
+            if os.lstat(self.runtime.endpoint_path).st_uid == os.geteuid():
+                return
+        except OSError:
+            return
+        with self._written(self.runtime.lock_path):
+            lock = open_lock(self.runtime.lock_path)
+            try:
+                if try_lock(lock):
+                    denied.forget_engine(self.runtime.endpoint_path)
+            finally:
+                os.close(lock)
 
     def _encoded(self, body: dict[str, Any]) -> bytes:
         """A request body's JSON, the bytes `json.dumps` writes. Its `overlay`, the open buffers a door resends with
@@ -639,8 +725,17 @@ class Client:
         """The bytes of `engine.json` now; None when there is none, or it cannot be read, a directory or a link to one
         included."""
         try:
-            return content(self.runtime.endpoint_path)
-        except (FileNotFoundError, PermissionError, IsADirectoryError):
+            data, found = read(self.runtime.endpoint_path, anew=True)
+            self._whose = found.st_uid
+            return data
+        except PermissionError:
+            try:
+                self._whose = os.lstat(self.runtime.endpoint_path).st_uid
+            except OSError:
+                self._whose = None
+            return None
+        except (FileNotFoundError, IsADirectoryError):
+            self._whose = None
             return None
 
     def _unwritable(self, path: Path, refusal: OSError) -> TesseraError:
@@ -661,10 +756,8 @@ class Client:
         """This clone's id and its `X-Tessera-Git-Dir` value (`_clone`); a `clone-id` that cannot be read or drawn is
         refused as `_unwritable` says."""
         if self._clone is None:
-            try:
+            with self._written(self.runtime.dir / CLONE_ID_FILE):
                 clone_id = self.runtime.clone_id()
-            except OSError as refused:
-                raise self._unwritable(self.runtime.dir / CLONE_ID_FILE, refused) from refused
             self._clone = (clone_id, git_dir_header(self.runtime.git_dir))
         return self._clone
 
@@ -690,7 +783,7 @@ class Client:
         the door's headers;
         the build handshake's `shutdown` is the client's engine lifecycle and goes without them (UGD-6, item 8). Each
         socket operation waits at most `timeout` seconds when given, else the answer bound `engine.json` names
-        (`answer_seconds`), and with `deadline`, a `time.monotonic()` instant, no longer than the time left to
+        (`answer_seconds`), or that of a larger mint retry budget that this client's own environment names (ADR-3.4), and with `deadline`, a `time.monotonic()` instant, no longer than the time left to
         it when the operation begins (`_Instant`, ADR-31.2.7).
 
         The request names this clone's `$GIT_DIR` in `X-Tessera-Git-Dir`, which the engine judges by device and inode,
@@ -710,6 +803,10 @@ class Client:
         failure of an open connection raises `Lost`, `unsent` when it is the bound's before the body was sent, and so
         does a final status without the proof after a go-ahead that proved the key."""
         bound = float(endpoint["answer_seconds"])
+        if self.kb is None and (method, path) not in OF_NO_ENVIRONMENT:
+            body = {**(body or {}), **environments.sent(os.environ, os.path.abspath(self.worktree), self.runtime.git_dir)}
+            if RETRY_ENV in os.environ:
+                bound = max(bound, answer_seconds(mint_retry_seconds(os.environ)))
         wait = bound if timeout is None else min(timeout, bound)
         data = self._encoded(body or {}) if method == "POST" or body is not None else None
         two_steps = data is not None and path != SHUTDOWN_PATH
@@ -808,16 +905,19 @@ class Client:
         `session`: the engine is started with `--session`, the session start's request, and queues the session's fetch
         of a clone that lacks a Ledger a fetch could bring once it serves, by the rule the session's request follows (ADR-22.2.5)."""
         self._current()
-        if self.kb is not None:  # the folder can have changed since this door judged it, and an engine that refuses it only ends
+        if self.kb is None:
+            denied.before_start(self.runtime.dir)
+        else:  # the folder can have changed since this door judged it, and an engine that refuses it only ends
             _judged(*folders.ASKED[self.kb])
         engine_settings(os.environ)
+        self._forget_ended()
         self._room()
         self._identity()
-        try:
+        with self._written(self.runtime.log_path):
             log = _appending(self.runtime.log_path)
-        except OSError as refused:
-            raise self._unwritable(self.runtime.log_path, refused) from refused
-        env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
+        env = {key: value for key, value in os.environ.items() if key not in (INDEX_FILE_ENV, environments.AUTHOR_DATE)}
+        if self.kb is None:
+            env = environments.tied(env, os.path.abspath(self.worktree), self.runtime.git_dir)
         holder = folders.ASKED[self.kb][1] if self.kb is not None else None
         tree = self._tree if self.kb is not None else None
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
@@ -873,10 +973,8 @@ class Client:
     def engine_running(self) -> bool:
         """The engine lock is the liveness truth: held means an engine serves this clone. A lock file that cannot be
         opened, or created where there is none, is refused as `_unwritable` says."""
-        try:
+        with self._written(self.runtime.lock_path):
             return held(self.runtime.lock_path)
-        except OSError as refused:
-            raise self._unwritable(self.runtime.lock_path, refused) from refused
 
     def refuse_directory(self, running: bool | None = None) -> None:
         """`E-ENGINE-UNREACHABLE` at `engine.json` when a directory stands there, which no engine start and no later look
@@ -892,8 +990,8 @@ class Client:
         raise fail("E-ENGINE-UNREACHABLE", path.as_posix(),
                    "a directory stands where tessr's engine, its background process, writes its state file",
                    "the file tessr's engine writes, or nothing at this path", "a directory",
-                   remove + (f"end this clone's engine, which is still running: {lock_holder_step(self.runtime.lock_path)}"
-                             if running else "run this command again"))
+                   repair(remove + (f"end this clone's engine, which is still running: {lock_holder_step(self.runtime.lock_path)}"
+                                    if running else "run this command again")))
 
     def _replace(self, endpoint: dict[str, Any], before: bytes | None) -> None:
         """Stop an engine of another build (amended): send it `shutdown` once, which every build accepts,
@@ -990,7 +1088,7 @@ class Client:
         if not self.engine_running():
             self._start()
             return None
-        endpoint = self.endpoint()
+        endpoint, _ = self._own((self.endpoint(), None), True)
         remaining = deadline - time.monotonic()
         if endpoint is None or not keyed(endpoint) or remaining <= 0:
             return None
@@ -1041,7 +1139,7 @@ class Client:
                         self._start(waker, session)
                     waker.pause()
                     continue
-                endpoint = self.endpoint()
+                endpoint, _ = self._own((self.endpoint(), None), True)
                 if endpoint is None:
                     waker.pause()
                     continue
@@ -1140,6 +1238,9 @@ class Client:
 
     def _request(self, method: str, path: str, body: dict[str, Any] | None, start: bool,
                  waker: _Waker) -> tuple[int, dict[str, Any]] | None:
+        if self.kb is None and (method, path) not in OF_NO_ENVIRONMENT and (
+                not is_read(method, path, body) or path == "/v1/check" and (body or {}).get("hook") is True):
+            denied.halfway(Path(self.runtime.git_dir))
         deadline = time.monotonic() + START_TIMEOUT_SECONDS
         first_start: float | None = None
         last_start: float | None = None
@@ -1151,7 +1252,7 @@ class Client:
             running = self.engine_running()
             if running:
                 self.refuse_directory(running)
-            endpoint, before = self._endpoint_read()
+            endpoint, before = self._own(self._endpoint_read(), running)
             live = endpoint is not None and running
             proven = live and keyed(endpoint)
             stopping = False
@@ -1237,10 +1338,14 @@ class Client:
             waker.pause()
 
 
-ENGINE_FLAGS = ("-P",)
+ENGINE_FLAGS = ("-P", "-X", "utf8")
 """The interpreter's options of every engine start: `-P` leaves the current directory, the clone's root, off
 `sys.path`, where `-m` would put it first, so a `tessr` package a clone holds is never imported in the installed
 one's place. `-I` would also drop the user's site directory, where `pip install --user` puts Tessera."""
+
+
+TAKING_SECONDS = 0.25
+"""How long the `engine.json` of another account is looked at again before its engine is refused."""
 
 
 def _appending(path: Path) -> BinaryIO:
@@ -1254,8 +1359,7 @@ def _appending(path: Path) -> BinaryIO:
     duplicates the handle, its access unchanged, into the inheritable one an engine is given. A refusal is the OS's
     `OSError`."""
     if os.name != "nt":
-        with spot(path) as (name, folder):
-            return open(name, "ab", opener=lambda name, flags: os.open(name, flags, 0o666, dir_fd=folder))
+        return open(open_private(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_CLOEXEC", 0), 0o666), "ab")
     import ctypes  # Windows only, at an engine start: no other process loads it for this
     import msvcrt
     from ctypes import wintypes

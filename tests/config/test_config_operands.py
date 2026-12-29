@@ -9,6 +9,7 @@ the clone's branch. Every value is inert: `--tessr-test-option` is no option git
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from support.recording_git import holding, marked, recorded, recording, remote_commands
@@ -125,19 +126,20 @@ def the_one_error(result, argv: tuple[str, ...]) -> dict:
     return errors[0]
 
 
-def refused_at_the_key(case: str, argv: tuple[str, ...], result, value: str) -> None:
+def refused_at_the_key(case: str, argv: tuple[str, ...], result, written: str) -> None:
     assert result.code == 1, (case, argv, result.out, result.err)
     error = the_one_error(result, argv)
     assert (error["location"], error["message"]) == (AT_KEY, REFUSED_MESSAGE), (case, argv, error)
-    assert error["found"] == json.dumps(value, ensure_ascii=False), (case, argv, error["found"])
+    assert error["found"] == written, (case, argv, error["found"])
     assert error["next"] == REFUSED_NEXT, (case, argv, error["next"])
 
 
-def refused_before_git(world, clone: Path, value: str, case: str) -> None:
+def refused_before_git(world, clone: Path, value: str, case: str, written: str | None = None) -> None:
+    """`value` is refused, and its `found` is `written`: the value between quotes, by default."""
     committed_remote(world, clone, value)
     results, log = runs(world, clone, case)
     for argv in THREE[:2]:
-        refused_at_the_key(case, argv, results[argv], value)
+        refused_at_the_key(case, argv, results[argv], written or f'"{value}"')
     echoed = [line for line in next_lines(results[THREE[2]]) if value in line]
     assert echoed == [], (case, "the commit hook's next: names the value", echoed)
     assert holding(log, value) == [], (case, holding(log, value))
@@ -161,11 +163,10 @@ def test_ac561_a_name_git_cannot_write_as_a_ref_component_is_refused_before_git(
     """`or*gin`, `a b` and `a`, U+0007, `b`, each refused as a name that begins with `-` is, the last one's `found`
     written `"a\\u0007b"`."""
     _, clone = fetched_clone(world)
-    for number, value in enumerate(("or*gin", "a b", "a\u0007b")):
-        refused_before_git(world, clone, value, f"ref-component-{number}")
+    for number, (value, written) in enumerate((("or*gin", '"or*gin"'), ("a b", '"a b"'), ("a\x07b", r'"a\u0007b"'))):
+        refused_before_git(world, clone, value, f"ref-component-{number}", written)
         world.git(clone, "checkout", "-q", "HEAD~1", "--", ".tessera/registries.toml")
         world.git(clone, "commit", "-q", "--no-verify", "-am", "back to origin")
-    assert json.dumps("a\u0007b", ensure_ascii=False) == '"a\\u0007b"'
 
 
 def test_ac561_the_commit_hook_refuses_the_name_on_a_branch_that_never_held_a_configuration(world):
@@ -227,13 +228,15 @@ def test_ac561_each_remote_command_marks_the_end_of_its_options(world):
 def test_ac561_a_remote_the_clone_lists_and_cannot_name_is_skipped(world):
     """With `origin` committed and a second remote `-y` added by `git remote add -- -y`: `check` and `system
     pre-commit` answer as they do without it; no recorded argument holds `-y` but one that begins with `remote.` or
-    `refs/`; the engine's log holds one line naming the remote `"-y"` as skipped."""
+    `refs/`; the engine's log holds one line that says that a remote was skipped, and not its name, which a caller's
+    variable can give (ADR-3.2.2)."""
     remote, clone = fetched_clone(world)
     argvs = (("check",), ("system", "pre-commit"))
     before, without = runs(world, clone, "without", argvs)
     world.git(clone, "remote", "add", "--", "-y", str(remote))
     log_file = clone / ".git/tessera/engine.log"
-    lines_before = log_file.read_text("utf-8").count('"-y"') if log_file.exists() else 0
+    said = "skipped a remote"
+    lines_before = log_file.read_text("utf-8").count(said) if log_file.exists() else 0
     after, log = runs(world, clone, "with", argvs)
     for argv in argvs:
         assert (after[argv].code, after[argv].out, after[argv].err) == \
@@ -242,5 +245,7 @@ def test_ac561_a_remote_the_clone_lists_and_cannot_name_is_skipped(world):
     stray = [argv for argv in recorded(log)
              if any("-y" in arg and arg not in incidental and not arg.startswith(("remote.", "refs/")) for arg in argv)]
     assert stray == [], stray
-    skipped = [line for line in log_file.read_text("utf-8").splitlines() if '"-y"' in line]
-    assert len(skipped) - lines_before == 1 and "skipped" in skipped[-1], skipped
+    log_lines = log_file.read_text("utf-8").splitlines()
+    skipped = [line for line in log_lines if said in line]
+    assert len(skipped) - lines_before == 1, skipped
+    assert [line for line in log_lines if re.search(r"(?<![\w-])-y\b", line)] == [], "the log names the remote"

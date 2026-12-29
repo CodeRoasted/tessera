@@ -29,6 +29,7 @@ from .export import sidecar
 from .records import stamped
 from .refusal import refused
 from .trust import Trust, load, publisher, stale, vouched
+from ..foundation.errors import json_escaped, shown_answer, visible
 from ..foundation.walk import TEXT, given
 
 
@@ -92,8 +93,8 @@ def verify(args: argparse.Namespace) -> int:
     of_folder = trust is not None and file.resolve().parent == Path(args.trust).resolve().parent
     if isinstance(held, Merged):
         record = merged_record(args.file, held, trust, file.name if of_folder else None)
-        sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                         else merged_text(record))
+        sys.stdout.write(json_escaped(json.dumps(record, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
+                         else visible(merged_text(shown_answer(record)), lines=True))
         return 0
     stamp = stamped(held.manifest, args.file)
     named = None
@@ -107,8 +108,8 @@ def verify(args: argparse.Namespace) -> int:
               "format": held.manifest["format"], "requires": held.manifest["requires"],
               "commit": stamp.get("commit"), "committed": stamp.get("committed"), "view": stamp.get("view"),
               "publisher": named}
-    sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                     else record_text(record))
+    sys.stdout.write(json_escaped(json.dumps(record, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
+                     else visible(record_text(shown_answer(record)), lines=True))
     return 0
 
 

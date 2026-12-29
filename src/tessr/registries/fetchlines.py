@@ -14,12 +14,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..foundation.gitio import Git, forget, remembered
+from ..foundation import opened
+from ..foundation.gitio import PROMISING, Git, forget, remembered
 from ..foundation.wire import VIEW_PREFIXES, names_view_of, refspec_destination
 from . import ledger
 
 _KEY_START, _KEY_END = "remote.", ".fetch"
-_PARTIAL = re.compile(r"extensions\.partialclone|remote\..*\.promisor", re.DOTALL)
+_PARTIAL = re.compile(PROMISING, re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -89,13 +90,13 @@ def partial(git: Git) -> bool:
 
 
 def _listed(git: Git) -> _Read:
-    listed = git.run("config", "--null", "--get-regexp", r"^(remote\..*\.(fetch|promisor)|extensions\.partialclone)$")
+    listed = git.run("config", "--null", "--get-regexp", rf"^remote\..*\.fetch$|{PROMISING}")
     out, promised = [], False
     for record in listed.stdout.split(b"\0"):
         key, newline, value = record.decode("utf-8", "surrogateescape").partition("\n")
         if newline and key.startswith(_KEY_START) and key.endswith(_KEY_END):
             out.append(Line(key[len(_KEY_START):-len(_KEY_END)], value))
-        promised = promised or _PARTIAL.fullmatch(key) is not None
+        promised = promised or _PARTIAL.search(key) is not None
     return _Read(tuple(out), promised)
 
 
@@ -132,6 +133,7 @@ def plan(git: Git, remote: str) -> Repair:
 def apply(git: Git, repair: Repair) -> None:
     """Write `repair` to the clone's own configuration: each removed value unset by its bytes, then each written one
     added after the values its remote holds (`git config --local --add`)."""
+    allow(git, repair)
     for line in dict.fromkeys(repair.removed):
         git.check("config", "--local", "--fixed-value", "--unset-all", f"{_KEY_START}{line.remote}{_KEY_END}",
                   line.value)
@@ -140,8 +142,22 @@ def apply(git: Git, repair: Repair) -> None:
     forget(_read_key(git))
 
 
+def allow(git: Git, repair: Repair) -> None:
+    """Root's command refused before it writes a file, where `repair` changes the configuration through a link."""
+    if repair.removed or repair.wrote:
+        _own_file(git)
+
+
+def _own_file(git: Git) -> None:
+    """Root's command refused where git, which writes the settings by their path, would write through a link."""
+    if opened.is_root():
+        opened.refuse_misplaced([git.shared_dir() / "config"])
+
+
 def remove(git: Git, found: list[Line]) -> None:
     """Unset each of `found`, lines of Tessera's, by its bytes (`tessr setup clear`)."""
+    if found:
+        _own_file(git)
     for line in dict.fromkeys(found):
         git.check("config", "--local", "--fixed-value", "--unset-all", f"{_KEY_START}{line.remote}{_KEY_END}",
                   line.value)

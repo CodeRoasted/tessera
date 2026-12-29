@@ -21,6 +21,8 @@ from support.world import REPO, clone_under_test, fetch_origin_ledgers, run_boun
 
 ORIGIN_TIP = "refs/dogfood/origin-tip"
 """Where the clone holds the origin's default branch, fetched with its ledgers in one fetch (`fetch_origin_ledgers`)."""
+DRAFT_STOP_SECONDS = 900
+"""The harness's wait: 129 s of processor time for the set-up here, 233 to 441 s on GitHub beside three neighbours (2026-12-28)."""
 
 
 def git(*args: str, cwd: Path = REPO) -> str:
@@ -46,9 +48,9 @@ def clone(tmp_path_factory, launcher_environment):
             tessr(path, "system", "engine", "stop")
 
 
-def tessr(cwd: Path, *argv: str) -> subprocess.CompletedProcess:
+def tessr(cwd: Path, *argv: str, seconds: float | None = None) -> subprocess.CompletedProcess:
     env = {**os.environ, "PYTHONPATH": str(REPO / "src")}
-    return run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd, env=env, capture_output=True,
+    return run_bounded([sys.executable, "-m", "tessr", *argv], seconds, cwd=cwd, env=env, capture_output=True,
                        encoding="utf-8")
 
 
@@ -79,7 +81,7 @@ def landed_default_branch(clone: Path, tip: str) -> None:
     assert held.returncode in (0, 1), f"git merge-base --is-ancestor HEAD {tip}: exit {held.returncode}: {held.stderr}"
     if held.returncode == 0:
         return
-    stopped = tessr(clone, "draft", "stop")
+    stopped = tessr(clone, "draft", "stop", seconds=DRAFT_STOP_SECONDS)
     assert stopped.returncode == 0, \
         f"the validation of the draft: exit {stopped.returncode}:\n{stopped.stdout}{stopped.stderr}"
     git("add", "-A", cwd=clone)

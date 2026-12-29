@@ -76,7 +76,6 @@ import json
 import os
 import secrets
 import itertools
-import shutil
 import sys
 import threading
 import time
@@ -86,8 +85,11 @@ from typing import Any, Callable, Iterator
 
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
+from ..foundation import clonefiles, environment
+from ..foundation.errors import visible
 from ..foundation.gitio import Git, failed, remembered
-from ..foundation.runtime import read_bytes, rename, write_atomic
+from ..foundation.runtime import read_bytes, remove, remove_tree, rename, freshen, write_atomic
+from ..foundation.opened import make_folder
 from ..foundation.leftout import reading
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
@@ -293,11 +295,8 @@ class DerivedIndex:
         """Held by each write of a record and by `clear`, so that none makes the directory again while it is deleted."""
 
     def _identity(self) -> tuple[int, int] | None:
-        try:
-            found = os.stat(self.root)
-        except FileNotFoundError:
-            return None
-        return found.st_dev, found.st_ino
+        found = clonefiles.seen(self.root)
+        return None if found is None else (found.st_dev, found.st_ino)
 
     def begin_request(self) -> bool:
         """A request starts on this thread (`RecordCache.begin`); empty the cache when the index directory was deleted
@@ -346,7 +345,7 @@ class DerivedIndex:
             return cached
         path = self._file(kind, slot[1])
         try:
-            data = read_bytes(path)
+            data = read_bytes(path, anew=True)
         except FileNotFoundError:
             return None
         value = _value(data, key)
@@ -371,7 +370,7 @@ class DerivedIndex:
         encoded = canonical_json(key)
         path = self._file(kind, encoded)
         data = canonical_json({"key": key, "value": value}) + b"\n"
-        held = os.path.lexists(path)
+        held = clonefiles.stands(path)
         try:
             with self._writing:
                 try:
@@ -389,18 +388,23 @@ class DerivedIndex:
         """A record kind's directory, created on its first record, with the build's directory when it was deleted
         since this index opened (the engine running). The cache adopts the directory it creates, so the next request
         that finds it gone again empties the cache."""
-        directory.mkdir(parents=True, exist_ok=True)
+        make_folder(directory)
         self._whole._directory = self._identity()
 
     def sweep_temporaries(self) -> None:
         """Delete the temporary files a killed writer left under the build's directory; only the engine writes
         records, so it runs this at start, once it holds the clone's engine lock and no writer can be mid-record.
         Those under any other entry of `index/` go with that entry (`prune`)."""
-        if not self.persist or not self.root.is_dir():
+        if not self.persist or not clonefiles.is_folder(self.root):
             return
-        for pattern in (f".*{TEMPORARY_SUFFIX}", f"*/.*{TEMPORARY_SUFFIX}"):
-            for path in self.root.glob(pattern):
-                path.unlink(missing_ok=True)
+        for path in [*self._records(), *(self.root / name for name in clonefiles.names(self.root))]:
+            if path.name.startswith(".") and path.name.endswith(TEMPORARY_SUFFIX):
+                remove(path)
+
+    def _records(self) -> Iterator[Path]:
+        """Each file in a folder of the build's, a record's kind."""
+        for kind in clonefiles.names(self.root):
+            yield from (self.root / kind / name for name in clonefiles.names(self.root / kind))
 
     def prune(self, started: int) -> threading.Thread | None:
         """Prune the index (ADR-6.2), run by the engine at its start, once it holds the clone's engine lock and before
@@ -414,11 +418,7 @@ class DerivedIndex:
         if not self.persist:
             return None
         doomed = []
-        try:
-            names = sorted(os.listdir(self.folder))
-        except FileNotFoundError:
-            names = []
-        for name in names:
+        for name in sorted(clonefiles.names(self.folder)):
             if name == self.build:
                 continue
             if name.startswith(PRUNE_PREFIX):
@@ -428,7 +428,7 @@ class DerivedIndex:
             try:
                 rename(self.folder / name, target)
             except OSError as exc:
-                print(f"tessr engine {os.getpid()}: index/{name} not pruned: {exc}", file=sys.stderr, flush=True)
+                print(f"tessr engine {os.getpid()}: index/{visible(name)} not pruned: {visible(str(exc))}", file=sys.stderr, flush=True)
                 continue
             doomed.append(target)
         due = self._age_pass_due()
@@ -444,29 +444,24 @@ class DerivedIndex:
         clock and file times advance by the same tick, a start in the tick that wrote `PRUNED` read its `st_mtime` up
         to a float's last digit after `time.time()`, a clock set back, in 1573 of 20000 writes (CPython 3.12.10,
         Windows 10.0.26300, 2026-12-07)."""
-        try:
-            written = (self.root / PRUNED_FILE).stat().st_mtime_ns
-        except (FileNotFoundError, NotADirectoryError):
-            return True
-        return not 0 <= time.time_ns() - written < PRUNE_INTERVAL_SECONDS * 1_000_000_000
+        found = clonefiles.seen(self.root / PRUNED_FILE)
+        return found is None or not 0 <= time.time_ns() - found.st_mtime_ns < PRUNE_INTERVAL_SECONDS * 1_000_000_000
 
     def _pruned(self, doomed: list[Path], due: bool, started: int) -> None:
         """The background half of `prune`: the renamed entries deleted, a file among them as a directory is, then the
         age pass when it is due, `PRUNED` written last (`_mark_pruned`)."""
         for path in doomed:
-            if path.is_dir() and not path.is_symlink():
-                shutil.rmtree(path, ignore_errors=True)
+            if clonefiles.is_folder(path) and not clonefiles.is_link(path):
+                remove_tree(path, quiet=True)
             else:
-                path.unlink(missing_ok=True)
+                remove(path)
         if not due:
             return
         cutoff = min(started, time.time_ns()) - PRUNE_AGE_SECONDS * 1_000_000_000
-        for record in self.root.glob("*/*.json"):
-            try:
-                if record.stat().st_mtime_ns < cutoff:
-                    record.unlink()
-            except FileNotFoundError:
-                continue
+        for record in self._records():
+            found = clonefiles.seen(record) if record.name.endswith(".json") else None
+            if found is not None and found.st_mtime_ns < cutoff:
+                remove(record)
         self._mark_pruned()
 
     def _mark_pruned(self) -> None:
@@ -477,8 +472,8 @@ class DerivedIndex:
         start runs it again, and no answer depends on it. Made again at the old path, the runtime directory would
         plant a `.git` there, in the moved clone's copy or where no clone is."""
         try:
-            self.folder.mkdir(exist_ok=True)
-            self.root.mkdir(exist_ok=True)
+            make_folder(self.folder, parents=False)
+            make_folder(self.root, parents=False)
             _write(self.root / PRUNED_FILE, b"")
         except FileNotFoundError as exc:
             print(f"tessr engine {os.getpid()}: index/{self.build}/{PRUNED_FILE} not written, its directory gone "
@@ -491,9 +486,9 @@ class DerivedIndex:
         if self._pruning is not None:
             self._pruning.join()
         with self._writing:
-            shutil.rmtree(self.root, ignore_errors=True)
-            if self.root.exists():
-                self.root.unlink()
+            remove_tree(self.root, quiet=True)
+            if clonefiles.exists(self.root):
+                remove(self.root)
             self.cache.clear()
             self._directory = self._identity()
 
@@ -654,7 +649,7 @@ def _touch(path: Path) -> None:
     """`path`'s modification time set to now (ADR-6.2, a read refreshes its record); a record deleted since its read,
     by a prune racing the request, or a disk that refuses the write, is no failure: the read already holds its value."""
     try:
-        os.utime(path)
+        freshen(path)
     except OSError:
         pass
 
@@ -693,12 +688,17 @@ def address_value(data: bytes, entry_id: str, form: DocumentForm | None, slugs: 
 
 
 class InFlight:
-    """The records being derived in this process, by kind and key: a read that needs a record another derivation is
-    making waits for that one (`joined`) and never derives it a second time (ADR-3.2)."""
+    """The records being derived in this process, by environment, kind and key: a read that needs a record that another
+    derivation of its environment is making waits for that one (`joined`) and never derives it a second time (ADR-3.2).
+    One of another environment does its own work, so it waits for no git but its own (ADR-3.2.2)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._running: dict[tuple[str, bytes], threading.Event] = {}
+        self._running: dict[tuple[bytes, str, bytes], threading.Event] = {}
+
+    @staticmethod
+    def _slot(kind: str, key: dict[str, Any]) -> tuple[bytes, str, bytes]:
+        return environment.current().identity, kind, canonical_json(key)
 
     def claim(self, kind: str, keys: list[dict[str, Any]], made: Callable[[dict[str, Any]], bool]
               ) -> tuple[list[int], list[threading.Event]]:
@@ -708,7 +708,7 @@ class InFlight:
         others: list[threading.Event] = []
         with self._lock:
             for at, key in enumerate(keys):
-                slot = (kind, canonical_json(key))
+                slot = self._slot(kind, key)
                 running = self._running.get(slot)
                 if running is None:
                     self._running[slot] = threading.Event()
@@ -725,14 +725,14 @@ class InFlight:
     def release(self, kind: str, keys: list[dict[str, Any]]) -> None:
         """`keys`, claimed by this caller, derived or given up: whoever waits on them reads the index again."""
         with self._lock:
-            ended = [self._running.pop((kind, canonical_json(key))) for key in keys]
+            ended = [self._running.pop(self._slot(kind, key)) for key in keys]
         for event in ended:
             event.set()
 
     def joined(self, kind: str, key: dict[str, Any]) -> bool:
         """Whether the record was being derived by another caller, waited for until it ended."""
         with self._lock:
-            running = self._running.get((kind, canonical_json(key)))
+            running = self._running.get(self._slot(kind, key))
         if running is None:
             return False
         running.wait()

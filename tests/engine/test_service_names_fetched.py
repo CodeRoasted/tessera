@@ -8,6 +8,7 @@ import pytest
 from support import countednames as names
 from support.mcp import Mcp
 from support.unfetched import Traced, cut_off, ok
+from support.world import one_start
 from tessr.doors.client import Client
 from tessr.foundation.wire import DOOR_HEADER, HINT_DOOR
 
@@ -94,8 +95,10 @@ def started_by(world, traced: Traced, me, argv: tuple[str, ...]) -> list[str]:
 @pytest.mark.parametrize("argv", COST.values(), ids=COST)
 def test_with_the_ledger_a_name_that_moved_costs_no_git_process(world, argv, monkeypatch):
     # refs: AC-660, ADR-23.2.6
-    """Counted at a new engine, over the records that a first run left. A loaded machine can only add a process, a second
-    start of an engine say, so the fewest of three counts are compared where the first ones differ."""
+    """Counted at a new engine, over the records that a first run left. Each command starts one engine (`one_start`): a
+    second one, started where the first is slow, takes the lock once that one is stopped, runs its first git in the
+    count of the other clone, and serves the next command of its own with one git fewer."""
+    world.env.update(one_start(world.root / "one-start"))
     clones = {}
     for state in ("reordered", "never-moved"):
         with monkeypatch.context() as patch:
@@ -108,8 +111,4 @@ def test_with_the_ledger_a_name_that_moved_costs_no_git_process(world, argv, mon
         ok(world.tessr(me, "system", "engine", "stop"))
     traced = Traced(world)
     started = {state: started_by(world, traced, me, argv) for state, me in clones.items()}
-    for _ in range(2):
-        if len(started["reordered"]) == len(started["never-moved"]):
-            break
-        started = {state: min(started[state], started_by(world, traced, me, argv), key=len) for state, me in clones.items()}
     assert len(started["reordered"]) == len(started["never-moved"]) > 0, started

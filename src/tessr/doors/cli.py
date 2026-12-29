@@ -16,11 +16,13 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
-from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, quoted,
+from ..foundation import environment as environments
+from ..foundation import clonefiles, wire
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, plain, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
+from ..foundation.opened import beyond
 from ..foundation.runtime import current_folder, is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
@@ -45,9 +47,10 @@ the judgement meets a number above this clone's view, then judge again; never fo
 VERDICT_FILES = {"files": True}
 """What a `check` printed as text adds to its request: the count of files its verdict names (ADR-26.2.13), which only
 the engine can take from the paths its findings carry. `--json` asks for none, so its answer keeps its bytes."""
-LEDGERS_FETCHED = {"run": " fetched by this run", "stated": " stated fetched (--fetched)"}
+LEDGERS_FETCHED = {"run": " fetched by this run", "stated": " stated fetched (--fetched)",
+                   "earlier": " fetched earlier"}
 """The clause of a stamp's `ledgers:` line (ADR-26.2.8) by the answer's `fetched`: equal stamps, equal answers."""
-STAMP_FETCHED = {"run": " (fetched by this run)", "stated": " (stated fetched)"}
+STAMP_FETCHED = {"run": " (fetched by this run)", "stated": " (stated fetched)", "earlier": " (fetched earlier)"}
 """The clause ending the ledgers part of the stamp's one line (ADR-26.2.20) by the answer's `fetched`."""
 STAMPED = ("check", "brief", "resolve", "status")
 """The commands whose stamp prints as one line, and in full under `--verbose` (ADR-26.2.20): `status` with a Registry
@@ -146,9 +149,10 @@ SEPARATOR = re.compile(r""""[^"]*"|(?<![\w)>\]}])'[^']*'|(; |: )""")
 
 def from_top(line: str, top: str | None) -> str:
     """`line` with `cd <top> && ` before each command it names (ADR-26.2.24.2), read by ADR-26.2.24.7's grammar: a
-    clause that starts with a command word, or what follows its last `: ` when that does; as it is with no `top`."""
+    clause that starts with a command word, or what follows its last `: ` when that does; without one with no `top`. Its
+    one escape is `worded`'s, made last, so that a top that no line can show is told as an operand is."""
     if top is None:
-        return line
+        return worded(line)
     starts, at, colon = [], 0, None
     for found in [*SEPARATOR.finditer(line), None]:
         if found is None or found.group(1) == "; ":
@@ -158,7 +162,7 @@ def from_top(line: str, top: str | None) -> str:
             colon = found.end()
     for place in reversed(starts):
         line = line[:place] + _moved(line[place:], top)
-    return line
+    return worded(line)
 
 
 def _moved(command: str, top: str | None) -> str:
@@ -1067,8 +1071,8 @@ def _parser() -> _Parser:
     check.add_argument("--tree", default=None, help="default, worktree (default), staged, or a revision", kind=TREE)
     commands["system post-rewrite"].add_argument("word", metavar="<word>", choices=("rebase", "amend"), kind=CHOICE,
                                                  help="what git made, as it tells the hook: rebase or amend")
-    for told in ("check", "fix", "fix renumber"):
-        commands[told].add_argument("--was", metavar="commit", default=None, action=_Once, kind=REVISION,
+    for judging in ("check", "fix", "fix renumber"):
+        commands[judging].add_argument("--was", metavar="commit", default=None, action=_Once, kind=REVISION,
                                     help="the commit your work was at before a rebase, an amend or a squash rewrote it: "
                                          "judge its lines as the merge of the two would")
     check.add_argument("--changed", action="store_true", help="judge only what a change relative to HEAD can affect")
@@ -1970,7 +1974,7 @@ def _judged_rewrite(reached: Callable[[], Client], tips: list[str], word: str, c
     nothing could be judged, or no engine be reached, its refusal and, per old tip, `unchecked`, the line that names the
     command which asks again; the answer is then None."""
     try:
-        _, answer = reached().request("POST", "/v1/rewritten", {"was": tips, "rewrite": word})
+        _, answer = reached().request("POST", "/v1/rewritten", {"was": tips, "rewrite": word, **LAZY_FETCH})
         errors, code = answer["error"] if "error" in answer else answer["errors"], answer["exit"]
         judged = answer.get("judged") is True
     except (TesseraError, Uninstalled) as caught:
@@ -2478,7 +2482,7 @@ def _declared_again(payload: dict[str, Any]) -> list[str]:
     """The way back of each Ledger a clear deletes, which its plan and its landing both print (ADR-34.2.6); where its
     key holds a character that is not printable, which no Registry's key does, that no command does."""
     return [f"if {payload['branch']} declares {visible(item['registry'])} again: "
-            + (item["command"] if item["command"].isprintable() else "no command names this key as printed")
+            + (item["command"] if plain(item["command"]) else "no command names this key as printed")
             for item in payload.get("returns", ())]
 
 
@@ -2506,7 +2510,7 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
             where = "" if payload["phase"] == "tree" else f", on an up-to-date {branch_in_next(payload['branch'])} with nothing uncommitted"
             lines.append(from_top(f"if this clear was a mistake{where}: {payload['undo']}", paint.top))
         lines += [f"no command puts back {visible(ref)}: none names it as printed" for ref in payload["deleted"]
-                  if not ref.isprintable()]
+                  if not plain(ref)]
         if payload.get("free") is not None:
             lines.append(payload["free"])
         return "\n".join([*lines, *([paint.next(payload["next"])] if payload["next"] is not None else [])])
@@ -2854,10 +2858,10 @@ def _human(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool =
 
 
 def _ledger_line(payload: dict[str, Any]) -> str:
-    """The last line of `brief`'s and `resolve`'s stamp (ADR-26.2.8): the digest of the ledger heads the answer read,
+    """The last line of the stamp of `brief`, `resolve` and `status <registry>` in full (ADR-26.2.8): the digest of the ledger heads the answer read,
     then the clause of a run that fetched them."""
     return f"ledgers: {payload['ledger_digest']}" + (f" ({LEDGERS_FETCHED[payload['fetched']].strip()})"
-                                                      if payload["fetched"] else "")
+                                                      if payload.get("fetched") else "")
 
 
 def stamp_line(coordinate: dict[str, Any] | None, payload: dict[str, Any], ledgers: str) -> str:
@@ -2955,7 +2959,7 @@ def _registry_text(payload: dict[str, Any], verbose: bool, paint: _Paint) -> str
         lines.append(stamp_line(payload["coordinate"], payload, _ledgers_part(payload)))
     else:
         lines += [_stamp(payload["coordinate"]), f"configuration: {_configured(payload)}",
-                  f"ledgers: {payload['ledger_digest']}"]
+                  _ledger_line(payload)]
     if payload.get("next") is not None:
         lines.append(paint.next(payload["next"]))
     return "\n".join(lines)
@@ -3413,8 +3417,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return "\n".join([*(f"left {item['path']} unchanged" if item.get("left")
                             else f"{'wrote' if item['changed'] else 'unchanged'} {item['path']}"
                             for item in payload["files"]),
-                          "load the Claude Code plugin for one session:", f"  {_moved(payload['load']['session'], paint.top)}",
-                          "or install it, to keep it:", *(f"  {_moved(line, paint.top)}" for line in payload["load"]["install"]),
+                          "load the Claude Code plugin for one session:", f"  {worded(_moved(payload['load']['session'], paint.top))}",
+                          "or install it, to keep it:", *(f"  {worded(_moved(line, paint.top))}" for line in payload["load"]["install"]),
                           *([door.format(branch=payload["default_branch"])] if door else []),
                           AGENTS_DRAFT.format(branch=payload["default_branch"]),
                           *([paint.next(payload["next"])] if payload["next"] is not None else [])])
@@ -3957,7 +3961,7 @@ def _citer_line(item: dict[str, Any], payload: dict[str, Any]) -> str:
     `· link`, before a history Citer's `· history` (ADR-7.2)."""
     return ((f'  {_shown_entry(payload, item["address"], None, item["title"])} · {item["path"]}:{item["line"]}'
              if item["address"] else f"  {item['path']}:{item['line']} · {UNNUMBERED_CITER}")
-            + (f' · by name "{shown_span(as_written(item["span"]))}"' if item["kind"] == "name" else "")
+            + (f' · by name "{visible(shown_span(as_written(item["span"])))}"' if item["kind"] == "name" else "")
             + (" · link" if item["kind"] == "link" else "")
             + (" · history" if item["history"] else ""))
 
@@ -4040,7 +4044,7 @@ def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
     elif node.get("text_absent") is not None:
         lines += ["", node["text_absent"]]
     elif node["text"] is None:
-        lines += ["", "last text: needs history this shallow clone lacks (git fetch --unshallow)"]
+        lines += ["", f"last text: needs history this shallow clone lacks ({node.get('next', 'git fetch --unshallow')})"]
     elif heading is not None:
         lines += ["", heading]
         if node["table_header"] is not None:
@@ -5358,7 +5362,7 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                     unread_names(payload, colour.err) if command == "check" else []):
                 print(notice, file=sys.stderr)
             print(text)
-            for line in floor_notices(payload, colour.out):
+            for line in floor_notices(shown_answer(payload), colour.out):
                 print(line)
         return payload["exit"]
     if as_json:
@@ -5606,7 +5610,8 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     `HOOK_WRITES` under `--plan`, with standard error a terminal; never under `--json` or after a refusal; `UNHOOKED` in
     a clone where git runs no `pre-commit` file, or one of a folder that Windows and git take for two
     (`hooksfolder.hook_path`), `UNTOLD` in one whose pre-commit hook is Tessera's and which has no post-rewrite hook, as an
-    earlier build left it (ADR-26.2.18). None otherwise. The line is the CLI door's: no engine request carries it."""
+    earlier build left it (ADR-26.2.18). None otherwise, and where git does not tell that folder, the act being done, or
+    where root leaves it alone (ADR-3.2.2). The line is the CLI door's: no engine request carries it."""
     if args.json or "error" in payload or command not in HOOK_READS | HOOK_WRITES:
         return None
     wrote = command in HOOK_WRITES and not getattr(args, "plan", False)
@@ -5620,14 +5625,18 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
         hook = hooksfolder.hook_path(Git(worktree), HOOK)
     except hooksfolder.TwoFolders:
         return UNHOOKED
-    if not (os.path.isfile(hook) or os.path.islink(hook)):
+    except TesseraError:
+        return None
+    if beyond(hook):
+        return None
+    if not (clonefiles.is_file(hook) or clonefiles.is_link(hook)):
         return UNHOOKED
     told = hook.with_name(wire.POST_REWRITE)
-    if os.path.isfile(told) or os.path.islink(told):
+    if clonefiles.is_file(told) or clonefiles.is_link(told):
         return None
     try:
         script = ownfiles.configured(worktree, hook)
-    except ownfiles.LeadsOut:
+    except TesseraError:
         return None
     return UNTOLD if script is not None and script.startswith(b"#!/bin/sh\n# Tessera pre-commit hook") else None
 
@@ -5829,6 +5838,8 @@ def main(argv: list[str] | None = None) -> int:
     """The command line `argv` run, then standard output flushed: when its reader closed it first (`tessr check | head
     -1`), what is left unprinted is dropped (`_ReaderMayLeave`), and the exit stays the run's. A served door that
     closed standard output at its end (`tessr system mcp`) has nothing left to flush."""
+    if argv is None:
+        environments.in_utf8()
     code = _run(argv)
     if not sys.stdout.closed:
         sys.stdout.flush()

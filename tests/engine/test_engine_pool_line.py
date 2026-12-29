@@ -331,7 +331,7 @@ class Check:
     """`tessr check` started now, its name appended to `answered` once it exits, when given: the order checks answer
     in, read without a clock."""
 
-    def __init__(self, world, repo: Path, *argv: str, answered: list[str] | None = None):
+    def __init__(self, world, repo: Path, *argv: str, answered: list[str] | None = None, trace: Path | None = None):
         self.name = " ".join(argv)
         self.answered = answered
         self.process = subprocess.Popen([sys.executable, "-m", "tessr", "check", *argv], cwd=repo, env=world.env,

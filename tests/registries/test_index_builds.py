@@ -70,43 +70,43 @@ def _held(path, *args, **kwargs):
 
 shutil.rmtree = _held
 '''
-RACE_SHIM = '''import os
-import pathlib
+RECORD_OPENED = APPEND + '''import builtins
+import io
+import os
 
-_mode = os.environ["TESSR_TEST_RECORD_RACE"]
-_read_bytes = pathlib.Path.read_bytes
-
-
-def _raced(self):
-    if "/tessera/index/" not in self.as_posix() or self.suffix != ".json":
-        return _read_bytes(self)
-    if _mode == "before":
-        self.unlink(missing_ok=True)
-        return _read_bytes(self)
-    data = _read_bytes(self)
-    self.unlink(missing_ok=True)
-    return data
+_open = io.open
 
 
-pathlib.Path.read_bytes = _raced
+def _of_a_record(file, mode="r", *args, **kwargs):
+    path = os.fsdecode(file).replace(os.sep, "/") if isinstance(file, (str, bytes, os.PathLike)) else ""
+    if mode != "rb" or "/tessera/index/" not in path or not path.endswith(".json"):
+        return _open(file, mode, *args, **kwargs)
+    return _record(file, os.path.realpath(path).replace(os.sep, "/"))
+
+
+builtins.open = io.open = _of_a_record
+'''
+"""Each read of a record's file, given to `_record`: where every way that Python opens a file by its path comes through."""
+RACE_SHIM = RECORD_OPENED + '''
+_mode, _raced = os.environ["TESSR_TEST_RECORD_RACE"], os.environ["TESSR_TEST_RACED"]
+
+
+def _record(file, path):
+    read = None if _mode == "before" else _open(file, "rb").read()
+    try:
+        os.unlink(path)
+        _append(_raced, path + "\\n")
+    except FileNotFoundError:
+        pass  # another thread's read took it
+    return _open(file, "rb") if read is None else io.BytesIO(read)
 '''
 """Every record a request reads is deleted while that request runs: `before` its read (the read misses), or `after`
-it, before the reader refreshes its modification time."""
-READ_LOG_SHIM = APPEND + '''import os
-import pathlib
-
-_log = os.environ["TESSR_TEST_READ_LOG"]
-_read_bytes = pathlib.Path.read_bytes
-
-
-def _logged(self):
-    data = _read_bytes(self)
-    if "/tessera/index/" in self.as_posix() and self.suffix == ".json":
-        _append(_log, self.resolve().as_posix() + "\\n")
-    return data
-
-
-pathlib.Path.read_bytes = _logged
+it, before the reader refreshes its modification time. Each one is written to a log."""
+READ_LOG_SHIM = RECORD_OPENED + '''
+def _record(file, path):
+    read = _open(file, "rb")
+    _append(os.environ["TESSR_TEST_READ_LOG"], path + "\\n")
+    return read
 '''
 """Every record file the engine reads, appended to a log, one absolute path per line."""
 PRUNE_END_SHIM = APPEND + '''import os
@@ -622,8 +622,10 @@ def test_ac295_a_record_deleted_while_a_request_reads_it_changes_no_answer(world
     for mode in ("before", "after"):
         world.tessr(repo, "system", "engine", "stop")
         assert records(repo), f"{mode}: no record left to delete under a request"
-        env = {"PYTHONPATH": shim(tmp_path, mode, RACE_SHIM), "TESSR_TEST_RECORD_RACE": mode}
+        env = {"PYTHONPATH": shim(tmp_path, mode, RACE_SHIM), "TESSR_TEST_RECORD_RACE": mode,
+               "TESSR_TEST_RACED": str(tmp_path / f"{mode}.log")}
         same(expected, answers(world, repo, env), f"every record deleted {mode} its read")
+        assert (tmp_path / f"{mode}.log").exists(), f"{mode}: the premise: no record was deleted under a request"
     world.tessr(repo, "system", "engine", "stop")
 
 

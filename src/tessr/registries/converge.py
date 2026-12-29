@@ -16,10 +16,11 @@ from ..config.config import (GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome, oversized_component
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation import leftout, ownfiles, toml
+from ..foundation import clonefiles, leftout, ownfiles, toml
 from ..foundation.errors import (NOWHERE, Blank, Diagnostic, TesseraError, branch_in_next, command, fail, file_in_next, flagged,
                                  in_next, key_in_next, operand, renaming, toml_in_next, unrepeated, visible)
 from ..foundation.gitio import Git, Pathspec, overlaid, stripped
+from ..foundation.opened import repair
 from ..foundation.runtime import no_room
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
@@ -1121,9 +1122,9 @@ def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str) -> Wait
         return Waiting(refused, keys)
     url = "" if state.local_mode else f" ({stripped(git.check('remote', 'get-url', '--', state.remote).text.strip())})"
     there = "here" if state.local_mode else "there"
-    return Waiting(refused, keys, f"{where}{url} holds no ledger of {named}. Start their numbers {there}? Answer no in a "
+    return Waiting(refused, keys, visible(f"{where}{url} holds no ledger of {named}. Start their numbers {there}? Answer no in a "
                     "fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner "
-                    "of these numbers answers: an agent stops and asks its user. [y/N]")
+                    "of these numbers answers: an agent stops and asks its user. [y/N]"))
 
 
 def _prefixes(state: DesiredState) -> dict[str, str]:
@@ -1225,7 +1226,7 @@ def allow_row(git: Git, state: DesiredState | None, key: str, path: str) -> None
         out = command("git rm --cached", [path])
         raise fail("E-CONVERGE-PATH", key, "git records the file that holds the registry's rows as a link, and reads no row in "
                    "it", "a file, not a link", f"{visible(path)}, a link in git's index",
-                   f"{out}, put the rows in {file_in_next(path)} itself, then run the command again")
+                   repair(f"{out}, put the rows in {file_in_next(path)} itself, then run the command again"))
 
 
 def allow_documents(git: Git, key: str, paths: Iterable[str]) -> None:
@@ -1250,7 +1251,7 @@ def _linked(git: Git, key: str, path: str, kind: str) -> ownfiles.Linked | None:
 
 
 def _unlinked(met: ownfiles.Linked, kind: str) -> str:
-    return f"make {in_next(met.link, f'the {kind} named above')} a {kind} of the clone, not a link, then run the command again"
+    return repair(f"make {in_next(met.link, f'the {kind} named above')} a {kind} of the clone, not a link, then run the command again")
 
 
 def _by(met: ownfiles.Linked, path: str) -> str:
@@ -1354,22 +1355,25 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
             continue
         with converging(key):
             directory = Path(git.worktree) / registry.path
+            above = [parent for parent in directory.parents if parent.is_relative_to(git.worktree)]
+            for folder in (*above[:-1], *(() if registry.is_file else (directory,))):
+                clonefiles.refuse_link(folder, "folder")
             if registry.is_file:
-                blocker = next((parent for parent in directory.parents
-                                if parent.exists() and not parent.is_dir()), None)
-                if directory.is_dir() or blocker is not None:
+                blocker = next((parent for parent in above
+                                if clonefiles.exists(parent) and not clonefiles.is_folder(parent)), None)
+                if clonefiles.is_folder(directory) or blocker is not None:
                     raise fail("E-CONVERGE-PATH", key, "the file registry's file cannot be created at its storage path",
                                f"a file at {registry.path}, or nothing yet",
                                "a directory" if blocker is None else f"a file at {blocker.relative_to(git.worktree).as_posix()}",
                                "move that path away or change the storage path")
             else:
-                blocker = next((parent for parent in [directory, *directory.parents]
-                                if parent.exists() and not parent.is_dir()), None)
+                blocker = next((parent for parent in [directory, *above]
+                                if clonefiles.exists(parent) and not clonefiles.is_folder(parent)), None)
                 if blocker is not None:
                     raise fail("E-CONVERGE-PATH", key, "the storage path cannot be a directory",
                                f"a directory at {registry.path}", f"a file at {blocker.relative_to(git.worktree).as_posix()}",
                                "move that file away or change the storage path")
-                if not directory.exists() and (key in missing or key not in absent):
+                if not clonefiles.exists(directory) and (key in missing or key not in absent):
                     allow_storage(git, state, key, registry.path, False)
                     actions.append(Action("create-directory", key, {"path": registry.path}))
             def initialised() -> Action:

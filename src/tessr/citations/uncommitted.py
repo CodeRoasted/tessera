@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Iterator, NamedTuple
 
 from ..foundation.gitio import Git, scratch_directory
-from ..foundation.runtime import write_atomic
 from ..registries.trees import IndexTree, WorktreeTree
 
 _FOLDER_MODE = "40000"
@@ -64,7 +63,7 @@ def _encoded(name: str) -> bytes:
 def _write(objects: Path, oid: str, kind: str, data: bytes) -> None:
     folder = objects / oid[:2]
     folder.mkdir(exist_ok=True)
-    write_atomic(folder / oid[2:], zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data, 1), sync=False)
+    (folder / oid[2:]).write_bytes(zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data, 1))
 
 
 @contextmanager

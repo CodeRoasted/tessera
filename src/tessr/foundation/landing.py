@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
+from . import clonefiles
 from .errors import branch_in_next, operand
 from .gitio import SQUASHED, Git, Pathspec, read_message
 
@@ -91,20 +91,20 @@ def under_way(git: Git, staged: bool, conflict: bool = False) -> str:
     leaves its message behind, its text under the name `MERGE_MSG` where its author keeps its lines (ADR-6.2); else
     `conflict`, where the index holds a path in conflict."""
     home = git.git_dir()
-    if (home / "rebase-merge").exists():
+    if clonefiles.exists(home / "rebase-merge"):
         return "rebase"
-    if (home / "rebase-apply").exists():
-        return "git am" if (home / "rebase-apply/applying").exists() else "rebase"
+    if clonefiles.exists(home / "rebase-apply"):
+        return "git am" if clonefiles.exists(home / "rebase-apply/applying") else "rebase"
     for name, operation in HEADS.items():
-        if (home / name).exists():
+        if clonefiles.exists(home / name):
             return operation
     try:
-        listed = (home / "sequencer/todo").read_bytes()
+        listed = clonefiles.content(home / "sequencer/todo")
     except OSError:
         listed = b""
     if listed.startswith((b"pick", b"revert")):
         return "cherry-pick" if listed.startswith(b"pick") else "revert"
-    if staged and ((home / "SQUASH_MSG").exists()
+    if staged and (clonefiles.exists(home / "SQUASH_MSG")
                    or (read_message(home / "MERGE_MSG") or b"").split(b"\n", 1)[0] == SQUASHED):
         return "squash merge"
     return "conflict" if conflict else ""
@@ -153,9 +153,9 @@ def free(git: Git, path: str, beyond: frozenset[str] | None = None) -> bool:
     place = git.worktree / path
     for folder in list(place.relative_to(git.worktree).parents)[:-1]:
         above = git.worktree / folder
-        if os.path.lexists(above) and (above.is_symlink() or not above.is_dir()):
+        if clonefiles.stands(above) and (clonefiles.is_link(above) or not clonefiles.is_folder(above)):
             return False
-    return not os.path.lexists(place) and not (uncommitted(git, path) if beyond is None else path in beyond)
+    return not clonefiles.stands(place) and not (uncommitted(git, path) if beyond is None else path in beyond)
 
 
 def uncommitted(git: Git, path: str) -> bool:

@@ -81,9 +81,14 @@ class Queued:
         self.service = Service(repo)
         self.engine = Engine(self.service, "6b" * 32, clone_of(repo), idle_seconds=60.0)
         self.told: list[str] = []
-        self.gate = threading.Event()
         self.serving = run_engine(self.engine)
-        self.put(lambda: self.gate.wait(timeout=WAIT_SECONDS) and {}, "gate")
+        self.hold()
+
+    def hold(self) -> None:
+        """An operation that no client waits on, under way until `gate` is set, so that what is queued next waits behind it."""
+        self.gate, begun = threading.Event(), threading.Event()
+        self.put(lambda gate=self.gate: begun.set() or gate.wait(timeout=WAIT_SECONDS) and {}, "gate", pulse=False)
+        assert begun.wait(WAIT_SECONDS), "the worker never began the gate"
 
     def put(self, item, name: str, pulse: bool = True) -> Future:
         """`item` queued, its request named `name`; with no `pulse`, as a request no client waits on (a lazy fetch)."""
@@ -118,8 +123,9 @@ def test_ac520_a_lost_attempt_tells_the_request_it_serves_and_each_request_waiti
     queued.gate.set()
     write.result(timeout=WAIT_SECONDS)
     behind.result(timeout=WAIT_SECONDS)
-    assert queued.told == ["write", "behind"] * 2, (
-        f"each lost attempt tells the request it serves, then each request waiting behind it: {queued.told}")
+    assert queued.told == ["write", "behind"] + ["write", "behind"] * 2 + ["behind"], (
+        "the gate that ended tells both, each lost attempt tells the request it serves, then each request waiting behind "
+        f"it, and the write that ended tells the one behind: {queued.told}")
     queued.told.clear()
     queued.service.lost()
     assert queued.told == [], f"a lost attempt with no side effect running tells nobody: {queued.told}"
@@ -136,10 +142,15 @@ def test_ac520_a_lost_attempt_tells_every_mint_of_the_group_it_serves(queued, mo
     queued.gate.set()
     for future in (*grouped, behind):
         future.result(timeout=WAIT_SECONDS)
-    assert queued.told == ["one", "two", "behind"] * 2, (
-        f"each lost attempt tells every mint of the group, then the request behind it: {queued.told}")
-    queued.put(MintRequest("dec", "last", False), "last").result(timeout=WAIT_SECONDS)
-    assert queued.told[6:] == ["last"] * 2, f"a group the worker served last: {queued.told}"
+    assert queued.told == ["one", "two", "behind"] + ["one", "two", "behind"] * 2 + ["behind"], (
+        "the gate that ended tells all three, each lost attempt tells every mint of the group, then the request behind it, "
+        f"and the group that ended, however many it holds, tells the one behind once: {queued.told}")
+    queued.told.clear()
+    queued.hold()
+    last = queued.put(MintRequest("dec", "last", False), "last")
+    queued.gate.set()
+    last.result(timeout=WAIT_SECONDS)
+    assert queued.told == ["last"] + ["last"] * 2, f"a group the worker served last: {queued.told}"
     queued.told.clear()
     queued.service.lost()
     assert queued.told == [], f"a lost attempt with no side effect running tells nobody: {queued.told}"

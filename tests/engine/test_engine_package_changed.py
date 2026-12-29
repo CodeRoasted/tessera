@@ -27,10 +27,10 @@ import pytest
 
 import tessr
 from support.builds import (Copy, STOP_ALLOWANCE_SECONDS, built_wheel, engine_left_serving, engine_serving,
-                            engine_stopped, installed_from)
+                            engine_ended, engine_stopped, installed_from)
 from support.brief import brief_repo
 from support.lsp import TIMEOUT, Session, citations_of
-from support.serving import credential, recording_closes, serve_in_thread, stop_served
+from support.serving import asked_of, credential, recording_closes, serve_in_thread, stop_served
 from support.world import (EXAMPLE_REGISTRIES, INTERPRETER, INTERPRETER_ENV, REPO, package_copy, run_bounded,
                            venv_executable, write_lf)
 from tessr import API_VERSION
@@ -167,8 +167,8 @@ def test_ac522_a_language_server_of_the_old_build_exits_2_and_one_of_the_new_bui
     assert len(shown) == 1 and "E-CLIENT-STALE" in shown[0], shown
     assert f"build {copy.own}" in shown[0] and f"build {copy.edited}" in shown[0], shown
     log = repo / ".git/tessera/engine.log"
-    assert engine_stopped(repo), (f"the engine {pid} of the old build still serves; its log:\n"
-                                  f"{log.read_text('utf-8') if log.exists() else '(none)'}")
+    assert engine_ended(repo, pid), (f"the engine {pid} of the old build still serves; its log:\n"
+                                     f"{log.read_text('utf-8') if log.exists() else '(none)'}")
     fresh = Session(world, repo)
     assert hover_card(fresh, repo).get("result") is not None, "the session of the package's build is not served"
     endpoint = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
@@ -292,9 +292,11 @@ def test_ac522_a_package_that_cannot_be_read_for_want_of_a_descriptor_leaves_the
 
     digest = wire._digest_of
     monkeypatch.setattr(wire, "_digest_of", exhausted)
+    body = json.dumps(asked_of(engine, "GET", "/v1/status")).encode("utf-8")
     for _ in range(2):
         status, payload = answered(engine.port, head(engine.port, "GET", "/v1/status",
-                                                     credential(engine.key, engine.clone, "GET", "/v1/status"), 0))
+                                                     credential(engine.key, engine.clone, "GET", "/v1/status"),
+                                                     len(body)) + body)
         assert status == 200 and "error" not in payload, payload
     assert len(reads) == 2, f"each request read the package again: {len(reads)} reads"
     assert served.thread.is_alive(), "the engine stopped on a read that proves no change"

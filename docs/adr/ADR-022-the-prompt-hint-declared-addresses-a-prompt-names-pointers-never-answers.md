@@ -846,12 +846,37 @@ with addresses and names instead of the `unfetched` line.
   A fetch of the ledgers that succeeds answers: a Ledger that
   it did not bring does not exist yet, and its Registry is read from the files (ADR-8.2), in a fork as in a team that
   has not converged it. A read is refused, or leaves out, the Registry of such a Ledger alone.
-  - **What tells that a fetch answered:** the engine keeps in memory what its last successful fetch of the ledgers was
-    read with: the remote's name, the URL that git fetched it from, and the commit of the default branch. It replaces
-    the memory that one succeeded, and nothing is written. The answer holds while all three stay the same in the clone.
-    After a change of the remote or of its URL, after a pull that moves the default branch, or in a new engine, a fetch
-    could bring the Ledger again, and one more fetch answers. A command line run that makes its own fetch reads its own
-    alone.
+  - **What tells that a fetch answered:** the engine keeps in memory one answer for the clone, that of its last fetch of
+    the ledgers that succeeded: the remote's name, the URL that git fetched from, and the commit of the default branch,
+    with the names of the Ledgers that the view held once that fetch had ended. Nothing is written. The answer belongs
+    to the view of the ledgers, which that same fetch wrote, so every environment reads it (ADR-3.2.2). It holds for a
+    command while the three are those that the command's own git gives. After a change of the remote or of its URL,
+    after a pull that moves the default branch, in a new engine, or in an environment whose git gives another URL, a
+    fetch could bring the Ledger again, and one more fetch answers.
+    - **It answers for a Ledger that it does not name.** A plain `git fetch --prune` from an empty mirror takes a Ledger
+      out of the view, and the engine sees no fetch. The answer names that Ledger, so the read does not say that it
+      never existed. A read that meets in the view a Ledger that the answer does not name adds the name. One case is
+      left: after a fetch that found no Ledger, a plain git brings it and another takes it away, with no read of
+      `tessr`'s between the two. The refs are then those that the fetch left, and `tessr system fetch` repairs it. To
+      see it, the answer would keep the times of the folders of refs, which each mint changes: a hover would then be
+      refused after a mint, since the language server never fetches.
+    - **One for the clone, not one for each environment.** The language server never fetches. With an answer for each, a
+      hover is refused in an editor until a command of the editor's own environment fetches, and none does. An answer
+      for each can also be wrong: a fetch from another URL writes the view anew, and the answer kept from before then
+      says that the Ledgers it took away never existed.
+    - **What it costs.** Two environments that alternate, and whose URLs differ, fetch in turn while a Ledger is absent.
+    - **Its order.** A fetch that is not known to read the answer's own remote and URL ends that answer before it
+      begins. One that succeeds writes its own. A read takes the answer, then reads the view, and uses the answer only
+      where it is still the same. With the view read first, a Ledger that a fetch has just brought is taken for one that
+      does not exist (every order of two environments and two URLs was tried on 2026-12-26). Where an earlier fetch had
+      found no Ledger, a read that began before the next fetch can still say so: it gives the state from before that
+      fetch, as any read does.
+    - **What the URL does not tell.** Two environments can reach two repositories by one URL, through an alias of ssh, a
+      proxy, a `git` of their own, or a relative path from two working trees. A server can also hide refs from one login
+      and not from another. A Ledger that the last fetch did not find then reads as not started in both. The view has
+      the same limit, since one fetch writes it for all. No side effect reads the answer, so no number is given by it.
+      Beyond what the clone's refs show, it tells one thing: that the remote, when it was last asked, held no such
+      Ledger. It tells it to the commands of one account, since no account's `tessr` asks the engine of another.
     - **The URL** is the one that `git remote get-url <name>` prints: the first that the clone's git configuration
       records for the remote, with its `url.<base>.insteadOf` rules applied. The engine reads it before the fetch
       begins, so a URL changed during the fetch is asked again.
@@ -869,30 +894,30 @@ with addresses and names instead of the `unfetched` line.
   `{"fetch": "queued", "remote": "<name>"}`, or `{"fetch": null}` when nothing is queued. The deadline counts from the
   process's creation, as the prompt's does.
 - **A start the session start requested queues the session's fetch itself.** The engine start that the session
-  start requests carries the session's request, and the engine queues the fetch when it is ready, by the rule above,
-  whether or not the door is still waiting. An engine already running that does not answer by the deadline queues
-  nothing for this session. Without this, a loaded machine's session start would pass its deadline, queue nothing,
-  and leave a clone that never fetched unfetched for the whole session. Past its deadline the session start prints
-  nothing: it has no question to answer, and the first prompt's hint carries the state, `starting`, or `unfetched`
-  with its `tessr system fetch` line, or the queued fetch's partial answer.
+  start requests carries the session's request, whose environment is the one it is started in, and the engine queues the
+  fetch when it is ready, by the rule above, whether or not the door is still waiting. An engine already running that
+  does not answer by the deadline queues nothing for this session. Without this, a loaded machine's session start would
+  pass its deadline, queue nothing, and leave a clone that never fetched unfetched for the whole session. Past its
+  deadline the session start prints nothing: it has no question to answer, and the first prompt's hint carries the
+  state, `starting`, or `unfetched` with its `tessr system fetch` line, or the queued fetch's partial answer.
 - **A read row, opened to the hint's door.** `POST /v1/session` is a read of the endpoint table: its one write is the
   clone's view of the remote's ledgers, which a read may move, as the lazy fetch of a `check` does (ADR-26.2.8), and it
   writes no file of the tree, no index, no Ledger and no branch. So the table's rule that a door calls read rows alone
   stands, and `E-HINT-READONLY` still refuses the hint's door every other row; the MCP door is refused it
   (`E-MCP-READONLY`). It is not the lazy fetch: a read's `"lazy_fetch": true` is still honoured from the command line
   alone. A client sends it again after a lost answer, as any read (ADR-3.3), and a second sending queues no second
-  fetch: while the session's fetch is queued or running, the engine answers `queued` with its remote, and once it has
-  ended, `null`, as whenever nothing is queued.
+  fetch: while its environment's fetch is queued or running, the engine answers `queued` with its remote, and once it
+  has ended, `null`, as whenever nothing is queued.
 - **Where it runs.** On the request's thread, as every read: the engine reads whether the clone shows a fetch of the
   ledgers, whether the fetch is paused, and whether the session's fetch is queued or running; it submits the fetch to
   the serial queue as a job of its own and answers at once, without waiting for that job. Served on the serial queue,
   the answer would wait behind any side effect queued ahead of it and miss the door's deadline.
-- **The hook never waits on the fetch.** The fetch runs on the engine's serial queue after the answer, under a
-  deadline of 5 s counted from its queuing, as the command line's lazy fetch (ADR-26.2.8): a job that starts with none
-  of its 5 s left fetches nothing and counts as a failure. One session's fetch at most is queued or running per
-  engine, and a job that starts once the clone shows a fetch of the ledgers, by a command queued ahead of it, fetches
-  nothing. A failure, the deadline passed, or a remote that does not answer, starts the lazy fetch's pause, the one
-  pause of the engine (ADR-26.2.8): for 60 s neither the session's fetch nor a command's lazy fetch is attempted, since
+- **The hook never waits on the fetch.** The fetch runs on the engine's serial queue after the answer, under a deadline
+  of 5 s counted from its queuing, as the command line's lazy fetch (ADR-26.2.8): a job that starts with none of its 5 s
+  left fetches nothing and counts as a failure. One session's fetch at most is queued or running per environment
+  (ADR-3.2.2), and a job that starts once a fetch answers, by a command queued ahead of it, whichever its environment,
+  fetches nothing. A failure, the deadline passed, or a remote that does not answer, starts the lazy fetch's pause
+  (ADR-26.2.8): for 60 s neither the session's fetch nor a command's lazy fetch is attempted in that environment, since
   both reach the same remote for the same refs, and `tessr system fetch` still fetches and ends it. It changes no
   answer: the next prompt still says `unfetched`, with its line naming `tessr system fetch`. A regressed Ledger
   (`E-ALLOC-REGRESSION`) is written to the engine's log and fetches nothing.
@@ -963,7 +988,8 @@ with addresses and names instead of the `unfetched` line.
 - **A slow engine start** past the door's 1 000 ms deadline queues no fetch for that session: the `unfetched` line
   still names `tessr system fetch`, and the next session start asks again.
 - **A remote that serves no ledger** (a mirror without `refs/tessera/*`, a project before its first convergence)
-  answers the fetch all the same: each Registry is read from the files, and a new engine asks again.
+  answers the fetch all the same: each Registry is read from the files, and each environment
+  (ADR-3.2.2) asks again, once on each engine.
 
 **Alternatives rejected.**
 
@@ -984,8 +1010,8 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
 - **When.** A request of the MCP door (`X-Tessera-Door: mcp`) to a read row, and `tessr find` in a shell, where a fetch
   could bring a declared Ledger that the clone lacks, first asks for the session's fetch on the engine, as `POST
   /v1/session` does: it queues the fetch where that row would queue it, under the same gates, at most one queued or
-  running per engine, none while the lazy fetch's pause holds. Then the request waits for the queued or running fetch to
-  end, at most to that fetch's own 5 s deadline, and is served. Elsewhere it asks and waits for nothing.
+  running per environment (ADR-3.2.2), none while its lazy fetch's pause holds. Then the request waits for the queued or
+  running fetch to end, at most to that fetch's own 5 s deadline, and is served. Elsewhere it asks and waits for nothing.
 - **What it fetches and writes** is the session's fetch, unchanged: the ledgers, the reset witnesses and the floors of
   the clone's own remote by name, non-interactive, into the clone's view of that remote under `refs/tessera/`. No
   tree, index, Ledger, branch or remote is written, so the door stays read-only in ADR-12's sense: every

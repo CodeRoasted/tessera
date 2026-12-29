@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import Uninstalled, quantity, stated_version, version_witness
-from .errors import Diagnostic, TesseraError, command, fail, operand, visible
+from .errors import Diagnostic, TesseraError, command, fail, json_escaped, operand, visible
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 POLICY_FILE = "views.toml"
@@ -227,6 +227,9 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/shutdown", EFFECT),
 ))
 """Every endpoint the engine serves, once, in a fixed order that every list read from it keeps."""
+OF_NO_ENVIRONMENT = frozenset({("POST", "/v1/shutdown"), ("GET", "/v1/engine"), ("GET", "/v1/door"),
+                               ("POST", "/v1/door")})
+"""The requests of a clone's engine that run no git, and so bring no `environment` (UGD-21.4.3)."""
 _ROWS = {(row.method, row.path): row for row in ENDPOINTS}
 KEPT_STATE_READS = frozenset({("POST", "/v1/find"), ("POST", "/v1/brief"), ("POST", "/v1/hint")})
 """The three reads that the kept state is for (ADR-15.2). Over the working tree, each is a question."""
@@ -697,7 +700,8 @@ def package_witness() -> tuple[object, ...] | None:
 
 
 def canonical_json(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8", "backslashreplace")
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return json_escaped(text).encode("utf-8")
 
 
 def ledger_digest(heads: dict[str, str | None]) -> str:
@@ -881,9 +885,11 @@ def fix_path_refusal(worktree: Path, path: str) -> TesseraError | None:
     """`E-CLI-USAGE` of a `tessr fix` path operand (ADR-26.2.25.7), a repository path, `""` or `.` for the root, that
     names no file or folder of the working tree at `worktree`, lies outside it or under `.git`; None for one that
     names one. The door refuses it before an engine starts, the engine for any other caller."""
+    from . import clonefiles  # this command's alone
+
     parts = [] if path in ("", ".") else path.split("/")
     full = worktree.joinpath(*parts)
-    if ".." not in parts and parts[:1] != [".git"] and (os.path.isfile(full) or os.path.isdir(full)):
+    if ".." not in parts and parts[:1] != [".git"] and (clonefiles.is_file(full) or clonefiles.is_folder(full)):
         return None
     shown = path or "."
     return fail("E-CLI-USAGE", shown, f"{shown} names no file or folder of the working tree",

@@ -13,12 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from tessr.foundation.errors import Diagnostic, literal, operand, quoted, sent
+from tessr.foundation.errors import Diagnostic, literal, operand, quoted, sent, worded
 
 BARE = ["docs/adr", ".tessera/registries.toml#JR", "ADR-12.3", "HEAD^:docs/a.md", "origin", "Décisions", "a=b,c%d"]
 """Words a shell reads as written: a `#` or `~` inside a word is literal."""
-DOUBLE = ["Field notes", ".tessera/registries.toml#Field notes", "Founder's notes", "R&D", "a;b", "*.md", "#x", "~x",
-          "a\tb", ""]
+DOUBLE = ["Field notes", ".tessera/registries.toml#Field notes", "Founder's notes", "R&D", "a;b", "*.md", "#x", "~x", ""]
 """Words a shell would split, expand or comment out, and nothing in them is special between double quotes."""
 SINGLE = ["a$b", 'say "x"', "a`b`", "a\\b", "it's $HOME", "now!"]
 """Words holding a character that stays special between double quotes."""
@@ -44,6 +43,14 @@ def test_every_operand_reads_back_as_the_one_word(word):
     for render in (operand, quoted):
         line = f"tessr adopt {render(word)} --plan"
         assert shlex.split(line) == ["tessr", "adopt", word, "--plan"], (render.__name__, word, line, shlex.split(line))
+
+
+@pytest.mark.parametrize("word", ["a\tb", "a\nb", "a\u0085b", "a\udcffb"], ids=ascii)
+def test_no_command_holds_a_word_that_a_line_cannot_show(word):
+    # refs: ADR-26.2.24
+    for render in (operand, quoted):
+        assert worded(f"tessr adopt {render(word)} --plan") == (
+            "rename what is written above with an escape, then run the command again")
 
 
 @pytest.mark.parametrize("word", BARE)

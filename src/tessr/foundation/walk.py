@@ -2,6 +2,9 @@
 folders, so that what is judged is what is read. The walk follows links itself and keeps each one that it met: whose it is,
 and whether it stands in a git working tree. Both rules on knowledge folders are judged here, from what one walk met.
 
+For root a folder of another account, one that root's `safe.directory` names, is read as a clone of that account is
+(`opened.lent`), and what it writes in a cache is named from the folders that it holds (`opened.hold`).
+
 Where the system opens no folder (Windows), the walk names each step by its path, and nobody's owner is asked."""
 
 from __future__ import annotations
@@ -14,11 +17,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
-from . import runtime
+from . import opened, runtime
 from .errors import Diagnostic, TesseraError, file_in_next, in_next, unrepeated, visible
+from .opened import ROOT, UNREACHABLE, Misplaced, link_text
 
-ROOT = 0
-UNREACHABLE = "E-ENGINE-UNREACHABLE"
 GIT = ".git"
 LINKS = 40
 """The links followed on one way before it is taken for a ring, as Linux takes it."""
@@ -35,10 +37,11 @@ _OF_A_PROCESS = re.compile(r"/dev/fd|/proc/[0-9]+/fd")
 """The folder of what a process holds open. A name there is what a shell opened, whatever its text says (Linux)."""
 TEXT, FILE, FOLDER = "text", "file", "folder"
 """What a link stands in the place of: a text that a person writes, a file that another repository made, a folder."""
-
-
-class Misplaced(TesseraError):
-    """The refusal of a knowledge folder, of its cache or of one of its files, for whose it is or for a link."""
+TRUST_BYTES = 1 << 20
+SIGNATURE_BYTES = 1 << 16
+KNOWLEDGE_BYTES = 1 << 30
+"""The most that root reads of a trust file, of a signature and of a Knowledge base file, which another account put in a
+folder found above the current one: far above what each holds."""
 
 
 class Folder:
@@ -186,7 +189,7 @@ def walk(path: str | os.PathLike[str], start: Folder | None = None) -> Way:
                     if not stat.S_ISDIR(held.st_mode):
                         return Way(asked, tuple(links), at, (name,), held)
                 try:
-                    text = runtime.link_text(at.at(name), at.fd)
+                    text = link_text(at.at(name), at.fd)
                 except OSError as refusal:
                     raise _of(refusal, os.path.join(at.path, name)) from None
                 links.append(Link(os.path.join(at.path, name), text, found.st_uid, at, not parts))
@@ -228,15 +231,24 @@ def git_tree() -> str | None:
     stands at its top, which `Folder.trees` would hold. A door that finds its clone has asked git already (`runtime.TREE`);
     else it is asked once, at the first link that no `.git` stands above."""
     if not runtime.TREE:
-        from .gitio import Git
-
         try:
-            top = Git(Path(os.curdir)).run("rev-parse", "--show-toplevel")
-            runtime.TREE.append(top.lines[0] if top.returncode == 0 and top.lines else None)
+            runtime.TREE.append(_given_by_git())
         except TesseraError:  # this machine has no git, which gives no tree then
             runtime.TREE.append(None)
     top = runtime.TREE[0]
     return None if top is None or os.path.lexists(os.path.join(top, GIT)) else top
+
+
+def _given_by_git() -> str | None:
+    if opened.is_root():
+        from . import cloneowner  # root's alone
+
+        told = cloneowner.given(runtime.current_folder())
+        return None if told is None else str(told[0])
+    from .gitio import Git
+
+    top = Git(Path(os.curdir)).run("rev-parse", "--show-toplevel")
+    return top.lines[0] if top.returncode == 0 and top.lines else None
 
 
 def _tree_of(folder: Folder) -> str | None:
@@ -322,11 +334,19 @@ def _cached(uid: int) -> bool:
     return uid in (ROOT, os.geteuid())
 
 
+def _met(way: Way) -> list[tuple[str, int]]:
+    """What the links of `way` lead through, in order: the folder that each stands in, and the link; each with its owner."""
+    return [(place, owner) for link in way.links for place, owner in ((link.folder.path, link.folder.owner), (link.path, link.owner))]
+
+
+def _ended(way: Way) -> list[tuple[str, int]]:
+    return [(way.at.path, way.at.owner)] if not way.left else []
+
+
 def _foreign(name: str, way: Way, passes: Callable[[int], bool], ends: Callable[[int], bool]) -> str | None:
     """What of `way`, the one to `name`, belongs to neither of those that pass, as a refusal's `found` says it: a link, the
     folder that one stands in, or the folder at the end, which `ends` judges; None where all pass."""
-    met = [(place, owner) for link in way.links for place, owner in ((link.folder.path, link.folder.owner), (link.path, link.owner))]
-    end = [(way.at.path, way.at.owner)] if not way.left else []
+    met, end = _met(way), _ended(way)
     first = next(((place, owner) for place, owner in met if not passes(owner)), None) or \
         next(((place, owner) for place, owner in end if not ends(owner)), None)
     if first is None:
@@ -343,10 +363,11 @@ def _foreign(name: str, way: Way, passes: Callable[[int], bool], ends: Callable[
     return f"{visible(name)}, a link of {account(link.owner)} to {belongs}"
 
 
-def found(holder: str, folder: str, name: str) -> Way | None:
+def found(holder: str, folder: str, name: str, files: Callable[[Path], list[Path]]) -> Way | None:
     """The way to the knowledge folder `name` of the folder `folder` of `holder`, which nobody named, judged; None where the
     search goes up: nothing stands at it. Refused where one of the three is another account's, or a link on the way stands
-    in a git working tree. It can lead to no folder, which the caller refuses."""
+    in a git working tree. It can lead to no folder, which the caller refuses. For root, another account's is served where
+    root's `safe.directory` names `holder`, `files` being those of it that are read (ADR-3.2.2)."""
     try:
         top = walk(holder)
         middle = walk(folder, top.at)
@@ -360,7 +381,12 @@ def found(holder: str, folder: str, name: str) -> Way | None:
         return None
     if DESCRIPTORS:
         place = os.path.join(holder, folder)
-        for at, way in ((holder, top), (place, middle), *([(os.path.join(place, name), last)] if stands else [])):
+        ways = ((holder, top), (place, middle), *([(os.path.join(place, name), last)] if stands else []))
+        if opened.is_root():
+            other = next(((at, owner) for _, way in ways for at, owner in (*_met(way), *_ended(way)) if owner != ROOT), None)
+            if other is not None:
+                return _lent(holder, f"{folder}/{name}", *other, files)
+        for at, way in ways:
             foreign = _foreign(at, way, _ours, _ours)
             if foreign is not None:
                 raise Misplaced(Diagnostic(
@@ -372,6 +398,14 @@ def found(holder: str, folder: str, name: str) -> Way | None:
     whole = Way(os.path.join(holder, folder, name), (*top.links, *middle.links, *last.links), last.at, last.left, last.found)
     refuse_links(whole, FOLDER)
     return whole
+
+
+def _lent(holder: str, folder: str, other: str, owner: int, files: Callable[[Path], list[Path]]) -> Way:
+    """The way to the knowledge folder of another account that root's `safe.directory` names (`cloneowner.lend`)."""
+    from . import cloneowner  # root's alone
+
+    kept = cloneowner.lend(holder, folder, other, owner, files)
+    return Way(os.path.join(holder, folder), (), Folder(kept.path, os.dup(kept.fd), "", ()), (), None)
 
 
 def _outside(holder: str, then: str) -> str:
@@ -395,13 +429,15 @@ def _closed(refusal: OSError, holder: str) -> Misplaced:
 
 def enter_cache(root: str, below: tuple[str, ...]) -> Folder:
     """The folder `below`, a path of names, of the cache folder `root` opened, those that are not there made, and its files
-    named from there for as long as it is kept (`runtime.spot`). `root` belongs to the account or to root, or else the nearest folder above
+    named from there for as long as it is kept (`opened.spot`). `root` belongs to the account or to root, or else the nearest folder above
     it that is there; each folder below it, to the account."""
     at, place = _kept(root, None, _cached), root
     for name in below:
         place = os.path.join(place, name)
         at = _kept(place, at, lambda uid: uid == os.geteuid())
-    runtime.OPEN[place] = at
+    if opened.is_root():
+        opened.hold([opened.Folder(os.path.abspath(place), os.dup(at.fd), own=True)], ROOT)
+    opened.OPEN[place] = at
     return at
 
 
@@ -422,6 +458,8 @@ def _kept(place: str, above: Folder | None, ends: Callable[[int], bool]) -> Fold
 
 def _refuse_cache(place: str, way: Way, ends: Callable[[int], bool]) -> None:
     foreign = _foreign(place, way, _cached, ends)
+    if foreign is not None and opened.is_root():
+        raise opened.foreign_cache(visible(place), foreign)
     if foreign is not None:
         raise Misplaced(Diagnostic(
             UNREACHABLE, visible(place), "tessr keeps the cache of a knowledge folder only in a folder that nobody else can change",
@@ -462,32 +500,45 @@ def names(folder: Folder) -> list[str]:
         raise _closed(OSError(code, os.strerror(code), folder.path), os.sep) from None
 
 
-def read(way: Way) -> bytes:
+def read(way: Way, limit: int = KNOWLEDGE_BYTES) -> bytes:
     """The bytes of the file that `way` ends at, from the folder it stands in, and through no link put there since. What is no
-    ordinary file is refused, and not waited for, but for what a shell opened."""
-    opened = _OF_A_PROCESS.fullmatch(way.at.path) is not None
+    ordinary file is refused, and not waited for, but for what a shell opened. In a folder of another account that root reads
+    (`opened.lent`), so is a file that its owner may not read, or of more than `limit` bytes."""
+    if opened.lent(way.at.path):
+        with opened.stream(way.path) as file:
+            data = file.read(limit + 1)
+        if len(data) > limit:
+            raise OSError(errno.EFBIG, f"more than {limit} bytes", way.path)
+        return data
+    held = _OF_A_PROCESS.fullmatch(way.at.path) is not None
     try:
         if way.found is None:
             code = errno.ENOENT if way.left else errno.EISDIR
             raise OSError(code, os.strerror(code))
-        _ordinary(way.found, opened)
+        _ordinary(way.found, held)
         if way.at.fd is None:
             return runtime.read_bytes(Path(way.path))
-        flags = os.O_RDONLY | os.O_CLOEXEC if opened else _UNWAITED
+        flags = os.O_RDONLY | os.O_CLOEXEC if held else _UNWAITED
         with open(way.at.at(way.left[0]), "rb", opener=lambda name, _: os.open(name, flags, dir_fd=way.at.fd)) as file:
-            _ordinary(os.fstat(file.fileno()), opened)
+            _ordinary(os.fstat(file.fileno()), held)
             return file.read()
     except OSError as refusal:
         raise _of(refusal, way.path) from None
 
 
-def _ordinary(found: os.stat_result, opened: bool) -> None:
-    if not opened and not stat.S_ISREG(found.st_mode):
+def _ordinary(found: os.stat_result, held: bool) -> None:
+    if not held and not stat.S_ISREG(found.st_mode):
         raise OSError(errno.EINVAL, "no ordinary file")
 
 
 def inside(folder: Folder, name: str, what: str) -> Way:
-    """The way to the file `name` of a knowledge folder, refused through a link of a git working tree."""
+    """The way to the file `name` of a knowledge folder, refused through a link of a git working tree, and through any link in
+    a folder of another account that root reads (`opened.lent`)."""
+    if opened.lent(folder.path):
+        found = folder.stat(name)
+        if found is not None and stat.S_ISLNK(found.st_mode):
+            raise opened.linked(os.path.join(folder.path, name), "file")
+        return Way(os.path.join(folder.path, name), (), folder, (name,), found)
     way = walk(name, folder)
     refuse_links(way, what)
     return way

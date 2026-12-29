@@ -28,6 +28,7 @@ folder that holds it. Otherwise the command is refused `E-ENGINE-UNREACHABLE`:
   Windows share can. On Windows no owner is checked: name the folder yourself.
 - **In a container or a sandbox that maps only some accounts,** all the others show as one, which is never taken for
   you: name the folder, and know that such accounts, if they share a cache directory, are not told apart there.
+- **To root,** the folder of another account is refused until root trusts it (UG-19.1).
 
 When it starts, the engine merges every `*.kb.zip` of the folder by the code `tessr kb merge` runs, and serves the
 result from memory: a merged file in the folder is read as its parts. What the merge refuses is left out and the rest

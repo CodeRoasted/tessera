@@ -20,11 +20,13 @@ from support.world import World, write_lf
 HARMLESS = "x;y"
 NAMES = {"U+0085": "a\u0085b", "U+2028": "a\u2028b", "U+2029": "a\u2029b", "byte 0xFF": "a\udcffb"}
 WRITTEN = {"U+0085": r"a\x85b", "U+2028": r"a\u2028b", "U+2029": r"a\u2029b", "byte 0xFF": r"a\udcffb"}
-"""`\\udcff` is how Python writes the byte 0xFF in an argument."""
+"""The forms of UGD-20.1."""
 LEDGERS, FLOORS = "refs/tessera/alloc/", "refs/tessera/floor/"
 PUSHED = {"a commit under alloc": (LEDGERS, "refs/heads/main"), "a commit under floor": (FLOORS, "refs/heads/main"),
           "a commit under reset": ("refs/tessera/reset/dec/", "refs/heads/main"),
           "a Ledger's copy under alloc": (LEDGERS, LEDGERS + "rulings")}
+NAMED = {"a commit under alloc": 1, "a commit under floor": 0, "a commit under reset": 0, "a Ledger's copy under alloc": 1}
+"""How many times `status` names the ref: once under alloc, where it stands as a Ledger; never as a floor or a reset."""
 COMMANDS = {"fetch": ("system", "fetch"), "status": ("status",), "status --json": ("status", "--json"),
             "check": ("check",), "mint": ("mint", "dec", "Two"), "clear": ("setup", "clear", "--plan"),
             "sync": ("sync",), "reset": ("ledger", "reset", "dec", "--plan"), "converge": ("setup", "converge")}
@@ -78,7 +80,7 @@ def test_a_stranger_s_ref_stops_no_command(world, harmless, where, name):
     found, shown = pushed(world, where, NAMES[name])
     assert found == meant
     assert all(char.isprintable() or char == "\n" for char in shown), repr(shown)
-    assert shown.count(WRITTEN[name]) == listed.count(HARMLESS), shown
+    assert (listed.count(HARMLESS), shown.count(WRITTEN[name])) == (NAMED[where], NAMED[where]), (listed, shown)
     assert shown.count("refs/tessera/") == listed.count("refs/tessera/"), shown
 
 

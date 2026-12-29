@@ -24,9 +24,9 @@ from ..citations.citations import citation_table, scan_bytes, token_pattern
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
-from ..foundation import leftout
+from ..foundation import acted, leftout
 from ..foundation.errors import Blank, TesseraError, adoption, fail, operand, renaming
-from ..foundation.gitio import Completed, Git, push_refusal
+from ..foundation.gitio import Completed, Git, push_refusal, unrepeated
 from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
@@ -123,6 +123,8 @@ class Plan:
     acts: tuple[ledger.Recorded, ...] = ()
     """The acts E records, each Entry's and name's generations read from the heads it joins (`ledger.joined_acts`,
     ADR-34.2.4)."""
+    mark: str | None = None
+    """This clone's mark as the plan judged it, None for none."""
 
     @property
     def empty(self) -> bool:
@@ -142,7 +144,7 @@ class Request:
 
 
 def remote_error(remote: str, message: str, result: Completed):
-    found = (result.stderr + result.stdout).decode("utf-8", "replace").strip() or "no output from git"
+    found = unrepeated(result.stderr + result.stdout).decode("utf-8", "replace").strip() or "no output from git"
     return fail("E-ALLOC-REMOTE", remote, message, "a reachable remote that accepts refs/tessera/*", found,
                 f"check that this clone reaches the remote: git ls-remote {operand(remote)}")
 
@@ -503,8 +505,8 @@ class Reset:
                                  "source": source} for index, (value, source) in enumerate(witnesses)],
                   "floor": floor, "floor_set_by": set_by}
         if joining:
-            return self._joined(request, registry, common, remote_head, parents, unread, read_from, heads, floor,
-                                epoch, gone, stopped, lost, raising)
+            return replace(self._joined(request, registry, common, remote_head, parents, unread, read_from, heads, floor,
+                                        epoch, gone, stopped, lost, raising), mark=seen)
         rows, kept, retired, removed, released, carried, by_path = self._rows(
             registry, heads, history, numbers, _only_deleted(remote_head, parents, floor))
         if request.unknown == "released":
@@ -556,7 +558,7 @@ class Reset:
                     tuple(rows[number] for number in sorted(rows)), floor, epoch, prefixes,
                     tuple(sorted(successors.items())), tuple(number for number, _ in released),
                     tuple(sorted({pair for head in heads for pair in head.drafts})), tuple(read_from),
-                    acts=ledger.joined_acts(heads, rows.values(), (), lambda head, row: row.number))
+                    acts=ledger.joined_acts(heads, rows.values(), (), lambda head, row: row.number), mark=seen)
 
     def _kept_twice(self, registry: Registry, heads: list[LedgerHead], kept: list[int], rows: dict[int, Row]) -> dict[str, Any]:
         """The kept numbers that two histories gave to one place under titles that differ, each with those titles
@@ -914,7 +916,8 @@ class Reset:
             remote = self.state.remote
             self.git.check("update-ref", f"refs/tessera/fetched/{remote}/{key}", commit)
             self.git.check("update-ref", f"{fetched_reset_prefix(remote, key)}{plan.epoch}", commit)
-        self.runtime.set_high_water(key, commit, plan.counter)
+        acted.land(key, [f"reset at {commit[:12]}"])
+        Allocator(self.git, self.runtime, self.state).reset_mark(key, commit, plan.counter, plan.mark)
 
     def _lost(self, key: str, plan: Plan, commit: str, alloc: str, created: str, result: Completed,
               back: dict[str, str | None]) -> TesseraError:

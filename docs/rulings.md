@@ -131,7 +131,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** A mint cycle allocates every request waiting in the engine's queue in one Ledger commit, so a burst costs one push; a lost race is retried within a time budget (30 s by default) instead of a fixed count of attempts.
+**Decision:** A mint cycle allocates every request of one environment waiting in the engine's queue in one Ledger commit, so a burst from one environment costs one push; a lost race is retried within a time budget (30 s by default) instead of a fixed count of attempts.
 
 **Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
 
@@ -2915,3 +2915,12 @@ AC-594; AC-595; AC-598; AC-612; AC-613.
 2. Ambiguity is always resolved by the user: where one state can mean two things, Tessera asks, and changes nothing.
 
 **Informs:** ADR-2.2; ADR-6.2.
+
+## RUL-218 — Root is refused where its git does not check who owns a clone
+
+**Date:** 2026-12-25.
+
+**Decision:** Tessera refuses to run as root where the git that it would run does not check who owns a clone. The
+refusal says why and what to do, and no flag or setting avoids it.
+
+**Informs:** ADR-3.2.2.

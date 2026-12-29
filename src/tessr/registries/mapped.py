@@ -244,7 +244,7 @@ class _Versions:
         return self._links[path]
 
     def _listed(self, tip: str, path: str, *options: str) -> list[str]:
-        return self.git.check("rev-list", *options, tip, "--", Pathspec(f":(literal){path}")).text.splitlines()
+        return self.git.check("rev-list", *options, tip, "--", Pathspec(f":(literal){path}")).lines
 
     def _held(self, commits: Iterable[str], path: str) -> dict[str, bytes | None]:
         missing = [commit for commit in commits if (commit, path) not in self._read]

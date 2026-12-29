@@ -440,6 +440,11 @@ holds one of these:
 
 It then judges again, and answers the second judgement alone.
 
+Where a fetch found that the remote holds no Ledger yet, the Tessera engine remembers it for every later command of the
+clone. So `check` and the commit hook judge the files at once, and fetch again only to refuse, or once your Default
+branch has moved, the remote or its URL has changed, or the engine was started again. If a teammate has started the
+ledgers meanwhile, run `tessr system fetch`.
+
 The run fetches the ledgers, the reset refs and the floor refs, as a mint fetches them (`tessr help system fetch`).
 It never fetches the Default branch, so the configuration and `--tree default` stay those the first judgement read.
 Each Ledger head is checked against the clone's High-water mark, and a Ledger that moved backwards ends the run with
@@ -471,9 +476,9 @@ Offline, the fetch has 5 s, counted from the moment the run asks for it. Its wai
 the Tessera engine is included. When the fetch fails or runs out of time, the run answers its first judgement, with
 the `next:` lines of section 1.8.2 and the stamp's line ending `ledgers <12 hex>`, as a run that never tried.
 
-Once a fetch has failed or run out of time, the engine tries no lazy fetch for 60 s. Each run in those 60 s answers
-at once, with the bytes a failed fetch gives. `tessr sync` and `tessr system fetch` always fetch, and one that
-succeeds ends the 60 s. So does `tessr system engine stop`.
+Once a fetch has failed or run out of time, the engine tries no lazy fetch for 60 s for a run of the same environment.
+Each such run in those 60 s answers at once, with the bytes a failed fetch gives. `tessr sync` and `tessr system fetch`
+always fetch, and one that succeeds ends the 60 s. So does `tessr system engine stop`.
 
 When the working tree or the index changes while the fetch runs, the run also answers its first judgement, so an
 answer never mixes two states of your files.
@@ -725,7 +730,7 @@ printf '\n[citations]\nexclude = ["docs/fixtures/**"]\n' >> .tessera/registries.
 ```
 $ tessr check
 ✓ 0 findings
-stamp: worktree 532f1e9b0607, 1 path differs (41e33bc99c0b) · worktree (declares notes) · ledgers a603d105ad6f
+stamp: worktree 532f1e9b0607, 1 path differs (41e33bc99c0b) · worktree (declares notes) · ledgers a603d105ad6f (fetched earlier)
 ```
 
 Any other change mixed with one of the four is refused before C2. The refusal's `next:` names the parts in an order
@@ -1714,7 +1719,8 @@ UGD-4 gives the computation, under `ledger_digest`. Two clones holding the same 
 The part is followed by:
 
 - ` (fetched by this run)` after a lazy fetch;
-- ` (stated fetched)` under `check --fetched`, where that statement is taken (UGD-7.1.8.3).
+- ` (stated fetched)` under `check --fetched`, where that statement is taken (UGD-7.1.8.3);
+- ` (fetched earlier)` where your clone's last fetch found that the remote holds no Ledger yet for a declared Registry.
 
 `check`'s lazy fetch is described in UGD-7.1. `brief` fetches when the Address you asked for stood above this clone's
 view. It never fetches in Local mode, where the ledgers live in your repository with no remote
@@ -1908,7 +1914,7 @@ The text is for people. A script reads `--json`, which prints this object canoni
 
 | Key | Value, or when it is present |
 |---|---|
-| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` where the stamp says `stated fetched`, else `null` |
+| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` where the stamp says `stated fetched`, `"earlier"` where it says `fetched earlier`, else `null` |
 | `ledgers` | the heads the stamp line's digest is computed from |
 | `configuration` | holds `baseline`, `{"declared", "read_at"}` or `null` (UGD-7.1) |
 | `sync` | `{"count"}`, present when `--tree staged` prints the sync notice |

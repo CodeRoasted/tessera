@@ -782,8 +782,8 @@ A Scope that cannot be fetched is never an error.
 - The fetch a command-line `check`, `brief` or `resolve` makes by itself also stops after 60 s. It leaves the store
   as it was, and prints
   `tessr: notice[scope]: logcraft: the fetch takes longer than a check waits: run tessr system fetch`.
-- After a failure, that fetch skips the Scope for ten minutes, and its notice adds `not fetched again until <time>`.
-  `tessr system fetch` and `tessr sync` always try.
+- After a failure, that fetch skips the Scope for ten minutes in the same environment, and its notice adds `not fetched
+  again until <time>`. `tessr system fetch` and `tessr sync` always try.
 - A tip of an older schema is read and judged as any other when a version of `tessr` on the package index has carried
   that schema. So you may upgrade `tessr` before the Scope's own repository does.
 - A tip your build cannot read is kept out: its schema is newer than your build's, or older and never released. Its
@@ -1745,6 +1745,7 @@ tips and a new introducing commit.
 
 - The changed set is `git --no-replace-objects diff-index --ignore-submodules=none --name-only --no-renames HEAD`
   (working tree) or the same with `--cached` (staged), intersected with the files holding Citation lines in that tree.
+  For root, `none` is `dirty` (UG-19.1).
 - `HEAD`'s attributions are first brought current from the last-seen tip, for the lines of `HEAD`'s Citation table
   in the paths of the judged lines and no other. The judged lines are the judgement's own: for a `--changed` check,
   the citations `--changed` selects (`tessr help check`).

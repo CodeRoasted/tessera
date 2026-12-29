@@ -10,7 +10,6 @@ cannot be read is an answer too (`Left.unread`): it never ends the hook."""
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -18,9 +17,10 @@ from itertools import count
 from pathlib import Path
 from typing import Any, TypeVar
 
-from ..foundation import toml
+from ..foundation import clonefiles, toml
 from ..foundation.errors import TesseraError, cause_of, fail
 from ..foundation.gitio import SQUASHED, Git, Pathspec, StoredCommits, read_message, serve
+from ..foundation.opened import is_root
 from ..foundation.wire import REGISTRIES_FILE
 
 COMMAND = "tessr system post-rewrite"
@@ -51,7 +51,7 @@ def old_tips(git: Git, word: str, given: bytes) -> list[str]:
     `given`, the hook's standard input, lists, else the heads of that list. With no list, or one cut before it names an old
     commit, git's own record alone, and `E-CLI-USAGE` where it has none. None when nothing was rewritten, or when the amend is a step of a rebase still in
     progress."""
-    underway = [folder for name in UNDERWAY if (folder := git.git_dir() / name).is_dir()]
+    underway = [folder for name in UNDERWAY if clonefiles.is_folder(folder := git.git_dir() / name)]
     if word != REBASE and underway:
         return []
     pairs = [line.split()[:2] for line in given.decode("ascii", "replace").splitlines() if line.strip()]
@@ -72,8 +72,7 @@ def old_tips(git: Git, word: str, given: bytes) -> list[str]:
 
 def _kept(git: Git, folder: Path) -> str | None:
     """The tip the branch had, as git keeps it in `folder` while a rebase runs."""
-    path = folder / "orig-head"
-    kept = path.read_text("ascii", "replace").strip() if path.is_file() else ""
+    kept = (clonefiles.held(folder / "orig-head") or b"").decode("ascii", "replace").strip()
     return git.revision(kept) if _ID.fullmatch(kept) else None
 
 
@@ -99,7 +98,7 @@ def holds_squash(git: Git) -> bool:
     line for one, no merge is in progress, as one is while the hook runs for a merge commit, and `HEAD` did not move, as
     it does in a fast-forward."""
     folder = git.git_dir()
-    if (folder / "MERGE_HEAD").is_file():
+    if clonefiles.is_file(folder / "MERGE_HEAD"):
         return False
     if (read_message(folder / "SQUASH_MSG") or b"").split(b"\n", 1)[0] != SQUASHED:
         return False
@@ -184,13 +183,14 @@ def left_tips(git: Git, folder: Path) -> Left:
 
 
 def _left(git: Git, folder: Path) -> Left:
-    if any(os.path.lexists(folder / name) for name in APART):
+    if any(clonefiles.exists(folder / name) for name in APART):
         return Left([])
-    logs = _Reftable(git) if (_common(folder) / "reftable").is_dir() else _Files(folder, _common(folder))
+    common = git.shared_dir() if is_root() else _common(folder)
+    logs = _Reftable(git) if clonefiles.is_folder(common / "reftable") else _Files(folder, common)
     branch = logs.branch()
     if branch is None:
         return Left([])
-    commits = _Commits(git, StoredCommits(_common(folder)))
+    commits = _Commits(git, StoredCommits(common))
     tips, lost = _steps_back(logs, branch, commits)
     try:
         heads = _heads(tips, logs.head(branch) if tips else None, commits)
@@ -210,7 +210,8 @@ def _heads(tips: list[str], head: str | None, commits: "_Commits") -> list[str]:
 
 
 def _common(folder: Path) -> Path:
-    """The git directory that the worktrees of a clone share, from the one of a worktree."""
+    """The git directory that the worktrees of a clone share, from the one of a worktree. Root asks git,
+    which checks who owns it."""
     beside = folder / "commondir"
     return folder / beside.read_text("utf-8").strip() if beside.is_file() else folder
 
@@ -323,26 +324,26 @@ class _Files:
 
     def branch(self) -> str | None:
         """The branch checked out, None on a detached `HEAD`."""
-        head = (self.folder / "HEAD").read_text("utf-8", "surrogateescape").strip()
+        head = clonefiles.text(self.folder / "HEAD", "surrogateescape").strip()
         opened = f"ref: {BRANCHES}"
         return BRANCHES + head[len(opened):] if head.startswith(opened) else None
 
     def head(self, branch: str) -> str | None:
         """The commit `branch` is at."""
-        path = self.common / branch
-        if path.is_file():
-            return path.read_text("ascii", "replace").strip()
+        held = clonefiles.held(self.common / branch)
+        if held is not None:
+            return held.decode("ascii", "replace").strip()
         return next((oid for oid, name in self._packed() if name == branch), None)
 
     def steps(self, name: str) -> list[Step]:
         """The entries of the reflog of `name`, the last first; none where the clone keeps none."""
         path = (self.folder if name == "HEAD" else self.common) / "logs" / name
         try:
-            lines = path.read_bytes().split(b"\n")
+            lines = clonefiles.content(path).split(b"\n")
         except (FileNotFoundError, NotADirectoryError):
             return []
         except OSError:
-            if path.is_dir():
+            if clonefiles.is_folder(path):
                 return []
             raise
         return [(found.group(1).decode("ascii"), found.group(2).decode("ascii")) for line in reversed(lines)
@@ -351,16 +352,16 @@ class _Files:
     def branches_at(self, commit: str) -> Iterator[str]:
         """The branches that may point at `commit`: each whose file names it, and each the packed refs give it."""
         root = self.common / "refs" / "heads"
-        for path in sorted(root.rglob("*")):
-            if path.is_file() and path.read_bytes().strip() == commit.encode("ascii"):
+        for path in sorted(Path(below, name) for below, _, names in clonefiles.walk(root) for name in names):
+            if (clonefiles.held(path) or b"").strip() == commit.encode("ascii"):
                 yield BRANCHES + path.relative_to(root).as_posix()
         for oid, name in self._packed():
             if oid == commit and name.startswith(BRANCHES):
                 yield name
 
     def _packed(self) -> Iterator[tuple[str, str]]:
-        packed = self.common / "packed-refs"
-        for line in packed.read_text("utf-8", "surrogateescape").splitlines() if packed.is_file() else ():
+        packed = clonefiles.held(self.common / "packed-refs") or b""
+        for line in packed.decode("utf-8", "surrogateescape").split("\n"):
             oid, _, name = line.partition(" ")
             yield oid, name
 
@@ -374,7 +375,7 @@ class _Reftable:
     """How many entries of a reflog one process is asked for."""
 
     def branch(self) -> str | None:
-        name = self.git.run("symbolic-ref", "--quiet", "HEAD").text.strip()
+        name = self.git.run("symbolic-ref", "--quiet", "HEAD").name
         return name if name.startswith(BRANCHES) else None
 
     def head(self, branch: str) -> str | None:

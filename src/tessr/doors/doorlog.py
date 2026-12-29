@@ -24,9 +24,12 @@ from pathlib import Path
 from typing import Any, Callable, NoReturn
 
 from .. import product_version, quantity
+from ..foundation import denied, cloneowner
+from ..foundation.errors import TesseraError, json_escaped, visible
 from ..foundation.gitio import Git
 from ..foundation.lock import exclusive, open_lock
 from ..foundation.logstamp import stamp
+from ..foundation.opened import is_root, make_folder, open_private, spot
 from ..foundation.runtime import BINARY, rename, write_all
 from ..foundation.wire import build_digest
 
@@ -47,13 +50,13 @@ PIPE_READ = 4096
 
 def quoted(value: object) -> str:
     """A value the client chose, as a JSON string (or JSON value), so that no control character in it starts a line."""
-    return json.dumps(value, ensure_ascii=False)
+    return json_escaped(json.dumps(value, ensure_ascii=False))
 
 
 def bare(text: str) -> str:
     """`text` as it reads when it holds no control character, else as a JSON string: a path or a method the client's
     message carries, written as the person knows it while it cannot break a line."""
-    return quoted(text) if any(ord(char) < 0x20 or ord(char) == 0x7f for char in text) else text
+    return quoted(text) if "\t" in text or visible(text) != text else text
 
 
 def milliseconds(seconds: float) -> int:
@@ -63,6 +66,15 @@ def milliseconds(seconds: float) -> int:
 def outcome_text(kind: str, codes: str | None) -> str:
     """`answered`, `cancelled`, or `refused` and `failed` with the codes that refused or failed the request."""
     return kind if codes is None else f"{kind} {codes}"
+
+
+def _of_clone(cwd: Path) -> tuple[Path, Path] | None:
+    """The working tree that `cwd` is in and its git directory; None in none."""
+    if is_root():
+        return cloneowner.found(cwd)
+    found = Git(cwd).run("rev-parse", "--absolute-git-dir", "--show-toplevel")
+    lines = found.lines if found.returncode == 0 else []
+    return (Path(lines[1]), Path(lines[0])) if len(lines) == 2 else None
 
 
 class DoorLog:
@@ -90,20 +102,25 @@ class DoorLog:
     def opened(cls, door: str, cwd: Path, terminal: bool) -> tuple[DoorLog, Path | None]:
         """The log of the clone `cwd` is in, `$GIT_DIR/tessera/<door>.log`, with its lock file opened, and that clone;
         no log and no clone for a `cwd` in no git working tree."""
-        found = Git(cwd).run("rev-parse", "--absolute-git-dir", "--show-toplevel")
-        lines = found.text.splitlines() if found.returncode == 0 else []
-        if len(lines) != 2:
-            return cls(door, None, f"{cwd.as_posix()} is in no git working tree", None, terminal), None
-        path = Path(lines[0]) / "tessera" / f"{door}.log"
         try:
-            path.parent.mkdir(exist_ok=True)
+            found = _of_clone(cwd)
+        except TesseraError as refusal:
+            return cls(door, None, refusal.diagnostics[0].message, None, terminal), None
+        if found is None:
+            return cls(door, None, f"{visible(cwd.as_posix())} is in no git working tree", None, terminal), None
+        clone, git_dir = found
+        path = git_dir / "tessera" / f"{door}.log"
+        try:
+            if denied.looks() and not path.parent.is_dir() and denied.killed(git_dir, [path.parent.name]) is not None:
+                return cls(door, None, "a line that moves .git/tessera was stopped", None, terminal), clone
+            make_folder(path.parent, parents=False)
             lock_fd = open_lock(path.with_name(f"{path.name}.lock"))
-        except OSError as exc:
+        except (OSError, TesseraError) as exc:
             log = cls(door, None, None, None, terminal)
             log._unwritable(path, exc)
             log.tell()
-            return log, Path(lines[1])
-        return cls(door, path, None, lock_fd, terminal), Path(lines[1])
+            return log, clone
+        return cls(door, path, None, lock_fd, terminal), clone
 
     def start(self, where: str) -> None:
         """The `start` line: the package's version, its build, whether standard input is a terminal or a pipe, and
@@ -114,7 +131,7 @@ class DoorLog:
     def notice(self, head: tuple[str, str]) -> None:
         """On a terminal, the door's three lines on standard error (UGD-5): `head`, what it is and how to stop it,
         then where its log is, or why it has none."""
-        shown = f"log: {self.path.as_posix()}" if self.path is not None else f"log: none, {self.absent}"
+        shown = f"log: {visible(self.path.as_posix())}" if self.path is not None else f"log: none, {self.absent}"
         with self.lock:
             sys.stderr.write("".join(f"{line}\n" for line in (*head, shown)))
             sys.stderr.flush()
@@ -134,7 +151,7 @@ class DoorLog:
             try:
                 self._append(data.encode("utf-8"))
                 self.wrote = True
-            except OSError as exc:
+            except (OSError, TesseraError) as exc:
                 self._unwritable(self.path, exc)
                 self.path = None
                 self.tell()
@@ -143,22 +160,23 @@ class DoorLog:
         assert self.path is not None and self.lock_fd is not None
         with exclusive(self.lock_fd):
             try:
-                size = os.stat(self.path).st_size
+                with spot(self.path) as at:
+                    size = os.stat(at.name, dir_fd=at.folder).st_size
             except FileNotFoundError:
                 size = 0
             if size and size + len(data) > LOG_LIMIT:
                 rename(self.path, self.path.with_name(f"{self.path.name}.1"))
-            fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY, 0o644)
+            fd = open_private(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY, 0o644)
             try:
                 write_all(fd, data)
             finally:
                 os.close(fd)
 
-    def _unwritable(self, path: Path, exc: OSError) -> None:
+    def _unwritable(self, path: Path, exc: OSError | TesseraError) -> None:
         """The log at `path` cannot be written: the door goes on without it and never writes it again, the failure told
         once (`tell`), `, from now on` once the log has taken a line of this process (UGD-5)."""
-        reason = exc.strerror or type(exc).__name__
-        self.absent = f"{path.as_posix()} cannot be written ({reason})"
+        reason = (exc.strerror or type(exc).__name__) if isinstance(exc, OSError) else exc.diagnostics[0].expected + " is needed"
+        self.absent = f"{visible(path.as_posix())} cannot be written ({reason})"
         self.untold = f"{self.absent}, from now on" if self.wrote else self.absent
 
     def tell(self) -> None:

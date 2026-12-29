@@ -31,7 +31,8 @@ Deleting the directory by hand does the same, with or without a running engine.
 
 ## 3. The record cache
 
-The engine keeps the records it reads and writes in memory, bounded by a byte budget. The budget is 64 MiB by default,
+The engine keeps the records it reads and writes in memory, bounded by a byte budget. They depend on content alone, so
+commands of every environment share them. The budget is 64 MiB by default,
 set per user by the environment variable `TESSR_RECORD_CACHE_BYTES` (UG-19.1). `0` caches nothing.
 
 To make room for a record it missed, a command evicts only a record that neither it nor the command before it read or
@@ -43,8 +44,10 @@ each of those.
 
 ## 4. The language server's graph
 
-The language server keeps the last graph it built in the engine's memory. It reuses that graph while nothing it reads
-has changed: your files, your git index, your refs, your git configuration, your open buffers.
+The language server keeps the last graph it built in the engine's memory, one for each environment that an editor runs
+in. It reuses that graph while nothing it reads has changed: your files, your git index, your refs, your git
+configuration, your open buffers. A program that git runs for a file, such as a clean filter, is not watched: after you
+replace one, a hover can show the earlier text until the file changes.
 
 If a hover, a definition or a colour ever lags your tree while `check` is current, that is a defect. `tessr system
 index rebuild` or `tessr system engine stop` clears it, and the engine log helps report it.

@@ -556,7 +556,7 @@ def test_ac271_a_log_that_fails_mid_session_is_told_once_and_written_no_more(wor
     with Door(world, clone, door, launcher=BOUND) as served:
         served.initialize(clone)
         served.reply(served.refused_request(clone))
-        before = within(lambda: logged(log, b": request "), "the refusal before the failure, logged")
+        before = within(lambda: logged(log, b": refused "), "the refusal before the failure, logged")
         log.chmod(0o444)
         try:
             for _ in range(2):

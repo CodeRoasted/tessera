@@ -258,7 +258,7 @@ class _GitHandler(BaseHTTPRequestHandler):
         for header in ("Content-Encoding", "Git-Protocol"):
             if header in self.headers:
                 cgi["HTTP_" + header.upper().replace("-", "_")] = self.headers[header]
-        done = run_bounded(["git", "http-backend"], input=body, env=cgi, capture_output=True)
+        done = run_bounded(["git", "http-backend"], input=body, env=cgi, cwd=repository.bare, capture_output=True)
         assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
         fields, payload = [], done.stdout
         while True:

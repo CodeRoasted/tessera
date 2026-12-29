@@ -22,6 +22,7 @@ from typing import Any, Callable, TypeVar
 
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
 from ..config.declare import KEY
+from ..foundation import acted
 from ..foundation.errors import NOWHERE, TesseraError, branch_in_next, fail, in_next, operand, visible
 from ..foundation.gitio import Completed, Git, push_refusal, reads_overlaid
 from ..foundation.runtime import Runtime, said
@@ -42,6 +43,7 @@ having passed as well (ADR-2.2, *The bound*): a floor on the races the refusal s
 with no setting; it changes by a measurement (RUL-201)."""
 
 
+OFFLINE = "if you work offline: run the command again with --provisional"
 MARK_NEXT = "fix the cause, then write the mark: tessr system fetch"
 """The `next:` of a mark that could not be written after a push (ADR-2.2), but for a sync's and a validation's."""
 MARK_AGAIN: ContextVar[str] = ContextVar("mark_again", default=MARK_NEXT)
@@ -72,6 +74,24 @@ def converging(registry: str) -> Iterator[None]:
         raise
     except TesseraError as refused:
         raise ConvergenceRefusal(refused, registry) from refused
+
+
+class NotReadBack(TesseraError):
+    """The refusal of a push that could not be read back: the clone does not know whether it landed. `given`, by key, the commit
+    pushed and what it would give, which nothing names as landed (ADR-2.2, *A refusal stops the command*)."""
+
+    def __init__(self, refused: TesseraError):
+        super().__init__(refused.diagnostics if refused.is_list else refused.diagnostics[0])
+        self.given: dict[str, tuple[str, Any]] = {}
+
+    def of_mint(self, ids: Sequence[str], commit: str, again: str) -> TesseraError:
+        """This refusal as a mint gives it: `ids`, which `commit` may have taken, and the same mint, `again`, which takes new
+        ones."""
+        tail = f"; {', '.join(ids)} may be taken, by commit {commit[:12]}"
+        then = f"if this clone should reach the remote, once it answers: {again}; {OFFLINE}"
+        said = [replace(diagnostic, message=diagnostic.message + tail,
+                        next=then if diagnostic.code == "E-ALLOC-REMOTE" else diagnostic.next) for diagnostic in self.diagnostics]
+        return TesseraError(said if self.is_list else said[0])
 
 
 class Gone(ConvergenceRefusal):
@@ -141,8 +161,8 @@ JOINING = "the reset's plan joins both histories; never force-push a ledger"
 
 @dataclass(frozen=True)
 class Advance:
-    """One mark a command's read moves (ADR-2.2, rule 2): the Ledger `registry`, its `mark` as the read found it (None
-    for none), and the `head` the read read, which descends from it, with its `counter`."""
+    """One mark a command moves (ADR-2.2, rule 2): the Ledger `registry`, the `mark` that `head` was judged by (None for
+    none), and that `head`, which descends from it, with its `counter`."""
 
     registry: str
     mark: str | None
@@ -150,43 +170,23 @@ class Advance:
     counter: int
 
 
-def advances(git: Git, runtime: Runtime, remote: str, local_mode: bool, heads: dict[str, str]) -> list[Advance]:
-    """Rule 2 of the High-water mark (ADR-2.2), read where the command read: each Ledger of `heads`, heads it read in
-    the view of `remote` (this clone's own refs in `local_mode`), whose head descends from its mark, or that has no
-    mark, with what its mark becomes; never a head that does not descend from it. None while the High-water file does
-    not read, nor while a line of Tessera's stands under another remote or names another remote's view
-    (`fetchlines.foreign`): the view may then hold what that remote served."""
-    marks = runtime.high_water_read()
-    if marks is None or not heads or (not local_mode and fetchlines.foreign(git, remote)):
-        return []
-    moved = {}
-    for registry in sorted(heads):
-        head = heads[registry]
-        mark = marks.get(registry, {}).get("ledger")
-        if head == mark:
-            continue
-        if mark is not None and not (git.has_commit(mark) and git.is_ancestor(mark, head)) \
-                and ledger.ledger_marks(git, {registry: marks[registry]}):
-            continue
-        moved[registry] = mark
-    read = ledger.read_heads(git, [heads[registry] for registry in moved]) if moved else {}
-    return [Advance(registry, mark, heads[registry], found.counter) for registry, mark in moved.items()
-            if (found := read[heads[registry]]) is not None and found.registry == registry]
-
-
 def advance(runtime: Runtime, moves: list[Advance]) -> list[str]:
-    """Write `moves` (`advances`) to the High-water file, each only while its mark is still the one the read found: a
-    move that arrives after a fetch, or another command, took the mark elsewhere changes nothing. It reads no object,
-    so it leaves nothing behind it. Answers the keys moved."""
-    marks = runtime.high_water_read()
-    if marks is None:
+    """Write `moves` to the High-water file, each only while its mark is still the one its head was judged by: one that
+    arrives after a fetch, or another command, took the mark elsewhere changes nothing, and `Allocator.follow` judges its
+    head again. It reads no object. Answers the keys moved."""
+    if runtime.high_water_read() is None:
         return []
-    moved = []
-    for move in moves:
-        if marks.get(move.registry, {}).get("ledger") == move.mark:
-            runtime.set_high_water(move.registry, move.head, move.counter)
-            moved.append(move.registry)
-    return moved
+    return [move.registry for move in moves
+            if runtime.move_high_water(move.registry, move.mark, move.head, move.counter)]
+
+
+Seen = dict[tuple[str, str], str | None]
+"""The Ledger heads that a command read, each a key and a head, with the mark that it was read by, None for none."""
+
+
+class MarkMoved(Exception):
+    """A mark moved while the fetch that its head would refuse ran (ADR-2.2): that fetch may have begun before the head of
+    the mark, so it shows no regression (`Allocator.fetched`)."""
 
 
 def mint_taken(registry: Registry, found: Taken) -> TesseraError:
@@ -310,6 +310,11 @@ class Landing:
     landed: dict[str, list[str]] = field(default_factory=dict)
     several: bool | None = None
 
+    def land(self, key: str, given: Sequence[str]) -> None:
+        """The Ledger of `key` landed with what it was `given`, for this write and for the command (`acted.land`)."""
+        self.landed[key] = list(given)
+        acted.land(key, given)
+
     def pushed(self, count: int) -> None:
         """Record a push of `count` ledgers: the first push says whether the write carries several."""
         if self.several is None:
@@ -319,15 +324,14 @@ class Landing:
         """`refused`, once a push of several ledgers was made, its every message ending `; already landed: <key> (<id>,
         <id>…)[; <key> (…)]…; not landed: <key>[, <key>]…`, `missing` the ledgers not landed, each list in key order,
         either part left out when it is empty (ADR-2.2, *A refusal stops the command*). A `ConvergenceRefusal` stays
-        one, about the same Registry. Unchanged before any push, and for a write of one Ledger."""
+        one, about the same Registry: for a write of one Ledger that landed, it names that one. Unchanged before any push, and
+        for any other refusal of a write of one Ledger."""
         parts = []
         if self.landed:
-            parts.append("already landed: " + "; ".join(
-                f"{key} ({', '.join(self.landed[key])})" if self.landed[key] else key
-                for key in in_key_order(self.landed)))
+            parts.append(f"already landed: {acted.listed(self.landed)}")
         if missing:
             parts.append(f"not landed: {', '.join(in_key_order(missing))}")
-        if not self.several or not parts:
+        if not parts or not self.several and not (self.landed and isinstance(refused, ConvergenceRefusal)):
             return refused
         tail = "".join(f"; {part}" for part in parts)
         diagnostics = [replace(diag, message=diag.message + tail) for diag in refused.diagnostics]
@@ -417,10 +421,10 @@ class Allocator:
                  retry_seconds: float = DEFAULT_RETRY_SECONDS, pace: dict[str, Pace] | None = None,
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
-                 seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told,
+                 seen: Seen | None = None, lost: Callable[[], None] = nobody_told,
                  landings: Landings | None = None, known: Known | None = None):
-        """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
-        it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
+        """`seen`, where the heads the current command read are recorded (`trusted`), None when no command records what
+        it reads. `lost`, called once each attempt of a write has lost and
         the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `landings`, what landed on the default
         branch, which every grant is judged against (`child`). `known`, what the engine knows of the Ledger commits of
         its clone."""
@@ -433,6 +437,9 @@ class Allocator:
         self.seen = seen
         self.unmarked: OSError | None = None
         """Why the read-back of a push could not write a High-water mark (`read_back`)."""
+        self.regressed: ConvergenceRefusal | None = None
+        """The Ledger that the read-back of a push found gone to another history (`_settle`): what landed is told, and its files
+        written, before the command is refused for it (ADR-2.2, *A refusal stops the command*)."""
         self.runtime = runtime
         self.state = state
         self.retry_seconds = retry_seconds
@@ -450,6 +457,8 @@ class Allocator:
         self.before: dict[str, str] = {}
         """The Ledger heads of the view as a plan found them, before its own fetch pruned any (`_absent`): an act has moved
         its marks to them, and a plan moves none."""
+        self._began: dict[str, Any] | None = None
+        """The marks as the fetch at work began (`fetched`); None while none is."""
         self._rng = rng or random.SystemRandom()
         self._sleep = sleep
         self._clock = clock
@@ -698,9 +707,9 @@ class Allocator:
         (`refusals`). A head at or after its mark is read; one behind it is read at the mark; else the Ledger is lost,
         and only a caller that names what it does without it reads `refs`, every other one `whole`. A mark a floor or
         the clear's witness covers, and one that awaits publication, judge nothing (`_uncovered`), nor does any while
-        the High-water file does not read: the head is then read as it stands. Rule 2's record: each head read that is
-        not its mark is added to `seen`, the heads the current command read, which the engine moves the marks to once
-        it has answered (`advance`)."""
+        the High-water file does not read: the head is then read as it stands. Rule 2's record: each head read, one read at its
+        mark included, is added to `seen` with the mark that it was judged by, for the engine to settle before the command
+        answers (`settle`)."""
         listed = self._listing = self.fetched_refs()
         marks = self.runtime.high_water_read()
         heads, copied = self._ledgers_of(listed), self.copies(listed)
@@ -716,9 +725,7 @@ class Allocator:
                 refs.pop(name, None)
                 lost[mark.registry] = self._lost(mark, listed)
         if self.seen is not None:
-            read_at_mark = {item.registry for item in behind}
-            self.seen.update({key: head for key, head in heads.items() if key not in lost and key not in read_at_mark
-                              and marks.get(key, {}).get("ledger") != head})
+            self.seen.update({(key, head): marks.get(key, {}).get("ledger") for key, head in self._ledgers_of(refs).items()})
         return Trusted(refs, tuple(behind), lost, copied, heads)
 
     def _lost(self, mark: Marked, listed: dict[str, str]) -> LedgerLost:
@@ -884,23 +891,46 @@ class Allocator:
         (`E-ALLOC-MARK`, ADR-34.2.7), and each mark the command read a head ahead of moves first (`move_marks`)."""
         self.runtime.high_water()
         self.move_marks()
-        own = None
-        if not self.state.local_mode:
-            own = self.settle_published()
-            address = self._address()
-            result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
-                                  "--no-auto-maintenance", "--no-write-commit-graph", self.remote,
-                                  *ledger.branch_refspecs(self.remote, self.state.default_branch),
-                                  *ledger.fetch_refspecs(self.remote))
-            if result.returncode != 0:
-                raise self._remote_error("fetching the counter refs failed", result.stderr)
-        listed = self.reread()
-        self.accept(listed, own)
-        if not self.state.local_mode:
-            self.runtime.fetch_answered(self.remote, address, self._tip)
-        heads = self._ledgers_of(listed)
+        own = None if self.state.local_mode else self.settle_published()
+        address = None if self.state.local_mode else self._begun()
+
+        def brought() -> dict[str, str]:
+            if not self.state.local_mode:
+                result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
+                                      "--no-auto-maintenance", "--no-write-commit-graph", self.remote,
+                                      *ledger.branch_refspecs(self.remote, self.state.default_branch),
+                                      *ledger.fetch_refspecs(self.remote))
+                if result.returncode != 0:
+                    raise self._remote_error("fetching the counter refs failed", result.stderr)
+            listed = self.reread()
+            self.accept(listed, own)
+            if not self.state.local_mode:
+                self.runtime.fetch_answered(self.remote, address, self._tip, self._ledgers_of(listed))
+            return listed
+
+        heads = self._ledgers_of(self.fetched(brought))
         self.observe(heads)
         return heads
+
+    def fetched(self, bring: Callable[[], T]) -> T:
+        """What `bring` answers, a fetch and what judges the heads it brought: judged by the marks that stand as it begins,
+        and run again each time one of them moved meanwhile to a head that it did not bring (`MarkMoved`, ADR-2.2). It ends:
+        each turn but the last needs a head newer than the turn before."""
+        outer = self._began
+        try:
+            while True:
+                self._began = self.runtime.high_water()
+                try:
+                    return bring()
+                except MarkMoved:
+                    continue
+        finally:
+            self._began = outer
+
+    def _still(self, marks: dict[str, Any], registries: Iterable[str]) -> None:
+        """Raise `MarkMoved` where the mark of one of `registries` is not in `marks` what it was as the fetch began."""
+        if self._began is not None and any(marks.get(key) != self._began.get(key) for key in registries):
+            raise MarkMoved
 
     def reread(self) -> dict[str, str]:
         """`fetched_refs` just after a fetch, this allocator's or a convergence's, in one listing with the default branch it
@@ -918,14 +948,103 @@ class Allocator:
         each mark behind a head the command read (`seen`) moves now, so one a push could not write stands before the
         remote is read again. The `OSError` of a mark that cannot be written is raised."""
         if self.seen:
-            advance(self.runtime, advances(self.git, self.runtime, self.remote, self.state.local_mode, self.seen))
+            self.settle(self.seen)
             self.seen.clear()
+
+    def settle(self, seen: Seen) -> list[str]:
+        """Rule 2 for the heads that a command read (`seen`), before it answers: `follow`, refused at a head that neither
+        leads up to its mark nor descends from it, where that mark is no more the one the head was read by."""
+        return self.follow(seen, self._refuse_unheld)
+
+    def raise_marks(self, heads: dict[str, str]) -> list[str]:
+        """Rule 2 for `heads`, Ledger heads of the view by key that an act finds before its fetch, which can prune them:
+        `follow`, a head of another history than its mark left to what that fetch judges."""
+        marks = self.runtime.high_water_read() or {}
+        return self.follow({(key, head): marks.get(key, {}).get("ledger") for key, head in heads.items()})
+
+    def follow(self, heads: Seen, refuse: Callable[[Marked], None] = lambda _: None) -> list[str]:
+        """Move the mark of each Ledger of `heads` to its head where that descends from it, or where there is none (ADR-2.2,
+        rule 2): judged by the mark that the High-water file holds, and again each time that mark moved before the write.
+        A mark that is gone since the head was read is left so: its Ledger was ended. `refuse` is told each head of another
+        history than a mark that moved since. None moves while the file does not read, nor while a line of Tessera's stands
+        under another remote or names another remote's view (`fetchlines.foreign`): the view may then hold what that remote
+        served. Answers the keys moved. It ends: each turn but the last needs a mark that moved during the one before."""
+        moved: list[str] = []
+        left = sorted(heads.items(), key=lambda item: item[0])
+        while left:
+            turn: dict[str, tuple[str, str | None]] = {}
+            waiting = [((registry, head), judged) for (registry, head), judged in left
+                       if turn.setdefault(registry, (head, judged)) != (head, judged)]
+            moves = self._following(turn, refuse)
+            written = advance(self.runtime, moves)
+            moved += written
+            left = sorted([*waiting, *(((move.registry, move.head), turn[move.registry][1]) for move in moves
+                                       if move.registry not in written)], key=lambda item: item[0])
+        return moved
+
+    def reset_mark(self, registry: str, commit: str, counter: int, planned: str | None) -> None:
+        """The mark of `registry` after the clone's own reset landed as `commit` (ADR-2.2, rule 2): moved to it from `planned`,
+        the mark that its plan read, whatever history that one is of; from one that moved since, as a command that read
+        `commit` moves it, and refused as that one is (`settle`)."""
+        if not self.runtime.move_high_water(registry, planned, commit, counter):
+            self.settle({(registry, commit): planned})
+
+    def purge_mark(self, registry: str, planned: str | None, ended: str | None) -> None:
+        """No mark of `registry` after the clone's own purge landed: ended where it is still `planned`, the one that the
+        purge's plan read, or is at or before `ended`, the head it deleted, whose numbers its floor holds. One that a read
+        moved past them since stays: the floor holds no number that this read told."""
+        while (mark := self.runtime.high_water().get(registry)) is not None:
+            at = mark["ledger"]
+            if at not in (planned, ended) and not (
+                    ended is not None and self.git.has_commit(at) and self.git.is_ancestor(at, ended)):
+                return
+            if self.runtime.end_high_water(registry, at):
+                return
+
+    def _following(self, heads: dict[str, tuple[str, str | None]], refuse: Callable[[Marked], None]) -> list[Advance]:
+        """The moves of the marks that `heads` takes further, each by the mark that stands now: by key, a head and the mark
+        that it was read by. The heads are read together, whatever their number."""
+        marks = self.runtime.high_water_read()
+        if marks is None:
+            return []
+        reached = {key: head for key, (head, judged) in heads.items()
+                   if (marks[key]["ledger"] != head if key in marks else judged is None)}
+        for stands in self._marked({key: marks[key] for key in reached if key in marks}, reached):  # none for a mark on a copy
+            if stands.standing != LEVEL:
+                if stands.standing != BEHIND and stands.seen != heads[stands.registry][1]:
+                    refuse(stands)
+                del reached[stands.registry]
+        if not reached or not self.state.local_mode and fetchlines.foreign(self.git, self.remote):
+            return []
+        read = ledger.read_heads(self.git, list(reached.values()))
+        return [Advance(key, marks[key]["ledger"] if key in marks else None, head, found.counter)
+                for key, head in reached.items() if (found := read[head]) is not None and found.registry == key]
+
+    def _refuse_unheld(self, mark: Marked) -> None:
+        """Refuse a read whose head is of another history than `mark`, which moved since, as rule 1 refuses one: no mark holds
+        the numbers that it tells. None where that mark judges nothing (`_uncovered`), nor where a floor or the clear's
+        witness holds those numbers, the Ledger that gave them having ended (`_covered`)."""
+        listed = self.fetched_refs()
+        marks = {mark.registry: {"ledger": mark.seen, "counter": mark.counter}}
+        if not self._uncovered(marks, {mark.registry: mark.head}, listed):
+            return
+        found = ledger.read_head(self.git, mark.head)
+        if found is not None and self._covered(replace(mark, seen=mark.head, counter=found.counter), *self._covering(listed)):
+            return
+        raise self._lost(mark, listed)
 
     def mark_refusal(self, given: str) -> TesseraError:
         """`E-ALLOC-MARK` of a push whose read-back could not write a mark (`unmarked`, ADR-2.2): `given`, what
         landed."""
         return fail("E-ALLOC-MARK", self.runtime.high_water_location(), f"{given}, and this clone's high-water mark is not "
                     "written", "the mark of each ledger at the head this clone saw", said(self.unmarked), MARK_AGAIN.get())
+
+    def _stop(self, landing: Landing, missing: Sequence[str]) -> Exception | None:
+        """What ends a write once the files of what landed are written: a Ledger that regressed meanwhile, then a mark that
+        could not be written; None where the write goes on."""
+        if self.regressed is not None:
+            return landing.refuse(self.regressed, missing)
+        return None if self.unmarked is None else self._unmarked(landing, missing)
 
     def _unmarked(self, landing: Landing, missing: Sequence[str]) -> Exception:
         """What stops a write whose mark could not be written, once the files of what landed are: `mark_refusal`, naming
@@ -994,21 +1113,31 @@ class Allocator:
         if self.state.local_mode or seconds <= 0:
             return None
         self.runtime.high_water()
+        deadline = time.monotonic() + seconds
         own = self.settle_published()
-        address = self._address()
-        result = self.git.run_within(seconds, "fetch", "--atomic", "--quiet", "--no-tags", "--prune",
-                                     "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph",
-                                     self.remote, *ledger.fetch_refspecs(self.remote))
-        if result is None or result.returncode != 0:
+        address = self._begun()
+
+        def brought() -> tuple[dict[str, str], dict[str, ConvergenceRefusal]] | None:
+            left = deadline - time.monotonic()
+            result = None if left <= 0 else self.git.run_within(
+                left, "fetch", "--atomic", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
+                "--no-auto-maintenance", "--no-write-commit-graph", self.remote, *ledger.fetch_refspecs(self.remote))
+            if result is None or result.returncode != 0:
+                return None
+            listed = self.fetched_refs()
+            self.runtime.fetch_answered(self.remote, address, self.state.coordinate, self._ledgers_of(listed))
+            refused = self.refusals(listed, self.runtime.high_water())
+            if not refused:
+                try:
+                    self.accept(listed, own)
+                except OSError as failed:
+                    self._mark_failed(failed)
+            return listed, refused
+
+        found = self.fetched(brought)
+        if found is None:
             return None
-        self.runtime.fetch_answered(self.remote, address, self.state.coordinate)
-        listed = self.fetched_refs()
-        refused = self.refusals(listed)
-        if not refused:
-            try:
-                self.accept(listed, own)
-            except OSError as failed:
-                self._mark_failed(failed)
+        listed, refused = found
         self.observe(self._ledgers_of(listed))
         return Fetched(self.trusted().refs, refused=refused)
 
@@ -1124,8 +1253,7 @@ class Allocator:
     def _remote_error(self, message: str, stderr: bytes):
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",
                     stderr.decode("utf-8", "replace").strip() or "no output from git",
-                    f"if this clone should reach the remote: git ls-remote {operand(self.remote)}; if you work offline: "
-                    "run the command again with --provisional" if DRAFTS.get() else
+                    f"if this clone should reach the remote: git ls-remote {operand(self.remote)}; {OFFLINE}" if DRAFTS.get() else
                     f"check that this clone reaches the remote: git ls-remote {operand(self.remote)}; once it answers, run "
                     "the command again")
 
@@ -1137,24 +1265,24 @@ class Allocator:
         The High-water file is there from then on, whatever the remote holds (`Runtime.record_fetch`). What this clone kept
         of its own while it waited to be published, and the remote now holds, is deleted: `own`, those refs (`own_refs`),
         where the caller has read them."""
-        self.verify(listed)
-        marks, heads = self.runtime.high_water(), self._ledgers_of(listed)
+        marks, heads = dict(self.runtime.high_water()), self._ledgers_of(listed)
+        self.verify(listed, marks)
         refs = {} if self.state.local_mode else self.own_refs() if own is None else own
         waiting = self.own_ledgers(refs)[0]
         awaiting = self._awaiting_publication(marks, heads, waiting)
-        judged = self._marked(marks, heads)
-        for mark in judged:
-            if mark.standing != LEVEL and mark.registry not in awaiting:
-                self.runtime.drop_high_water(mark.registry)
-        for registry in marks.keys() - {mark.registry for mark in judged}:  # a mark on a copy
-            self.runtime.drop_high_water(registry)
+        stands = self._marked(marks, heads)
+        ended = [mark.registry for mark in stands if mark.standing != LEVEL and mark.registry not in awaiting]
+        for registry in (*ended, *sorted(marks.keys() - {mark.registry for mark in stands})):  # the last, marks on a copy
+            if not self.runtime.end_high_water(registry, marks.pop(registry)["ledger"]):
+                raise MarkMoved
         for registry in sorted(heads):
             head = heads[registry]
-            if registry in awaiting or marks.get(registry, {}).get("ledger") == head:
+            judged = marks.get(registry, {}).get("ledger")
+            if registry in awaiting or judged == head:
                 continue
             found = ledger.read_head(self.git, head)
-            if found is not None:
-                self.runtime.set_high_water(registry, head, found.counter)
+            if found is not None and not self.runtime.move_high_water(registry, judged, head, found.counter):
+                raise MarkMoved
         if not self.state.local_mode:
             self._drop(refs, [ledger.ledger_ref(registry) for registry in self._published(waiting, heads)])
             self._drop(refs, [ref for ref, mine, held, _ in self._own_records(refs)
@@ -1179,15 +1307,18 @@ class Allocator:
         published = [] if not waiting or fetchlines.foreign(self.git, self.remote) else self._published(waiting, view)
         gone = [ledger.ledger_ref(registry) for registry in published]
         if published and self.seen is not None:
-            advance(self.runtime, advances(self.git, self.runtime, self.remote, False, {key: view[key] for key in published}))
+            self.raise_marks({key: view[key] for key in published})
         self._drop(own, gone)
         return {name: commit for name, commit in own.items() if name not in gone}
 
-    def _address(self) -> str | None:
-        """The address the fetch about to begin reads (`Git.fetch_address`), for the memory of what it answers for; None,
-        with no git started (AC-625), where the view it follows (`settle_published`) lacked no declared Ledger: there is
-        none to answer for, and one this fetch finds gone is asked again."""
-        return self.git.fetch_address(self.remote) if self._lacked else None
+    def _begun(self) -> str | None:
+        """The address the fetch about to begin reads (`Git.fetch_address`), told to the memory of what the last one
+        answered (`Runtime.fetch_begins`); None, with no git started (AC-625), where the view it follows
+        (`settle_published`) lacked no declared Ledger: there is none to answer for, and one this fetch finds gone is
+        asked again."""
+        address = self.git.fetch_address(self.remote) if self._lacked else None
+        self.runtime.fetch_begins(self.remote, address)
+        return address
 
     def _published(self, own: dict[str, str], heads: dict[str, str]) -> list[str]:
         """The keys of the Ledger refs of this clone's own (`own`) that `heads`, those of the remote, hold: a Ledger that
@@ -1197,11 +1328,11 @@ class Allocator:
                 and (head == commit or self.git.is_ancestor(commit, head)
                      and (found := ledger.read_head(self.git, head)) is not None and found.registry == registry)]
 
-    def verify(self, listed: dict[str, str]) -> None:
+    def verify(self, listed: dict[str, str], marks: dict[str, Any] | None = None) -> None:
         """Refuse the first ledger `accept` refuses, recording nothing: a plan that read the remote's heads without
         fetching them is refused as its command is (ADR-26.2.24.3). The ledgers a person may put back are refused together
         (`Gone`), and after any other: nothing is asked in a run that is refused anyway."""
-        refused = self.refusals(listed)
+        refused = self.refusals(listed, self.runtime.high_water() if marks is None else marks)
         for refusal in refused.values():
             if not isinstance(refusal, Gone):
                 raise refusal
@@ -1210,14 +1341,15 @@ class Allocator:
             absent = tuple(item for refusal in gone for item in refusal.absent)
             raise Gone(TesseraError(gone[0].diagnostics[0]), absent, question(self.git, self.state, absent))
 
-    def refusals(self, listed: dict[str, str]) -> dict[str, ConvergenceRefusal]:
-        """What a fetch refuses of `listed`, the view it left, by key in order: each ledger that is not the last-seen
+    def refusals(self, listed: dict[str, str], marks: dict[str, Any]) -> dict[str, ConvergenceRefusal]:
+        """What a fetch refuses by `marks` of `listed`, the view it left, by key in order: each ledger that is not the last-seen
         head or a descendant of it, none for a mark that no longer counts (`_uncovered`). A mark it would refuse is
         refused instead at the first floor ref, in ref order, holding no floor commit of its prefix, where the view
         holds one (ADR-13.2): that floor may be the one that recorded the mark's purge."""
-        uncovered = self._uncovered(self.runtime.high_water(), self._ledgers_of(listed), listed)
+        uncovered = self._uncovered(marks, self._ledgers_of(listed), listed)
         if not uncovered:
             return {}
+        self._still(marks, [mark.registry for mark in uncovered])
         floors = self.floor_refs(listed)
         unread = floors.refusal(floors.unread)
         if unread is not None:
@@ -1470,45 +1602,38 @@ class Allocator:
                 verdicts[key] = LOST
         return verdicts
 
-    def _attempt(self, writes: dict[str, tuple[str, str | None]], landing: Landing,
-                 ids: dict[str, Sequence[str]]) -> Settled:
+    def _attempt(self, writes: dict[str, tuple[str, str | None]], landing: Landing) -> Settled:
         """One attempt: the refs of `writes` written (`_write_refs`), then read back once, and each judged
         (`_verdicts`). A ref judged `REFUSED` is pushed once more at once, the same commit on the same lease, and
         every ref of `writes` judged again on that second read-back, its words for a ref pushed twice the second
         push's (ADR-2.2, *Each Ledger is judged alone*). That second push is made only by a clone that pushes (not in
         local mode), for each refused ref whose words name no refusal that can never pass (`PushRefusal.permanent`),
-        whatever time the write has taken, unless a mark could not be written: both pushes are one attempt, the first having lost no race, so a write that
+        whatever time the write has taken, unless a mark could not be written or a Ledger regressed: both pushes are one attempt, the first having lost no race, so a write that
         the second loses has lost one attempt, and retries as after any other."""
         landing.pushed(len(writes))
         written = self._write_refs(writes)
-        settled = self._settle(writes, written, landing, ids)
+        settled = self._settle(writes, written, landing)
         again = {} if self.state.local_mode else {
             key: writes[key] for key in in_key_order(writes)
             if settled.verdicts[key] == REFUSED and not push_refusal(
                 settled.written[key], self.remote, ledger.ledger_ref(key)).permanent}
-        if not again or self.unmarked is not None:
+        if not again or self.unmarked is not None or self.regressed is not None:
             return settled
-        return self._settle(writes, {**written, **self._write_refs(again)}, landing, ids)
+        return self._settle(writes, {**written, **self._write_refs(again)}, landing)
 
-    def _settle(self, writes: dict[str, tuple[str, str | None]], written: dict[str, Completed], landing: Landing,
-                ids: dict[str, Sequence[str]]) -> Settled:
+    def _settle(self, writes: dict[str, tuple[str, str | None]], written: dict[str, Completed], landing: Landing) -> Settled:
         """The refs of `writes`, written as `written` says, read back once and each judged (`_verdicts`). A read-back
-        that finds a regression refuses with each ref of `writes` that landed named landed, by its `ids`, and the
-        others not landed; a read-back that fails refuses naming none of them, since the clone does not know which
+        that finds a regression judges them on the view it left, and the write stops once it told what landed
+        (`regressed`, `_stop`); a read-back that fails refuses naming none of them, since the clone does not know which
         landed (`Landing.refuse`). A ref that landed with a number at or below a counter on record that the read-back
         brought (`_taken`) is `LOST`, told to nobody: the write goes on from the head read back, where it counts from that
         counter, and its next commit releases each number that is taken (`_freed`)."""
         try:
             heads = self.read_back()
         except ConvergenceRefusal as regressed:
-            verdicts = self._verdicts(writes, self.fetched_view(), written)
-            for key in in_key_order(writes):
-                if verdicts[key] == WON:
-                    landing.landed[key] = list(ids[key])
-            raise landing.refuse(regressed, [key for key in in_key_order(writes) if verdicts[key] != WON]) \
-                from regressed
+            self.regressed, heads = regressed, self.fetched_view()
         except TesseraError as failed:
-            raise landing.refuse(failed, []) from failed
+            raise NotReadBack(landing.refuse(failed, [])) from failed
         verdicts = self._verdicts(writes, heads, written)
         for key in [key for key in in_key_order(writes) if verdicts[key] == WON]:
             if not self._taken(key, *writes[key]):
@@ -1576,7 +1701,7 @@ class Allocator:
         """Write alone what the next commit of each Ledger of `_unsettled` was to write (`_freed`), where no act wrote one: a
         refusal came first, or there was nothing left to give. Nothing is written once a mark could not be (`unmarked`):
         no push is made until it stands, and what is not released is told apart until it is (ADR-2.2)."""
-        if not self._unsettled or self.unmarked is not None:
+        if not self._unsettled or self.unmarked is not None or self.regressed is not None:
             return
 
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, None]:
@@ -1614,8 +1739,13 @@ class Allocator:
     def initialise(self, registry: str, built: ledger.BuiltCommit) -> str:
         """Create the ledger; if another clone created it first, the ledger found is accepted as is."""
         built.write(self.git)
-        settled = self._attempt({registry: (built.commit, None)}, Landing(), {registry: ()})
+        settled = self._attempt({registry: (built.commit, None)}, Landing())
         head = settled.heads.get(registry)
+        if self.regressed is not None:
+            landing = Landing()
+            if settled.verdicts[registry] == WON:
+                landing.land(registry, [])
+            raise self._stop(landing, [])
         if settled.verdicts[registry] == REFUSED:
             raise self._refusal(registry, settled.written[registry])
         if head is None:
@@ -1624,6 +1754,7 @@ class Allocator:
                        "check that the remote accepts refs/tessera/")
         if self.unmarked is not None:
             raise self._unmarked(Landing({registry: []}), [])
+        acted.land(registry)
         return head
 
     def publish_records(self) -> None:
@@ -1682,7 +1813,13 @@ class Allocator:
         push = ("push", "--atomic", "--porcelain", *(lease(name, stood[name]) for name in pushed), self.remote,
                 *(f"{oid}:{name}" for name, oid in pushed.items()))
         result = self.git.run(*push)
-        heads = self.read_back()
+        try:
+            heads = self.read_back()
+        except ConvergenceRefusal:
+            stands = self.fetched_view().get(registry)
+            if ledger_ref in changed and stands is not None and self.git.is_ancestor(pushed[ledger_ref], stands):
+                acted.land(registry)
+            raise
         read = {ledger_ref: heads.get(registry), **self._remote_resets(resets), **self._viewed(carried)}
         if changed and all(read[name] == stood[name] for name in changed) \
                 and not push_refusal(result, self.remote, ledger_ref).permanent:
@@ -1704,6 +1841,7 @@ class Allocator:
             if not held and not others:
                 if self.unmarked is not None:
                     raise self._unmarked(Landing({registry: []}), [])
+                acted.land(registry)
                 return heads.get(registry)
             parts = []
             if held:
@@ -1840,9 +1978,11 @@ class Allocator:
         for commit, _ in built.values():
             commit.write(self.git)
         landing = Landing()
-        settled = self._attempt({key: (commit.commit, heads[key]) for key, (commit, _) in built.items()}, landing,
-                                {key: [minted.entry_id for minted in granted.minted]
-                                 for key, (_, granted) in built.items()})
+        try:
+            settled = self._attempt({key: (commit.commit, heads[key]) for key, (commit, _) in built.items()}, landing)
+        except NotReadBack as unknown:
+            unknown.given = {key: (commit.commit, granted) for key, (commit, granted) in built.items()}
+            raise
         now = self._clock()
         for key in order:
             pace = self.pace.setdefault(key, Pace())
@@ -1851,13 +1991,14 @@ class Allocator:
         below = self._overtaken({key: (built[key][0].commit, heads[key]) for key in won}, settled.heads)
         won = {key: granted for key, granted in won.items() if key not in below}
         for key in won:
-            landing.landed[key] = [minted.entry_id for minted in won[key].minted]
+            landing.land(key, [minted.entry_id for minted in won[key].minted])
         for key in won:
             landed(key, won[key])
         refused = [key for key in order if settled.verdicts[key] == REFUSED]
         missing = [key for key in order if key not in won and key not in below]
-        if self.unmarked is not None:
-            raise self._unmarked(landing, missing)
+        stopped = self._stop(landing, missing)
+        if stopped is not None:
+            raise stopped
         if refused:
             raise landing.refuse(self._refusal(refused[0], settled.written[refused[0]]), missing)
         if missing:
@@ -2073,8 +2214,11 @@ class Allocator:
                 return done
             for commit, _, _ in built.values():
                 commit.write(self.git)
-            settled = self._attempt({key: (commit.commit, parent) for key, (commit, parent, _) in built.items()},
-                                    landing, {key: ids(key, result) for key, (_, _, result) in built.items()})
+            try:
+                settled = self._attempt({key: (commit.commit, parent) for key, (commit, parent, _) in built.items()}, landing)
+            except NotReadBack as unknown:
+                unknown.given = {key: (commit.commit, result) for key, (commit, _, result) in built.items()}
+                raise
             now = self._clock()
             for key in built:
                 pace = self.pace.setdefault(key, Pace())
@@ -2084,18 +2228,20 @@ class Allocator:
             for key in built:
                 if settled.verdicts[key] == WON and key not in overtaken:
                     done[key] = (built[key][2], attempt)
-                    landing.landed[key] = list(ids(key, built[key][2]))
+                    landing.land(key, ids(key, built[key][2]))
             missing = [key for key in pending if key not in done]
             try:
                 self._hand(in_key_order([*finished, *(key for key in built if key in done)]), done, landed, landing,
                            pending)
             except TesseraError as failed:
-                if self.unmarked is None:
+                stopped = self._stop(landing, missing)
+                if stopped is None:
                     raise
-                raise TesseraError([*failed.diagnostics, *self._unmarked(landing, missing).diagnostics]) from failed
+                raise TesseraError([*failed.diagnostics, *stopped.diagnostics]) from failed
             pending = missing
-            if self.unmarked is not None:
-                raise self._unmarked(landing, pending)
+            stopped = self._stop(landing, pending)
+            if stopped is not None:
+                raise stopped
             if overtaken:
                 raise landing.refuse(overtaken[in_key_order(overtaken)[0]], pending)
             refused = [key for key in pending if settled.verdicts[key] == REFUSED]

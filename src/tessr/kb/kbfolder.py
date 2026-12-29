@@ -16,11 +16,11 @@ import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..foundation import runtime
+from ..foundation import clonefiles, runtime
 from ..foundation.errors import fail
 
 if TYPE_CHECKING:
-    from ..foundation.walk import Folder
+    from ..foundation.walk import Folder, Way
 
 ENV = "TESSR_KB_DIR"
 DEFAULT = ".tessera/kb"
@@ -39,6 +39,20 @@ def named(environ: dict[str, str]) -> Path | None:
     return Path(chosen) if chosen else None
 
 
+def _found(holder: Path) -> Way | None:
+    from ..foundation import walk
+
+    return walk.found(str(holder), *DEFAULT.split("/"), read_of)
+
+
+def read_of(folder: Path) -> list[Path]:
+    """The files that an engine reads of `folder`: its trust file, and each Knowledge base file with its signature."""
+    from .verify import signature_path  # here: it reads this module
+
+    return [folder / TRUST_FILE, *(each for name in clonefiles.names(folder) if name.endswith(SUFFIX)
+                                   for each in (folder / name, signature_path(folder / name)))]
+
+
 def holder(cwd: Path) -> Path | None:
     """`cwd` or its nearest ancestor at whose `.tessera/kb` something stands, judged (`walk.found`); None when none is."""
     for directory in (cwd, *cwd.parents):
@@ -48,9 +62,7 @@ def holder(cwd: Path) -> Path | None:
             continue
         except OSError:
             pass  # `found` refuses it, in the system's words
-        from ..foundation import walk
-
-        if walk.found(str(directory), *DEFAULT.split("/")) is not None:
+        if _found(directory) is not None:
             return directory
     return None
 
@@ -72,7 +84,7 @@ def opened(folder: Path, holder: Path | None = None) -> Folder | None:
     from ..foundation import walk
 
     if holder is not None:
-        way = walk.found(str(holder), *DEFAULT.split("/"))
+        way = _found(holder)
         if way is None or way.path != resolved(folder) and walk.DESCRIPTORS:
             return None
     else:
@@ -155,4 +167,4 @@ def signature(folder: Folder, name: str) -> bytes | None:
     from ..foundation import walk
     from .verify import beside
 
-    return beside(Path(name), lambda sig: walk.read(walk.inside(folder, sig.name, walk.FILE)))
+    return beside(Path(name), lambda sig: walk.read(walk.inside(folder, sig.name, walk.FILE), walk.SIGNATURE_BYTES))

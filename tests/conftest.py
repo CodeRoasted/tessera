@@ -9,6 +9,7 @@ workers; and `support.stacks`'s hooks, which write every thread's stack when a t
 
 from __future__ import annotations
 
+import gc
 import os
 import sys
 import threading
@@ -24,10 +25,10 @@ from support.world import (SRC, WAIT_SECONDS, World, end_knowledge_engine, engin
                            knowledge_engines_left, run_bounded)
 from tessr.citations import identity, scanpool
 
-pytest_plugins = ["support.reads", "support.shards", "support.preflight", "support.limit"]
+pytest_plugins = ["support.reads", "support.shards", "support.unprinted", "support.preflight", "support.limit"]
 """The audit of what a test reads of this repository (`support.reads`): a test that reads it unmarked fails. The
 `--shard` option (`support.shards`), `--preflight`, the selection that runs first (`support.preflight`), and `--limit`,
-the time a run may take (`support.limit`)."""
+the time a run may take (`support.limit`). No report shows a command's environment (`support.unprinted`)."""
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -92,6 +93,7 @@ def nothing_left_open(sandboxed_process, tmp_path_factory: pytest.TempPathFactor
     yield
     scanpool.POOL.end()
     threads = threads_started_since(before)
+    gc.collect()  # an open folder that only a cycle still holds is closed as it is collected: no test left it open
     descriptors = descriptors_under(tmp_path_factory.getbasetemp())
     assert not threads and not descriptors, (
         f"the session's tests left {len(threads)} threads alive: {threads}; and {len(descriptors)} descriptors open "

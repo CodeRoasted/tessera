@@ -375,9 +375,9 @@ CATALOG: dict[str, Code] = {
         (
          "No engine answered within 15 s of being started, this process cannot create the socket it reaches its"
          " engine with, a directory stands where the engine writes its state file, a link leads a file that Tessera"
-         " names itself out of the clone or into its git directory, the system does not tell the current folder, or, on"
-         " Windows, a .. follows a link in the path of the hooks folder. The refusal's next: line says"
-         " what to do."),
+         " names itself out of the clone or into its git directory, root's command met a clone, a remote or a file that"
+         " another account controls, the system does not tell the current folder, or, on Windows, a .. follows a link in"
+         " the path of the hooks folder. The refusal's next: line says what to do."),
         "docs/user-guide/019-engine-and-command-line.md#1-the-engine"),
     "E-ENGINE-VERSION": Code(
         EXIT_ENVIRONMENT,
@@ -766,7 +766,9 @@ CATALOG: dict[str, Code] = {
     "E-GIT-VERSION": Code(
         EXIT_ENVIRONMENT,
         (
-         "The judgement of cited sections needs git 2.34.1 or later. Install a newer git."),
+         "The judgement of cited sections needs git 2.34.1 or later. A command that root runs also needs a git that checks "
+         "who owns a clone, or somebody else's program could run with root's rights. Install a newer git, or run root's "
+         "command as the account that owns the clone."),
         "docs/user-guide-depth/008-citing-in-depth.md#3-identity-of-cited-sections"),
     "E-FORM-ROWS": Code(
         EXIT_REFUSED,
@@ -1413,6 +1415,9 @@ class Diagnostic:
     hides: str = field(default="", compare=False)
     """The code of the finding this one hides at its place: the name or the file waits for its number too, which is said
     once this refusal goes (ADR-8.2). Never on the wire."""
+    earlier: bool = field(default=False, compare=False)
+    """Whether it rests on what an earlier fetch of the ledgers answered, which a fetch of the run's own may change
+    (ADR-26.2.8). Never on the wire."""
     excess: int = field(default=0, compare=False)
     """How far a finding that counts is from what is expected, the greater the worse; 0 for one that counts nothing.
     Never on the wire."""
@@ -1497,23 +1502,23 @@ class Diagnostic:
         for item in self.suggestions:
             if item["why"] != COMMAND_SUGGESTION:
                 shown = item.get("name") or item["address"]
-                lines.append(f"  did you mean: {command} {operand(shown)}" if command and plain(shown)
+                lines.append(f"  did you mean: {command} {operand(shown)}" if command and plain(shown) and _ESCAPE.search(shown) is None
                              else f"  did you mean: {visible(shown)}")
                 named = visible(_named(item))
                 if named:
                     lines.append(" " * SUGGESTION_INDENT + named)
         lines.append(f"  next: {self.next}")
         if self.after:
-            lines.append(visible(self.after, lines=True))
+            lines.append(visible(self.after))
         return "\n".join(lines)
 
 
-def one_line(text: str) -> str:
+def one_line(text: str, between: str = " | ") -> str:
     """`text` on one line: as it is when it holds no line break; else each of its lines stripped, the blank ones left
-    out, the rest joined by one space. A line ends at a line feed or a carriage return, as git's do; a run of blanks
-    inside a line is kept as written."""
+    out, the rest joined by `between`, ` | ` as git's words are (UGD-20.1). A line ends at a line feed or a carriage
+    return, as git's do; a run of blanks inside a line is kept as written."""
     lines = text.replace("\r", "\n").split("\n")
-    return text if len(lines) == 1 else " ".join(line.strip() for line in lines if line.strip())
+    return text if len(lines) == 1 else between.join(line.strip() for line in lines if line.strip())
 
 
 _SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~=]|=.*~|^$")
@@ -1589,6 +1594,8 @@ def is_utf8(name: str) -> bool:
 _UNSEEN = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 """The categories of the characters that no line of Tessera's holds (ADR-26.2.24.14): a control or a format
 character, a separator of lines or paragraphs, and a byte that is no UTF-8, as Python holds it."""
+_ESCAPE = re.compile(r"\\(?:[nrt]|x[0-9a-f]{2}|u[0-9a-f]{4}|U[0-9a-f]{8})")
+"""An escape that `visible` writes: a command that holds one names another thing than the value."""
 UNTYPED = "rename what is written above with an escape, then run the command again"
 """The whole `next:` whose command would hold a name that a line cannot show."""
 
@@ -1602,6 +1609,15 @@ def visible(text: str, lines: bool = False) -> str:
         return "\n".join(_columns(line[:-1]) + "\r" if line.endswith("\r") else _columns(line) for line in text.split("\n"))
     return "".join(char.encode("unicode_escape").decode("ascii") if unicodedata.category(char) in _UNSEEN else char
                    for char in text)
+
+
+def json_escaped(text: str) -> str:
+    """`text`, JSON as `json.dumps` wrote it: each character of `_UNSEEN`, which a string of it alone can hold, in JSON's own
+    escape, so that it parses to the same value and no terminal obeys it."""
+    if text.isprintable():
+        return text
+    return text.translate({ord(char): json.dumps(char)[1:-1] for char in set(text)
+                           if char != "\n" and unicodedata.category(char) in _UNSEEN})
 
 
 def _columns(line: str) -> str:
@@ -1797,6 +1813,26 @@ def rendered(errors: dict[str, Any] | list[dict[str, Any]], command: str | None 
     """The wire's errors, one error or a list, rendered in the one message shape, one after another."""
     return "\n".join(Diagnostic.from_json(error).render(command)
                      for error in (errors if isinstance(errors, list) else [errors]))
+
+
+ENGINE_S_OWN = frozenset({"E-ENGINE-UNREACHABLE", "E-ENGINE-VERSION", "E-ENGINE-LOST", "E-ENGINE-STOP",
+                          "E-CLIENT-STALE"})
+"""The codes whose whole text a client writes of its engine: no word of git's, and no value of a variable."""
+WITHHELD = "what the answer alone says"
+
+
+def recorded(errors: dict[str, Any] | list[dict[str, Any]]) -> str:
+    """The wire's errors as a log keeps them (ADR-3.2.2, *Secrets*): what a refusal found can quote git, an exception
+    or a setting, so of any code but `ENGINE_S_OWN` neither it nor a suggestion is written; nor is the `next` of `E-GIT`,
+    which names what git's configuration names."""
+    shown = [Diagnostic.from_json(error) for error in (errors if isinstance(errors, list) else [errors])]
+    return "\n".join(_untold(found).render() for found in shown)
+
+
+def _untold(found: Diagnostic) -> Diagnostic:
+    if found.code in ENGINE_S_OWN:
+        return found
+    return replace(found, found=WITHHELD, suggestions=(), after="", next=WITHHELD if found.code == "E-GIT" else found.next)
 
 
 RETIRED_SUGGESTION = "; retired"

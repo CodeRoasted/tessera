@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 from support.limited import limited_engine, log_lines, proc_cpu_seconds
-from support.serving import credential, local_clone, serve_in_thread
+from support.serving import asked_of, credential, local_clone, serve_in_thread
 from support.world import WAIT_SECONDS
 from tessr.doors.client import Client
 from tessr.engine import engine as engine_module
@@ -347,10 +347,11 @@ def test_ac244_a_client_gone_before_its_admitted_answer_leaves_one_line_and_no_t
     monkeypatch.setattr(service_module.Service, "status", slow)
     capsys.readouterr()
     connection = socket.create_connection(("127.0.0.1", engine.port), timeout=10)
+    body = json.dumps(asked_of(engine, "GET", "/v1/status")).encode("utf-8")
     head = {"Host": f"127.0.0.1:{engine.port}", **credential(engine.key, engine.clone, "GET", "/v1/status"), "X-Tessera-API": "1",
-            "X-Tessera-Build": engine.build}
+            "X-Tessera-Build": engine.build, "Content-Length": str(len(body))}
     connection.sendall(("GET /v1/status HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in head.items())
-                        + "\r\n").encode("ascii"))
+                        + "\r\n").encode("ascii") + body)
     assert answering.wait(10), "the engine never began to answer"
     _reset_on_close(connection)
     deadline = time.monotonic() + 10
@@ -421,7 +422,8 @@ def test_ac244_a_body_not_read_whole_is_not_served_and_leaves_one_line(world, mo
     engine = serve_in_thread(world, monkeypatch, repo).engine
     alloc = world.git(repo, "for-each-ref", "refs/tessera/alloc/")
     capsys.readouterr()
-    body = json.dumps({"registry": "dec", "title": "cut", "provisional": False}).encode("utf-8")
+    body = json.dumps(asked_of(engine, "POST", "/v1/mint", {"registry": "dec", "title": "cut", "provisional": False})
+                      ).encode("utf-8")
     connection = socket.create_connection(("127.0.0.1", engine.port), timeout=10)
     head = {"Host": f"127.0.0.1:{engine.port}", **credential(engine.key, engine.clone, "POST", "/v1/mint"), "X-Tessera-API": "1",
             "X-Tessera-Build": engine.build, "Content-Type": "application/json", "Content-Length": str(len(body)),

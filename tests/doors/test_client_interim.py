@@ -20,6 +20,7 @@ from support.interjecting import Interjecting
 from support.lsp import Session, citations_of
 from support.mcp import Mcp, declare_mcp
 from support.scripted import WHOLE, Paced, Scripted
+from support.unprinted import own_fields
 from support.world import run_bounded, write_lf
 from tessr.doors.client import Client
 from tessr.foundation.errors import TesseraError
@@ -183,7 +184,7 @@ def test_an_interim_answer_before_the_go_ahead_is_skipped(world):
     finally:
         engine.stop()
     assert answer == (200, {"answered": True}) and engine.go_aheads == [0], (answer, engine.go_aheads)
-    assert engine.bodies == [json.dumps({"plan": False}).encode("utf-8")], engine.bodies
+    assert [own_fields(body) for body in engine.bodies] == [{"plan": False}], engine.bodies
 
 
 def test_an_interim_answer_without_the_proof_before_the_go_ahead_is_a_peer_that_is_not_the_engine(world, monkeypatch):

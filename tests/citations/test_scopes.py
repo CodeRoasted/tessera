@@ -7,6 +7,8 @@ Tokens are spelled with `@` for the fixture's prefix, which this repository decl
 
 from __future__ import annotations
 
+import json
+import re
 import threading
 from pathlib import Path
 
@@ -459,31 +461,68 @@ def test_ac428_the_notice_names_the_last_fetch_a_store_judges_at(world):
         f"); judged at its last fetch, {tip[:12]}; not fetched again until " in notice), found.out
 
 
+LATER = """import types
+import tessr.citations.scopes as _scopes
+
+_time = _scopes.time
+
+
+def _later():
+    try:
+        with open({path!r}) as file:
+            return float(file.read())
+    except FileNotFoundError:
+        return 0.0
+
+
+_moved = types.SimpleNamespace(**vars(_time))
+_moved.monotonic = lambda: _time.monotonic() + _later()
+_scopes.time = _moved
+"""
+"""An engine whose Scopes count their pause on a clock that the file `path` moves on. Its other clocks stand, so that it does
+not end as one that nobody asked for ten minutes does."""
+
+
 def test_ac428_a_failed_scope_is_not_fetched_lazily_for_ten_minutes_and_system_fetch_tries_at_once(world):
+    import calendar
     import time
 
     scopes = scopes_fixture(world)
+    later, shim = world.root / "later", world.root / "later-shim"
+    write_sitecustomize(shim, LATER.format(path=str(later)))
+    env = {"PYTHONPATH": path_first(shim, str(SRC))}
+
+    def pid() -> int:
+        return json.loads((git_dir(world, scopes.priv) / "tessera/engine.json").read_text("utf-8"))["pid"]
+
     refusing = Refusing()
     try:
         pointed(world, scopes, refusing.url())
-        first = world.tessr(scopes.priv, "check")
+        ok(world.tessr(scopes.priv, "system", "engine", "stop"), "the engine stopped, to start with the shim")
+        failed_after = time.time()
+        first = world.tessr(scopes.priv, "check", env=env)
+        failed_before = time.time()
         assert first.code == 0 and refusing.connections == 1, (refusing.connections, first.out, first.err)
-        record = git_dir(world, scopes.priv) / "tessera/scopes/pub.git.failed"
-        failed_at = float(record.read_text("utf-8").splitlines()[0])
-        until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(failed_at + 600))
-        second = world.tessr(scopes.priv, "check")
+        engine = pid()
+        second = world.tessr(scopes.priv, "check", env=env)
         assert refusing.connections == 1, f"a check within ten minutes fetched again: {second.out}"
         (notice,) = scope_notices(second.out)
-        assert notice.startswith("tessr: notice[scope]: pub: 4 citations unverified: fetching failed (") and \
-            notice.endswith(f"); not fetched again until {until}"), notice
-        ok(world.tessr(scopes.priv, "system", "fetch"), "system fetch")
+        said = re.fullmatch(r"tessr: notice\[scope\]: pub: 4 citations unverified: fetching failed \(.*\); not fetched again "
+                            r"until (\S+)", notice)
+        assert said, notice
+        until = calendar.timegm(time.strptime(said[1], "%Y-%m-%dT%H:%M:%SZ"))
+        assert int(failed_after) + 600 <= until <= failed_before + 600, (failed_after, notice, failed_before)
+        ok(world.tessr(scopes.priv, "system", "fetch", env=env), "system fetch")
         assert refusing.connections == 2, "tessr system fetch tries a failed scope at once"
-        ok(world.tessr(scopes.priv, "sync"), "sync")
+        ok(world.tessr(scopes.priv, "sync", env=env), "sync")
         assert refusing.connections == 3, "tessr sync tries a failed scope at once"
-        lines = record.read_text("utf-8").splitlines()
-        write_lf(record, f"{time.time() - 601:.3f}\n{lines[1]}\n")
-        aged = world.tessr(scopes.priv, "check")
+        write_lf(later, "590")
+        early = world.tessr(scopes.priv, "check", env=env)
+        assert refusing.connections == 3, f"a check before ten minutes were over fetched again: {early.out}"
+        write_lf(later, "601")
+        aged = world.tessr(scopes.priv, "check", env=env)
         assert refusing.connections == 4, f"ten minutes after the failure, a check fetches again: {aged.out}"
+        assert pid() == engine, "the premise: one engine answered every command, so its memory held the pause"
     finally:
         refusing.close()
 

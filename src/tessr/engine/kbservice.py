@@ -43,7 +43,7 @@ from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, lit
 from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
-from ..foundation.walk import DESCRIPTORS, TEXT, Folder, Misplaced, given, inside, read
+from ..foundation.walk import DESCRIPTORS, TEXT, TRUST_BYTES, Folder, Misplaced, given, inside, read
 from .. import product_version
 from ..foundation.wire import build_digest, canonical_json
 from ..kb import kbfolder as folders, merge as merging, trust as trusting
@@ -276,7 +276,7 @@ class KnowledgeService:
 
     def _trust_bytes(self) -> bytes | None:
         try:
-            return read(inside(self._held(), folders.TRUST_FILE, TEXT))
+            return read(inside(self._held(), folders.TRUST_FILE, TEXT), TRUST_BYTES)
         except Misplaced as refusal:
             raise self.restarted(refusal) from None
         except FileNotFoundError:
@@ -763,7 +763,8 @@ class KnowledgeService:
         self.tree(serving, tree_label)
         listed = self._entries(serving, bare, offset)
         kind = next(row for row in self._kind_rows(serving) if row["registry"] == bare)
-        return self._local(serving, {**listed, "kind": kind, "ledger_digest": serving.graph.stamp["ledger_digest"]},
+        return self._local(serving, {**listed, "kind": kind, "ledger_digest": serving.graph.stamp["ledger_digest"],
+                                      "fetched": None},
                            {"also": also})
 
     def _address(self, argument: str) -> tuple[Serving, str, list[str]]:

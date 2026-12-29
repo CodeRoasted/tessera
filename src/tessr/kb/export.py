@@ -23,8 +23,8 @@ from .container import MANIFEST, required
 from .policy import Selection, View, load
 from .residue import CONFIGURATION, HISTORY, NAME, TEXT, Residue
 from .view import NO_TARGET, Cut, Leaving, cut
-from ..foundation import ownfiles, walk
-from ..foundation.errors import command, key_in_next, literal, operand, place_in_next, toml_in_next, visible
+from ..foundation import clonefiles, opened, ownfiles, walk
+from ..foundation.errors import command, json_escaped, key_in_next, literal, operand, place_in_next, toml_in_next, visible
 from ..foundation.runtime import current_folder, is_terminal, write_atomic
 from ..foundation.wire import POLICY_FILE, REGISTRIES_FILE, answered_yes
 
@@ -227,7 +227,7 @@ def write(path: Path, data: bytes) -> Path:
             write_atomic(path, data, mode=0o600)
             return path
         tree = Path(trees[-1])
-        ownfiles.put(tree, name, data, 0o600, make=False)
+        ownfiles.put(tree, name, data, clonefiles.held(tree / name) if opened.is_root() else None, 0o600, make=False)
         return tree / name if path.is_absolute() else Path(os.path.relpath(tree / name, here))
     except OSError as cause:
         raise refused("E-CLI-USAGE", str(path), "the file cannot be written there", "a path in a folder that exists "
@@ -273,7 +273,7 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     the_stamp = stamp(graph, view, result)
     if args.plan:
         answer = shown(plan(view, graph, result))
-        sys.stdout.write(json.dumps(answer, sort_keys=True, ensure_ascii=False) + "\n" if args.json
+        sys.stdout.write(json_escaped(json.dumps(answer, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
                          else plan_text(answer, view.dangling, graph))
         return 0
     if graph["coordinate"].get("tree") != "commit" or not isinstance(commit, str) or not COMMIT.fullmatch(commit):
@@ -332,6 +332,6 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
                     "view": the_stamp["view"], "policy_sha256": hashlib.sha256(policy).hexdigest(),
                     "counts": json.loads(files[MANIFEST])["counts"],
                     **({"notice": " ".join(NOTICE), "unrefused": result.unrefused} if result.withholds else {})})
-    sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
+    sys.stdout.write(json_escaped(json.dumps(record, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
                      else record_text(record, shown(str(sidecar(out)))))
     return 0

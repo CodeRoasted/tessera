@@ -353,9 +353,10 @@ may filter on and what each filter leaves, with no text.
       each line. In a repository of one Registry, a `next:` that named the fetch alone would lead back to itself.
       - **The fetch.** Run from the command line, `status` and `status <registry>` fetch the ledgers at most once, on
         `check`'s trigger (section 2.8): a declared Registry's Ledger is absent from the view and nothing shows the
-        ledgers were fetched. An absent Ledger the projection does not decide, beside a present one, starts no fetch:
-        every run would otherwise fetch until the item it names is fixed. When the fetch fails, the counter stays
-        `unknown`, and the `next:` is `tessr system fetch && tessr status`, whose second command makes its own fetch.
+        ledgers were fetched, the answer of the clone's last fetch included (ADR-22.2.5). An absent Ledger the
+        projection does not decide, beside a present one, starts no fetch: every run would otherwise fetch until the
+        item it names is fixed. When the fetch fails, the counter stays `unknown`, and the `next:` is `tessr system
+        fetch && tessr status`, whose second command makes its own fetch.
       - **The counter.** A Registry whose Ledger is absent and of which this clone saw a head reads `-` (ADR-2.2, rule
         1), in Local mode too. Any other, the Global registry aside, whose Ledger is absent where the ledgers were
         fetched reads its projection's counter, and a line under the table says that no Ledger holds it yet (the Global
@@ -492,10 +493,19 @@ staged tree never fetches for that, whoever judges it.
     `next:` or message depends on whether the ledgers were just fetched rewritten to the after-fetch form, the form
     `--fetched` gives, and the stamp ending ` (fetched by this run)`. Only a fetch that moves a ref judges again.
     The answer is the one the second judgement would give, so equal stamps still mean equal answers.
+    `brief` and `resolve` refuse again in the after-fetch form, on what the first judgement read of the ledgers.
   - **A Ledger that rule 1 of ADR-2.2 refuses to read starts it too**, before any judgement
     (AC-628). The commit hook fetches there as for a Registry with no Ledger. So a Ledger repaired on the
     remote is read again by the next `check`, `resolve`, `brief` or commit, with nothing to run first. Every other
     read needs a fetch before it, by `tessr system fetch` or by git.
+  - **The first judgement reads what the clone's last fetch answered** (ADR-22.2.5), in every run of this section, the
+    commit hook included. So a Registry whose Ledger does not exist yet is judged from the files at once, and a team
+    whose remote holds no Ledger makes one fetch each time its default branch moves, not one at each commit. Where that
+    judgement still refuses for a number, or for a Registry with no Ledger, the run fetches as above, since the Ledger
+    can have been started meanwhile.
+    - **What it leaves.** Where a Ledger was started since and the default branch has not moved in the clone, a run that
+      passes does not see it, as it does not see a number granted since. `tessr system fetch` ends that, and so does a
+      pull that brings the ledgers. CI fetches before it judges.
 - **No other finding starts it.** A finding the ignore list ignores (ADR-11.2) or `citations.debt`
   holds (section 2.25) starts no fetch, above the view or not: it stops no commit, and it would otherwise fetch
   at every run for as long as it is listed. Its message is its own at the stamp, as any finding's: `<id> is above
@@ -545,25 +555,28 @@ staged tree never fetches for that, whoever judges it.
   rule reads nothing, or where a finding asks for a number above the refused Ledger. Else it answers, a rewound Ledger
   read at its mark (AC-628). The view keeps what the remote served, so a later run answers the same. Such a
   fetch did not fail, and opens no pause.
-- **A pause after a failure.** After a lazy fetch that fails or passes its deadline, the engine attempts no lazy
-  fetch for 60 s. A run in those 60 s answers exactly as a run whose fetch failed: the same output, the same stamp.
-  The pause is held in the engine's memory, with no setting, so a stopped engine forgets it. `tessr sync` and `tessr
-  system fetch` always fetch, since running one is asking for the network, and one that succeeds ends the pause. A
-  lazy fetch that succeeds opens none, so online a run still fetches at most once. Without the pause an offline
-  clone pays up to the 5 s deadline on every run that meets a number above the view; with it, at most once a
-  minute.
+- **A pause after a failure.** After a lazy fetch that fails or passes its deadline, the engine attempts no lazy fetch
+  for 60 s for a command of the same environment (ADR-3.2.2). Such a run in those 60 s answers exactly as a run whose
+  fetch failed: the same output, the same stamp. The pause is held in the engine's memory, with no setting, so a stopped
+  engine forgets it. `tessr sync` and `tessr system fetch` always fetch, since running one is asking for the network,
+  and one that succeeds ends the pause. A lazy fetch that succeeds opens none, so online a run still fetches at most
+  once. Without the pause an offline clone pays up to the 5 s deadline on every run that meets a number above the view;
+  with it, at most once a minute.
 - **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched by
-  this run)` after a lazy fetch and ` (stated fetched)` under `--fetched`, where ADR-8.2 takes that statement; `check`
-  computes it from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers:
-  fetched by this run` after a lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, and stays `ledgers:`
-  otherwise, the heads below it those the answer was judged at; `brief` and `resolve` end their block with one line,
-  `ledgers: <12 hex>`, and after a lazy fetch `ledgers: <12 hex> (fetched by this run)`. The 12 hex digits are the first
-  of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>`
-  the full head the answer read, empty when the view holds none: two clones holding the same heads print the same
-  digest.
-- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` where the stamp says so, else
-  `null`. `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"` or `null`. Every
-  door answers these fields; the MCP door, which never fetches, answers `"fetched": null`.
+  this run)` after a lazy fetch, ` (stated fetched)` under `--fetched`, where ADR-8.2 takes that statement, and `
+  (fetched earlier)` where the view lacks a declared Ledger and the clone's last fetch answers for it. It is so for each
+  command whose stamp holds that part: `check`, `brief`, `resolve` and `status <registry>`; `find`'s ends with the digest
+  alone. `check` computes it from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by
+  this run` after a lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, `ledgers: fetched earlier` in
+  the third case, and stays `ledgers:` otherwise, the heads below it those the answer was judged at; `brief`, `resolve`
+  and `status <registry>` end their block with one line, `ledgers: <12 hex>`, with the same words after it. The 12 hex
+  digits are the first of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order
+  by bytes, `<head>` the full head the answer read, empty when the view holds none: two clones holding the same heads
+  print the same digest.
+- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` and `"earlier"` where the stamp says
+  so, else `null`. `brief`, `resolve` and `status <registry>` answer `"ledger_digest"`, the 12 hex digits, and
+  `"fetched"`, `"run"`, `"earlier"` or `null`. Every door answers these fields; the MCP door makes no lazy fetch, so it
+  never answers `"run"`.
 - **The argument.** Tessera's determinism is a property of the stamp, never of the command line: every answer is a
   function of the inputs its stamp names, so equal stamps mean equal answers. The command line never fixed the
   answer, since a mint or a fetch moves the Ledger view between two runs. The lazy fetch keeps the property because:
@@ -950,6 +963,8 @@ Built on 2026-11-14.
   It is the CLI door's line, no part of any answer: no engine request carries it, and standard output stays a
   function of the stamp. A hook of any content at that path, a hook manager's included, silences it, but for a clone
   whose hooks an earlier build wrote (section 2.18).
+  Where that git fails, neither line prints, and the command keeps its output and its exit code: a mint whose number is
+  granted never ends as a failure for the sake of a notice.
   *Amended* (built on 2026-11-18; RUL-167.2): after a command that writes what a commit carries it prints whether or
   not standard error is a terminal, and its `next:` is `tessr setup hooks` (section 2.24.5).
 - **Why.** The lazy user's first command was `--version`, and it was refused; the prefix is the word a user sees
@@ -1799,7 +1814,7 @@ UG-7.1, UGD-4, UG-4.3, UG-19.4 and the `POST /v1/registry` row of UG-21 rewritte
   |---|---|
   | `<tree>` | `commit <12 hex>`; `worktree <12 hex>` or `staged <12 hex>`, the first 12 hex digits of `HEAD` (twelve `0` with no commit), followed, when paths differ, by `, <k> paths differ (<12 hex>)`, `1 path differs` for one, the digest of UG-4.3; then, under `--propose`, `, proposed <path> <12 hex>`, the blob's first digits. `resolve` prints none, as today. |
   | `<configuration>` | `default branch <12 hex>`, followed by ` (your working tree differs)` when today's line names the files that differ, ` (your working tree differs, read once on <default branch>)` when they include `.tessera/registries.toml` (built on 2026-11-18; the CLI writes `<default branch>` from the `"branch"` key the default form of `--json`'s `configuration` carries, `{"source": "default", "commit", "branch", "worktree_differs"}`, filled by the engine from the Desired state's default branch, and in that form only); or the Judged tree's own configuration as today's line writes it: `staged (declares notes)`, `staged (relocates adr)`, `staged (reforms adr)`, `staged (default branch at schema <n>, this tool reads schema <m>)`. Absent when the run stopped before choosing one. |
-  | `ledgers <digest>` | the 12 hex digits of section 2.8, over every Ledger the configuration declares, an absent one with an empty head; then ` (fetched by this run)` after a lazy fetch, ` (stated fetched)` under `--fetched`. `check` computes it from the heads its answer carries, so its `--json` is unchanged. `ledgers none read` when today's block says `ledgers: none read`. |
+  | `ledgers <digest>` | the 12 hex digits of section 2.8, over every Ledger the configuration declares, an absent one with an empty head; then ` (fetched by this run)` after a lazy fetch, ` (stated fetched)` under `--fetched`, ` (fetched earlier)` as section 2.8 says. `check` computes it from the heads its answer carries, so its `--json` is unchanged. `ledgers none read` when today's block says `ledgers: none read`. |
 
   The clause naming a tightening read from the tree, and the one naming the list-only ignore list, are printed under
   `--verbose` alone: each is a function of the Judged tree and the default branch's commit, both in the line.
@@ -1825,11 +1840,10 @@ UG-7.1, UGD-4, UG-4.3, UG-19.4 and the `POST /v1/registry` row of UG-21 rewritte
 
   `38519b3f8bc3` is the digest `tessr brief` printed at the same four Ledger heads, recomputed from the four heads
   `tessr check` printed: one digest, whichever command reads the heads.
-- **`status <registry>` names the Ledger heads it read** (decided on 2026-11-15). Its counter and its
-  states are read from the Ledger, and its stamp named no head, so two runs at one stamp could show two counters.
-  Its `--json` gains `"ledger_digest"`, the digest above, its one addition to `--json` here; its line ends with
-  `ledgers <digest>`, and its `--verbose` block with the line `ledgers: <12 hex>`, as `brief`'s does. It never
-  fetches, so the line never says `fetched by this run`.
+- **`status <registry>` names the Ledger heads it read** (decided on 2026-11-15). Its counter and its states are read
+  from the Ledger, and its stamp named no head, so two runs at one stamp could show two counters. Its `--json` gains
+  `"ledger_digest"`, the digest above, and `"fetched"`; its line ends with `ledgers <digest>`, and its `--verbose` block
+  with the line `ledgers: <12 hex>`, each with the words that say how it was fetched, as `brief`'s does.
 - **`--verbose` prints the block of today, byte for byte, in the same place**, `status <registry>`'s with its
   `ledgers:` line added. It is an option of these four
   commands alone, of `status` only with a Registry, as `--tree` and `--offset` are (section 2.4); on any other
@@ -1845,7 +1859,7 @@ UG-7.1, UGD-4, UG-4.3, UG-19.4 and the `POST /v1/registry` row of UG-21 rewritte
   digest of the paths that differ, the configuration by its source and commit, the heads by their digest, and the
   statement of freshness that changes `next:` lines. Two runs whose lines are equal read the same inputs, as two
   equal blocks do, unless two 48-bit prefixes collide; a reader who compares full ids reads `--verbose` or `--json`.
-  `--json` is unchanged but for `status <registry>`'s `ledger_digest`.
+  `--json` is unchanged but for `status <registry>`'s `ledger_digest` and `fetched`.
   The line is uncoloured, as the block is.
 - **Why.** A clean `check` printed five lines for one of verdict, one more per declared Registry, and `brief` three
   before its content (the second lazy-user audit). **What breaks if this is wrong:** a line without the Ledger
@@ -2907,6 +2921,9 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   steps of one route are one action: joined by ` && ` in a command line, by `, then ` in prose.
 - **A command when one exists.** When the action is a command that runs as printed, the `next:` is that command line
   and nothing else, as AC-39 writes a command line. A `next:` reduced to one action keeps its command.
+- **A command in parentheses is one command line**, whatever `;` it holds and whichever word it starts with, as the ones
+  that ADR-3.2.2 prints. It ends its clause as any other does, so what comes after it, such as sending the refused
+  command again, is said in the words before its `: `.
 - **Which action, when several would clear the finding.** The first of these that applies:
   1. the command that brings what this clone may lack (a fetch of the ledgers, an unshallow, a merge of what has
      landed), before any edit: an edit made against a stale Ledger view is the costly mistake;
@@ -3155,6 +3172,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ENTRY-UNREGISTERED`, a file that may be the document of an Entry bound to another, the Ledger knowing neither that other file's text nor its title | the same two; where an active Entry is unbound beside them, its relink between the two | the document went back to a name or changed it, and was edited, or a page was written there: the same files, and a wrong answer gives the number to the page (ADR-5.2) |
   | `E-ENTRY-UNBOUND`, where names changed hands and the files can mean two things: an exchange or a turn, a shift whose first name holds another text, one document put over another's | the two of the table in ADR-5.2, *A number stays with its document when names change hands* | whether the files changed names, or a text was written where it stands, is the writer's knowledge; a wrong relink moves a number that was right, a wrong new title leaves it on the other document (ADR-5.2) |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
+  | `E-GIT-VERSION` of root's git, `E-ENGINE-UNREACHABLE` of root's remote on this machine (ADR-3.2.2) | the command run as another account; what root does for itself, the update of git or the name of the remote's path in `safe.directory` | `tessr` knows neither whether another account can do the work nor whom root trusts |
   | `E-CITE-STALE`, a line of `HEAD` with no other alike that now cites another section of the Entry, where its own has moved (ADR-6.2) | the Address its section has now, a word added to the line | whether an earlier repair or the author wrote that Address is the writer's knowledge; a wrong rewrite moves a right Citation, and passes every check |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
   | `E-CITE-STALE`, `E-CITE-IDENTITY` and `E-CITE-DROPPED`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash, or `correct or remove the citation` for a section that was dropped; what keeps the line, `nothing to do`, or in a squash the `mv` and the commit of ADR-6.2, where no finding of a number's document stands | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. For one line the conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. For several, each says what it takes: `to repair all 3 lines`, `to repair each line that has a rewrite` or `to repair the citations of <address>`, then `to keep all 3 as written, <address> being "<new title>" now`. Where the Address holds nothing now, the first action stands alone, `if the section moved:` before a `tessr fix renumber` |
@@ -3854,6 +3872,36 @@ adopt <path>` per file, then `to .tessera/moves (not committed); …`: with one 
 Decided on 2026-11-27, from an outside reading of the User guide and the manual. Each item says when it was built,
 or that the build stood.
 
+- **No value opens a line.** A path, the name of a folder, a branch, a ref, a remote or an account, a title, a line of a
+  file, a key of a configuration and git's own words are written by whoever made them. So in each text that leaves the
+  engine or a door, each character that section 2.24.14 escapes is written as its escape. UGD-20.1 lists them, with the
+  form of each. It holds for every account. The lines of git's words are joined first, by ` | ` (UGD-18.5).
+  - **The escape is the rule, whatever the field.** The texts are a refusal, a notice, a plan, a question and an answer;
+    a message, a finding and a card of the language server; the `systemMessage` and the note of a prompt or a session;
+    and each line of a log. A field that the code does not know is escaped on one line. No list says what to escape. The
+    list below says what is not, and why:
+    - **The text of a document that a command is asked for**, `text` and `table_header` in `tessr brief`, or a file that
+      a plan shows whole. It is what the reader asked to see, and its lines are its own. A passage that `tessr find`
+      prints is not one: an agent reads it among others that it did not choose. So each of its lines is escaped, and
+      `tessr` indents it by four spaces.
+    - **An answer or an error in JSON**, that of `--json`, of a tool of the MCP door and of the engine. A program opens the path or
+      compares the title that it reads there. So a field parses to the value itself, and the characters above are
+      written there in JSON's own escapes, `\u202e` for U+202E.
+    - **The line breaks and tabs that `tessr` writes in a text of several lines of its own**, such as a diff, a plan or
+      a question. `tessr` escapes each value, and each line of a file that it shows there, before it puts it in.
+  - **What git lists is cut where git cuts it**, at a NUL or a line feed, never at U+0085 or U+2028, which a branch's
+    name can hold.
+  - **No command holds such a value.** The escape is for the eye. Where an operand of a `next:` command holds one of
+    these characters, the whole `next:` is words, those of section 2.24.14. A `did you mean` then gives the address alone, with no
+    command.
+  - **Not chosen: to quote the value so that a shell reads it back.** `sh` reads no `$'…'`, and `"$(printf '…')"` drops
+    a line feed that ends the value.
+  - **Not chosen: a list of the fields to escape.** Each new field is open until somebody adds it: the plan of a move,
+    the hooks of a clone and the MCP door's first error each printed a forged `next:`.
+  - **What breaks if this is wrong.** A folder named `x`, a line feed, then `next: <a command>` makes `tessr` print that
+    command as its own advice, to a person or to an agent that does what each `next:` says. Nobody trusted that folder:
+    the refusal of the folder prints its name. A key of `registries.toml` does the same from any branch that is checked
+    out.
 - **A `found` holds no backtick** (built on 2026-12-01 for `E-CONFIG-SCHEMA`; decided, not built, for
   `E-CONFIG-SEMANTIC`, whose rules across keys still write a key between backticks, a markup no terminal renders).
   A value is written between double quotes; a key of the configuration holds no space and is written bare. The

@@ -126,8 +126,8 @@ def test_a_second_remote_at_the_same_url_is_asked_for_itself(world):
     assert door.close() == 0
 
 
-@pytest.mark.parametrize("argv", [("resolve", "DOC-2"), ("brief", "DOC-2"), ("status", "doc")], ids=" ".join)
-def test_a_command_line_run_reads_its_own_fetch_and_not_the_engines_last(world, argv):
+@pytest.mark.parametrize("argv", [("resolve", "DOC-2"), ("brief", "DOC-2")], ids=" ".join)
+def test_a_command_line_run_that_would_refuse_reads_its_own_fetch_and_not_the_engines_last(world, argv):
     # refs: ADR-22.2.5
     """The remote gains its Ledgers after the door's fetch found none, its URL and its `main` unchanged."""
     remote = published(world, REGISTRIES, FILES, ledgers=False)
@@ -138,8 +138,23 @@ def test_a_command_line_run_reads_its_own_fetch_and_not_the_engines_last(world, 
     ok(world.tessr(colleague, "setup", "converge"))
     assert ok(world.tessr(colleague, "mint", "doc", "Quay", "--json")).json()["id"] == "DOC-2"
     said = world.tessr(clone, *argv)
-    assert ("DOC-2 · pending" if argv[0] == "status" else "error[E-RESOLVE-PENDING]") in said.out + said.err, said
+    assert "error[E-RESOLVE-PENDING]" in said.err, said
     assert door.close() == 0
+
+
+def test_a_status_that_would_not_refuse_reads_the_engine_s_last_fetch(world):
+    # refs: ADR-22.2.5, ADR-26.2.8
+    """`status` names no number that the answer lacks, so it starts no fetch: `tessr system fetch` shows the new Ledger."""
+    remote = published(world, REGISTRIES, FILES, ledgers=False)
+    clone = never_fetched(world, remote)
+    ok(world.tessr(clone, "system", "fetch"))
+    colleague = world.clone(remote, "first")
+    ok(world.tessr(colleague, "setup", "converge"))
+    ok(world.tessr(colleague, "mint", "doc", "Quay"))
+    said = ok(world.tessr(clone, "status", "doc")).out
+    assert "absent, judged as its initialisation" in said and "DOC-2" not in said, said
+    ok(world.tessr(clone, "system", "fetch"))
+    assert "DOC-2 · pending" in ok(world.tessr(clone, "status", "doc")).out
 
 
 def holding(root: Path, text: bytes, but: set[Path]) -> list[str]:

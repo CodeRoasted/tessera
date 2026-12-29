@@ -47,9 +47,9 @@ from .export import write
 from .refusal import refused
 from .trust import Trust, load, vouched
 from .. import product_version
-from ..foundation.errors import TesseraError, file_in_next, in_next, key_in_next, operand, toml_in_next
-from ..foundation.walk import TEXT, Folder, inside, read
-from ..foundation.errors import command as suggested
+from ..foundation.errors import (TesseraError, command as suggested, file_in_next, in_next, json_escaped, key_in_next, operand,
+                                 shown_answer, toml_in_next, visible)
+from ..foundation.walk import TEXT, TRUST_BYTES, Folder, inside, read
 
 OUT = "merged.kb.zip"
 LINKED = "link"
@@ -588,7 +588,7 @@ def command(args: argparse.Namespace, folder: Path, held: Folder) -> int:
                           "tessr kb merge", [folder.as_posix()], "--out <a path outside it>"))
     trust_path = folder / TRUST_FILE
     try:
-        trust_bytes = read(inside(held, TRUST_FILE, TEXT))
+        trust_bytes = read(inside(held, TRUST_FILE, TEXT), TRUST_BYTES)
     except FileNotFoundError:
         raise refused("E-KB-TRUST", trust_path.as_posix(), "the knowledge folder holds no trust file, so no key is "
                       "pinned and no file is trusted", "a trust.toml", "no file",
@@ -605,7 +605,7 @@ def command(args: argparse.Namespace, folder: Path, held: Folder) -> int:
     data = zipped(done.members)
     out = write(out, data)
     record = record_of(str(out), done, data)
-    sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                     else record_text(record))
+    sys.stdout.write(json_escaped(json.dumps(record, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
+                     else visible(record_text(shown_answer(record)), lines=True))
     return 0
 

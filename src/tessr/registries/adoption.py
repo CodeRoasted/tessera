@@ -5,7 +5,6 @@ on, so a concurrent writer can only shift unnumbered ids, never make two rows of
 
 from __future__ import annotations
 
-import os
 import posixpath
 from dataclasses import dataclass, replace
 from functools import partial
@@ -18,7 +17,7 @@ from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, O
                                unportable)
 from ..documents.forms import document_title
 from ..documents.rows import LOCATOR_MARK
-from ..foundation import leftout
+from ..foundation import clonefiles, leftout
 from ..foundation.errors import (Blank, Diagnostic, TesseraError, adoption, command, fail, file_in_next, in_next, is_utf8, literal, operand,
                                  pattern_in_next, renaming)
 from ..foundation.numbers import number_of
@@ -328,7 +327,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
             errors.append(_error("E-ADOPT-SYMLINK", path, "the path is a symbolic link", "a regular file",
                                  "a symbolic link", "adopt the file the link points to, at its own path"))
             continue
-        if path == "" or os.path.isdir(full):
+        if path == "" or clonefiles.is_folder(full):
             if registry is None:
                 errors.append(_outside(path or ROOT, "a directory outside every registry", declaring_next(path or ROOT))
                               if undeclarable(path) is None else
@@ -347,7 +346,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                 else:
                     chosen.setdefault(registry.key, {})[candidate] = None
             continue
-        if not os.path.exists(full):
+        if not clonefiles.exists(full):
             errors.append(_error("E-ADOPT-MISSING", path, "the path does not exist in the working tree",
                                  "an existing file", "nothing", "check the path, or create the file first"))
             continue

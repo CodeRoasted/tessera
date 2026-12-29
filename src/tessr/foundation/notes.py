@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .errors import NAMED_CLONE, in_next, visible
+from .errors import NAMED_CLONE, in_next, shown_answer, visible
 from .wire import NAMED_CLONES, SEARCHED
 
 HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
@@ -268,6 +268,7 @@ def hook_output(items: list[dict[str, Any]], not_shown: int, clone: str | None =
     match, no near miss and no unresolved span of a declared prefix, the note alone, so the agent learns of the spans
     of an undeclared prefix and the user sees nothing (ADR-22.2). A partial answer, `partial` its reason, always has
     both, with no item too (ADR-22.2.4)."""
+    items, clone = shown_answer(items), None if clone is None else visible(clone)
     context = {"hookSpecificOutput": {"hookEventName": EVENT,
                                       "additionalContext": note(items, not_shown, clone, partial)}}
     if partial is None and all(item.get("class") == UNRESOLVED for item in items) and not declared_unresolved(items):
@@ -319,6 +320,8 @@ def session_output(clones: list[str] | None, remote: str | None = None) -> dict[
     named, so the note stays within `MAX_BYTES`; the notice holds at most `NOTICE_BYTES`, the one clone's name cut
     further until it fits. `remote`, given for the one clone, names the remote its session's fetch fetches from
     (ADR-22.2.5): the fetch's note follows the folder's after one space, and the notice joins both (`_reading`)."""
+    clones = None if clones is None else [visible(clone) for clone in clones]
+    remote = None if remote is None else visible(remote)
     if clones is None:
         context = ("tessr: this folder is no Tessera clone, and the search for one below it stopped at "
                    f"{SEARCHED} entries. tessr and its MCP door read none here: run tessr inside the project's clone.")
