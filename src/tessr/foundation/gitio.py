@@ -2057,11 +2057,11 @@ class Git:
             if not _NAMED_ID.fullmatch(item):
                 raise _refused(Diagnostic("E-GIT", str(self.git_path("MERGE_HEAD")), "git's file of a merge in progress "
                                           "cannot be read", "the id of each merged commit", literal(item),
-                                          f"write in {file_in_next(Path(self.git_path('MERGE_HEAD')).as_posix())}, one on a line, the id of each "
+                                          opened.repair(f"write in {file_in_next(Path(self.git_path('MERGE_HEAD')).as_posix())}, one on a line, the id of each "
                                           f"commit that you were merging, which {in_next(Path(self.git_path('MERGE_MSG')).as_posix(), 'MERGE_MSG beside it')} "
                                           "names; to read an id, where that branch has not moved since: git rev-parse <the "
                                           "branch merged>; if you cannot find it, keep every file and let the next commit "
-                                          "be no merge: git merge --quit"))
+                                          "be no merge: git merge --quit")))
         self.objects([f"{item}^{{commit}}" for item in named])
         return tuple(named)
 
@@ -2143,7 +2143,7 @@ class Git:
         ref = self._target(asked)
         found = f"a broken ref; git said: {said}" if said else "a broken ref"
         broken = Diagnostic("E-GIT", ref, "git cannot read a ref", "the id of an object", found, self._rewritten(ref))
-        return _refused(replace(broken, next=self.for_root(broken.next)))
+        return _refused(self.advised(broken))
 
     def _rewritten(self, ref: str) -> str:
         """The `next:` that writes the broken `ref` again, its file moved aside first (ADR-29.2.5). Where the reader's
@@ -2600,7 +2600,7 @@ def read_private(path: Path) -> bytes | None:
         return None
     except OSError as exc:
         raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes",
-                                  str(exc), f"make it a file that you can read: {file_in_next(path.as_posix())}")) from exc
+                                  str(exc), opened.repair(f"make it a file that you can read: {file_in_next(path.as_posix())}"))) from exc
 
 
 def trust_store(path: Path) -> None:
@@ -2634,7 +2634,7 @@ def read_message(path: Path) -> bytes | None:
     except OSError as exc:
         found = found or str(exc)
     raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes", found,
-                              f"make it a file that you can read: {file_in_next(path.as_posix())}"))
+                              opened.repair(f"make it a file that you can read: {file_in_next(path.as_posix())}")))
 
 
 _STANDING = {stat.S_IFLNK: "a symbolic link", stat.S_IFDIR: "a folder", stat.S_IFIFO: "a named pipe",

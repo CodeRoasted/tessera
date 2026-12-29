@@ -23,6 +23,7 @@ from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, after_operati
 from ..foundation.landing import commit as commit_line
 from ..foundation.gitio import Git, Memo, Repository, failed, kept_property, remembered, remote_fault, scope_url_fault
 from ..foundation.numbers import number_of
+from ..foundation.opened import repair
 from ..foundation import clonefiles, ownfiles, toml
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
@@ -1981,7 +1982,7 @@ def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
         else:
             following = RESTORE_NEXT if free(git, REGISTRIES_FILE) else RESTAGE_NEXT
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, "the configuration file is absent from the working tree",
-                   "a file", "nothing", following, path=REGISTRIES_FILE)
+                   "a file", "nothing", following if following == UNDECLARED_NEXT else repair(following), path=REGISTRIES_FILE)
     return {REGISTRIES_FILE: data}
 
 

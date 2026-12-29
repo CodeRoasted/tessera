@@ -25,7 +25,7 @@ from ..foundation import environment as environments
 from ..foundation.errors import TesseraError, fail, in_next, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held, open_lock, try_lock
-from ..foundation.opened import is_root, open_private, read, spot
+from ..foundation.opened import is_root, open_private, read, repair, spot
 from ..foundation import clonefiles, cloneowner, denied, runtime
 from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step, nameless, no_room, no_room_refusal,
                                   remove, said, unwritten, write_whole)
@@ -990,8 +990,8 @@ class Client:
         raise fail("E-ENGINE-UNREACHABLE", path.as_posix(),
                    "a directory stands where tessr's engine, its background process, writes its state file",
                    "the file tessr's engine writes, or nothing at this path", "a directory",
-                   remove + (f"end this clone's engine, which is still running: {lock_holder_step(self.runtime.lock_path)}"
-                             if running else "run this command again"))
+                   repair(remove + (f"end this clone's engine, which is still running: {lock_holder_step(self.runtime.lock_path)}"
+                                    if running else "run this command again")))
 
     def _replace(self, endpoint: dict[str, Any], before: bytes | None) -> None:
         """Stop an engine of another build (amended): send it `shutdown` once, which every build accepts,

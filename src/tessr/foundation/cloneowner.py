@@ -251,13 +251,13 @@ def lend(holder: str, folder: str, other: str, owner: int, files: Callable[[Path
                         "its memory, and another account owns the knowledge folder",
                         served=_KNOWLEDGE, owned="folder")
     top = opened.open_folder(os.path.realpath(holder))
+    opened.CLONE.lent, opened.CLONE.lender = f"{top.path.rstrip('/')}/{folder}", owner
     with opened.spot_below(top, f"{top.path.rstrip('/')}/{folder}/.") as spot:
         kept = Folder(os.path.dirname(spot.path), os.dup(spot.folder))
     kept.owner = owner
     kept.group = os.lstat(other).st_gid
     before = opened.CLONE.owner
     opened.hold([kept], owner)
-    opened.CLONE.lent = kept.path
     opened.refuse_misplaced(files(Path(kept.path)))
     opened.hold([], before)
     return kept

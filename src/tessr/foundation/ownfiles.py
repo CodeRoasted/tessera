@@ -191,7 +191,7 @@ def _refusal(worktree: Path, path: str, kind: str = "file") -> LeadsOut:
     if own:
         return LeadsOut(Diagnostic(
             "E-ENGINE-UNREACHABLE", shown, "this file is a link, and tessr reads and writes no file of its own through one",
-            "a file, not a link", f"{shown} is {leads}", walk.unlink_file(file_in_next(path))))
+            "a file, not a link", f"{shown} is {leads}", repair(walk.unlink_file(file_in_next(path)))))
     return LeadsOut(Diagnostic(
         "E-ENGINE-UNREACHABLE", shown, f"a link leads this {kind} out of the clone or into its git directory, so tessr neither reads nor writes it"
         if not is_root() else f"a link stands on the way to this {kind}, and root's tessr follows none",

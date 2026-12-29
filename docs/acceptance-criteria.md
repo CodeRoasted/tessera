@@ -19829,6 +19829,10 @@ number that was never allocated.
   in, and a named pipe in the place of `engine.log`. Root's `next` is `have <owner> run this: `, then the line that the
   user reads for the first, and the one that root reads in a clone of root's for the others. Once the user has done what
   it says, root's command is answered. In a clone of root's, no `next` starts so.
+  - With a link in the place of `.tessera/registries.toml`, then of `CLAUDE.md`, root's `next` in the user's clone is
+    `have <owner> run this: `, then the line of AC-635.
+  - In a knowledge folder of the user's that root trusts, with `trust.toml` a link, `next` is `have <owner> run this:
+    make <path> a file of the knowledge folder, not a link, then run the command again`.
 - **Nobody is asked to act as root.** No `next:` line in the code and no command in the guides starts with `sudo` or
   runs `chown`. No `next:` line says to run a command as root: in a clone that root owns, the refusal of a user's
   command says `work in a clone of your own`.

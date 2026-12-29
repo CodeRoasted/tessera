@@ -89,6 +89,8 @@ class Clone:
         self.lent: str | None = None
         """The knowledge folder of another account that this process found and that root's configuration trusts: its files are
         read from the open folder, as those of a clone."""
+        self.lender = ROOT
+        """The account that `lent` belongs to."""
         self.unsealed: dict[str, int] = {}
         """When the packs of each open git directory last changed, as `runtime.unseal` read it."""
 
@@ -108,6 +110,18 @@ def lent(path: str | os.PathLike[str]) -> bool:
     return CLONE.lent is not None and (os.path.abspath(path) + "/").startswith(CLONE.lent + "/")
 
 
+def _on_lent(path: str) -> bool:
+    """Whether `path` is that knowledge folder, lies in it, or is on the way to it."""
+    return lent(path) or CLONE.lent is not None and CLONE.lent.startswith(path + "/")
+
+
+def _in_place(path: str, kind: str) -> str:
+    """The `kind`, a file or a folder, that is to stand at `path`, by what holds it."""
+    if not _on_lent(path):
+        return f"a {kind} of the clone"
+    return f"a {kind} of the knowledge folder" if lent(path) and path != CLONE.lent else f"a {kind}"
+
+
 def beyond(path: str | os.PathLike[str]) -> bool:
     """Whether `path`, which git's configuration names, such as that of the hooks, lies below no folder that root's process
     opened, so that root's command leaves it alone."""
@@ -121,14 +135,16 @@ def _readable(owner: int) -> None:
     os.umask(CLONE.umask if owner == ROOT else CLONE.umask & 0o222)
 
 
-def repair(line: str) -> str:
-    """The `next:` that repairs a file of the clone: its owner's to run, where that is not root."""
-    return line if not is_root() or CLONE.owner == ROOT else f"{owner_s()}{line}"
+def repair(line: str, path: str = "") -> str:
+    """The `next:` that repairs a file of the clone, or writes one by hand: its owner's to run, where that is not root. `path`
+    is the file, where it can lie in the knowledge folder of another account."""
+    owner = CLONE.lender if path and _on_lent(path) else CLONE.owner
+    return line if not is_root() or owner == ROOT else f"{owner_s(owner)}{line}"
 
 
-def owner_s() -> str:
-    """What stands before a line that the clone's owner is to run, not root."""
-    return f"have {account(CLONE.owner)} run this: "
+def owner_s(owner: int | None = None) -> str:
+    """What stands before a line that `owner`, by default the clone's, is to run, not root."""
+    return f"have {account(CLONE.owner if owner is None else owner)} run this: "
 
 
 class Misplaced(TesseraError):
@@ -146,14 +162,14 @@ class Linked(Misplaced):
 
 def linked(path: str, kind: str) -> Misplaced:
     refused = fail(UNREACHABLE, path, f"a link stands in the place of a {kind} that root's command reads or writes",
-                   f"a {kind} of the clone", f"{visible(path)} is a symbolic link",
-                   repair(f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
+                   _in_place(path, kind), f"{visible(path)} is a symbolic link",
+                   repair(f"make {operand(path)} {_in_place(path, kind)}, not a link, then run the command again", path))
     return (Linked if kind == "file" else Misplaced)(refused.diagnostics[0])
 
 
 def _kept_from(path: str, owner: int, reader: int) -> Misplaced:
     who = account(reader)
-    refused = fail(UNREACHABLE, path, f"root's command reads no file that {who}, whose clone it is, may not read",
+    refused = fail(UNREACHABLE, path, f"root's command reads no file that {who}, whose {'knowledge folder' if lent(path) else 'clone'} it is, may not read",
                    f"a file that {who} can read", f"{visible(path)}, which belongs to {account(owner)}", f"run it as {who}")
     return Misplaced(refused.diagnostics[0])
 
@@ -167,8 +183,8 @@ def _readable_by_owner(root: Folder, found: os.stat_result) -> bool:
 
 def _no_file(path: str, mode: int) -> Misplaced:
     kind = _KINDS.get(stat.S_IFMT(mode), "no file")
-    refused = fail(UNREACHABLE, path, "root's command reads only a regular file", "a file of the clone", f"{visible(path)} is {kind}",
-                   repair(f"move {operand(path)} out of the way, then run the command again"))
+    refused = fail(UNREACHABLE, path, "root's command reads only a regular file", _in_place(path, "file"), f"{visible(path)} is {kind}",
+                   repair(f"move {operand(path)} out of the way, then run the command again", path))
     return (Foldered if stat.S_ISDIR(mode) else Misplaced)(refused.diagnostics[0])
 
 

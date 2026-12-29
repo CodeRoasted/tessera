@@ -20,6 +20,7 @@ from ..foundation import clonefiles, leftout, ownfiles, toml
 from ..foundation.errors import (NOWHERE, Blank, Diagnostic, TesseraError, branch_in_next, command, fail, file_in_next, flagged,
                                  in_next, key_in_next, operand, renaming, toml_in_next, unrepeated, visible)
 from ..foundation.gitio import Git, Pathspec, overlaid, stripped
+from ..foundation.opened import repair
 from ..foundation.runtime import no_room
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
@@ -1225,7 +1226,7 @@ def allow_row(git: Git, state: DesiredState | None, key: str, path: str) -> None
         out = command("git rm --cached", [path])
         raise fail("E-CONVERGE-PATH", key, "git records the file that holds the registry's rows as a link, and reads no row in "
                    "it", "a file, not a link", f"{visible(path)}, a link in git's index",
-                   f"{out}, put the rows in {file_in_next(path)} itself, then run the command again")
+                   repair(f"{out}, put the rows in {file_in_next(path)} itself, then run the command again"))
 
 
 def allow_documents(git: Git, key: str, paths: Iterable[str]) -> None:
@@ -1250,7 +1251,7 @@ def _linked(git: Git, key: str, path: str, kind: str) -> ownfiles.Linked | None:
 
 
 def _unlinked(met: ownfiles.Linked, kind: str) -> str:
-    return f"make {in_next(met.link, f'the {kind} named above')} a {kind} of the clone, not a link, then run the command again"
+    return repair(f"make {in_next(met.link, f'the {kind} named above')} a {kind} of the clone, not a link, then run the command again")
 
 
 def _by(met: ownfiles.Linked, path: str) -> str:

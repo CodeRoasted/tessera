@@ -71,7 +71,7 @@ from ..foundation import clonefiles, cloneowner, denied, gitio, hooksfolder, lef
 from ..foundation import landing as landings
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation.numbers import number_of
-from ..foundation.opened import Misplaced, beyond, is_root, make_folder, refuse_misplaced, spot
+from ..foundation.opened import Misplaced, beyond, is_root, make_folder, refuse_misplaced, repair, spot
 from ..foundation.runtime import Answer, Runtime, Unwritten, no_room, said, temporary_name, write_atomic
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
@@ -1252,8 +1252,8 @@ def _undelivered(entry_id: str, path: str, data: bytes, refused: OSError | Mispl
     return fail(
         "E-MINT-WRITE", path, f"{entry_id} is granted, and {path} could not be written",
         f'in {path}, the row "{shown}"' if row else f'a file at {path} whose first line is "{shown}"', _met(refused),
-        f"fix the cause, then write the row expected above in {file_in_next(path)} by hand" if row
-        else f"fix the cause, then write {file_in_next(path)} by hand with the first line expected above")
+        repair(f"fix the cause, then write the row expected above in {file_in_next(path)} by hand" if row
+               else f"fix the cause, then write {file_in_next(path)} by hand with the first line expected above"))
 
 
 def _section_left(line: str, moved: dict[str, str]) -> str:
@@ -6281,8 +6281,9 @@ class Service:
         aliases = [binding.name for binding in head.names if binding.number == row.number and binding.name != primary]
         text = naming_rows.row_bytes(registry, header[0], primary, aliases, b"").decode("utf-8")
         entry_id = registry.entry_id(row.number)
-        return visible(text), (f"if another branch or worktree of this clone declares it: cite {entry_id} once the default branch declares it; "
-                f"if none does: write the row given above by hand in {file_in_next(path)}")
+        return visible(text), repair(
+            f"if another branch or worktree of this clone declares it: cite {entry_id} once the default branch declares it; "
+            f"if none does: write the row given above by hand in {file_in_next(path)}")
 
     def adopt_names(self, members: list[str], plan_only: bool, drafted: dict[str, str] | None = None) -> dict[str, Any]:
         """`tessr adopt <file>[#<name>]… [--plan]` (ADR-23.2.2): bind every name of the declaring row that
@@ -6626,7 +6627,7 @@ class Service:
         if header is None:
             raise fail("E-MINT-NO-TABLE", path, f"the declaring file holds no table{owned}",
                        f"a table whose header holds the column {registry.column}", "no such table",
-                       f"write the table's header row and delimiter row in {file_in_next(path)}, then write the row by hand")
+                       repair(f"write the table's header row and delimiter row in {file_in_next(path)}, then write the row by hand"))
         _, line = header
         terminator = rowform.line_terminator(data, line)
         ownfiles.put(self.worktree, path, rowform.insert_after_line(data, line, row[:-1] + terminator), data)

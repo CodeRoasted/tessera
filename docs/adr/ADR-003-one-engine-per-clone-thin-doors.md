@@ -911,8 +911,10 @@ setuid program of root's runs root's commands, whichever account started it.
   - in the git directory of another: `run it as <owner>`, or, where the owner is root, `work in a clone of your own`.
   - Views alone need no `next`: the account's engine moves aside those that it may not delete (ADR-29.2.5).
 - **Root repairs nothing in the clone of another account.** Root's command can meet damage there, a link in the place of
-  a folder, or a log that is no regular file. Its `next` is then the usual line, after `have <owner> run this: `, the
-  owner being that of the git directory. So it is for each repair of ADR-29.2.5.
+  a folder or of a file, or a log that is no regular file. Its `next` is then the usual line, after `have <owner> run
+  this: `, the owner being that of the git directory. So it is for each repair of ADR-29.2.5, for a configuration file
+  that is gone, and for a file or a row to be written by hand once its number is granted. In the knowledge folder of
+  another account, the owner is the folder's, and a link there is to become a file `of the knowledge folder`.
 - **Elsewhere in the git directory, the account's way out keeps its work.** Root's git makes folders in which the
   account cannot write, such as `objects/3a`, and files that git writes in place, such as `FETCH_HEAD`. The account's
   own `git add` then fails for one id and not for another, and a mint can lose its number.
