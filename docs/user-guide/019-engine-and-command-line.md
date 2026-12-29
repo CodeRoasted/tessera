@@ -144,6 +144,7 @@ the sandbox. On Linux, Claude Code's sandbox gives each command a loopback of it
 macOS, leave its setting `allowLocalBinding` off, as it is by default. Or deny the reading of the file that leads to the
 engine, in your own settings (`~/.claude/settings.json`); we have not tried this second way:
 
+<!-- replay: not run: a setting of Claude Code, that no command of Tessera prints or writes -->
 ```json
 {"sandbox": {"filesystem": {"denyRead": ["~/**/.git/tessera/engine.json"]}}}
 ```
