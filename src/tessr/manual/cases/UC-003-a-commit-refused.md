@@ -168,7 +168,7 @@ See: [the states of an Entry](../../../../docs/user-guide/009-moving-replacing-e
 
 ## 23. The engine does not answer, or the code starts with `E-ENGINE-`
 
-Your files are not at fault. Do what the refusal's `next:` line says. If the code comes back, see whether the engine runs, and stop it: the next command starts a new one. After an answer lost during a write, read `tessr status` before you send the command again.
+Read what the refusal names, then do what its `next:` line says. Where it names a file, an owner, a link or a remote, look at that: a new engine changes nothing there. Where it names none, your files are not at fault. If that code comes back, see whether the engine runs, and stop it: the next command starts a new one. After an answer lost during a write, read `tessr status` before you send the command again.
 
 ```sh
 tessr system engine status

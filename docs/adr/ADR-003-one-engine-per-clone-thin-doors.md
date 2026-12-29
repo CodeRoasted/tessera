@@ -672,7 +672,8 @@ setuid program of root's runs root's commands, whichever account started it.
     - **It holds no command**, though root could paste one. An agent does what `next` says, and it cannot know whom root
       trusts. UG-19.1 gives the command after what it grants.
     - **No line leads him there.** Where a line that `tessr` gives root to type would contact a remote that it refuses
-      him, the `next` of that refusal stands in its place. In a partial clone, a git that needs an object fetches it from
+      him, the `next` of that refusal stands in its place, after `root is refused the remote <name>, at <path>: `, or `by
+      <protocol>: `. So it names the remote that is refused, where `found` can tell of another. In a partial clone, a git that needs an object fetches it from
       a promisor by itself. So there, each line that names a git command is judged at each promisor too.
     - **A remote by https, by ssh or by git's daemon is served**: the git at the other end runs under the account that
       the address logs in to, or the server's. An address that logs in as root by ssh gives root's rights there, and
@@ -1024,7 +1025,9 @@ in a reply stays plain text. UG-5.3 and UGD-5.2 say why, and how to update it.
 - **A sandbox that lets the engine be reached.** A process of the same account, confined, that can read `engine.json`
   and connect to `127.0.0.1` makes the engine run any program, in any folder, outside its sandbox: a variable names one,
   such as `GIT_SSH_COMMAND`. The account has these rights, and the sandbox meant to withhold them. One that must hold
-  denies the file or the connection.
+  denies the file or the connection. On Linux, Claude Code's sandbox gives each command a loopback of its own, so the
+  engine is out of reach. On macOS, its setting `allowLocalBinding`, false by default, lets the command connect. Leave it
+  off, or deny the reading of `**/.git/tessera/engine.json`: this is its documentation's word, and was not tried.
 - **The `git` that made a shared thing.** A key names contents, not the program that read them (ADR-29.2.5). Where two
   environments find two programs `git` that answer otherwise about one object, the answer that came first serves both,
   that of `check` included. The key cannot name the program: a `git` on `PATH` can be a script or a launcher that starts

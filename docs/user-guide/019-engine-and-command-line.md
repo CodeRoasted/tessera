@@ -79,7 +79,9 @@ checkout of their own at that path:
 5. Look at the remote, with `git remote -v`. Where it is a folder of this machine, a path or a `file://` address, root
    is refused at each command that contacts it, in a clone of root's own too, whoever owns the folder. At a push, git
    runs the programs of that repository with root's rights. If you trust everyone who can write there or put another
-   folder in its place, take step 3 for the exact path that the refusal gives. A remote by https or ssh needs no step.
+   folder in its place, take step 3 for the exact path that the refusal gives. A remote by https, http, ssh or git's own
+   protocol (`git://`) needs no step. Any other is refused, with a safe git too, and no step changes that: `ftp`, and
+   git's remote helpers, such as an address that starts with `ext::`. Give that remote an address of https or ssh.
 
 Root's `tessr` starts no git in a submodule. So a submodule with changes that are not committed does not count among the
 paths that differ, in the stamp that root reads. One that stands at another commit does.
@@ -131,10 +133,16 @@ If one of these lines is stopped half-way, run your command again. A disk that i
 away. If it was killed between its two moves, a folder is missing, and `git` can say that there is no repository. Do
 not run `git init`: `tessr` finds the copy, and its `next:` line gives the command that puts it in place.
 
-When a code starts with `E-ENGINE-`, your files are not at fault. Do what its `next:` line says. If the code comes
-back, run `tessr system engine status`, then `tessr system engine stop`: the next command starts a new one. After an
-answer lost during a write, read `tessr status` before you send the command again. `E-ENGINE-INTERNAL` is a defect of
-`tessr`: report it with the engine's log.
+When a code starts with `E-ENGINE-`, read what the line names, then do what its `next:` line says. Where it names a
+file, an owner, a link or a remote, look at that: a new engine changes nothing there. Where it names none, your files
+are not at fault. If that code comes back, run `tessr system engine status`, then `tessr system engine stop`: the next
+command starts a new one. After an answer lost during a write, read `tessr status` before you send the command again.
+`E-ENGINE-INTERNAL` is a defect of `tessr`: report it with the engine's log.
+
+If your agent runs commands in a sandbox, know that a command that can reach the engine can have it run a program outside
+the sandbox. On Linux, Claude Code's sandbox gives each command a loopback of its own, so the engine is out of reach. On
+macOS, leave its setting `allowLocalBinding` off, as it is by default, or deny the reading of
+`**/.git/tessera/engine.json`: we have not tried that second way.
 
 On Linux and macOS, a `.tessera/kb/` of another account is refused with such a code. If you trust that account, name the
 folder in `TESSR_KB_DIR` (KBG-3.1).

@@ -12,7 +12,7 @@ from typing import Any, NamedTuple
 from urllib.parse import unquote_to_bytes
 
 from . import cloneowner
-from .errors import TesseraError, fail, in_next, visible
+from .errors import Diagnostic, TesseraError, fail, in_next, visible
 from .gitio import FILE, PROMISING, Git, Repository, promised, settings
 from .opened import UNREACHABLE, owner_s
 
@@ -151,6 +151,14 @@ def named_beside(git: Git, repository: str | None, folder: str, home: str | None
     return here
 
 
+class Unserved(TesseraError):
+    """The refusal of a remote whose `next` speaks of what `found` names; `named` says the same where it stands alone."""
+
+    def __init__(self, refusal: Diagnostic, by: str):
+        super().__init__(refusal)
+        self.named = f"root is refused the remote {in_next(refusal.location, 'named in its configuration')}, {by}: {refusal.next}"
+
+
 def untold(at: str, found: str, following: str = "correct git's configuration, then run the command again") -> TesseraError:
     """The refusal of a git that could contact, beside its remote, another that git fails to tell."""
     return fail(UNREACHABLE, at, "git does not say which repository it would contact", "the address of each remote", visible(found),
@@ -165,18 +173,22 @@ def no_address(remote: str) -> TesseraError:
 
 
 def refused_protocol(at: str, said: str) -> TesseraError:
-    return fail(UNREACHABLE, at, "root's command contacts a remote by https, http, ssh or git's own protocol alone",
-                "a remote reached by https or ssh", visible(said),
-                "if another account can do this: run the command as that account; else give this remote an address of https or ssh")
+    return Unserved(Diagnostic(
+        UNREACHABLE, at, "root's command contacts a remote by https, http, ssh or git's own protocol alone",
+        "a remote reached by https or ssh", visible(said),
+        "if another account can do this: run the command as that account; else give this remote an address of https or ssh"),
+        f"by {in_next(said, 'the protocol of its address')}")
 
 
 def refused(at: str, path: str) -> TesseraError:
     """The refusal of the remote `at`, at `path`. It holds no command: an agent runs what `next` says, and cannot know whom root
     trusts."""
-    return fail(UNREACHABLE, at, "the remote is a folder of this machine, and git would run its programs with root's rights",
-                "a remote reached by https or ssh, or a folder that root's own git configuration names", visible(path),
-                "if another account can do this: run the command as that account; if root trusts each account that can write in "
-                f"that folder: name it in root's {cloneowner.SETTING}")
+    return Unserved(Diagnostic(
+        UNREACHABLE, at, "the remote is a folder of this machine, and git would run its programs with root's rights",
+        "a remote reached by https or ssh, or a folder that root's own git configuration names", visible(path),
+        "if another account can do this: run the command as that account; if root trusts each account that can write in "
+        f"that folder: name it in root's {cloneowner.SETTING}"),
+        f"at {in_next(path, 'the folder that its address names')}")
 
 
 # -- what root is given to be typed ----------------------------------------------------------------------------------------
@@ -263,14 +275,14 @@ class Lines:
         return (self.instead(False, None) if reads_objects(line) else None) or line
 
     def instead(self, push: bool, remote: str | None) -> str | None:
-        """The `next:` of the refusal of root's `tessr` at `remote`, and at each other that git contacts by itself beside it; None
-        where it is served."""
+        """The `next:` of the refusal of root's `tessr` at `remote`, and at each other that git contacts by itself beside it, which
+        names the one refused (`Unserved`); None where it is served."""
         if (push, remote) not in self.judged:
             try:
                 self._refuse(push, remote)
                 self.judged[push, remote] = None
             except TesseraError as refusal:
-                self.judged[push, remote] = refusal.diagnostics[0].next
+                self.judged[push, remote] = refusal.named if isinstance(refusal, Unserved) else refusal.diagnostics[0].next
         return self.judged[push, remote]
 
     def _refuse(self, push: bool, remote: str | None) -> None:

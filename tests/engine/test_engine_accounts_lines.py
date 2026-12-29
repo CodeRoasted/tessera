@@ -8,11 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from support.accountremote import FOLLOWING, told
+from support.accountremote import FOLLOWING, in_place, is_refused_the_remote, told
 from support.accounts import ROOT, Accounts
 
 BY_HTTPS = "https://far.invalid/kb"
-NETWORK_ALONE = ("if another account can do this: run the command as that account; else give this remote an address of https or ssh")
 
 
 @pytest.fixture
@@ -43,8 +42,13 @@ def following(said) -> str:
     return json.loads(said.out)["error"]["next"]
 
 
-REMOTES = {"unnamed": (None, FOLLOWING), "named": (None, None), "by https": (BY_HTTPS, None),
-           "by a helper": ("ext::sh -c true", NETWORK_ALONE)}
+REMOTES = {"unnamed": None, "named": None, "by https": BY_HTTPS, "by a helper": "ext::sh -c true"}
+"""The address of `origin`, None where it is the clone's own remote, a folder of this machine."""
+
+
+def words_at(clone: Path, remote: str) -> str | None:
+    """What root is given in place of a line that contacts `origin`, None where he is served there."""
+    return {"unnamed": in_place("origin", clone.with_name("clone.git")), "by a helper": in_place("origin", "ext")}.get(remote)
 
 
 @pytest.mark.parametrize("argv", [("status",), ("check",)], ids=" ".join)
@@ -52,7 +56,7 @@ REMOTES = {"unnamed": (None, FOLLOWING), "named": (None, None), "by https": (BY_
 def test_root_is_given_the_fetch_of_an_object_from_a_remote_that_he_is_served_at_alone(two, remote, argv):
     # refs: AC-draft-6aa761-1
     clone, oid = lacking(two, ROOT)
-    address, words = REMOTES[remote]
+    address, words = REMOTES[remote], words_at(clone, remote)
     if remote != "named":
         two.trusts_no_longer(clone.with_name("clone.git"))
     if address is not None:
@@ -70,7 +74,8 @@ def test_root_is_given_the_fetch_of_an_object_from_a_remote_that_he_is_served_at
 def test_root_is_given_a_command_of_git_in_a_partial_clone_whose_promisor_he_is_served_at_alone(two, remote):
     # refs: AC-draft-6aa761-1
     """Any git that needs an object fetches it from the promisor by itself."""
-    clone, words = two.clone(ROOT), REMOTES[remote][1]
+    clone = two.clone(ROOT)
+    words = words_at(clone, remote)
     git(two, ROOT, clone, "checkout", "-q", "-b", "behind", "HEAD~1")
     assert following(two.tessr(ROOT, clone, "resolve", "DEC-1", "--json")) == "git merge origin/main"
     promised_by(two, clone, remote)
@@ -83,8 +88,39 @@ def promised_by(two, clone: Path, remote: str) -> None:
     git(two, ROOT, clone, "config", "remote.origin.promisor", "true")
     if remote != "named":
         two.trusts_no_longer(clone.with_name("clone.git"))
-    if (address := REMOTES[remote][0]) is not None:
+    if (address := REMOTES[remote]) is not None:
         git(two, ROOT, clone, "config", "remote.origin.url", address)
+
+
+@pytest.mark.parametrize("line", ["the fetch of an object", "a merge that can need one", "the history of a shallow clone", "after a fetch by https that failed"])
+def test_the_words_in_a_line_s_place_name_the_remote_that_is_refused_and_its_path(two, line):
+    # refs: AC-draft-6aa761-1
+    """The `found` beside them can tell of another remote, as of an `origin` that does not answer. The path is the one that the
+    refusal of that remote itself gives in `found`."""
+    if line == "the fetch of an object":
+        clone, asked = lacking(two, ROOT)[0], ("status",)
+    else:
+        clone, asked = two.clone(ROOT), {"a": ("resolve", "DEC-1"), "the": ("check",), "after": ("system", "fetch")}[line.split()[0]]
+    remote, name = clone.with_name("clone.git"), "origin"
+    if not line.startswith("a merge"):
+        two.trusts_no_longer(remote)
+    if line.startswith("a merge"):
+        git(two, ROOT, clone, "checkout", "-q", "-b", "behind", "HEAD~1")
+        promised_by(two, clone, "unnamed")
+    elif line.startswith("the history"):
+        two.write(ROOT, clone / ".git/shallow", git(two, ROOT, clone, "rev-parse", "HEAD") + "\n")
+    elif line.startswith("after"):
+        name = "prom"
+        for key, value in {"core.repositoryFormatVersion": "1", "extensions.partialClone": name, f"remote.{name}.url": str(remote),
+                           f"remote.{name}.promisor": "true", "remote.origin.url": BY_HTTPS}.items():
+            git(two, ROOT, clone, "config", key, value)
+    said = two.tessr(ROOT, clone, *asked)
+    assert in_place(name, remote) in told(said), said
+    if name == "origin":
+        git(two, ROOT, clone, "hash-object", "-w", ".tessera/registries.toml")  # the object that the first case lacks
+        is_refused_the_remote(two, two.tessr(ROOT, clone, "system", "fetch"), remote)
+    else:
+        assert "far.invalid" in told(said) and "error[E-ALLOC-REMOTE]" in told(said), f"the premise: `found` tells of origin: {said}"
 
 
 def test_another_account_is_given_the_fetch_from_a_remote_on_this_machine(two):

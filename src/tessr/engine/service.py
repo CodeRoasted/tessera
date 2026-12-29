@@ -5035,6 +5035,8 @@ class Service:
         with self._session_lock:
             if self._session_queued is not None:
                 return self._session_queued, False
+            if self.lazy_fetch_paused():  # another request's fetch failed since the first look
+                return None, False
             self._session_queued = located.remote
             self._session_deadline = time.monotonic() + SESSION_FETCH_SECONDS
             self._session_ended = Future()
@@ -5169,11 +5171,11 @@ class Service:
             fetched = allocator.fetch_within(deadline - time.monotonic()) is not None
             failed = not fetched
         finally:
-            with self._session_lock:
+            with self._session_lock:  # the pause with the end: no request finds neither
+                if failed:
+                    self.pause_lazy_fetch()
                 self._session_queued = None
                 ended, self._session_ended = self._session_ended, None
-            if failed:
-                self.pause_lazy_fetch()
             if ended is not None:
                 ended.set_result(fetched)
         return fetched

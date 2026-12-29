@@ -13,6 +13,7 @@ TRUSTS = b"git config --global --add"
 REFUSED = "the remote is a folder of this machine, and git would run its programs with root's rights"
 FOLLOWING = ("if another account can do this: run the command as that account; if root trusts each account that can write in that "
              "folder: name it in root's safe.directory")
+NETWORK_ALONE = ("if another account can do this: run the command as that account; else give this remote an address of https or ssh")
 REFUSAL = """fatal: detected dubious ownership in repository at '{0}'
 To add an exception for this directory, call:
 
@@ -123,6 +124,12 @@ if [ ! -d "{helper.parent}/core.$$" ]; then
 fi
 "{git or two.git_program}" --exec-path="{helper.parent}/core.$$" "$@"
 """).parent
+
+
+def in_place(remote: str, at: Path | str) -> str:
+    """The `next:` that stands in the place of a line that would contact `remote`, at the path `at`, or by the protocol: it names
+    both, since the `found` beside it can tell of another remote."""
+    return f"root is refused the remote {remote}, " + (f"at {at}: {FOLLOWING}" if isinstance(at, Path) else f"by {at}: {NETWORK_ALONE}")
 
 
 def told(said) -> str:
