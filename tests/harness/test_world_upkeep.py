@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from support.accounts import ROOT, Accounts
 from support.kbrepos import Sandbox
 from support.world import EXAMPLE_REGISTRIES, write_lf
 
@@ -65,3 +66,26 @@ def test_a_push_of_a_knowledge_sandbox_ends_the_remote_s_maintenance(tmp_path):
         box.git(clone, "commit", "-q", "-m", f"file {number}")
         box.git(clone, "push", "-q", "origin", "main")
     pushed_until_kept(push, done)
+
+
+@pytest.mark.parametrize("by", ["root", "the user", "a step of the test"])
+def test_a_push_of_the_accounts_ends_the_remote_s_maintenance(world, by):
+    """Hosted once in a scene of root's: `cp` found no `maintenance.lock` where its list had it."""
+    two = Accounts(world)
+    try:
+        uid = two.user if by == "the user" else ROOT
+        clone = two.clone(uid)
+
+        def run(folder: Path, script: str, *argv: str) -> None:
+            if by == "a step of the test":
+                two.as_root("sh", "-ec", script, "sh", *argv, cwd=folder)
+            else:
+                two.ok(uid, "sh", "-ec", script, "sh", *argv, cwd=folder)
+        remote = clone.with_name("clone.git")
+        done = remote.parent / "upkeep-done"
+        run(remote, 'git config receive.unpackLimit 1; git config gc.autoPackLimit 1; mkdir -p hooks; '
+                    'printf %s "$1" > hooks/pre-auto-gc; chmod 755 hooks/pre-auto-gc', SLOW.format(done=done))
+        pushed_until_kept(lambda number: run(clone, 'echo "$1" > "$1.txt"; git add "$1.txt"; git commit -q -m "file $1"; '
+                                                    'git push -q origin main', str(number)), done)
+    finally:
+        two.end()

@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 from support.environment import REGISTRIES, Said, real_git, script
-from support.world import WAIT_SECONDS, configured, package_copy, path_first, run_bounded, write_lf
+from support.world import UPKEEP_ENDS, WAIT_SECONDS, configured, package_copy, path_first, run_bounded, write_lf
 
 ROOT = 0
 PYTHON = os.path.realpath(sys._base_executable)
@@ -132,7 +132,8 @@ class Accounts:
             for name in ("home", "tmp", "clones"):
                 (self.root / f"{name}-{uid}").mkdir()
             write_lf(self.root / f"home-{uid}/.gitconfig", "[user]\n\tname = Test\n\temail = test@example.invalid\n"
-                     "[init]\n\tdefaultBranch = main\n[protocol \"file\"]\n\tallow = always\n")
+                     "[init]\n\tdefaultBranch = main\n[protocol \"file\"]\n\tallow = always\n" + UPKEEP_ENDS)
+        write_lf(self.root / ".gitconfig", UPKEEP_ENDS)  # the test's own steps have their home here (`as_root`)
         self.as_root("chown", "-R", "0:0", str(self.root))
         for name in ("home", "tmp", "clones"):
             self.as_root("chown", "-R", f"{self.user}:{self.user}", str(self.root / f"{name}-{self.user}"))
