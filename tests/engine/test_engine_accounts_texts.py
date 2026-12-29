@@ -132,7 +132,7 @@ def test_a_link_met_at_the_opening_of_a_file_that_tessera_names_has_the_line_of_
     opening.end()
     if not changes:
         pytest.fail(f"the premise: status opens {place}: {said}")
-    assert refused(said, found=str(made.clone / place)) == way_out(str(made.clone / place)), said
+    assert refused(said, found=str(made.clone / place)) == f'have {two.user} run this: ' + way_out(str(made.clone / place)), said
 
 
 # -- what root may read, and what it may not --------------------------------------------------------------------------------

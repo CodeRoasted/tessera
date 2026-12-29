@@ -92,8 +92,8 @@ class Secret:
         else:
             following = refused(said, found=str(at))
             own = place in (CONFIGURATION, MOVES)
-            if own and (stands or following == way_out(str(at))):
-                assert following == way_out(str(at)), said
+            if own and (stands or following == f'have {self.user} run this: {way_out(str(at))}'):
+                assert following == f'have {self.user} run this: {way_out(str(at))}', said
                 return True
             line = f"make {at} a {'folder' if kind == 'a link to its folder' else 'file'} of the clone, not a link, then run the command again"
             assert following in (line, f"have {self.user} run this: {line}"), said
