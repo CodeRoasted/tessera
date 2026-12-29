@@ -321,6 +321,7 @@ def test_ac560_a_failure_is_silent_and_said_by_the_hint(world):
     while fetches(log) == 0:
         assert time.monotonic() - start < WAIT_SECONDS, "the fetch was never tried"
         time.sleep(0.05)
+    ended(world, clone)  # the remote logs a fetch as it begins, and the pause starts once it has failed
     found = answer(world, clone)
     assert found["partial_reason"] == "unfetched", found
     assert "tessr system fetch" in world.tessr(clone, "system", "hint", PROMPT).out
