@@ -13,6 +13,8 @@ const CLONE_ID = '0123456789abcdef0123456789abcdef'
 const PORT = 41234
 /** The key the test engine's `engine.json` names, which it proves as the engine does. */
 const KEY = '6b'.repeat(32)
+/** The key of another account's engine. */
+const FOREIGN_KEY = 'c'.repeat(64)
 
 const REPLY = {
   plugin: 'tessera-citation-links',
@@ -48,7 +50,8 @@ const CITATION = /(?<![A-Za-z0-9_-])(?:QA|QG)-[1-9][0-9]*(?:\.[A-Za-z0-9][A-Za-z
  * that does not answers `/v1/text-links`, as when the engine died between the two connections. `cloneId`: the clone id
  * of the clone the engine serves, `CLONE_ID` when absent; another is the engine of another clone, whose `engine.json`
  * a copied clone carries (ADR-3.2). `foreign`: `engine.json` belongs to another account; `owners` holds each question of
- * whose it is, as run, and `noOwner`: the host has no program that answers one (ADR-3.2.2).
+ * whose it is, as run, and `noOwner`: the host has no program that answers one (ADR-3.2.2). `followed`: at the first
+ * reading `engine.json` is another account's, and names another key; the session's own engine then writes it again.
  */
 type World = {
   isClone: boolean
@@ -73,6 +76,7 @@ type World = {
   foreign?: boolean
   owners?: string[][]
   noOwner?: boolean
+  followed?: boolean
 }
 
 /** SHA-256 (FIPS 180-4), the test's own, written apart from the mod's, so that the test engine checks the mod's proofs by a second implementation. */
@@ -191,10 +195,12 @@ function world(on: On, w: World): void {
     const path = onWindowsDrive(e.path) ?? e.path
     return { value: path === `${ROOT}/.tessera/registries.toml` || ((path === ENGINE_JSON || path === CLONE_ID_FILE) && w.engine) }
   })
-  on('fs.read', (_, e) => ({
-    value: (onWindowsDrive(e.path) ?? e.path) === CLONE_ID_FILE ? `${CLONE_ID}\n2049 131\n`
-      : JSON.stringify({ port: PORT, key: KEY, build: 'b', api: 1 }),
-  }))
+  on('fs.read', (_, e) => {
+    if ((onWindowsDrive(e.path) ?? e.path) === CLONE_ID_FILE) return { value: `${CLONE_ID}\n2049 131\n` }
+    const key = w.followed === true ? FOREIGN_KEY : KEY
+    w.followed = false
+    return { value: JSON.stringify({ port: PORT, key, build: 'b', api: 1 }) }
+  })
   on('http.fetch', async (_, e) => {
     const path = e.url.slice(`http://127.0.0.1:${PORT}`.length)
     w.paths?.push(path)
@@ -875,6 +881,24 @@ test('on macOS, an engine whose engine.json belongs to another account is not co
   expect(await contacted($, on, w)).toBe('See QA-225.')
   expect({ paths: w.paths, bodies: w.bodies }).toEqual({ paths: [], bodies: [] })
   expect(w.owners?.[0]).toEqual(['/usr/bin/test', '-O', ENGINE_JSON])
+})
+
+test('an engine.json of another account that the session\'s own engine replaces before the owner is asked is not contacted', async ($, on) => {
+  const clock = mock.clock(on)
+  const w: World = { isClone: true, engine: true, followed: true, asked: [], ran: [], paths: [], bodies: [], owners: [] }
+  world(on, w)
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount({ ...REPLY, props: { text: 'See QA-225.', isFirstOfReply: true } })
+  await clock.settle()
+  expect(w.owners, 'the premise: the owner is asked, and the file is by then the session\'s').toEqual([['/usr/bin/test', '-O', ENGINE_JSON]])
+  expect({ paths: w.paths, bodies: w.bodies }, 'the engine first read is contacted').toEqual({ paths: [], bodies: [] })
+  await clock.advance(2_500)
+  await clock.settle()
+  await ui.redraw({ text: 'See QA-225. More.', isFirstOfReply: true })
+  await clock.settle()
+  expect(await drawnText(ui), 'the session\'s own engine draws the links').toContain('](file://')
+  await ui.unmount()
 })
 
 test('an engine whose account the host cannot tell is not contacted', async ($, on) => {
