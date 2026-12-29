@@ -67,6 +67,14 @@ def test_a_file_of_git_s_that_is_no_file_is_refused_to_root(two, place, argv, ki
     assert said.code == 2 and work.held() == [], said
 
 
+
+def test_the_user_writes_again_a_merge_head_that_names_no_commit(two):
+    # refs: AC-draft-6aa761-1
+    work = Work(two)
+    two.write(two.user, work.clone / ".git/MERGE_HEAD", "broken\n")
+    following = refused(work.asked(COMMIT), code="E-GIT", found="broken")
+    assert following.startswith(f"have {two.user} run this: write in ") and "MERGE_HEAD" in following, following
+
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("place", ["logs/HEAD", "logs/refs/heads/main"])
 def test_a_reflog_that_is_no_file_is_said_and_the_commit_goes_on(two, place, kind):

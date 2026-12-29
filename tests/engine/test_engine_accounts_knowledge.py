@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from support import kbimport
-from support.accounts import ROOT, UNREACHABLE, Accounts, as_owner, refused, refused_at_once
+from support.accounts import ROOT, Accounts, as_owner, refused, refused_at_once
 from support.kbrepos import Sandbox, scoped_fixture
 
 ASKED = ("find", "adr", "vault")
@@ -73,8 +73,9 @@ def test_in_a_folder_of_another_account_root_follows_no_link_and_waits_for_no_pi
     kept = above / "kept"
     two.ok(two.user, "mv", str(at), str(kept))
     two.ok(two.user, *(("ln", "-s", str(kept), str(at)) if what == "a link" else ("mkfifo", str(at))))
-    said = two.tessr(ROOT, above, *ASKED, seconds=30)
-    assert said.code != 0 and UNREACHABLE.encode() in said.err and str(at).encode() in said.err, said
+    way_out = f"make {at} a file of the knowledge folder, not a link" if what == "a link" else f"move {at} out of the way"
+    refused(two.tessr(ROOT, above, *ASKED, seconds=30), found=str(at),
+            following=f"have {two.user} run this: {way_out}, then run the command again")
 
 
 @pytest.mark.parametrize("whose", ["root's", "the user's"])

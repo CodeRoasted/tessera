@@ -144,6 +144,7 @@ def test_a_file_of_rows_that_changed_after_the_push_of_a_mint_is_not_written_ove
         return
     following = refused(said, found=str(file), code="E-MINT-WRITE")
     assert "write the row" in following and "docs/rulings.md" in following and "tessr mint" not in following, following
+    assert following.startswith(f"have {two.user} run this: "), f"the user writes the row, not root: {following}"
     assert b"RUL-2" in said.err and b"Two" in said.err, f"the refusal holds the row: {said}"
     kept = text(two, file.with_name("rulings.md.kept") if change == "a link" else file)
     assert kept == before + (MINE if change == "other text" else ""), f"what the user left is there as it was: {kept!r}"
