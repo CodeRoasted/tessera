@@ -93,10 +93,13 @@ def one_shell(world):
 
 
 class HintDoor(Client):
-    """The hint's door, in this process, whose requests bring the environment of the test's commands."""
+    """The hint's door, in this process, whose requests bring the environment of the test's commands, as a Python that they
+    start has it: macOS adds a name to it, and an engine keeps a failed fetch's pause for one environment alone."""
 
     def __init__(self, world, clone: Path):
-        self._shell = world.variables()
+        self._shell = json.loads(subprocess.check_output(
+            [sys.executable, "-c", "import json, os; print(json.dumps(dict(os.environ)))"], env=world.variables(),
+            timeout=WAIT_SECONDS))
         with mock.patch.dict(os.environ, self._shell, clear=True):
             super().__init__(clone, {DOOR_HEADER: HINT_DOOR})
 
