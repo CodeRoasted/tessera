@@ -21,7 +21,8 @@
 # longest 38; the slow half took 63 and 68 min in two parts on 2026-12-27 (run 52039923425), hence four, 29 to 35 min
 # each by that run's seconds. On 2026-12-29 (run 52439975301) the parallel half took 48 879 s, part 11 passed its limit,
 # and the whole run took 3 h 32. Hence 23 slices, 35 min on average by that run's seconds and the longest 41, under two
-# thirds of `PART_SECONDS`. More slices take no longer in all: at 5 machines the whole run is still about 3 h 30. Each
+# thirds of `PART_SECONDS`. In 23 slices (run 52489374447, the same day) the longest took 47 min and the whole run
+# 5 h 01, with two or three machines at its start: the machines that GitHub gives set the time, not the slices. Each
 # part gives itself `PART_SECONDS`, 75 min, and then the test that runs fails by its
 # name (tests/support/limit.py); its job has 10 min more, for its tools and for the end of the tests it names.
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.

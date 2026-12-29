@@ -420,6 +420,8 @@ plain text.
 - After an upgrade of `tessr`, run `git pull` in the source clone, then start the session again. The engine refuses a
   mod that does not send its environment (UGD-21.4.3). The mod shows no refusal: each Address in a reply is then plain
   text.
+- An engine that another account started in your clone, root for example, is not asked: each Address in a reply stays
+  plain text until your own account's engine serves the clone.
 
 In a VS Code terminal, the mod works beside the extension's terminal links:
 

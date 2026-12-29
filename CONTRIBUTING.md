@@ -326,9 +326,9 @@ waiting at the head of the queue when the worker reaches the first of them run a
 request and every push to the Default branch; its verdict `linux` is a required check.
 `.github/workflows/tests-windows.yml`, the Windows leg, and `.github/workflows/tests-macos.yml`, the macOS leg, run
 every 6 hours on the Default branch (from 00:17 UTC for Windows and 00:37 UTC for macOS) and on a dispatch, never on a
-pull request or a push: their parts, 27 on each, over half an hour each, held the
-runners every pull request waited for. A whole run takes about 45 min on Windows where all start at once, and about 3 h 30 on macOS, where
-GitHub gives us five machines at once. Their verdicts `windows` and `macos` are not required checks, and `verdict` never
+pull request or a push: their parts, 32 on Windows and 27 on macOS, over half an hour each, held the
+runners every pull request waited for. On 2026-12-29 a whole run took 57 min on Windows, and 5 h on macOS, where GitHub
+gives us five machines at once at most, and gave fewer. Their verdicts `windows` and `macos` are not required checks, and `verdict` never
 waits for them: a rule that requires either one makes `verdict` fail, naming the check to remove from the rule. To test
 a pull request's branch on Windows or macOS before it lands, dispatch the leg on it,
 `gh workflow run tests-windows --ref <branch>` or `gh workflow run tests-macos --ref <branch>`. Each leg installs its

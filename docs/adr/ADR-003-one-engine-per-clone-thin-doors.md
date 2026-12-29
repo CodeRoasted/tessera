@@ -1018,7 +1018,10 @@ the account.
 its host for one by name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Windows `USERPROFILE`,
 `HOMEDRIVE`, `HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` and `TEMP`. It draws links, and decides no gate. A mod that sends
 none, of an older source clone, is refused as any request that lacks `environment`. It shows no refusal, so each Address
-in a reply stays plain text. UG-5.3 and UGD-5.2 say why, and how to update it.
+in a reply stays plain text. UG-5.3 and UGD-5.2 say why, and how to update it. It leaves another account's engine alone
+too: it does not contact it, sends it nothing and draws no link. Its host names no owner of a file, so on Linux and macOS
+it runs `test -O` on `engine.json`, once for each engine; where it finds no `test`, it draws no link. On Windows it runs
+nothing: the file is readable by its engine's account only, and that the mod read it is all it can tell.
 
 **Left out.** None of these gives an account more than it has.
 
@@ -1027,7 +1030,10 @@ in a reply stays plain text. UG-5.3 and UGD-5.2 say why, and how to update it.
   such as `GIT_SSH_COMMAND`. The account has these rights, and the sandbox meant to withhold them. One that must hold
   denies the file or the connection. On Linux, Claude Code's sandbox gives each command a loopback of its own, so the
   engine is out of reach. On macOS, its setting `allowLocalBinding`, false by default, lets the command connect. Leave it
-  off, or deny the reading of `**/.git/tessera/engine.json`: this is its documentation's word, and was not tried.
+  off, or name the file in `sandbox.filesystem.denyRead`: `~/**/.git/tessera/engine.json` for the clones below the home
+  folder, and one entry for each folder of clones elsewhere, such as `/srv/clones/**/.git/tessera/engine.json`. With no
+  `~/` nor `/` in front, a path of the user's settings is read below `~/.claude` and protects no clone. This was not
+  tried.
 - **The `git` that made a shared thing.** A key names contents, not the program that read them (ADR-29.2.5). Where two
   environments find two programs `git` that answer otherwise about one object, the answer that came first serves both,
   that of `check` included. The key cannot name the program: a `git` on `PATH` can be a script or a launcher that starts

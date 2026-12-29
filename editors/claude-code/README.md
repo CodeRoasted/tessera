@@ -65,6 +65,12 @@ byte for byte, and a file added there by hand would be overwritten or reported a
   `/v1/text-links` request carries the clone's root and the variables by which git finds its programs and its
   configuration: `PATH`, `HOME`, `XDG_CONFIG_HOME` and `GIT_CONFIG_GLOBAL`, and on Windows `USERPROFILE`, `HOMEDRIVE`,
   `HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` and `TEMP`. The host gives a variable by its name alone, so no other is sent.
+- **Another account's engine** (ADR-3.2.2). An engine whose `engine.json` belongs to another account than the session's,
+  root's for example, is taken as no engine: the mod does not contact it, sends it no variable and draws no link. The
+  host names no owner of a file, so on Linux and macOS the mod runs `test -O <engine.json>`, once for each engine, with
+  the `test` found in an absolute directory of the `PATH`; where there is none, it draws no link. On Windows it runs
+  nothing: an engine writes its `engine.json` readable by its own account alone, so that the session can read the file
+  is all it can tell.
 - **Freshness.** A line's answer stands until a batch of tool calls ends or a turn starts, either of
   which may have moved a definition; a stale answer is drawn while it is asked again.
 - **Outside a Tessera clone** (no `.tessera/registries.toml` at the git toplevel) the mod does

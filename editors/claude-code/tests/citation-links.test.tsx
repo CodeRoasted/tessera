@@ -47,7 +47,8 @@ const CITATION = /(?<![A-Za-z0-9_-])(?:QA|QG)-[1-9][0-9]*(?:\.[A-Za-z0-9][A-Za-z
  * holding each body it read (AC-241); `unprovenLinks`: the engine proves its key on `/v1/door` and a peer
  * that does not answers `/v1/text-links`, as when the engine died between the two connections. `cloneId`: the clone id
  * of the clone the engine serves, `CLONE_ID` when absent; another is the engine of another clone, whose `engine.json`
- * a copied clone carries (ADR-3.2).
+ * a copied clone carries (ADR-3.2). `foreign`: `engine.json` belongs to another account; `owners` holds each question of
+ * whose it is, as run, and `noOwner`: the host has no program that answers one (ADR-3.2.2).
  */
 type World = {
   isClone: boolean
@@ -69,6 +70,9 @@ type World = {
   /** Each body sent to `/v1/text-links`, as read. */
   bodies?: { environment?: Record<string, string>; worktree?: string }[]
   cloneId?: string
+  foreign?: boolean
+  owners?: string[][]
+  noOwner?: boolean
 }
 
 /** SHA-256 (FIPS 180-4), the test's own, written apart from the mod's, so that the test engine checks the mod's proofs by a second implementation. */
@@ -136,6 +140,8 @@ const HOST_PATH = ':.:bin:/usr/local/bin:/usr/bin'
 /** The programs the host holds by default: git and the test's opener, each in `/usr/bin`, and one of each in the
  * session's folder, which a bare name would reach through PATH's empty or relative entries. */
 const PROGRAMS = ['/usr/bin/git', '/usr/bin/opener', `${ROOT}/git`, `${ROOT}/opener`, `${ROOT}/bin/git`, 'git', 'opener', 'bin/git']
+/** The program by which a POSIX host tells whose a file is. */
+const OWNER_PROGRAMS = ['/usr/bin/test', '/bin/test']
 /** Directories named as programs, in a PATH directory before the one holding the program. */
 const DIRECTORIES = ['/usr/local/bin/git', '/usr/local/bin/opener']
 
@@ -156,7 +162,7 @@ function world(on: On, w: World): void {
     // The kit hands a path it does not read as absolute (a relative one, a Windows one on a POSIX host) joined to the
     // plugin's folder: such a file is held at any folder's end. On a Windows host it hands a POSIX one on the current
     // drive (`onWindowsDrive`), which is the world's file it names.
-    const files = w.files ?? PROGRAMS
+    const files = [...(w.files ?? PROGRAMS), ...(w.noOwner === true ? [] : OWNER_PROGRAMS)]
     const named = [e.path, onWindowsDrive(e.path)].filter((path) => path !== null)
     const joined = files.some((file) => !file.startsWith('/') && e.path.endsWith(`/${file}`))
     const kind = named.some((path) => files.includes(path)) ? 'file'
@@ -169,6 +175,11 @@ function world(on: On, w: World): void {
     return { value: undefined }
   })
   on('process.run', (_, e) => {
+    if (OWNER_PROGRAMS.includes(e.argv[0] ?? '')) {
+      w.owners?.push([...e.argv])
+      const mine = e.argv[1] === '-O' && e.argv[2] === ENGINE_JSON && w.foreign !== true
+      return { value: { ...DONE, exitCode: mine ? 0 : 1, stdout: '' } }
+    }
     if (!/[\\/]git(?:\.exe)?$/.test(e.argv[0] ?? '')) {
       w.ran.push([...e.argv])
       return { value: { ...DONE, exitCode: 0, stdout: '' } }
@@ -837,6 +848,61 @@ test('the engine of another clone, holding the key engine.json names, receives n
   expect(w.paths, `paths sent: ${JSON.stringify(w.paths)}`).toEqual(['/v1/door'])
   expect(w.texts, 'no text reached another clone\'s engine').toEqual([])
   await ui.unmount()
+})
+
+/** What reaches the engine of a session whose host is `w`, and what its reply shows. */
+async function contacted($: Parameters<Parameters<typeof test>[1]>[0], on: On, w: World): Promise<string> {
+  const clock = mock.clock(on)
+  world(on, w)
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount({ ...REPLY, props: { text: 'See QA-225.', isFirstOfReply: true } })
+  await clock.settle()
+  const drawn = await drawnText(ui)
+  await ui.unmount()
+  return drawn
+}
+
+test('on Linux, an engine whose engine.json belongs to another account is not contacted, is sent no variable and draws no link', async ($, on) => {
+  const w: World = { isClone: true, engine: true, foreign: true, asked: [], ran: [], paths: [], bodies: [], owners: [] }
+  expect(await contacted($, on, w)).toBe('See QA-225.')
+  expect({ paths: w.paths, bodies: w.bodies }).toEqual({ paths: [], bodies: [] })
+  expect(w.owners?.[0]).toEqual(['/usr/bin/test', '-O', ENGINE_JSON])
+})
+
+test('on macOS, an engine whose engine.json belongs to another account is not contacted, is sent no variable and draws no link', async ($, on) => {
+  const w: World = { isClone: true, engine: true, foreign: true, platform: 'macos', asked: [], ran: [], paths: [], bodies: [], owners: [] }
+  expect(await contacted($, on, w)).toBe('See QA-225.')
+  expect({ paths: w.paths, bodies: w.bodies }).toEqual({ paths: [], bodies: [] })
+  expect(w.owners?.[0]).toEqual(['/usr/bin/test', '-O', ENGINE_JSON])
+})
+
+test('an engine whose account the host cannot tell is not contacted', async ($, on) => {
+  const w: World = { isClone: true, engine: true, noOwner: true, asked: [], ran: [], paths: [], bodies: [] }
+  expect(await contacted($, on, w)).toBe('See QA-225.')
+  expect({ paths: w.paths, bodies: w.bodies }).toEqual({ paths: [], bodies: [] })
+})
+
+test('the account of an engine is asked once, not at each request', async ($, on) => {
+  const clock = mock.clock(on)
+  const w: World = { isClone: true, engine: true, asked: [], ran: [], paths: [], owners: [] }
+  world(on, w)
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  for (const text of ['See QA-225.', 'And QG-21.2.']) {
+    const ui = await $.ui.mount({ ...REPLY, requestId: text, props: { text, isFirstOfReply: true } })
+    await clock.settle()
+    expect(await drawnText(ui)).toContain('](file://')
+    await ui.unmount()
+  }
+  expect(w.paths).toEqual(['/v1/door', '/v1/text-links', '/v1/door', '/v1/text-links'])
+  expect(w.owners).toEqual([['/usr/bin/test', '-O', ENGINE_JSON]])
+})
+
+test('on Windows, where no program is run for it, the engine whose engine.json the session can read is asked', async ($, on) => {
+  const w: World = { isClone: true, engine: true, platform: 'windows', env: { PATH: 'C:\\Git\\cmd' }, files: ['C:\\Git\\cmd\\git.exe'], asked: [], ran: [], paths: [], owners: [] }
+  expect(await contacted($, on, w)).toContain('](file://')
+  expect({ paths: w.paths, owners: w.owners }).toEqual({ paths: ['/v1/door', '/v1/text-links'], owners: [] })
 })
 
 test('an answer to the text that does not prove the key draws no link, though the door proved it', async ($, on) => {

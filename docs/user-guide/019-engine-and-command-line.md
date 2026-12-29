@@ -141,8 +141,16 @@ command starts a new one. After an answer lost during a write, read `tessr statu
 
 If your agent runs commands in a sandbox, know that a command that can reach the engine can have it run a program outside
 the sandbox. On Linux, Claude Code's sandbox gives each command a loopback of its own, so the engine is out of reach. On
-macOS, leave its setting `allowLocalBinding` off, as it is by default, or deny the reading of
-`**/.git/tessera/engine.json`: we have not tried that second way.
+macOS, leave its setting `allowLocalBinding` off, as it is by default. Or deny the reading of the file that leads to the
+engine, in your own settings (`~/.claude/settings.json`); we have not tried this second way:
+
+```json
+{"sandbox": {"filesystem": {"denyRead": ["~/**/.git/tessera/engine.json"]}}}
+```
+
+That entry is for the clones below your home folder. For clones elsewhere, add one entry for each folder that holds them,
+such as `/srv/clones/**/.git/tessera/engine.json`. Keep the `~/` or the `/` in front: without it, the entry is read below
+`~/.claude` and protects no clone.
 
 On Linux and macOS, a `.tessera/kb/` of another account is refused with such a code. If you trust that account, name the
 folder in `TESSR_KB_DIR` (KBG-3.1).
