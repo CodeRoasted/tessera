@@ -9,6 +9,7 @@ import threading
 import pytest
 
 from support.lazy import stale_pair
+from support.world import WAIT_SECONDS
 from tessr.engine.service import Service
 from tessr.foundation import gitio
 from tessr.registries.allocator import Allocator
@@ -46,7 +47,7 @@ def test_ac560_a_request_as_the_fetch_ends_finds_the_fetch_or_the_pause(service,
     monkeypatch.setattr(service, "pause_lazy_fetch", begun)
     assert asked(service) == ("origin", True), "the premise: the clone lacks its Ledgers"
     assert gitio.serve(lambda: service.session_fetch("origin")) is False
-    other.join()
+    other.join(WAIT_SECONDS)
     assert answers == [(None, False)], "a request between the fetch's end and the pause queued another fetch"
 
 
