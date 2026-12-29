@@ -80,7 +80,7 @@ def with_a_draft(two, uid: int, clone: Path) -> str:
 
 
 def test_a_document_that_root_s_sync_rewrites_keeps_its_owner_and_its_mode(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(two.user)
     with_a_draft(two, two.user, clone)
     two.ok(two.user, "chmod", "0640", str(clone / NOTES))
@@ -93,7 +93,7 @@ def test_a_document_that_root_s_sync_rewrites_keeps_its_owner_and_its_mode(two):
 
 @pytest.mark.parametrize("kind", ["a link", "a link for a moment", "a second name"])
 def test_a_text_of_root_s_put_in_the_place_of_a_document_reaches_no_file_that_the_user_reads(two, kind):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The exchange is made at the first read of the document, then, in the clone as it was, at the second, and so on until
     the command makes no such read. Root's text cites the same id, so a `tessr` that rewrites it puts it in a file."""
     clone = two.clone(two.user)
@@ -133,7 +133,7 @@ REWRITTEN = {NOTES: ("sync",), ".tessera/moves": ("retire", "DEC-1", "--force"),
 
 @pytest.mark.parametrize("name", REWRITTEN)
 def test_a_link_in_the_place_of_a_file_that_root_rewrites_is_refused(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """In root's own clone. What the link names holds the same bytes, so nothing but the link is wrong. A mint so refused
     takes no number."""
     clone, outside, remote = two.clone(ROOT), two.root / "outside", two.root / f"clones-{ROOT}/clone.git"

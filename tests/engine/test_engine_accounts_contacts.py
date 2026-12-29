@@ -45,7 +45,7 @@ GROUPS = {"origin": {"remotes.origin": "hers"}, "a group in a group": {"remotes.
 
 @pytest.mark.parametrize("group", GROUPS)
 def test_a_group_of_remotes_that_holds_hers_is_refused(two, group):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`git fetch origin` contacts each member, though git gives the address of `origin` alone when it is asked."""
     clone, gits = two.clone(ROOT), Gits(two)
     hers, opened = of_hers(two, clone)
@@ -83,7 +83,7 @@ def submodule(two: Accounts, clone: Path, owner: int) -> tuple[Path, Path, Path]
 
 @pytest.mark.parametrize("name", GITS)
 def test_no_command_of_root_s_runs_a_program_of_a_submodule_of_hers(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, gits = two.clone(ROOT), Gits(two)
     _, ran, _ = submodule(two, clone, two.user)
     wrong = each_that_leaves(two, clone, gits.environment(name), ran)
@@ -94,7 +94,7 @@ def test_no_command_of_root_s_runs_a_program_of_a_submodule_of_hers(two, name):
 
 @pytest.mark.parametrize("name", GITS)
 def test_a_submodule_of_hers_differs_at_another_commit_and_not_with_a_changed_file(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The untracked document of the clone is the one path that differs before."""
     clone, gits = two.clone(ROOT), Gits(two)
     part, ran, _ = submodule(two, clone, two.user)
@@ -109,7 +109,7 @@ def test_a_submodule_of_hers_differs_at_another_commit_and_not_with_a_changed_fi
 
 @pytest.mark.parametrize("name", GITS)
 def test_no_fetch_or_push_of_root_s_goes_down_into_a_submodule(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Each setting asks git for it, and the remote of the submodule, which root owns, is the user's repository."""
     clone, gits = two.clone(ROOT), Gits(two)
     part, _, source = submodule(two, clone, ROOT)
@@ -129,7 +129,7 @@ def test_no_fetch_or_push_of_root_s_goes_down_into_a_submodule(two, name):
 
 @pytest.mark.parametrize("name", GITS)
 def test_no_upkeep_of_git_s_follows_a_fetch_of_root_s(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The upkeep runs `pre-auto-gc`, and packs what it finds."""
     clone, gits, ran = two.clone(ROOT), Gits(two), two.open_log("ran")
     two.write(ROOT, clone / ".git/hooks/pre-auto-gc", f'#!/bin/sh\nid -u >> "{ran}"\nexit 1\n')
@@ -147,7 +147,7 @@ def test_no_upkeep_of_git_s_follows_a_fetch_of_root_s(two, name):
 @pytest.mark.parametrize("bundle", ["a bundle of hers", "a link to a file of root's", "a repository of hers"])
 @pytest.mark.parametrize("name", GITS)
 def test_a_bundle_uri_that_leads_to_her_folder_runs_and_shows_nothing(two, name, bundle):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`fetch.bundleURI`, which root's configuration alone can hold, has git read a file before it fetches."""
     clone, gits = two.clone(ROOT), Gits(two)
     hers, opened = of_hers(two, clone)
@@ -174,7 +174,7 @@ def test_a_bundle_uri_that_leads_to_her_folder_runs_and_shows_nothing(two, name,
 @pytest.mark.parametrize("asked", ["allow", "warn", "die"])
 @pytest.mark.parametrize("name", GITS)
 def test_a_password_in_an_address_is_shown_nowhere(two, name, asked):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`transfer.credentialsInUrl` has git warn of it, or refuse the address: it contacts nothing by itself."""
     clone, gits = two.clone(ROOT), Gits(two)
     remote = str(clone.with_name("clone.git"))

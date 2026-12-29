@@ -47,7 +47,7 @@ def passed(done: subprocess.CompletedProcess) -> None:
 
 
 def test_the_hook_of_a_commit_of_one_path_judges_the_index_git_made_for_it(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`git commit -- <path>` makes an index of its own, which holds the path named and nothing else that is staged."""
     clone, here, pid = hooked(world)
     write_lf(clone / "docs/one.md", GOOD + "\nMore.\n")
@@ -59,7 +59,7 @@ def test_the_hook_of_a_commit_of_one_path_judges_the_index_git_made_for_it(world
 
 
 def test_the_hook_of_a_commit_under_another_name_judges_the_staged_index(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, here, pid = hooked(world)
     named = ("-c", "user.name=Somebody", "commit", "-q", "-m", "one")
     write_lf(clone / "docs/one.md", BAD)
@@ -74,7 +74,7 @@ def test_the_hook_of_a_commit_under_another_name_judges_the_staged_index(world):
 
 
 def test_the_hook_of_a_merge_judges_the_merge_s_index(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, here, pid = hooked(world)
     for branch, text in (("good", GOOD + "\nMore.\n"), ("bad", BAD)):
         world.git(clone, "switch", "-q", "-c", branch, "main")
@@ -88,7 +88,7 @@ def test_the_hook_of_a_merge_judges_the_merge_s_index(world):
 
 
 def test_the_hook_of_a_linked_worktree_judges_that_worktree_s_index(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """It has an engine of its own, and the clone's index says the contrary each time."""
     clone, here, pid = hooked(world)
     linked = world.root / "linked"

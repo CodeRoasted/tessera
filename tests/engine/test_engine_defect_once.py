@@ -139,7 +139,7 @@ def failing(world: World) -> tuple[dict[str, str], Path, str]:
 
 
 def test_the_line_that_says_an_index_was_deleted_quotes_no_text_of_the_defect(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """An exception's text can hold a value of the caller's environment, which no log may hold (ADR-3.2.2, "Secrets")."""
     repo = hiding_fixture(world)
     env, mark, value = failing(world)

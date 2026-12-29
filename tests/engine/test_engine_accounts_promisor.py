@@ -99,7 +99,7 @@ class Lacking:
 @pytest.mark.parametrize("tree", ["staged", "default", "staged, a commit taken back"])
 @pytest.mark.parametrize("which", WHICH)
 def test_no_git_of_root_s_opens_the_promisor_of_another_account(two, which, tree):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     scene, gits = Lacking(two, which, whole="taken back" in tree), Gits(two)
     asked = ["check", "--tree", tree.partition(",")[0]]
     if tree == "staged":
@@ -116,7 +116,7 @@ def test_no_git_of_root_s_opens_the_promisor_of_another_account(two, which, tree
 @pytest.mark.parametrize("name", GITS)
 @pytest.mark.parametrize("lacked", ["the old text of a rename", "the new text of a rename", "a file of a commit taken back"])
 def test_no_command_of_root_s_opens_it(two, lacked, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Each command starts its engine, whose first gits have nobody to tell."""
     scene, gits = Lacking(two, "another remote", whole="taken back" in lacked), Gits(two)
     if "taken back" in lacked:
@@ -130,7 +130,7 @@ def test_no_command_of_root_s_opens_it(two, lacked, name):
 @pytest.mark.parametrize("which", WHICH)
 @pytest.mark.parametrize("version", ["2.34.1", "2.43.0"])
 def test_the_scene_above_has_a_program_of_hers_run_by_git_alone(two, version, which):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The control: with no `tessr`, the released git runs it."""
     program = two.released_git(version)
     if program is None:
@@ -143,7 +143,7 @@ def test_the_scene_above_has_a_program_of_hers_run_by_git_alone(two, version, wh
 
 @pytest.mark.parametrize("which", WHICH[:2])
 def test_a_promisor_that_root_s_configuration_names_is_opened(two, which):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The lacking object is there, so root's `check` reads the document that cites a number never allocated."""
     scene = Lacking(two, which)
     own = scene.clone.with_name("own.git")

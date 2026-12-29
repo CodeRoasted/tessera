@@ -152,7 +152,7 @@ def trusts_every_folder(two: Accounts) -> None:
 
 @pytest.mark.parametrize("form", FORMS)
 def test_no_git_of_root_s_contacts_a_repository_on_this_machine(two, form):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     scene, gits = Scene(two), Gits(two)
     places = FORMS[form](scene)
     before = two.tree(places[1] / "refs")
@@ -186,7 +186,7 @@ def rewritten_for_a_push(scene: Scene, theirs: Path) -> None:
 
 @pytest.mark.parametrize("ways", [alone, second_of_two, rewritten_for_a_push], ids=["a pushurl", "the second of two", "pushInsteadOf"])
 def test_no_push_of_root_s_goes_to_another_account_though_its_fetches_do_not(two, ways):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root's own repository is what the clone fetches from; git pushes to each push URL in turn."""
     scene, gits = Scene(two), Gits(two)
     two.ok(ROOT, "cp", "-R", "-p", str(scene.remote), str(scene.roots / "own.git"))
@@ -209,7 +209,7 @@ def test_no_push_of_root_s_goes_to_another_account_though_its_fetches_do_not(two
 
 
 def test_no_git_of_root_s_fetches_a_scope_from_another_account(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, gits = two.scoped(ROOT), Gits(two)
     pub = clone.with_name("pub.git")
     two.as_root("chown", "-R", f"{two.user}:{two.user}", str(pub))
@@ -226,7 +226,7 @@ def test_no_git_of_root_s_fetches_a_scope_from_another_account(two):
 # -- what is served ---------------------------------------------------------------------------------------------------------------
 
 def test_the_name_of_one_repository_in_root_s_configuration_serves_that_one_alone(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, theirs, folder, log = of_another(two, "bare", "path")
     two.trusts(theirs.with_name("another"), clone)
     is_refused_the_remote(two, two.tessr(ROOT, clone, *CONTACTING["mint"]), theirs, folder)
@@ -240,7 +240,7 @@ def test_the_name_of_one_repository_in_root_s_configuration_serves_that_one_alon
 @pytest.mark.parametrize("values", [("{0}", ""), ("{1}/*",), ("{0}/below",), ("{2}",), ("{2}/*",)],
                          ids=["the path, then an empty value", "a folder whose name begins hers", "a folder below it", "the folder that holds it", "each folder of that one"])
 def test_what_does_not_name_a_remote_in_root_s_configuration_serves_none(two, values):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """With a git that never checks a remote's owner, `tessr` alone reads the setting."""
     clone, theirs, folder, log = of_another(two, "bare", "path")
     gits = Gits(two)
@@ -251,7 +251,7 @@ def test_what_does_not_name_a_remote_in_root_s_configuration_serves_none(two, va
 
 
 def test_the_name_of_kb_serves_no_kb_git_that_stands_beside_it(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Git tries `kb`, which holds no repository, then `kb.git`."""
     scene = Scene(two)
     theirs, _ = scene.moves(scene.hers / "kb.git")
@@ -267,7 +267,7 @@ def test_the_name_of_kb_serves_no_kb_git_that_stands_beside_it(two):
 
 
 def test_a_bundle_of_root_s_is_refused_as_any_remote_on_this_machine(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, bundle = two.clone(ROOT), two.root / "all.bundle"
     two.ok(ROOT, two.git_program, "bundle", "create", "-q", str(bundle), "--all", cwd=clone.with_name("clone.git"))
     addressed(two, clone, str(bundle))
@@ -276,7 +276,7 @@ def test_a_bundle_of_root_s_is_refused_as_any_remote_on_this_machine(two):
 
 @pytest.mark.parametrize("address", ["ssh://far.invalid{0}", "far.invalid:{0}"])
 def test_a_repository_that_ssh_serves_is_not_looked_up(two, address):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The program in the place of ssh serves the user's repository, as the account there would."""
     clone, theirs, _, log = of_another(two, "bare", "path")
     ssh = two.program("near/ssh", """while [ $# -gt 1 ]; do shift; done
@@ -291,7 +291,7 @@ eval "exec $1"
 
 
 def test_an_address_by_https_is_given_to_git(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """No server answers. The path of the address is that of the user's repository on this machine."""
     clone, theirs, _, _ = of_another(two, "bare", "path")
     gits = Gits(two)
@@ -305,7 +305,7 @@ def test_an_address_by_https_is_given_to_git(two):
 
 
 def test_an_account_that_is_not_root_is_refused_no_remote(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The remote is root's, in a folder that everyone may write, by a relative path: git alone judges it."""
     clone = two.clone(two.user)
     shelf, remote = two.root / "shelf", clone.with_name("clone.git")

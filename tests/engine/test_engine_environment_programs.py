@@ -78,7 +78,7 @@ def naming_git(world, name: str) -> tuple[Path, Path]:
 
 
 def test_no_name_of_the_engine_s_own_environment_reaches_a_git(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The engine is started by a command that has 200 random names, and each name that git holds. Another caller, with
     names of its own, then asks: its gits are given its names and those that the engine sets, and no other."""
     clone, here = environment_repo(world), base(world)
@@ -127,7 +127,7 @@ if "tessr.engine.engine" in sys.orig_argv:
 
 
 def test_a_git_started_for_no_environment_is_refused_before_any_process_starts(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, here = environment_repo(world), base(world)
     folder, calls = naming_git(world, "unnamed")
     ask, told, marker = world.root / "ask", world.root / "told", "--no-environment-named"
@@ -188,7 +188,7 @@ def own_reads(source: str) -> list[tuple[int, str]]:
 
 
 def test_the_engine_s_code_reads_nothing_of_its_own_process_but_what_is_listed():
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     sample = ("import os, tempfile\nfrom os import environ\nos.getenv('A')\ntempfile.mkdtemp()\n"
               "tempfile.mkdtemp(dir=x)\nPath(v).expanduser()\n")
     assert [line for line, _ in sorted(own_reads(sample))] == [2, 3, 4, 6], "the scan sees each form"
@@ -213,7 +213,7 @@ NO_GIT = {("POST", "/v1/shutdown"), ("GET", "/v1/engine"), ("GET", "/v1/door"), 
 
 @pytest.mark.parametrize("lacking", ["environment", "worktree"])
 def test_a_request_that_lacks_where_it_comes_from_is_refused(world, lacking):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Each row of the endpoint table, those that run no git aside. No git starts for any."""
     clone, here = environment_repo(world), base(world)
     folder, calls = naming_git(world, "lacking")
@@ -237,7 +237,7 @@ def test_a_request_that_lacks_where_it_comes_from_is_refused(world, lacking):
 
 
 def test_a_request_whose_git_dir_is_another_clone_s_is_refused(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, here = environment_repo(world), base(world)
     other = world.clone(world.root / "remote.git", "other")
     folder, calls = naming_git(world, "other")
@@ -270,7 +270,7 @@ exec "{git}" "$@"
 
 @pytest.mark.parametrize("failing", ["nothing", "for-each-ref", "cat-file", "a Scope's fetch"])
 def test_no_value_is_in_a_file_a_command_line_or_another_s_answer(world, failing):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The first caller's `git` writes one of its values to its standard error in each call, and in turn fails a command,
     the exit of `git cat-file` and a Scope's fetch. Its own answer may quote that text. Then another caller asks."""
     scopes = scopes_fixture(world) if failing == "a Scope's fetch" else None
@@ -304,7 +304,7 @@ def test_no_value_is_in_a_file_a_command_line_or_another_s_answer(world, failing
 
 
 def test_the_log_holds_neither_the_folder_of_the_git_it_starts_nor_a_remote_s_name(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The caller that starts the engine gives both by its variables. The log says that a remote was skipped, so the test
     is not passed by a log that says nothing."""
     clone, here = environment_repo(world), base(world)
@@ -320,7 +320,7 @@ def test_the_log_holds_neither_the_folder_of_the_git_it_starts_nor_a_remote_s_na
 
 
 def test_a_peer_that_does_not_prove_the_key_receives_no_value(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A listener that `engine.json` names, while a process holds the engine's lock, answers the go-ahead without a
     proof: whatever the command then sends is kept, and holds no value."""
     clone, here = environment_repo(world), base(world)

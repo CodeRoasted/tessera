@@ -19360,7 +19360,7 @@ One elevated account proves it, that of a hosted runner. A is that account. Only
   command is refused, `next:` being `set LOCALAPPDATA to a folder of yours, then run the command again`.
 - `found` names an owner as `<domain>\<name>`, and one that no account has, such as `S-1-5-21-1-2-3-1001`, by that
   number.
-## AC-draft-6aa761-1 — A command's answer is that of its own environment, whichever command started the engine
+## AC-663 — A command's answer is that of its own environment, whichever command started the engine
 
 A command's **own answer** in an environment is its standard output, standard error and exit code there just after
 `tessr system engine stop`, with the Derived index deleted. An engine is **foreign** to a command when a command of
@@ -19840,13 +19840,13 @@ number that was never allocated.
 - **The Claude Code mod.** In a clone with a clean filter, it draws the same links whichever engine runs. One that sends
   no `environment` leaves each Address as plain text.
 
-## AC-draft-7f91a5-1 — A kept state serves the commands of its own environment alone
+## AC-664 — A kept state serves the commands of its own environment alone
 
 Decided, not built: the kept state.
 
-The environments, the rows and a command's own answer are those of AC-draft-6aa761-1, the kept state that of AC-601.
+The environments, the rows and a command's own answer are those of AC-663, the kept state that of AC-601.
 
-- **The answer is the command's own.** Each row of AC-draft-6aa761-1 passes where both environments have a kept state.
+- **The answer is the command's own.** Each row of AC-663 passes where both environments have a kept state.
 - **A refresh is not shared.** While a refresh of one environment is held, a command of another gives its own answer,
   before the first is let go. So it does when the first is made to fail.
 - **Work that no command waits for.** An early refresh, and the audit at the engine's idle stop, start git with the
@@ -19856,10 +19856,10 @@ The environments, the rows and a command's own answer are those of AC-draft-6aa7
     a new environment.
   - While a refresh of one environment is held, 20 others send two requests each. A second question of the first then
     waits for that same refresh. Once it ends, the engine at rest holds the states of 16 environments at most.
-- **A clone put in the place of root's.** As in AC-draft-6aa761-1, no program that the user's clone names is started,
+- **A clone put in the place of root's.** As in AC-663, no program that the user's clone names is started,
   the audit at root's idle stop included.
 
-## AC-draft-7f91a5-2 — The native command sends the environment that Python sends, and refuses sudo as Python does
+## AC-665 — The native command sends the environment that Python sends, and refuses sudo as Python does
 
 Decided, not built: the native command.
 

@@ -31,7 +31,7 @@ def refuses_the_document(said) -> bool:
 
 
 def test_root_without_sudo_is_served_where_safe_directory_names_the_clone(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control on a tool that knows no account: with no `safe.directory`, git refuses the clone, and nothing is
     left there. The name of the clone alone does not serve a command that contacts its remote, which is the user's too."""
     clone = two.clone(two.user)
@@ -52,7 +52,7 @@ def test_root_without_sudo_is_served_where_safe_directory_names_the_clone(two):
 
 @pytest.mark.parametrize("name", ["GIT_DIR", "GIT_WORK_TREE"])
 def test_root_s_command_whose_git_dir_is_not_that_of_its_working_tree_is_refused(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Each variable alone ties root's clone to one of the user's, whose configuration names a program: `GIT_DIR` its git
     directory, which a git given it takes with no check of the owner, and `GIT_WORK_TREE` its working tree."""
     own, other, ran = two.clone(ROOT), two.clone(two.user, "other"), two.open_log("ran")
@@ -66,7 +66,7 @@ def test_root_s_command_whose_git_dir_is_not_that_of_its_working_tree_is_refused
 
 
 def test_neither_variable_that_places_a_repository_reaches_a_git_of_root_s(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`GIT_DIR` and `GIT_WORK_TREE` name root's own clone, so root is served, with each git that `tessr` starts left to
     find the git directory, and to check its owner."""
     clone, told = two.clone(ROOT), two.open_log("told")
@@ -94,7 +94,7 @@ def containers_clone(two) -> Path:
 
 @pytest.mark.parametrize("by", ["file", "ssh", "https"])
 def test_a_container_s_ordinary_clone_is_served_to_root(two, by):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control, with no `safe.directory` for the clone: the remote is a repository that root names there, or one by ssh or by
     https, which a program in the place of git's own serves. `find` asks the remote for nothing."""
     clone = containers_clone(two)
@@ -113,7 +113,7 @@ def test_a_container_s_ordinary_clone_is_served_to_root(two, by):
 
 
 def test_a_checkout_in_which_the_user_s_engine_has_run_is_served_to_root(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user's engine leaves at least one view, in the clone or for a Scope. Root's makes its own: none of the user's
     is left once it has answered."""
     clone = two.scoped(two.user)
@@ -152,7 +152,7 @@ connection."""
 
 
 def test_the_engine_of_another_account_receives_nothing_and_goes_on(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user's engine runs, and root is refused at once. Then a listener of the user's stands in its place, so that
     whatever root's command would send is seen."""
     clone, told = two.clone(two.user), two.open_log("reached")
@@ -172,7 +172,7 @@ def test_the_engine_of_another_account_receives_nothing_and_goes_on(two):
 
 
 def test_a_user_s_command_where_root_s_engine_runs_is_refused_until_it_ends(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user's `tessr` made the lock, so it can see that the lock is held. Root's engine is killed, so its
     `engine.json` stays, which the user can never read."""
     clone = two.clone(two.user)
@@ -218,7 +218,7 @@ def late_engine(two, clone: Path) -> tuple[dict[str, str], Path]:
 
 
 def test_a_user_is_answered_once_root_s_engine_has_ended_however_late_the_user_s_own_starts(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root's `engine.json` stays beside a lock that the user's engine already holds, for longer than the client looks again."""
     clone = two.clone(two.user)
     two.trusts(clone)
@@ -235,7 +235,7 @@ def test_a_user_is_answered_once_root_s_engine_has_ended_however_late_the_user_s
 
 
 def test_two_commands_of_one_account_are_both_answered_however_late_their_engine_starts(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The file left is the account's own, of an engine killed. The second command arrives while the new engine holds the lock."""
     clone = two.clone(two.user)
     assert two.tessr(two.user, clone, "status").code == 0
@@ -251,7 +251,7 @@ def test_two_commands_of_one_account_are_both_answered_however_late_their_engine
 
 
 def test_the_second_command_after_root_s_engine_is_answered_too(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """It arrives while the user's new engine holds the lock beside root's `engine.json`, and never saw the lock free."""
     clone = two.clone(two.user)
     two.trusts(clone)
@@ -282,7 +282,7 @@ _environment.system_temporary_folder = lambda: {link!r}
 
 @pytest.mark.parametrize("named", ["the folder itself", "a link to it"])
 def test_root_is_served_whatever_names_the_system_s_temporary_folder(two, named):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`/tmp` is a link to `/private/tmp` on macOS."""
     clone = two.clone(ROOT)
     folder, link = two.root / "scratch", two.root / "scratch-link"
@@ -296,7 +296,7 @@ def test_root_is_served_whatever_names_the_system_s_temporary_folder(two, named)
 
 @pytest.mark.parametrize("engine", ["runs", "has ended"])
 def test_a_user_who_may_not_open_root_s_lock_is_given_the_way_out(two, engine):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root's `tessr` made the lock, which then says nothing to the user: neither that it is held nor that it is free."""
     clone = two.clone(two.user)
     two.ok(two.user, "rm", "-rf", str(clone / ".git/tessera"))
@@ -314,7 +314,7 @@ def test_a_user_who_may_not_open_root_s_lock_is_given_the_way_out(two, engine):
 # -- the way out -------------------------------------------------------------------------------------------------------
 
 def test_the_locks_that_root_s_fetch_makes_stop_no_mint_of_the_user_s(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user's `tessera/` is whole but for its locks, as a build that had fewer of them leaves it. Root's fetch moves a
     High-water mark there, and makes the locks it needs. The user's mint passes once each line of `next` is run as printed."""
     clone = two.clone(two.user)
@@ -343,7 +343,7 @@ def test_the_locks_that_root_s_fetch_makes_stop_no_mint_of_the_user_s(two):
 
 @pytest.mark.parametrize("left", ["the folder", "the log"])
 def test_what_root_left_is_put_right_with_the_user_s_rights_alone(two, left):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The clone's path holds a space and a quote. Where root left a log alone, the user's closed MCP door is still
     closed after it, and a Ledger behind its High-water mark is still refused."""
     clone = two.clone(two.user, "it's a clone")
@@ -381,7 +381,7 @@ def test_what_root_left_is_put_right_with_the_user_s_rights_alone(two, left):
 # -- nobody is asked to act as root ------------------------------------------------------------------------------------
 
 def test_a_user_s_command_in_a_clone_of_root_s_is_sent_to_a_clone_of_its_own(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(ROOT)
     two.ok(two.user, two.git_program, "config", "--global", "--add", "safe.directory", str(clone))
     said = two.tessr(two.user, clone, "check", seconds=30)
@@ -394,7 +394,7 @@ ASKS = re.compile(r"(?:^|&& |\|\| |[;|(]\s*|: )sudo\s+\S|\bchown\b")
 
 @pytest.mark.reads_repository
 def test_no_next_and_no_command_of_the_guides_acts_as_root():
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Every text of the code, since a `next` is put together from several, and every command line of the guides."""
     assert ASKS.search("stop it, then: sudo chown -R you .git/tessera") and not ASKS.search("run it without sudo")
     asked = []

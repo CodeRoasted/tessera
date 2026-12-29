@@ -34,7 +34,7 @@ def ledger(two) -> str:
 
 
 def test_a_link_in_the_place_of_a_folder_of_root_s_clone_is_refused(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`.git/tessera`, then each folder that a command makes below it, then the folder of the Registry: each made a link
     to an empty folder outside, so the command has everything to write there."""
     clone = two.scoped(ROOT)
@@ -66,7 +66,7 @@ def test_a_link_in_the_place_of_a_folder_of_root_s_clone_is_refused(two):
 
 @pytest.mark.parametrize("whose", ["the clone's", "a Scope's"])
 def test_a_link_in_the_place_of_a_folder_of_views_is_deleted(two, whose):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """An engine that starts deletes what stands there, the link and not the file below what it names."""
     clone = two.scoped(ROOT)
     assert two.tessr(ROOT, clone, "check").code == 1
@@ -86,7 +86,7 @@ def test_a_link_in_the_place_of_a_folder_of_views_is_deleted(two, whose):
 
 
 def test_a_link_in_the_place_of_a_file_of_root_s_clone_is_replaced(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`clone-id`, `engine.json` and a record of the Derived index become files, and those they named are unchanged. Of
     the records, those of the documents' citations are read by each `check`."""
     clone, outside = two.clone(ROOT), outside_of(two)
@@ -120,7 +120,7 @@ KINDS = ("a link", "a second name", "a folder", "a named pipe")
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("name", ["engine.log", "engine.lock"])
 def test_a_log_or_a_lock_that_is_no_regular_file_is_refused_until_it_is_moved(two, name, kind):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, outside = two.clone(ROOT), outside_of(two)
     place = clone / ".git/tessera" / name
     put(two, kind, place, outside)
@@ -137,7 +137,7 @@ def test_a_log_or_a_lock_that_is_no_regular_file_is_refused_until_it_is_moved(tw
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_door_whose_log_is_no_regular_file_answers_and_says_once_that_it_has_none(two, kind):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, outside = two.clone(ROOT), outside_of(two)
     put(two, kind, clone / ".git/tessera/mcp.log", outside)
     before = two.tree(outside)
@@ -157,7 +157,7 @@ def test_a_door_whose_log_is_no_regular_file_answers_and_says_once_that_it_has_n
 
 
 def test_a_python_that_cannot_rename_in_an_open_folder_serves_no_root(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(ROOT)
     folder = Path(two.world.root) / "no-rename"
     write_sitecustomize(folder, "import os\nos.supports_dir_fd.discard(os.rename)\n")
@@ -175,7 +175,7 @@ BEGIN = "<!-- tessera:begin"
 
 
 def test_a_configuration_that_is_a_link_to_a_file_beside_it_is_refused_to_root(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """For root, a link that stays in the clone counts as one that leads out: nothing is said of what it names."""
     clone = two.clone(ROOT)
     place = clone / CONFIGURATION
@@ -197,7 +197,7 @@ def account(two, who: str) -> int:
 
 @pytest.mark.parametrize("who", WHO)
 def test_setup_agents_writes_in_the_one_file_that_has_two_names(two, who):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(uid := account(two, who))
     two.write(uid, clone / "AGENTS.md", "# Ours\n\nA line of the project's.\n")
     two.ok(uid, "ln", "-s", "AGENTS.md", str(clone / "CLAUDE.md"))
@@ -210,7 +210,7 @@ def test_setup_agents_writes_in_the_one_file_that_has_two_names(two, who):
 
 @pytest.mark.parametrize("who", WHO)
 def test_status_names_an_instruction_file_that_is_a_link_to_any_other_file(two, who):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A file that Tessera names itself is never read through a link, whichever account asks and wherever it leads."""
     clone = two.clone(uid := account(two, who))
     said = two.tessr(uid, clone, "setup", "agents")

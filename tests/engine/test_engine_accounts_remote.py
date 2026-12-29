@@ -23,7 +23,7 @@ def two(world):
 @pytest.mark.parametrize("address", ["path", "file://"])
 @pytest.mark.parametrize("holds", ["bare", "a working tree"])
 def test_root_is_told_where_the_remote_is_and_not_the_command_that_trusts_it(two, holds, address):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, theirs, folder, log = of_another(two, holds, address)
     refs = two.tree(folder / "refs")
     said = two.tessr(ROOT, clone, "mint", "dec", "Next")
@@ -37,7 +37,7 @@ def test_root_is_told_where_the_remote_is_and_not_the_command_that_trusts_it(two
 
 
 def test_a_git_that_checks_the_remote_at_a_fetch_gives_the_same_refusal(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Ubuntu 22.04's 2.34.1, or the newest git that says at a fetch what that one says."""
     clone, theirs, folder, _ = of_another(two, "bare", "path")
     git = two.released_git("2.34.1", "2.34.1-ubuntu") or two.program("fetching/git", f"""case " $* " in *" fetch "*)
@@ -54,7 +54,7 @@ exec "{two.git_program}" "$@"
 
 @pytest.mark.parametrize("where", ["a folder that is not here", "a folder of root's"])
 def test_what_the_git_of_another_machine_says_of_its_owner_is_not_repeated(two, where):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """That text can name any folder, so a user of the other machine could have root trust one of this one."""
     clone = two.clone(ROOT)
     named = "/srv/not-here/kb.git" if where == "a folder that is not here" else str(clone.with_name("clone.git"))
@@ -72,7 +72,7 @@ def test_what_the_git_of_another_machine_says_of_its_owner_is_not_repeated(two, 
 
 @pytest.mark.parametrize("argv", [("system", "fetch"), ("mint", "dec", "Next")], ids=["fetch", "mint"])
 def test_a_remote_that_the_clone_names_by_a_relative_path_is_refused_as_any_other(two, argv):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`git remote add origin ../../kb.git`. A `next:` that has root run `git ls-remote` there would have git print the
     command that trusts that repository."""
     clone, theirs, folder, log = of_another(two, "bare", "path")
@@ -95,7 +95,7 @@ exec "{two.git_program}" "$@"
 
 @pytest.mark.parametrize("checks", ["a git that checks a remote at a push", "a git that checks none"])
 def test_no_hook_of_a_remote_that_another_account_owns_runs_as_root(two, checks):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """In root's own clone, with nothing trusted. Git 2.43.0, which is Ubuntu 24.04's, checks the owner of a clone and never
     that of a remote; without a released one, the newest git stands for it, told at a push alone to trust every folder."""
     clone, _, _, log = of_another(two, "bare", "path")

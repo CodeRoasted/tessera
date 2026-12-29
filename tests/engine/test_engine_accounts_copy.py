@@ -57,7 +57,7 @@ def every_ref(made: Work) -> str:
 @pytest.mark.parametrize("git", GITS)
 @pytest.mark.parametrize("asked_in", ["the worktree inside the clone", "the worktree outside it"])
 def test_each_linked_worktree_goes_on_in_the_copy(two, asked_in, git):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The clone has a third linked worktree, whose folder was deleted. An object of the default branch is denied."""
     uses(two, git)
     made = work(two)
@@ -102,7 +102,7 @@ def with_a_submodule(made: Work) -> Path:
 
 
 def test_the_copy_holds_a_detached_head_a_submodule_s_commit_and_tessera_s_own_state(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A commit that a detached `HEAD` alone names, one of a submodule, the closed MCP door and the High-water marks. The
     clone is then left alone, so what the copy cannot give is lost."""
     made = work(two)
@@ -127,7 +127,7 @@ def test_the_copy_holds_a_detached_head_a_submodule_s_commit_and_tessera_s_own_s
 
 
 def test_a_submodule_s_user_is_sent_to_a_copy_of_the_outermost_repository(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The submodule is itself a clone that `tessr` serves; its git directory lies in that of the repository around it."""
     inner = two.clone(two.user, "inner")
     outer = inner.parent / "it's outer"
@@ -164,7 +164,7 @@ def left_for(made: Work, said, copy: Path) -> str:
 @pytest.mark.parametrize("git", GITS)
 @pytest.mark.parametrize("what", ["an object", "a Registry's folder"])
 def test_with_no_remote_the_copy_takes_the_numbers_until_it_is_abandoned(two, what, git):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Two clones hold the same Ledgers, so one alone may grant the next number: the copy, then, once the user has done
     what `next` says to abandon it, the old clone, in each of its linked worktrees."""
     uses(two, git)
@@ -204,7 +204,7 @@ def test_with_no_remote_the_copy_takes_the_numbers_until_it_is_abandoned(two, wh
 
 
 def test_an_empty_mark_refuses_each_command_that_would_write_a_ledger(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A full disk leaves such a mark. A Provisional id, which no Ledger grants, is still given."""
     made = local_work(two)
     made.trees()
@@ -227,7 +227,7 @@ def test_an_empty_mark_refuses_each_command_that_would_write_a_ledger(two):
 
 
 def test_where_root_owns_tessera_the_way_out_of_it_comes_before_the_copy(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """In a folder that the user may not write, the second step could not write the mark, and the two clones would grant
     the same number."""
     made = local_work(two)
@@ -248,7 +248,7 @@ def test_where_root_owns_tessera_the_way_out_of_it_comes_before_the_copy(two):
 
 
 def test_a_copy_that_lacks_a_ledger_s_object_grants_no_number(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """With no remote, nothing else holds the Ledger, and a new one would grant its numbers again."""
     made = local_work(two)
     ledger = next(line.split() for line in made.ledgers(made.git_dir).splitlines() if line.split()[0].endswith("/dec"))
@@ -264,7 +264,7 @@ def test_a_copy_that_lacks_a_ledger_s_object_grants_no_number(two):
 
 @pytest.mark.parametrize("argv", [("check",), ("mint", "dec", "Lost")], ids=["check", "mint"])
 def test_no_copy_is_offered_of_a_clone_whose_ledgers_are_nowhere_else(two, argv):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Its copy would hold no Ledger, and grant each number again."""
     made = local_work(two)
     path = made.git_dir / "refs/tessera"

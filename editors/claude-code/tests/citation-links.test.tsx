@@ -630,7 +630,7 @@ test('outside VS Code (the variable unset, or set to another value) the mod link
 })
 
 test('the engine is told the session environment, by the names a git reads that the host can give, and the clone', async ($, on) => {
-  // ADR-3.2.2, AC-draft-6aa761-1: a request that lacks either is refused; the host gives one variable for each name asked.
+  // ADR-3.2.2, AC-663: a request that lacks either is refused; the host gives one variable for each name asked.
   const env = { HOME: '/home/someone', XDG_CONFIG_HOME: '/home/someone/.config', GIT_CONFIG_GLOBAL: '/home/someone/git' }
   const w: World = { isClone: true, engine: true, asked: [], ran: [], bodies: [], env }
   await drawnUnder($, on, w)

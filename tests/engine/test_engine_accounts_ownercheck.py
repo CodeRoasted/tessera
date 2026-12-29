@@ -102,7 +102,7 @@ def is_refused(said, program: Path | str, found: str = "git 2.34.1, which opened
 @pytest.mark.parametrize("trusts", ["the clone", "every clone"])
 @pytest.mark.parametrize("whose", ["root's", "the user's"])
 def test_no_command_of_root_s_runs_with_a_git_that_checks_no_owner(two, whose, trusts):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`git` before it on `PATH` records where each call was told to go."""
     clone, program = two.clone(ROOT if whose == "root's" else two.user), released(two)
     if trusts == "the clone":
@@ -133,7 +133,7 @@ def message(body: dict) -> bytes:
 
 
 def test_no_door_of_root_s_opens_with_a_git_that_checks_no_owner(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The MCP door, the language server, the prompt hint and its fetch at the start of a session, and the completion."""
     clone, program = two.clone(ROOT), released(two)
     env = two.environment(ROOT, PATH=first(two, program))
@@ -175,7 +175,7 @@ def beside(two: Accounts, program: Path) -> Path:
 
 
 def test_the_hook_of_root_s_commit_is_refused_with_a_git_that_checks_no_owner(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, program = two.clone(ROOT), released(two)
     said = two.tessr(ROOT, clone, "setup", "hooks")
     assert said.code == 0, said
@@ -201,7 +201,7 @@ ROUNDS = {"safe.directory in the environment": {"GIT_CONFIG_COUNT": "1", "GIT_CO
 
 @pytest.mark.parametrize("way", ROUNDS)
 def test_no_variable_goes_round_the_refusal(two, way):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, program = two.clone(ROOT), released(two)
     env = {name: str(clone / ".git") if value == "the clone's" else value for name, value in ROUNDS[way].items()}
     for argv in (("check",), ("mint", "dec", "Next")):
@@ -213,14 +213,14 @@ def test_no_variable_goes_round_the_refusal(two, way):
 
 @pytest.mark.parametrize("version", ["2.34.4", "2.35.4", "2.36.2", "2.37.1", "2.43.0", "2.37.1.windows.1", "3.0.0"])
 def test_a_version_that_has_the_check_is_served_with_no_trial(two, version):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The git that says so would fail the trial."""
     clone = two.clone(ROOT)
     serves(two, clone, Git(two, "newer", f"git version {version}").path)
 
 
 def test_the_patched_git_of_a_distributor_is_served(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, program = two.clone(ROOT), patched(two)
     two.ok(ROOT, two.git_program, "config", "--global", "safe.directory", "*")
     serves(two, clone, first(two, program))
@@ -230,7 +230,7 @@ def test_the_patched_git_of_a_distributor_is_served(two):
 @pytest.mark.parametrize("opens", ["a tree", "a git directory", "every"])
 @pytest.mark.parametrize("version", ["2.34.3", "2.35.3", "2.36.1", "2.37.0", "2.33.9", "2.34.1.windows.9"])
 def test_a_git_with_half_the_check_is_refused(two, version, opens):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, git = two.clone(ROOT), Git(two, "half", f"git version {version}", opens)
     said = two.tessr(ROOT, clone, "check", env=two.environment(ROOT, PATH=git.path))
     is_refused(said, git.program, f"git {version}, which opened another account's clone")
@@ -240,7 +240,7 @@ def test_a_git_with_half_the_check_is_refused(two, version, opens):
                                                 ("git version next", "git next"), ("git version v2.43.0", "git v2.43.0")])
 @pytest.mark.parametrize("opens", ["every", "none"])
 def test_a_git_that_gives_no_version_is_tried(two, version, named, opens):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """What it gives can also be no number: it proves nothing either."""
     clone, git = two.clone(ROOT), Git(two, "nameless", version, opens)
     if opens == "none":
@@ -257,7 +257,7 @@ case "$told: $* " in */clones-*) ;; *" rev-parse "*) echo "Schwerwiegend: Zweife
 
 @pytest.mark.parametrize("way", ["a language", "git's own directory", "safe.directory in the environment", "git -c"])
 def test_root_is_served_with_a_git_that_has_the_check_whatever_the_command_s_variables(two, way):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The trial reads git's own words, and tries clones of its own: neither is this command's language or clone."""
     clone, git = two.clone(ROOT), Git(two, "translated", opens="none", first=TRANSLATED)
     env = {name: str(clone / ".git") if value == "the clone's" else value for name, value in ROUNDS[way].items()}
@@ -280,7 +280,7 @@ sys.addaudithook(refuse)
 
 @pytest.mark.parametrize("why", [*UNCLEAR, "root may give no folder away"])
 def test_root_is_refused_where_the_trial_tells_nothing(two, why):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, git = two.clone(ROOT), Git(two, "unclear", opens="none", first=UNCLEAR.get(why, ""))
     if why not in UNCLEAR:
         folder = Path(two.world.root) / "forbidden"
@@ -305,7 +305,7 @@ def test_root_is_refused_where_the_trial_tells_nothing(two, why):
 
 @pytest.mark.parametrize("change", ["the program", "the git behind a wrapper", "the git behind a wrapper, of the same version"])
 def test_an_engine_that_serves_refuses_once_the_git_of_a_request_checks_no_owner(two, change):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The request goes past the client, which would refuse first. The wrapper is the same file before and after."""
     clone, target = two.clone(ROOT), two.root / "target"
     before, after = patched(two) if "same version" in change else two.git_program, released(two)
@@ -330,7 +330,7 @@ def test_an_engine_that_serves_refuses_once_the_git_of_a_request_checks_no_owner
 
 
 def test_an_engine_refuses_the_request_whose_path_holds_a_git_that_checks_no_owner(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, program = two.clone(ROOT), released(two)
     serves(two, clone, two.path)
     told = two.posted(ROOT, clone, "GET", "/v1/status", two.environment(ROOT, PATH=first(two, program)))
@@ -339,7 +339,7 @@ def test_an_engine_refuses_the_request_whose_path_holds_a_git_that_checks_no_own
 
 
 def test_a_wrapper_that_picks_its_git_by_folder_gives_root_the_one_that_was_tried(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """As a version manager does, by a file of the folder that it starts in. The clone holds that file."""
     clone, old = two.clone(ROOT), Git(two, "old")
     two.write(ROOT, clone / ".pick", "2.34.1\n")
@@ -355,7 +355,7 @@ def test_a_wrapper_that_picks_its_git_by_folder_gives_root_the_one_that_was_trie
 
 @pytest.mark.parametrize("whose", ["root's", "the user's"])
 def test_each_git_of_root_s_starts_in_the_root_of_the_disk(two, whose):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, git = two.scoped(ROOT if whose == "root's" else two.user), Git(two, "newest", "git version 2.56.1", "none")
     two.trusts(clone, *(clone / ".git/tessera" / store for store in two.stores(clone)), clone.with_name("clone.git"), clone.with_name("pub.git"))
     for argv in (("check",), ("status",), ("mint", "dec", "Next"), ("system", "fetch"), ("sync",), ("find", "dec", "first")):
@@ -367,7 +367,7 @@ def test_each_git_of_root_s_starts_in_the_root_of_the_disk(two, whose):
 
 
 def test_each_git_of_root_s_hooks_starts_in_the_root_of_the_disk(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Git runs the four hooks: a call counts where a `python` made it, since git starts gits of its own there."""
     clone, seen, git = two.clone(ROOT), two.open_log("of-hooks"), two.git_program
     record = f'case "$(ps -o comm= -p $PPID)" in *[Pp]ython*) echo "$PWD $*" >> "{seen}";; esac'

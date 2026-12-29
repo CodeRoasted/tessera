@@ -41,7 +41,7 @@ def engines(cache: Path) -> set[int]:
 
 
 def test_a_knowledge_folder_answers_alike_under_a_foreign_engine(sandbox, tmp_path):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`LC_ALL`, `TMPDIR` and `HOME` change under one engine. Another cache folder is another engine, and the same
     bytes."""
     box, folder = sandbox

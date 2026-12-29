@@ -36,7 +36,7 @@ def session(clone, door: str) -> bytes:
 
 @pytest.mark.parametrize("door", LAUNCH)
 def test_no_log_keeps_what_git_said_in_a_failure(world, door):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The command line's own refusal shows the words, which is the control."""
     clone = never_fetched(world, published(world))
     ok(world.tessr(clone, "system", "fetch"))

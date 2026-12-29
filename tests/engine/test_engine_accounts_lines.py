@@ -54,7 +54,7 @@ def words_at(clone: Path, remote: str) -> str | None:
 @pytest.mark.parametrize("argv", [("status",), ("check",)], ids=" ".join)
 @pytest.mark.parametrize("remote", REMOTES)
 def test_root_is_given_the_fetch_of_an_object_from_a_remote_that_he_is_served_at_alone(two, remote, argv):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, oid = lacking(two, ROOT)
     address, words = REMOTES[remote], words_at(clone, remote)
     if remote != "named":
@@ -72,7 +72,7 @@ def test_root_is_given_the_fetch_of_an_object_from_a_remote_that_he_is_served_at
 
 @pytest.mark.parametrize("remote", REMOTES)
 def test_root_is_given_a_command_of_git_in_a_partial_clone_whose_promisor_he_is_served_at_alone(two, remote):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Any git that needs an object fetches it from the promisor by itself."""
     clone = two.clone(ROOT)
     words = words_at(clone, remote)
@@ -94,7 +94,7 @@ def promised_by(two, clone: Path, remote: str) -> None:
 
 @pytest.mark.parametrize("line", ["the fetch of an object", "a merge that can need one", "the history of a shallow clone", "after a fetch by https that failed"])
 def test_the_words_in_a_line_s_place_name_the_remote_that_is_refused_and_its_path(two, line):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The `found` beside them can tell of another remote, as of an `origin` that does not answer. The path is the one that the
     refusal of that remote itself gives in `found`."""
     if line == "the fetch of an object":
@@ -124,14 +124,14 @@ def test_the_words_in_a_line_s_place_name_the_remote_that_is_refused_and_its_pat
 
 
 def test_another_account_is_given_the_fetch_from_a_remote_on_this_machine(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, oid = lacking(two, two.user)
     line = following(two.tessr(two.user, clone, "status", "--json"))
     assert " fetch " in line and f"origin {oid}" in line, line
 
 
 def test_the_line_that_the_clone_s_owner_is_to_run_stays(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root names the user's clone, and not its remote."""
     clone, oid = lacking(two, two.user)
     two.trusts(clone)
@@ -141,7 +141,7 @@ def test_the_line_that_the_clone_s_owner_is_to_run_stays(two):
 
 @pytest.mark.parametrize("uid", ["root", "root, the remote named", "user"])
 def test_a_shallow_clone_s_history_is_fetched_by_root_from_a_remote_that_he_is_served_at_alone(two, uid):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The line names no remote: git takes the branch's."""
     account = two.user if uid == "user" else ROOT
     clone = two.clone(account)
@@ -153,7 +153,7 @@ def test_a_shallow_clone_s_history_is_fetched_by_root_from_a_remote_that_he_is_s
 
 
 def test_no_whole_history_is_fetched_where_git_does_not_list_the_promisors(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The clone can be a partial one, which has no whole history to take."""
     clone = two.clone(two.user)
     git(two, two.user, clone, "repack", "-a", "-d", "-q")

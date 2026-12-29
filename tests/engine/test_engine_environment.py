@@ -79,7 +79,7 @@ def waiting(world, clone: Path, callers: list[tuple[str, dict[str, str]]], gate:
 
 
 def test_six_environments_make_six_pushes_each_signed_and_dated_by_its_own_caller(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     gate, here = Gate(world), patient(world)
     clone = names_clone(world, gate)
     started(world, clone, gate.caller(here, "starter"))
@@ -93,7 +93,7 @@ def test_six_environments_make_six_pushes_each_signed_and_dated_by_its_own_calle
 
 
 def test_mints_that_outlast_the_answer_bound_behind_others_pushes_are_all_answered(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The criterion's figures: the bound is 30 s and each of the six pushes takes 7 s, so the last client waits longer
     than the bound. It is told of progress while it waits (UGD-21.4), which starts its wait again."""
     gate, here = Gate(world), {**patient(world), "TESSR_MINT_RETRY_SECONDS": "0"}
@@ -113,7 +113,7 @@ def test_mints_that_outlast_the_answer_bound_behind_others_pushes_are_all_answer
 
 
 def test_two_mints_of_one_environment_share_a_push_with_another_s_between_them(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Entries, whose mints main already serves by one push where they wait together."""
     gate, here = Gate(world), patient(world)
     clone = names_clone(world, gate)
@@ -127,7 +127,7 @@ def test_two_mints_of_one_environment_share_a_push_with_another_s_between_them(w
 
 
 def test_two_names_of_one_environment_that_wait_together_each_record_their_own_date(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A date makes no other environment, and each binding records its own command's."""
     gate, here = Gate(world), patient(world)
     clone = names_clone(world, gate)
@@ -145,7 +145,7 @@ def test_two_names_of_one_environment_that_wait_together_each_record_their_own_d
 
 @pytest.mark.parametrize("starter", ["refused", "reaching"])
 def test_a_mint_reaches_the_remote_by_its_own_caller_s_means(world, starter):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """One environment's `ssh` is refused, the other's is not, in an engine that either of them started."""
     gate, here = Gate(world), patient(world)
     clone = names_clone(world, gate)
@@ -161,7 +161,7 @@ def test_a_mint_reaches_the_remote_by_its_own_caller_s_means(world, starter):
 
 
 def test_a_mint_that_is_refused_fails_no_other_that_waits_with_it(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     gate, here = Gate(world), patient(world)
     clone = names_clone(world, gate)
     gate.refuse("refused")
@@ -177,7 +177,7 @@ def test_a_mint_that_is_refused_fails_no_other_that_waits_with_it(world):
 
 @pytest.mark.parametrize("argv", [("mint", "global", "Bound"), ("adopt", "docs/dec"), ("sync",)], ids=lambda argv: argv[0])
 def test_a_retry_budget_that_is_no_number_is_refused_by_a_running_engine(world, argv):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     gate, here = Gate(world), patient(world)
     clone = names_clone(world, gate)
     caller = gate.caller(here, "caller")
@@ -203,7 +203,7 @@ moves by a commit that grants nothing."""
 
 @pytest.mark.parametrize("argv", [("mint", "dec", "Beaten"), ("adopt", "docs/dec"), ("sync",)], ids=lambda argv: argv[0])
 def test_a_retry_budget_of_0_ends_a_write_at_the_eighth_lost_attempt(world, argv):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The command has the budget, and the engine was started with the default of 30 s."""
     remote = world.seeded_remote(REGISTRIES)
     clone, here = world.clone(remote, "clone"), patient(world)
@@ -226,7 +226,7 @@ def test_a_retry_budget_of_0_ends_a_write_at_the_eighth_lost_attempt(world, argv
 # -- the author's date -------------------------------------------------------------------------------------------------
 
 def test_the_author_s_date_reaches_the_one_git_that_names_the_signer(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A `git` first on `PATH` writes, for each call of the engine, whether it was given the date; a clean filter and a
     pre-push hook write whether they were. The engine is started by a command that has a date, as the hook of a commit
     has, and each command of the list has another."""
@@ -256,7 +256,7 @@ def test_the_author_s_date_reaches_the_one_git_that_names_the_signer(world):
 
 
 def test_a_binding_is_dated_by_the_commit_whose_command_asked_for_it(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The date alone: two mints of one shell, one after the other, in an engine that a command of a third date
     started."""
     gate, here = Gate(world), patient(world)
@@ -269,7 +269,7 @@ def test_a_binding_is_dated_by_the_commit_whose_command_asked_for_it(world):
 
 
 def test_a_mint_alone_is_signed_by_its_caller(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control: the caller who started the engine is the author of its own binding."""
     gate, here = Gate(world), patient(world)
     clone = names_clone(world, gate)

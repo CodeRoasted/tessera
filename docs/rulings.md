@@ -2916,7 +2916,7 @@ AC-594; AC-595; AC-598; AC-612; AC-613.
 
 **Informs:** ADR-2.2; ADR-6.2.
 
-## RUL-draft-cfaf77-1 — Root is refused where its git does not check who owns a clone
+## RUL-218 — Root is refused where its git does not check who owns a clone
 
 **Date:** 2026-12-25.
 

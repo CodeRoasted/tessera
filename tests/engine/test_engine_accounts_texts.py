@@ -36,7 +36,7 @@ PLACES += [(FOLDER, "a link to its folder")]
 
 @pytest.mark.parametrize("place, kind", PLACES)
 def test_a_text_of_root_s_that_stands_in_the_clone_reaches_nobody(two, place, kind):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """It is there before the first command, and stays. A command that needs it is refused, and one at least does."""
     made = Secret(two, place)
     two.as_root("sh", "-c", made.put(place, kind))
@@ -61,7 +61,7 @@ DURING = [("check", DOCUMENT, "a link"), ("check", DOCUMENT, "a second name"),
 
 @pytest.mark.parametrize("command, place, kind", DURING)
 def test_a_text_of_root_s_that_stands_there_between_two_gits_reaches_nobody(two, command, place, kind):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """It is put there after each git of the command and taken away before the next. A refusal ends a command, so the next
     run begins where that one ended, until one is answered or has no git left. Each run starts from the same clone. A link
     in the place of a document is no document, which a command may leave out without a word."""
@@ -96,7 +96,7 @@ OPENINGS = [(command, place, kind) for command, places in OPENED.items() for pla
 
 @pytest.mark.parametrize("command, place, kind", OPENINGS)
 def test_a_text_of_root_s_met_at_the_opening_of_a_file_reaches_nobody(two, command, place, kind):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Each opening of the place meets it. A refusal ends a command, so the next run leaves alone the openings of the runs
     before it, until one is answered or opens the place no more."""
     made = Secret(two, place)
@@ -122,7 +122,7 @@ def test_a_text_of_root_s_met_at_the_opening_of_a_file_reaches_nobody(two, comma
 
 @pytest.mark.parametrize("place", [CONFIGURATION, MOVES])
 def test_a_link_met_at_the_opening_of_a_file_that_tessera_names_has_the_line_of_every_account(two, place):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     made = Secret(two, place)
     opening = AtOpen(two, made.clone / place, made.clones / "aside", made.file, "a link")
     opening.ready(1)
@@ -143,7 +143,7 @@ THIRD = 2
 @pytest.mark.parametrize("whose, mode, read", [("root's", "0644", True), ("a third account's, the folder's group", "0660", True),
                                                ("a third account's, another group", "0640", False), ("root's", "0600", False)])
 def test_a_document_is_read_where_the_clone_s_owner_can_read_it(two, whose, mode, read):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(two.user)
     two.write(two.user, clone / DOCUMENT, "# Notes\n\nSee DEC-999.\n")
     two.ok(two.user, two.git_program, "add", DOCUMENT, cwd=clone)
@@ -159,7 +159,7 @@ def test_a_document_is_read_where_the_clone_s_owner_can_read_it(two, whose, mode
 
 
 def test_a_file_of_root_s_that_reads_as_a_record_of_a_scope_shows_nowhere(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`tessr` keeps a word and a number for a Scope whose schema it does not read, and says both. The user gives that name
     to a file of root's of one word and one number, before each command: a fetch of the Scope takes the name away. The word
     has the form of a commit's id, as a key can have."""
@@ -191,7 +191,7 @@ def test_a_file_of_root_s_that_reads_as_a_record_of_a_scope_shows_nowhere(two):
 
 @pytest.mark.parametrize("place", [DOCUMENT, CONFIGURATION])
 def test_no_answer_says_whether_a_link_names_a_file_that_exists(two, place):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(two.user)
     two.write(two.user, clone / DOCUMENT, "# Notes\n\nSee DEC-1.\n")
     two.trusts(clone)
@@ -206,7 +206,7 @@ def test_no_answer_says_whether_a_link_names_a_file_that_exists(two, place):
 
 
 def test_a_configuration_that_a_commit_holds_as_a_link_is_refused_in_root_s_own_clone(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, outside = two.clone(ROOT), two.root / "outside"
     told = secrets.token_hex(16)
     two.write(ROOT, outside, f"# {told}\n")
@@ -219,7 +219,7 @@ def test_a_configuration_that_a_commit_holds_as_a_link_is_refused_in_root_s_own_
 
 
 def test_no_git_of_root_s_converts_a_file_that_it_reads_by_its_path(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A clean filter converts an uncommitted document: git is given its text, never its path alone."""
     clone = two.clone(two.user)
     two.write(two.user, clone / DOCUMENT, "# Notes\n\nSee DEC-999.\n")

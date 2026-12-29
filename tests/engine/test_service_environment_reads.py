@@ -119,14 +119,14 @@ def differing(world, clone: Path) -> Path:
 
 
 def test_each_read_of_the_endpoint_table_has_a_body():
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control: a read added later must be asked here too."""
     assert {(row.method, row.path) for row in ENDPOINTS if row.cls == READ} == {*BODIES, *OF_THE_ENGINE}
 
 
 @pytest.mark.parametrize("fails", [False, True], ids=["another clone's answers", "failures"])
 def test_nothing_that_a_lying_git_told_one_caller_reaches_another(world, fails):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Three environments and one engine, which the third started: the lie, asked twice so that it is kept, then the
     plain caller, whose answers are its own, those of a fresh engine with no Derived index."""
     clone, here = environment_repo(world), base(world)
@@ -155,7 +155,7 @@ def test_nothing_that_a_lying_git_told_one_caller_reaches_another(world, fails):
 
 
 def test_the_links_of_a_session_are_the_same_whichever_engine_runs(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The Claude Code mod sends the few variables its host gives it (ADR-3.2.2). The clone requires a clean
     filter that the session's `PATH` alone holds, as `git-lfs` can be: a git without it fails. A green control on a tool that
     converts no text for a link."""
@@ -183,7 +183,7 @@ def test_the_links_of_a_session_are_the_same_whichever_engine_runs(world):
 
 
 def test_two_loops_of_fifty_commands_at_once_each_have_their_own_answers(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """One git ignores the document and the other does not. Each loop is one process that sends what the commands send,
     so that the engine nearly always has a request of each environment at once: a process for each command would spend
     its time starting, and the requests would seldom meet."""

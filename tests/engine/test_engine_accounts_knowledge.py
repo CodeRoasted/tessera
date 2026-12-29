@@ -47,7 +47,7 @@ def answers(said) -> bool:
 
 
 def test_root_reads_a_folder_of_another_account_that_it_found_once_it_trusts_it(two, made):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     above = holder(two, made, two.user)
     assert answers(two.tessr(two.user, above, *ASKED)), "the premise: the folder answers its own account"
     two.kill_engines()
@@ -65,7 +65,7 @@ def test_root_reads_a_folder_of_another_account_that_it_found_once_it_trusts_it(
 @pytest.mark.parametrize("name", ["trust.toml", "the file"])
 @pytest.mark.parametrize("what", ["a link", "a named pipe"])
 def test_in_a_folder_of_another_account_root_follows_no_link_and_waits_for_no_pipe(two, made, name, what):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     above = holder(two, made, two.user)
     two.trusts(above)
     folder = above / ".tessera/kb"
@@ -80,7 +80,7 @@ def test_in_a_folder_of_another_account_root_follows_no_link_and_waits_for_no_pi
 
 @pytest.mark.parametrize("whose", ["root's", "the user's"])
 def test_a_link_to_a_folder_of_root_s_is_followed_only_where_it_is_root_s_too(two, made, whose):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """As a container platform mounts a folder: outside a git working tree, `kb` is a link."""
     above, mounted = holder(two, made, ROOT), two.root / "mounted"
     uid = ROOT if whose == "root's" else two.user
@@ -94,7 +94,7 @@ def test_a_link_to_a_folder_of_root_s_is_followed_only_where_it_is_root_s_too(tw
 
 
 def test_a_link_of_a_git_working_tree_is_refused_where_every_folder_is_root_s(two, made):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The rule of every account holds for root too: a pull request can carry the link."""
     above, mounted = holder(two, made, ROOT), two.root / "mounted"
     two.as_root("sh", "-c", 'mv "$1/.tessera/kb" "$2" && ln -s "$2" "$1/.tessera/kb"', "sh", str(above), str(mounted))

@@ -72,7 +72,7 @@ def ends_the_move(two, said, place: Path) -> None:
 @pytest.mark.parametrize("step", STEPS)
 @pytest.mark.parametrize("place", ["refs", "logs", "a folder of objects"])
 def test_a_line_killed_in_the_git_directory_loses_nothing(two, place, step):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     made = work(two)
     root_works(made)
     two.ok(ROOT, two.git_program, "branch", "root/made", cwd=made.tree)
@@ -144,7 +144,7 @@ def goes_on(two, clone: Path, runtime: Path, keeps: dict[str, str]) -> None:
 
 @pytest.mark.parametrize("step", STEPS)
 def test_the_line_of_tessera_s_own_folder_killed_at_a_step_loses_nothing(two, step):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(two.user, "it's a clone")
     runtime, keeps, line = left_by_root(two, clone)
     killed(two, line, clone, "tessera", step)
@@ -153,7 +153,7 @@ def test_the_line_of_tessera_s_own_folder_killed_at_a_step_loses_nothing(two, st
 
 
 def test_the_line_of_tessera_s_own_folder_moves_nothing_on_a_full_disk(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     disk = two.small_disk(megabytes=8)
     clone = two.clone(two.user, "it's a clone", folder=disk)
     runtime, keeps, line = left_by_root(two, clone)

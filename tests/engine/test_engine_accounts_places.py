@@ -24,7 +24,7 @@ def two(world):
 
 @pytest.mark.parametrize("where", ["root's clone", "the user's clone", "a linked worktree of the user's"])
 def test_root_is_refused_a_clone_whose_path_holds_a_colon(two, where):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root's `safe.directory` names every folder of the user's, so nothing but the `:` is in the way."""
     uid = ROOT if where == "root's clone" else two.user
     made = two.clone(uid)
@@ -53,7 +53,7 @@ def test_root_is_refused_a_clone_whose_path_holds_a_colon(two, where):
 
 @pytest.mark.parametrize("holds", ["no hook", "a link in the place of each"])
 def test_root_makes_reads_and_changes_no_hook_outside_the_clone(two, holds):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Each link leads to a named pipe: a command that read it would never end."""
     clone, outside, beyond = two.clone(ROOT), two.root / "hooks", two.root / "beyond"
     two.as_root("mkdir", str(outside), str(beyond))
@@ -76,7 +76,7 @@ def test_root_makes_reads_and_changes_no_hook_outside_the_clone(two, holds):
 
 
 def test_root_writes_the_hooks_of_a_folder_of_the_clone(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(ROOT)
     two.ok(ROOT, two.git_program, "config", "core.hooksPath", ".husky", cwd=clone)
     said = two.tessr(ROOT, clone, "setup", "hooks", "--json")
@@ -103,7 +103,7 @@ def views_left(two) -> tuple[Path, Path]:
 
 @pytest.mark.parametrize("name", [".view.1", ".view.2"])
 def test_a_folder_of_views_that_root_left_stops_no_user(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user cannot delete the folder, so their engine puts it aside, under the first number that no file has."""
     clone, runtime = views_left(two)
     if name == ".view.2":
@@ -123,7 +123,7 @@ def test_a_folder_of_views_that_root_left_stops_no_user(two, name):
 
 
 def test_the_next_engine_of_root_s_deletes_the_views_put_aside(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, runtime = views_left(two)
     assert two.tessr(two.user, clone, "check").code == 1
     two.serving(clone)
@@ -137,7 +137,7 @@ def test_the_next_engine_of_root_s_deletes_the_views_put_aside(two):
 
 
 def test_no_line_gives_root_the_setting_that_trusts_a_clone():
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Where a clone was put in the place of root's, such a line would have root trust it. The account tests hold each
     refusal of root to it (`told_the_owner`); this one reads every text of the code that a message can be made of."""
     import ast

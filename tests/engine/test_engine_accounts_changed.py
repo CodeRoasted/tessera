@@ -99,7 +99,7 @@ def changed_between(two, paths: list[Path], line: str, *argv: str):
 
 @pytest.mark.parametrize("change", sorted(CHANGES))
 def test_a_document_that_changed_since_root_s_fix_read_it_is_not_written_over(two, change):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A section of `DEC-1` has another name than the one that the documents cite."""
     clone = two.clone(two.user)
     entry = clone / "docs/dec" / next(path for path in two.tree(clone / "docs/dec") if path.startswith("DEC-1"))
@@ -121,7 +121,7 @@ def test_a_document_that_changed_since_root_s_fix_read_it_is_not_written_over(tw
 
 @pytest.mark.parametrize("change", ["other text", "a link"])
 def test_a_file_of_rows_that_changed_after_the_push_of_a_mint_is_not_written_over(two, change):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The number is granted by then: a refusal gives the row to write by hand, and never says to mint again. What other
     text the mint reads after the push, it keeps."""
     clone, outside = two.clone(two.user, registries=ROWS), two.root / "outside"
@@ -152,7 +152,7 @@ def test_a_file_of_rows_that_changed_after_the_push_of_a_mint_is_not_written_ove
 
 @pytest.mark.parametrize("change", ["other text", "a link"])
 def test_a_document_that_changed_after_the_push_of_a_sync_is_left_to_the_next(two, change):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The documents cite a draft that the sync grants its number: the last changes once the Ledger holds the number. Other
     text that the sync reads after that, it keeps, and rewrites the Citation beside it."""
     clone, outside = two.clone(two.user), two.root / "outside"

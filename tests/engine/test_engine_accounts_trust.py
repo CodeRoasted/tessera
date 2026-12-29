@@ -64,7 +64,7 @@ def trusted(two, *places: Path) -> None:
 
 @pytest.mark.parametrize("git", ["the newest git", "git 2.34.1 of Ubuntu"])
 def test_root_is_told_to_run_as_the_owner_before_anything_is_written(two, git):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`tessr` reads the owners itself, whatever git says. The path holds a space and a quote."""
     clone = two.clone(two.user, "it's a clone")
     two.ok(two.user, "rm", "-rf", str(clone / ".git/tessera"))
@@ -83,7 +83,7 @@ def test_root_is_told_to_run_as_the_owner_before_anything_is_written(two, git):
 
 @pytest.mark.parametrize("git", ["the newest git", "git 2.34.1 of Ubuntu"])
 def test_root_is_refused_the_store_of_a_scope_that_the_user_fetched(two, git):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.scoped(two.user)
     store = clone / ".git/tessera" / next(path for path in two.stores(clone) if path.startswith("scopes/"))
     two.trusts(clone, clone.with_name("clone.git"), clone.with_name("pub.git"))
@@ -126,7 +126,7 @@ def settings(two, name: str, *values: str) -> str:
 
 
 def test_each_form_and_each_place_of_the_setting_names_the_clone(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control on a tool that leaves the question to git, for the protection against a `tessr` that reads the
     setting too narrowly."""
     clone = two.clone(two.user)
@@ -147,7 +147,7 @@ def test_each_form_and_each_place_of_the_setting_names_the_clone(two):
 
 
 def test_what_does_not_name_the_clone_serves_no_root(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(two.user)
     two.ok(two.user, two.git_program, "config", "safe.directory", "*", cwd=clone)
     judged(two, clone, {
@@ -158,7 +158,7 @@ def test_what_does_not_name_the_clone_serves_no_root(two):
 
 
 def test_a_linked_worktree_of_root_s_in_the_clone_of_the_user_is_refused(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root's are the working tree, its `.git` file and its own git directory: git checks these alone, and serves root there,
     though what every worktree shares is the user's."""
     clone, linked = two.clone(two.user), two.root / "linked"
@@ -174,7 +174,7 @@ def test_a_linked_worktree_of_root_s_in_the_clone_of_the_user_is_refused(two):
 
 
 def test_a_git_that_does_not_know_a_form_sends_root_to_the_exact_path(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(two.user)
     two.trusts(Path(f"{clone.parent.parent}/*"))
     env = two.environment(ROOT, PATH=exact_only(two))
@@ -186,7 +186,7 @@ def test_a_git_that_does_not_know_a_form_sends_root_to_the_exact_path(two):
 
 
 def test_a_clone_named_as_every_folder_is_refused_as_any_other(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(two.user, "*")
     told_the_owner(two, two.tessr(ROOT, clone, "check"), clone)
     assert two.engines() == []
@@ -194,7 +194,7 @@ def test_a_clone_named_as_every_folder_is_refused_as_any_other(two):
 
 @pytest.mark.parametrize("name", ["a*", "?", "[a]"])
 def test_the_path_of_a_clone_named_as_a_pattern_names_it_alone(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, beside = two.clone(two.user, name), two.clone(two.user, "a")
     trusted(two, clone, clone.with_name(f"{name}.git"))
     assert refuses_the_document(two.tessr(ROOT, clone, "check"))

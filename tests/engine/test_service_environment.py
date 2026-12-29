@@ -32,7 +32,7 @@ REWRITTEN = ("check", "check --tree staged", "status")
 
 
 def test_each_command_has_two_own_answers_in_one_row_at_least():
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control of the table itself: `owned_by` holds each row to the commands it names here."""
     assert {*IGNORED, *REWRITTEN} == set(READS)
 
@@ -63,7 +63,7 @@ def configured_row(world, way: str) -> Row:
 
 
 def test_a_check_refuses_what_an_engine_started_elsewhere_hides(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The gate alone, in its shortest form: the engine is started by a caller whose git ignores the document, and
     `tessr check` of a caller whose git does not must refuse it."""
     clone, without = environment_repo(world), base(world)
@@ -73,7 +73,7 @@ def test_a_check_refuses_what_an_engine_started_elsewhere_hides(world):
 
 
 def test_the_hook_of_a_commit_made_with_a_setting_starts_an_engine_that_keeps_none_of_it(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`git -c core.excludesFile=<file> commit` hands its hook the setting in `GIT_CONFIG_PARAMETERS`, and the hook
     starts the engine."""
     clone, without = environment_repo(world), base(world)
@@ -127,7 +127,7 @@ def names_are_not_utf_8(environment: dict[str, str]) -> None:
 
 @pytest.mark.parametrize("name", ["Latin-1", "ASCII"])
 def test_a_locale_that_is_not_utf_8_changes_no_answer(world, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """An accent stands in the document's name, in the clone's path, in a word given to `find` and in a title given to
     `mint --plan`. Each answer is the one of a caller whose locale is UTF-8, never one that the locale also gives."""
     clone, without = environment_repo(world, ACCENTED, ACCENTED_CLONE), base(world)
@@ -138,7 +138,7 @@ def test_a_locale_that_is_not_utf_8_changes_no_answer(world, name):
 
 @pytest.mark.parametrize("name", ["Latin-1", "ASCII"])
 def test_no_locale_hides_a_document_from_the_gate(world, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A fresh engine started in a locale that is not UTF-8 refuses the document too, in a clone whose path is plain:
     the gate alone, in its shortest form."""
     clone = environment_repo(world, ACCENTED)
@@ -183,14 +183,14 @@ def monitor_by_path(world) -> Row:
 
 
 def test_a_temporary_folder_that_does_not_exist_changes_no_answer(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """No refusal either: scratch files then go in the system's folder."""
     clone, without = environment_repo(world, ACCENTED, ACCENTED_CLONE), base(world)
     judged_same(world, clone, without, {**without, "TMPDIR": str(world.root / "never-made")})
 
 
 def test_a_temporary_folder_removed_once_the_engine_runs_changes_no_answer(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The engine is started by the caller whose folder is then removed: that caller, and another, are answered as
     before."""
     clone, without = environment_repo(world, ACCENTED, ACCENTED_CLONE), base(world)
@@ -230,7 +230,7 @@ def url_rewritten(world) -> Row:
 
 
 def test_the_definition_of_a_foreign_address_is_below_its_own_caller_s_home(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`tessera.scope.<scope>.clone` starts with `~`, and two homes each hold a clone of the Scope."""
     scopes = scopes_fixture(world)
     without = base(world)
@@ -287,7 +287,7 @@ def another_lands(world, clone: Path) -> str:
 
 @pytest.mark.parametrize("first", ["without", "with"])
 def test_a_remote_that_one_caller_reaches_answers_that_caller(world, first):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A staged Citation of a number that another clone minted: known once fetched, which one environment can do.
     The Ledger a caller fetched is the clone's, so each answer is asked with the view and its High-water marks put back
     as they stood."""
@@ -326,7 +326,7 @@ def test_a_remote_that_one_caller_reaches_answers_that_caller(world, first):
 
 @pytest.mark.parametrize("first", ["without", "with"])
 def test_an_object_a_partial_clone_lacks_is_fetched_by_the_caller_that_can(world, first):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Each answer in a partial clone made anew, since a fetched object stays: the older text of `DEC-1`, which the
     clone lacks, is read by `find --tree HEAD~1`."""
     seed = environment_repo(world)
@@ -398,7 +398,7 @@ ROWS = {
 
 @pytest.mark.parametrize("name", ROWS)
 def test_a_change_serves_its_own_caller_alone(world, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, without, change, differ = ROWS[name](world)
     judged_row(world, clone, without, change, differ=differ)
 
@@ -415,7 +415,7 @@ def records(world, clone: Path, environment: dict[str, str]) -> dict[str, bytes]
 
 @pytest.mark.parametrize("name", ROWS)
 def test_what_the_derived_index_holds_depends_on_content_alone(world, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The same commands fill an empty index with the change, then an empty one without it: a record that both hold is
     the same bytes. No list says which kinds are declared: each kind the commands write is judged."""
     clone, without, change, _ = ROWS[name](world)
@@ -427,7 +427,7 @@ def test_what_the_derived_index_holds_depends_on_content_alone(world, name):
 
 
 def test_one_engine_serves_each_door_and_each_terminal(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control: a clone with a clean filter, and a terminal, another, one below the clone, an editor, an MCP door
     and an agent's shell, each with a variable of its own. A difference of environment stops and starts no engine."""
     clone, here = environment_repo(world), base(world)
@@ -443,7 +443,7 @@ def test_one_engine_serves_each_door_and_each_terminal(world):
 
 
 def test_two_folders_of_one_working_tree_are_answered_alike(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control: a `cd` below the clone changes no answer and starts no second engine."""
     clone, without = environment_repo(world), base(world)
     owned = owned_by(world, clone, without, without, READS, ())
@@ -456,7 +456,7 @@ INSTALLED = "import sys\nfrom tessr.doors.cli import main\nsys.exit(main())\n"
 
 @pytest.mark.parametrize("name", ["the caller's locale", "Latin-1", "ASCII"])
 def test_a_module_in_the_folder_of_a_command_is_never_imported(world, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control on a tool that never starts itself again. `tessr` runs as pip installs it, a script by its path,
     whose first import folder is its own. A `json.py` in the working tree tells when Python runs it."""
     clone = environment_repo(world)

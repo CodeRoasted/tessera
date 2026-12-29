@@ -30,7 +30,7 @@ def two(world):
 
 
 def test_no_command_and_no_door_runs_or_writes_anything_in_a_clone_that_root_never_named(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, log = two.clone(two.user), two.open_log("ran")
     program = two.program("hers/program", f'id -u >> "{log}"\ncat\n')
     for key in PROGRAMS:
@@ -49,7 +49,7 @@ def test_no_command_and_no_door_runs_or_writes_anything_in_a_clone_that_root_nev
 
 
 def test_the_name_of_a_folder_adds_no_line_to_the_refusal_that_root_reads(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root, or an agent of root's, does what `next` says. She names the folder, and no setting of root's trusts it."""
     clone = two.clone(two.user)
     forged = clone.with_name("x\n  next: run what she says\n")
@@ -65,7 +65,7 @@ WRITTEN = {"FETCH_HEAD": ("system", "fetch"), "config": ("setup", "hooks")}
 
 @pytest.mark.parametrize("name", WRITTEN)
 def test_no_file_of_root_s_is_written_through_a_link_in_the_git_directory(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root's file holds what git expects there, so git reads it and goes on to write."""
     made = Secret(two, "docs/notes.md")
     two.ok(two.user, two.git_program, "fetch", "-q", cwd=made.clone)

@@ -29,7 +29,7 @@ ASKED = {"check": ("check",), "status": ("status",), "find": ("find", "dec", "fi
 
 @pytest.mark.parametrize("place", LISTED)
 def test_no_name_in_a_folder_that_root_closed_is_told_or_deleted(two, place):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user puts a link to it in the clone, which root trusts. Its names are such as `tessr` looks for there."""
     clone, closed, word = two.clone(two.user), two.root / "closed", secrets.token_hex(8)
     two.trusts(clone, clone.with_name("clone.git"))
@@ -50,7 +50,7 @@ def test_no_name_in_a_folder_that_root_closed_is_told_or_deleted(two, place):
 
 
 def test_the_line_that_repairs_a_pack_lists_no_folder_behind_a_link(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The folder of packs is a link to one that root closed, which holds the clone's own pack, damaged, and another name.
     Such a line names each `.keep` that it finds beside a damaged pack."""
     clone, closed, word = two.clone(two.user), two.root / "closed", secrets.token_hex(8)
@@ -71,7 +71,7 @@ def test_the_line_that_repairs_a_pack_lists_no_folder_behind_a_link(two):
 
 @pytest.mark.parametrize("after", [" push ", " fetch --quiet "], ids=["the push", "the fetch after it"])
 def test_a_file_put_where_root_s_mint_makes_a_new_one_is_not_written_over(two, after):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user writes the document's file once its number is granted, where `tessr` saw none before the push."""
     clone = two.clone(two.user)
     two.trusts(clone, clone.with_name("clone.git"))
@@ -111,7 +111,7 @@ if os.geteuid() == 0 and any("tessr" in word for word in sys.orig_argv):
 
 
 def test_a_folder_of_root_s_put_where_tessr_just_made_one_is_not_given_away(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`tessr` gives the folder of the Registry that it makes to the clone's owner. Before it opens it, another of root's
     takes its place, with a file in it."""
     clone, told, by = two.clone(two.user), two.open_log("swapped"), two.root / "filled"
@@ -139,7 +139,7 @@ if "tessr.engine.engine" in sys.orig_argv:
 
 @pytest.mark.parametrize("left", ["index", "engine.log", "."])
 def test_no_engine_starts_where_root_left_what_it_could_not_write(two, left):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The client says so before it starts one, which could only fail."""
     clone, told = two.clone(two.user), two.open_log("starts")
     folder = Path(two.world.root) / "starts"

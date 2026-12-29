@@ -33,7 +33,7 @@ def texts(said, command: str) -> list[str]:
 
 @pytest.mark.parametrize("trusted", [False, True], ids=["never named", "trusted"])
 def test_the_name_of_another_account_s_clone_opens_no_line_for_root(two, trusted):
-    # refs: AC-39, AC-draft-6aa761-1
+    # refs: AC-39, AC-663
     clone = two.clone(two.user)
     named = clone.with_name(NAME)
     two.ok(two.user, "mv", str(clone), str(named))

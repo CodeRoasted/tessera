@@ -29,7 +29,7 @@ def granted(said) -> set[str]:
 
 @pytest.mark.parametrize("command", READS)
 def test_no_number_that_a_read_told_is_given_by_two_mints_beside_it(world, command):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`DEC-3` and `DEC-4` land in the view, then the remote goes back to `DEC-2`. The read waits at each step in turn, and
     the two mints go on from a fetch that began before."""
     steps, walked, overtaken, told_once, wrong = Steps(world), [], 0, 0, []
@@ -112,7 +112,7 @@ def view(world, made: Marks, head: str) -> None:
 
 
 def test_a_reset_gives_no_number_that_a_read_told_while_it_pushed(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The reset raises the counter to 3. While it pushes, a read tells `DEC-4`, and the remote goes back to what the reset
     planned on, so its push lands. A mint then gives `DEC-4` to another document, or is refused."""
     hold = AtPush(world)
@@ -138,7 +138,7 @@ def test_a_reset_gives_no_number_that_a_read_told_while_it_pushed(world):
 
 @pytest.mark.parametrize("argv", [("mint", "rul", "Acted"), ("adopt", "docs/rul/old.md")], ids=["mint", "adopt"])
 def test_an_act_that_landed_is_named_by_the_refusal_of_another_ledger(world, argv):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`dec` goes to another history while a number of `rul` is pushed. That number is on the remote, for good."""
     hold = AtPush(world)
     made = Marks(world, hold)

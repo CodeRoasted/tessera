@@ -137,7 +137,7 @@ def the_program_works(two, clone: Path, ran: Path) -> None:
 
 @pytest.mark.parametrize("named", ["GIT_DIR unset", "GIT_DIR set"])
 def test_a_clone_put_in_the_place_of_root_s_while_its_engine_runs_runs_nothing(two, named):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Without `GIT_DIR` this is a green control on a tool that gives git the working tree alone, since git then checks
     the owner itself. The engine has answered root in root's clone. The user puts a clone in its place and edits a file there. Root's
     next commands are asked there too, until the engine has ended for idleness."""
@@ -160,7 +160,7 @@ def test_a_clone_put_in_the_place_of_root_s_while_its_engine_runs_runs_nothing(t
 
 @pytest.mark.parametrize("named", ["GIT_DIR unset", "GIT_DIR set"])
 def test_a_clone_put_in_the_place_of_root_s_between_two_gits_of_one_command_runs_nothing(two, named):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control without `GIT_DIR`, as above."""
     clone = two.scoped(ROOT, shared_folder(two))
     decoy, ran = hostile(two, clone)
@@ -206,7 +206,7 @@ def forging(two, clone: Path) -> Path:
 @pytest.mark.parametrize("named", ["GIT_DIR unset", "GIT_DIR set"])
 @pytest.mark.parametrize("call", ["cat-file --batch", "blame"])
 def test_a_clone_exchanged_just_before_git_reads_gives_none_of_its_bytes(two, call, named):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The `git` on root's `PATH` makes the exchange, then runs the call. In the clone, one line not committed yet cites
     a section: `check` asks `git blame` of it. The index is empty, so what is read is recorded. The command answers as it
     does with no exchange, or is refused."""
@@ -242,7 +242,7 @@ exec "{two.git_program}" "$@"
 
 @pytest.mark.parametrize("inside", [False, True], ids=["just before that git starts", "once it is in its folder"])
 def test_a_clone_put_in_place_as_root_fetches_a_lacking_object_starts_no_program(two, inside):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root's partial clone lacks a cited document, so root's git fetches it: a git asked in a clone of the user's would
     start the program that `core.sshCommand` names there. Git goes into the folder that `-C` names, then reads its settings:
     the exchange comes before the first, then between the two."""
@@ -265,7 +265,7 @@ exec "{two.git_program}" "$@"
 
 
 def test_a_clone_put_in_the_place_of_root_s_runs_nothing_where_root_is_the_effective_account_alone(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user is the real account, as in a setuid program of root's, and `GIT_DIR` names the clone."""
     clone = two.scoped(ROOT, shared_folder(two))
     decoy, ran = hostile(two, clone)
@@ -283,7 +283,7 @@ def test_a_clone_put_in_the_place_of_root_s_runs_nothing_where_root_is_the_effec
 
 
 def test_an_empty_scope_s_store_leads_no_git_of_root_s_to_the_clone(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control on a tool that names the store in `GIT_DIR`. Git goes up from a folder that is no git directory:
     from an emptied store it would find the clone around it, and fetch the Scope's refs there. A `git` on root's `PATH`
     empties the store just before each git that starts in it, whatever `tessr` checked before."""
@@ -341,7 +341,7 @@ def unchanged(two, outside: Path, before: dict) -> None:
 @pytest.mark.parametrize("position", ["the folder", "what is below"])
 @pytest.mark.parametrize("moment", ["once a check has begun", "between two writes of a mint"])
 def test_a_link_in_a_clone_put_in_the_place_of_root_s_leads_nothing_outside(two, position, moment):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The mint's moment is that at which its engine takes the name of the Entry's file: the number is granted, and the text
     comes next, in a file that the engine names anew."""
     clone = two.scoped(ROOT, shared_folder(two))
@@ -371,7 +371,7 @@ def test_a_link_in_a_clone_put_in_the_place_of_root_s_leads_nothing_outside(two,
 
 
 def test_a_mint_whose_clone_is_replaced_once_its_number_is_granted_prints_that_number(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """What git is asked after the grant serves notices alone, on the floors in the engine and on the hooks in the command,
     and git refuses the user's clone. A refusal would have the mint run again, which takes a second number."""
     clone = two.clone(ROOT, folder=shared_folder(two))
@@ -386,7 +386,7 @@ def test_a_mint_whose_clone_is_replaced_once_its_number_is_granted_prints_that_n
 
 @pytest.mark.parametrize("position", ["the folder", "what is below"])
 def test_a_clone_replaced_just_after_root_s_command_found_it_is_refused(two, position):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.scoped(ROOT, shared_folder(two))
     decoy, outside = linked(two, clone, position)
     exchange = Exchange(two, clone, decoy)
@@ -404,7 +404,7 @@ def test_a_clone_replaced_just_after_root_s_command_found_it_is_refused(two, pos
 
 @pytest.mark.parametrize("write", ["the empty store", "the trace of a fetch"])
 def test_no_git_of_root_s_is_asked_to_write_by_path_in_the_clone(two, write):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Two of git's writes check no owner: `git init`, and a trace. The clone holds no Scope's store yet, so root's
     `check` makes one and fetches. A `git` on root's `PATH` puts the user's clone in place just before such a write, so
     that it follows the link there. No such call may come."""

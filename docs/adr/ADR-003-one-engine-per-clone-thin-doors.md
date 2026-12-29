@@ -516,7 +516,7 @@ wrong.
   that has nothing to write or to fetch does not wait there. Nor does the fetch of an object that a store lacks, nor the
   writing of an object view (ADR-29.2.5): each adds whole files, and changes none that is there.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
-  state (AC-draft-7f91a5-1), the cold build and the session's fetch that of the request that asked for them, a start
+  state (AC-664), the cold build and the session's fetch that of the request that asked for them, a start
   that carries the session's request included (ADR-22.2.5).
 - **The files are the clone's.** Refs, git's logs, the index and what lies under `$GIT_DIR/tessera/`, the High-water
   marks and the lost Ledger heads found (ADR-2.2) among it, are read as they stand, whichever command wrote them, as git
@@ -525,7 +525,7 @@ wrong.
 - **The memory is bounded.** The engine keeps the memories of 16 environments. To make room for another, it drops the
   one that asked least recently among those that sent one request only, or none for 10 minutes. Where there is none, it
   drops the one that asked least recently of all. The kept states make room in the same order (ADR-15.2.8,
-  AC-draft-7f91a5-1).
+  AC-664).
   - **Two things are not dropped.** The memory of an environment whose work is under way, such as an answer, a fetch or
     a mint in the queue, stays until that work ends, even as a seventeenth. A pause stays until it ends, its
     environment's memory dropped or not: it is a digest, a time and, for a Scope, one line of git's.
@@ -1014,7 +1014,7 @@ environment whose git wrote it, in `E-GIT` or in the notice of a Scope. It drops
 save those that a kept state was made with, which an early refresh needs: they go with that state. The boundary stays
 the account.
 
-**The other clients.** The native command sends every variable too (AC-draft-7f91a5-2). The Claude Code mod can only ask
+**The other clients.** The native command sends every variable too (AC-665). The Claude Code mod can only ask
 its host for one by name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Windows `USERPROFILE`,
 `HOMEDRIVE`, `HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` and `TEMP`. It draws links, and decides no gate. A mod that sends
 none, of an older source clone, is refused as any request that lacks `environment`. It shows no refusal, so each Address
@@ -1733,8 +1733,8 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-240 — A side effect's body waits for the engine's go-ahead, and an engine's stop names its cause
 - AC-241 — A client sends no body to and takes no answer from a peer that does not prove its engine's key
 - AC-242 — No refusal names a pid; an engine that keeps its lock is reported by the step that finds the lock's holder
-- AC-draft-6aa761-1 — A command's answer is that of its own environment, whichever command started the engine
-- AC-draft-7f91a5-2 — The native command sends the environment that Python sends, and refuses sudo as Python does
+- AC-663 — A command's answer is that of its own environment, whichever command started the engine
+- AC-665 — The native command sends the environment that Python sends, and refuses sudo as Python does
 - AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
 - AC-629 — A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
 - AC-632 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect

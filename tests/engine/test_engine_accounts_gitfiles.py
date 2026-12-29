@@ -56,7 +56,7 @@ class Work(Secret):
 @pytest.mark.parametrize(("place", "argv"), [("SQUASH_MSG", COMMIT), ("MERGE_MSG", COMMIT), ("MERGE_HEAD", COMMIT),
                                              ("rebase-merge/orig-head", REWRITE)], ids=lambda value: value if isinstance(value, str) else "")
 def test_a_file_of_git_s_that_is_no_file_is_refused_to_root(two, place, argv, kind):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     work = Work(two)
     if argv == COMMIT:
         said = work.asked(argv)
@@ -69,7 +69,7 @@ def test_a_file_of_git_s_that_is_no_file_is_refused_to_root(two, place, argv, ki
 
 
 def test_the_user_writes_again_a_merge_head_that_names_no_commit(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     work = Work(two)
     two.write(two.user, work.clone / ".git/MERGE_HEAD", "broken\n")
     following = refused(work.asked(COMMIT), code="E-GIT", found="broken")
@@ -78,7 +78,7 @@ def test_the_user_writes_again_a_merge_head_that_names_no_commit(two):
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("place", ["logs/HEAD", "logs/refs/heads/main"])
 def test_a_reflog_that_is_no_file_is_said_and_the_commit_goes_on(two, place, kind):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     work = Work(two)
     for name in ("one", "two"):
         work.git("commit", "-q", "--no-verify", "--allow-empty", "-m", name)
@@ -93,7 +93,7 @@ def test_a_reflog_that_is_no_file_is_said_and_the_commit_goes_on(two, place, kin
 
 
 def test_a_linked_worktree_whose_commondir_is_a_link_is_refused_to_root(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The link leads to a file that holds what git expects, so git goes on and nothing but `tessr` refuses it."""
     work = Work(two)
     tree = work.clone.with_name("linked")
@@ -130,7 +130,7 @@ def is_answered(work: Work) -> None:
 
 @pytest.mark.parametrize("place", QUOTED)
 def test_no_line_of_root_s_file_is_shown_through_what_git_quotes(two, place):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     work = Work(two)
     is_answered(work)
     work.stands(f".git/{place}", "a link")
@@ -139,7 +139,7 @@ def test_no_line_of_root_s_file_is_shown_through_what_git_quotes(two, place):
 
 @pytest.mark.parametrize(("deep", "written"), [(1, "its path"), (1, "a relative path"), (2, "its path"), (4, "its path")])
 def test_no_line_is_shown_through_a_folder_that_the_alternates_name(two, deep, written):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The clone borrows from a folder, which borrows from the next, and the last one's `info/alternates` is the link. Git goes
     from one to the next five times at most."""
     work = Work(two)
@@ -156,7 +156,7 @@ def test_no_line_is_shown_through_a_folder_that_the_alternates_name(two, deep, w
 
 @pytest.mark.parametrize("place", QUOTED)
 def test_no_line_is_shown_through_what_git_quotes_in_a_scope_s_store(two, place):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The document `docs/notes.md` cites an Entry of the Scope, so `check` reads its store."""
     lines, clone = [secrets.token_hex(16) for _ in range(3)], two.scoped(two.user)
     file = two.root / "of-root/secret"
@@ -176,7 +176,7 @@ def test_no_line_is_shown_through_what_git_quotes_in_a_scope_s_store(two, place)
 
 
 def test_a_clone_of_root_s_that_shares_its_objects_is_served(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`git clone --shared` writes an `objects/info/alternates` of its own."""
     clone = two.clone(ROOT)
     shared = clone.with_name("shared")

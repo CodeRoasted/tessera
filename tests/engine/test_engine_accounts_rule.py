@@ -54,7 +54,7 @@ LEADS = {"config.worktree": by_the_worktree_s_settings, "core.hooksPath": by_the
 
 @pytest.mark.parametrize("which", LEADS)
 def test_no_hook_of_hers_that_a_remote_of_root_s_leads_to_runs(two, which):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, log = two.clone(ROOT), two.open_log("hooks")
     remote, hers = clone.with_name("clone.git"), two.root / f"clones-{two.user}/hooks"
     two.trusts_no_longer(remote)
@@ -70,7 +70,7 @@ def test_no_hook_of_hers_that_a_remote_of_root_s_leads_to_runs(two, which):
 
 @pytest.mark.parametrize("holds", ["HEAD", ".git/HEAD"])
 def test_the_repository_behind_a_folder_that_git_passes_over_is_refused(two, holds):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Git wants more than a `HEAD`, and opens `<path>.git`, which is hers. Root named `<path>` alone."""
     clone = two.clone(ROOT)
     path, theirs = clone.with_name("shared"), clone.with_name("shared.git")
@@ -122,7 +122,7 @@ LIFTS = {"the clone allows files": (clone_allows, {}), "root's settings allow fi
 @pytest.mark.parametrize("read", ["its address is read", "its address is not read"])
 @pytest.mark.parametrize("which", LIFTS)
 def test_nothing_but_root_s_safe_directory_lifts_the_rule(two, which, read):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Where git gives no address, `tessr` reads none: git alone holds the rule, and says it. With a git that checks no
     remote's owner."""
     clone, theirs, folder, log = of_another(two, "bare", "path")
@@ -145,7 +145,7 @@ exec "{program}" "$@"
 
 
 def test_a_name_that_root_takes_back_counts_no_more_for_the_engine_that_runs(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(ROOT)
     remote = clone.with_name("clone.git")
     said = two.tessr(ROOT, clone, *ASKED["mint"])
@@ -161,7 +161,7 @@ def test_a_name_that_root_takes_back_counts_no_more_for_the_engine_that_runs(two
     "git %s {}",
     "env A=a:b git %s {}"])
 def test_a_command_in_the_place_of_an_address_reaches_no_repository_on_this_machine(two, command):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`ext::<command>`, where the clone allows it."""
     clone, theirs, _, _ = of_another(two, "bare", "path")
     setting(two, clone, "protocol.ext.allow", "always")
@@ -190,7 +190,7 @@ mv "$file" "$clone.lost"
     ("hers", False)],
     ids=["a name", "a name with a no-break space", "the list fails"])
 def test_a_promisor_beside_a_remote_that_root_named_is_not_contacted(two, name, listed):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone, asked = two.clone(ROOT), two.open_log("asked")
     own, hers = clone.with_name("clone.git"), two.root / f"clones-{two.user}/kb"
     two.as_root("sh", "-c", BESIDE, "sh", two.git_program, str(own), str(clone), str(hers), str(two.user))
@@ -244,7 +244,7 @@ WIDE = "'protocol.allow'='always' 'protocol.ext.allow'='always' 'protocol.file.a
 @pytest.mark.parametrize("held", [{}, {"GIT_ALLOW_PROTOCOL": "ext:file:https:ftp"}, {"GIT_CONFIG_PARAMETERS": WIDE}],
                          ids=["nothing held", "GIT_ALLOW_PROTOCOL", "GIT_CONFIG_PARAMETERS"])
 def test_no_git_of_root_s_starts_with_a_protocol_beside_those_of_a_network(two, held):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The clone, its worktree and a file that it includes allow every one. The remote is by https, so no list holds `file`."""
     clone = two.clone(ROOT)
     remote = clone.with_name("clone.git")
@@ -260,7 +260,7 @@ def test_no_git_of_root_s_starts_with_a_protocol_beside_those_of_a_network(two, 
 
 @pytest.mark.parametrize("held", ["none", "https:file"])
 def test_a_git_of_another_account_s_has_the_list_that_its_command_holds_and_no_other(two, held):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The gits that an engine starts for no command of its account's have none."""
     clone = two.clone(two.user)
     found = starts(two, two.user, clone, **({} if held == "none" else {"GIT_ALLOW_PROTOCOL": held}))
@@ -270,7 +270,7 @@ def test_a_git_of_another_account_s_has_the_list_that_its_command_holds_and_no_o
 
 @pytest.mark.parametrize("refuses", ["nothing", "protocol.https.allow", "protocol.allow", "GIT_ALLOW_PROTOCOL"])
 def test_a_protocol_that_root_himself_refuses_stays_refused(two, refuses):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(ROOT)
     setting(two, clone, "remote.origin.url", "https://far.invalid/kb")
     held = {"GIT_ALLOW_PROTOCOL": "ssh"} if refuses.isupper() else {}
@@ -285,7 +285,7 @@ def test_a_protocol_that_root_himself_refuses_stays_refused(two, refuses):
 
 
 def test_root_is_refused_where_git_does_not_list_the_protocols_that_its_settings_refuse(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A ban of root's own could be among them."""
     clone = two.clone(ROOT)
     mute = two.program("mute/git", f"""case "$*" in *config*protocol*allow*) echo "fatal: no list today" >&2; exit 128;; esac
@@ -298,7 +298,7 @@ exec "{two.git_program}" "$@"
 @pytest.mark.parametrize("beside", ["the address of a promisor is not told", "a member of a group, before a no-break space",
                                     "a promisor whose name begins with a dash"])
 def test_what_git_would_contact_beside_a_named_remote_is_refused_where_it_is_not_known(two, beside):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root named the clone's remote. The other is hers."""
     clone, hers = two.clone(ROOT), two.root / f"clones-{two.user}/kb"
     two.as_root("cp", "-R", str(clone.with_name("clone.git")), str(hers))
@@ -327,7 +327,7 @@ exec "{two.git_program}" "$@"
 
 @pytest.mark.parametrize("git", ["the newest", "2.43.0", "2.34.1"])
 def test_a_fetch_that_fails_in_a_clone_that_borrows_says_nothing_of_the_shell(two, git):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The word that has git start nothing where the clone borrows its objects is one of the shell's. No git starts there. The remote lacks
     what it is to send, so the fetch fails once git has looked there."""
     first = two.clone(ROOT)

@@ -43,7 +43,7 @@ def lost_objects(made: Work) -> int:
 
 @pytest.mark.parametrize("place", ["the clone", "a linked worktree"])
 def test_a_mint_of_the_user_s_that_root_s_folders_fail_is_refused_before_it_takes_a_number(two, place):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user mints until a mint fails, as one must while folders of root's stand in `objects/`: that one must have
     moved no Ledger, so it is refused before it takes a number."""
     made = work(two, place)
@@ -61,7 +61,7 @@ def test_a_mint_of_the_user_s_that_root_s_folders_fail_is_refused_before_it_take
 
 @pytest.mark.parametrize("place", ["the clone", "a linked worktree"])
 def test_what_root_s_git_left_is_put_right_by_the_user_and_no_work_is_lost(two, place):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     made = work(two, place)
     root_works(made)
     assert lost_objects(made), "the premise: the user's git cannot store some texts"
@@ -87,7 +87,7 @@ def test_what_root_s_git_left_is_put_right_by_the_user_and_no_work_is_lost(two, 
 
 
 def test_a_copy_that_fails_leaves_the_clone_as_it_was(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A `cp` first on `PATH` stands in for a full disk: it writes one file, then fails."""
     made = work(two)
     root_works(made)
@@ -114,7 +114,7 @@ echo "$last" >> "{copied}"; echo "cp: No space left on device" >&2; exit 1
 
 @pytest.mark.parametrize("place", ["the clone", "a linked worktree"])
 def test_what_root_s_tessr_makes_in_the_user_s_working_tree_is_the_user_s(two, place):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root's mint made the folder of a Registry, and an Entry in one that was there. The git directory is given back to
     the user here, so that the working tree alone is judged."""
     made = work(two, place)
@@ -129,7 +129,7 @@ def test_what_root_s_tessr_makes_in_the_user_s_working_tree_is_the_user_s(two, p
 
 
 def test_what_root_s_tessr_makes_in_root_s_working_tree_is_root_s(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control on a tool that gives no file away."""
     clone = two.clone(ROOT, registries=TWO_REGISTRIES)
     assert two.tessr(ROOT, clone, "mint", "rul", "Root's").code == 0
@@ -141,7 +141,7 @@ def test_what_root_s_tessr_makes_in_root_s_working_tree_is_root_s(two):
 
 @pytest.mark.parametrize("what", DENIED)
 def test_what_the_system_denies_is_no_damage_and_is_not_remembered(two, what):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     made = work(two)
     path = denied(made, what)
     before = made.ledgers(made.remote), made.ledgers(made.git_dir)
@@ -158,7 +158,7 @@ def test_what_the_system_denies_is_no_damage_and_is_not_remembered(two, what):
 
 @pytest.mark.parametrize("what", DENIED)
 def test_the_copy_holds_all_that_the_clone_alone_holds(two, what):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user runs both commands as printed, then does what a further `next` says, the fetch of an object."""
     made = work(two)
     made.git("tag", "kept")
@@ -192,7 +192,7 @@ def test_the_copy_holds_all_that_the_clone_alone_holds(two, what):
 
 @pytest.mark.parametrize("name", ["packed-refs", "HEAD", "config", "index", "logs/refs/stash", "refs/heads/aside"])
 def test_no_copy_is_offered_where_it_would_hide_a_loss(two, name):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     made = work(two)
     if name == "packed-refs":
         made.git("pack-refs", "--all")
@@ -217,7 +217,7 @@ def test_no_copy_is_offered_where_it_would_hide_a_loss(two, name):
 
 @pytest.mark.parametrize("damage", ["an empty object", "a link in the place of a folder", "a pipe in the place of the log"])
 def test_root_has_the_owner_repair_the_user_s_clone(two, damage):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Root's `next` is the usual line after `have <owner> run this: `. The user's own command says the first; the two
     others are what root reads in a clone of its own (`test_engine_accounts_files.py`)."""
     made = work(two)
@@ -271,7 +271,7 @@ echo 1111111111111111111111111111111111111111 > refs/heads/lacks
 
 @pytest.mark.parametrize("git", ["the newest git", "git 2.34.1"])
 def test_the_line_that_fetches_from_a_folder_with_no_refs_loses_no_object(two, git):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """To git, the clone's objects are reached from nothing there. Its upkeep after a fetch, due past 50 packs, deletes such
     objects once they are two weeks old: the control runs the same line without the word that forbids it."""
     made = work(two)

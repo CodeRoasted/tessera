@@ -27,7 +27,7 @@ def two(world):
 
 @pytest.mark.parametrize("damage", DAMAGES)
 def test_root_is_told_to_have_the_owner_run_the_line_that_repairs_the_clone(two, damage):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The line itself is the one that root reads in a clone of its own, where it is root's to run."""
     broken, argv, code = DAMAGES[damage]
 

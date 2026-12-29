@@ -105,7 +105,7 @@ def hovered(team: Team, name: str) -> str:
 
 
 def test_one_fetch_answers_every_read_of_another_environment(team):
-    # refs: AC-draft-6aa761-1, ADR-22.2.5, ADR-26.2.8
+    # refs: AC-663, ADR-22.2.5, ADR-26.2.8
     said = team.runs("one", "check")
     assert (said.code, team.gate.fetches("one")) == (0, 1), f"the premise: a check that fetches: {said}{team.gate.calls()}"
     before = len(team.gate.calls())
@@ -124,7 +124,7 @@ def test_one_fetch_answers_every_read_of_another_environment(team):
 
 
 def test_an_editor_of_another_environment_shows_what_a_terminal_s_fetch_found(team):
-    # refs: AC-draft-6aa761-1, ADR-22.2.5
+    # refs: AC-663, ADR-22.2.5
     """The language server never fetches."""
     assert "Quay" not in hovered(team, "editor"), "the premise: nothing has fetched yet"
     assert team.runs("terminal", "check").code == 0
@@ -133,7 +133,7 @@ def test_an_editor_of_another_environment_shows_what_a_terminal_s_fetch_found(te
 
 
 def test_commits_and_a_merge_that_pass_fetch_nothing(team):
-    # refs: AC-draft-6aa761-1, ADR-26.2.8
+    # refs: AC-663, ADR-26.2.8
     assert team.runs("one", "check").code == 0
     before = len(team.gate.calls())
     for at in range(5):
@@ -148,7 +148,7 @@ def test_commits_and_a_merge_that_pass_fetch_nothing(team):
 
 
 def test_a_commit_that_would_be_refused_fetches_once_and_sees_a_ledger_started_meanwhile(team):
-    # refs: AC-draft-6aa761-1, ADR-26.2.8
+    # refs: AC-663, ADR-26.2.8
     """The number that another clone was granted meanwhile is no longer said never to have been allocated: it waits for its
     document, which this tree does not hold (`E-CITE-PENDING`)."""
     assert team.runs("one", "check").code == 0
@@ -163,7 +163,7 @@ def test_a_commit_that_would_be_refused_fetches_once_and_sees_a_ledger_started_m
 
 @pytest.mark.parametrize("change", ["a pull", "a URL set", "a new engine", "an environment of another URL"])
 def test_one_more_fetch_answers_once_the_answer_no_longer_holds(team, change):
-    # refs: AC-draft-6aa761-1, ADR-22.2.5
+    # refs: AC-663, ADR-22.2.5
     more = {}
     assert team.runs("one", "check").code == 0
     if change == "a pull":
@@ -197,7 +197,7 @@ def apart(team):
 
 
 def test_a_ledger_that_another_url_s_fetch_took_from_the_view_is_not_said_absent(apart):
-    # refs: AC-draft-6aa761-1, ADR-22.2.5
+    # refs: AC-663, ADR-22.2.5
     team, other = apart
     assert team.runs("one", "system", "fetch").code == 0
     assert (team.card("one") or {}).get("title") == "Quay" and team.projected("one") == {}, "the premise: the Ledger is held"
@@ -209,7 +209,7 @@ def test_a_ledger_that_another_url_s_fetch_took_from_the_view_is_not_said_absent
 
 
 def test_a_ledger_just_fetched_is_seen_after_a_fetch_that_found_none(apart):
-    # refs: AC-draft-6aa761-1, ADR-22.2.5
+    # refs: AC-663, ADR-22.2.5
     """The other order, asked by each caller."""
     team, other = apart
     assert team.runs("two", "system", "fetch", **other).code == 0
@@ -221,7 +221,7 @@ def test_a_ledger_just_fetched_is_seen_after_a_fetch_that_found_none(apart):
 
 
 def test_a_ledger_is_not_said_absent_while_the_fetch_that_took_it_away_is_ending(apart):
-    # refs: AC-draft-6aa761-1, ADR-22.2.5
+    # refs: AC-663, ADR-22.2.5
     """The second caller's git is held once its fetch has written the view, before the engine reads that it ended."""
     team, other = apart
     ended_fetch, release = team.world.root / "fetch-ended", team.world.root / "release"
@@ -255,7 +255,7 @@ LEDGERS = "+refs/tessera/alloc/*:refs/tessera/fetched/origin/*"
 
 @pytest.mark.parametrize("brought", ["the engine's fetch", "a plain git, then a read of tessr's"])
 def test_a_ledger_that_a_plain_prune_took_away_is_not_said_never_to_have_existed(team, brought):
-    # refs: AC-draft-6aa761-1, ADR-22.2.5
+    # refs: AC-663, ADR-22.2.5
     """The prune is from an empty repository at another address, so the engine sees no fetch of its remote. `DOC-3` is granted
     in the Ledger alone."""
     empty = team.world.root / "empty.git"
@@ -289,7 +289,7 @@ def test_a_ledger_that_a_plain_prune_took_away_is_not_said_never_to_have_existed
 
 @pytest.mark.parametrize("fetch", ["brings the Ledgers", "takes them away"])
 def test_a_read_that_a_fetch_crosses_never_says_that_the_ledger_does_not_exist(apart, fetch):
-    # refs: AC-draft-6aa761-1, ADR-22.2.5
+    # refs: AC-663, ADR-22.2.5
     """The remote of the reader's URL holds the Ledgers all along. The reader's git holds the read before each of its calls up
     to the one that lists the view, then after that one, and a fetch ends meanwhile: the first of the clone, in the
     reader's own environment, or one of another URL."""

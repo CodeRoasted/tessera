@@ -45,7 +45,7 @@ def moved_by_a_read(made: Marks, *argv: str) -> str:
 @pytest.mark.parametrize("command", ["status", "find", "brief", "check"])
 @pytest.mark.parametrize("holder", [FETCH, MINT], ids=["fetch", "mint"])
 def test_a_read_answers_and_moves_its_mark_while_a_fetch_is_held(world, holder, command):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The gate lets go once the read has ended, or failed to. Its time is taken three times at most, a newer Ledger
     there each time: a loaded machine makes one slow, and a read that waits for the fetch is slow each time."""
     made = Marks(world)
@@ -76,7 +76,7 @@ def test_a_read_answers_and_moves_its_mark_while_a_fetch_is_held(world, holder, 
 
 @pytest.mark.parametrize("command", [FETCH, MINT, SYNC], ids=["fetch", "mint", "sync"])
 def test_a_head_that_git_brought_is_marked_before_a_fetch_takes_it_away(world, command):
-    # refs: AC-draft-6aa761-1, ADR-2.2
+    # refs: AC-663, ADR-2.2
     """No read of `tessr`'s stands between git's fetch and the command, whose own fetch asks a remote that was set back."""
     made = Marks(world)
     before = made.heads()["dec"]
@@ -105,7 +105,7 @@ def test_the_mark_stands_before_the_remote_is_asked(world, command):
 
 
 def test_a_read_answers_while_a_push_is_held(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A mint holds the serial queue beyond its fetch."""
     made = Marks(world)
     made.gate.hold_pushes()
@@ -124,7 +124,7 @@ def test_a_read_answers_while_a_push_is_held(world):
 
 
 def test_a_read_answers_beside_two_fetches_and_each_then_ends(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     made = Marks(world)
     second = made.gate.caller(made.reader, "second")
     for name in ("first", "second"):
@@ -148,7 +148,7 @@ def test_a_read_answers_beside_two_fetches_and_each_then_ends(world):
 
 @pytest.mark.lazy_fetch_deadline
 def test_a_check_that_needs_a_fetch_waits_five_seconds_at_most_behind_another(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The fetch before it is let go only once the check has ended: it answers without a fetch of its own."""
     made = Marks(world)
     made.unknown()
@@ -169,7 +169,7 @@ def test_a_check_that_needs_a_fetch_waits_five_seconds_at_most_behind_another(wo
 
 @FETCHING
 def test_a_fetch_that_began_before_a_landing_asks_again_and_refuses_no_healthy_remote(world, holder):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The held fetch brings the heads of before the landing, which a read has moved the mark to meanwhile."""
     made = Marks(world)
     if holder == CHECK:
@@ -192,7 +192,7 @@ def test_a_fetch_that_began_before_a_landing_asks_again_and_refuses_no_healthy_r
 
 
 def test_a_mark_that_moves_during_each_fetch_refuses_no_healthy_remote(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The second fetch began before a landing too: it is judged as the first one is."""
     made = Marks(world)
     for call in (1, 2):
@@ -214,7 +214,7 @@ def test_a_mark_that_moves_during_each_fetch_refuses_no_healthy_remote(world):
 
 @FETCHING
 def test_a_remote_rewound_while_the_mark_moved_is_refused(world, holder):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The premise of the second fetch does not excuse it: the remote lost the head that this clone saw."""
     made = Marks(world)
     before = made.heads()
@@ -238,7 +238,7 @@ def test_a_remote_rewound_while_the_mark_moved_is_refused(world, holder):
 # -- every step of a fetch and of a read ------------------------------------------------------------------------------------
 
 def test_a_read_moves_its_mark_at_each_git_of_a_fetch(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The lock is held while no git runs, so a read ends wherever a git of the fetch waits. A Ledger lands at each of the
     first gits, so the mark moves before the remote is asked, once it has answered and while its answer is judged."""
     steps = Steps(world, git="first")
@@ -262,7 +262,7 @@ def test_a_read_moves_its_mark_at_each_git_of_a_fetch(world):
 
 @pytest.mark.parametrize("held_one, other", [(FETCH, ("status",)), (("status",), FETCH)], ids=["the fetch", "the read"])
 def test_no_mark_is_lost_or_moved_back_at_any_step_on_the_file(world, held_one, other):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """One of the two waits at each place in turn where it opens or renames a file of the marks, while the other moves a
     mark. The held one may hold the lock there: the other then ends once it is let go. The held one has a new head of each
     Ledger, and the other a newer one of `dec`: what is written from a judgement of before moves that mark back, and a file
@@ -296,7 +296,7 @@ def test_no_mark_is_lost_or_moved_back_at_any_step_on_the_file(world, held_one, 
 
 @pytest.mark.parametrize("granted", [False, True], ids=["a fetch beside it", "a mint beside it, on a rewound remote"])
 def test_what_a_read_told_is_never_given_again(world, granted):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A fetch, or a mint's, is held, and brings a head once it is let go. Git itself brings two newer numbers meanwhile, and
     a read of them waits at each place in turn where it opens or renames a file of the marks. The other command then moves
     the mark to its own head. Where it is a mint, the remote is rewound to that head, so it gives the first of the two
@@ -349,7 +349,7 @@ def test_what_a_read_told_is_never_given_again(world, granted):
 
 @pytest.mark.parametrize("step", [1, 2], ids=["before its view moves", "before its mark moves"])
 def test_a_reset_that_landed_moves_no_mark_back(world, step):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The reset has landed, and waits before one of the two gits that move its view. Another clone lands a number after it,
     which git itself brings here and a read tells. The remote is then rewound to the reset: that number is not given again."""
     steps = Steps(world, git="first", asked="update-ref refs/tessera/fetched")
@@ -374,7 +374,7 @@ def test_a_reset_that_landed_moves_no_mark_back(world, step):
 
 @pytest.mark.parametrize("read", [True, False], ids=["a read tells a newer number", "no read"])
 def test_a_purge_that_landed_ends_no_mark_that_a_read_moved(world, read):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The purge has landed, and waits before it takes its Ledger out of the view. Git brings one that grants a number past
     the head that it deleted, and a `status` tells it: the purge ends no mark of that number."""
     steps = Steps(world, git="first", asked="update-ref --stdin")
@@ -410,7 +410,7 @@ def test_a_purge_that_landed_ends_no_mark_that_a_read_moved(world, read):
 
 @pytest.mark.parametrize("argv", [("status",), FETCH], ids=["read", "fetch"])
 def test_an_engine_killed_at_any_step_on_the_marks_leaves_a_whole_file_and_no_lock(world, argv):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """It is killed at each place in turn where it opens or renames a file of the marks, the lock in its hands at some. The
     file holds the marks of before or of after, and the next read moves them with no wait."""
     steps = Steps(world)

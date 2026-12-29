@@ -72,7 +72,7 @@ def door(two, clone: Path, umask: int) -> None:
 @pytest.mark.parametrize("umask", UMASKS, ids=lambda umask: f"umask {umask:03o}")
 @pytest.mark.parametrize("whose", ["root's clone", "the user's clone"])
 def test_no_other_account_opens_root_s_key_its_locks_or_its_logs(two, whose, umask):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     clone = two.clone(ROOT if whose == "root's clone" else two.user)
     if whose == "the user's clone":
         two.trusts_with_remote(clone)
@@ -96,7 +96,7 @@ def test_no_other_account_opens_root_s_key_its_locks_or_its_logs(two, whose, uma
 
 @pytest.mark.parametrize("umask", [0o027, 0o077], ids=lambda umask: f"umask {umask:03o}")
 def test_the_user_reads_the_pack_and_the_ledger_that_root_brought(two, umask):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user's clone is a partial one, on a commit behind the remote's branch, and lacks a document of that branch
     that cites a number never allocated. Root's `check` of the branch fetches it, and root's `mint` writes a Ledger."""
     clone, remote, blob = partial(two, two.user, two.root / f"clones-{two.user}")
@@ -124,7 +124,7 @@ def test_the_user_reads_the_pack_and_the_ledger_that_root_brought(two, umask):
 
 
 def test_a_folder_of_packs_that_root_left_is_told_and_put_right_by_the_user(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The user's partial clone lacks an object, whose pack the system denies a place: no defect, and no damage."""
     clone, _, _ = partial(two, two.user, two.root / f"clones-{two.user}")
     packs = clone / ".git/objects/pack"
@@ -141,7 +141,7 @@ def test_a_folder_of_packs_that_root_left_is_told_and_put_right_by_the_user(two)
 
 @pytest.mark.parametrize("url", ["a URL", "a relative path"])
 def test_root_s_fetch_of_a_lacking_object_reads_the_settings_of_the_user_s_clone(two, url):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`origin` is the clone's promisor, by its URL, then by a path that git reads from the clone's top. No git of root's is
     told where the clone is by `GIT_DIR`, since git then checks no owner."""
     clone, remote, blob = partial(two, two.user, two.root / f"clones-{two.user}")
@@ -165,7 +165,7 @@ def test_root_s_fetch_of_a_lacking_object_reads_the_settings_of_the_user_s_clone
 
 @pytest.mark.parametrize("moment", ["from the start", "once the fetch has ended"])
 def test_a_link_in_the_place_of_the_folder_of_packs_leads_no_pack_of_root_s_outside(two, moment):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The folder outside holds the clone's packs, so git reads them there. The object that root's command lacks comes in a
     pack, which root's `tessr` moves into the store itself. The ledgers are fetched before, since git writes their pack."""
     clone, _, _ = partial(two, ROOT, two.root / f"clones-{ROOT}")
@@ -189,7 +189,7 @@ def test_a_link_in_the_place_of_the_folder_of_packs_leads_no_pack_of_root_s_outs
 
 
 def test_a_tmpdir_of_the_user_s_receives_nothing_of_root_s(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A folder's time of change moves with each name made or taken away in it, so a file that is gone again shows."""
     clone, folder = two.scoped(ROOT), two.root / f"tmp-{two.user}"
     two.as_root("rm", "-rf", str(clone / ".git/tessera"))
@@ -225,7 +225,7 @@ def readable_knowledge(two, tmp_path: Path) -> Path:
 
 @pytest.mark.parametrize("cache", ["holds a link", "does not exist"])
 def test_a_knowledge_folder_s_cache_is_root_s_own(two, tmp_path, cache):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`HOME` is the user's, as after `su -m`: there the user can put a link at the name of a file that root's engine
     writes. The knowledge folder itself is one that everyone may read."""
     folder = readable_knowledge(two, tmp_path)
@@ -259,7 +259,7 @@ def test_a_knowledge_folder_s_cache_is_root_s_own(two, tmp_path, cache):
 
 @pytest.mark.parametrize("below", ["tessera", "tessera/kb"])
 def test_a_folder_of_another_account_in_root_s_cache_is_refused(two, tmp_path, below):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """As a `sudo` that kept `HOME` leaves one: the cache folder is root's, and one below it is the user's."""
     folder, cache = readable_knowledge(two, tmp_path), two.root / "cache-of-root"
     two.as_root("sh", "-c", 'mkdir -p "$1/$2" && chown "$3:$3" "$1/$2"', "sh", str(cache), below, str(two.user))
@@ -271,7 +271,7 @@ def test_a_folder_of_another_account_in_root_s_cache_is_refused(two, tmp_path, b
 
 @pytest.mark.parametrize("umask", [0o000, 0o022], ids=lambda umask: f"umask {umask:03o}")
 def test_what_root_keeps_of_a_knowledge_folder_is_root_s_alone(two, tmp_path, umask):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     folder = readable_knowledge(two, tmp_path)
     cache = two.root / "cache-of-root"
     two.as_root("mkdir", str(cache))

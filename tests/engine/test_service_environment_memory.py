@@ -38,7 +38,7 @@ sooner is caught, and one that waits is waited for."""
 
 @pytest.mark.parametrize("command", ["check", "find", "brief", "resolve", "hint"])
 def test_an_answer_asked_twice_is_not_kept_for_another_caller(world, command):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Each caller asks twice, so what the engine keeps of the first answer is there when the other asks."""
     clone, first = environment_repo(world), base(world)
     second = {**first, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.excludesFile",
@@ -55,7 +55,7 @@ def test_an_answer_asked_twice_is_not_kept_for_another_caller(world, command):
 # -- the pause after a fetch that failed -------------------------------------------------------------------------------
 
 def test_a_pause_is_its_own_caller_s(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A `check` of a number above the view fetches. One caller's fetch fails; another's `check` fetches all the same,
     and the first's still does not, after two commands in each of twenty other environments."""
     gate, here = Gate(world), patient(world)
@@ -79,7 +79,7 @@ def test_a_pause_is_its_own_caller_s(world):
 
 
 def test_a_pause_holds_in_its_own_environment(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control: a second `check` of the caller whose fetch failed fetches nothing."""
     gate, here = Gate(world), patient(world)
     clone = gate.behind(world, environment_repo(world))
@@ -92,7 +92,7 @@ def test_a_pause_holds_in_its_own_environment(world):
 
 
 def test_two_commits_of_one_shell_are_one_environment(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control: git gives the hook of each commit another `GIT_AUTHOR_DATE`, and the second hook, within the
     pause that the first one's failed fetch began, fetches nothing."""
     gate, here = Gate(world), patient(world)
@@ -130,7 +130,7 @@ def forgotten(world, clone: Path) -> None:
 
 
 def test_a_scope_s_failed_fetch_is_its_own_caller_s(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Within the ten minutes after one caller's fetch of a Scope failed, another caller's `check` fetches it, verifies
     its Citations, and says nothing of the failure."""
     gate = Gate(world)
@@ -150,7 +150,7 @@ def test_a_scope_s_failed_fetch_is_its_own_caller_s(world):
 
 
 def test_a_scope_s_lock_orders_two_callers_and_shares_nothing(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """While the fetch of a Scope is held in an environment that cannot reach it, a `check` of one that can waits,
     then fetches the Scope itself; a second check of the first environment neither waits nor fetches."""
     gate = Gate(world)
@@ -202,7 +202,7 @@ def briefed(world, clone: Path, environment: dict[str, str]) -> dict:
 
 
 def test_a_session_s_failed_fetch_leaves_another_caller_s_its_own(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     gate, here = Gate(world), patient(world)
     clone = never_fetched(world, gate)
     refused, reaching = gate.caller(here, "refused"), gate.caller(here, "reaching")
@@ -215,7 +215,7 @@ def test_a_session_s_failed_fetch_leaves_another_caller_s_its_own(world):
 
 
 def test_a_session_s_fetch_that_succeeded_serves_every_caller_by_the_clone_s_files(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A green control: the clone holds the ledgers, so a door in another environment fetches nothing."""
     gate, here = Gate(world), patient(world)
     clone = never_fetched(world, gate)
@@ -227,7 +227,7 @@ def test_a_session_s_fetch_that_succeeded_serves_every_caller_by_the_clone_s_fil
 
 
 def test_a_remote_with_no_ledger_is_asked_once_for_the_clone(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The door of another environment reads what the first one's fetch answered (ADR-22.2.5)."""
     gate, here = Gate(world), patient(world)
     clone = never_fetched(world, gate, ledgers=False)
@@ -241,7 +241,7 @@ def test_a_remote_with_no_ledger_is_asked_once_for_the_clone(world):
 
 
 def test_a_session_start_gone_before_its_engine_serves_still_has_the_ledgers_fetched(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The engine that the session start starts is held until that command has ended. Once it serves, it fetches the
     ledgers in that command's environment, and the clone's door reads them with no fetch of its own."""
     gate, here = Gate(world), patient(world)
@@ -261,7 +261,7 @@ def test_a_session_start_gone_before_its_engine_serves_still_has_the_ledgers_fet
 
 
 def test_a_remote_with_no_ledger_is_asked_once_for_two_working_trees(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`GIT_DIR` ties a second folder to the clone, and both commands hold it: their variables are the same, and their
     working trees are not. Both give the remote one URL, so one fetch answers for both."""
     gate, here = Gate(world), patient(world)
@@ -276,7 +276,7 @@ def test_a_remote_with_no_ledger_is_asked_once_for_two_working_trees(world):
 
 
 def test_two_addresses_of_one_remote_are_asked_in_turn(world):
-    # refs: AC-draft-6aa761-1, AC-560
+    # refs: AC-663, AC-560
     """Two callers whose git reads another address for `origin`, neither remote with a Ledger. The clone holds one view, and
     the answer of the fetch that wrote it: each caller asks its own address again after the other did, and not twice in a
     row. Once the clone's configuration gives both one address, one fetch answers for both."""
@@ -347,7 +347,7 @@ reversed, so that the search never finds its own words."""
 
 
 def test_no_value_of_a_command_s_variables_stays_in_the_engine_once_it_has_ended(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The engine is started by another caller. While a command that fetches is held, its secret is found there: the
     search sees what an engine holds."""
     asking, told = world.root / "search", world.root / "searched"
@@ -386,7 +386,7 @@ def test_no_value_of_a_command_s_variables_stays_in_the_engine_once_it_has_ended
 # -- work under way ----------------------------------------------------------------------------------------------------
 
 def test_a_door_never_receives_the_failure_of_another_caller_s_fetch(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A door's first read is sent while another environment's session fetch is held, which then fails: the read is
     answered by a fetch of its own."""
     gate, here = Gate(world), patient(world)
@@ -409,7 +409,7 @@ def test_a_door_never_receives_the_failure_of_another_caller_s_fetch(world):
 
 @pytest.mark.parametrize("ends", ["let go", "made to fail"])
 def test_a_check_that_must_fetch_waits_for_its_turn_and_makes_its_own_fetch(world, ends):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A `check` of a number above every view must fetch, and is asked while another environment's session fetch is
     held. It waits for its turn on the queue, then makes its own fetch, however the first one ended. The wait is watched
     for half of `HELD_SECONDS`: a slow machine could hide an early answer there, and never make correct code fail."""
@@ -442,7 +442,7 @@ def test_a_check_that_must_fetch_waits_for_its_turn_and_makes_its_own_fetch(worl
 
 @pytest.mark.parametrize("command", ["status", "find", "brief", "check"])
 def test_a_command_that_needs_no_fetch_answers_while_another_caller_s_fetch_is_held(world, command):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The clone lacks its ledgers when the session starts. While its fetch is held, git itself brings them, so that no
     command after it has one to fetch."""
     gate, here = Gate(world), patient(world)
@@ -469,7 +469,7 @@ def test_a_command_that_needs_no_fetch_answers_while_another_caller_s_fetch_is_h
 
 @pytest.mark.parametrize("command", ["check", "find", "brief", "hint"])
 def test_a_scan_held_in_one_environment_holds_no_other(world, command):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A clean filter holds every git of one caller while a file exists. Another caller's command answers before the
     first is let go. `resolve` is left out: it reads no converted text, so it answers on an engine so held already."""
     clone, here = environment_repo(world), patient(world)
@@ -497,7 +497,7 @@ def test_a_scan_held_in_one_environment_holds_no_other(world, command):
 
 
 def test_two_commands_under_way_at_once_each_run_git_in_their_own_environment(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """A clean filter holds each caller's `check`. The first is let go while the second is still held, so whatever git
     the engine then starts is the first one's: a `git` on `PATH` writes whose variables it was given. The order is fixed
     by the holds, where two loops meet by chance."""
@@ -611,7 +611,7 @@ exec "{real_git(world)}" "$@"
 
 
 def test_the_seventeenth_environment_drops_the_one_that_asked_least_recently(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     engine = Remembered(world)
     names = [f"caller-{at}" for at in range(17)]
     for name in names:
@@ -620,7 +620,7 @@ def test_the_seventeenth_environment_drops_the_one_that_asked_least_recently(wor
 
 
 def test_an_environment_that_asked_twice_outlives_a_hundred_that_asked_once(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     engine = Remembered(world)
     engine.twice("agent")
     for at in range(100):
@@ -629,7 +629,7 @@ def test_an_environment_that_asked_twice_outlives_a_hundred_that_asked_once(worl
 
 
 def test_an_environment_silent_for_ten_minutes_is_dropped_before_those_that_asked_once(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     engine = Remembered(world)
     engine.twice("silent")
     write_lf(engine.moved, "601")
@@ -640,7 +640,7 @@ def test_an_environment_silent_for_ten_minutes_is_dropped_before_those_that_aske
 
 
 def test_two_hundred_environments_leave_sixteen_memories(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     engine = Remembered(world)
     names = [f"caller-{at}" for at in range(200)]
     for name in names:
@@ -649,7 +649,7 @@ def test_two_hundred_environments_leave_sixteen_memories(world):
 
 
 def test_an_environment_whose_work_is_under_way_is_not_dropped(world):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The remote holds no Ledger. While the session's fetch of one environment is held, twenty others send two requests
     each: a second question of the first then joins that same fetch. A fetch made again would wait behind the held one, so
     the engine's queue is empty of any once the clone's next read has waited for its turn."""

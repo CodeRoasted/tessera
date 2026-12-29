@@ -30,7 +30,7 @@ def telling_git(two, name: str = "telling") -> tuple[str, object]:
 
 @pytest.mark.parametrize("owner", ["the user's clone", "root's clone"])
 def test_sudo_is_refused_in_every_clone(two, owner):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """`check`, `mint` and a stop, each with the user's number in `SUDO_UID`, then with that number plus 2 to the 32,
     which git reads as the same account."""
     uid = ROOT if owner == "root's clone" else two.user
@@ -47,7 +47,7 @@ def test_sudo_is_refused_in_every_clone(two, owner):
 
 
 def test_sudo_git_commit_is_refused_by_the_hook(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """Git itself trusts the user's clone there and starts its hook as root."""
     clone = two.clone(two.user)
     said = two.tessr(two.user, clone, "setup", "hooks")
@@ -63,7 +63,7 @@ def test_sudo_git_commit_is_refused_by_the_hook(two):
 
 
 def test_a_program_of_the_user_s_clone_does_not_run_as_root_under_sudo(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The harm that the refusal prevents: with `SUDO_UID`, a git of root's trusts the user's clone and runs the program
     that its configuration names."""
     clone, ran = two.clone(two.user), two.open_log("ran")
@@ -77,7 +77,7 @@ def test_a_program_of_the_user_s_clone_does_not_run_as_root_under_sudo(two):
 
 
 def test_an_engine_of_root_s_refuses_a_request_made_under_sudo(two):
-    # refs: AC-draft-6aa761-1
+    # refs: AC-663
     """The engine was started without `SUDO_UID`, and the request reaches it past a client that would refuse first."""
     clone = two.clone(ROOT)
     path, calls = telling_git(two)
