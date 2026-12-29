@@ -9,6 +9,7 @@ workers; and `support.stacks`'s hooks, which write every thread's stack when a t
 
 from __future__ import annotations
 
+import gc
 import os
 import sys
 import threading
@@ -92,6 +93,7 @@ def nothing_left_open(sandboxed_process, tmp_path_factory: pytest.TempPathFactor
     yield
     scanpool.POOL.end()
     threads = threads_started_since(before)
+    gc.collect()  # an open folder that only a cycle still holds is closed as it is collected: no test left it open
     descriptors = descriptors_under(tmp_path_factory.getbasetemp())
     assert not threads and not descriptors, (
         f"the session's tests left {len(threads)} threads alive: {threads}; and {len(descriptors)} descriptors open "

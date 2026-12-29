@@ -116,7 +116,10 @@ ACCENTED_CLONE = "clone-é"
 
 
 def names_are_not_utf_8(environment: dict[str, str]) -> None:
-    """The premise of a locale's row: a Python started there with no option reads names in another encoding."""
+    """The premise of a locale's row: a Python started there with no option reads names in another encoding. On macOS none
+    does: Python takes every name there for UTF-8, whatever the locale."""
+    if sys.platform == "darwin":
+        pytest.skip("Python reads the names of files as UTF-8 on macOS in every locale")
     said = run_bounded([sys.executable, "-c", "import sys; print(sys.getfilesystemencoding())"], env=environment,
                        capture_output=True, encoding="ascii")
     assert said.returncode == 0 and said.stdout.strip() not in ("utf-8", ""), said

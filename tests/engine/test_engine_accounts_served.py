@@ -250,6 +250,26 @@ def test_two_commands_of_one_account_are_both_answered_however_late_their_engine
     assert first.returncode == 1 and b"DEC-999" in err, (first.returncode, out, err)
 
 
+def test_the_second_command_after_root_s_engine_is_answered_too(two):
+    # refs: AC-draft-6aa761-1
+    """It arrives while the user's new engine holds the lock beside root's `engine.json`, and never saw the lock free."""
+    clone = two.clone(two.user)
+    two.trusts(clone)
+    assert two.tessr(ROOT, clone, "status").code == 0
+    two.serving(clone)
+    two.kill_engines()
+    left = two.tree(clone / ".git/tessera")["engine.json"][1]
+    assert left == ROOT, f"the premise: root's file is left: {left}"
+    env, told = late_engine(two, clone)
+    first = two.left_running(two.user, *two.command("check"), cwd=clone, env=env)
+    within(lambda: held(told), "the engine that holds the lock")
+    second = two.tessr(two.user, clone, "check", env=env)
+    out, err = first.communicate(timeout=WAIT_SECONDS)
+    assert refuses_the_document(second), second
+    assert first.returncode == 1 and b"DEC-999" in err, (first.returncode, out, err)
+    assert lines(told) == ["held"], f"the premise: one engine stood still with the lock: {lines(told)}"
+
+
 def held(told: Path) -> None:
     while not lines(told):
         time.sleep(0.01)
