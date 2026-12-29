@@ -3,8 +3,8 @@
 # its parts as `linux` reads the Linux ones (tools/tests_ran.py). It is not a required check.
 # What runs, by event (the Founder's decision of 2026-12-08): the schedule, every 6 hours, runs `all`, and a dispatch
 # runs what it is given, on the branch it names (`gh workflow run tests-windows --ref <branch>`), which is how a pull
-# request's author tests it on Windows. Neither a pull request nor a push starts a run: the parallel half is 15 jobs of
-# about 45 min, and on every pull request push it held the runners that the other pull requests waited for. No run is
+# request's author tests it on Windows. Neither a pull request nor a push starts a run: the parallel half is 28 jobs of
+# over half an hour, and on every pull request push it held the runners that the other pull requests waited for. No run is
 # of the event `pull_request`, so `verdict` never runs after this workflow and never judges `windows` (verdict.yml,
 # ci/validator.py `required_jobs`, which refuses a required check no pull request runs), and no head drafts here: the
 # job `drafting` that tests.yml holds answers only a pull request.
@@ -19,8 +19,12 @@
 # reached its limit at its last test (run 51852688914, 2026-12-25). Hence 14 slices, dealt again by that run's seconds
 # 36 to 43 min each, and the slow half in two parts, 34 and 41 min. Two days later (run 52079780398, 2026-12-27) one
 # slow part reached its limit and the other took 69 min, and part 1's job 71 min. Hence 15 slices, the longest 54 min by
-# that run's seconds, and the slow half in four parts, 33 to 41 min: 19 jobs. Each part gives itself `PART_SECONDS`,
-# 75 min, and then the test that runs is named (tests/support/limit.py); its job has 10 min more, and a part that hangs
+# that run's seconds, and the slow half in four parts, 33 to 41 min: 19 jobs. On 2026-12-29
+# (run 52439971807) the parallel half took 49 874 s of pytest and part 6 reached its limit, the slow
+# parts 29 to 44 min. In 23 slices (run 52489370088, the same day) the whole run took 57 min, and the
+# longest part 55 min of pytest, on machines up to 1.35 times slower. Hence 28 slices, 30 min on average by the seconds of
+# run 52439971807 and the longest 37, 50 at that slowness, two thirds of `PART_SECONDS`: 32 jobs. Each part gives
+# itself `PART_SECONDS`, 75 min, and then the test that runs is named (tests/support/limit.py); its job has 10 min more, and a part that hangs
 # past that is cancelled.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 name: tests-windows
@@ -46,7 +50,7 @@ permissions:
 env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
-  SHARDS: "15"
+  SHARDS: "28"
   SLOW_SHARDS: "4"
   PART_SECONDS: "4500"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
@@ -72,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
     env:
       PART: ${{ matrix.part }}
       DISABLE_AUTOUPDATER: "1"

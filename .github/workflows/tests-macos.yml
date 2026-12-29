@@ -14,12 +14,16 @@
 # The runner is macos-26, the image `macos-latest` names on 2026-12-06 (macOS 26, arm64, 3 M1 vCPUs, 7 GB), pinned as
 # the other legs pin ubuntu-24.04 and windows-2025, so that GitHub moving `-latest` to another macOS never changes,
 # unannounced, what a green run of this leg says. A standard runner is free and unlimited on a public repository, and
-# an account on any plan below Enterprise runs at most 5 macOS jobs at once. The parallel half is cut in 13 slices, which
-# with the four slow parts make 17 jobs, 5 at once.
+# an account on any plan below Enterprise runs at most 5 macOS jobs at once. The parallel half is cut in 23 slices, which
+# with the four slow parts make 27 jobs, 5 at once.
 # Measured in 5 slices on 2026-12-25 (run 51742883680): 21 452 s of pytest in all, the longest part 86 min, the slow one
 # 27 min, each job's tools about 1 min. In 13, by the seconds of run 51835846560, a slice has 33 min on average and the
 # longest 38; the slow half took 63 and 68 min in two parts on 2026-12-27 (run 52039923425), hence four, 29 to 35 min
-# each by that run's seconds. Each part gives itself `PART_SECONDS`, 75 min, and then the test that runs fails by its
+# each by that run's seconds. On 2026-12-29 (run 52439975301) the parallel half took 48 879 s, part 11 passed its limit,
+# and the whole run took 3 h 32. Hence 23 slices, 35 min on average by that run's seconds and the longest 41, under two
+# thirds of `PART_SECONDS`. In 23 slices (run 52489374447, the same day) the longest took 47 min and the whole run
+# 5 h 01, with two or three machines at its start: the machines that GitHub gives set the time, not the slices. Each
+# part gives itself `PART_SECONDS`, 75 min, and then the test that runs fails by its
 # name (tests/support/limit.py); its job has 10 min more, for its tools and for the end of the tests it names.
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
 name: tests-macos
@@ -45,7 +49,7 @@ permissions:
 env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
-  SHARDS: "13"
+  SHARDS: "23"
   SLOW_SHARDS: "4"
   PART_SECONDS: "4500"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
@@ -69,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
     env:
       PART: ${{ matrix.part }}
       DISABLE_AUTOUPDATER: "1"
