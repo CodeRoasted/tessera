@@ -147,6 +147,7 @@ def test_a_door_whose_log_is_no_regular_file_answers_and_says_once_that_it_has_n
              *({"id": at, "method": "tools/call", "params": {"name": "brief", "arguments": {"address": "DEC-1"}}}
                for at in (2, 3))]
     stdin = b"".join(json.dumps({"jsonrpc": "2.0", **call}).encode() + b"\n" for call in calls)
+    two.ok(ROOT, *two.command("status"), cwd=clone)  # a loaded machine needs 20 s to start an engine, which is none of the log's
     said = two.tessr(ROOT, clone, "system", "mcp", "--client", "claude-code", stdin=stdin, seconds=15)
     replies = [json.loads(line) for line in said.out.splitlines()]
     assert {2, 3} <= {reply.get("id") for reply in replies if "First" in json.dumps(reply)}, f"the door answers: {said}"

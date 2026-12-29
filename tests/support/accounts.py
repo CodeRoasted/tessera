@@ -169,8 +169,9 @@ class Accounts:
             out, err = proc.communicate(stdin, timeout=seconds)
         except subprocess.TimeoutExpired:
             self.script_as_root(SWEEP, str(self.root))
-            proc.communicate(timeout=WAIT_SECONDS)
-            raise AssertionError(f"{' '.join(argv)} as {uid} has not ended within {seconds:g} s") from None
+            out, err = proc.communicate(timeout=WAIT_SECONDS)
+            told = Said(proc.returncode, out, err)
+            raise AssertionError(f"{' '.join(argv)} as {uid} has not ended within {seconds:g} s; until it was killed: {told}") from None
         return Said(proc.returncode, out, err)
 
     def left_running(self, uid: int, *argv: str, cwd: Path, env: dict[str, str]) -> subprocess.Popen:

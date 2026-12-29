@@ -35,7 +35,7 @@ def test_root_is_told_to_have_the_owner_run_the_line_that_repairs_the_clone(two,
         clone = two.clone(uid)
         two.ok(uid, "sh", "-c", broken, cwd=clone)
         two.trusts_with_remote(clone)
-        said = two.tessr(ROOT, clone, *argv, seconds=30)
+        said = two.tessr(ROOT, clone, *argv)
         two.kill_engines()
         return refused(said, code=code).replace(str(clone), "<clone>")
 
