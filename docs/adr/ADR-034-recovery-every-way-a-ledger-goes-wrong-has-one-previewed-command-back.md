@@ -1152,103 +1152,42 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
 #### 2.11.8. What every reader is told: an agent that handles Tessera drafts
 
 RUL-189.3 asks that whatever an agent reads about Tessera, and the User guide, the command examples and the cases,
-say plainly that an agent handling Tessera should draft. The texts an agent reads are fixed here, byte for byte;
-they are written in plain English, outside the house wording rule (ADR-23.2.5.1).
+say plainly that an agent handling Tessera should draft. The agent's texts are written in plain English, outside the
+house wording rule (ADR-23.2.5.1).
 
-- **The block** `tessr setup agents` writes holds, after its line on `tessr retire`, `tessr ledger reset` and
-  `tessr ledger purge`, five lines:
-
-  ```
-  - Draft, unless the human told you not to: before you mint, adopt, retire, relink or restore anything, run `tessr status`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. While you draft, nothing you run reaches what others share, and `tessr mint` prints a provisional id, `<PREFIX>-draft-<clone>-<k>`: cite it as printed.
-  - While you draft, never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
-  - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
-  - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
-  - When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only the owner of these numbers answers.
-  ```
-
-  Its line `Run tessr check before you commit. When a tessr command refuses, do what its next: line says.` stays.
-- **The `tessera` skill** gains a section between "Check and repair" and "Ask the human first", and one line of the
-  latter changes:
-
-  ```
-  ## Draft
-  - Before you mint, adopt, retire, relink or restore anything, make sure you draft, unless the human told you not to: `tessr status` prints `drafting: on`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says.
-  - While you draft, `tessr mint` prints a provisional id, `<PREFIX>-draft-<clone>-<k>`: cite it as printed. The validation gives it its number and rewrites every citation of it.
-  - Never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
-  - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human.
-  ```
-
-  and, under "Ask the human first", in place of the line on `tessr draft stop`:
-
-  ```
-  - `tessr draft stop` without `--plan` validates a draft and shares it: only the human runs it. A `next:` line that names `tessr draft stop --digest` is the one `next:` you do not follow.
-  ```
-
-- **The plugin's `tessera-lookup` skill** gains a last line:
-
-  ```
-  - Before you mint or end anything in a shell, draft, unless the human told you not to: run `tessr status`, and if it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. Only the human validates a draft.
-  ```
-
-- **The `llms.txt` block**: its quoted line ends with one more sentence:
-
-  ```
-  An agent drafts first, unless the human told it not to: run `tessr status`, and if it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says; only the human validates a draft.
-  ```
-
-- **The MCP door's `instructions`** end, after `The door is read-only: it never writes; in a clone that never fetched
-  its ledgers, its first read waits while the engine fetches them from the clone's own remote.` (ADR-12.2), with:
-
-  ```
-  If you also run tessr in a shell here, draft first, unless the human told you not to: run tessr status, and if it prints drafting: off, run tessr draft start and do what its next: line says. While you draft, never edit .tessera/moves by hand, never switch branch to get a final number and never add --now. When your work is done, push the branch and report tessr draft stop --plan to the human, who alone validates.
-  ```
-
+- **What an agent reads is fixed byte for byte in AC-480**, each text at its place: the block that `tessr setup agents`
+  writes, the `tessera` skill, the plugin's `tessera-lookup` skill, the `llms.txt` block and the MCP door's
+  `instructions`. The block's line `Run tessr check before you commit. When a tessr command refuses, do what its next:
+  line says.` stays.
 - **The human's word comes first.** Each text tells the agent to draft unless the human told it not to. RUL-189
-  keeps drafting a choice, and the choice is the owner's: an agent that reads only these texts drafts, and an owner
-  who wants final numbers from his agent says so to the agent. No key of the configuration turns the texts off.
-- **`tessr setup agents` tells its reader**, on a line after the plugin's load lines and before its `next:`: `an agent
-  that handles Tessera should draft: the block tells it to, and policy.draft = "all" on <branch> makes every branch
-  draft`, `<branch>` the Default branch.
+  keeps drafting a choice, and the choice is the owner's: an owner who wants final numbers from his agent
+  tells it so. No key of the configuration turns the texts off.
+- **`tessr setup agents` tells its reader** that the block asks for drafting, and that `policy.draft = "all"` makes
+  every branch draft (AC-480).
 - **The User guide.** UG-3 opens with, in these words, **If you let an agent handle Tessera for you, you should
   probably draft**, then:
-  - UG-3.1 runs the route of a drafting branch: `git switch -c agent-work`, `tessr draft start`, `git add .tessera`
-    and `git commit -m "Draft every act"`, then the owner's `tessr draft stop --plan` and `tessr draft stop`;
+  - UG-3.1 runs the route of a drafting branch, from `git switch -c` to the owner's `tessr draft stop`;
   - UG-3.2 states what a line protects and what it is not, a permission (sections 2.11.3 and 2.11.4);
-  - UG-3.4 gives `policy.draft = "all"` on the Default branch as the stronger option, which makes every branch draft,
-    as section 2.11.4 rules it, and how it is turned off;
+  - UG-3.4 gives `policy.draft = "all"` as the stronger option (section 2.11.4), and how it is turned off;
   - UGD-3.9 states the four states of section 2.11.3, and UGD-3.9.3 what the block tells an agent and the policy in
     full;
   - UG-6.1 says what the instructions tell an agent and to put it on a drafting branch first; UG-15.3's row for
     `policy.draft` names the policy, and UGD-15's row states what `"all"` refuses and how it is turned off.
-- **The cases.** UC-1.20, "I don't know Tessera well and I'm afraid of breaking things", and UC-5.17, "My agent works
-  on my repository: how do I make sure it breaks nothing?", are rewritten, and UC-5 gains a question:
-  - UC-1.20: Work on a branch in drafting mode. While you draft, nothing you run takes a number, binds a name or ends a
-    document for anyone else: Tessera refuses whatever would, and your pull request stays red. Review `tessr draft
-    stop --plan`, which lists what the validation gives and what lands with your branch, then run `tessr draft stop`,
-    commit what it wrote, push, and merge. To drop the draft instead, delete the branch. Its `sh` line: `git switch -c
-    my-work && tessr draft start && git add .tessera && git commit -m "Draft every act"`; its links: UG-3.1 and the
-    example of `tessr draft start`.
-  - UC-5.17: If you let an agent handle Tessera, you should probably draft. Before it starts, switch to a branch for
-    it, start drafting there and commit the line. Its instructions, from `tessr setup agents`, tell it to draft and
-    never to validate. Nothing it runs then writes what others share, and its pull request stays red until you review
-    `tessr draft stop --plan` and run `tessr draft stop`. This is a safeguard, not a permission. Its `sh` line: `git
-    switch -c agent-work && tessr draft start && git add .tessera && git commit -m "Draft every act"`; its links:
-    UG-3.2 and UG-3.1.
-  - UC-5, new: "My agent switched branch, or I have several agents: how do I make every branch draft?": Set
-    `policy.draft = "all"` in `.tessera/registries.toml` and land that commit on your Default branch. From then on
-    every branch of every clone drafts, with no line to delete, and only `tessr draft stop` writes what others share.
-    To repair a Ledger, or to use `--now`, land the commit that sets it back to `"endings"` first. It has no `sh`
-    line; its links: UG-3.1 and UG-15.3.
-- **The command examples.** The example of `tessr draft start` gains a section, "An agent's branch", which opens with
-  the sentence, runs the start and its commit, a drafted act, and the refusal of an act with `--now` with its new
-  `next:`; the example of `tessr draft stop` shows a plan that lists a drafted ending; the example of `tessr setup
-  agents` shows the `CLAUDE.md` it creates.
-- **What breaks if this is wrong.** The guarantee exists and its reader never meets it: an owner hands Tessera to an
-  agent on the Default branch, where each mint is a grant and each `--now` an ending, because no page he read said
-  to draft first. An agent told only never to validate, as the build's line told it, drafts nothing unless its owner
-  started the mode for it.
-- **Its criteria** are AC-480, for what an agent reads, and AC-483, for what the advice gives the owner
-  who follows it. What the pages say is held by their review: a test quotes no page.
+- **The cases.** Three questions carry the advice, each with its route and its links:
+  - UC-1.20, "I don't know Tessera well and I'm afraid of breaking things";
+  - UC-5.17, "My agent works on my repository: how do I make sure it breaks nothing?", which says that the host's
+    permissions can forbid the agent `tessr draft stop`;
+  - UC-5.18, "My agent switched branch, or I have several agents: how do I make every branch draft?", which says to land
+    `policy.draft = "endings"` before a repair of a Ledger or a `--now`.
+- **The command examples.** The one of `tessr draft start` has a section, "An agent's branch", which opens with UG-3's
+  sentence and runs the start and its commit, a drafted act, and the refusal of an act with `--now` with its `next:`;
+  the one of `tessr draft stop` shows a plan that lists a drafted ending; the one of `tessr setup agents` shows the
+  `CLAUDE.md` it creates.
+- **What breaks if this is wrong.** An owner hands Tessera to an agent on the Default branch, where each mint is a grant
+  and each `--now` an ending, because no page he read said to draft first. An agent told only never to validate drafts
+  nothing unless its owner started the mode for it.
+- **Its criteria** are AC-480, for what an agent reads, and AC-483, for what the advice gives the owner who follows it.
+  What the pages say is held by their review: a test quotes no page.
 
 ## 3. Why
 
