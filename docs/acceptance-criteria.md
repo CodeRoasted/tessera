@@ -10032,11 +10032,9 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
 `b.md` one `E-LINK-TARGET`, its link to an absent `target.md`:
 - a staged commit that corrects `a.md`'s id, and nothing else, is refused by the commit hook, exit 1, with
   `tessr: error[E-DEBT-STALE]: .tessera/registries.toml:<line>:<col>: a.md is listed in citations.debt and holds no
-  finding counted as debt; expected a file that holds debt, found a file with no such finding.` and `  next: remove
-  "a.md" from citations.debt in .tessera/registries.toml`; the same commit with that entry removed passes, the removal
+  finding counted as debt; expected a file that holds debt, found a file with no such finding.` and `  next: tessr
+  fix`; the same commit with that entry removed passes, the removal
   read from the tree as a tightening;
-- `tessr fix` on that working tree writes no byte of `.tessera/registries.toml`, and counts the stale entry among the
-  findings it leaves;
 - with `b.md` deleted, the entry is refused with `found no such file.` and `  next: remove "b.md" from citations.debt in
   .tessera/registries.toml; if the file moved, write its new path in place of the old one in the commit that moves it`;
 - `git mv b.md docs/b.md` with the entry rewritten to `docs/b.md` in the same staged commit, the blob unchanged, passes
@@ -10056,9 +10054,8 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
   moves the file, and the moved tree reports no `E-DEBT-STALE`;
 - every `next:` of this criterion passes the error-shape criterion's form.
 
-`tessr fix` removes a paid entry. On the fixture's stale entry, found `a file with no such finding`:
+`tessr fix` removes a paid entry. On the fixture's stale entry for `a.md`:
 
-- the finding stays `E-DEBT-STALE`, exit 1, and its `next:` is `tessr fix`;
 - `tessr fix --plan` prints the removal of the entry's string as a diff of `.tessera/registries.toml` and writes
   nothing; `tessr fix` writes it, changes no other byte of the file, and counts it in `fixed:`; `tessr check` then exits
   0;
