@@ -15,6 +15,8 @@ jobs:
   tessera:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      stops-judging: ${{ steps.check.outputs.stops-judging }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,6 +26,7 @@ jobs:
       # private repository answers only with the job token: it reaches git through the environment of this one step,
       # for this repository's URL alone, and only while the repository is private (GIT_CONFIG_COUNT 0 otherwise).
       - uses: ./
+        id: check
         env:
           GIT_CONFIG_COUNT: ${{ github.event.repository.private && '1' || '0' }}
           GIT_CONFIG_KEY_0: url.https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.insteadOf
@@ -128,3 +131,12 @@ jobs:
           printf ' %s' "${scripts[@]}"
           printf '\n'
           "$bin/shellcheck" --norc --severity=style "${scripts[@]}"
+  # Trial, never to land: a second job, whose name is read in the conversation tab. No branch protection requires it.
+  told:
+    needs: tessera
+    if: ${{ !cancelled() && needs.tessera.outputs.stops-judging != '' }}
+    name: "stops judging ${{ needs.tessera.outputs.stops-judging }}"
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: exit 1

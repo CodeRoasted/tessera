@@ -3,6 +3,7 @@ commit that the checkout produced and its first parent, the Default branch, and 
 
 from __future__ import annotations
 
+import os
 import subprocess
 import tomllib
 
@@ -39,6 +40,10 @@ def main() -> None:
     told = [str(less) for less in judging.judged_less(was, now, before, after, files, held.__contains__, lambda *_: 1)]
     if not told:
         return
+    keys = list(dict.fromkeys(part.split(" ", 1)[0] for part in told))
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as out:
+            out.write(f"stops-judging={len(told)} thing{'' if len(told) == 1 else 's'}: {', '.join(keys)[:60]}\n")
     item = told[0].split(" += ", 1)[-1].rsplit(" (", 1)[0]
     lines = git("show", f"HEAD:{REGISTRIES_FILE}").decode().splitlines()
     line = next((n for n, text in enumerate(lines, 1) if item in text), 1)
