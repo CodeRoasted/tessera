@@ -40,7 +40,7 @@ FOLLOWED = ("import tessr.citations.identity as _i; _i.follow.__deal_contract.fu
 
 
 def repo(world):
-    text = "# DEC-1 — One\n\n## 1. First\n\nThe text.\n\n## 2. Second\n\nMore, after DEC-1.1.\n"
+    text = "# DEC-1 — One\n\n## 1. First\n\nThe text.\n\n## 2. Second\n\nMore, after DEC-1.1-first.\n"
     return local_repo_with(world, {"docs/dec/DEC-1.md": text}, registries=REGISTRIES, adopt=("docs/dec",))
 
 
@@ -98,13 +98,13 @@ def test_a_contract_broken_in_the_engine_is_a_defect_of_tessr(world):
     # refs: AC-draft-ba1fe3-3
     clone = repo(world)
     planted(world, clone, SHOWN, engine=True)
-    refused_once(world.tessr(clone, "check"), SENTENCE)
+    refused_once(world.tessr(clone, "brief", "DEC-9"), SENTENCE)
 
 
 def test_a_citation_that_the_judge_follows_nowhere_breaks_its_contract(world):
     clone = repo(world)
     text = (clone / "docs/dec/DEC-1.md").read_text("utf-8")
-    write_lf(clone / "docs/dec/DEC-1.md", text.replace("The text.", "Another text."))
+    write_lf(clone / "docs/dec/DEC-1.md", text.replace("1. First", "1. Start"))
     planted(world, clone, FOLLOWED, engine=True)
     refused_once(world.tessr(clone, "check"), "a section that is followed stands in the last table")
 
@@ -119,8 +119,8 @@ def test_an_act_that_was_done_before_the_contract_broke_is_told_with_its_numbers
     assert "do not run again an act that was done" in told.err
     assert (clone / "docs/dec/DEC-3.md").is_file()
     refused_once(world.tessr(clone, "status"), "planted; the engine had answered no act")
-    planted(world, clone, "import tessr.engine.engine as _n; from tessr.foundation import deal as _d; "
-                          "_n._stamped = _d.post(lambda result: False, message='planted')(_n._stamped)", engine=True)
+    planted(world, clone, "from tessr.engine.service import Service as _s; from tessr.foundation import deal as _d; "
+                          "_s.coordinate_read = _d.post(lambda result: False, message='planted')(_s.coordinate_read)", engine=True)
     after = world.tessr(clone, "mint", "dec", "Four")
     refused_once(after, "planted")
     assert "a failure after mint completed (its effect happened" in after.err, after.err
