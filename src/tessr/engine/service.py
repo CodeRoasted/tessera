@@ -1592,7 +1592,7 @@ def _passed(allocator: Allocator, registry: Registry, grants: list[_Grant], numb
     """The numbers that `grants`, given `numbered` on `head`, step over (`Allocator.passed`)."""
     claimed = _claimed(grants)
     given = [number for _, number, fresh in numbered if fresh and number not in claimed]
-    return allocator.passed(registry, head, given, max(allocator.counter(registry, head), *claimed, 0)) if given \
+    return allocator.passed(registry, head, given, allocator.drafts_start(registry, head, claimed)) if given \
         else frozenset()
 
 
@@ -1645,7 +1645,8 @@ def _numbered(allocator: Allocator, registry: Registry, grants: list[_Grant], he
         if grant.candidate is not None and grant.candidate.number is not None:
             number = grant.candidate.number
         else:
-            numbers = numbers or allocator.numbers(registry, head, _claimed(grants))
+            claimed = _claimed(grants)
+            numbers = numbers or allocator.numbers(registry, head, claimed, allocator.drafts_start(registry, head, claimed))
             number = grant.kept if grant.kept is not None else next(numbers)
         out.append((registry.entry_id(number), number, True))
     return out
@@ -8406,7 +8407,8 @@ class Service:
                 drafts=(*head.drafts, *((grant.name if grant.kind == movesfile.DRAFT else grant.provisional, final)
                                         for grant, final, _ in fresh
                                         if grant.kind == movesfile.DRAFT or grant.provisional is not None)),
-                claimed=_claimed(items), taken=_draft_taken(layout, items, numbered))
+                claimed=_claimed(items), taken=_draft_taken(layout, items, numbered),
+                start_of_drafts=allocator.drafts_start(registry, head, _claimed(items)))
             return built, (numbered, days, allocator.runs(registry, head, passed))
 
         held_moves = [moves_bytes or b""]
@@ -12135,10 +12137,9 @@ class Service:
                ended: str | None = None) -> dict[str, Any]:
         """Propose each registry's file-name template, exclude patterns and document form, its entry
         shape, `check_links` by the one rule (`_links_rule`) for a registry the default branch does not
-        declare, and the renames its
-        proposed template needs (UGD-2); a file registry gets the shape alone, read through its declared rows.
+        declare (UGD-2); a file registry gets the shape alone, read through its declared rows.
         `plan_only` writes nothing, otherwise the diff is written to the working-tree configuration files, and nothing
-        else is touched: a rename is proposed, never made. A key that is not declared is refused `E-MINT-REGISTRY`,
+        else is touched. A key that is not declared is refused `E-MINT-REGISTRY`,
         its `next` the declaration of the folder it names when it names a folder no registry's storage holds
         (ADR-26.2.19); a write that would make a change in flight one `check` refuses as mixed, `E-DETECT-MIXED`
         (`_unmixed`, ADR-26.2.21). A folder whose names hold numbers that its Registry does not read is asked about at a

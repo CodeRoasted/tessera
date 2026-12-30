@@ -1242,31 +1242,40 @@ class Waiting(TesseraError):
         return replace(word, answered=word.answered | set(self.keys))
 
 
-def _said_first(registry: Registry, first: Initial) -> tuple[str, str] | None:
-    """The line on the number that the first of `registry` follows, where the history alone bears it, and the way out of a
-    number written by mistake (ADR-26.2.21); None where a file, a floor or `counter_start` gives it."""
+def _said_first(registry: Registry, first: Initial) -> tuple[Registry, ledger.Row] | None:
+    """The row of the number that the first of `registry` follows, where the history alone bears it (ADR-26.2.21); None where
+    a file, a floor or `counter_start` gives it."""
     last = max(first.rows, key=lambda row: row.number, default=None)
     if last is None or last.state != ledger.REMOVED or last.removed_by is None or last.number != first.counter \
             or last.number <= first.base:
         return None
-    return (f"the next number of {registry.key} will be {first.counter + 1}: {registry.repo_path(last.locator)} stated "
-            f"{last.number} until commit {last.removed_by[:12]}",
-            f"if {last.number} was a mistake, land [registries.{registry.key}.reused] {last.number} = \"{last.removed_by}\" in "
-            f"{REGISTRIES_FILE} first")
+    return registry, last
 
 
-def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str, said: list[tuple[str, str]]) -> Waiting:
+def _follows(registry: Registry, last: ledger.Row) -> str:
+    """The line on `last`, which the first number of `registry` follows."""
+    return (f"the next number of {registry.key} will be {last.number + 1}: {registry.repo_path(last.locator)} stated "
+            f"{last.number} until commit {last.removed_by[:12]}")
+
+
+def _way_out(registry: Registry, last: ledger.Row) -> str:
+    """The way out where the number of `last` was written by mistake."""
+    return (f"if {last.number} was a mistake, land [registries.{key_in_next(registry.key)}.reused] {last.number} = "
+            f"{toml_in_next(last.removed_by, 'the commit named above')} in {REGISTRIES_FILE} first")
+
+
+def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str, said: list[tuple[Registry, ledger.Row]]) -> Waiting:
     """`E-ALLOC-ABSENT` for the missing ledgers `keys`, located at the first, and its question, unless another remote of
-    the clone holds one, whose `next:` then brings the ledgers and leaves nothing to ask. `said`, each line that comes before
-    the question, with its way out (`_said_first`): the refusal carries them too."""
+    the clone holds one, whose `next:` then brings the ledgers and leaves nothing to ask. `said`, each number that the
+    history alone bears (`_said_first`): its line comes before the question, with its way out, and the refusal carries both."""
     where = "this clone" if state.local_mode else state.remote
     named = ", ".join(keys)
     refs = [ledger.ledger_ref(key) for key in keys]
     held = None if state.local_mode else holder_next(git, state, *refs)
     refused = fail("E-ALLOC-ABSENT", refs[0], f"{where} holds no ledger of {named}, and nothing here shows that these "
                    "numbers are new: ask the repository's owner", f"a ledger of {named} on {where}",
-                   "; ".join([f"no ref of {named} on {where}", *(line for line, _ in said)]),
-                   held or "".join(f"{way}; " for _, way in said) + f"if a ledger ever gave numbers of {named}: tessr explain E-ALLOC-ABSENT; if none did, the "
+                   "; ".join([f"no ref of {named} on {where}", *(_follows(registry, last) for registry, last in said)]),
+                   held or "".join(f"{_way_out(registry, last)}; " for registry, last in said) + f"if a ledger ever gave numbers of {named}: tessr explain E-ALLOC-ABSENT; if none did, the "
                            f"owner of these numbers starts one at a terminal: {asks}")
     if held is not None:
         return Waiting(refused, keys)
@@ -1275,7 +1284,8 @@ def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str, said: l
     return Waiting(refused, keys, visible(f"{where}{url} holds no ledger of {named}. Start their numbers {there}? Answer no in a "
                     "fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner "
                     "of these numbers answers: an agent stops and asks its user. [y/N]"),
-                   tuple(visible(line) for found in said for line in (found[0], f"next: {found[1]}")))
+                   tuple(visible(line) for registry, last in said
+                         for line in (_follows(registry, last), f"next: {_way_out(registry, last)}")))
 
 
 def _prefixes(state: DesiredState) -> dict[str, str]:

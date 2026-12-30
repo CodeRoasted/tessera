@@ -560,12 +560,20 @@ class Allocator:
         elsewhere = ledger.fetched_counters(self.git, listed, registry.prefix, behind) if self.state.local_mode else ()
         return max(own, floor.counter if floor is not None else own, recorded if recorded is not None else own, *elsewhere)
 
-    def numbers(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None, claimed: Collection[int] = ()
-                ) -> Iterator[int]:
-        """The numbers a grant of `registry` on `head` gives documents that state none, in order: above the counter and those
-        the act claims (`claimed`), over each that `decide` gives to none of them."""
+    def numbers(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None, claimed: Collection[int] = (),
+                start: int | None = None) -> Iterator[int]:
+        """The numbers a grant of `registry` on `head` gives documents that state none, in order: above `start`, the counter
+        and those the act claims (`claimed`) when None, over each that `decide` gives to none of them."""
         self.whole(registry.key)
-        return following(max(self.counter(registry, head), *claimed, 0), self._taken_by(registry, head) | frozenset(claimed))
+        return following(max(self.counter(registry, head), *claimed, 0) if start is None else start,
+                         self._taken_by(registry, head) | frozenset(claimed))
+
+    def drafts_start(self, registry: Registry, head: ledger.LedgerHead, claimed: Collection[int]) -> int:
+        """The number that the drafts of a validation follow, `claimed` those it takes of itself: the counter, or the greatest
+        number that landed above it where the validation claims it, since it claims it first (ADR-2.2)."""
+        counter, landed = self.counter(registry, head), self._landed(registry.key)
+        above = landed.above(counter) if landed is not None else None
+        return above if above in claimed else counter
 
     def _taken_by(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> frozenset[int]:
         landed = self._landed(registry.key)
@@ -2160,17 +2168,18 @@ class Allocator:
               author: bytes = ledger.IDENTITY, drafts: tuple[ledger.DraftPair, ...] | None = None,
               start: str | None = None, acts: tuple[ledger.Recorded, ...] | None = None,
               claimed: frozenset[int] = frozenset(), taken: Callable[[Taken], Exception] | None = None,
-              recording: bool = False) -> ledger.BuiltCommit:
+              recording: bool = False, start_of_drafts: int | None = None) -> ledger.BuiltCommit:
         """The next commit of the Ledger `head`, the one way a number is granted on a Ledger that stands: each row it adds is
         one that `decide` gives (`_decided`), judged again once it is read back (`_overtaken`); `claimed`, the numbers the
-        documents an adoption records state, none for a number the counter gives. Refused where another Entry holds the place
+        documents an adoption records state, none for a number the counter gives; `start_of_drafts`, what a validation counts its
+        others from (`drafts_start`). Refused where another Entry holds the place
         of a row it adds (`taken_refusal`), `taken` giving the act's own refusal: an act that adds rows to a declared
         registry names one. A number that the commit releases (`_freed`) has its row, whatever `rows` holds. A commit that gives
         a number, or one that is `recording`, records each removed number that no row holds (`unrecorded`)."""
         held = head.by_number()
         new = [row for row in rows if row.state != ledger.RELEASED and (
             row.number not in held or held[row.number].state == ledger.REMOVED and row.state == ledger.ACTIVE)]
-        act = self._decided(head, new, claimed, taken) if new else None
+        act = self._decided(head, new, claimed, taken, start_of_drafts) if new else None
         freed, releasing = self._releasing.get(head.commit, ((), ""))
         rows = [*rows, *(ledger.Row(number, ledger.RELEASED, "", "") for number in freed if number not in held)]
         op = releasing + op
@@ -2202,9 +2211,9 @@ class Allocator:
                 for number in numbers if number in found]
 
     def _decided(self, head: ledger.LedgerHead, new: list[ledger.Row], claimed: frozenset[int],
-                 taken: Callable[[Taken], Exception] | None) -> Act:
+                 taken: Callable[[Taken], Exception] | None, start_of_drafts: int | None) -> Act:
         """What `decide` gives the documents of `new`, rows that no row of `head` holds, those of `claimed` at the number each
-        bears; refused where a number that landed stops them (`landed_refusal`), then where a place is taken
+        bears; a validation's claims first, then its others on the Ledger that these leave, from `start_of_drafts`; refused where a number that landed stops them (`landed_refusal`), then where a place is taken
         (`taken_refusal`)."""
         key = head.registry
         self.whole(key)
@@ -2215,7 +2224,8 @@ class Allocator:
         counted = [row.number for row in active if row.number not in claimed]
         elsewhere = self.held(registry, head).by_number if counted else ()
         last = max(counted, default=0)
-        stepped = frozenset(number for number in self._taken_by(registry, head) if max(counter, *claimed, 0) < number < last)
+        start = max(counter, *claimed, 0) if start_of_drafts is None else start_of_drafts
+        stepped = frozenset(number for number in self._taken_by(registry, head) if start < number < last)
         given = Given({row.number: row.locator for row in new}, claimed, gone, stepped - {row.number for row in new})
         refused = self.landed_refusal(key, head, given)
         if refused is not None:
@@ -2231,12 +2241,16 @@ class Allocator:
         recorded = {row.number: (found.locator, {row.locator: TEXT} if row.blob == found.blob else {})
                     for row in active if row.number in claimed and self.landings is not None
                     and (found := self.landings.removal(key, head, row.number)) is not None}
-        decision = decide(files, rows, counter, (PATH, *(row.locator for row in active)), removed, kept, recorded, True,
-                          elsewhere)
-        for number in decision.refused:
+        bearing = {row.number: row.locator for row in active if row.number in claimed}
+        acts = [(rows, counter, active)] if start_of_drafts is None else [
+            (rows, counter, [row for row in active if row.number in claimed]),
+            ({**rows, **bearing}, start_of_drafts, [row for row in active if row.number not in claimed])]
+        decisions = [decide(files, on, above, (PATH, *(row.locator for row in asked)), removed - on.keys(), kept - on.keys(),
+                            recorded, True, elsewhere) for on, above, asked in acts if asked]
+        for number in (number for decision in decisions for number in decision.refused):
             if landed is not None and (number in landed.stated or number in landed.removed):
                 raise LandedAbove(self.landings.refusal(key, counter, number))
-        return Act(given, decision.grants, files, recorded)
+        return Act(given, tuple(grant for decision in decisions for grant in decision.grants), files, recorded)
 
     def write(self, computes: dict[str, Callable[[ledger.LedgerHead], tuple[ledger.BuiltCommit | None, T]]],
               prefetched: dict[str, str] | None = None, started: float | None = None, landing: Landing | None = None,

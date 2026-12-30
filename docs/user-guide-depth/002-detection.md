@@ -367,7 +367,6 @@ An inline storage table stays on its one line. A key it already holds keeps its 
 is added before the closing brace, after `, `. Here are the two lines of the diff:
 
 <!-- replay
-cd ..
 git init -q --bare -b main inline.git
 mkdir inline && cd inline && git init -q -b main
 mkdir -p .tessera docs/decisions

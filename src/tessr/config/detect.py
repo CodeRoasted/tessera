@@ -424,7 +424,7 @@ def propose_exclude(registry: Registry, paths: list[str], duplicates: tuple[Dupl
     record (`records`, number to locator); each as a pattern matching it alone (`wildmatch.literal`): no file is
     chosen for the owner, and the number stays free (ADR-26.2.21)."""
     found = set() if registry.named else {registry.locator(path) for path in paths if registry.never_entry(path)}
-    found.update(registry.locator(path) for path in paths if registry.template.parse(registry.locator(path)).states_zero)
+    found.update(registry.locator(path) for path in paths if registry.read(registry.locator(path)).states_zero)
     found.update(locator for item in duplicates for locator in item.locators
                  if (records or {}).get(item.number) != locator)
     return registry.exclude + tuple(wildmatch.literal(locator)

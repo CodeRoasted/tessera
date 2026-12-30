@@ -17,8 +17,8 @@ from ..config.template import (NUMBERED, REFUSED, Field, Folded, Outcome, is_yea
 from ..documents.forms import document_title
 from ..documents.rows import LOCATOR_MARK
 from ..foundation import clonefiles, leftout
-from ..foundation.errors import (Blank, Diagnostic, TesseraError, adoption, fail, file_in_next, in_next, is_utf8, literal, operand,
-                                 pattern_in_next, renaming)
+from ..foundation.errors import (Blank, Diagnostic, TesseraError, adoption, fail, file_in_next, in_next, is_utf8, key_in_next, literal,
+                                 operand, pattern_in_next, renaming, toml_in_next)
 from ..foundation.numbers import number_of
 from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
@@ -165,13 +165,13 @@ def removed_number_error(registry: Registry, number: int, path: str, gone: Remov
     by = f"{gone.commit[:12]} removed" if gone.commit else "was removed"
     if registry.is_file:
         steps = "if it is a new row: change its key, then adopt it" + (
-            f"; if it is that row, edited: write it as git show {gone.commit}^:{operand(registry.path)} prints it, adopt it, "
+            f"; if it is that row, edited: write it as git show {operand(gone.commit)}^:{operand(registry.path)} prints it, adopt it, "
             "then edit it again" if gone.commit else "")
     else:
         aside = f"edited-{entry_id}"
         steps = f"if it is a new record: {new_record(path)}" + (
             f"; if it is that document, edited: mkdir {aside} && mv {operand(path)} {aside}/ && git restore "
-            f"--source={gone.commit}^ -- {operand(place)} && {adoption(place)}, then edit it again" if gone.commit else "")
+            f"--source={operand(gone.commit)}^ -- {operand(place)} && {adoption(place)}, then edit it again" if gone.commit else "")
     return _error("E-ADOPT-NUMBER-TAKEN", path,
                   f"{entry_id} is {place}, which {by}; a removed number is never given again",
                   "that document as it was", "another text", steps)
@@ -182,8 +182,8 @@ def removed_ways(registry: Registry, number: int, commit: str, gone: Removal) ->
     document by a `reused` line, or given back to the document `gone` (ADR-2.2, *Two causes, one act each*)."""
     place = registry.repo_path(gone.locator)
     return (f"if it was written by hand and is gone for good, land the line that keeps {number} from every document: "
-            f"[registries.{registry.key}.reused] {number} = \"{commit}\" in {REGISTRIES_FILE}; if you want it back: "
-            f"git restore --source={gone.commit}^ -- {operand(place)} && {adoption(place)}")
+            f"[registries.{key_in_next(registry.key)}.reused] {number} = {toml_in_next(commit, 'the commit named above')} in {REGISTRIES_FILE}; if you want it back: "
+            f"git restore --source={operand(gone.commit)}^ -- {operand(place)} && {adoption(place)}")
 
 
 def place_twice(registry: Registry, path: str, other: str) -> TesseraError:
@@ -503,7 +503,7 @@ def unread_json(registry: Registry, path: str) -> dict[str, Any]:
 def unread_next(registry: Registry, path: str) -> str:
     """The `next:` of such a candidate (ADR-5.2): every name's number taken, the exclusion, or the adoption by its own path,
     which gives it another number."""
-    storage = f"registries.{registry.key}.storage"
+    storage = f"registries.{key_in_next(registry.key)}.storage"
     return (f'to take each number from its name: candidates = "{CANDIDATES_NUMBERED}" in [{storage}]; if it is no record: '
             f"exclude it in {storage}.exclude; if it is a record of another number: {adoption(path)}")
 
