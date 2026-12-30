@@ -304,7 +304,7 @@ Tessera must work on their documents as they are, without guessing.
   stays bound by its recorded locator; its name states no number, so nothing contradicts it. **What breaks if this is
   wrong:** read as numbers, five dated audits are five files stating 2026, and every route that numbers them, a proposal
   or a `next:`, ends in `E-CONVERGE-DUPLICATE` or grants a date as an id for good.
-- **The number a document bears** (AC-draft-38e81b-1; decided, not built) is the one that its Registry's declaration reads in its
+- **The number a document bears** (AC-draft-38e81b-1) is the one that its Registry's declaration reads in its
   name.
   - **The file-name template reads first**, and names every new document.
   - **`candidates = "numbered"`** (ADR-5.2) then reads any other name that holds a number: the one after the Registry's
