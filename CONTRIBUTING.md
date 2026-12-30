@@ -487,6 +487,29 @@ brackets the script's whole run:
 
 Two identical runs on this desk have differed by 92 s, so a single figure carries that much doubt.
 
+**On Linux, the commands a test runs are forked.** Starting Python and importing `tessr` each time took 18 % of
+the tests' processor time. So each process that runs tests keeps eight others that have imported it, four for the commands of
+`World.tessr` and four for the engines they start, and forks them (`tests/support/forks.py`). A start that the test
+changes is real, without asking: another `PYTHONPATH`, a `sitecustomize` of its own, a variable that Python reads, a
+limit, an ignored signal, a niceness, a module in the folder. So is every process a test starts itself with `subprocess`, every
+`tessr` a git hook runs, every process of a test marked `slow`, and all of them on Windows and macOS. Mark a test
+`real_start` when its verdict reads the time or the memory of a start that `World.tessr` makes.
+
+When a test fails here and you doubt the fork, run it again with `TESSERA_TESTS_REAL_STARTS=1`: a test that then passes
+has found a defect of the harness. A forked process differs from a started one in six things:
+
+- `/proc/<pid>/environ` shows the environment of the process that forked it. A test that looks there for a secret finds
+  none, leaked or not: mark it `real_start`.
+- The process that forked it is its parent, and takes its status as soon as it ends. A started engine that ends stays a
+  zombie until the command that started it waits for it or ends.
+- Its modules were imported earlier, so none may read the environment, the folder or the clock as it is imported
+  (`tests/harness/test_forks.py` refuses one).
+- Its hash seed is that of the process that forked it, since Python cannot change one after it starts. Commands take the
+  four in turn, and so do engines, for the whole run of a worker: an order that follows a set's can show in a test of
+  two commands, and a run meets four orders where real starts meet as many as there are commands.
+- A slower import costs it nothing.
+- If a process that forks is killed, the commands that follow in that worker and ask it fail too, and the error names it.
+
 **A missing tool skips on a desk and fails in CI.** A test that needs a tool a developer may not have (`claude`, the
 `pre-commit` framework) skips, naming the tool, so a developer without it still runs the suite. The workflow sets
 `TESSERA_TESTS_REQUIRE` to the tools it installs (`claude pre-commit`), and there the same test fails instead: a tool
