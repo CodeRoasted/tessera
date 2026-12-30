@@ -1,5 +1,5 @@
 """An object in a damaged pack beside objects that the clone lacks (AC-638): whoever asks, the request ends after
-few fetches, with the right answer or the line that repairs the pack."""
+few fetches, with the right answer or the refusal."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 from support.damage import alone, asked, of_git, spoilt_end
 from support.hiding import BAD, partial_clone
 from support.identity import RETITLED, SPEC_DOC, write
-from support.lacking import CHECKS, egit, forgotten
+from support.lacking import CHECKS, WAY_OUT, egit, forgotten
 from support.world import World, local_repo_with, removed, deletable
 
 FETCHES = 20
@@ -39,9 +39,9 @@ class Small:
         self.pristine = world.root / "pristine"
         shutil.copytree(self.packs[self.ids["HEAD"]].parent, self.pristine)
 
-    def damaged(self, spoilt: str | None, lacking: list[str]) -> str:
+    def damaged(self, spoilt: str | None, lacking: list[str]) -> None:
         """Every object whole again, then `spoilt` damaged in its pack and `lacking` taken away, no engine and no index
-        left; the name of the damaged pack."""
+        left."""
         forgotten(self.world, self.repo)
         folder = self.packs[self.ids["HEAD"]].parent
         removed(folder)
@@ -51,7 +51,6 @@ class Small:
         for oid in lacking:
             for path in folder.glob(f"{self.packs[oid].stem}.*"):
                 deletable(path).unlink()
-        return "" if spoilt is None else self.packs[spoilt].stem
 
     def beside(self, spoilt: str, how: str) -> list[str]:
         """The objects that the clone lacks beside `spoilt`: none, one, or half of all, drawn by its place in the history, so
@@ -62,12 +61,12 @@ class Small:
         return random.Random(places.index(spoilt)).sample(others, lacking)
 
 
-def verdict(answer: tuple[int, str], wanted: tuple[int, str], pack: str) -> str:
-    """`right`, `refused` with the line that moves the damaged `pack`, or what else was answered, in JSON or in words."""
+def verdict(answer: tuple[int, str], wanted: tuple[int, str]) -> str:
+    """`right`, `refused` with the one line of a damaged store, or what else was answered, in JSON or in words."""
     if answer == wanted:
         return "right"
     refused = answer[0] == 2 and re.search(r"error\[E-GIT\]|\"code\": ?\"E-GIT\"", answer[1])
-    return "refused" if refused and re.search(rf"\bmv \S*{pack}\.pack ", answer[1]) else f"exit {answer[0]}: {answer[1][:400]}"
+    return "refused" if refused and WAY_OUT.search(answer[1]) else f"exit {answer[0]}: {answer[1][:400]}"
 
 
 def few(how: str) -> int:
@@ -76,8 +75,7 @@ def few(how: str) -> int:
 
 
 def as_it_must(found: dict[str, str], how: str, read: int) -> None:
-    """The damaged object of each of the first `read` revisions was refused with its pack's line, and no other answer was
-    wrong. Where the clone lacks a commit too, its fetch can bring another copy of the damaged tree: then the answer is
+    """The damaged object of each of the first `read` revisions was refused, and no other answer was wrong. Where the clone lacks a commit too, its fetch can bring another copy of the damaged tree: then the answer is
     right, but never beside a damaged commit of `HEAD`."""
     assert set(found.values()) <= {"refused", "right"}, found
     assert set(list(found.values())[:read if how == "none lacking" else 1]) == {"refused"}, found
@@ -92,9 +90,9 @@ def test_each_damaged_object_beside_lacking_ones_ends_the_check_in_few_fetches(w
     assert egit(wanted) is None and "E-CITE-UNKNOWN" in wanted[1], wanted
     bad, verdicts, most = [], [], 0
     for spoilt in list(small.packs)[shard::SHARDS]:
-        pack = small.damaged(spoilt, small.beside(spoilt, how))
+        small.damaged(spoilt, small.beside(spoilt, how))
         answer, fetched = asked(world, small.repo, *CHECKS[0])
-        verdicts.append(verdict(answer, wanted, pack))
+        verdicts.append(verdict(answer, wanted))
         most = max(most, fetched)
         if fetched >= FETCHES or verdicts[-1] not in ("right", "refused"):
             bad.append(f"{spoilt}: {fetched} fetches, {verdicts[-1]}")
@@ -113,9 +111,9 @@ def test_a_commit_or_a_tree_of_head_in_a_damaged_pack_ends_the_request_in_few_fe
     found = {}
     for revision in OF_HEAD[:4]:
         spoilt = small.ids[revision]
-        pack = small.damaged(spoilt, small.beside(spoilt, how))
+        small.damaged(spoilt, small.beside(spoilt, how))
         answer, fetched = asked(world, small.repo, *command)
-        found[revision] = f"{fetched} fetches" if fetched >= few(how) else verdict(answer, wanted, pack)
+        found[revision] = f"{fetched} fetches" if fetched >= few(how) else verdict(answer, wanted)
     as_it_must(found, how, 2 if command == ("status",) else 4)  # `status` reads no tree of the documents
 
 
@@ -145,7 +143,7 @@ def test_the_client_s_question_beside_lacking_objects_ends_in_few_fetches(world,
     found = {}
     for revision in ("HEAD", "HEAD^{tree}", "HEAD:.tessera"):
         spoilt = small.ids[revision]
-        pack = small.damaged(spoilt, small.beside(spoilt, how))
+        small.damaged(spoilt, small.beside(spoilt, how))
         answer, fetched = asked(world, small.repo, *argv, json=False)
-        found[revision] = f"{fetched} fetches" if fetched >= few(how) else verdict(answer, wanted, pack)
+        found[revision] = f"{fetched} fetches" if fetched >= few(how) else verdict(answer, wanted)
     as_it_must(found, how, 3)

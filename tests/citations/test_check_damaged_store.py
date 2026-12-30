@@ -28,6 +28,10 @@ def left(before: dict[str, bytes], repo: Path) -> bool:
         name.startswith("objects/pack/") for name in after.keys() - before.keys())
 
 
+PAST = ("check", "--tree", "HEAD~2")
+"""A whole commit that git finds by reading the ones after it: that it is none would be false where one of those is damaged."""
+
+
 def fsck(world: World, repo: Path) -> tuple[int, str]:
     done = run_bounded(["git", "fsck"], cwd=repo, env=world.env, capture_output=True)
     return done.returncode, (done.stdout + done.stderr).decode("utf-8", "replace")
@@ -69,9 +73,9 @@ def test_a_damaged_store_is_said_and_left_as_it_is(world, how):
     # refs: AC-638
     """What was not read is never taken for absent: each answer is the whole clone's, or the refusal. `git fsck`, which the
     refusal has the user run, then finds the damage."""
-    what, damage = DAMAGE[how]
+    what, damage, asks = *DAMAGE[how], (*ASKS, PAST)
     repo = whole_clone(world, hiding_fixture(world), "lossy")
-    wanted = ask(world, repo)
+    wanted = ask(world, repo, asks)
     oid = ""
     if what in (BLOB, COMMIT):
         oid = world.git(repo, "rev-parse", what)
@@ -85,7 +89,7 @@ def test_a_damaged_store_is_said_and_left_as_it_is(world, how):
     forgotten(world, repo)
     deletable(path).unlink() if damage is None else rewritten(path, damage(path.read_bytes()))
     before = git_files(repo)
-    found = ask(world, repo)
+    found = ask(world, repo, asks)
     assert wrong(found, wanted, oid) == []
     assert what == LISTING or any(egit(answer) for answer in found.values()), f"nothing was refused: {found}"
     assert not_way_out(found) == []
@@ -114,7 +118,7 @@ def test_where_git_fsck_finds_nothing_the_same_command_answers_once_the_remote_g
     # refs: AC-638
     """The line's other ending: a partial clone lacks objects by design, and nothing in it is damaged."""
     source = hiding_fixture(world)
-    asks = (("check", "--tree", "HEAD~2"),)
+    asks = (PAST,)
     wanted = ask(world, whole_clone(world, source, "whole"), asks)
     repo = partial_clone(world, source, "partial", "blob:none")
     lost = loose(world, source / ".git")[world.git(source, "rev-parse", "HEAD~2:docs/spec/SPEC-1.md")]
@@ -122,7 +126,7 @@ def test_where_git_fsck_finds_nothing_the_same_command_answers_once_the_remote_g
     moved.rename(world.root / "away")
     before = git_files(repo)
     found = ask(world, repo, asks)
-    assert egit(found[asks[0]]) and not_way_out(found) == [], found
+    assert egit(found[PAST]) and not_way_out(found) == [], found
     assert left(before, repo) and fsck(world, repo)[0] == 0
     (world.root / "away").rename(moved)
     assert ask(world, repo, asks) == wanted

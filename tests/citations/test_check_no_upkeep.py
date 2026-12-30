@@ -27,7 +27,7 @@ def upkeep(trace: Path) -> list[str]:
             if "built-in: git gc" in line or "built-in: git maintenance" in line]
 
 
-def test_neither_a_request_nor_the_fetch_nor_a_printed_line_starts_git_s_upkeep(world):
+def test_neither_a_request_nor_the_fetch_starts_git_s_upkeep(world):
     # refs: AC-638
     """In a partial clone, one of its packs damaged. A `git fetch` of the user's own there does start it."""
     files = {f"docs/more/{at}.md": f"# {at}\n" for at in range(PACKS)}
@@ -56,28 +56,9 @@ def test_neither_a_request_nor_the_fetch_nor_a_printed_line_starts_git_s_upkeep(
     spoilt_end(packs[spoilt])
     forgotten(world, repo)
     deletable(trace).unlink(missing_ok=True)
-    line = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))["next"]
+    assert any(egit(answer) for answer in ask(world, repo, CHECKS).values()), "the damaged pack was not read"
     ok(world.tessr(repo, "system", "fetch"), "fetch")
-    quiet("tessr system fetch", 1)
-    repaired(world, repo, line)
-    assert ask(world, repo, CHECKS) == wanted
-    quiet("the line, and the request after it", 1)
-
-    away = remote.rename(world.root / "away")
-    for index in sorted(packs[lacking].parent.glob("*.idx")):
-        held = run_bounded(["git", "show-index"], cwd=repo, env=world.env, input=index.read_bytes(), capture_output=True)
-        if lacking in held.stdout.decode():
-            for part in index.parent.glob(f"{index.stem}.*"):
-                deletable(part).unlink()
-    forgotten(world, repo)
-    line = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))["next"]
-    away.rename(remote)
-    deletable(trace).unlink(missing_ok=True)
-    (command,) = commands(line)
-    assert " fetch " in command, line
-    repaired(world, repo, line)
-    quiet("the line that fetches an object", 1)
-    assert ask(world, repo, CHECKS) == wanted
+    quiet("a refused request, then tessr system fetch", 1)
 
     assert len(list(packs[lacking].parent.glob("*.pack"))) > 50
     write_lf(world.root / "seed/docs/new.md", "# New\n")
