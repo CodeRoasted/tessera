@@ -484,8 +484,8 @@ brackets the script's whole run:
 
 Two identical runs on this desk have differed by 92 s, so a single figure carries that much doubt.
 
-**On Linux, the commands a test runs are forked.** Starting Python and importing `tessr` took about a third of a
-test's seconds. So each process that runs tests keeps two others that have imported it, one for the commands of
+**On Linux, the commands a test runs are forked.** Starting Python and importing `tessr` each time took 18 % of
+the tests' processor time. So each process that runs tests keeps two others that have imported it, one for the commands of
 `World.tessr` and one for the engines they start, and forks them (`tests/support/forks.py`). A start that the test
 changes is real, without asking: another `PYTHONPATH`, a `sitecustomize` of its own, a variable that Python reads, a
 limit, an ignored signal, a module in the folder. So is every process a test starts itself with `subprocess`, every
@@ -494,10 +494,10 @@ limit, an ignored signal, a module in the folder. So is every process a test sta
 
 When a test fails here and you doubt the fork, run it again with `TESSERA_TESTS_REAL_STARTS=1`: a test that then passes
 has found a defect of the harness. A forked process differs from a started one in five things: `/proc/<pid>/environ`
-shows the environment of the process that forked it; that process is its parent; its modules were
-imported earlier, so none may read the environment, the folder or the clock as it is imported
-(`tests/harness/test_forks.py` refuses one); the processes of one test share a hash seed, so an order that changes from
-one command to the next does not show; and a slower import costs it nothing.
+shows the environment of the process that forked it; that process is its parent; its modules were imported earlier, so
+none may read the environment, the folder or the clock as it is imported (`tests/harness/test_forks.py` refuses one);
+the processes of one test share a hash seed, so an order that changes from one command to the next does not show; and a
+slower import costs it nothing.
 
 **A missing tool skips on a desk and fails in CI.** A test that needs a tool a developer may not have (`claude`, the
 `pre-commit` framework) skips, naming the tool, so a developer without it still runs the suite. The workflow sets
