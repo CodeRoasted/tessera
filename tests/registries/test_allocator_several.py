@@ -471,7 +471,7 @@ def test_ac536_lost_every_time(world, monkeypatch, tmp_path, rivals):
 def test_ac536_refused_while_built_again(world, monkeypatch, tmp_path):
     remote, a, b = several(world, monkeypatch, tmp_path)
     branch = Branch(world, a)
-    write_lf(a / "docs/tasks/TK-3.md", "# TK-3 — in the way\n")
+    (a / "docs/tasks/TK-3.md").mkdir()
     engine = Engine(a, monkeypatch, tmp_path / "a.trace")
     engine.before = window(Rival(b), "tasks")
     outcome, network, _, carried = engine.sync()
@@ -480,7 +480,7 @@ def test_ac536_refused_while_built_again(world, monkeypatch, tmp_path):
     assert (error.code, outcome.exit_code, error.location) == ("E-SYNC-CONFLICT", 1, "docs/tasks/TK-3.md"), outcome
     ends(outcome, "; already landed: adr (DEC-1); not landed: tasks")
     assert (a / "docs/adr/DEC-1.md").exists() and rows(world, remote, "tasks") == ["1"]
-    (a / "docs/tasks/TK-3.md").unlink()
+    (a / "docs/tasks/TK-3.md").rmdir()
     outcome, network, _, carried = engine.sync()
     assert not isinstance(outcome, TesseraError), outcome
     assert carried == [("tasks",)], carried
@@ -490,13 +490,13 @@ def test_ac536_refused_while_built_again(world, monkeypatch, tmp_path):
 def test_ac536_refused_while_built_again_names_every_ledger_not_landed(world, monkeypatch, tmp_path):
     remote, a, b = several(world, monkeypatch, tmp_path)
     Branch(world, a, notes=True)
-    write_lf(a / "docs/tasks/TK-3.md", "# TK-3 — in the way\n")
+    (a / "docs/tasks/TK-3.md").mkdir()
     engine = Engine(a, monkeypatch, tmp_path / "a.trace")
     engine.before = window(Rival(b), "notes", "tasks")
     outcome, network, _, carried = engine.sync()
     assert carried == [("adr", "notes", "tasks")], f"no second push: {carried}"
     ends(outcome, "; already landed: adr (DEC-1); not landed: notes, tasks")
-    (a / "docs/tasks/TK-3.md").unlink()
+    (a / "docs/tasks/TK-3.md").rmdir()
     outcome, network, _, carried = engine.sync()
     assert not isinstance(outcome, TesseraError), outcome
     assert carried == [("notes", "tasks")], carried

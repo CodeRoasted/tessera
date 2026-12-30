@@ -820,6 +820,7 @@ KINDS = [("create-directory", {"path": "docs/adr"}, "created directory adr docs/
        ("put-back-ledger", {"ledger": "0123456789ab" + "c" * 28}, "put back ledger adr at 0123456789ab"),
        ("record-prefix", {"ref": "refs/tessera/alloc/adr"}, "recorded prefix adr refs/tessera/alloc/adr"),
        ("record-start", {"ref": "refs/tessera/alloc/adr"}, "recorded start adr refs/tessera/alloc/adr"),
+       ("record-removed", {"ref": "refs/tessera/alloc/adr"}, "recorded removed numbers adr refs/tessera/alloc/adr"),
        ("merge-union", {"path": "docs/risks.md"}, "wrote union merge adr docs/risks.md")]
 """Each kind of action a convergence takes, what locates it, and the line the run prints for it (ADR-26.2.24.9)."""
 
@@ -841,6 +842,7 @@ def test_a_convergence_says_each_action_with_a_verb_in_the_past_and_its_plan_wit
                        "would put back ledger adr at 0123456789ab",
                        "would record prefix adr refs/tessera/alloc/adr",
                        "would record start adr refs/tessera/alloc/adr",
+                       "would record removed numbers adr refs/tessera/alloc/adr",
                        "would write union merge adr docs/risks.md"], planned
     past = {"would create ": "created ", "would publish ": "published ", "would record ": "recorded ",
             "would write ": "wrote ", "would adopt ": "adopted ", "would put back ": "put back "}

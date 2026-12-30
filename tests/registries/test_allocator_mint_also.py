@@ -114,12 +114,12 @@ def test_ac13_also_refuses_every_title_when_one_title_is_refused_before_any_gran
 
 
 def test_ac13_also_refuses_every_title_when_one_path_is_taken_at_its_number(world):
-    """The second title's number finds a file at its path (`E-MINT-EXISTS`, AC-13): the batch is judged at the
+    """The second title's number finds a folder at its path (`E-MINT-EXISTS`, AC-13): the batch is judged at the
     grant, after the fetch, and its first title, which nothing refuses, takes no number either."""
     remote = world.seeded_remote()
     clone = converged_clone(world, remote, "clone")
     (clone / "docs/dec").mkdir(parents=True, exist_ok=True)
-    write_lf(clone / "docs/dec/DEC-2.md", "# a file of someone's\n")
+    (clone / "docs/dec/DEC-2.md").mkdir()
     ledger = world.remote_refs(remote)
     tree = tree_state(world, clone)
     result = world.tessr(clone, "mint", "dec", "Free", "--also", "Taken", "--json")
@@ -175,7 +175,7 @@ def test_ac13_also_plans_every_title_at_the_numbers_it_would_take_and_writes_not
     refused = world.tessr(clone, "mint", "dec", "One", "--also", "", "--plan", "--json")
     assert (refused.code, refused.error()["code"]) == (1, "E-MINT-TITLE"), refused.out
     (clone / "docs/dec").mkdir(parents=True, exist_ok=True)
-    write_lf(clone / "docs/dec/DEC-2.md", "# a file of someone's\n")
+    (clone / "docs/dec/DEC-2.md").mkdir()
     taken = world.tessr(clone, "mint", "dec", "One", "--also", "Two", "--plan", "--json")
     assert (taken.code, taken.error()["code"], taken.error()["location"]) == (1, "E-MINT-EXISTS", "docs/dec/DEC-2.md"), \
         taken.out
@@ -291,12 +291,12 @@ def test_ac13_a_batch_queued_among_single_mints_keeps_its_numbers_together_in_on
 
 
 def test_ac13_a_batch_refused_at_the_grant_frees_the_numbers_the_mints_after_it_take(world, held_engine):
-    """A file at the path the batch's second title expects refuses the batch at the grant; the single mint queued
-    behind it then expects the batch's first number, and is judged again on it: the file at DEC-2 is not its."""
+    """A folder at the path the batch's second title expects refuses the batch at the grant; the single mint queued
+    behind it then expects the batch's first number, and is judged again on it: the folder at DEC-2 is not its."""
     remote = world.seeded_remote()
     clone = converged_clone(world, remote, "clone")
     (clone / "docs/dec").mkdir(parents=True, exist_ok=True)
-    write_lf(clone / "docs/dec/DEC-2.md", "# a file of someone's\n")
+    (clone / "docs/dec/DEC-2.md").mkdir()
     engine, gate, pushes = held_engine(clone)
     futures = [enqueue(engine, MintRequest("dec", "b1", False, also=("b2",))),
                enqueue(engine, MintRequest("dec", "after", False))]
@@ -307,26 +307,26 @@ def test_ac13_a_batch_refused_at_the_grant_frees_the_numbers_the_mints_after_it_
 
 
 def test_ac13_a_batch_refused_at_the_grant_is_refused_by_its_first_refusal(world):
-    """`dec` names its files by number and title: files at both paths a batch of two expects, `001-one.md` and
+    """`dec` names its files by number and title: folders at both paths a batch of two expects, `001-one.md` and
     `001-two.md` (a refused title takes no number, so the second expects the first's), refuse the batch by the first."""
     remote = world.seeded_remote(TITLED)
     clone = converged_clone(world, remote, "clone")
     (clone / "docs/dec").mkdir(parents=True, exist_ok=True)
     for name in ("001-one.md", "001-two.md"):
-        write_lf(clone / "docs/dec" / name, "# a file of someone's\n")
+        (clone / "docs/dec" / name).mkdir()
     result = world.tessr(clone, "mint", "dec", "One", "--also", "Two", "--json")
     assert (result.code, result.error()["code"], result.error()["location"]) == (
         1, "E-MINT-EXISTS", "docs/dec/001-one.md"), result.out
 
 
 def test_ac13_the_units_after_a_refused_batch_are_judged_again_on_the_numbers_they_then_expect(world, held_engine):
-    """A file at DEC-2 refuses the batch at the grant. Judged before that refusal, both mints queued behind it expect
+    """A folder at DEC-2 refuses the batch at the grant. Judged before that refusal, both mints queued behind it expect
     DEC-2; judged again, the first expects DEC-1 and is granted it, and the second expects DEC-2 and is refused before
-    any grant, never granted DEC-2 to find the file there."""
+    any grant, never granted DEC-2 to find the folder there."""
     remote = world.seeded_remote()
     clone = converged_clone(world, remote, "clone")
     (clone / "docs/dec").mkdir(parents=True, exist_ok=True)
-    write_lf(clone / "docs/dec/DEC-2.md", "# a file of someone's\n")
+    (clone / "docs/dec/DEC-2.md").mkdir()
     engine, gate, pushes = held_engine(clone)
     futures = [enqueue(engine, MintRequest("dec", "b1", False, also=("b2",))),
                enqueue(engine, MintRequest("dec", "x", False)),
