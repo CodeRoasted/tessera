@@ -1108,135 +1108,70 @@ environment changes, brings back a gate that passes because of who asked first.
 
 ## 3. Why
 
-- Serialising side effects in one process is what makes concurrent agents in one clone safe
-  without locks in every client, and what gives group commit a queue to batch.
-- A thin client cannot disagree with another: the same question reaches the same code, so a
-  verdict in the editor is the verdict at commit time and in CI.
-- Localhost HTTP works the same on Linux, macOS and Windows, and the MCP door can speak it
-  directly; a Unix domain socket has no uniform Windows story in Python's asyncio.
-- Comparing only a version number let an engine started before an upgrade serve the new code's
-  clients for up to the idle period, and the old refusal's own advice (`tessr engine stop`) could
-  not work, since the client refused the endpoint before sending the shutdown. A digest of the
-  package's bytes covers every version number it contains.
-
-- **One deadline**: an engine that dies at start was otherwise restarted forever, each restart
-  moving the deadline 2 s on, so `E-ENGINE-UNREACHABLE` never fired. Measured on 2026-10-28 on Linux:
-  `TESSR_ENGINE_IDLE_SECONDS=bogus tessr status` was still waiting when killed at 30 s, after 15
-  engine starts; on Windows 11 on the same day, more than 5 minutes and 99 starts. Any
-  start failure became a hang, the worst failure a CI step or a hook can have.
-- **The checkout's bytes**: without `.gitattributes` a Windows checkout under the installer's
-  default `core.autocrlf=true` holds CR LF, so one commit had two build digests (measured on
-  Windows, and on Linux with `git -c core.autocrlf=true clone`: `8c490b50b7a5…` against
-  `a11d43ef12c3…` on 2026-10-28, equal once the attributes apply). A recorded artifact under `text=auto`
-  would have its CR LF rewritten on `git add`, altering evidence silently, hence `-text` there.
-
-- **The account as the boundary**: an account that can read the clone but not write it must
-  not gain the engine's verbs through the key, while one that can write the clone already holds
-  everything the key gives, through `.git/hooks`, unless the engine is root's
-  (section 2.2). Measured on Windows 11 on 2026-10-28: the 0600
-  mode reads back as 0666 and enforces nothing; `engine.json` inherits its directory's ACL, which in
-  a clone under the user's profile names only SYSTEM, the Administrators and the user, but in a
-  clone below `C:\` grants `BUILTIN\Users` read and Authenticated Users modify, so every account of
-  the machine read the file. A protected one-ACE DACL given at creation read back as the user
-  alone, and stayed so through `os.replace`. Linux at the same date: `engine.json` 0600 and
-  `engine.lock` 0600 under a 022 umask, the socket on `127.0.0.1` only.
-- **The socket**: Windows lets a second socket that sets `SO_REUSEADDR` bind the exact address and
-  port of a listening socket that did not set `SO_EXCLUSIVEADDRUSE` (measured on the same host,
-  as `http.server` ships: the bind succeeded, and it drew 0 of 200 connections while the engine
-  listened, which leaves it waiting for the engine's socket to close). With the option set, that
-  bind is refused `WSAEACCES`; a wildcard bind of the port still succeeds and draws no connection
-  to `127.0.0.1`. Linux refuses every such bind `EADDRINUSE`, with the option or without it;
-  macOS is BSD, where a second bind of the same address and port needs `SO_REUSEPORT` on both
-  sockets and the engine never sets it (read, not run: no macOS host).
-- **The engine proves itself** (measured 2026-11-05, Linux under WSL2, one account):
-  with a killed engine's `engine.json` left behind, the lock held and a foreign listener on the dead
-  port, `tessr check --tree HEAD` exited 0 on a forged answer for a tree the real engine refused with
-  exit 2; in the natural race, 6 of 50 trials sent the check to the listener, and each exited 0. The
-  listener read the check's body and, past an unauthenticated `100 Continue`, a mint's. A bearer
-  credential could not stop it: it proves the client to the engine, never the engine to the client, and a
-  client that sends it hands it to whoever listens. Another account can bind a free port of
-  `127.0.0.1` above 1023 and read every listening port's owner in `/proc/net/tcp` (inferred, not
-  reproduced: one account).
-- **A key no one sends, not a bearer credential**: a client sends a bearer credential in clear, so a squatter that
-  received a dead engine's credential from one client could prove it to every later client reading the same stale
-  file. The key is sent by no one, so a squatter never holds it.
-- **A proof bound to the nonce, once per connection, not a MAC over each answer**: a nonce fresh per
-  connection makes a proof given on another connection worthless, and the engine proves nothing to a
-  request it did not admit, so it is no oracle. Once a go-ahead or an answer's headers prove the key,
-  every byte of that connection comes from the process that proved it: on `127.0.0.1` no other
-  unprivileged account can write into a connection or read it, the premise the account boundary
-  rests on. A MAC over the answer's bytes would hash every answer, up to hundreds of kilobytes,
-  against a writer that premise excludes.
-- **The go-ahead for reads, and no Nagle**: a read carries the LSP door's open buffers, unsaved text
-  included, so a read's body waits for the proof as a side effect's does. Measured on 2026-11-05,
-  Linux under WSL2, through the client against a real engine, 200 timed requests per row
-  (load average 4.4 to 9.9): the same read, `POST /v1/list`, took 220.1 and 224.0 ms at the median
-  in two steps against 177.5 and 177.8 ms in one, the 42 to 46 ms of the client's delayed
-  acknowledgement that Nagle's algorithm makes the engine wait for, after a go-ahead, before its
-  answer's body; every side effect pays it today (inferred for a mint: the same path). With
-  `TCP_NODELAY` on the engine's connections, 178.5 and 179.5 ms against 179.6 and 178.4 ms: no
-  difference within the noise. A loopback pair standing in for the client and the engine, 500 timed
-  requests with a 199 KB body (the overlay of `docs/acceptance-criteria.md`): 0.91 ms at the median
-  in two steps with both proofs against 0.63 ms in one step, so about 0.3 ms per read against
-  AC-225's 25 ms median.
-- **Not sent, rather than failed**: the squatter is met while a new engine holds the lock and has not
-  yet written its file (the client polls every 50 ms), and reading the file again finds the
-  new engine's within that start; failing at once would fail every client in that instant.
-- **A stop's wait ends on another engine's file** (2026-11-05, found building AC-241): a client whose
-  stop reached no engine of the file's waited 15 s for a lock that a new engine held, an engine that had
-  written its own file meanwhile, and failed `E-ENGINE-VERSION` with `next: kill <pid>`, the pid of the
-  dead engine, which the OS may since have given to an unrelated process of the user. The file is the
-  evidence: an engine writes `engine.json` only once it holds the lock, so a file whose bytes differ
-  from those the stop was sent to names the engine that holds the lock now, and the stop was not that
-  engine's. For a stop the proof admitted the condition never fires, the proven engine holding the
-  lock until it exits; a file removed is not another engine (an engine removes its own at its exit,
-  before it releases the lock), so the wait for an engine that stops in order is unchanged.
-  What stays: a lock held 15 s by a process that writes no `engine.json` (a process of the user's own
-  account, an account that can write the clone, an engine stuck before its file) still fails
-  `E-ENGINE-VERSION`, the classes this record leaves undefended (section 4).
-- **The mod's own SHA-256** (2026-11-05, found building AC-241, Claude Code 2.1.318): the kit that
-  runs a mod's tests (`claude plugin test`) settles the mod's asynchronous work by its mock clock,
-  and `crypto.subtle.digest` completes outside it, on a pool the clock does not track (a chain of 2
-  digests finished within one `settle` in 4 of 5 runs, of 4 digests in 0 of 5), while the kit makes
-  `crypto.subtle.digest` read-only, so no test can replace it. The mod hashing by its runtime: 7 of
-  10 runs of its kit tests failed (answers out of order, late work reaching a closed environment);
-  the same mod over a synchronous SHA-256 of its own, FIPS 180-4 in TypeScript held to RFC 4231's
-  vectors: 0 of 10. A test whose verdict the clock does not decide proves nothing about the mod, and
-  AC-229's gate would be red at random. A SHA-256 written by hand is a risk of correctness, not of
-  secrecy: the key is in the mod's memory either way, and a wrong hash fails closed, every request
-  refused 403 and no link drawn, never a link drawn from an unproven peer. Its cost: four SHA-256
-  digests of at most three 64-byte blocks each per request (inferred, not measured).
-- **Python, measured** (2026-10-28, Linux under WSL2): on the commit hook's row the Python-bound share of
-  the engine's time is 35 % on this repository and 12 % at 5 000 documents, and 1 % to 20 % on cold rows; the rest is
-  git processes spawned per Entry (0.55 to 1.2 ms each, 5 010 of them on the 5 000-document staged row), history logs
-  run once per cited Entry, `fsync` per record and the network. A Rust engine would cut the hook's row by 11 % to 32 %
-  where batching the reads cuts it by 39 % to 90 %; what only a native binary buys, a one-shot call without an
-  interpreter (about 40 ms instead of 100 for `resolve`), the MCP and LSP doors already avoid by keeping one process (19
-  to 30 ms per `resolve`). Python keeps the package dependency-free and the code one implementation that every door,
-  test and measurement reads.
-- **Native, where Python cannot reach the time** (2026-12-22, a trial on the same processor, under load). An interpreter
-  that loads only what the key's proof needs starts in 21.7 ms at the median, twice the whole command's 10 ms; the
-  trial's native command took 1.8 to 3.6 ms for a `find`. Over the kept state, the search for ten words took 8.4 ms in
-  Python and 0.93 ms in C.
-- **The scale budget as a target**: after the four fixes the audit infers the 5 000-document staged row at
-  about 2 s and the row after a commit at about 2.5 s, so a gate there would be set on an inference; the
-  measurement each fix publishes is what turns a target into a gate or restates it.
-- **The scale rows, measured** (2026-12-09, Linux under WSL2 on an 8-CPU AMD Ryzen 7 7800X3D, git 2.56.1, at heads
-  adopted one to three commits earlier): on rust-lang/rust, W, V and P stay at or under 1 425 ms at the 95th
-  percentile with or without a commit-graph; D takes 1 783 ms with one, and took 2 170 ms without, over its target,
-  while a full check of a tree nothing changed read the default branch's first-parent history whole. Pull request
-  114 bounded that read by the distance to the tip; measured the same day after it, on the same clone without a
-  commit-graph, D takes 1 589 ms at the median and 1 673 ms at the 95th percentile, within its target. D with a
-  commit-graph was not measured again. The cold full check C takes 52.7 s there, 7.9 s on ethereum/EIPs (1 474
-  tracked files) and 12.4 s on ethereum/ERCs (3 120), and a missing commit-graph moves it by 1 % to 5 %. On
-  rust-lang/rust, reading and parsing text is about four fifths of it and record writes 13 %; history logs take
-  0.1 % and no blame runs, where the audit's figures above, before its fixes, put the cold rows' Python-bound share
-  at 1 % to 20 %. The editor's hover there took 184 ms at the median, 180 ms of it the key's one listing of the
-  working tree, which takes 14 ms on this repository. Pull request 115 split that listing in two, started together;
-  measured the same day after it, the hover there takes 88.0 ms at the median and 93.0 ms at the 95th percentile.
-- **Not `icacls`**: it runs after the file exists, so the key is readable for a moment, it is one
-  process per engine start, and its output is in the machine's language (French on the host
-  measured).
+- **One process for side effects** makes concurrent agents in one clone safe without locks in every client, and gives
+  group commit a queue to batch.
+- **A thin client cannot disagree with another**: the same question reaches the same code, so a verdict in the editor
+  is the verdict at commit time and in CI.
+- **Localhost HTTP** works the same on Linux, macOS and Windows, and the MCP door can speak it directly; a Unix domain
+  socket has no uniform Windows story in Python's asyncio.
+- **A digest of the package's bytes, not a version number.** With the number alone, an engine started before an upgrade
+  serves the new code's clients for up to the idle period. The digest covers every version number the package holds.
+- **One deadline.** An engine that dies at start is otherwise restarted for ever, each restart moving the deadline, and
+  any start failure becomes a hang, the worst failure a CI step or a hook can have.
+- **The checkout's bytes.** Without `.gitattributes`, a Windows checkout under `core.autocrlf=true` holds CR LF, so one
+  commit has two build digests. A recorded artifact under `text=auto` would have its CR LF rewritten on `git add`,
+  altering evidence silently, hence `-text` there.
+- **The account as the boundary.** An account that can read the clone but not write it must not gain the engine's verbs
+  through the key, while one that can write the clone already holds everything the key gives, through `.git/hooks`,
+  unless the engine is root's (section 2.2). On Windows, mode 0600 enforces nothing, and `engine.json` inherits its
+  directory's ACL: in a clone below `C:\`, every account of the machine can read it. A protected one-ACE DACL given
+  at creation leaves the user alone, and survives `os.replace`.
+- **The socket.** Windows lets a second socket that sets `SO_REUSEADDR` bind the exact address and port of a listening
+  one that did not set `SO_EXCLUSIVEADDRUSE`. With the option set, that bind is refused; a wildcard bind still succeeds
+  and draws no connection to `127.0.0.1`. Linux refuses every such bind. macOS needs `SO_REUSEPORT` on both sockets,
+  and the engine never sets it (read, not run).
+- **The engine proves itself.** After an engine is killed, another process can listen on its port. An unproven listener
+  gets a check to exit 0 on a forged answer, and reads the body of a check or a mint. Another account can bind a free
+  port of `127.0.0.1` above 1023 and read every listening port's owner in `/proc/net/tcp` (inferred).
+- **A key no one sends, not a bearer credential.** A client sends a bearer credential in clear: it proves the client to
+  the engine, never the engine to the client, and a squatter that received a dead engine's could prove it to every later
+  client that reads the same stale file.
+- **A proof bound to the nonce, once per connection, not a MAC over each answer.** A fresh nonce makes a proof given on
+  another connection worthless, and the engine proves nothing to a request it did not admit, so it is no oracle. Once
+  the key is proved, every byte of that connection comes from the process that proved it: on `127.0.0.1` no other
+  unprivileged account can write into a connection or read it. A MAC would hash every answer, up to hundreds of
+  kilobytes, against a writer that this premise excludes.
+- **The go-ahead for reads, and no Nagle.** A read carries the LSP door's open buffers, unsaved text included, so its
+  body waits for the proof as a side effect's does. Without `TCP_NODELAY` on the engine's connections, the client's
+  delayed acknowledgement adds 42 to 46 ms to each request in two steps (2026-11-05, Linux under WSL2). With it, the
+  two steps cost about 0.3 ms per read, against AC-225's 25 ms median.
+- **Not sent, rather than failed.** A client meets the squatter while a new engine holds the lock and has not yet
+  written its file. Reading the file again finds the new engine's within that start; failing at once would fail every
+  client in that instant.
+- **A stop's wait ends on another engine's file.** An engine writes `engine.json` only once it holds the lock, so a file
+  whose bytes differ from those the stop was sent to names the engine that holds the lock now. Otherwise the client
+  waits 15 s, then names the pid of the dead engine, which the OS may have given to another process of the user. A file
+  removed is not another engine: an engine removes its own at its exit, before it releases the lock. A lock held 15 s
+  by a process that writes no `engine.json` still fails `E-ENGINE-VERSION` (section 4).
+- **The mod's own SHA-256.** The kit that runs a mod's tests (`claude plugin test`) settles asynchronous work by its
+  mock clock, and `crypto.subtle.digest` completes outside it and cannot be replaced there, so with the runtime's hash
+  AC-229's gate is red at random. A SHA-256 written by hand, held to RFC 4231's vectors, is a risk of correctness, not
+  of secrecy: the key is in the mod's memory either way, and a wrong hash fails closed, with no link drawn.
+- **Python.** The Python-bound share of the engine's time on the commit hook's row is 35 % on this repository and 12 %
+  at 5 000 documents (2026-10-28, Linux under WSL2); the rest is git processes, `fsync` and the network. A Rust engine
+  would cut that row by 11 % to 32 %, and batching the reads cuts it by 39 % to 90 %. The MCP and LSP doors keep one
+  process, so they do not pay the interpreter's start. Python keeps the package dependency-free, and one implementation
+  for every door, test and measurement.
+- **Native, where Python cannot reach the time.** An interpreter that loads only what the key's proof needs starts in
+  21.7 ms at the median, twice the whole command's 10 ms; a trial's native `find` took 1.8 to 3.6 ms (2026-12-22). Over
+  the kept state, the search for ten words took 8.4 ms in Python and 0.93 ms in C.
+- **The scale budget is a target**: the times at 5 000 documents are inferred, so a gate there would rest on an
+  inference. A measurement turns the target into a gate or restates it.
+- **The scale rows, measured** on rust-lang/rust (2026-12-09, Linux under WSL2, 8-CPU AMD Ryzen 7 7800X3D): at the 95th
+  percentile W, V and P take at most 1 425 ms and D 1 673 ms, within the target. The cold full check C takes 52.7 s,
+  four fifths of it reading and parsing text, and the editor's hover 93.0 ms at the 95th percentile.
+- **Not `icacls`**: it runs after the file exists, so the key is readable for a moment, it is one process per engine
+  start, and its output is in the machine's language.
 
 The reasons below stand behind the engine protocol and limits UG-20.1 states; each section names the rule, why, what
 was not chosen, and what breaks if it is wrong.
