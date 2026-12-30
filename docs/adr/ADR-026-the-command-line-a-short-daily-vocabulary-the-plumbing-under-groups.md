@@ -2331,14 +2331,10 @@ anyone may run.
 
 ### 2.24. What the output alone teaches: every `next:` runs, a plan is inert, a held file is asked for
 
-Decided (RUL-167); sections 2.24.1 to 2.24.3 and 2.24.5 built on 2026-11-18;
-sections 2.24.7 to 2.24.10 decided on 2026-11-26, sections 2.24.8 to 2.24.10 built on 2026-11-26, section 2.24.7 in
-part, as it says, each amendment on the date it states; section 2.24.11 decided on 2026-11-27, each item built or
-not as it says. A newcomer given the binary and a large
-documentation repository, and no guide, learned `tessr` from its help, its refusals and their `next:` lines, and did
-what they said. Each rule below closes a place where that made the repository worse, or stopped the newcomer with a line
-that was false. The help with examples (RUL-167.6) is designed apart. Whether findings older than an adoption stop a
-commit (RUL-167.7) is decided apart, not here; section 2.24.6 lists where these rules meet it.
+RUL-167. A newcomer given the binary and a large documentation repository, and no guide, learned `tessr` from its help,
+its refusals and their `next:` lines, and did what they said. Each rule below closes a place where that made the
+repository worse, or stopped the newcomer with a line that was false. Whether findings older than an adoption stop a
+commit is decided apart; section 2.24.6 lists where these rules meet it.
 
 #### 2.24.1. No rewrite onto a removed or retired Entry is applied by itself
 
@@ -2381,305 +2377,147 @@ commit (RUL-167.7) is decided apart, not here; section 2.24.6 lists where these 
 
 #### 2.24.2. Every `next:` runs as printed, from the state its finding describes
 
-RUL-167.2. Each item is a line that was false where the newcomer met it. Built on 2026-11-18: `retire`'s
-`E-RETIRE-STATE`, `brief` and `resolve` of a padded id, and the "did you mean" of an unknown command; the items of
-`setup declare` and `init`, as each says.
+RUL-167.2. The guarantee: **a printed line, run as printed, never makes the state worse, and gets on.** An agent obeys
+the `next:` without reading further, and may run it later than it was printed.
 
-- **A second `setup declare` before the configuration's first landing adds to the draft.** Built on 2026-11-18. When the default branch
-  holds no configuration, the working tree's file is the whole draft (ADR-1.2, a draft carries structure): `setup
-  declare` adds its Registry to it, as the first declaration did, and is never refused `E-DECLARE-MIXED` for the keys
-  the first one wrote (`schema`, `[project]`, `[allocator]`). `E-DECLARE-MIXED` is refused only against a
-  configuration the default branch holds, and its `next:` names the diff that shows the change in flight against
-  that branch, `git diff <default ref> -- .tessera/registries.toml`, `origin/main` with a remote, `main` in Local
-  mode: `git diff -- <file>` shows nothing for an untracked file, nor for a staged or committed change.
-- **A printed command never destroys work, never commits or pushes a file that it does not name, and runs to its end.**
-  Work is what no commit holds: an edit, a staged version, an untracked file, an ignored one. Where no command can keep
-  the three promises, the line says in words what to do, and holds no such command. A command that follows words in its
-  line keeps the three promises once those words hold, and destroys no work where its reader skipped them. Where it
-  would, the line holds the words alone. The items below apply this rule, but for the limits below.
-- **A printed commit holds the files that its line names, and nothing else.** Its reader runs it unread. `git add` names
-  each file that the command wrote, or that its act brings, never a folder: `.tessera/registries.toml`, not `.tessera`,
-  whose `kb/` may hold another repository's export. Every commit that a command prints follows section 2.19's rules for
-  more than ten files and for a file staged for something else. A file the command staged itself, or removed, is named
-  after `git commit … --` alone, since `git add` refuses a path that is gone.
-  - **Each printed `git commit` names its files**: `git add <file>… && git commit -m "…" -- <file>… && git push origin
-    main`. After ` -- ` come the operands of its `git add`, then each file that the command staged itself, then the old
-    name of each file that moved and the name of each one removed. More than ten documents of a folder are its pattern,
-    in both places (section 2.19), and so are the old names of a Registry's move. It is so whether something else is
-    staged or not, pushed or not, since the line is pasted later than it is printed, and a commit made on a branch lands
-    too.
-    - **What it gives.** A file staged since stays staged. During a merge or a cherry-pick begun since, git refuses the
-      commit with exit 128, and nothing is pushed.
-    - **The tables of section 2.24.7** rule the clauses of a line. The commits that they quote end so too.
-    - **The limit: a pattern** takes a markdown file that is written in its folder before the line is pasted.
-    - **The limit: an exact move.** `E-ENTRY-UNBOUND`'s `git commit -m "Move ADR-1"` names no file: with names, it would
-      take the edit of the moved file that is not staged, which is to be committed after it. So it takes what is staged
-      since, and ends a merge begun since, under its own message. It pushes nothing, and the commit can be undone. The
-      guide says to run it before anything else is staged (UGD-7.3.4.5).
-    - **What breaks without it.** A line printed over a clean index and pasted after `git add keys.txt` published
-      `keys.txt`. Pasted during a merge begun since, it ended that merge under its own message.
-  - **`tessr init` prints a declaration's line** for all the registries it drafts, at each run before the landing. With
-    a commit, a Registry that brings a document with no number lands its documents first, and the command to run again
-    is `tessr init`. In a repository with no commit, one commit holds everything: `git add .tessera/registries.toml
-    docs/adr/0001-a.md docs/adr/notes.md && git commit -m "Declare Tessera registries" -- .tessera/registries.toml
-    docs/adr/0001-a.md docs/adr/notes.md && tessr init`.
-  - **`tessr registry move` ends on its own commit**, and names the files it staged: `git commit -m "Move adr to
-    docs/decisions" -- docs/decisions/ADR-1-one.md .tessera/registries.toml docs/adr/ADR-1-one.md && git push origin
-    main`. Where it leaves agent files stale, the line starts with `tessr setup agents && git add <each stale file> &&
-    `, as a declaration's does. A folder's pattern takes its markdown files alone, so a moved image is named beside it.
-  - **`tessr setup agents` commits its own files alone.** Where the working tree's configuration differs from `HEAD`'s
-    by more than the `[mcp]` table, its `next:` is `git add <path>…`, and the commit of that change takes them. So no
-    commit holds agent files that name another configuration than its own.
-  - **`tessr sync` leaves its reader's change to its reader.** Where a section moves in a file and no commit holds that
-    move, sync rewrites each Citation of it. The commit hook takes the two only together, and that file may rest on
-    more of the reader's work. So the line is the `git add` that `tessr fix` prints, then words: `git add README.md
-    docs/adr/ADR-2-two.md; commit that with your change to docs/adr/ADR-1-one.md`. The words name every such file. The
-    `git add` names one too where it holds an unstaged change. Several are joined by ` and `: `commit that with your
-    change to docs/adr/ADR-1-one.md and docs/adr/ADR-4-four.md`. No push follows. `.tessera/moves` is no such file,
-    since Tessera writes it.
-    - **A validation's line can take this form too.** A tree with a stale Citation that a commit refuses is refused
-      `E-DRAFT-FINDINGS` first, but one in a file of `citations.debt` is not counted, and the validation rewrites it.
-      Its line keeps `until this commit, the branch still drafts and cannot land` after that clause, and names neither
-      the landing nor the `tessr sync` that records a drafted act. Nothing is lost: the hook says both at that commit,
-      and `tessr status` and `tessr check` name the sync until it has run.
-    - **Rejected:** that file named after `git commit … --`. Where it was also renamed and relinked, the commit left out
-      the relink and the links mended by hand, and the hook refused it. Rejected too: the reader's change committed
-      first, which the hook refuses, since the Citations are then stale.
-  - **Two moves can share one commit** (AC-125), and that commit is the reader's. `tessr registry move` runs over an
-    uncommitted `.tessera/registries.toml` whose only changes are earlier moves, or redeclarations of a Registry that
-    holds no Entry (ADR-8.2). Where they are another Registry's, its line holds no commit and no push: `commit the moves
-    of adr and spec together`, each Registry whose table differs from `HEAD`'s, in key order. With stale agent files,
-    that clause follows `tessr setup agents && git add <each stale file>; `.
-    - **Any other change of the configuration**, or a file that this move would write and that an earlier one changed,
-      refuses it `E-REWRITE-DIRTY` (section 2.9). Over an earlier move, the `next:` starts `commit the move in flight,
-      then run it again: `, since the hook refuses a commit of the named files alone.
-    - **No undo is printed after a move.** `git restore` of the configuration would take back both moves there, and the
-      files of neither. A reader who may want to undo the second alone commits the first before it.
-    - **Rejected:** a printed commit for the two. git does not say which staged files are the first move's: a page whose
-      link it mended was left out, and a file staged beside it was taken.
-  - **No commit of ours enters a git operation under way.** An operation is under way while the clone's git directory
-    holds `rebase-merge`, `rebase-apply`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD` or `sequencer`, while
-    something is staged and it holds `SQUASH_MSG`, or a `MERGE_MSG` whose first line is `Squashed commit of the
-    following:`, or while the index holds a path in conflict. The first of these that holds names it. The line is then
-    `finish the <operation> first; then: <the same line>`, the operation `rebase`, `git am`, `merge`, `cherry-pick`,
-    `revert`, `squash merge` or `conflict`.
-    - **It names no git command for the operation.** `git commit --no-edit` is refused while a conflict stands, and a
-      rebase goes on with another command. `git status` names the right one. git refuses `git rebase --continue` over a
-      changed file, so the reader first sets ours aside: `git stash push -- <our files>`. A plain `git stash` takes the
-      resolved conflict too, and the rebase then drops that commit.
-    - **Run too soon**, that line's commit, which names its files, is refused by git in a merge or a cherry-pick, and
-      elsewhere takes no file of the operation. In a merge, its `git add` has then staged our file, and the hook may
-      refuse the merge's commit for it.
-    - **A refusal of the hook that splits a change in parts** (ADR-8.2) says first how to leave that state, since git
-      commits no part of a merge: `if you staged a change of your own in this merge: take it out of the index, keep what
-      the merge brought, finish the merge, then commit that change alone; if the merge brought it all: undo the merge,
-      then <the everyday words>`, with the operation's own name. The words that it adds hold no command. `git restore
-      --staged -- <our file>` is the way out only where the operation did not change that file. Where it did, the
-      merge's commit would lose what the other side brought.
-    - **A horizon moves alone**, and a declaration may need two commits: neither fits in the operation's own commit.
-    - **`registry move` and `setup clear`**, which stage what they write, are refused there (`E-REWRITE-DIRTY`): `finish
-      the merge first; then run it again: <the command as typed>`.
-    - **A line that holds no commit takes no such words**: `tessr fix`'s, a conflict's, and `tessr sync`'s beside its
-      reader's change. The operation's commit takes those files.
-    - **A squash whose author keeps its lines** (ADR-6.2) has its text in `MERGE_MSG` alone. A commit of ours made first
-      would delete that file, and with it the squash's message and the choice.
-    - **The limit:** either file outlives a squash merge whose changes were unstaged. A file staged later for another
-      reason then reads as that squash merge, until a commit or `git reset` removes the file. What `git
-      cherry-pick -n` stages from a commit with such a message reads so too. No work is lost.
-    - **What breaks if this is wrong.** A commit of ours during `git revert -n` or `git merge --squash` ended the
-      operation in git's eyes, and left its changes staged with no message and no `--continue`.
-  - **A line that answers a refused commit** holds a commit only while the index holds nothing else than what the line
-    is about. For `E-ENTRY-UNBOUND`'s exact move, that is the two names of the moved file, and the commit is of the
-    whole index. For a storage change (ADR-8.2), it is `.tessera/registries.toml`, once the line's `git restore
-    --staged` has run, and the commit names it. Elsewhere the words stand alone: `to keep the move git proves, commit it
-    alone, then the edit`, and `land the change to registries.adr.storage alone first, then adopt again: <the adoption's
-    plan>`. While an operation is under way, such a line holds no commit, no `git restore --staged` and no `finish`
-    words, only its words: the hook refuses the commit that would finish the operation, and a document that a merge
-    brings, once unstaged, is deleted by the merge commit. **What breaks if this is wrong:** beside a staged `keys.txt`,
-    `git commit -m "Change the storage of adr" && git push origin main` published it.
-  - **The limit:** `git push <remote> <branch>` publishes the branch, so a commit that the reader made earlier and never
-    pushed goes with it. A file that the line names is committed whole, with the edits that its reader made there. Where
-    such an edit cites a document that no commit holds, the hook refuses the commit. The line stops there: nothing is
-    committed or pushed.
-  - **What breaks if this is wrong.** After `git add notes.txt`, `tessr sync`'s line published `notes.txt` under
-    `Record what tessr sync wrote`.
-- **A path in a printed command names one file.** git reads `*`, `?`, `[` and `\` in an operand as a pattern, and a
-  leading `:` as a rule of its own. So a path that holds one of these, in the name of a folder too, or that starts with
-  `-`, is written `":(literal)<path>"` in each command that reads patterns: `git add`, `git commit`, `git checkout`,
-  `git restore`, `git rm`, `git diff` and `git rev-list`. `git mv` and `mv` read none. The one pattern printed is a
-  folder's own (section 2.19).
-  - **What breaks without it.** With a Registry at `docs/[ab]`, `git checkout origin/main -- "docs/[ab]/DEC-3.md"` wiped
-    an unsaved edit of `docs/a/DEC-3.md`, a file of no Registry, and exited 0.
-- **A printed command writes over no work.** Each kind that could has one form.
-  - **A command that puts a file back**, `git checkout <commit> -- <path>`, is printed only where the path is free:
-    nothing stands there in the working tree, neither an ignored file nor a folder, and the index holds there no version
-    that `HEAD` does not. Elsewhere the line keeps its other clauses, and this one is words:
+- **Tessera prints its own commands and git's reads.** What changes the reader's files, commits, branches or remote is
+  said in words, with the files' names: `next: commit .tessera/registries.toml, then push main to origin, then: tessr
+  init`.
+  - **Why.** A printed `git commit` must know the folder of its reader, what others staged, a merge begun since, a
+    marked file, the shell, and what changed since it was printed. Words leave that to who sees it when he acts.
+  - **What it costs.** The reader types the commit. One who commits with `git add -A` takes in what else he changed: no
+    line can prevent that.
+- **A line is a value of one type, `Line`**, and a `next:` holds nothing else: a text in its place is refused where the
+  value is built. A wrong line cannot be written:
+  - `Line` is words, then at most one command, which ends it. The words are `Say` values, the command a `Run`.
+  - `Ask` is two or three routes, each a condition in words, then a `Line`. Section 2.24.7 says which finding asks.
+  - `Run` names a move of the closed set below and its operands, each quoted as one word (UG-20.1). No other constructor
+    gives a command.
+  - `Say` takes a text that the source writes whole, and apart from it the names it shows: files, branches, titles. So
+    the texts are a finite list, and one test reads each of them. None names a command: no `tessr`, `git` or other
+    program followed by one of its verbs. A name is written by section 2.24.14, between double quotes where it holds a
+    space.
+  - **No check reads a line as it is printed.** One did, on a trial: it took `finish the git am first` for a command,
+    and stopped a move halfway.
+- **The closed set of moves**, by what each does to the clone. A move enters or leaves it here.
 
-    | Refusal | Words |
-    |---|---|
-    | `E-ENTRY-UNBOUND` | `origin/main binds ADR-1 at docs/adr/ADR-1-one.md: put its document there and stage it, keeping the work that stands there` |
-    | `E-RESTORE-UNBOUND` | `commit ADR-1's document at docs/adr/ADR-1-one.md, keeping the work that stands there`, then its landing |
-    | `E-CONFIG-SOURCE`, the file deleted and a change of it staged | `restore the file: put .tessera/registries.toml back as you staged it` |
-    | `E-CONFIG-SOURCE`, a folder at its path | `restore the file: move the folder at its path aside, then put .tessera/registries.toml back as HEAD holds it` |
-    | the same, a change of the file staged | `restore the file: move the folder at its path aside, then put .tessera/registries.toml back as you staged it` |
+  | Effect | Moves |
+  |---|---|
+  | reads | `git diff`, `git log`, `git show`, `git status`, `git fsck`, `git ls-remote`, `git config --show-origin`; `tessr check`, `brief`, `resolve`, `status`, `explain`, `setup validate`, `--help` |
+  | brings what a remote holds, moving no branch | `git fetch`, `git remote set-head <remote> --auto`, `tessr system fetch` |
+  | plans, with `--plan` | `tessr adopt`, `fix renumber`, `fix confirm`, `fix name`, `setup detect`, `ledger reset`, `ledger purge`, `ledger restore`, `setup clear`, `draft stop` |
+  | writes, by guards that judge the state when it runs | `tessr init`, `sync`, `fix`, `mint`, `relink`, `retire`, `registry move`, `setup declare`, `setup converge`, `setup agents`, `setup hooks`, `setup horizon`, `draft start`, `system engine stop`, `kb export`, `kb import`, `kb merge` |
+  | installs `tessr` | `uv tool install tessr`, in the hook that finds none (section 2.18) |
 
-  - **A move between modes is undone in words**, since the file always stands there: `to undo the change, put
-    allocator.remote and project.default_branch back as refs/remotes/origin/main has them` (ADR-8.2).
-  - **A command that moves an untracked file** is `mv -n`, which replaces no file. `git mv` refuses by itself. No
-    command that follows it may rely on its exit status, which is 0 on some systems where it moved nothing. The lines
-    that repair git's own store move files by ADR-29.2.5.
-  - **The undo of `setup clear`** applies the clear in reverse, and git refuses it over later work: `if this clear was a
-    mistake: git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> --
-    .tessera/registries.toml CLAUDE.md llms.txt | git apply --index --whitespace=nowarn && tessr setup hooks`.
-    `<commit>` is `HEAD` when the clear ran, and `<tree>` the index that the clear left, as `git write-tree` writes it.
-    The line names each tracked file that the run removed or edited, by its name however many they are. The refresh
-    keeps git from refusing a file whose date alone changed.
-    - **After a later edit**, git merges a staged one that touches other lines. Otherwise it refuses the whole patch and
-      changes no file: an edit not staged, one of the same lines, a deleted file written again. The hooks then stay
-      removed. It is the undo after the clear's commit too, and leaves the files staged.
-    - **The limit:** a folder standing where the clear deleted a file stops git midway, and keeps what it holds. git has
-      then written some files and left the index as it was, so it refuses the same line again. Once the folder is moved
-      aside, the line with `--cached` in place of `--index` puts the index back, and `git checkout-index --` with the
-      same files writes those that are missing (UGD-18.14). It writes over nothing: `git restore` deletes the folder,
-      and what it holds, where it was not moved.
-    - **Rejected:** `git restore --staged --worktree -- <path>…`, which wiped an edit of `CLAUDE.md` made after the
-      clear. Rejected too: `git stash push -- <path>…`, which fails on a path that the index no longer holds.
-  - **The undo of the clear's second run says where to run it**: `if this clear was a mistake, on an up-to-date main
-    with nothing uncommitted: git push origin <head>:<ref> … && git revert --no-edit <K> && git push origin main`
-    (ADR-34.2.6). `git revert` refuses over a staged file, over an edit of a file that it writes, and during an
-    operation. On another branch it makes its commit there, and `main` stays cleared. The words hold in every clone,
-    whatever its state when the clear ran, since the reader runs the line later. Run elsewhere, it loses nothing: the
-    ledgers are back, git takes the same push again, and the line can run again once the words hold.
-    - **The limit:** where a later commit on `main` changed the same lines as K, `git revert` stops on a conflict, the
-      ledgers already pushed. No work is lost. The reader resolves it, then runs `git revert --continue` and `git push
-      origin main`, not the line again, whose revert would find nothing left to do.
-    - **Rejected:** words chosen by the clone's state when the clear prints them, which is not the state the reader
-      runs the line in. Rejected too: the revert before the ledgers' push. A push that fails then leaves the revert
-      made, and the second run of the line stops on it.
-  - **`setup clear` and `registry move` refuse `E-REWRITE-DIRTY`** where a file they would write holds an uncommitted
-    change: their commit would take it. git reports no change in a file marked `--assume-unchanged` or
-    `--skip-worktree`, so a marked file that stands in the working tree is refused too: `git update-index
-    --no-skip-worktree -- CLAUDE.md; then run it again: <the command as typed>`. Each mark takes its own command, joined
-    by ` && `, `--no-assume-unchanged` first: given both options at once, git clears the first mark alone. An untracked
-    agent file that the clear deletes is written again by `tessr setup agents`.
-  - **The undo of a merge**, printed by the `post-merge` hook, is `git reset --keep ORIG_HEAD`, which keeps a file
-    staged since. `--merge` deleted it.
-  - **The limits.** git replaces an ignored file that stands where a merge, a switch or a pull brings one, so a printed
-    `git merge` loses it. `tessr setup agents`, which several lines hold, writes again each file that Tessera writes
-    whole, such as `.claude/skills/tessera/SKILL.md` (section 2.24.4): an edit of one that no commit holds is lost, and
-    UG-6 says so. A version that was staged, and that the file no longer holds, leaves the index at a `git add`, a `git
-    restore --staged` or a `git reset --keep`: only `git fsck --lost-found` still finds it, until git prunes it.
-  - **What breaks if this is wrong.** `git checkout HEAD -- .tessera/registries.toml`, printed after "once the folder at
-    its path is moved aside" and pasted before that, deleted the folder and what it held, and exited 0. After `git rm
-    --cached`, `E-ENTRY-UNBOUND`'s line wiped the edit still in the file. `E-RESTORE-UNBOUND`'s replaced a draft that
-    its reader was writing at the same path.
-- **A printed command runs from the folder where its reader stands.** Every path of a command that Tessera prints is
-  written from the top of the working tree. Run anywhere else, `tessr` opens each command line it prints with `cd <top>
-  && `, the top an absolute path: `next: cd /home/me/acme && tessr adopt docs/specs --plan`. At the top, no line
-  changes. A line of several clauses takes the `cd` in each clause that holds a command, since the reader runs them at
-  different times.
-  - **The client writes it, in one place**, on every command line of a text answer: `next:`, `rename:`, and the lines
-    of `setup agents` that load the plugin. It alone knows where it was run. Section 2.24.7's grammar says where each
-    command starts, at the start of a clause or after its last `: `. No producer of a line knows of it.
-  - **Where the reader stands** is the folder the client was run in. Git runs a hook, and an alias such as `!tessr
-    status`, at the top, and puts the folder where its command was typed in `GIT_PREFIX`: the client reads it there. In
-    a folder above its clone (ADR-37.2.3), the top is the clone's.
-  - **An operand that the client repeats**, as an adoption's plan does, is written from the top too.
-  - **Rejected:** `cd ../..`, which leaves the clone when the line runs twice. Rejected too: each path rewritten from
-    the reader's folder, which every producer would have to do for every operand, and `git show <commit>:<path>` reads
-    from the top in any case. And the `cd` on the lines that hold a path alone: that takes a list of commands to keep,
-    and one missed shows an empty `git diff`.
-  - **The limits.** `--json` and the MCP door write their commands from the top, with no `cd`. The door's `instructions`
-    say so when its folder is not the top: `Run every command its answers name from <top>.` And a reader whose shell
-    returns to another folder after each command stands where the client cannot see, and must repeat his own `cd`.
-  - **What breaks if this is wrong.** From `docs/`, `git add docs/specs/a.md` and `tessr adopt docs/specs --plan` fail,
-    and `git diff -- .tessera/registries.toml` prints nothing and exits 0: a reader sent to look at a change is told
-    that there is none.
-- **After a landing in words, the command starts with the fetch.** On another branch, a line says `land that commit on
-  main (merge or pull request), and <words>: `, then a command of Tessera. With a remote, the landing is made there, and
-  the clone does not hold it. So the function that writes the landing opens the command with `git fetch <remote> && `,
-  whichever command it is; `E-ADOPT-CONFIG` and the storage change's `adopt again:` take that function too. Two commands
-  need none, since each fetches the default branch before it reads it: `tessr sync` and `tessr ledger restore`. In Local
-  mode there is none. **What breaks if this is wrong:** the command reads the default branch from before the landing.
-  `tessr mint` is refused `E-MINT-REGISTRY` for a Registry that has landed, and `tessr adopt` `E-ADOPT-CONFIG`, whose
-  `next:` asks for the landing just made.
-- **`tessr setup converge` converges the default branch that its own fetch brings.** It fetches that branch beside the
-  ledgers. Where the fetch moves it, the same run converges what the branch now declares, and so does its `--plan`. So
-  `converged: no action` is true of the remote as that fetch read it, and a second run finds nothing to do. **What
-  breaks if this is wrong:** after a names file landed by a pull request, the run printed `converged: no action`, exit
-  0, and bound no name, while the fetch it had just made held the declaration; the same command, run again, started the
-  Ledger. **The limit:** `--new-ledger <key>` is refused `E-CLI-USAGE`, before that fetch, for a key that this clone's
-  view of the default branch does not declare; the command without the option fetches the declaration, and asks.
-- **`retire` of an Entry the working tree's moves file relinks** is refused `E-RETIRE-STATE` with a `next:` that names
-  both routes and repeats the command as typed, each operand written as UG-20.1 writes an operand: `to retire it now,
-  delete that line of .tessera/moves, then run again: tessr retire ADR-3 --reason obsolete --force; to keep the move,
-  land the line on main, then record it: tessr sync, then retire it: tessr retire ADR-3 --reason obsolete --force`.
-  "Land it first" named neither the landing nor `tessr sync`, which records the relink. The relink line guards the
-  write; it does not decide the retirement. So this refusal comes after every refusal that decides it, `E-RETIRE-BOUND`,
-  `E-RETIRE-BY`, `E-RETIRE-NAME` and the Entry's own state among them (built on 2026-11-18): the command it repeats is
-  then refused by nothing but the line it names. A bare `tessr retire ADR-3` of an Entry the default branch binds is
-  refused `E-RETIRE-BOUND` first, whose `next:` adds `--by` or `--force`, and the command so completed meets this
-  refusal and repeats as typed. **What breaks if this is wrong:** the relink of a bound Entry is the common case of
-  this refusal, and checked first it repeated a bare `tessr retire ADR-3`, which both of its routes then ran into
-  `E-RETIRE-BOUND`: "to retire it now" was false.
-- **`E-INIT-ASK` carries the options given.** Built on 2026-11-18. Its two commands repeat `--preset <name>` when it was given: `to answer
-  at a terminal: tessr init --preset planning; to answer in writing, print the proposal for the repository's owner and
-  save the answers as .tessera/registries.toml: tessr init --preset planning --plan`.
-- **An end of input is not the absence of a terminal.** Built on 2026-11-18. At a terminal, an end of input before the last answer, Ctrl-D,
-  refuses `E-INIT-ASK` with its own message: `the input ended before every question was answered, and nothing was
-  written; expected an answer to <the question>, found the end of input.`, the `next:` unchanged. The message "no
-  terminal is here to ask them" stays for a standard input that is no terminal.
-- **`init` checks what would refuse before it asks.** Built on 2026-11-18. Every refusal `init`'s draft or mechanics read before the
-  answers, `E-CONFIG-SOURCE` for a remote whose HEAD the clone does not record among them, is given before the first
-  question, so no answer is asked for a run that cannot use it.
-- **`init --plan` is never refused `E-INIT-EMPTY`.** Built on 2026-11-18. It is the written form of the questions, and the terminal asks
-  about a folder `init` does not recognise rather than refuse. When the draft `--defaults` would write declares at
-  least one Registry, `--plan` is unchanged: its `not declared:` lines carry the questions, and its bytes are exactly
-  those `--defaults` writes (ADR-26.2.23). Only when that draft declares no Registry, the case `--defaults` refuses
-  `E-INIT-EMPTY`, does `--plan` print, for each such folder, its question and, in the bytes, its table commented out,
-  with the two other answers as comments. The table is the one `tessr setup declare` writes for that folder,
-  drawn by the same drafting, the shape it proposes included, and the terminal's answer `declare` writes the same
-  table: one answer, one configuration, whichever route gives it:
+  - **One step may open a command**, joined by ` && `: `git fetch <remote>`, `git remote set-head <remote> --auto`,
+    those two in that order, or `tessr system fetch`. No other ` && ` is printed but the `cd` below.
+  - **A move that plans is printed with `--plan`.** The act itself is named by one line, the last of its own plan:
+    `tessr adopt <operands>` as typed, or the command with its digest. A plan's `next:` is its last line; one that
+    refuses, or changes nothing, names no act.
+  - **A command that its reader typed is repeated** where it is a move of the set. Else the words say `run it again`.
+  - **A blank gives nothing.** What only the reader knows is written `<its new address>`, or `"<title>"` between quotes.
+    Every command refuses an operand that is still a blank, `E-CLI-USAGE`, before it reads anything else: `tessr mint
+    adr "<title>"`, pasted as printed, gave a number for good.
+  - **Where words must be done first, the command run without them changes nothing**: it plans, reads, is refused, or
+    prints the same line.
+- **The words for git**, each written by one function, which takes the names and never a text:
 
-  ```
-  # docs/dn: 2 numbered documents (DN). Declare it, exclude it, or judge it as it stands? [judge]
-  # To declare it, delete the "# " that starts each line of the table below.
-  # To exclude it, add "docs/dn/**" to exclude under [citations] instead.
-  # [registries.dn]
-  # prefix = "DN"
-  # title = "Dn"
-  # counter_start = 1
-  #
-  # [registries.dn.storage]
-  # kind = "directory"
-  # path = "docs/dn"
-  # file_name = "{PREFIX}-{n:03}.md"
-  ```
+  | Act | Words |
+  |---|---|
+  | commit | `commit <files>` |
+  | publish, on the Default branch | `push main to origin`; after `merge origin/main` where that branch has moved on. In Local mode, nothing |
+  | publish, on another branch | `land that commit on main (merge or pull request)`; in Local mode, `(merge or cherry-pick)` |
+  | end a git operation | `finish the merge first`, before the other acts; so for `rebase`, `patches`, `cherry-pick`, `revert`, `squash merge` and `conflict` |
+  | restore | `put <file> back as origin/main has it, keeping what you changed there` |
+  | rename | `rename <file> to <new name>` |
+  | stage | `stage <files>`, only where no commit may follow: a resolved conflict |
+  | undo, before its commit | `put <files> back as HEAD has them` |
 
-  The table is the one `setup declare` would write for that folder. A draft saved with every such table still
-  commented declares nothing: `tessr init` then refuses `E-INIT-EMPTY`, its `next:` `uncomment the table of each
-  folder to declare in .tessera/registries.toml, then run again: tessr init`.
-- **A terminal session whose answers declare nothing ends `nothing declared`** (built on 2026-11-18), exit 0, with ADR-26.2.23's `next:`,
-  never `E-INIT-EMPTY`, whose `next:` asks the user to declare the folder the user just chose to judge as it stands.
-  `E-INIT-EMPTY` stays the refusal of `--defaults` and of a saved draft that declares nothing.
-- **`E-INIT-EMPTY`'s `next:` names the folders' commands when each runs as printed.** Built on 2026-11-18. When every `not declared:`
-  line's command holds no placeholder, its key and prefix stated by the folder's names, the `next:` is those commands:
-  with one folder, that line's command, `tessr setup declare docs/dn --key dn --prefix DN`; with several, each line's
-  command, `;`-separated, in the order the lines print. When any of them holds a placeholder, `--prefix <PREFIX>` for a
-  folder whose names state no prefix, the `next:` stays the generic one, which names the `not declared:` lines above
-  it: a `next:` that starts with a command is pasted whole, and a placeholder in it would not run (AC-39).
-- **`brief` and `resolve` of a padded id read it as `check` does.** An argument that would be an Address of a declared
-  prefix but for the zeros of its number is refused `E-RESOLVE-ADDRESS` with `<arg> reads as <Address> but for the
-  zeros of its number`, and its `did you mean:` names `tessr brief <Address>` with the Entry's title, or its state when
-  it is removed, retired or released; `brief` never answers such an argument `E-BRIEF-TERM`, whose `next:` sent the
-  newcomer to declare a Global registry for `ADR-003`.
-- **An unknown command gets a "did you mean".** A word that is no command at its position (`tessr mnit`, `tessr setup
-  delcare`) is refused `E-CLI-USAGE` as today, and above its `next:` prints `did you mean: tessr mint`, one line per
-  command of that position whose name is within an edit distance of 2 (an insertion, a deletion, a substitution or a
-  swap of two adjacent letters each counting 1), at most three, nearest first, then by name. With none, no line.
-- **What breaks if this is wrong.** A `next:` is the one line an agent obeys without reading further. False, it
-  sends the agent to `git diff` on an untracked file, to "land it first" with no command, to a `--plan` that refuses,
-  or to declare a Global registry for a padded id, and the agent either stops or invents the step.
+  Acts are joined by `, then `, and the command follows `, then: `, or words that end on `: `. No act is printed with a
+  reason after it.
+  - **Files are named one by one up to ten.** Beyond, the line counts them by folder: `commit the 12 files named above
+    in docs/adr`. The same output then names each on a line of its own, with or without `--verbose`.
+  - **A stranger in the folder is named.** Where such a folder holds another changed or untracked file, the count ends
+    on it: `commit the 12 files named above in docs/adr (not docs/adr/ideas.txt)`, or, beyond ten, `(not the 14 others
+    changed there)`. Without it the words read as `git add docs/adr`, which publishes the file.
+  - **One commit at most.** Where two must follow each other, the line asks for the first, and its command asks for the
+    second. So the documents that a declaration brings with no number land first (section 2.19).
+  - **A change of the reader's that must go with ours is named**: `commit README.md with your change to
+    docs/adr/ADR-1-one.md`, where `tessr sync` rewrote Citations of a section he moved. Two moves not committed yet are
+    `commit the moves of adr and spec together`.
+  - **`registry move` and `setup clear`**, which stage what they write, are refused `E-REWRITE-DIRTY` during a git
+    operation, and where a file they would write holds an uncommitted change or a mark that hides one from git: `take
+    the mark --skip-worktree off CLAUDE.md, then run it again: <the command as typed>`.
+  - **A ref of a Ledger** is written by a `tessr` command where one exists. Else the words give all three names: `put
+    refs/tessera/alloc/adr back on origin, at commit <sha>, which this clone holds`.
+- **A route's line is made from the state, never from the command that ran.** One function reads what the clone holds
+  and gives the first row that is true. `tessr init`, `setup declare`, `setup converge`, `setup agents`, `sync`, the
+  commit hook's notices and each refusal that waits for a landing print its answer, so the same state has the same line,
+  and a command run twice prints it twice.
+
+  | What the clone holds | Acts | Command |
+  |---|---|---|
+  | documents of a declared folder, not landed, one with no number | commit them, publish | `tessr init` |
+  | a configuration that the Default branch does not hold | commit it with the documents it brings, publish | `tessr init` |
+  | a declared Registry with no Ledger | none | the question of `E-ALLOC-ABSENT` |
+  | landed documents with no number | none | `tessr adopt <path>… --plan` |
+  | Provisional numbers that may become final here | none | `tessr sync` |
+  | files that a command wrote, not landed | commit them, publish | `tessr sync` where `.tessera/moves` is one of them, else none |
+  | agents' files absent or stale | none | `tessr setup agents` |
+
+  - **A git operation under way comes first** in the acts of any row. It is told by `rebase-merge`, `rebase-apply`,
+    `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD` or `sequencer` in the git directory; by something staged beside a
+    `SQUASH_MSG`, or a `MERGE_MSG` that opens `Squashed commit of the following:`; else by a path in conflict. A refusal
+    of the commit hook that splits a change says first how to leave the operation (ADR-8.2).
+  - **A command that follows a publication reads what was published.** `tessr sync` and `tessr ledger restore` fetch the
+    Default branch first. Any other opens with `git fetch <remote> && `, after a push too: where the remote had moved on
+    and git refused the push, the next line then says to merge. An empty remote takes `git remote set-head <remote>
+    --auto && `. In Local mode there is none.
+  - **`tessr setup converge` converges the Default branch that its own fetch brings**, so `converged: no action` is true
+    of the remote as read. `--new-ledger <key>` is refused `E-CLI-USAGE`, before that fetch, for a key that this clone's
+    view does not declare.
+- **What guarantees that a line gets on, and up to where.**
+  1. **The routes: proven.** `models/printed-lines/PrintedLines.tla` holds the table above for a declaration and for a
+     numbering, on the Default branch and on another, with a remote and in Local mode, while others stage a file, begin
+     a merge or push, three times at most. No line whose acts are done comes back after its command, and who follows the
+     lines arrives. Each of its `broken-` runs leaves one rule out and shows the dead end.
+  2. **A move: run once.** One test for each move runs it from a state its line describes, first with the words skipped,
+     then with them done: skipped, no byte changes that the reader had; done, the finding is gone.
+  3. **The choice of a finding's action: judged, not proven.** That `correct the id` is the right word for this id is
+     known to its writer alone. The order of section 2.24.7 decides it for each code, and a finding that comes back with
+     the same line is a defect.
+  - **The limits, in words.** Words done otherwise than said, such as a commit of more files than named. A merge or a
+    push that ends in a conflict. A file that the line names is committed whole, with the edits its reader made there,
+    and a push publishes his earlier commits too. `tessr setup agents` writes again the files that Tessera writes whole,
+    and an edit of one that no commit holds is lost (UG-6).
+- **A printed command runs from the folder where its reader stands.** Every path is written from the top of the working
+  tree. Run anywhere else, `tessr` opens each command it prints with `cd <top> && `, the top an absolute path. The
+  client writes it, in one place, on each `Run` of a text answer; `GIT_PREFIX` tells it the folder under a hook or an
+  alias of git's, and above a clone the top is the clone's (ADR-37.2.3). `--json` and the MCP door write from the top,
+  with no `cd`, and the door's `instructions` say so. **What breaks if this is wrong:** from `docs/`, `git diff --
+  .tessera/registries.toml` prints nothing and exits 0. **Rejected:** `cd ../..`, which leaves the clone when the line
+  runs twice.
+- **A path that git reads as a pattern**, or that starts with `-` or `:`, is written `":(literal)<path>"` in `git diff`
+  and `git log`.
+- **Lines and refusals of single commands.**
+  - **A second `setup declare` before the configuration's first landing adds to the draft.** `E-DECLARE-MIXED` is
+    refused only against a configuration that the Default branch holds, and its line shows the diff: `land or undo the
+    configuration change in flight, which this shows, then declare again: git diff origin/main --
+    .tessera/registries.toml`.
+  - **`retire` of an Entry that the Moves file relinks** is refused `E-RETIRE-STATE`, after every refusal that decides
+    the retirement: `to retire it now, delete that line of .tessera/moves: tessr retire ADR-3 --reason obsolete --force;
+    to keep the move, land the line on main: tessr sync`.
+  - **`E-INIT-ASK` carries the options given.** At a terminal, an end of input before the last answer refuses it with
+    `the input ended before every question was answered, and nothing was written`. `init` gives every refusal it can
+    read before its first question.
+  - **`init --plan` is never refused `E-INIT-EMPTY`.** Where the draft declares no Registry, it prints, for each folder
+    of numbered documents, its question and the table that `setup declare` would write, commented out. A terminal
+    session whose answers declare nothing ends `nothing declared`, exit 0. A saved draft that declares nothing is
+    `E-INIT-EMPTY`: `uncomment the table of each folder to declare in .tessera/registries.toml, then: tessr init`.
+  - **`brief` and `resolve` of a padded id** are refused `E-RESOLVE-ADDRESS`, `<arg> reads as <Address> but for the
+    zeros of its number`, with that Address under `did you mean:`.
+  - **An unknown command** is refused `E-CLI-USAGE`, with at most three commands of that position within an edit
+    distance of 2 under `did you mean:`, nearest first, then by name.
 
 #### 2.24.3. A `--plan` changes nothing, and refuses only what its command refuses
 
@@ -2874,19 +2712,14 @@ section 2.25.8 settles each place below, for a repository adopted through debt's
 
 #### 2.24.7. A `next:` is one action
 
-Decided on 2026-11-26; built on 2026-11-26 for `E-CITE-UNKNOWN`'s table, `E-ENTRY-UNREGISTERED`'s first row and `E-RESOLVE-UNKNOWN`; the rule over the other 155 and its test, not built. The guide says a `next:` is the one action that fixes a finding (UG-7.1), and an
-agent acts on that line alone. A read of every `next:` text of the build, by the collector of AC-39's test, found a
-choice in 158 of 747: the line names two actions or more, and leaves the reader to pick. The longest is
-`E-CITE-UNKNOWN`'s, about 65 words and four options, which a newcomer meets in the first hour (UG-1.1).
+A `next:` is the one action that fixes a finding (UG-7.1). It is a `Line`, or, for the findings of the table below, an
+`Ask` (section 2.24.2).
 
-- **One action.** A `next:` names one action: one command line, or one clause of prose that names one edit and at
-  most one command, which ends it. It offers no alternative: no `, or `, no `if …; else …`, no `to …; to …`. The
-  steps of one route are one action: joined by ` && ` in a command line, by `, then ` in prose.
-- **A command when one exists.** When the action is a command that runs as printed, the `next:` is that command line
-  and nothing else, as AC-39 writes a command line. A `next:` reduced to one action keeps its command.
-- **A command in parentheses is one command line**, whatever `;` it holds and whichever word it starts with, as the ones
-  that ADR-3.2.2 prints. It ends its clause as any other does, so what comes after it, such as sending the refused
-  command again, is said in the words before its `: `.
+- **How a reader finds the command.** A line is one clause, or several joined by `; `, one for each route. In a clause
+  that starts with `tessr`, `git` or `uv`, all of it is the command. Else the command is what follows its last `: `, and
+  ends the clause. Else the clause is words. A `; ` or a `: ` between double quotes separates nothing.
+  - **A text to write into a file** stands between double quotes, since a reader runs what follows `: `: `make it the
+    first command of that hook, after its #! line: "tessr system pre-commit || exit $?"`.
 - **Which action, when several would clear the finding.** The first of these that applies:
   1. the command that brings what this clone may lack (a fetch of the ledgers, an unshallow, a merge of what has
      landed), before any edit: an edit made against a stale Ledger view is the costly mistake;
@@ -2895,792 +2728,93 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
      shorten the section;
   4. for a refused command, that command, corrected, as it was typed.
 
-  Never the action that changes the configuration so that the finding is no longer one (`citations.exclude`, a
-  raised limit, an opened shape), never the removal of the text, and never a grant (`tessr mint`, `tessr adopt`) for
-  a finding located at a Citation. Each of those is a decision above the finding; `tessr explain <code>` names them.
-- **Where the rest goes.** What is true of this finding goes in its message. What else the finding may be, and the
-  other ways out, go in the code's meaning, which `tessr explain <code>` prints, and in the "what to do" cell of the
-  guide's error tables. A `next:` carries no reason after its action.
-- **`E-CITE-UNKNOWN`.** For a Citation of one of this repository's own registries; the places ADR-33 adds, for a
-  Citation of another repository, are among the 155 below:
+  Never the change of the configuration that hides the finding, never the removal of the text, and never a grant (`tessr
+  mint`, `tessr adopt`) for a finding located at a Citation. Each is a decision above the finding.
+- **Where the rest goes.** What is true of this finding is in its message. What else it may be, and the other ways out,
+  are in the code's meaning, which `tessr explain <code>` prints, and in the guide's error tables.
+- **`E-CITE-UNKNOWN`**, for a Citation of this repository's own registries, and the same rows for `E-RESOLVE-UNKNOWN`,
+  whose command is `tessr brief <the Address as typed>` or `resolve`, and whose words are `correct the address`:
 
   | The id is | Message | `next:` |
   |---|---|---|
-  | above the Ledger view of a clone of a remote, and the answer's `fetched` is `null` (ADR-26.2.8): no lazy fetch ran in this request, or it failed, passed its deadline or fell in the pause, and `--fetched` was not given | `ADR-7 is above this clone's view of the adr ledger, last fetched at head <12 hex>` | `tessr system fetch && tessr check --fetched`, the `check` repeating the tree of the request (`tessr system fetch && tessr check --tree staged --fetched` from the commit hook) |
-  | above the Ledger view, and the answer's `fetched` is `run` or `stated` | `ADR-7 was never allocated, though the ledgers were just fetched` | `correct the id` |
-  | at or below the counter with no row, or in Local mode, or decided by a declaration's projection (ADR-8.2) | `ADR-7 was never allocated in registry adr`, as today | `correct the id` |
-  | in a Registry that holds no Entry | as today | AC-341's, unchanged: it is one action |
+  | above the Ledger view of a clone of a remote, with no fetch made or stated in this request | `ADR-7 is above this clone's view of the adr ledger, last fetched at head <12 hex>` | `tessr system fetch && tessr check --fetched`, with the `--tree` of the request, and `--debt` for a debt finding |
+  | above it, though a fetch ran or was stated | `ADR-7 was never allocated, though the ledgers were just fetched` | `correct the id` |
+  | at or below the counter with no row, or in Local mode, or decided by a declaration's projection (ADR-8.2) | `ADR-7 was never allocated in registry adr`, then `, whose counter skipped it` for a number from `counter_start` on | `correct the id` |
+  | in a Registry that holds no Entry | AC-341's | AC-341's |
 
-  *Amended* on 2026-11-30 (built on 2026-12-01): a number no Ledger row holds is said with one verb, `allocated`, in
-  every message: the second row's message reads `was never allocated, though the ledgers were just fetched`, in
-  place of `was never granted`, and `E-ENTRY-UNREGISTERED`'s `still above after the fetch, it was never granted`
-  reads `it was never allocated`. Both rows state one fact, so two verbs read as two acts;
-  `granted` stays the word of a mint's act.
+  - The second command states the fetch, so the route ends: no verdict reads the age of a view. No near id is named in
+    the line, since it would be pasted: near ids are `did you mean:` lines (section 2.24.8).
+  - With no Ledger of its Registry in the clone, `check`, `resolve` and `brief` read its projection or refuse
+    `E-CHECK-LEDGER`.
+- **`E-ENTRY-UNREGISTERED`**: the first row that holds. An adoption is always its plan, `tessr adopt <path> --plan`.
 
-  *Amended* (proposed on 2026-12-06, from the adoption of five public repositories, to sign): **a number the counter
-  skipped is said skipped.** In the third row, a number from `counter_start` to the counter that no row holds is one
-  the counter moved past without granting it, as an adoption's `skipped` line says (ADR-5.2). Its message adds `,
-  whose counter skipped it`: `ADR-7 was never allocated in registry adr, whose counter skipped it`;
-  `E-RESOLVE-UNKNOWN` of such a number adds the same clause to its message. Any number at or below the counter, one
-  below `counter_start` included, which was never in the numbering and takes no clause, expects `an id the adr ledger
-  holds`, in place of `an id up to ADR-<counter>` and of `E-RESOLVE-UNKNOWN`'s `an allocated id of adr (counter <n>)`,
-  since that range holds the number refused. A foreign Citation (ADR-33) reads the same. A number above the counter
-  keeps its words. **What breaks if this is wrong:** ethereum/EIPs, adopted with 762 skipped ranges
-  between EIP-1 and EIP-8530, refuses `EIP-90` with `expected an id up to EIP-8530`, a range that holds `EIP-90`: the
-  reader is told the number is in range and is left to guess why it is refused.
+  | The candidate | `next:` |
+  |---|---|
+  | is named by an `adopt` line of the Moves file | `tessr sync` |
+  | is a moved Entry's file, by git's proof or by the number its name states | `tessr relink <id> <path>` |
+  | states a released number | rename it to a name that states no number, then its adoption there |
+  | is a retired Entry's file, moved byte for byte | `rename <path> to <its recorded path>` |
+  | states a pending Entry's id, in its name or its first line, under the title that its number was given under | `tessr relink <id> <path>` |
+  | states a pending Entry's id under another title than its document has on the Default branch | take the id out of its name and its first line, change each Citation of the id that means it, then its adoption |
+  | is of a case of the table below | that question |
+  | states a number above the view that no commit of this clone states | the adoption, which reads the remote's Ledger first |
+  | states another number above the view | the fetch, as `E-CITE-UNKNOWN`; after one, the adoption |
+  | any other | the adoption |
 
-  The first row's message always names a head: no Citation is judged against a Ledger this clone never fetched.
-  With no Ledger of its Registry in the clone, `check` stops at `E-CHECK-LEDGER` before any Citation's verdict; a
-  number of the Global registry is `E-CITE-NAME-NUMBER`, whatever its Ledger; and `resolve` and `brief` judge that
-  Ledger as `check` does, reading its projection or refusing `E-CHECK-LEDGER` (*amended* on 2026-12-08, to sign; not
-  built; ADR-8.2: they refused `E-RESOLVE-UNKNOWN` with a counter of 0, which told the reader to correct an id nothing
-  had decided).
+  - **Another document at an Entry's place** (ADR-5.2). The message says whose place it is, `COIN-3 is "Gamma" on
+    origin/main, and the row added at its place is another document`, with `was`, `was given to` or `is retired` for the
+    other cases. A file takes the sixth row's words. A row's way out is `move its text into the row that this writes,
+    delete it here, and change each citation of COIN-3 that means it: tessr mint coins Delta`. `E-CITE-PENDING`,
+    `E-RESOLVE-PENDING`, the `E-ENTRY-UNBOUND` of `resolve` and `E-ADOPT-NUMBER-TAKEN` give the same line there.
+  - **A relink stands alone only for a candidate that has the Entry's last title**: the one its document has on the
+    Default branch, else the one its number was given under. A row whose key states no number is outside this condition
+    (AC-28).
+  - **A candidate that states a pending Entry's id is withheld from the hook's adoption** under
+    `policy.adopt_on_commit`, its reason `(the file states <id>, pending)`. One that states no id is adopted, whatever
+    the Registry holds pending: asked of every new file, the question would offer to bind it to another branch's Entry.
+    **The limit:** a minted document renamed, its id line removed, takes a second number, and the first stays pending.
+  - **The message says that an adoption is for good**, `; adopting it gives it a number for good`, wherever the line
+    names one.
+  - **Why the adoption, and not the move out of the folder.** The folder is declared to hold entries. Moved out without
+    a thought, a finished record has no number and no finding. A number given to a note is one row, which a retirement
+    ends.
+- **A question.** A finding asks only where both hold: nothing that the engine reads says what the writer means, and
+  neither action is the one that the order above selects. Each route is `if <condition>: ` or `to <end>: `, then its
+  line, and `tessr fix` plans nothing for it (UG-8.4). A code enters here.
 
-  The `expected` and `found` of the message are unchanged. The example in a code span, the fixture's file in
-  `citations.exclude` and `tessr mint` leave the line. The catalog's meaning becomes: `A Citation names an id the
-  Ledger view of its Registry does not hold. Above the view, the number may have been granted in another clone since
-  the last fetch, so fetch before anything else, and never mint to make it resolve: a mint grants the next number,
-  never the one cited. An id written as an example goes in a code span, a line of fixtures takes tessr:ignore
-  <reason>, and a file of fixtures goes in citations.exclude.`
-  - **The fetch is followed by the judgement that states it.** `tessr system fetch` alone would be printed again by the
-    next commit: the hook fetches only when every finding is one a fetch may clear (ADR-26.2.8), and no verdict reads
-    the age of a Ledger view, since equal stamps mean equal answers. The second command, `check --fetched`, states the
-    fetch, so its answer is the second row's, and the route ends. When the fetch fails, `&&` stops the line at the
-    fetch's own refusal.
-    - *Amended* on 2026-12-07 (to sign): **a debt finding's route lists debt.** From the adoption of a
-      public proposals repository on 2026-12-07, where `tessr check --debt` listed an id above the view in a debt
-      file, a closed pull request's number in a vendored script, with `next: tessr system fetch && tessr check
-      --fetched`: that second command lists no debt finding, so the route ended on a verdict that did not name the
-      number, and the finding read as gone. A debt finding's `next:` of this row is `tessr system fetch && tessr check
-      --fetched --debt`, with the `--tree` of the run, wherever it is printed. The second command then lists the
-      finding as fetched, with `correct the id` when the number was never granted. **What breaks if this is wrong:**
-      the owner of a debt file follows a `next:` and gets no answer about the number it was given for.
-  - **No near id is named in the `next:`.** `correct the id` names no id. A near number that resolves is a
-    suggestion, never an answer: written into a `next:`, it would be pasted, and a Citation of the wrong record
-    verifies. *Amended* on 2026-11-28: the near ids are `did you mean:` lines (section 2.24.8), each `tessr
-    brief <id>` with its title under it, in every row of the table above, so the first message of a typo names what
-    it most likely meant while the `next:` stays the fetch where one is due. They are `E-RESOLVE-UNKNOWN`'s
-    candidates, the ids one edit away from the cited number, and a fetch changes none of them.
-- **The same rule for the other findings above the view.** `E-ENTRY-UNREGISTERED` takes the first row's `next:`;
-  its line under a fetch, which offers the correction or the adoption, is among the 155 below. *Amended* on 2026-11-28:
-  a candidate, a file or a row, whose `next:` would otherwise be `tessr adopt <path>`, stating a
-  number no commit of this clone states, neither `HEAD` nor the Default branch as last fetched, takes that adoption
-  at once, its message saying `<id> stands above this clone's ledger view at counter <n>, in no commit: tessr adopt
-  checks the remote's ledger before it grants it`. No fetch can make it resolve: no other clone granted that number
-  to a candidate this clone alone holds. And `tessr adopt` reads the remote's Ledger before it grants, refusing
-  `E-ADOPT-NUMBER-TAKEN` for a number another clone took and `E-ADOPT-KNOWN` for a file already numbered there. A
-  file another numbering tool just wrote, adr-tools' `adr new`, is this case; a file a pull brought keeps the fetch. `E-RESOLVE-UNKNOWN`, which `brief` and `resolve` raise, takes
-  `tessr system fetch && tessr brief <the Address as typed>` (`resolve` for `resolve`), the command line's read
-  fetching as ADR-26.2.8 says, and under a fetch `correct the address`.
-- **`E-ENTRY-UNREGISTERED`: the adoption stays the one action.** Decided on 2026-11-26. A file in a Registry's
-  folder that no Ledger row resolves to keeps `next: tessr adopt <path>`, which gives it a number for good.
-
-  | The candidate | `next:` | |
+  | Finding | Its routes | What only the reader knows |
   |---|---|---|
-  | is named by an `adopt` line of the Moves file | `tessr sync` | as built |
-  | is a moved Entry's file, by git's proof or by the number its name states | `tessr relink <id> <path>` | as built |
-  | states a released number | `rename it to a name stating no number, then adopt it there: git mv <path> <new path> && tessr adopt <new path>` | as built: one route |
-  | is a retired Entry's file, moved byte for byte | `git mv <path> <its recorded path>` | built on 2026-11-26: the move back alone; the adoption under a new number leaves the line |
-  | stands in a Registry holding an unbound Entry whose number its name does not state | the named choice of the table below | built on 2026-11-26: its second half reads `if it is a new document, tessr adopt <path>`, so each action follows `if` and the test below reads the line as a choice |
-  | states a pending Entry's id, in its name or in its first line `# <id> — <title>`, under the title its number was given under | `tessr relink <id> <path>` | an adoption would give the document a second number, or be refused `E-ADOPT-NUMBER-TAKEN` where the name states the number |
-  | states a pending Entry's id under another title, or with none | the named choice of the table below: `if it is <id>, "<title it was given under>": tessr relink <id> <path>; if it is a new document: take <id> out of its name and its first line, adopt it with this, then change each citation of <id> that means it: tessr adopt <its path> --plan` | the number may be another clone's, and its document not landed yet |
-  | states a pending Entry's id under another title than the one its document has on the Default branch | `take <id> out of its name and its first line, adopt it with this, then change each citation of <id> that means it: tessr adopt <its path> --plan` | the number has landed with its document, so no relink is offered to another |
-  | stands at an Entry's place and is another document (ADR-5.2, *A place keeps its Entry's document*) | the named choice of the table below, where the Default branch holds no document at the place and the Entry is not retired; else its second action alone, never a relink | what landed, and what is retired, is no question; before that, the writer alone knows |
-  | holds the text of an Entry whose own file holds another (ADR-5.2, *A text left beside its home*), or may be its document as that file may (*Two files for one Entry*) | the named choice of the table below | a document renamed over a stub, and a page rewritten whose old text is kept, leave one tree |
-  | is listed in `citations.debt` | the named choice of the table below | built on 2026-12-01 (the amendment after that table) |
-  | any other | `tessr adopt <path>` | as built |
+  | `E-CITE-IDENTITY` | `tessr fix renumber --plan`, `tessr fix confirm --plan`, take the Citation out | whether the section moved, was renamed or is gone (ADR-6.2) |
+  | `E-CITE-STALE`, a line of `HEAD` with no other alike that now cites another section | the Address its section has now; a word added to the line | who wrote that Address, an earlier repair or the author (ADR-6.2) |
+  | `E-CITE-STALE`, a Provisional id with several final ids | one rewrite for each | which document is meant (ADR-2.2) |
+  | `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` of a line that a rebase, an amend or a squash rewrote | the repair, `--was <O sha12>` but in a squash; what keeps the line | which of the two titles he meant (ADR-6.2) |
+  | `E-CITE-PADDED`, `E-CITE-STALE` onto a removed or retired Entry | section 2.24.1 | whether the Entry or its successor is meant |
+  | `E-ENTRY-UNREGISTERED`, beside an unbound Entry whose number the name does not state; a pending id under another title, or in a clone that did not give the number; another document at a place the Default branch does not hold; the text of an Entry whose own file holds another; a file that may be the document of an Entry bound elsewhere | `tessr relink <id> <path>`; the adoption, the id first taken out where the file states it | whether it is that Entry's document (ADR-5.2) |
+  | `E-ENTRY-UNREGISTERED`, a landed candidate with the number of an Entry bound to another landed file | `tessr relink <id> <path> --now`; the same adoption | which of the two had the number first (ADR-2.2) |
+  | `E-ENTRY-UNREGISTERED`, a file listed in `citations.debt` | `if it is a record:` the adoption; `if it is not: exclude it in registries.<key>.storage.exclude` | whether older material is a record |
+  | `notice[title]`, a changed title that the Default branch does not hold | the relink, `if it is still that document`; a number of its own | whether a second document took the place (ADR-5.2) |
+  | `E-FORM-ROWS`, `E-ADOPT-DUPLICATE`, two rows of one id | make the two one; a number for the other | whether a union merge split one row (ADR-9.2) |
+  | `E-ENTRY-UNBOUND` | put its file back, relink it, or retire it; where names changed hands, the two of ADR-5.2 | whether the document moved, ended or was rewritten |
+  | `E-RETIRE-STATE` of an Entry the Moves file relinks | section 2.24.2 | which of his two commands stands |
+  | `E-RETIRE-BY`, a successor that a `retire` line ends | the Entry that replaced it; the deletion of that line | whether the successor stays |
+  | `E-INIT-ASK`, `E-AGENTS-ASK` | the answer at a terminal; the plan, to answer in writing | who answers |
+  | `E-ALLOC-ABSENT`, `E-ALLOC-LANDED` | `tessr explain <code>`; the owner's own act | whether a Ledger ever gave these numbers (ADR-2.2) |
+  | `E-ALLOC-REGRESSION`, `E-RESET-HISTORY` | the routes of ADR-2.2 and ADR-1.2 | whether the Ledger lost a head, or its owner took it back |
+  | `tessr ledger purge`, once landed | the Horizon moved first; the declaration alone | whether its numbers are given again (ADR-6.2) |
+  | `E-GIT-VERSION`, `E-ENGINE-UNREACHABLE` of root | ADR-3.2.2's | whom root trusts |
 
-  - **Another document at a place.** The message is the first below where the Default branch holds the Entry's document,
-    the second where it held it and deleted it, the third where it never held it, and the fourth for a retired Entry;
-    `row` is `file` in a directory Registry:
-
-    ```
-    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:7:3: COIN-3 is "Gamma" on origin/main, and the row added at its place is another document; expected COIN-3's document, found "Delta".
-    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:6:3: COIN-2 was "Beta" on origin/main, and the row added at its place is another document; expected COIN-2's document, found "Zeta".
-    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:7:3: COIN-3 was given to "Gamma", and the row added at its place is another document; expected COIN-3's document, found "Delta".
-    tessr: error[E-ENTRY-UNREGISTERED]: docs/coins.md:6:3: COIN-2 was "Beta" and is retired, and the row added at its place is another document; expected COIN-2's document, found "Zeta".
-    ```
-
-    The way out names what must follow the document, and ends on its command:
-    - for a row, `move its text into the row that this writes, delete it here, and change each citation of COIN-3 that
-      means it: tessr mint coins Delta`. Taking the id out of the row would lead nowhere: its empty key cell is
-      `E-FORM-ROWS`, and a title typed there is adopted with no id to read;
-    - for a file, `take COIN-3 out of its name and its first line, adopt it with this, then change each citation of
-      COIN-3 that means it: tessr adopt <its path> --plan`.
-
-    The choice is `if it is COIN-3, "Gamma": tessr relink COIN-3 <its place>; if it is a new document: <the way out>`.
-    `E-CITE-PENDING`, `E-RESOLVE-PENDING`, the `E-ENTRY-UNBOUND` of `resolve` and `E-ADOPT-NUMBER-TAKEN` give the same
-    `next:` while another document stands at the place. None of them names a relink or a restore that the place does not
-    admit.
-  - **Whose title a relink is offered under.** `tessr relink <id> <path>` stands alone, at a file or a row, only where
-    the candidate has the Entry's last title: the one its document has on the Default branch, else the one its number
-    was given under. `E-ENTRY-UNBOUND` names a candidate under the same condition, and else writes `<its file>`. Where
-    one of the two has no title, the answer is the one the rows above give. A row whose key states no number is outside
-    this condition: its key is its text, so a renamed key is a new title (AC-28).
-  - **Why the adoption, which cannot be undone.** The finding is that a file of the folder has no number, and the
-    folder is declared to hold entries: the adoption is the one action that makes the tree say what is declared,
-    and it runs as printed. A grant is Tessera's daily act, never a red button: `tessr mint` grants at every new
-    record, and a number given by mistake is ended by `tessr retire` (UG-9.3). The actions that end or rewrite what
-    others rely on are `retire`, `ledger reset` and `ledger purge` (ADR-13.2), and no `next:` names one alone.
-  - **Why not the move out of the folder.** It clears the finding by taking the document out of what is judged, as
-    `citations.exclude` does, and no command runs it as printed, since the engine knows no destination. Followed
-    without reading, on a finished record, it leaves the record with no number and no finding: nothing asks for
-    it again. A number given to a note is one row, visible for good, that a retirement ends with its reason.
-  - **Why not `tessr mint` from its title.** It grants a number to a new file and leaves the candidate where it
-    is: the finding stays, and the text is twice in the folder.
-  - **Why not `tessr adopt <path> --provisional`.** It defers the grant to `tessr sync`, which only a branch
-    makes later than the commit: on the Default branch the next refusal names `tessr sync`, and the grant
-    follows. It adds a sync and a commit to every adoption to spare one row in the rare one.
-  - **Whether the file is an entry is a decision above the finding**, as an id written as an example is. The
-    code's meaning says it, built on 2026-11-26: `A staged tree or a commit holds a file its Registry's template
-    numbers that no Ledger row records. Adopt it, or relink it if it is a moved Entry's file. A file that is no
-    entry does not belong in the folder: move it out, since a number is given for good.`
-  - **The message says the adoption is for good.** Decided and built on 2026-11-26. Wherever the `next:` names `tessr adopt`,
-    alone or in the named choice, the message ends `; adopting it gives it a number for good`, before `;
-    expected`. The first line then reads `tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/expiry.md: the file
-    is a candidate of registry decisions and no ledger row resolves to it; adopting it gives it a number for
-    good; expected every candidate an entry, found an unregistered file.`, and for a row of a File registry `the
-    row <key> of registry <registry> is not registered: no ledger row resolves to it; adopting it gives it a
-    number for good`. Where the `next:` names no adoption, a relink, `tessr sync`, the move back or the fetch,
-    the message is unchanged. A `next:` says nothing after its command (AC-39): what a reader must know of the
-    command before pasting it stands in the line read first.
-  - **The named choice has `E-CITE-IDENTITY`'s form.** `if it is that entry, tessr relink <id> <path>; if it is a
-    new document, tessr adopt <path>`: two actions, each after its condition. With one unbound Entry both commands
-    run as printed, the id and the path written in full, as UGD-20 shows for a row. With several, the relink
-    holds one placeholder, `<its id>`, which only the writer can fill, as `E-CITE-IDENTITY`'s first action holds
-    `<its new address>`; the adoption runs as printed.
-  - **A candidate that states a pending Entry's id is that Entry's.** Decided and built on 2026-11-26. An Entry
-    minted on a branch and whose file was renamed before its first commit is pending, since the tree never held
-    the recorded file, and its document is an unregistered candidate. `next: tessr adopt <path>` alone then gives
-    the document a second number, and under `policy.adopt_on_commit` the commit hook gives it without asking.
-    - A candidate that states a pending Entry's id, by the number in its name or in its first line, `# <id> — <title>`
-      as `tessr mint` writes it, under the title that the Ledger commit of its number states, gets `tessr relink <id>
-      <path>` alone. Under another title, or with none, it gets the named choice, which names the recorded title:
-      nothing else tells the document that a clone minted and has not landed from a file someone numbered by hand. An
-      Entry with no recorded title (ADR-5.2) gets the choice, less the title. Neither message says anything
-      of an adoption being for good. The commit hook's adoption withholds both, its reason `(the file states <id>,
-      pending)` and its `--json` item `{"registry", "path", "pending": [<id>]}`. The title is read by one walk of that
-      Ledger's commits, for such a candidate alone.
-    - Every other candidate keeps `tessr adopt <path>` alone, with the words that say an adoption is for good,
-      whatever the Registry holds pending, and the hook adopts it as before. The choice of the table below stays
-      that of an unbound Entry.
-    - **Why no choice for a file that states no id.** A branch of a busy repository always holds entries pending
-      from other branches. Asked of every new file there, the question would make a choice of the one-action line
-      on most of them, and would print `tessr relink` onto another branch's Entry for a file that has nothing to
-      do with it: followed, it binds that Entry to the wrong document.
-    - **The residue, accepted.** A document that was minted, then written again under another name with its id
-      line removed, states no id: it is told to adopt, and takes a second number. Both show: the first stays
-      pending, every Citation of it refused `E-CITE-PENDING`, until it is retired.
-    - **What breaks if this is wrong.** Followed as printed, the relink of a file numbered by hand binds another clone's
-      Entry to it: `DEC-1`, minted and not landed in clone a, became clone b's document, and a's next check asked for it
-      back. With the same title in both, it still does. The line is written in the tree's Moves file, which the change's
-      review reads, and it records nothing in the Ledger before it lands.
-  - **What breaks if this is wrong.** An agent that writes a scratch file into a Registry's folder and follows
-    `next:` gives it a number on the remote, before any review. That costs one retired row. The other default
-    costs a record that is in no Registry and that no check reports.
-  - **The User guide.** The learning path follows `next:`: the opening of UG-7.1 shows a finished record, written
-    by hand with no number, adopted as its `next:` says; the draft that is no decision yet, moved out of the
-    folder or written as a draft with `tessr mint --provisional`, goes below UG-2.1's Reference mark with the
-    code's meaning. UG-1.3's "do that first" then holds on every page of the path.
-  - *Amended* (decided and built on 2026-11-29): **the adoption a `next:` names is its plan.**
-    `E-ENTRY-UNREGISTERED`'s `next:` names `tessr adopt <path> --plan` wherever it names `tessr adopt <path>`: alone,
-    after `git mv <path> <new path> && `, as the second action of the named choice, and in the line the amendment of
-    2026-11-28 above prints at once. The plan writes nothing and lists the number each file would get, as built, then
-    ends on a `next:` that is the apply, `tessr adopt <path>`, its operands those typed, written from the top, as `tessr
-    ledger restore --plan` ends on its own. A plan that refuses, or adopts nothing, prints no apply line. The message
-    keeps `adopting it gives it a number for good`. The rest of this section stands: the action is still the adoption,
-    and only its first step changes.
-    - **Why.** The adoption is the one `next:` that grants for good, and UG-1.3 tells the reader to run every `next:`
-      as printed. With the adoption named bare, the guide must teach that rule and an exception to it, UG-1.3's step 4 and UG-7.1's
-      opening, which plans by hand first: a reader learns to paste, and the one paste with no way back is the one
-      the prose asks them not to make. With the plan, every `next:` runs as printed, and the grant comes one
-      reviewed step later.
-    - **What it costs.** One more command on the daily path of a record written by hand, and an agent that follows
-      `next:` lines reaches the grant on the second line, with the plan read in between.
-    - **What breaks if this is wrong.** With the adoption named bare, the grant stays one paste away: a reader or an agent that
-      follows `next:` gives a number for good to a scratch file, or a second number to a document, before anyone
-      reads what is granted. Built without the apply line, the plan is a dead end: an agent stops, and a person
-      retypes the command, so the plan's `next:` is held byte for byte. The commit hook's adoption under
-      `policy.adopt_on_commit` prints no `next:`, and is unchanged.
-    - **The test that proves it.** Over every `next:` text AC-39's collector reads, none of
-      `E-ENTRY-UNREGISTERED` names `tessr adopt` without `--plan`. On a fixture, the finding's `next:` pasted whole
-      runs the plan, the plan's `next:` pasted whole adopts the file, and `tessr check --tree staged` then passes.
-    - **The User guide, once built.** UG-1.3's "run it as printed" holds for the adoption too: its fourth step and
-      its first form of a `next:` lose the exception they state until then. UG-7.1's opening example runs the
-      `next:` as printed, then the apply line its plan prints. The other chapters take the new lines from the replay.
-- **A named choice.** A `next:` names two actions only for a code of the table below. A code enters it through this
-  section, when both hold: no input the engine reads says which action the writer means; and neither action is the
-  one the order above selects, so a default would be a guess. Its form is two actions, each after its condition, `if <condition>, <action>; if <condition>, <action>`, or
-  `to <end>, <action>; to <end>, <action>`, and `tessr fix` plans no rewrite for it (UG-8.4). A condition that would
-  quote a text that is not plain takes the words of section 2.24.14 in its place.
-
-  | Code | The two actions | Why two |
-  |---|---|---|
-  | `E-CITE-IDENTITY` | `tessr fix renumber --plan <from>=<to>`, `tessr fix confirm <address>` | whether a section moved or was renamed is the writer's knowledge, and each wrong answer is recorded: a false confirmation, or citations rewritten to another section (ADR-6.2) |
-  | `E-RETIRE-STATE`, for an Entry the Moves file relinks | the retirement now, the move kept and landed first | section 2.24.2 (RUL-167.2): the refusal stands between two commands the user gave |
-  | `E-INIT-ASK` and `E-AGENTS-ASK` | the answer at a terminal, the answer in writing | section 2.24.2 and section 2.24.4: who answers is the owner's choice |
-  | `E-RETIRE-BY`, for a successor that a `retire` line ends | the Entry that replaced it, the deletion of its `retire` line | whether the successor was replaced or stays is the writer's knowledge, and each wrong answer is recorded: a chain to the wrong document, or a retirement lost |
-  | `E-ENTRY-UNREGISTERED`, in a Registry holding an unbound Entry whose number the file's name does not state | `tessr relink <id> <path>`, `tessr adopt <path>` | whether the file is that Entry moved or a new document is the writer's knowledge, and each wrong answer is recorded: an Entry bound to another document, whose citations then verify, or one document under two numbers. The commit hook's adoption withholds such a file for the same reason (AC-30) |
-  | `E-ALLOC-ABSENT`, where nothing shows that the numbers are taken (AC-627) | `tessr explain E-ALLOC-ABSENT`, the owner starting the Ledger at a terminal | whether a Ledger ever gave these numbers is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
-  | `E-ALLOC-LANDED` (AC-621) | `tessr explain E-ALLOC-LANDED`, the claim of the landed number, or its relink where this run was just given that number | whether it was written by hand, is a mistake or was lost by the Ledger is known to who landed it; a claim is for good, and over a lost grant it leaves the others lost (ADR-2.2) |
-  | `E-ALLOC-REGRESSION`, where the remote holds no Ledger (AC-628) | the route from a fork, the owner putting the Ledger back at a terminal | whether the remote is a fork, and whether another clone saw later numbers, is the user's knowledge; a wrong put-back gives numbers twice (ADR-2.2) |
-  | `E-ALLOC-REGRESSION`, where the remote's Ledger is behind the mark or on another history (AC-11) | the push, or the plan of a reset, by the owner; a fresh clone | whether the Ledger lost the head or its owner took it back is the owner's knowledge, and a wrong push or reset brings a mistake back for everyone (ADR-2.2) |
-  | `E-ALLOC-REGRESSION`, where the remote holds no Ledger and no one head of the clone records every number, and `E-RESET-HISTORY` for a head that git still holds (AC-636) | the plan of a reset with one `--include <sha>` for each such head, the same with `--unknown released` | the same knowledge: a wrong default frees a lost number, or raises the floor for good (ADR-2.2) |
-  | `E-ALLOC-REGRESSION`, a copy of a Ledger that the Ledger does not contain (AC-644) | the plan of a reset that includes it, or the declaration of its Registry again; its deletion | whether its numbers are this repository's or another's is the owner's knowledge: a wrong deletion loses numbers for good, a wrong reset brings in another repository's (ADR-1.2) |
-  | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out, `tessr adopt <its path> --plan`, and its citations changed | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
-  | `E-ENTRY-UNREGISTERED`, another document at the place of an Entry whose document the Default branch does not hold | `tessr relink <id> <its place>`, a number of its own for the document and its citations | a new number whose title changed and whose first commit a squash or an amend erased leaves the tree that a second document leaves (ADR-5.2) |
-  | `notice[title]`, a changed title whose document the Default branch does not hold, in a tree without the relink line | the same two, the first after `if it is still that document` | the notice stands beside every retitle of a new number, and a line obeyed for a second document would give it the number (ADR-5.2) |
-  | `E-FORM-ROWS` and `E-ADOPT-DUPLICATE`, two rows of one id, one of them under its Entry's title | the two rows made one, a number of its own for the other and its citations | a union merge leaves the same two rows where one branch retitled the row and the other edited it; a wrong mint gives the document a second number (ADR-9.2) |
-  | `E-ENTRY-UNREGISTERED`, a file that holds the text of an Entry whose own file holds another | that own file taken away and `tessr relink <id> <path>`, `tessr adopt <path> --plan` | whether the document was renamed, or rewritten with its old text kept, is the writer's knowledge; a wrong adoption gives the document a second number, a wrong relink takes the number from the page filled in (ADR-5.2) |
-  | `E-ENTRY-UNREGISTERED`, a file that may be the document of an Entry bound to another, the Ledger knowing neither that other file's text nor its title | the same two; where an active Entry is unbound beside them, its relink between the two | the document went back to a name or changed it, and was edited, or a page was written there: the same files, and a wrong answer gives the number to the page (ADR-5.2) |
-  | `E-ENTRY-UNBOUND`, where names changed hands and the files can mean two things: an exchange or a turn, a shift whose first name holds another text, one document put over another's | the two of the table in ADR-5.2, *A number stays with its document when names change hands* | whether the files changed names, or a text was written where it stands, is the writer's knowledge; a wrong relink moves a number that was right, a wrong new title leaves it on the other document (ADR-5.2) |
-  | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
-  | `E-GIT-VERSION` of root's git, `E-ENGINE-UNREACHABLE` of root's remote on this machine (ADR-3.2.2) | the command run as another account; what root does for itself, the update of git or the name of the remote's path in `safe.directory` | `tessr` knows neither whether another account can do the work nor whom root trusts |
-  | `E-CITE-STALE`, a line of `HEAD` with no other alike that now cites another section of the Entry, where its own has moved (ADR-6.2) | the Address its section has now, a word added to the line | whether an earlier repair or the author wrote that Address is the writer's knowledge; a wrong rewrite moves a right Citation, and passes every check |
-  | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
-  | `E-CITE-STALE`, `E-CITE-IDENTITY` and `E-CITE-DROPPED`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash, or `correct or remove the citation` for a section that was dropped; what keeps the line, `nothing to do`, or in a squash the `mv` and the commit of ADR-6.2, where no finding of a number's document stands | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. For one line the conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. For several, each says what it takes: `to repair all 3 lines`, `to repair each line that has a rewrite` or `to repair the citations of <address>`, then `to keep all 3 as written, <address> being "<new title>" now`. Where the Address holds nothing now, the first action stands alone, `if the section moved:` before a `tessr fix renumber` |
-  | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
-
-- *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in
-  `citations.debt` names the exclusion beside the adoption.** A candidate that `citations.debt` lists, and that no
-  earlier row of the first table names, takes the named choice of the row above, as `E-FORM-NAME`'s names the
-  exclusion after its rename (ADR-5.2), above the view in no commit included:
-
-  ```
-    next: if it is a record: tessr adopt docs/decisions/expiry.md --plan; if it is not: exclude it in registries.decisions.storage.exclude
-  ```
-
-  - **Why.** A file `init` keeps as debt inside a storage folder is a candidate (section 2.25): debt covers its
-    Citations' findings and never `E-ENTRY-UNREGISTERED`, so every commit that changes it is refused, and the one
-    route the line offered numbers it for good. The ruling of 2026-11-26 above rejected the move out of the folder,
-    which no command runs and which leaves a finished record silent. The exclusion is another act: an edit of the
-    configuration, which lands alone on the Default branch and is read in its review (ADR-8.2), and which the line
-    offers only under its condition. Neither action is the one the order above selects, one granting a number and
-    the other editing the configuration, so the code enters the table.
-  - **Why only a file listed in `citations.debt`.** The list is the owner's own word, given to `init` or `setup
-    declare`, or written by hand, that the file is older material kept as it is: whether it is a record is open,
-    and the engine reads that word. Every other unregistered candidate is a file written into a folder of records
-    since, almost always a record, and the ruling of 2026-11-26 stands for it: its `next:` stays `tessr adopt <path>
-    --plan` alone, the line of a candidate above the view in no commit included.
-  - **The grammar holds.** Split at `; `, the first clause's text after its last `: ` is `tessr adopt <path>
-    --plan`, a command line naming the adoption with `--plan`; the second's, `exclude it in
-    registries.<key>.storage.exclude`, starts with no command word, so that clause is words: it names no command
-    and offers no alternative, holding no `, or ` and opening with no `or `. The test of a named choice as first
-    built, each clause `<prose>: <command>` or prose holding no `: `, reads the second clause as prose after its last
-    `: `; the re-ruled grammar below, under which prose may hold `: `, reads it as words: the test of a named choice
-    reads a choice opening `if it is a record: ` with it, and is proven on this line.
-  - **The rest stands.** The rows with a relink, `tessr sync`, the move back and the rename of a released number
-    keep their lines. The choice beside an unbound Entry keeps its two clauses, the relink or the adoption: a third
-    breaks the form of two. The message keeps `adopting it gives it a number for good`. The code's meaning, which
-    `tessr explain` prints, keeps its last sentence, `A file that is no entry does not belong in the folder: move it
-    out, since a number is given for good.`: it stays true of a debt file, which the exclusion takes out of the
-    Registry's candidates where the move takes it out of the folder, both leaving it unnumbered.
-  - **`init` and `setup declare` say the same** for such a file. Wherever they print the question of a unit
-    (section 2.25.3), each file of the unit that would be an unregistered candidate of a Registry the run declares
-    gets one line after the question, whatever the answer: in a plan after the question's line, at a terminal once the
-    question is answered the first time. The unit's `--json` item lists those files under `"unregistered"`, each
-    `{"path", "registry"}`, and a terminal's question carries their lines as `"after"`:
-
-    ```
-    doc/adr/legacy-notes.md is a candidate of registry adr that debt does not cover, so every commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr adopt doc/adr/legacy-notes.md --plan; if it is not: exclude it in registries.adr.storage.exclude
-    ```
-
-  - **What breaks if this is wrong.** With the adoption alone, a page `init` kept as debt blocks every edit, and an agent that
-    follows the line numbers it for good. Followed without reading, the second clause leaves a finished record with
-    no number and no finding; the configuration's diff, which lands alone, is the one place that shows it. Widened
-    to every unregistered candidate, the choice would sit on the commonest finding a newcomer meets, a record just
-    written by hand, and an agent that reads past the first condition would exclude it.
-
-- **The other 155**, the table's own texts among them. Each is reduced to one action by the order above, or enters
-  the table through this section, with its reason. The order decides most without a judgement: a clause that only names a read (`; to list them:
-  tessr status`) leaves the line, or is the action when the edit needs what it prints; a pair of which one edits the
-  configuration, removes the text or grants a number keeps the other. A pair of two edits of the configuration
-  itself, or of two forms of one request, is not decided by the order: it is decided here, code by code, before it
-  is built.
-- **The test that proves it.** Over every `next:` text AC-39's collector reads from the package's source: none
-  holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or `; otherwise`, except a text whose code
-  is in the table, which holds exactly two conditions. The judge is proven first on planted texts, one per pattern.
-  And on fixtures: the four rows of `E-CITE-UNKNOWN`'s table, each `next:` byte for byte, the first run pasted whole
-  from the commit hook's output and ending with the second row's.
-- **What breaks if this is wrong.** An agent takes the first clause of a choice. In `E-CITE-UNKNOWN`'s line today
-  that is `correct it`, on an id another clone may have been granted an hour ago; in others it is `remove the
-  citation`, which deletes a true sentence to clear a finding. And if the order above picks wrongly for a code, the
-  line prescribes the wrong edit with the confidence of a single action: so a pair the order does not decide is
-  never reduced by the implementation's own choice.
-- **The User guide, once built.** UG-1.3 and UG-7.1 stand as written. UG-8.4 names the table above in place of
-  `E-CITE-IDENTITY` alone. UG-1.2's row and every chapter that shows `E-CITE-UNKNOWN` take the new lines from the
-  replay.
-- *Amended* (decided on 2026-11-27, built on 2026-11-27): **the command of a `next:` follows its last `: ` and ends
-  its clause.** The guide tells the reader to run the `next:` line (UG-1.3), and a reader, a person or an agent, must
-  find the command in it by one rule: a command never follows `, `, as in `if the section moved, tessr fix renumber
-  --plan …`. The amendment after this one holds the grammar of a line, the clause of the test that judges it and the
-  sentence for UG-7.1.
-  - **A condition is prose.** A `next:` that names its case writes it before the command, and `: ` between them,
-    never `, `:
-
-    ```
-      next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>; if it was taken out: take this citation out
-    ```
-
-  - **A named choice is two such clauses**, joined by `; `, each of the form `<prose>: <command>` or `<prose>` alone.
-    The rule then holds per clause: a clause's command follows the clause's last `: ` and ends the clause. The form of
-    the table above reads `if <condition>: <action>; if <condition>: <action>` and `to <end>: <action>; to <end>:
-    <action>`, in place of its commas.
-  - **`E-CITE-IDENTITY` plans both routes.** The guide's steps run `tessr fix confirm --plan` before `tessr fix
-    confirm` (UG-8.4), and the `next:` skips that plan while it plans the other route. Both clauses plan. The exact
-    line:
-
-    ```
-      next: if the section moved: tessr fix renumber --plan DEC-3.decision=<its new address>; if it is the same section renamed: tessr fix confirm --plan DEC-3.decision; if it was taken out: take this citation out
-    ```
-
-    The table's row reads `tessr fix renumber --plan <from>=<to>`, `tessr fix confirm --plan <address>`.
-    *Amended*: its third clause is for a section taken out. The two others are false then, and an agent that obeyed one
-    confirmed another section in its place (ADR-6.2). It has no command: the edit is the author's, and nothing is
-    recorded.
-  - **`E-BRIEF-TERM` never names a mint.** A `next:` that reads `if you meant Cache, tessr brief Cache; else
-    tessr mint lexicon "Cahce"` offers, by its `else`, to declare the typo as a name, for good. A refused `brief` is
-    answered by the brief the reader meant (the order above, item 4), and a grant is a decision above the refusal.
-    The exact lines, with one suggestion, with several, and with none in a project whose Global registry has the key
-    `lexicon`:
-
-    ```
-      next: tessr brief Cache
-      next: run the did you mean line that names what you meant
-      next: list the declared names: tessr status lexicon
-    ```
-
-    The line with no Global registry declared, and the hand-over to `tessr explain` for a code or a word of
-    `tessr`'s own output, are unchanged; the first is a pair of two forms of one request, decided with the other 155.
-    This replaces ADR-10.2's sentence on the `next:` of a refusal with suggestions.
-  - **The test that proves it.** Over every `next:` text AC-39's collector reads, and over each `next:` the error-code
-    fixtures print, as rendered: no text holds `, tessr ` or `, git `; a text of the table above holds exactly one `; `,
-    that of `E-CITE-IDENTITY` two where a section holds the Address, and each clause passes alone, by the clause's test
-    of the amendment after this one. The judge is proven first on planted texts: a command after a comma, and a title
-    that holds `: `. And on fixtures, the three lines of `E-BRIEF-TERM` and the line of `E-CITE-IDENTITY` above, byte
-    for byte; no `next:` of `E-BRIEF-TERM` holds `tessr mint`.
-  - **What breaks if this is wrong.** An agent that cuts a `next:` at its last `: ` runs half a title as a command,
-    which is why a separator counts outside quotes (the amendment after this one). And a command after a comma is
-    found by no rule: the same agent runs nothing, or the words before it.
-  - **The User guide, once built.** UG-7.1's third item takes the sentence of the amendment after this one.
-    UG-4.1 loses its sentence on
-    the brief named before the mint, and its example, UG-8.4's and UG-9.3's take their lines from the replay.
-- *Amended* (decided on 2026-11-27, built on 2026-11-27): **a clause of a `next:` carries a command or carries none,
-  and its text says which.** Prose may hold `: `: of the 923 `next:` texts and parts of texts AC-39's collector
-  read on 2026-11-27, 93 held prose after their last `: `, a reason, a value to write or a list (`nothing to do: the
-  row's names are bound`), and they stay as written, since a reader needs one rule that finds the command, not a
-  line without colons. The 28 that named a command inside prose, after no `: ` (`run tessr setup converge`), are
-  reworded below. This amendment holds the grammar of a line, the clause of the test that judges it and the
-  sentence for UG-7.1; the rest of the amendment above stands.
-  - **A line is one clause, or several joined by `; `.** Each clause has one of three forms:
-
-    ```
-      <command>
-      <prose>
-      <prose>: <command>
-    ```
-
-  - **The command words** are a closed list: `tessr`, `git`, `mv`, `mkdir`, `pip`, `lsof` and `uv`. A clause starts with
-    a command word when it starts with one of them and a space. A program enters the list through this section.
-  - **How a clause is read**, by the first of these that holds:
-    1. it starts with a command word: the clause is a command line, whole;
-    2. the text after its last `: ` starts with a command word: that text is the clause's command line, and ends
-       the clause;
-    3. else the clause is prose. It carries no command, and may hold `: `.
-
-    A command line is AC-39's: commands joined by ` && `, each starting with a command word, and nothing after the
-    last, neither `, then …`, `, or …` nor a gloss.
-  - **A separator counts outside quotes.** A `; ` or a `: ` inside a quoted operand separates nothing: `tessr mint
-    decisions "Cache: reads"` is one command. An operand that holds either holds a space, so the function that
-    writes every operand of a suggested command (UG-20.1) has quoted it: no writer of a line has a rule to keep.
-  - **Prose names no command.** No clause holds a command word followed by one of its program's commands anywhere
-    but at its start or after its last `: `. A step with no command to give is said in words, and may name a verb
-    of `tessr` as a word: `retire the number`, `converge once`, `by a push`.
-  - **A reader runs the command a clause ends on, so the clause is written for that:**
-    - a clause that offers an alternative carries no command. A clause that holds `, or ` outside quotes, or
-      opens with `or `, is prose: a command after its last `: ` would be one branch's, and the reader would run
-      that branch;
-    - the command does no harm run first. It is the first step of the route the prose names, or it refuses until
-      the steps before it are done.
-  - **A line to write is a value, and no command.** Where a clause ends on text the reader writes into a file,
-    and that text starts with a command word, it stands between double quotes, as a value does (section 2.24.11):
-    the reader would run it otherwise. The two lines of `notice[hook]`, each before and as ruled:
-
-    ```
-      next: make it the first command of that hook, after its #! line: tessr system pre-commit || exit $?
-      next: make it the first command of that hook, after its #! line: "tessr system pre-commit || exit $?"
-      next: make this line the first command of that hook, or add it to the configuration of the tool that runs it: tessr system pre-commit || exit $?
-      next: make this line the first command of that hook, or add it to the configuration of the tool that runs it: "tessr system pre-commit || exit $?"
-    ```
-
-    Run as a command, the line ends the reader's shell when the check refuses. The other values the build writes
-    after a last `: ` start with no command word: a field's label starts with `**`, a table with `[`, a line of the
-    Moves file with its own first word.
-  - **A route of two commands with a step between them is two clauses**, the second opening with `then`. The
-    second command comes after a landing, an edit or a reading, so ` && ` cannot join them, and each ends its own
-    clause. A named choice stays two clauses, each after its condition, as above.
-  - **The 28 lines that named a command in prose**, each before and as ruled, with the values of one run. A line
-    that offers an alternative becomes prose (rows 11, 15, 19, 22 and 25), or keeps the command both branches lead
-    to in a `then` clause (rows 12 and 13): its reduction to one action is decided with the other 155.
-
-    | | Code | Before | Ruled |
-    |---|---|---|---|
-    | 1 | the landing line of `setup agents` and `setup converge` | `git add AGENTS.md && git commit -m "Set up Tessera for agents" && git push origin main` | unchanged: a command line, whole. On another branch, `git add AGENTS.md && git commit -m "Set up Tessera for agents", then land that commit on main (merge or pull request)` reads `git add AGENTS.md && git commit -m "Set up Tessera for agents"; land that commit on main (merge or pull request)` |
-    | 2 | `E-MCP-CLIENT` | `add "claude-code" to [mcp] clients in .tessera/registries.toml on the default branch, then git fetch` | `add "claude-code" to [mcp] clients in .tessera/registries.toml on the default branch, then fetch it: git fetch`; with no `[mcp]` table, `add an [mcp] table with clients = ["claude-code"] to .tessera/registries.toml on the default branch, then fetch it: git fetch` |
-    | 3 | `E-MCP-CLOSED` | `a human runs tessr system mcp open, then the agent host starts the server again` | `a human opens the MCP door, then the agent host starts the server again` |
-    | 4 | `E-CHECK-CONFLICT`, in a File registry of heading rows | `before you edit it, show each side whole with git checkout --conflict=diff3 -- docs/tasks.md; keep both sides' rows, each heading with its own lines, delete the marker lines, then git add docs/tasks.md` | `keep both sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md` |
-    | 5 | `E-MIGRATE-STATE`, three places | `bind each first, a moved entry with tessr relink <id> <path>, a new document with tessr adopt <path>` | `bind each first, as its own finding says: tessr check --tree worktree`; after `rename each unnumbered file to its id, and`, the same words |
-    | 6 | `E-REWRITE-FILTER` | `edit the citation by hand, then run tessr check --tree worktree` | `edit the citation by hand, then check it: tessr check --tree worktree` |
-    | 7 | `notice[links]` | `fix them, each listed by tessr status --json, then remove check_links = false from [registries.notes]` | `list them: tessr status --json; then fix each, and remove check_links = false from [registries.notes]` |
-    | 8 | `notice[shape]` | `fix them, each listed by tessr status --json, then set enforce = "all" in [registries.tasks.shape]` | `list them: tessr status --json; then fix each, and set enforce = "all" in [registries.tasks.shape]` |
-    | 9 | a rewrite onto a retired Entry that has a successor (section 2.24.1) | `if it means the retired DN-1, write DN-1; if it means its successor, write DN-7; read them first with tessr brief DN-1` | `if it means the retired DN-1, write DN-1; if it means its successor, write DN-7; read them first: tessr brief DN-1` |
-    | 10 | a rewrite onto a removed or a retired Entry (section 2.24.1) | `if it means the removed DN-1, read it first with tessr brief DN-1, then write DN-1, which cites a removed entry` | `if it means the removed DN-1, read it first, then write DN-1: tessr brief DN-1`; the example clause and the fixture clause follow it as built |
-    | 11 | `E-MINT-EXISTS` | `keep it as ADR-7, or move it away and run tessr retire ADR-7` | `keep it as ADR-7, or move it away and retire ADR-7` |
-    | 12 | `E-CHECK-LEDGER`'s undecided row of a File registry, on a branch | `land the declaration without the unnumbered rows of docs/tasks.md, or with each row stating its number; then tessr setup converge, and tessr adopt docs/tasks.md` | `land the declaration without the unnumbered rows of docs/tasks.md, or with each row stating its number; then converge and adopt it: tessr setup converge && tessr adopt docs/tasks.md` |
-    | 13 | the same, for a file of a directory Registry | `land the declaration without docs/notes/kickoff.md, or with a name stating its number; then tessr setup converge, and tessr adopt docs/notes/kickoff.md` | `land the declaration without docs/notes/kickoff.md, or with a name stating its number; then converge and adopt it: tessr setup converge && tessr adopt docs/notes/kickoff.md` |
-    | 14 | `E-MOVE-KIND` | `move its one file with tessr registry move tasks --path <path>` | `move its one file: tessr registry move tasks --path <path>` |
-    | 15 | `E-PURGE-DECLARED` | `remove [registries.decisions] from the configuration on the default branch first, or run tessr ledger reset decisions --plan` | `remove [registries.decisions] from the configuration on the default branch first, or reset it and keep it declared` |
-    | 16 | `E-RESET-HISTORY`, in Local mode | `restore commit 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e, then tessr ledger reset decisions --plan --include 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` | `restore commit 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e, then plan the reset with it: tessr ledger reset decisions --plan --include 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` |
-    | 17 | `E-SYNC-CONFLICT` | ``restore the first line `# DEC-draft-3f9a1c-2 — <title>`, then run tessr sync`` | `restore the first line "# DEC-draft-3f9a1c-2 — <title>", then sync again: tessr sync`, its value between double quotes (section 2.24.11) |
-    | 18 | `E-PURGE-PREFIX` | `restore [registries.decisions] on the default branch and converge once, which records its prefix, then remove its declaration and tessr ledger purge decisions --plan` | `restore [registries.decisions] on the default branch and converge once, which records its prefix, then remove its declaration and plan the purge again: tessr ledger purge decisions --plan` |
-    | 19 | `E-ALLOC-REGRESSION`, a malformed floor | `restore refs/tessera/floor/DEC to a floor commit this build wrote with git push, or purge again` | `restore refs/tessera/floor/DEC to a floor commit this build wrote, by a push, or purge again` |
-    | 20 | `E-ALLOC-REGRESSION`, a floor ref that holds no floor | `restore refs/tessera/floor/DEC to the last floor commit of its prefix with git push` | `restore refs/tessera/floor/DEC to the last floor commit of its prefix, by a push` |
-    | 21 | `E-ALLOC-REGRESSION`, a counter ref that holds another Ledger | `restore refs/tessera/alloc/decisions to the last ledger commit of decisions with git push` | `restore refs/tessera/alloc/decisions to the last ledger commit of decisions, by a push` |
-    | 22 | `E-CLI-USAGE`, `retire --name` beside an id or a reason | `retire the entry with tessr retire <id>, or the name with tessr retire --name "<name>"` | `retire the entry by its id alone, or the name with --name alone` |
-    | 23 | `E-CLI-USAGE`, a command line no command takes | `run tessr --help` | `tessr --help` |
-    | 24 | `E-LSP-RENAME` | `run tessr check, then rename again` | `check the tree, then rename again: tessr check` |
-    | 25 | `E-CONFIG-SOURCE`, the working tree's file absent | `run tessr init, or restore the file` | `restore the file, or declare the registries again with init` |
-    | 26 | `E-ALLOC-REGRESSION`, the Ledger ref absent | `run tessr setup converge` | `tessr setup converge` |
-    | 27 | `E-CHECK-CONFLICT` | `keep what each side means between the markers, delete the marker lines, then git add docs/tasks.md` | `keep what each side means between the markers, delete the marker lines, then stage the file: git add docs/tasks.md` |
-    | 28 | `E-ADOPT-CONFIG` | `commit the change to .tessera/registries.toml and push it to origin main, then tessr adopt docs/decisions/DEC-9.md` | `commit the change to .tessera/registries.toml and push it to origin main, then adopt again: tessr adopt docs/decisions/DEC-9.md` |
-
-    - Row 3 names no command. An agent reads this refusal, and the command a clause ends on is the one it runs:
-      the door a human closed is not opened by the agent it stopped. `tessr explain E-MCP-CLOSED` names `tessr
-      system mcp open`.
-    - Row 4 loses `git checkout --conflict=diff3`. That command rewrites the file and loses a resolution already
-      begun, so no clause ends on it; the code's meaning names it, for before the first edit. This replaces the
-      line section 2.18 gives a File registry of heading rows.
-    - Row 5 names the read whose findings carry each command: every unbound Entry and every Unregistered file has
-      its own `next:`, with its id and its path filled.
-    - Rows 9 and 10 keep section 2.24.1's choice. Row 10 loses `, which cites a removed entry`: its message says so.
-  - **The route a landed purge prints** ends each clause on one command. The first clause ends on the move of the
-    Horizon, the step that makes it the first route: a clause that ended on the declaration would give, run first,
-    the second route, and keep the numbers taken. For a directory Registry, before and as ruled:
-
-    ```
-      next: to number DEC from 1 again: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e, land it, then mkdir -p docs/decisions && tessr setup declare docs/decisions --key decisions --prefix DEC; to keep its numbers taken: mkdir -p docs/decisions && tessr setup declare docs/decisions --key decisions --prefix DEC
-      next: to number DEC from 1 again, move the horizon and land that move before you declare it again: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e; to keep its numbers taken, declare it again: mkdir -p docs/decisions && tessr setup declare docs/decisions --key decisions --prefix DEC
-    ```
-
-    For a File registry or the Global registry, which no command declares, the first clause is the same, and the
-    second reads:
-
-    ```
-      to keep its numbers taken, restore the table declaring tasks, which this prints, and land it: git show 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e:.tessera/registries.toml
-    ```
-
-    The route is a named choice, and enters the table above as the row of `tessr ledger purge`, once it has landed: the
-    Horizon moved before the declaration, or the declaration alone. Whether the purged numbers are given again is the
-    owner's decision (ADR-6.2), and no input the engine reads says it.
-  - **`E-ADOPT-KNOWN`, for a retired Entry's file with no successor recorded** (UG-9.3), before and as ruled:
-
-    ```
-      next: the file is SPEC-2, retired: to give the document a new number, rename it, adopt it under its new name and land the move, then name its successor: git mv <file> <new name> && tessr adopt <new name>, then tessr retire SPEC-2 --by <its new id>
-      next: the file is SPEC-2, retired: to give the document a new number, rename it and adopt it under its new name: git mv <file> <new name> && tessr adopt <new name>; then land the move, and name its successor: tessr retire SPEC-2 --by <its new id>
-    ```
-
-    The second command refuses `E-RETIRE-BY` until the move has landed. With a successor recorded, the line is
-    its first clause alone, unchanged; for a file the git index does not hold, `mv` stands for `git mv`.
-  - **Thirteen lines more put a second command after a comma or inside the prose**, and take the same forms:
-
-    | Code | Before | Ruled |
-    |---|---|---|
-    | `E-RELINK-STATE`, a released Entry | `adopt the document with tessr adopt: it receives a new id` | `adopt the document, which receives a new id: tessr adopt docs/decisions/DEC-9.md`, the path the one given to `relink` |
-    | `E-DECLARE-MIXED`, two places | `land or undo the configuration change in flight, which git diff origin/main -- .tessera/registries.toml shows, then declare again: tessr setup declare docs/specs --key specs --prefix SPEC` | `see the configuration change in flight: git diff origin/main -- .tessera/registries.toml; then land it or undo it, and declare again: tessr setup declare docs/specs --key specs --prefix SPEC` |
-    | `E-HORIZON-MIXED` | `land or undo the configuration change in flight, which git diff -- .tessera/registries.toml shows, then move the horizon: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` | `see the configuration change in flight: git diff -- .tessera/registries.toml; then land it or undo it, and move the horizon: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` |
-    | `E-DETECT-MIXED` | `land the form change of specs in flight first, which git diff -- .tessera/registries.toml shows, then: tessr setup detect specs` | `see the form change of specs in flight: git diff -- .tessera/registries.toml; then land it, and detect again: tessr setup detect specs` |
-    | `E-CHECK-START`, a baseline that does not descend from the Horizon | `move the identity baseline first: declare [identity] baseline = 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e and land it alone, then tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` | `move the identity baseline first, declare [identity] baseline = 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e and land it alone, then move the horizon: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` |
-    | `E-RETIRE-STATE`, its second route | `to keep the move, land the line on main, then record it: tessr sync, then retire it: tessr retire ADR-3 --reason obsolete --force` | `to keep the move, land the line on main, then record it and retire it: tessr sync && tessr retire ADR-3 --reason obsolete --force` |
-    | `E-MIGRATE-FORM`, and the form line of `setup detect` | `correct the citations this form moves in the same commit, and renumber each E-CITE-IDENTITY the fix leaves: tessr fix, then tessr fix renumber --plan <address>=<its new address>` | `correct the citations this form moves in the same commit: tessr fix; then renumber each E-CITE-IDENTITY the fix leaves: tessr fix renumber --plan <address>=<its new address>` |
-    | `E-CONFIG-SOURCE`, a Global registry declared before any Registry | `declare your registries first, then the Global registry: tessr init, then tessr setup declare docs/lexicon.md --global` | `declare your registries first: tessr init; then the global registry: tessr setup declare docs/lexicon.md --global` |
-    | `E-PURGE-CONFIRM`, and the same line of `ledger reset` and of `setup clear` | `read the plan, then confirm it with its digest: tessr ledger purge decisions --plan, then tessr ledger purge decisions --confirm decisions --digest <its digest>` | `read the plan: tessr ledger purge decisions --plan; then confirm it with its digest: tessr ledger purge decisions --confirm decisions --digest <its digest>` |
-    | `E-CLI-USAGE`, `--by` beside `--release` | `retire it by "Cache" now, and release it once the working tree declares only "Cache": tessr retire --name "Cahce" --by "Cache", then tessr retire --name "Cahce" --release` | `retire it by "Cache" now: tessr retire --name "Cahce" --by "Cache"; then release it, once the working tree declares only "Cache": tessr retire --name "Cahce" --release` |
-
-    In the landing lines of section 2.19's table that end on a command, built from their parts at run time, `, then `
-    after a command line reads `; then `, and the command they end on follows `: `, as in `git add
-    .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on main (merge or
-    pull request), and run it again: tessr mint decisions "Cache reads"`.
-  - **The lines that offer an alternative and name a command** are ruled by the amendment of 2026-12-01 below:
-    `move the file away, or adopt it: tessr adopt <path>`,
-    `restore <path>, end it with tessr retire <id>, or bind it: tessr relink <id> <path>`,
-    `run the command inside a git clone, or make this directory one: git init`. Each is a choice, one clause per
-    route, each after its condition.
-  - **The test that proves it.** Over every `next:` text
-    AC-39's collector reads, a value filled at run time read as one word, and over each `next:` the error-code
-    fixtures print, as rendered, each clause, the line split at every `; ` outside quotes:
-    - that starts with a command word is a command line by AC-39's test of one;
-    - else, whose text after its last `: ` outside quotes starts with a command word, ends with a command line by
-      the same test, and the prose before it names no command, holds no `, or ` and does not open with `or `;
-    - else names no command.
-
-    A clause names a command where a command word is followed by a word its program takes as a command:
-    `git cannot prove` names none, and `inside a git clone` names one. The judge is proven first on planted texts: a
-    command after a comma, a command in prose with no `: `, a second command in the prose of a clause that ends on one,
-    an alternative before a command, a line to write that starts with `tessr` and stands in no quotes, a reason after
-    the last `: `, which passes, and a quoted title that holds `: ` and `; `, which passes. The lines of the two tables
-    above, of `notice[hook]`, of the purge and of `E-ADOPT-KNOWN` are fixtures, byte for byte. The other clauses of the
-    test above stand.
-  - **What breaks if this is wrong.** If the list of command words lacks a program a line starts a command with,
-    a reader takes that command for prose and runs nothing: the build's lines start a command with these seven and
-    no other, and an eighth enters through this section. If a clause that offers a choice ends on one branch's
-    command, an agent runs that branch: `E-MINT-EXISTS`'s line would retire a number to answer a file it could
-    have kept. And a `then` clause whose command runs before its step is done must refuse or change nothing, or
-    the route has skipped a landing in silence: the purge's first route ends on the Horizon for that reason.
-  - **The User guide, once built.** UG-7.1's third item reads: "its last line, `next:`, what to do. The line is
-    one clause, or several joined by `; `. A clause that starts with `tessr`, `git`, `mv`, `mkdir`, `pip`, `lsof` or
-    `uv`
-    is a command: run it whole. In any other clause, the command is what follows the last `: `, when that starts
-    with one of those words. A clause with no command says what to do in words. A code with two routes prints one
-    clause for each, after its condition (UG-8.4), and a route of two commands prints the second in a clause that
-    opens with `then`". The chapters that show a
-    line of the tables above take it from the replay.
-- *Amended* (decided on 2026-11-27, built on 2026-11-27): **a retired name that nothing replaces is reworded by hand,
-  and its `next:` says so.** `tessr fix name` rewrites a Citation to the successor the Ledger records (ADR-23.2.4):
-  for a name with none it writes nothing and prints `nothing to rewrite`, and the finding stands. So `next: tessr fix
-  name --plan`, printed for a name retired alone with no successor, does not run to the state it promises (section
-  2.24.2).
-  - **The case.** A Citation of a retired name the Judged tree no longer declares, for which no rewrite is proven:
-    - the name was retired alone with no successor, by `tessr retire --name "<name>"` with no `--by`, and its Entry
-      is still live;
-    - or the name was retired with its Entry, and the Entry's chain of successors ends on no bound Global entry.
-
-    The order above then gives its item 3, the edit: item 2 has no rewrite to offer.
-  - **The exact lines**, for an alias `Withdrawn`, retired with no successor:
-
-    ```
-    tessr: error[E-CITE-NAME-RETIRED]: docs/notes.md:3:5: "Withdrawn" is a retired name with no successor, and this tree no longer declares it; expected no retired name, found the retired name "Withdrawn".
-      next: write it as a common word, in lower case or in other words
-    ```
-
-    - The message gains `with no successor`: it is what is true of this finding, and why the line names no command.
-    - `expected` reads `no retired name` in place of `a name this tree declares`. Citing another name is one way
-      out, and the usual one is to cite none.
-    - A name retired with its Entry keeps its message, `, retired with its entry` and the chain, and takes
-      this `next:` in place of `rewrite the line, or quote the name in a code span`.
-    - A name with a successor keeps `next: tessr fix name --plan`. A name retired with its Entry whose chain ends
-      on a bound Global entry keeps `next: tessr fix name "<old name>" "<new name>" --plan`.
-  - **Lower case is offered only where it clears the finding.** A name is matched in its declared case
-    (ADR-23.2.3), so the same word in lower case cites nothing. The line reads `next: write it in other words`
-    where that does not hold: the name holds no upper-case letter, or its lower-case form is a name the Ledger
-    binds, active or retired. The engine holds both facts, so it derives the line from the name and never leaves
-    the reader to test it.
-  - **One action, and no named choice.** Lower case and other words are two manners of one edit, the span reworded
-    so that it cites nothing. Neither is recorded, and both leave the same graph, so the code does not enter the
-    table above.
-  - **Where the rest goes.** The code's meaning, which `tessr explain E-CITE-NAME-RETIRED` prints, names the ways
-    out: with a successor, `tessr fix name` rewrites the Citation; with none, the word is written as a common word;
-    to cite another name in its place, `tessr fix name "<old name>" "<new name>"`; to quote the former name, a code
-    span.
-  - **A name of another repository.** A retired name of a Scope with no successor, and a released one, print
-    `next: write the words you mean`, and the message already says that the name is retired or released in that
-    Scope. This replaces the wording ADR-33.2.11 gives that line.
-  - **The test that proves it.** On a fixture whose Global registry declares `Withdrawn` as an alias of a live
-    Entry, the alias retired with no `--by`, its row no longer holding it, and one prose line that writes it,
-    staged:
-    - `tessr check --tree staged` prints the two lines above byte for byte, and no `next:` of its output holds
-      `tessr fix name`;
-    - with the word written in lower case on that line and staged, the check exits 0, so doing what the `next:`
-      says clears the finding;
-    - a name declared in lower case, and a name whose lower-case form another row declares, each print `next: write
-      it in other words`;
-    - a name retired with `--by` keeps `next: tessr fix name --plan`, and that command rewrites its Citation;
-    - the foreign line is `next: write the words you mean`, byte for byte.
-  - **What breaks if this is wrong.** A reader told to write lower case where the lower-case word is itself a name
-    cites another Entry and reads green: so the line is derived, and the test holds the two exceptions. And "other
-    words" changes a sentence, which only its writer can judge: so no `fix` makes this edit, and no plan lists it.
-  - **The User guide, once built.** UG-1.2's row for a retired name, UG-12.4 and UG-20.3's row of the code state
-    the two lines beside `tessr fix name --plan`, and say which names take which.
-- *Amended* (decided on 2026-11-29, built on 2026-11-29): **`uv` is a command word, and the shallow clone's line starts
-  with its command.** Two lines broke the grammar above, and a reader who follows UG-7.1 misread each:
-  - **`E-HOOK-TESSR`.** Every hook Tessera writes prints `next: uv tool install tessr` when the PATH git gives it holds no `tessr` (section 2.18). The line
-    is one command, whole: with `uv` no command word, the grammar reads it as prose and its reader runs
-    nothing. AC-39's collector never reads it: the hook writes the line inside a shell string, so the test judges
-    it from the constant the hook writes it from.
-  - **`E-CHECK-SHALLOW`.** A line `next: fetch the full history, or check out with fetch-depth 0 in CI: git
-    fetch --unshallow` holds `, or ` in its clause, so the grammar reads it as prose, and a reader who runs what
-    follows its last `: ` takes the command for the second branch, the CI's, while it makes the first.
-  - **The ruling.**
-    - The command words are `tessr`, `git`, `mv`, `mkdir`, `pip`, `lsof` and `uv`. In prose, `uv` names a command
-      only before `tool`, as `pip` names one only before `install`: `tool` is the one `uv` command a line gives.
-    - The shallow clone's line reads, exactly:
-
-      ```
-        next: git fetch --unshallow; in CI, check out with fetch-depth 0
-      ```
-
-      Its first clause is a command line, whole, and item 1 of the order above: the unshallow brings what this
-      clone lacks, here and in CI. Its second clause is prose after its condition, and names no command: a CI
-      checkout is shallow again at every run, so the lasting fix there is the workflow's `fetch-depth`, an edit only
-      its writer makes. The line holds no `, or `, so no reader runs one branch for another.
-  - **The test that proves it.** The command words of tests/doors/test_cli_next_paste.py hold `uv`, and its
-    reader of prose reads `uv` before `tool` as a named command. `check` on a shallow clone prints the line above
-    byte for byte. The reader of clauses judges the
-    hook's `next:` too, from the constant the hook writes it from: it passes with `uv` in the list, and is prose
-    without it.
-  - **What breaks if this is wrong.** Without `uv` in the list, an agent at a commit the hook refused reads the
-    install as words, and installs nothing or installs by a route of its own guess. With the shallow line as one clause,
-    a reader who follows the grammar reads prose and runs nothing, and one who runs what follows its last `: `
-    takes the unshallow for the CI's branch: in CI it clears one run and skips the `fetch-depth` edit that lasts.
-  - **The User guide, once built.** UG-7.1 lists seven command words, `uv` among them. UG-1.3's opening shows the
-    shallow line from its replay.
-- *Amended* (decided on 2026-11-30, built on 2026-11-30): **every adoption a line names is its plan, a command follows
-  `: ` or stands alone, and a `then` clause ends on a command.** The test above judges the package's texts, where a
-  command filled in at run time is a value read as one word: `read its last text with {}` passes, and prints `read its
-  last text with git show 8c329f8a8354^:docs/tasks.md`. A reading, on 2026-11-30, of the 234 `next:` lines the User
-  guide and the manual print in fenced blocks, by the grammar UG-7.1 teaches, found 22 outside it, four more
-  printing a text that offered an alternative before a command: ten adoptions with no plan, seven commands inside
-  prose and five `then` clauses that ended on words.
-  - **The rules.**
-    1. **An adoption is named by its plan.** Every printed line that tells its reader to run an adoption names
-       `tessr adopt <operands> --plan`: alone, after ` && `, after a landing, in a `then` clause, in a named choice and
-       in a column of a plan. One line is excepted, the plan's own last line, `next: tessr adopt <operands>`, its
-       operands those typed. A command that must follow the grant itself goes in a clause of its own after the plan,
-       `; then, once adopted: <command>`: joined by ` && `, it would run after the plan, before anything is granted.
-    2. **A command stands alone, or follows its clause's last `: `.** The words of a clause name no command, as the
-       amendment of 2026-11-27 rules: `with git show …`, `with tessr system fetch`, `, then answer each file:
-       tessr …` after a command, and `git mv it to …` are each a command inside prose.
-    3. **A clause that opens with `then` ends on a command line.** A last step that no command makes is a clause of
-       words that does not open with `then`: the order of the clauses already says it comes after the one before.
-  - **The lines, before and as ruled**, with the values of the guide's runs. Each source location is where the
-    text is written; a line built from parts names each part.
-
-    | | Code, and where its text is written | Before | Ruled |
-    |---|---|---|---|
-    | 1 | `notice[view]` of `status`, `claim_next` in engine/service.py, its command from `claim` in citations/resolution.py | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions` | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions --plan`; with no merge, the same, from `tessr adopt` |
-    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; after detection's renames, `run each rename: line above; then: ` before it, as built; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: git fetch origin && tessr setup converge && tessr adopt docs/adr --plan`, and the same last clause |
-    | 3 | `E-MINT-EXISTS`, engine/service.py's mint | `move the file away, or adopt it: tessr adopt docs/notes/plan.md` | `move the file away, or adopt it: tessr adopt docs/notes/plan.md --plan`; it stays in the list of texts not reduced |
-    | 4 | `E-ADOPT-KNOWN`, a retired Entry's file, registries/adoption.py | `the file is SPEC-2, retired: to give the document a new number, rename it and adopt it under its new name: git mv <file> <new name> && tessr adopt <new name>; then land the move, and name its successor: tessr retire SPEC-2 --by <its new id>` | the same, `tessr adopt <new name> --plan`; with a successor recorded, `rename it, adopt it under its new name and land the move: git mv <file> <new name> && tessr adopt <new name> --plan` |
-    | 5 | `E-ADOPT-KNOWN`, the file at its Entry's recorded path, registries/adoption.py | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, git mv it to a name of its own and adopt it there` | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, rename it and adopt it there: git mv <file> <new name> && tessr adopt <new name> --plan`, `mv` for a file the git index does not hold |
-    | 6 | a file stating a released number, `renaming_next` in registries/adoption.py | `rename it to a name stating no number, then adopt it there: git mv docs/decisions/DEC-3-cache-reads.md <new path> && tessr adopt <new path>` | the same, `tessr adopt <new path> --plan` |
-    | 7 | `E-ADOPT-CONFIG`, `config_error` in registries/adoption.py | `<landing>, then adopt again: tessr adopt docs/decisions/DEC-9.md` | the same, `tessr adopt docs/decisions/DEC-9.md --plan` |
-    | 8 | a file that is never an Entry, registries/adoption.py | `rename it, then adopt it there: git mv README.md <new path> && tessr adopt <new path>` | the same, `tessr adopt <new path> --plan` |
-    | 9 | a file whose name states a number off the template, registries/adoption.py, both writers | `to adopt it as DEC-9, the number its name states: mv docs/decisions/0009-retry-budget.md docs/decisions/DEC-9-retry-budget.md && tessr adopt docs/decisions/DEC-9-retry-budget.md; or declare …` | the same, each `&& tessr adopt <path>` followed by ` --plan` |
-    | 10 | `E-RELINK-STATE`, a released Entry, registries/adoption.py | `adopt the document, which receives a new id: tessr adopt docs/decisions/DEC-9.md` | the same, `tessr adopt docs/decisions/DEC-9.md --plan` |
-    | 11 | `E-CHECK-LEDGER`'s undecided items, `_refusal` and `_unadopted` in citations/check.py | `tessr setup converge && tessr adopt docs/tasks.md`, and the `then converge and adopt it:` clauses | each `tessr setup converge && tessr adopt <path> --plan` |
-    | 12 | the `after` column of `setup clear`'s plan, recovery/clear.py | `its file never on main: the number stays taken; once its file lands after a reinstall: tessr adopt docs/decisions/DEC-4.md` | the same, `tessr adopt docs/decisions/DEC-4.md --plan` |
-    | 13 | `E-ENTRY-UNREGISTERED` above the view after a fetch, citations/check.py | `DEC-3 was never granted, though the ledgers were just fetched: correct it, or claim it with git merge --ff-only origin/main && tessr adopt docs/decisions/DEC-3-queue-jobs.md --plan` | `DEC-3 was never granted, though the ledgers were just fetched: claim it: git merge --ff-only origin/main && tessr adopt docs/decisions/DEC-3-queue-jobs.md --plan` |
-    | 14 | `E-RESOLVE-REMOVED` and the Citation of a removed Entry of a Temporary registry, registries/entries.py | `read its last text with git show 8c329f8a8354^:docs/tasks.md` | `read its last text: git show 8c329f8a8354^:docs/tasks.md` |
-    | 15 | `E-RESOLVE-PENDING` and `E-CITE-PENDING`, outside Local mode, registries/entries.py | `merge the branch that holds its document first, or fetch origin/main with tessr system fetch, on which it may have landed since this clone last fetched it; if this tree holds the document under another name: tessr relink DEC-3 <its file in this tree>` | `fetch origin/main, on which it may have landed since this clone last fetched it: tessr system fetch; if it has not landed there, merge the branch that holds its document; if this tree holds the document under another name: tessr relink DEC-3 <its file in this tree>`; in Local mode, as built |
-    | 16 | `E-AGENTS-ASK`, `agents_ask_refusal` in foundation/wire.py | `to answer at a terminal: tessr setup agents; to answer in writing, read what it would add: tessr setup agents --plan, then answer each file: tessr setup agents --edit CLAUDE.md` | `to answer at a terminal: tessr setup agents; to answer in writing, read what it would add, then answer each file with --edit or --leave: tessr setup agents --plan` |
-    | 17 | `E-ENTRY-UNBOUND`, no landed commit binding the file, registries/entries.py | `restore docs/decisions/DEC-1-use-postgres.md, end it with tessr retire DEC-1, or bind it: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md` | `restore docs/decisions/DEC-1-use-postgres.md, retire DEC-1, or bind it: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md`; it stays in the list of texts not reduced |
-    | 18 | `E-ENTRY-UNREGISTERED` of a removed number, `_revived` in citations/check.py | `TK-1 was removed by commit 8c329f8a8354: delete this row, or reopen it under a new number: tessr mint tasks "<title>", then move its text there and delete this row` | `TK-1 was removed by commit 8c329f8a8354: delete this row, or reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"`; it stays in the list of texts not reduced |
-    | 19 | `notice[links]` and `notice[shape]`, doors/cli.py | `list them: tessr status --json; then fix each, and remove check_links = false from [registries.notes]` | `list them: tessr status --json; fix each, then remove check_links = false from [registries.notes]`; `notice[shape]` the same, `set enforce = "all" in [registries.decisions.shape]` its last words. This replaces rows 7 and 8 of the table of 2026-11-27 |
-    | 20 | a landing on another branch that ends the line: `_landing_then` with no command after it and the landing of the Moves file in engine/service.py, and the storage change's with nothing to adopt in citations/check.py | `git add .tessera/moves && git commit -m "Record what tessr sync wrote to .tessera/moves"; then land that commit on main (merge or pull request)` | `git add .tessera/moves && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)` (amended on 2026-11-30). A landing followed by `, and <words>: <command>` keeps its `then` |
-    | 21 | `E-CONVERGE-REMOVED`, `removal_next` in registries/converge.py | `…; land that branch, then record it: tessr sync; then remove [registries.decisions]` | `…; land that branch, then record it: tessr sync; once it is recorded, remove [registries.decisions]` |
-
-  - **Why row 13 drops the correction.** The file's name states a number no clone was granted, and section 2.24.7's
-    `E-ENTRY-UNREGISTERED` names the adoption as the one action; the rename stays in the message, `claim it with
-    <claim>, or rename it`, unchanged. Row 15 puts the fetch first, item 1 of the order above: a merge chosen before
-    the fetch merges a branch whose landing the clone has not seen.
-  - **A plan's `next:` is its last line**, after its `digest` and `configuration:` lines, as `adopt --plan` and `ledger
-    restore --plan` print it. `ledger reset --plan` prints `next:` before them, the one plan of the guide and the
-    manual that does: it moves its `next:` last, its text unchanged. A reader who runs a plan's last line runs its
-    next step, wherever the plan was cut.
-  - **The texts that offer an alternative and hold a command after a comma**, `, or tessr retire --name {}`, `, or
-    tessr fix name --plan`, `, then commit the edit` after `git commit -m {}`, and `, or pip install -e <it> for a
-    checkout`, are printed by no page of the guide or the manual; each takes rule 2 with the amendment of 2026-12-01
-    below, which rules it as a choice.
-  - **The test that proves it.** AC-467, over every text of a `next:` in the package's source. The replays
-    hold the lines of the guide and the manual to what the build prints. The clause reader holds rules 1 and 3: a
-    command line that names `tessr adopt` names `--plan`, the apply line of the adoption's plan aside, and a clause that
-    opens with `then` ends on a command line. The judge is proven on rows 2, 13 and 20 as they read before, each
-    refused, and as ruled, each passing.
-  - **What breaks if this is wrong.** A reader who runs the command after a clause's last `: ` runs, on row 1, an
-    adoption that grants for good with no plan read, the one step rule 1 exists to put a review before; on row 15,
-    nothing, since the clause has no `: `, and the fetch that would show the Entry landed is never made. A `then`
-    clause that ends on words tells an agent there is a command to run, and it finds none, or runs the previous one
-    again.
-  - **The User guide, once built.** The chapters take each ruled line from the replays; the prose that quotes one,
-    UG-20.3's row of `E-RESOLVE-PENDING`, UG-1.2's `E-CITE-PENDING` and UG-9.3's `E-ADOPT-KNOWN`, takes it in the
-    same change. UG-7.1 states the three rules, as written on 2026-11-30.
-- *Amended* (decided on 2026-12-01, built on 2026-12-01): **an alternative that ends on a command is a conditional
-  choice, and no clause offers one.** A reader runs the command a clause ends on, so a clause whose words offer an
-  alternative, `A, or B: <command>`, runs branch B for every reader. The package held 23 such texts on 2026-12-01,
-  `E-ADOPT-NAME-NUMBER`'s among them, whose clauses opened with `or `, six of them printed by the guide. Each is a
-  choice: one clause per route, each opening with its condition, `if <condition>: `
-  or `to <end>: `, then the route's command or its words. A route that two steps make keeps its command last, the
-  steps before it in its words. The conditions are the writer's knowledge, which no input the engine reads holds;
-  each code below enters the table of named choices with that reason, and the choice may hold more than two routes
-  where the line held more than two, as `E-ENTRY-UNBOUND`'s already does.
-  - **The lines, before and as ruled.** `{…}` is a value the code formats; the values in plain text are the
-    guide's runs.
-
-    | | Code, source | Before | Ruled |
-    |---|---|---|---|
-    | 1 | `E-ALLOC-REMOTE`, registries/allocator.py | `pass --provisional, or check that this clone reaches the remote: git ls-remote origin` | `if this clone should reach the remote: git ls-remote origin; if you work offline: run the command again with --provisional` |
-    | 2 | `E-CONVERGE-PREFIX`, a ledger no longer declared, registries/converge.py | `declare it in [registries.decisions] to resume that ledger, choose another prefix, or free it by purging that ledger: tessr ledger purge decisions --plan` | `if it is that registry: declare it again in [registries.decisions]; if nothing cites that ledger's ids: tessr ledger purge decisions --plan; if something does: choose another prefix` |
-    | 3 | `E-CONVERGE-PREFIX`, a floor, registries/converge.py | `choose another prefix, or free the floor's numbers by moving the horizon past its purge: tessr setup horizon {read}` | `if nothing cites the purged ids: tessr setup horizon {read}; if something does: choose another prefix` |
-    | 4 | `E-INIT-EMPTY`, engine/service.py | `declare the folder that holds your documents, as a not declared: line above names it: tessr setup declare <folder> --prefix <PREFIX>; or create the conventional one: mkdir -p docs/adr && tessr setup declare docs/adr` | `if your documents are in a folder, as a not declared: line above names it: tessr setup declare <folder> --prefix <PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr` |
-    | 5 | `E-ENTRY-UNBOUND`, its file gone, no landed copy, registries/entries.py | `restore docs/decisions/DEC-1-use-postgres.md, retire DEC-1, or bind it: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md` | `to restore it: put docs/decisions/DEC-1-use-postgres.md back; to bind it to another file: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md; to end it, drafted, if it is superseded: tessr retire DEC-1 --by <its successor>; if it is withdrawn for good: tessr retire DEC-1 --force`, the form the same code takes where its Default branch holds the file |
-    | 6 | `E-ENTRY-UNBOUND`, the index holding its exact move, registries/entries.py | `the index holds its exact move: commit it alone first: git commit -m "Move ADR-1", then commit the edit; or bind it: tessr relink ADR-1 docs/adr/ADR-1-one.md` | `to keep the move git proves, commit it alone, then the edit: git commit -m "Move ADR-1"; to bind it to the new path instead: tessr relink ADR-1 docs/adr/ADR-1-one.md` |
-    | 7 | `E-ENTRY-UNBOUND`, a global Entry, registries/names.py | `restore its row in a declaring file, or retire the entry: tessr retire {id}` | `to keep it: restore its row in a declaring file; to end it, drafted: tessr retire {id}`; for a Registry's table, `restore its registry in .tessera/registries.toml` |
-    | 8 | `E-LINK-TARGET`, a target `.gitignore` excludes, citations/links.py | `if every clone holds it beside the repository, list its pattern in links.untracked; else link a tracked file, or track it: git add -f sibling/README.md` | `if it belongs in the repository: git add -f sibling/README.md; if every clone holds it beside the repository: list its pattern in links.untracked; if neither: link a tracked file` |
-    | 9 | `E-ENTRY-UNREGISTERED`, a removed Entry's file or row, citations/check.py | `TK-1 was removed by commit 8c329f8a8354: delete this row, or reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"` | `if its work is done: delete this row; if it goes on, reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"`; the removing commit stays in the finding's `found` |
-    | 10 | `E-ADOPT-NAME-NUMBER`, registries/adoption.py | `to adopt it as DEC-9, the number its name states: mv … && tessr adopt … --plan; or declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect once .tessera/registries.toml lands on the default branch; or exclude it (registries.decisions.storage.exclude)` | `to adopt it as DEC-9, the number its name states: mv … && tessr adopt … --plan; to number every such file by its name: declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect once .tessera/registries.toml lands on the default branch; if it is no record: exclude it in registries.decisions.storage.exclude`, the middle clause only where the template is offered today |
-    | 11 | `E-NAME-RELEASED`, registries/names.py | `a released name is never bound again: remove "{name}" from the row, or merge the branch whose rows no longer declare it: git merge {merged}` | `if this branch has not merged the release yet: git merge {merged}; if you declared it since: remove "{name}" from the row, since a released name is never bound again` |
-    | 12 | `E-DECLARE-PATH`, the Global registry's file, engine/service.py | `add a table whose header row is \| Name \| Aliases \| Meaning \| to {path}, or name the column that holds the names: tessr setup declare {path} --global --column <header>` | `if a table there names its rows in another column: tessr setup declare {path} --global --column <header>; if it holds none: add a table whose header row is \| Name \| Aliases \| Meaning \| to {path}` |
-    | 13 | `E-INIT-EXISTS`, engine/service.py | `edit .tessera/registries.toml by hand, or set up the configuration already there: tessr init` | `to set up the configuration already there: tessr init; to change it: edit .tessera/registries.toml by hand` |
-    | 14 | `E-MINT-EXISTS`, engine/service.py | `move the file away, or adopt it: tessr adopt {path} --plan` | `if it is a document of yours: tessr adopt {path} --plan; if it is not: move it away, then mint again` |
-    | 15 | `E-RENUMBER-TARGET`, a Provisional id no draft states, engine/service.py | `name an address that resolves, or write the draft first: tessr mint {key} --provisional "<title>"` | `if it is mistyped: name an address that resolves; if the draft is not written yet: tessr mint {key} --provisional "<title>"` |
-    | 16 | `E-CLI-USAGE`, a name its own successor, engine/service.py | `name another successor, or none: tessr retire --name "{name}" --by "<another name>", or tessr retire --name "{name}"` | `to name another successor: tessr retire --name "{name}" --by "<another name>"; to name none: tessr retire --name "{name}"` |
-    | 17 | `E-CLI-USAGE`, `fix name` with one name, doors/cli.py | `write two names, or none: tessr fix name --plan "<old name>" "<new name>", or tessr fix name --plan` | `to rewrite one name's citations: tessr fix name --plan "<old name>" "<new name>"; to rewrite every retired name's: tessr fix name --plan` |
-    | 18 | the choice of a released id's section with no proven rewrite, citations/released.py | `rewrite it to the section's new address, to the Entry with {address}={new_id}, or drop it with {address}=-: tessr fix renumber {address}=<address>` | `if a section holds it now: tessr fix renumber --plan {address}=<its address>; if only the Entry does: tessr fix renumber --plan {address}={new_id}; if nothing does: tessr fix renumber --plan {address}=-` |
-    | 19 | `E-GIT`, no working tree, doors/client.py | `run the command inside a git clone, or make this directory one: git init` | `if the project has a clone elsewhere: run the command inside it; if this directory is the project: git init` |
-    | 20 | `E-MCP-LAUNCH`, doors/mcp.py | `launch the door as {manifest} declares it, a file this writes: tessr setup agents; or by hand: tessr system mcp --client <name>` | `to launch it as {manifest} declares, a file this writes: tessr setup agents; to launch it by hand: tessr system mcp --client <name>` |
-    | 21 | `E-CONFIG-SOURCE`, a remote's HEAD naming no branch, registries/allocator.py | `make {branch} the remote's default branch in the hosting service's settings, or in a bare repository: git symbolic-ref HEAD refs/heads/{branch}` | `if the remote is on a hosting service: make {branch} its default branch in the service's settings; if it is a bare repository: git -C <its path> symbolic-ref HEAD refs/heads/{branch}`: run in the clone, the command as built moves the clone's own `HEAD` |
-    | 22 | `E-ENGINE-EXHAUSTED`, POSIX, engine/limits.py | `end the processes holding connections to the engine, or raise the open-file and process limits of the shell that starts tessr with ulimit -n and ulimit -u, and stop the engine so the next start inherits them: tessr system engine stop; then {then}` | for a side effect whose operation had begun, `if a process you started holds the engine's connections: end it; if none does: raise the shell's limits with ulimit -n and ulimit -u, then stop the engine so its next start inherits them: tessr system engine stop; then read the state before sending it again: tessr status && git status`; for a request sent again, `if a process you started holds the engine's connections: end it, then send the request again; if none does: raise the shell's limits with ulimit -n and ulimit -u, stop the engine so its next start inherits them, then send the request again: tessr system engine stop` (amended 2026-12-02, below) |
-    | 23 | `E-ENGINE-EXHAUSTED`, Windows, engine/limits.py | `end the processes holding connections to the engine, or stop it: tessr system engine stop; then {then}` | for a side effect whose operation had begun, `if a process you started holds the engine's connections: end it; if none does: tessr system engine stop; then read the state before sending it again: tessr status && git status`; for a request sent again, `if a process you started holds the engine's connections: end it, then send the request again; if none does: stop the engine, then send the request again: tessr system engine stop` (amended 2026-12-02, below) |
-
-  - **Rows 22 and 23 say the sending again in each route's words** (decided and built on 2026-12-02). Before it,
-    `{then}` was `read the state before sending it again: tessr status && git status` for a side effect whose
-    operation had begun, a `then` clause that ends on its command and stays, and `send the request again` for a
-    read or a request refused before its operation began: a `then` clause that ends on words, which rule 3 of the
-    amendment of 2026-11-30 refuses. Without its `then`, it is a clause with no condition in a line of routes,
-    which this amendment refuses. No command sends the request again: the engine that writes the line holds no
-    command line of the door, and a request of the MCP door or of the editor is no command. So the step is no
-    clause of its own. Each route names it last in its words, before its `: `, the route's command still closing
-    the clause, as `E-GIT`'s `see why git cannot read the objects of this clone, then send the request again: git
-    fsck` does; the POSIX route drops its first `then`, so that one `then` names the last step.
-    - **Not chosen: the line ending on its routes alone.** It would say by its silence that the request is safe to
-      send again, where the other form says in words that it is not, and a reader cannot tell that silence from a
-      line that leaves the question open.
-    - **What breaks if this is wrong.** A reader told `then send the request again` looks for the command that
-      clause ends on, finds none, and runs the one before it, `tessr system engine stop`, a second time.
-    - **The test, and the guide.** The package's test holds the four lines, two forms on two platforms, byte for
-      byte, and its judge passes each. UG-19.1's "`E-ENGINE-EXHAUSTED` in full" gives both forms of each platform,
-      once built.
-
-  - **The grammar, and UG-7.1.** A clause that holds `, or ` outside quotes, or opens with `or `, never ends on a
-    command, and no text is exempt: AC-467 holds no list of exceptions. UG-7.1, once
-    built, drops its sentence on a clause whose words
-    offer an alternative, and its named-choice item reads: **a choice**: a clause for each route, each after its
-    condition, `if …: ` or `to …: `, such as `next: if DEC-3 is superseded: tessr retire DEC-3 --by <its
-    successor>; if it is withdrawn for good: tessr retire DEC-3 --force` (UG-9.3). Run the one whose condition holds,
-    and only that one.
-  - **What it does not cover.** 83 other texts of the package, by AC-39's collector on 2026-12-01, join two edits with
-    `, or ` in words that end on no command (`correct the link's path, or add the file it names`; `shorten DEC-4, or
-    raise its max_lines in [registries.decisions.shape]`). A reader runs no branch of them by the grammar's rule, and
-    section 2.24.7 already decides them: each is reduced to its one action by the order there, or enters the table
-    with its reason, code by code. Ruling them as choices instead would re-offer what that order refuses (the removal
-    of a citation, a raised limit) beside each edit.
-  - **The test that proves it.** Over every `next:` text AC-39's collector reads: no clause that holds `, or `
-    outside quotes, or opens with `or `, ends on a command line; each of the 23 is held byte for byte, with the
-    guide's values, by the paste test, and pasted whole its first clause's command runs in bash and zsh. The judge
-    is proven on rows 1, 5 and 10 as they read before, each refused, and as ruled, each passing.
-  - **What breaks if this is wrong.** A reader or an agent that runs the command a clause ends on runs one branch
-    for everyone: on row 1, `git ls-remote` for a writer who meant to work offline, which is harmless; on row 2, a
-    purge plan for a writer who meant to resume the Registry; on row 21, a `symbolic-ref` that moves the clone's own
-    `HEAD`. A choice tells each reader which route is his before the command.
+  A refused command that can mean two things asks in the same form: `if this clone should reach the remote: git
+  ls-remote origin; if you work offline: run it again with --provisional`. A code's own section says its words.
+- **No line offers what a person decided or what grants for good.** `E-MCP-CLOSED` says that a human opens the door, and
+  names no command. `E-BRIEF-TERM` never names a mint: `tessr brief Cache`, `run the did you mean line that names what
+  you meant`, or `list the declared names: tessr status lexicon`.
+- **A retired name that nothing replaces** has no proven rewrite. `E-CITE-NAME-RETIRED` then says `with no successor`,
+  expects `no retired name`, and its line is `write it as a common word, in lower case or in other words`; `write it in
+  other words` where the name has no upper-case letter, or where the Ledger binds its lower-case form. For a name of
+  another Scope it is `write the words you mean`. With a successor, it is `tessr fix name --plan`.
+- **What breaks if this is wrong.** An agent runs the first command that a line shows. `correct the id`, printed for an
+  id granted in another clone an hour ago, destroys a right Citation, and `remove the citation` deletes a true sentence.
+  So a pair that the order does not decide is never reduced by whoever writes the code: it enters the table.
 
 #### 2.24.8. `did you mean:` is one line per suggestion
 
