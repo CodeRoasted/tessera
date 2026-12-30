@@ -76,6 +76,26 @@ def wrong(found: Answers, wanted: Answers, oid: str = "") -> list[str]:
     return bad
 
 
+WAY_OUT = re.compile(
+    r"see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some, "
+    r"or if the command is refused again, start again in a new clone: (?:https://\S+/)?docs/user-guide-depth/"
+    r"020-errors-by-code\.md#5-gits-store-is-damaged-start-again-in-a-new-clone(?: in Tessera's source repository)?")
+"""The one `next:` of a clone whose store git cannot read: Tessera repairs none of it (ADR-29.2.5)."""
+
+
+def not_way_out(found: Answers) -> list[str]:
+    """Each `next:` of an `E-GIT` of `found` that is another line than `WAY_OUT`."""
+    return [f"{' '.join(argv)}: {error['next']}" for argv, answer in found.items()
+            if (error := egit(answer)) and not WAY_OUT.fullmatch(error["next"])]
+
+
+def git_files(repo: Path) -> dict[str, bytes]:
+    """What each file of the git directory holds, but those of Tessera's own folder."""
+    git_dir = repo / ".git"
+    return {path.relative_to(git_dir).as_posix(): path.read_bytes() for path in git_dir.rglob("*")
+            if path.is_file() and not path.is_relative_to(git_dir / "tessera")}
+
+
 def loose(world: World, git_dir: Path) -> dict[str, Path]:
     """Every object of the store of `git_dir`, unpacked into a file of its own, by its id."""
     objects = git_dir / "objects"
