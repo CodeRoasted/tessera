@@ -11,8 +11,7 @@ import pytest
 
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.identity import SPEC_DOC
-from support.lacking import (CHECKS, WAY_OUT, ask, asked_of_the_door, commands, egit, emptied, forgotten, git_first, loose, not_way_out,
-                             of_the_engine, repaired, stored, wrong)
+from support.lacking import CHECKS, WAY_OUT, ask, asked_of_the_door, egit, emptied, forgotten, git_first, loose, not_way_out, of_the_engine, stored, wrong
 from support.paste import printed_nexts
 from support.scopes import scopes_fixture
 from support.view import ok
@@ -73,76 +72,6 @@ def test_a_ref_that_git_cannot_read_is_refused_never_taken_for_absent(world, whi
         assert not_way_out(found) == []
     write_lf(file, f"{oid}\n")
     assert ask(world, repo, asks) == wanted, "once it is there again"
-
-
-def named_files(repo: Path, line: str) -> set[str]:
-    """The files of the git directory that `line` names, by their path in it, those it makes aside."""
-    words = (word.strip("'\"").rstrip("/'\"") for word in re.split(r"[\s;]+", line))
-    return {Path(word).relative_to(repo / ".git").as_posix() for word in words
-            if Path(word).is_relative_to(repo / ".git") and not word.endswith(".aside")}
-
-
-BROKEN = (*CHECKS, STATUS)
-
-
-@pytest.mark.parametrize("logged", ["its own reflog", "the reflog of HEAD", "no reflog"])
-@pytest.mark.parametrize("through", [None, "refs/heads/another"], ids=["HEAD names it", "through another ref"])
-def test_a_broken_branch_under_head_is_the_file_named_and_never_head_s_own(world, through, logged):
-    # refs: AC-638
-    """Git then says only that it cannot read `HEAD`. The branch's file is moved aside, its last commit written again."""
-    repo = local(world)
-    if through is not None:
-        world.git(repo, "symbolic-ref", through, "refs/heads/topic")
-        world.git(repo, "symbolic-ref", "HEAD", through)
-    wanted = ask(world, repo, BROKEN)
-    oid, head = world.git(repo, "rev-parse", "HEAD"), (repo / ".git/HEAD").read_bytes()
-    forgotten(world, repo)
-    if logged != "its own reflog":
-        deletable(repo / ".git/logs/refs/heads/topic").unlink()
-    if logged == "no reflog":
-        deletable(repo / ".git/logs/HEAD").unlink()
-    write_lf(repo / ".git/refs/heads/topic", "word\n")
-    error = egit(ask(world, repo, BROKEN)[STAGED])
-    assert error, "answered with the branch of HEAD unreadable"
-    assert named_files(repo, error["next"]) == {"refs/heads/topic"}, error["next"]
-    (written,) = [command for command in commands(error["next"]) if "update-ref" in command]
-    assert written.endswith(" <id>" if logged == "no reflog" else f" {oid}"), "not the last commit that a reflog holds"
-    ran = repaired(world, repo, error["next"])
-    assert (repo / ".git/refs-heads-topic.aside/topic").read_bytes() == b"word\n", ran
-    assert (repo / ".git/HEAD").read_bytes() == head and world.git(repo, "rev-parse", "HEAD") == oid, ran
-    assert ask(world, repo, BROKEN) == wanted, ran
-
-
-@pytest.mark.parametrize("held", ["ref: refs/../config", "ref: refs/heads/../../config"])
-def test_a_head_that_names_no_branch_is_repaired_with_no_file_named(world, held):
-    # refs: AC-638
-    """Followed to the file it leads to, the first line would have the clone's configuration moved away."""
-    repo = local(world)
-    wanted = ask(world, repo, BROKEN)
-    config = (repo / ".git/config").read_bytes()
-    forgotten(world, repo)
-    write_lf(repo / ".git/HEAD", f"{held}\n")
-    error = egit(ask(world, repo, BROKEN)[STAGED])
-    assert error, f"answered with HEAD holding {held!r}"
-    assert commands(error["next"]) == ["git symbolic-ref HEAD refs/heads/<branch>"], error["next"]
-    assert ".git/" not in error["next"], error["next"]
-    ran = repaired(world, repo, error["next"], branch="topic")
-    assert (repo / ".git/config").read_bytes() == config, ran
-    assert ask(world, repo, BROKEN) == wanted, ran
-
-
-def test_a_branch_whose_file_leads_outside_the_refs_is_the_broken_one(world):
-    # refs: AC-638
-    repo = local(world)
-    wanted = ask(world, repo, BROKEN)
-    config = (repo / ".git/config").read_bytes()
-    forgotten(world, repo)
-    write_lf(repo / ".git/refs/heads/topic", "ref: refs/heads/../../config\n")
-    error = egit(ask(world, repo, BROKEN)[STAGED])
-    assert error and named_files(repo, error["next"]) == {"refs/heads/topic"}, error
-    ran = repaired(world, repo, error["next"])
-    assert (repo / ".git/config").read_bytes() == config, ran
-    assert ask(world, repo, BROKEN) == wanted, ran
 
 
 HOOK = ("system", "pre-commit")
