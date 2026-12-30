@@ -1227,96 +1227,47 @@ request is a read, as the endpoint table declares it.
 Once connected, a client waits at most the engine's **answer bound** for each operation of its socket: twice the sum
 of the mint retry budget the engine was started with and 15 s, 90 s at the default budget, written to `engine.json`. A
 client whose own environment names a larger budget waits by that one.
-- **Why twice.** Where one environment mints, a side effect waits on the serial queue for at most the operation running
-  ahead of it, the mints that arrive meanwhile being served together by the next one (UG-10.2), then for its own. Where
-  several do, it can wait for more, and progress keeps its client waiting (*An operation that ends is progress too*,
-  below). Each operation is counted as one Ledger write that waits out the budget, plus 15 s for what the budget does
-  not count: the cycle that crosses it, the yield wait of at most one cycle, and the Entry's write, about four cycles of
-  the 3.3 s one takes on GitHub (ADR-2.4).
-- **Why the larger of two.** Each mint retries by the budget of its own command (section 2.2). A client that waits behind
-  another's mint needs no longer bound: each lost attempt sends it an interim answer, which starts its wait again.
+- **Why twice.** A side effect waits on the serial queue for the operation running ahead of it, then for its own;
+  several environments can make it wait for more, and progress then keeps its client waiting (below). Each operation is
+  counted as one Ledger write that waits out the budget, plus 15 s for what the budget does not count: the cycle that
+  crosses it, the yield wait of at most one cycle, and the Entry's write, about four cycles of the 3.3 s one takes on
+  GitHub (ADR-2.4).
+- **Why the larger of two.** Each mint retries by the budget of its own command (section 2.2). A client that waits
+  behind another's mint needs no longer bound: each lost attempt sends it an interim answer.
 - **Why a bound and not a liveness signal.** An engine whose `git push` hangs and one whose push is slow send the same
-  nothing, and a heartbeat sent before the outcome would commit the answer's status before it is known, so a `200`
-  cut off would no longer say the request was served.
-- **One exception, progress rather than liveness** (ADR-33.2.3). A request whose foreign scope
-  fetch has no total bound, `tessr system fetch` and `tessr sync`, receives an interim answer, `102 Processing`, each
-  time the fetch has received bytes since the last one, at most every 10 s, and each resets the client's wait. It
-  commits no final status, and a hang sends none.
-- **A Ledger write that retries is progress too** (decided on 2026-12-07; built on 2026-12-07; AC-520). A write
-  that goes on after a lost attempt has no total bound in seconds: it is refused at its eighth lost attempt at the
-  earliest, whatever each attempt took (ADR-2.2, *The bound*). Every request that write serves, and every request
-  waiting behind it on the serial queue, receives `102 Processing` each time an attempt has ended lost since the
-  last one, at most every 10 s, and each resets the client's wait. An attempt that ended lost is an outcome, read
-  back from the remote: it commits no final status, a push that hangs ends no attempt and sends none, and a write
-  that wins its first attempt sends none.
-  - **What the bound then covers.** Its value and its formula stand. It no longer has to hold a whole write that
-    retries, only the longest silence of an engine that is not hung: the 10 s after an interim answer, the attempt
-    in flight when they end, then, for a request queued behind that write, the wait and the first attempt of its
-    own. That is 10 s and three attempts, so the default 90 s leaves an attempt 26 s. The slowest measured took
-    12.8 s (a hosted Windows runner, 2026-12-07).
-  - **Why not a longer margin.** The 15 s stand for two cycles of the machine and the Entry's write. At 12.8 s an
-    attempt, a write that retries until the budget is crossed lasts 51 s where one operation is given 45 s, and
-    eight attempts after a wait last 115 s. A margin sized for that would be a constant of 85 s, measured on one
-    runner and wrong on the next slower one, and every client would wait almost four minutes for an engine that
-    hangs, instead of 90 s. Seconds that stand for a count of attempts are the defect this replaces.
-  - **What it leaves.** An attempt that alone lasts longer than the bound leaves it reads as a hang: its client
-    fails `E-ENGINE-LOST` while the engine serves it, the false alarm below. No signal tells a slow push from a
-    hung one before either ends.
-  - **What breaks if this is wrong.** With no interim answer, the count of ADR-2.2 moves a clean refusal, which
-    wrote nothing, to `E-ENGINE-LOST` on a mint that may have been granted, on the machines the count was meant
-    for. With an interim answer sent before an attempt's outcome, a hung push keeps every client waiting for ever.
-- **A judgement that derives records is progress too** (decided on 2026-12-14; built on 2026-12-14; AC-587). A
-  request that writes Derived-index records it did not hold receives `102 Processing` each time it has written at
-  least one since the last, at most every 10 s, and each resets the client's wait. A record is an outcome: its key is
-  the content it was derived from, and only the first write of a key counts. A record written again under a key the
-  index holds, as a history walk's is, counts no more (amended on 2026-12-14). A cold judgement grows with the tracked
-  text it reads and
-  parses, and section 2 gives it no budget, so a silence bound alone would have made 90 s a ceiling on a
-  repository's size. Every job of a host is a fresh clone, and a repository's first command after a clone is cold.
-  - **Why it ends.** A repository at one coordinate yields a finite number of distinct records, so no engine keeps a
-    client waiting without end on this signal. A deadlock, an I/O that blocks, or a loop that derives again what it
-    already holds writes no new record and sends nothing, so the bound fires as before. A view that writes no record
-    sends none.
-  - **A request waiting behind it receives it too** (amended on 2026-12-14). A request waiting
-    behind such an operation on the serial queue receives that operation's interim answers, at most every 10 s, as a
-    request behind a Ledger write that retries does. Otherwise a mint queued behind a cold validation fails
-    `E-ENGINE-LOST` while the operation ahead of it progresses. A read waits behind no operation: it runs on its own
-    thread and derives its own records. Its one wait is for a worker of the attribution pool, which serves the
-    batches waiting in turn (AC-250), so that wait lasts at most one blame task, not one operation (amended again on
-    2026-12-14).
-  - **What the bound then covers.** Its value and its formula stand. It bounds the longest silence of a judgement
-    that is not hung: the derivation of one record, or a stretch of the judgement that derives none. It also bounds
-    the wait behind it, as above.
-  - **Why not a budget of files or bytes.** A budget computed before the request would turn the work into seconds
-    by a constant. That constant cannot hold:
-    - The cost is not linear in files: a Markdown file goes through the block parser, a Python file is read by
-      lines, and a cited document costs its history again, each version that changes a cited node.
-    - It is not linear in bytes: on this repository, 21.2 MB of tracked text are scanned and 27.1 MB of versions
-      of cited documents are derived.
-    - Measured on one machine, it is wrong on a slower runner, whose time runs 3 to 3.7 times as long. That is
-      the defect the paragraph above removes from the retry budget.
-  - **What it leaves.** One record whose derivation alone outlasts the bound, or a stretch of the judgement that
-    derives none and outlasts it, reads as a hang. Its client fails `E-ENGINE-LOST` while the engine serves it, the
-    false alarm below. A file so large that its derivation alone outlasts the bound is such a case.
-  - **Reviewed when the engine's protocol is frozen.** The exception widens what the bound waits for while that
-    protocol still changes, so the freeze reviews it with the rest of this section.
-  - **What breaks if this is wrong.** If a hung engine could send it, a client would wait for ever: the criterion
-    holds a stalled judgement that writes no record to the bound. Without it, every cold judgement longer than the
-    bound fails `E-ENGINE-LOST`. On `tessr draft stop`, that error comes on a request that grants numbers, so its
-    owner cannot tell whether the validation was served.
-- **An operation that ends is progress too.** Mints of several environments wait for several pushes (section 2.2). A
-  request on the serial queue receives `102 Processing` each time an operation ahead of it has ended since the last one,
-  at most every 10 s, and each resets the client's wait. One that ends sooner is told when the 10 s are over, as a
-  record is. So the bound covers one operation ahead and its own, however many wait. It ends: the queue takes first the
-  environment whose request waits first, so a request that comes later adds nothing ahead of it but a mint to a push
-  that was due. An operation that hangs ends nothing and sends nothing.
-- **What it does not bound.** A side effect whose own operation holds several Ledger writes that each wait out the
-  budget (a group of mints to several registries, a `sync` of several drafts) can outlast the bound; its client then
-  fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and the state read clear. Once a write that
-  retries sends its interim answers, it does not outlast the bound by losing races: what stays unbounded is an operation
-  that is long without losing an attempt.
-- **What breaks if this is wrong.** Unbounded, a client waits for ever on an engine that hangs; bounded below the
-  queue's worst case, a client reports lost a side effect the engine is about to serve.
+  nothing, and a heartbeat sent before the outcome would commit the answer's status before it is known.
+- **Progress starts the wait again.** An interim answer, `102 Processing`, is sent when one of these happened since the
+  last one, at most every 10 s, and each resets the client's wait. It commits no final status, and a hang sends none.
+
+  | What happened | Who receives it |
+  |---|---|
+  | A foreign scope fetch, which has no total bound, received bytes (ADR-33.2.3) | the `tessr system fetch` or `tessr sync` that made it |
+  | An attempt of a Ledger write ended lost (AC-520). A write that wins its first attempt sends none | every request that write serves, and every one behind it on the serial queue |
+  | The request wrote a Derived-index record that the index did not hold (AC-587). A record written again under a key it holds, as a history walk's is, counts no more, and a view that writes none sends none | that request, and every one behind it on the queue |
+  | An operation ahead on the serial queue ended | every request behind it |
+
+  - **Each of them ends.** A write is refused at its eighth lost attempt at the earliest (ADR-2.2, *The bound*). A
+    repository at one coordinate yields a finite number of distinct records. The queue takes first the environment whose
+    request waits first, so a later request adds nothing ahead but a mint to a push that was due.
+  - **What the bound then covers** is the longest silence of an engine that is not hung:
+    - for a write that retries, the 10 s after an interim answer, the attempt in flight, then, for a request queued
+      behind it, the wait and the first attempt of its own. The default leaves each of the three attempts 26 s, and the
+      slowest measured took 12.8 s (a hosted Windows runner, 2026-12-07);
+    - for a judgement, the derivation of one record, or a stretch that derives none;
+    - for a request on the queue, one operation ahead and its own, however many wait.
+  - **A read waits behind no operation**: it runs on its own thread and derives its own records. Its one wait is for a
+    worker of the attribution pool, at most one blame task (AC-250).
+  - **Not chosen: a longer margin, or a budget of files or bytes.** Either turns work into seconds by a constant
+    measured on one machine and wrong on the next slower one, and makes every client wait longer for an engine that
+    hangs. A judgement's cost is linear neither in files nor in bytes.
+  - **Reviewed when the engine's protocol is frozen**: records as progress widen what the bound waits for.
+- **What it leaves.** An attempt, a record or a stretch without either that alone outlasts the bound reads as a hang:
+  the client fails `E-ENGINE-LOST` while the engine serves it. So can a side effect whose own operation holds several
+  Ledger writes that each wait out the budget without losing an attempt (a group of mints to several registries, a
+  `sync` of several drafts). It is a false alarm that the stop and the state read clear.
+- **What breaks if this is wrong.** Unbounded, or with an interim answer sent before an outcome, a client waits for ever
+  on an engine that hangs. Bounded below the queue's worst case, or with no interim answer, a client reports lost a side
+  effect that may have been granted: a mint, or `tessr draft stop`, whose owner cannot tell whether it was served.
 
 ### 3.5. A stale client fails, and its shutdown is not refused
 
