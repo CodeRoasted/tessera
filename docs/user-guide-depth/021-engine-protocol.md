@@ -407,7 +407,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/restore` | plan | | `tessr ledger restore` |
 | `POST /v1/clear` | plan | | `tessr setup clear` |
 | `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--shape] [--plan] [--verbose]` |
-| `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--debt <folder>]… [--fix <folder>]… [--history <pattern>]… [--exclude <pattern>]… [--record <file>]… [--candidates named\|all] [--reused <id>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
+| `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--debt <folder>]… [--fix <folder>]… [--history <pattern>]… [--exclude <pattern>]… [--record <file>]… [--candidates named\|numbered\|all] [--reused <id>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
 | `POST /v1/horizon` | plan | | `tessr setup horizon` |
 | `POST /v1/mint` | plan | | `tessr mint <registry> <title> [--also <title>]… [--provisional] [--alias <name>]… [--in <file>] [--plan]` |
 | `POST /v1/retire` | plan | | `tessr retire` |
@@ -852,8 +852,9 @@ refs each part removes, the digest), or the applied clear (what it removed, `und
 
 ### 14.7. `POST /v1/detect` and `POST /v1/declare`
 
-`/v1/detect` takes `{"registries": [..], "plan": bool, "shape": bool}`, `shape` optional, as `--shape`. It answers the
-declaration diff and the per-registry coverage (UGD-2), shaped in section 20.
+`/v1/detect` takes `{"registries": [..], "plan": bool, "shape": bool, "answers"}`, `shape` optional, as `--shape`, and
+`answers`, a terminal's answers so far, absent with no terminal. It answers the declaration diff and the per-registry
+coverage (UGD-2), shaped in section 20, or `{"ask"}` while it has a question left (section 20.2).
 
 `/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool, "debt", "fix", "history", "exclude", "answers"}`:
 
@@ -943,7 +944,8 @@ action is `{"action", "registry"}` with its target, `"path"` or `"ref"`, and the
 A plan adds `"configuration"`. An applied convergence adds `"next"`: the commit of `.gitattributes` while it is not
 committed as written, else null.
 
-With `"asks": true`, a refusal `E-ALLOC-ABSENT` adds `"question"` and `"ledgers"`, the keys it asks about. The same
+With `"asks": true`, a refusal `E-ALLOC-ABSENT` adds `"question"`, `"ledgers"`, the keys it asks about, and `"history"`,
+the lines to show before the question, when the first number follows one that the history alone bears (UGD-17.7). The same
 request with `"answered"`, those keys, starts their ledgers.
 
 ### 15.4. `POST /v1/relink`
@@ -1240,13 +1242,15 @@ Three draft answers end the chain, a draft written once the step `hooks` has run
 
 `preset` is null without `--preset`.
 
+`one_document` lists the folders that hold one numbered document each and that the draft does not propose (UGD-2.5),
+absent when there is none.
+
 ### 20.3. `tessr init`: the proposals
 
 `proposals` lists, in this order:
 
 1. Each folder the draft declares or holds, in the order of the answers.
-   - A declared folder is its `/v1/detect` report without `renames`, `withheld`, `renames_next`, `form_next`, `kind` and
-     `shape`, with `"declared": true` and `"check_links"`, the value its table declares. Beside a preset's registries it
+   - A declared folder is its `/v1/detect` report without `form_next`, `kind` and `shape`, with `"declared": true` and `"check_links"`, the value its table declares. Beside a preset's registries it
      also has `"drafted": "added"`, or `"drafted": "moved"` with `"from"`, the folder the preset named.
    - A folder whose key is held is `{"path", "registry", "declared": false, "reason", "file_name": null, "template":
      null, "files"}`, `reason` saying what holds it.
@@ -1278,8 +1282,7 @@ Under `plan`, the answer is `{"plan": true, "files", "questions": [{"path", "dif
 The answer is `{"plan", "diff", "written", "deferred": [{"key", "value", "shown"}], "next", "registries": [{"registry",
 "path", "declared", "template", "file_name", "files": [{"path", "outcome", "id", "stated"}], "exclude",
 "declared_exclude", "document", "declared_document", "rules": [{…rule, "matched", "unmatched", "unlabelled"}],
-"dropped", "held_rule", "kind", "shape", "renames": [{"from", "to", "number", "tracked", "mkdir"}], "withheld":
-[{"path", "number", "reason"}], "renames_next", "form_next"}]}`.
+"dropped", "held_rule", "duplicates", "not_proposed", "names", "no_entry", "kind", "shape", "form_next"}]}`.
 
 A File registry's item is `{"registry", "path", "kind": "file", "shape"}`.
 
@@ -1303,14 +1306,12 @@ Otherwise `deferred` is `[]` and `next` is `null`.
 | `duplicates` | each number two files or more state that no Ledger row holds (UGD-2), in the order of the ids, `{"id", "paths", "redirects": [{"path", "to"}]}`: `paths` its files, `redirects` each of them that is a redirect to another, `to`, in the order of `paths`, `[]` when none is; and `"record"`, the file its owner named the record, when one is named |
 | `not_proposed` | why no shape is proposed although the entries hold fields or sections, such as `two sections share the title "Rules"`, else `null` |
 | `stated` | `{"template", "number"}` for a file the proposed template does not number whose name another candidate template numbers (UGD-2), else `null` |
-| `renames`, `withheld` | the renames detection proposes (UGD-2), each ascending by path; `tracked` whether the git index holds the file; `mkdir` the directory the command creates, or `null` |
-| `reason` | `shallow`, `date`, `duplicate`, `taken`, `no-title` or `target` |
-| `renames_next` | `git fetch --unshallow` or `git replace --convert-graft-file` when a file is withheld `shallow`, else `null` |
+| `names` | the files whose names hold a number that the template does not read (UGD-2.4), absent when there is none: `{"template", "files": [{"path", "holds"}], "twice", "take", "line"}`, `twice` the files of a number that two of them would get, `take` the `{"key", "value"}` that takes the numbers, `null` where nobody is asked, `line` the `names:` line |
+| `no_entry` | the files that hold a number and get no Entry (UGD-2.5), absent when there is none: `{"files": [{"path", "holds", "reason"}], "line"}`, `reason` one of `markdown`, `naming` and `excluded` |
 | `form_next` | the `next:` text (UGD-2) when the Default branch declares the Registry with a Document form (how its documents are addressed, UG-8) other than the proposed one, else `null` |
 
-A Registry's report names each of its `next:` lines after the part of the output the line ends: `renames_next` ends the
-rename lines, `form_next` the Document form's lines. Each holds the text its line prints after `next: `, or `null` when
-the line is not printed. The answer's own `next` lands the written part of a proposal, and no Registry's report holds
+A Registry's report names its `next:` line after the part of the output that the line ends: `form_next` ends the Document
+form's lines. It holds the text the line prints after `next: `, or `null` when the line is not printed. The answer's own `next` lands the written part of a proposal, and no Registry's report holds
 it.
 
 ## 21. `/v1/retire`'s answer, and bounded answers

@@ -74,6 +74,18 @@ link by their anchors, is drafted as a Registry of its own, holding that one doc
 in a declared folder is brought in when it has labelled sections and another file cites it: the draft lists it under
 `include` (UG-15.4). With one of the two, a `held:` line names it and the line that brings it in.
 
+When the names of a folder hold numbers that no template reads, `init` shows the first three and asks whether they are the
+documents' own:
+
+<!-- replay: not run: a question about a tree the reader holds -->
+
+```
+docs/adr: 3 files hold a number that {PREFIX}-{n}.md does not read: adr002-x.md as 2, adr003-y.md as 3, adr005-z.md as 5. Take each number from its name? The next document would be ADR-6. [y/N]
+```
+
+Answer `y` if a reader of your project would call the first one ADR 2. Enter takes nothing: a `names:` line says how to
+take them later. Days such as `20240901-a.md` get the same question, since the next document would then be 20240902.
+
 After its questions about folders, `init` judges your documents with the draft and asks about each folder that holds
 findings. Those findings are your debt (section 2).
 

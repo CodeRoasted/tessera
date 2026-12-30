@@ -246,6 +246,11 @@ and in the second and third rows, it does the rest, prints the refusal as `notic
 
 Only `y`, in either case, starts the numbers: `yes` does not.
 
+When the greatest number that your Default branch ever stated is in no file any more, a line before the question says so:
+`the next number of adr will be 401: docs/adr/0400-x.md stated 400 until commit <12 hex>`. Its `next:` is the way out of a
+number written by mistake: land `[registries.adr.reused] 400 = "<40 hex>"` in `.tessera/registries.toml` before you
+answer, and the numbers go on from the greatest one left. With no terminal, the refusal carries the same line.
+
 Local mode asks too. You are asked once for each Registry: when you install Tessera, then when a new declaration lands.
 Until the answer, `tessr mint`, `tessr sync` and `tessr adopt` are refused in that Registry, and work in the others.
 `tessr mint --provisional`, `tessr draft start`, `tessr check` and the commit hook work.

@@ -41,6 +41,12 @@ any equal to the incumbent:
 10. `p-{n}-{title}.md`
 11. `{n:0W}-{title}/README.md`
 12. `{n}-{title}/README.md`
+13. `{n:0W}.md`
+14. `{n}.md`
+15. `{PREFIX}-{n:0W}/README.md`
+16. `{PREFIX}-{n}/README.md`
+17. `{n:0W}/README.md`
+18. `{n}/README.md`
 
 In 7 to 10, `p` is the Registry's prefix in lowercase, written in the template as text. adr-tools and other tools
 name records that way: `adr-001-use-adrs.md` gives `adr-{n:03}-{title}.md` for the prefix `ADR`. Such a template does
@@ -49,7 +55,8 @@ change of the prefix.
 
 In 11 and 12, each Entry is a folder, and its document is the folder's `README.md`: `753-sidecar-containers/README.md`
 gives `{n}-{title}/README.md`, as kubernetes/enhancements names its proposals. A `README.md` such a template numbers is a
-candidate like any other file (section 3).
+candidate like any other file (section 3). In 15 to 18, the folder's name is the number alone, or the prefix and the
+number: `CIP-0001/README.md`.
 
 Each padded candidate has its own W. W is read from the digits that its unpadded twin's number field reads in the
 names, and never from a run elsewhere in a name. It is the length shared by every such run that begins with `0`. When
@@ -66,6 +73,10 @@ Each candidate is judged over the files: N files numbered, R files refused, D fi
 No template numbers a name led by a date. A date lead is `YYYY-MM` or `YYYY-MM-DD`, with YYYY from 1900 to 2099, MM
 from 01 to 12 and DD from 01 to 31, such as `2026-08-18-v1.md`. Under every template, declared or a candidate, the file
 is `not numbered (a date)`.
+
+A day written with no separator, `20240901-a.md`, is digits like any other, and the number it would give raises the
+counter for good. So a challenger that reads such a day as a number never wins by itself: you are asked first (section
+2.4).
 
 A challenger numbers none of the files it would give one number, such as `3-a.md` and `3-b.md` under
 `{n}-{title}.md`: they are its duplicates, counted in D and refused by none. A number that a row of the Registry's
@@ -87,7 +98,7 @@ Ledger binds to one of those files is that file's, and no duplicate. So five dat
   `tessr setup declare` ask, once per such number, after the folder's key, prefix and title: `<folder>: <k> files state
   <id>. Which one is the record? [neither]`, each file on its own line below it, numbered from 1. Answer a number, and
   the other files alone go to `exclude`; answer `neither`, or press Enter, and every one does. `--defaults` and
-  `--plan` take `neither`, and `tessr setup detect` asks nothing.
+  `--plan` take `neither`, and `tessr setup detect` does not ask it.
 - Without a terminal, `tessr setup declare --record <path>` answers the question: the file named stays a candidate and
   the other files of its number go to `exclude`. `--record` may be given once per number. A file that holds no such
   number, or a second file of one number, is refused `E-DECLARE-RECORD`, and nothing is written. Under `--plan`, while
@@ -125,6 +136,36 @@ the command as typed and `--candidates named` instead, which writes the setting.
 
 A template change on a Registry that already has a Ledger changes no recorded Entry. Its files are then judged under
 the new template. To rename them to it, use `tessr registry move --template` (UG-16.2).
+
+### 2.4. Names that hold a number the template does not read
+
+When the files of a folder hold numbers that the proposed template does not read, `tessr init`, `tessr setup declare` and
+`tessr setup detect` ask once for the folder, at a terminal: `<folder>: <k> files hold a number that <template> does not
+read: <name> as <n>, <name> as <n>, <name> as <n>. Take each number from its name? The next document would be <id>.
+[y/N]`. The line shows three files and counts them all.
+
+- `y` writes `candidates = "numbered"` (UGD-15). Where the names are days and a template reads each of them, it writes
+  that template instead: `file_name = "{n}-{title}.md"`.
+- Enter, `--defaults`, `--plan` and a run with no terminal take no number. The coverage prints the same facts on one
+  `names:` line, which ends with the declaration that takes them: `to take them: candidates = "numbered" in
+  [registries.<key>.storage]`.
+- `tessr setup declare --candidates numbered` is the `y`, and `--candidates all` the `n`: neither asks.
+- Nobody is asked where one file alone holds such a number, or where one number would go to two files. The `names:` line
+  then says so.
+
+An Entry's file is not counted. A Registry that declares `candidates = "numbered"`, or a template that reads the days, is
+never asked about, and detection leaves its template as it is.
+
+### 2.5. Files that hold a number and get no Entry
+
+A file that is no candidate can hold a number too: `0003-c.rst` beside `0002-b.md`, or a file that `candidates = "named"`
+leaves out. No new document gets that number, so the coverage says it on one line: `no entry: <n> files hold a number and
+get none: <path>, <path>, <path> (2 are not markdown, 1 lies outside the naming); no new document gets these numbers`. A
+file whose number an Entry holds is not listed.
+
+`tessr init` also says on one line which folders hold one numbered document each, since one is no numbering: `not
+proposed: <n> folders hold one numbered document each (<folder>, <folder>); to declare one: tessr setup declare <folder>
+--prefix <PREFIX>`.
 
 ## 3. How the `exclude` list is proposed
 
@@ -256,6 +297,7 @@ For each Registry, the coverage prints:
 - `duplicate: <id> is stated by <k> files, none numbered: <path>, <path>` for each number two files state, `only
   <path> numbered` in place of `none numbered` once its record is named, each redirect's path followed by ` (a redirect
   to <path>)`, and `not proposed:` for a challenger kept out (section 2.2);
+- the `names:` line (section 2.4) and the `no entry:` line (section 2.5);
 - each proposed `exclude` file;
 - `document form: the default (no document table)` when the proposal declares no Document form, else each proposed
   form rule, with its matched and unmatched counts. Under `unlabelled = "default"`, the second count is the nodes no

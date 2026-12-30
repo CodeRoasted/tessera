@@ -105,6 +105,10 @@ class Gone(ConvergenceRefusal):
         super().__init__(refused, absent[0].registry)
         self.absent, self.question = absent, question
 
+    @property
+    def words(self) -> tuple[str, ...]:
+        return () if self.question is None else (self.question,)
+
     def asked(self) -> dict[str, list[str]]:
         """What the question's answer sends back: a `y` speaks for each Ledger at the head it named."""
         return {"returned": [item.word for item in self.absent]}
@@ -2187,9 +2191,12 @@ class Allocator:
         landed, registry = self._landed(head.registry), self.state.registries.get(head.registry)
         if landed is None or registry is None or self.landings.cut() is not None:
             return []
-        floor = self.floor_counter(registry.prefix) or 0
-        numbers = [number for number in sorted({*landed.removed, *landed.gone}) if floor < number <= counter
+        numbers = [number for number in sorted({*landed.removed, *landed.gone}) if number <= counter
                    and head.row(number) is None and number not in registry.reused_numbers and number not in given]
+        if not numbers:
+            return []
+        floor = self.floor_counter(registry.prefix) or 0
+        numbers = [number for number in numbers if number > floor]
         found = self.landings.removals(head.registry, numbers) if numbers else {}
         return [ledger.Row(number, ledger.REMOVED, found[number].locator, found[number].blob, removed_by=found[number].commit)
                 for number in numbers if number in found]

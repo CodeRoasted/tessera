@@ -1299,7 +1299,8 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         (lambda: engine.service.fetch(True)) if body["plan"]
         else Then(lambda: engine.service.fetch(False, body.get("rebuild") is True), engine.service.fetch_scopes)),
     ("POST", "/v1/detect"): lambda engine, body, door, build: lambda: engine.service.detect(
-        [str(key) for key in body.get("registries", [])], body["plan"], body.get("shape") is True),
+        [str(key) for key in body.get("registries", [])], body["plan"], body.get("shape") is True,
+        None if body.get("answers") is None else [str(item) for item in body["answers"]], _optional(body, "ended")),
     ("POST", "/v1/declare"): lambda engine, body, door, build: lambda: (
         engine.service.declare_global(str(body.get("path", "")), _optional(body, "key"), _optional(body, "prefix"),
                                       _optional(body, "title"), _optional(body, "column"), body["plan"],

@@ -269,7 +269,7 @@ name first, and it names the new files. In any other name, the number is the one
 a Former prefix, in any case, with at most one of `-`, `_`, `.` and a space between them; where there is none, it is
 the first number of the name. So `adr002-x.md` holds 2 and `0229a.md` holds 229. For a `README.md` or an `index.md`,
 the name read is its folder's. A date written `2024-01-12` or `2024-01` is no number, and a name that such a date opens
-holds only the number after the prefix. Nor is a 0, a provisional id or the ending of the name a number.
+holds only the number after the prefix. A day written `20240901` is a number. Nor is a 0, a provisional id or the ending of the name a number.
 
 A candidate is a regular file, tracked or untracked, neither ignored by git nor excluded. A path holding a tab or a
 line break is never a candidate.

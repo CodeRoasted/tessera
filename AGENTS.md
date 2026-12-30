@@ -17,6 +17,7 @@ This repository's numbered documents are managed by Tessera (`tessr`).
 - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
 - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
 - When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only the owner of these numbers answers.
+- Before you write `candidates = "numbered"` or a line of `registries.<key>.reused`, or run `tessr relink`, ask the human, even where a `next:` line prints it: each says for good whose a number is.
 
 | Registry | Prefix | Title | Storage |
 |---|---|---|---|

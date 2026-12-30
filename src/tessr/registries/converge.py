@@ -1223,30 +1223,50 @@ class Starting:
 class Waiting(TesseraError):
     """The missing ledgers `keys` a command would start and may not (ADR-2.2), none of them started: the refusal of every
     command that would write in one; `question`, what a terminal is asked in its place, None where the clone sees that
-    their numbers are taken."""
+    their numbers are taken; `history`, the lines that come before it, on each
+    number that the history alone bears and that the first one follows (`_said_first`)."""
 
-    def __init__(self, refused: TesseraError, keys: list[str], question: str | None = None):
+    def __init__(self, refused: TesseraError, keys: list[str], question: str | None = None, history: tuple[str, ...] = ()):
         super().__init__(refused.diagnostics if refused.is_list else refused.diagnostics[0], refused.extra, refused.listing)
-        self.keys, self.question = keys, question
+        self.keys, self.question, self.history = keys, question, history
+
+    @property
+    def words(self) -> tuple[str, ...]:
+        """What a plan shows of the question, line by line."""
+        return *self.history, *((self.question,) if self.question is not None else ())
 
     def asked(self) -> dict[str, list[str]]:
-        return {"ledgers": self.keys}
+        return {"ledgers": self.keys, **({"history": list(self.history)} if self.history else {})}
 
     def answered(self, word: Word) -> Word:
         return replace(word, answered=word.answered | set(self.keys))
 
 
-def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str) -> Waiting:
+def _said_first(registry: Registry, first: Initial) -> tuple[str, str] | None:
+    """The line on the number that the first of `registry` follows, where the history alone bears it, and the way out of a
+    number written by mistake (ADR-26.2.21); None where a file, a floor or `counter_start` gives it."""
+    last = max(first.rows, key=lambda row: row.number, default=None)
+    if last is None or last.state != ledger.REMOVED or last.removed_by is None or last.number != first.counter \
+            or last.number <= first.base:
+        return None
+    return (f"the next number of {registry.key} will be {first.counter + 1}: {registry.repo_path(last.locator)} stated "
+            f"{last.number} until commit {last.removed_by[:12]}",
+            f"if {last.number} was a mistake, land [registries.{registry.key}.reused] {last.number} = \"{last.removed_by}\" in "
+            f"{REGISTRIES_FILE} first")
+
+
+def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str, said: list[tuple[str, str]]) -> Waiting:
     """`E-ALLOC-ABSENT` for the missing ledgers `keys`, located at the first, and its question, unless another remote of
-    the clone holds one, whose `next:` then brings the ledgers and leaves nothing to ask."""
+    the clone holds one, whose `next:` then brings the ledgers and leaves nothing to ask. `said`, each line that comes before
+    the question, with its way out (`_said_first`): the refusal carries them too."""
     where = "this clone" if state.local_mode else state.remote
     named = ", ".join(keys)
     refs = [ledger.ledger_ref(key) for key in keys]
     held = None if state.local_mode else holder_next(git, state, *refs)
     refused = fail("E-ALLOC-ABSENT", refs[0], f"{where} holds no ledger of {named}, and nothing here shows that these "
                    "numbers are new: ask the repository's owner", f"a ledger of {named} on {where}",
-                   f"no ref of {named} on {where}",
-                   held or f"if a ledger ever gave numbers of {named}: tessr explain E-ALLOC-ABSENT; if none did, the "
+                   "; ".join([f"no ref of {named} on {where}", *(line for line, _ in said)]),
+                   held or "".join(f"{way}; " for _, way in said) + f"if a ledger ever gave numbers of {named}: tessr explain E-ALLOC-ABSENT; if none did, the "
                            f"owner of these numbers starts one at a terminal: {asks}")
     if held is not None:
         return Waiting(refused, keys)
@@ -1254,7 +1274,8 @@ def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str) -> Wait
     there = "here" if state.local_mode else "there"
     return Waiting(refused, keys, visible(f"{where}{url} holds no ledger of {named}. Start their numbers {there}? Answer no in a "
                     "fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner "
-                    "of these numbers answers: an agent stops and asks its user. [y/N]"))
+                    "of these numbers answers: an agent stops and asks its user. [y/N]"),
+                   tuple(visible(line) for found in said for line in (found[0], f"next: {found[1]}")))
 
 
 def _prefixes(state: DesiredState) -> dict[str, str]:
@@ -1297,21 +1318,23 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
             raise Waiting(absent_refusal(git, state, registry, evidences[key]), missing)
     waiting = [key for key in missing if key not in starting.word.typed | starting.word.answered]
     if waiting:
-        committed = CommitTree(git, DEFAULT, state.coordinate)
+        committed, said = CommitTree(git, DEFAULT, state.coordinate), []
         for registry in [state.registries[key] for key in waiting if key in state.registries]:
             floor = floors.get(registry.prefix)
             try:
                 cleared = cleared_counter(git, state, registry.prefix)
                 with leftout.giving():
-                    initial(git, index, registry, committed, floor.counter if floor is not None else None,
-                            state.coordinate, state.horizon,
-                            ledger.held_purge(git, floors, registry.prefix, registry.key, cleared), cleared,
-                            state.default_branch)
+                    first = initial(git, index, registry, committed, floor.counter if floor is not None else None,
+                                    state.coordinate, state.horizon,
+                                    ledger.held_purge(git, floors, registry.prefix, registry.key, cleared), cleared,
+                                    state.default_branch)
             except TesseraError as refused:
                 raise Waiting(refused, missing) from refused
+            if (found := _said_first(registry, first)) is not None:
+                said.append(found)
         if not state.local_mode:
             allocator.confirm_default_branch()
-        raise _unworded(git, state, waiting, starting.asks())
+        raise _unworded(git, state, waiting, starting.asks(), said)
     return evidences
 
 

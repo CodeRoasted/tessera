@@ -82,6 +82,7 @@ file_name = "{PREFIX}-{n:03}-{title}.md"
 | `registries.<key>.storage.kind` | `"directory"`, one file per document, or `"file"`, one row per Entry (UG-12) |
 | `registries.<key>.storage.path` | the folder or the file; `.` for the repository root |
 | `registries.<key>.storage.file_name` | how files are named, default `"{PREFIX}-{n}.md"` (UG-16) |
+| `registries.<key>.storage.candidates` | which files are documents: `"all"`, `"named"` or `"numbered"` (section 4) |
 | `registries.<key>.storage.exclude` | files of the folder that are no documents |
 | `registries.<key>.shape` | what each document must hold (UG-14) |
 | `registries.<key>.document` | your own section labels as addresses (UG-16) |
@@ -133,6 +134,9 @@ outer one alone, which lists it in `include`.
 
 When the records of a folder are numbered in names of several forms, set `candidates = "numbered"`: every file whose
 name holds a number is then a candidate, under that number, and keeps its name. The template still names the new files.
+`tessr setup declare <folder> --candidates numbered` writes it, and so does a `y` to the question that `init`, `setup
+declare` and `setup detect` ask about such a folder. Each number is then the document's for good, so read the files the
+question names.
 
 ## 5. When the schema changes
 

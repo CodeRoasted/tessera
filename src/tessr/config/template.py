@@ -221,6 +221,15 @@ def number_in(prefixes: Iterable[str], locator: str) -> str | None:
     return found[1] if found is not None and number_of(found[1]) else None
 
 
+_DAY = re.compile(r"(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])")
+
+
+def is_day(digits: str) -> bool:
+    """Whether a digit run is a day written with no separator, `20240901` (ADR-26.2.21): a number, that a declaration takes
+    only once its owner said so."""
+    return _DAY.fullmatch(digits) is not None
+
+
 def is_year(digits: str) -> bool:
     """Whether a digit run is a year: exactly four digits, reading 1900 to 2099 (UGD-2)."""
     return len(digits) == YEAR_DIGITS and YEAR_FIRST <= int(digits) <= YEAR_LAST

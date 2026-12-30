@@ -1331,8 +1331,9 @@ def _parser() -> _Parser:
     declared.add_argument("--record", action="append", default=[], metavar="file",
                           help="of the files that state one number, the record: kept a candidate, the others "
                                "excluded", kind=FILES)
-    declared.add_argument("--candidates", choices=["named", "all"],
-                          help="named: the folder's candidates are the files its template names; all: every markdown "
+    declared.add_argument("--candidates", choices=["named", "numbered", "all"],
+                          help="named: the folder's candidates are the files its template names; numbered: the files whose "
+                               "names hold a number, each its document's; all: every markdown "
                                "file (the default, but for the root and a folder holding a numbering of its own)",
                           kind=CHOICE)
     declared.add_argument("--reused", action="append", default=[], metavar="id",
@@ -1649,8 +1650,7 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
     if command == "setup agents":
         return "POST", "/v1/init", _agents_body(args, args.plan, worktree)
     if command == "setup detect":
-        return "POST", "/v1/detect", {"registries": args.registries, "plan": args.plan,
-                                      **({"shape": True} if args.shape else {})}
+        return "POST", "/v1/detect", _detect_body(args, None)
     if command == "setup declare":
         if args.column is not None and not args.declares_global:
             raise fail("E-CLI-USAGE", "tessr setup declare", "--column names the global registry's column of names",
@@ -2142,6 +2142,8 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
     sys.stdout.flush()
     typed, said = Answers(), {"answered": [], "returned": []}
     while "question" in payload:
+        for line in payload.get("history", ()):
+            print(visible(line), file=sys.stderr)
         print(f"{visible(payload['question'])} ", end="", file=sys.stderr, flush=True)
         try:
             line = typed.line()
@@ -2262,20 +2264,27 @@ def _declare_body(args: argparse.Namespace, worktree: Path, answers: list[str] |
             "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "candidates": args.candidates, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
 
 
-def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
-    """`tessr setup declare` on a terminal (ADR-26.2.25.3): each folder whose debt it asks about, as `init` asks it,
-    the growth lines and the debt line printed once before the first; an end of input refuses `E-DECLARE-ASK`, an
-    interrupt ends with status 130; neither writes anything."""
+def _detect_body(args: argparse.Namespace, answers: list[str] | None, ended: str | None = None) -> dict[str, Any]:
+    """`setup detect`'s request, with a terminal's `answers` so far and `ended`, as `_declare_body`'s."""
+    return {"registries": args.registries, "plan": args.plan, **({"shape": True} if args.shape else {}),
+            **({"answers": answers} if answers is not None else {}), **({"ended": ended} if ended is not None else {})}
+
+
+def _asked_setup(client: Client, args: argparse.Namespace, colour: _Colour, command: str, path: str,
+                 body: Callable[[list[str] | None, str | None], dict[str, Any]]) -> int:
+    """`tessr setup declare` or `tessr setup detect` on a terminal (ADR-26.2.21, ADR-26.2.25.3): each question of the
+    engine, as `init` asks it, the growth lines and the debt line printed once before the first folder's; an end of input
+    refuses `E-DECLARE-ASK`, an interrupt ends with status 130; neither writes anything."""
     from .doorlog import INTERRUPTED, Answers
 
     answers: list[str] = []
     typed = Answers()
     try:
         while True:
-            _, payload = client.request("POST", "/v1/declare", _declare_body(args, client.worktree, answers))
+            _, payload = client.request("POST", path, body(answers, None))
             asked = shown_answer(payload.get("ask"))
             if asked is None:
-                return _print(payload, "setup declare", False, colour, args.verbose)
+                return _print(payload, command, False, colour, args.verbose)
             del answers[asked["answered"]:]
             if asked["refused"] is not None:
                 print(f"refused: {asked['refused']}")
@@ -2285,9 +2294,8 @@ def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) ->
             line = typed.line()
             if line == "":
                 print()
-                _, payload = client.request("POST", "/v1/declare",
-                                            _declare_body(args, client.worktree, None, _question(asked["prompt"])))
-                return _print(payload, "setup declare", False, colour, args.verbose)
+                _, payload = client.request("POST", path, body(None, _question(asked["prompt"])))
+                return _print(payload, command, False, colour, args.verbose)
             _after_answer(asked)
             answers.append(line.rstrip("\r\n"))
     except KeyboardInterrupt:
@@ -3461,6 +3469,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                                  for item in proposal.get("evidence", ()) if item["key"] != "prefix"),
                                *(item["line"] for proposal in payload["proposals"] for item in proposal.get("held", ())),
                                *(item["line"] for item in payload.get("held", ())),
+                               *_one_document_lines(payload),
                                *_debt_questions(payload.get("debt"), wire.DEBT_INIT_SUBJECT),
                                *(_numbering_line(item) for item in payload.get("numbering", ())),
                                *([f"would write {REGISTRIES_FILE}:", payload["draft"].removesuffix("\n")]
@@ -3494,6 +3503,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             if proposal.get("cite_policy") == "strict":
                 lines.append(_strict_line(proposal))
         lines.extend(item["line"] for item in payload.get("held", ()))
+        lines.extend(_one_document_lines(payload))
         if payload.get("debt") is not None and not payload["debt"]["computed"]:
             lines.extend(_debt_questions(payload["debt"], wire.DEBT_INIT_SUBJECT))
         lines.extend(_numbering_line(item) for item in payload.get("numbering", ()))
@@ -4898,7 +4908,8 @@ def _naming_lines(report: dict[str, Any]) -> list[str]:
     """What a coverage says of the template it kept or proposed (ADR-26.2.21), in every mode: each number two files
     state that no Ledger row holds, `duplicate:`, in the order of the ids, `none numbered` until its owner names the
     record, which the line then names, and each file that is a redirect to another followed by its mark; and, when an
-    incumbent stays though a challenger numbers more files, why that challenger was not proposed, `not proposed:`."""
+    incumbent stays though a challenger numbers more files, why that challenger was not proposed, `not proposed:`; then the
+    `names:` line, the numbers that its files' names hold and that nobody took, and the `no entry:` line."""
     lines = []
     for item in report.get("duplicates", ()):
         redirects = {found["path"]: found["to"] for found in item["redirects"]}
@@ -4911,7 +4922,18 @@ def _naming_lines(report: dict[str, Any]) -> list[str]:
         lines.append(f"  {counted}refuses {held['refused']} ({held['first_refused']}"
                      f"{' …' if held['refused'] > 1 else ''})" if held["refused"]
                      else f"  {counted}finds {held['duplicated']} duplicates of them")
-    return lines
+    return lines + [f"  {report[name]['line']}" for name in ("names", "no_entry") if name in report]
+
+
+def _one_document_lines(payload: dict[str, Any]) -> list[str]:
+    """`init`'s line on the folders that hold one numbered document each (ADR-26.2.21), the first three shown."""
+    folders = payload.get("one_document", ())
+    if not folders:
+        return []
+    one = len(folders) == 1
+    return [f"not proposed: {len(folders)} {'folder holds one numbered document' if one else 'folders hold one numbered document each'}"
+            f" ({', '.join(folders[:3])}{', …' if len(folders) > 3 else ''}); to declare one: tessr setup declare <folder> "
+            "--prefix <PREFIX>"]
 
 
 COVERAGE_LABELS = {"numbered": "numbered", "not-numbered": "not numbered (unregistered until adopted)",
@@ -6040,7 +6062,10 @@ def _run(argv: list[str] | None, clients: list[Client]) -> int:
         if command == "setup agents" and not (args.json or args.plan) and is_terminal(sys.stdin) and is_terminal(sys.stdout):
             return _asked_agents(client, args, colour)
         if command == "setup declare" and not (args.json or args.plan) and is_terminal(sys.stdin) and is_terminal(sys.stdout):
-            return _asked_declare(client, args, colour)
+            return _asked_setup(client, args, colour, command, "/v1/declare",
+                                lambda answers, ended: _declare_body(args, client.worktree, answers, ended))
+        if command == "setup detect" and not (args.json or args.plan) and is_terminal(sys.stdin) and is_terminal(sys.stdout):
+            return _asked_setup(client, args, colour, command, "/v1/detect", lambda answers, ended: _detect_body(args, answers, ended))
         method, path, body = _request(args, command, client.worktree)
         if located.kb is not None and body is not None and not _names_tree(typed):
             body.pop("tree", None)  # an import holds one tree, its part's commit, which the engine reads by default
