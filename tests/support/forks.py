@@ -36,6 +36,9 @@ INHERITED = ("Uid", "Gid", "Groups", "SigBlk", "SigIgn", "CapEff", "CapBnd", "No
 IMPORTS = {"tessr": "tessr.doors.cli", "tessr.engine.engine": "tessr.engine.engine"}
 """What the module of each line imports: `tessr`'s `__main__` the CLI alone, and the engine's own, run again."""
 
+ROOM = 16384
+"""The bytes that a server's own command line holds, over which each child writes its own (`_named`)."""
+
 SERVERS: list[dict] = []
 """The servers this process may ask: both in a process that runs tests, the engine's in a forked command, none in an
 engine."""
@@ -57,7 +60,7 @@ def _status(pid: int | str) -> dict[str, str]:
 
 
 def _limits(pid: int | str) -> str:
-    with open(f"/proc/{pid}/limits", encoding="ascii") as file:
+    with open(f"/proc/{pid}/limits", encoding="utf-8") as file:
         return file.read()
 
 
@@ -78,7 +81,7 @@ def _holds_a_module(folder: str) -> bool:
 def fits(server: dict, args: list[str], cwd: str, env: dict[str, str], streams: list[int]) -> bool:
     """Whether `args`, started for real in `cwd` and `env` on `streams`, would begin in the state that a child of
     `server` begins in."""
-    if args[:len(server["line"])] != server["line"]:
+    if args[:len(server["line"])] != server["line"] or sum(len(os.fsencode(one)) + 1 for one in args) > ROOM:
         return False
     first, _, rest = env.get("PYTHONPATH", "").partition(os.pathsep)
     try:
@@ -117,7 +120,7 @@ class Popen(subprocess.Popen):
         sys.audit("subprocess.Popen", args[0], args, cwd, env)  # as the standard library's does: tests/support/reads.py
         asked = json.dumps({
             "args": args, "env": dict(env), "session": bool(start_new_session), "umask": _status("thread-self")["Umask"],
-            "numbers": [0, 1, 2, *pass_fds], "servers": [one for one in SERVERS if one is not server]}).encode("ascii")
+            "numbers": [0, 1, 2, *pass_fds], "servers": [one for one in SERVERS if one is not server]}).encode()
         folder = os.open(cwd, os.O_PATH | os.O_DIRECTORY)
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
@@ -186,7 +189,8 @@ class Server:
         path = os.path.join(folder, str(len(line)))
         with theirs:
             self.proc = Popen(
-                [*line[:at], os.path.abspath(__file__), path, str(theirs.fileno()), line[at + 1]], env=env, cwd="/",
+                [*line[:at], os.path.abspath(__file__), path, str(theirs.fileno()), line[at + 1],
+                 "-" * ROOM], env=env, cwd="/",
                 pass_fds=(theirs.fileno(),), **streams)
         try:
             told = _exactly(self.ends, 12)
@@ -272,6 +276,16 @@ def _served(path: str, ends: socket.socket) -> tuple[dict, list[int]]:
                 pass
 
 
+def _named(args: list[str]) -> None:
+    """The command line that `ps` and `/proc` show for this process, written over the server's: tests find a process by
+    it, and look in it for what may not be shown."""
+    with open("/proc/self/stat", encoding="utf-8", errors="replace") as file:
+        begins, ends = map(int, file.read().rpartition(")")[2].split()[45:47])
+    with open("/proc/self/mem", "r+b", buffering=0) as memory:
+        memory.seek(begins)
+        memory.write(b"".join(os.fsencode(one) + b"\0" for one in args).ljust(ends - begins, b"\0"))
+
+
 def _become(asked: dict, given: list[int], module: str) -> None:
     """This process made what a new one would be: its descriptors, session, umask, folder and environment, then the
     `sitecustomize` its `PYTHONPATH` names, then its own folder on `sys.path`, in the order Python takes them."""
@@ -291,6 +305,7 @@ def _become(asked: dict, given: list[int], module: str) -> None:
     before = os.environ["PYTHONPATH"].partition(os.pathsep)[0]
     os.environ.clear()
     os.environ.update(asked["env"])
+    _named(asked["args"])
     sys.orig_argv, sys.argv = asked["args"], ["-m", *asked["args"][asked["args"].index("-m") + 2:]]
     sys.path[sys.path.index(before)] = os.environ["PYTHONPATH"].partition(os.pathsep)[0]
     if asked["servers"]:

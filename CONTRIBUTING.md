@@ -493,8 +493,8 @@ limit, an ignored signal, a module in the folder. So is every process a test sta
 `real_start` when its verdict reads the time or the memory of a start that `World.tessr` makes.
 
 When a test fails here and you doubt the fork, run it again with `TESSERA_TESTS_REAL_STARTS=1`: a test that then passes
-has found a defect of the harness. A forked process differs from a started one in five things: `ps` and `/proc/<pid>/`
-show the command line and the environment of the process that forked it; that process is its parent; its modules were
+has found a defect of the harness. A forked process differs from a started one in five things: `/proc/<pid>/environ`
+shows the environment of the process that forked it; that process is its parent; its modules were
 imported earlier, so none may read the environment, the folder or the clock as it is imported
 (`tests/harness/test_forks.py` refuses one); the processes of one test share a hash seed, so an order that changes from
 one command to the next does not show; and a slower import costs it nothing.

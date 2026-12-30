@@ -33,7 +33,8 @@ if _os.environ.get("TESSR_TEST_STATE"):
             except OSError:
                 pass  # the listing's own
         told = {
-            "arguments": [_sys.argv, _sys.orig_argv], "path": _sys.path, "folder": _os.getcwd(),
+            "arguments": [_sys.argv, _sys.orig_argv, open("/proc/self/cmdline").read().rstrip("\\0").split("\\0")],
+            "path": _sys.path, "folder": _os.getcwd(),
             "environment": dict(_os.environ), "descriptors": fds,
             "status": {name: status[name] for name in ("Umask", "SigBlk", "SigIgn", "SigCgt", "Uid", "Groups")},
             "limits": [resource.getrlimit(getattr(resource, one)) for one in sorted(dir(resource)) if one.startswith("RLIMIT_")],
@@ -201,7 +202,7 @@ def test_a_forked_command_ends_as_a_started_one(served, tmp_path, monkeypatch, d
 
 @pytest.mark.parametrize("start", ["usual", "a variable Python reads", "a zone", "another build", "a shim of its own",
                                    "a package in the folder", "a module in the folder", "a limit", "an ignored signal",
-                                   "an output to a file", "a folder that is not there",
+                                   "an output to a file", "a longer command line", "a folder that is not there",
                                    "a folder that cannot be entered"])
 def test_a_start_that_a_fork_would_change_is_real(served, tmp_path, monkeypatch, start):
     """Each of these changes what Python or the system reads as a process starts, and the usual start changes none."""
@@ -241,7 +242,8 @@ def test_a_start_that_a_fork_would_change_is_real(served, tmp_path, monkeypatch,
         if start == "an ignored signal":
             signal.signal(signal.SIGUSR1, signal.SIG_IGN)
         with open(tmp_path / "out", "wb") as file:
-            proc = command(env, cwd, "--version", stdout=file if start == "an output to a file" else subprocess.PIPE)
+            words = ("--version", "x" * forks.ROOM) if start == "a longer command line" else ("--version",)
+            proc = command(env, cwd, *words, stdout=file if start == "an output to a file" else subprocess.PIPE)
     finally:
         resource.setrlimit(resource.RLIMIT_NOFILE, limits)
         signal.signal(signal.SIGUSR1, handler)
