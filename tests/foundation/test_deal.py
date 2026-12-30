@@ -47,11 +47,13 @@ def run(source: str, *options: str, **variables: str) -> str:
 
 @pytest.mark.reads_repository
 def test_the_copy_is_the_forks(deal_copy):
+    # refs: AC-draft-ba1fe3-2
     assert deal_copy.findings() == []
 
 
 @pytest.mark.reads_repository
 def test_a_byte_changed_a_file_added_and_a_file_taken_out_are_each_named(deal_copy, tmp_path):
+    # refs: AC-draft-ba1fe3-2
     copy = tmp_path / "deal"
     shutil.copytree(deal_copy.COPY, copy)
     with (copy / "_state.py").open("ab") as changed:
@@ -66,6 +68,7 @@ def test_a_byte_changed_a_file_added_and_a_file_taken_out_are_each_named(deal_co
                                                 ((), {"LAMBDA_TASK_ROOT": "/x"})],
                          ids=["plain", "optimised", "no-colour", "production"])
 def test_a_broken_contract_raises_whatever_the_settings(options, variables):
+    # refs: AC-draft-ba1fe3-2
     said = run("""
 for x in (0, 1):
     try:
@@ -77,6 +80,7 @@ for x in (0, 1):
 
 
 def test_each_of_80000_violations_on_four_threads_raises():
+    # refs: AC-draft-ba1fe3-2
     assert run("""
 import threading
 sys.setswitchinterval(1e-6)
@@ -95,6 +99,7 @@ print(raised)
 
 
 def test_what_tells_a_violation_judges_nothing_on_its_own_thread_alone():
+    # refs: AC-draft-ba1fe3-2
     assert run("""
 import threading
 told = []
@@ -115,6 +120,7 @@ print(told)
 
 @pytest.mark.reads_repository
 def test_the_wheel_holds_the_copy_and_its_licence_and_needs_nothing(deal_copy, tmp_path):
+    # refs: AC-draft-ba1fe3-2
     with zipfile.ZipFile(built_wheel(tmp_path)) as wheel:
         names = set(wheel.namelist())
         metadata = wheel.read(next(name for name in names if name.endswith(".dist-info/METADATA"))).decode("utf-8")

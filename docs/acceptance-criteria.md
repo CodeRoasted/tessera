@@ -19875,18 +19875,15 @@ Decided, not built: the native command.
 
 ## AC-draft-ba1fe3-2 — The package holds a copy of deal, equal to its fork's
 
-Decided, not built: the copy.
-
 - **Equal.** Each file of `src/tessr/foundation/deal/` but `__init__.py` has the digest that the fork's release gives it.
   One byte changed in one of them fails the test, and so does a file added.
-- **Nothing to install.** The wheel declares no dependency, and holds deal's licence. Its licence expression names MIT.
+- **Nothing to install.** The wheel declares no dependency, and holds deal's licence. Its licence expression names MIT
+  (decided, not built).
 - **Nothing left behind.** After `import tessr.foundation.deal`, `sys.excepthook` is the one that stood before.
 - **Always on.** Under `python -O`, and with `NO_COLOR` set, a broken contract still raises.
 - **Threads.** Of 80,000 calls that break a contract, made on 4 threads at once, each raises.
 
 ## AC-draft-ba1fe3-3 — A contract that breaks is refused as a defect, and no number is given past it
-
-Decided, not built: the contracts.
 
 - **In the engine.** With a fault planted under a contract of `foundation`, `registries` and `citations` in turn, the
   command exits 2 with one `E-ENGINE-INTERNAL`, whose `found` holds the sentence of the contract.

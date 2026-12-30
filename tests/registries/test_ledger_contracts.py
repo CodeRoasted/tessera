@@ -69,6 +69,7 @@ def contracts(name: str):
     (ACTS, lambda acts: b"", ((ledger.Recorded(ledger.RETIRE_ACT, "1"),),)),
 ])
 def test_each_contract_breaks_on_its_fault(monkeypatch, name, fault, arguments):
+    # refs: AC-draft-ba1fe3-3
     function, held = contracts(name)
     monkeypatch.setattr(held, "func", fault)
     with pytest.raises(deal.ContractError) as broken:
@@ -91,6 +92,7 @@ def test_a_row_that_the_caller_leaves_out_stays():
 @pytest.mark.parametrize("counter, rows", [(1, []), (2, [ROWS[2]]), (3, [ROWS[2], ROWS[2]])],
                          ids=["lower", "above", "twice"])
 def test_a_commit_that_no_ledger_may_hold_is_not_built(counter, rows):
+    # refs: AC-draft-ba1fe3-3
     with pytest.raises(deal.PreContractError) as broken:
         child(counter, rows)
     assert broken.value.message == CHILD
@@ -98,6 +100,7 @@ def test_a_commit_that_no_ledger_may_hold_is_not_built(counter, rows):
 
 @pytest.mark.parametrize("counter, rows", [(2, ROWS), (3, [*ROWS, ROWS[0]])], ids=["above", "twice"])
 def test_no_ledger_starts_nor_is_reset_so(counter, rows):
+    # refs: AC-draft-ba1fe3-3
     with pytest.raises(deal.PreContractError):
         ledger.build_initial(GIT, "adr", "ADR", counter, rows[:1], "2026-01-01", removed=rows[1:])
     with pytest.raises(deal.PreContractError):
@@ -146,6 +149,7 @@ FAULTS = [(COUNTER, "lambda *_: 0"), (FOLLOWING, "lambda counter, passed=(): ite
 
 @pytest.mark.parametrize("command", [("mint", "adr", "Five"), ("adopt", "docs/adr/notes.md")], ids=["mint", "adoption"])
 def test_a_fault_under_each_contract_stops_the_act_before_its_push(world, command):
+    # refs: AC-draft-ba1fe3-3
     remote, a = intact(world)
     write_lf(a / "docs/adr/notes.md", "# Notes\n")
     world.git(a, "add", "-A")
@@ -159,6 +163,7 @@ def test_a_fault_under_each_contract_stops_the_act_before_its_push(world, comman
 
 
 def test_a_number_that_landed_is_given_to_nobody_by_a_broken_judge(world):
+    # refs: AC-draft-ba1fe3-3
     remote, a = intact(world)
     land(world, a, "DOC-5 by hand", {"docs/adr/005-hand.md": "# By hand\n"})
     assert "E-ALLOC-LANDED" in world.tessr(a, "mint", "adr", "Another").err
@@ -167,8 +172,9 @@ def test_a_number_that_landed_is_given_to_nobody_by_a_broken_judge(world):
 
 
 def test_a_broken_map_stops_a_validation_and_a_broken_record_a_name_and_an_ending(world):
+    # refs: AC-draft-ba1fe3-3
     remote, a = cache(world)
-    ok(world.tessr(a, "mint", "dec", "Drafted"), "a drafted mint")
+    ok(world.tessr(a, "mint", "decisions", "Drafted"), "a drafted mint")
     world.commit_all(a, "a draft")
     plan = ok(world.tessr(a, "draft", "stop", "--plan", "--json"), "the plan").json()
     planted(world, a, under(MAP, "lambda drafts: b''"))
