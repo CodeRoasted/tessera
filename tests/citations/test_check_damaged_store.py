@@ -230,8 +230,10 @@ def test_the_guide_s_way_to_a_new_clone_leaves_nothing_behind_and_gives_no_numbe
     if damage in ("the branch's file", "HEAD"):
         write_lf(old / ".git" / ("HEAD" if damage == "HEAD" else "refs/heads/mine"), "")
     else:
-        lost = world.git(old, "rev-parse", "main:docs/spec/SPEC-1.md" if damage == "what was pushed" else "mine:mine.md")
-        emptied(loose(world, old / ".git")[lost])
+        lost = ("main", "main:docs/spec/SPEC-1.md") if damage == "what was pushed" else ("mine:mine.md",)
+        files = loose(world, old / ".git")
+        for oid in world.git(old, "rev-parse", *lost).split():
+            emptied(files[oid])
     before = {path: path.read_bytes() for folder in (old, world.root / "linked") for path in folder.rglob("*")
               if path.is_file()}
 
@@ -270,6 +272,7 @@ def test_the_guide_s_way_to_a_new_clone_leaves_nothing_behind_and_gives_no_numbe
     assert fsck(world, new)[0] == 0, fsck(world, new)[1]
     staged = [(world.root / f"staged/{at}/base.md").read_text("utf-8") for at in (1, 2)]
     assert staged == ["Staged.\n", "Staged in the worktree.\n"]
+    assert (world.root / "staged/1/docs/spec/SPEC-1.md").read_text("utf-8") == SPEC_DOC, "a staged file whose blob is damaged"
     gone = [str(path) for path, data in before.items() if not path.is_file() or path.read_bytes() != data]
     assert gone == ([str(old / ".git/HEAD")] if damage == "HEAD" else []), "the old folder is kept as it was"
 
