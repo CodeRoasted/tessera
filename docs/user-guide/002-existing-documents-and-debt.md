@@ -120,7 +120,9 @@ Name one markdown file in place of the folder, and `setup declare` drafts a Regi
 
 It proposes the naming that fits your files and lists those with no number. Once the declaration is on your Default
 branch, `tessr init` adopts the files whose names state a number and lists the others on a `not adopted:` line; `tessr
-adopt <folder> --plan` shows the number each remaining file would get, and `tessr adopt <folder>` gives them. An
+adopt <folder> --plan` shows the number each remaining file would get, and `tessr adopt <folder>` gives them. A file whose
+name holds a number that the naming does not read is left aside, on a line of its own whose `next:` gives the ways out:
+Tessera never gives such a document another number unless you name the file. An
 adopted number is the document's for good, so read the plan. Where one declared folder lies inside another, `tessr
 adopt` numbers each file in the innermost Registry that holds it (UG-15).
 

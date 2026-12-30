@@ -162,7 +162,6 @@ its life: a damaged record is not the cause.
 | `E-ADOPT-SYMLINK` | path is a symbolic link | 1 |
 | `E-ADOPT-KNOWN` | a row already resolves to this path, its `next:` by its owner: a retired Entry's file takes a new number by a move, an adoption and the move landed, any other Entry's file is already that Entry (UGD-17); every name of the named declaring row or Registry is bound (UG-12.1) | 1 |
 | `E-ADOPT-NUMBER-TAKEN` | the number that the document states already has a row, or a Ledger head that git still holds in your clone gave it to another document (UGD-17.11), or it was removed with another document (UGD-17.8); for another document at that Entry's place, the `next:` is the place's (UGD-9.1) | 1 |
-| `E-ADOPT-NAME-NUMBER` | a file the declared template does not number, whose name a template `setup detect` proposes numbers (UGD-17) | 1 |
 | `E-ADOPT-DUPLICATE` | two files with one number, or two rows with one key | 1 |
 | `E-ADOPT-CASE` | two candidates equal under case folding or NFC | 1 |
 | `E-ADOPT-FLOOR` | adoption of a file or row stating a number at or below the counter of its prefix's floor ref (UG-18.3) | 1 |

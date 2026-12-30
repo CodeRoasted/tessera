@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from .. import quantity
-from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, GlobalRegistry, PATTERN_LISTS, REWRITTEN_LISTS,
+from ..config.config import (CANDIDATES_ALL, CANDIDATES_NUMBERED, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, GlobalRegistry, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, head_pointers,
                              cleared_on, first_committed, half_move, head_in_next, head_ref, recorded_head, bump_in_flight, format_context,
@@ -86,8 +86,8 @@ from ..foundation.runtime import held_clone_id
 from ..foundation.wire import FETCH_NEXT, build_digest, count_next, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
-from ..registries.adoption import (adoptable_unregistered, moved_documents, name_notice, numbered_off_template, off_template, off_template_error, portability_error, removed_number_error, renamed,
-                                  renaming_next, foreign_next, states_foreign, storage_changes)
+from ..registries.adoption import (adoptable_unregistered, moved_documents, name_notice, numbered_off_template, off_template, off_template_error, portability_error, removed_number_error,
+                                  renaming_next, storage_changes, unread_next)
 from ..registries.allocator import LedgerLost
 from ..registries.granting import Given, Places, Removal, following
 from ..registries.converge import (Evidence, Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
@@ -2364,22 +2364,25 @@ def _refusal(exc: TesseraError, drafting: bool = False) -> Undecided:
 
 def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
     """A candidate the initialisation does not adopt: a file whose name states no number, or an unnumbered row. A file
-    whose name states an id of another numbering (`states_foreign`, ADR-5.2) says so, and its `next:` names both ways
-    out, the exclusion and the adoption by its own path. In a tree that drafts (`drafting`), the adoption is drafted, and
+    whose name holds a number that the declaration does not read (`Registry.unread`, ADR-5.2) says so, and its `next:` names
+    the three ways out. In a tree that drafts (`drafting`), the adoption is drafted, and
     no `next:` names the convergence, refused there."""
     adopts = adoption(registry.path if registry.is_file else member)
     adopts = adopts if drafting else f"tessr setup converge && {adopts}"
     then = f"then adopt it: {adopts}" if drafting else f"then converge and adopt it: {adopts}"
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
-    foreign = None if registry.is_file else states_foreign(registry, member)
-    if foreign is not None:
-        excluded = f"registries.{registry.key}.storage.exclude"
-        return Undecided(found + FOREIGN_SAID.format(id=foreign),
-                         f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: {adopts}",
-                         f"if it is no record of {registry.key}, land the declaration with it in {excluded}; if it is: "
-                         f"land the declaration, {then}",
-                         bump=f"take {file_in_next(registry.path if registry.is_file else member)} out of the tree and land the schema bump; then put it back: if it is no record of "
-                         f"{registry.key}, exclude it ({excluded}); if it is: {adopts}")
+    held = registry.unread(member)
+    if held is not None:
+        storage = f"registries.{registry.key}.storage"
+        numbered = f'candidates = "{CANDIDATES_NUMBERED}" in [{storage}]'
+        choice = (f"to take each number from its name: {numbered}; if it is no record: exclude it in {storage}.exclude; "
+                  f"if it is a record of another number: {adopts}")
+        return Undecided(found + HOLDS_SAID.format(n=held), choice,
+                         f"to take each number from its name: land the declaration with {numbered}; if it is no record: "
+                         f"land it with the file in {storage}.exclude; if it is a record of another number: land the "
+                         f"declaration, {then}",
+                         bump=f"take {file_in_next(member)} out of the tree and land the schema bump; then put it back: "
+                         f"{choice}")
     if registry.is_file:
         return Undecided(found, adopts,
                          f"land the declaration without the unnumbered rows of {file_in_next(registry.path)}, or with each row "
@@ -3143,7 +3146,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
     for number, entry in resolving:
         if not registry.is_file:
             outcome = registry.read(registry.locator(entry.path))
-            if outcome.kind == NUMBERED and outcome.number != number:
+            if outcome.kind == NUMBERED and outcome.number not in (number, registry.set_aside(entry.row.locator)):
                 out.append(Diagnostic("E-ENTRY-NAME", entry.path,
                                       f"the file name states {registry.entry_id(outcome.number)}, but the file is "
                                       f"{entry.entry_id}", f"a name stating {number}, or no number",
@@ -3284,9 +3287,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     entry, and for a candidate `citations.debt` lists, which its owner kept as older material, the named choice of that
     adoption or its exclusion in `registries.<key>.storage.exclude`; else the named choice (ADR-26.2.24.7) between `relink` to its one unbound entry, or to one of its unbound
     entries, and `adopt`, each after its `if`. Wherever it names the adoption, it names its plan, `tessr adopt <path>
-    --plan`, whose own `next:` is the apply (ADR-26.2.24.7); for a file whose name states a number under a template
-    the Registry does not declare, which that plan refuses `E-ADOPT-NAME-NUMBER`, the rename that refusal names first,
-    then the plan under the new name (`adoption.renamed`). A candidate `relinking` names, the path of a line of a
+    --plan`, whose own `next:` is the apply (ADR-26.2.24.7). A candidate `relinking` names, the path of a line of a
     standing relink conflict
     (`relink_conflict_nexts`), gives that conflict's `next:` whatever else holds, never another relink (ADR-5.2). A
     row or file stating the number of a removed entry of a temporary registry names it and the commit `removal` gives, and its
@@ -3362,13 +3363,9 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             return held[0]
         if stated is not None:
             return renaming_next(member) if not registry.is_file and (stated in released or stated in by_number) else adoption(member)
-        named = None if registry.is_file else \
-            detect.stated_number(registry.template.source, registry.prefix, registry.locator(member))
-        words, adopt = renamed(registry, judgement, member, named) if named is not None else \
-            ("", adoption(member))
-        entries = possible(member)
+        adopt, entries = adoption(member), possible(member)
         if not entries:
-            return f"{words}: {adopt}" if words else adopt
+            return adopt
         if len(entries) == 1 and judgement.lines.get(entries[0].row.number, member) != member:
             return f"if it is that entry: {moving.LINE_ELSEWHERE_NEXT}; if it is a new document: {adopt}"
         if len(entries) == 1:
@@ -3392,14 +3389,14 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         return judgement.tree.git.object_oid("blob", judgement.data[row.start:row.end])
 
     def offered(member: str, stated: int | None) -> str:
-        """`unasked`, save for a candidate whose `next:` would be the adoption's plan alone and whose name states an id
-        of another numbering (`states_foreign`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
+        """`unasked`, save for a candidate whose `next:` would be the adoption's plan alone and whose name holds a number
+        that the declaration does not read (`unread_next`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
         older material: the named choice of the exclusion or the adoption (ADR-26.2.24.7)."""
         plain = unasked(member, stated)
         if plain != adoption(member):
             return plain
-        if stated is None and states_foreign(registry, member) is not None:
-            return foreign_next(registry, member)
+        if stated is None and registry.unread(member) is not None:
+            return unread_next(registry, member)
         if not state.in_debt(member):
             return plain
         return f"if it is a record: {plain}; if it is not: exclude it in registries.{registry.key}.storage.exclude"
@@ -3483,8 +3480,8 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                                    moved_file(moved.entry.entry_id, moved.recorded, moved.retired),
                                    renaming(True, [member, moved.recorded]), path=member))
             continue
-        foreign = states_foreign(registry, member)
-        add(member, finding(member, message + (FOREIGN_SAID.format(id=foreign) if foreign is not None else ""),
+        held = registry.unread(member)
+        add(member, finding(member, message + (HOLDS_SAID.format(n=held) if held is not None else ""),
                             "every candidate an entry", "an unregistered file", member,
                             outcome.number if outcome.kind == NUMBERED else None))
     return out
@@ -3499,16 +3496,15 @@ FOR_GOOD_DRAFTED = "; adopting it here drafts it, its number granted at tessr dr
 grants nothing (`drafted_adoption_said`)."""
 
 
-FOREIGN_SAID = "; the name states {id}, an id of another numbering"
-"""What the message of an `E-ENTRY-UNREGISTERED` ends with for a file whose name states an id of another numbering
-(`states_foreign`, ADR-5.2), after `FOR_GOOD` when it holds it: the last clause, read before the `next:` that names
-both ways out."""
-_FOREIGN_TAIL = re.compile("; the name states [^;]+, an id of another numbering$")
+HOLDS_SAID = "; its name holds {n}"
+"""What the message of an `E-ENTRY-UNREGISTERED` ends with for a file whose name holds a number that its registry does not
+read (`Registry.unread`, ADR-5.2), after `FOR_GOOD` when it holds it: the last clause, read before the choice."""
+_HOLDS_TAIL = re.compile("; its name holds [0-9]+$")
 
 
-def _foreign_tail(message: str) -> tuple[str, str]:
-    """`message` split before its `FOREIGN_SAID` clause, which stays last: the rest, and the clause or ``."""
-    found = _FOREIGN_TAIL.search(message)
+def _holds_tail(message: str) -> tuple[str, str]:
+    """`message` split before its `HOLDS_SAID` clause, which stays last: the rest, and the clause or ``."""
+    found = _HOLDS_TAIL.search(message)
     return (message, "") if found is None else (message[:found.start()], found.group(0))
 
 
@@ -3535,7 +3531,7 @@ def drafted_stale_said(error: Diagnostic) -> Diagnostic:
 def drafted_adoption_said(error: Diagnostic) -> Diagnostic:
     """`error`, its message ending `FOR_GOOD_DRAFTED` in place of `FOR_GOOD`, on a tree that drafts every act, a
     `FOREIGN_SAID` clause kept last; any other finding as it is."""
-    head, tail = _foreign_tail(error.message)
+    head, tail = _holds_tail(error.message)
     if error.code != "E-ENTRY-UNREGISTERED" or not head.endswith(FOR_GOOD):
         return error
     return replace(error, message=head.removesuffix(FOR_GOOD) + FOR_GOOD_DRAFTED + tail)
@@ -3549,7 +3545,7 @@ def adoption_said(error: Diagnostic) -> Diagnostic:
     changes (`in_flight_nexts`). A `FOREIGN_SAID` clause stays last."""
     if error.code != "E-ENTRY-UNREGISTERED":
         return error
-    head, tail = _foreign_tail(error.message)
+    head, tail = _holds_tail(error.message)
     bare = head.removesuffix(FOR_GOOD)
     return replace(error, message=(bare + FOR_GOOD if "tessr adopt " in error.next else bare) + tail)
 

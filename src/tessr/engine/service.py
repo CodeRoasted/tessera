@@ -51,7 +51,7 @@ from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_EN
                              worktree_pointers,
                              load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from, storage_defects,
                              read_worktree_files, validate_documents, validate_worktree)
-from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, fold_key, name_title,
+from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, name_title,
                                oversized_component, unportable)
 from ..documents import rows as rowform
 from ..documents.address import parse as parse_address, provisional_prefix
@@ -950,6 +950,15 @@ def _naming(registry: Registry, files: list[str], held: dict[int, str] | None = 
     return naming, exclude, make_registry(registry.key, registry.prefix, registry.title, registry.counter_start,
                                           registry.path, naming.file_name, registry.slugs, registry.form, exclude,
                                           candidates=registry.candidates, include=registry.include)
+
+
+def _name_said(registry: Registry, locator: str) -> dict[str, Any]:
+    """What an adoption that numbers a document by the counter says of its name (ADR-5.2): the number that it holds and the
+    declaration does not read, or that it is a date; nothing of a name that numbers its document."""
+    held = registry.unread(registry.repo_path(locator))
+    if held is not None:
+        return {"holds": held}
+    return {"dated": True} if registry.bears(locator) is None and detect.dated(registry.template, locator) else {}
 
 
 def _plain_beside_records(registry: Registry, files: list[str]) -> list[str]:
@@ -9065,7 +9074,7 @@ class Service:
         and grant nothing; `tessr sync` adopts each in its turn and records its id in the Ledger's `map`. A path a line
         names already writes none. Each path names one
         unregistered candidate, file or row, of the working tree, refused as `adopt` refuses it otherwise; no ledger is
-        written and no remote read."""
+        written and no remote read. `holds`, the number that the name of each holds and the declaration does not read."""
         if plan_only:
             raise fail("E-CLI-USAGE", "--provisional", "a provisional adoption writes its lines and grants nothing, so it "
                        "has no plan", "--provisional or --plan", "both", "drop --plan; to see the grants: tessr sync --plan")
@@ -9082,15 +9091,18 @@ class Service:
                            "a candidate file, or <file>#<key> for a row", member,
                            "name each file or row to adopt, not a directory or a whole file")
         held = {member for _, _, member in movesfile.read(tree, state.as_declared).named_drafts}
-        lines = []
+        lines, holds = [], {}
         for member in members:
             if member in held:
                 continue
             registry = adoption.owning_registry(state, member)
             provisional = f"{registry.prefix}-draft-{self.runtime.clone_id()[:6]}-{self.runtime.next_provisional()}"
             lines.append(movesfile.named_draft_line(provisional, member).rstrip("\n"))
+            unread = registry.unread(member)
+            if unread is not None:
+                holds[member] = unread
         self._append_moves([line + "\n" for line in lines])
-        return {"provisional": True, "lines": lines}
+        return {"provisional": True, "lines": lines, **({"holds": holds} if holds else {})}
 
     def adopt_staged(self, index_file: str | None) -> dict[str, Any]:
         """The commit hook's adoption, the first step of `tessr system pre-commit`: with the desired state's
@@ -9303,7 +9315,7 @@ class Service:
         never fetches, so it cannot tell a number granted since from one written by hand (AC-219), and it refuses none
         below a number that landed, but in Local mode. An
         assignment whose name is dated carries `"dated": true`: its name states no number (ADR-4.2, ADR-5.2); one whose
-        name states an id of another numbering carries it, `"states"` (`adoption.states_foreign`, ADR-5.2). A report
+        name holds a number that the declaration does not read carries it, `"holds"` (`Registry.unread`, ADR-5.2). A report
         whose acts move the counter past numbers no row holds lists them under `"skipped"` (`converge.skipped_json`,
         ADR-5.2): those of the creation, `skipped` by registry key, then those of its assignments, above the counter
         of the head they are computed against."""
@@ -9364,11 +9376,7 @@ class Service:
                             "adopted": creation + [{"id": registry.entry_id(row.number), "number": row.number,
                                                     "path": registry.repo_path(row.locator),
                                                     **({"above_view": above[row.number]} if row.number in above else {}),
-                                                    **({"dated": True} if registry.bears(row.locator) is None
-                                                       and detect.dated(registry.template, row.locator)
-                                                       else {}),
-                                                    **({"states": stated} if (stated := adoption.states_foreign(
-                                                        registry, registry.repo_path(row.locator))) else {})}
+                                                    **_name_said(registry, row.locator)}
                                                    for row in rows],
                             **skips(registry, converge.skipped_runs(counter_at, [
                                 *(row.number for row in rows),
@@ -11035,9 +11043,8 @@ class Service:
         rendering `setup agents` writes (ADR-26.2.21), or when that configuration does not validate, which `setup
         agents` refuses with its `next`; else null. Before that, while the default branch holds a candidate no Ledger row
         resolves to (`_unadopted`), which the convergence's answer lists as `unregistered` and `not_adopted` groups by
-        folder, a file whose name states an id of another numbering on an item of its own, `{"path", "registry",
-        "states", "next"}`, its `next` both ways out (`adoption.foreign_next`, ADR-5.2), the plan of their adoption,
-        each such file named by its path and never by its folder, which withholds it, then `tessr init` again: the
+        folder, those whose names hold a number that the declaration does not read apart, `{"folder", "files", "holds",
+        "template", "next"}` (`adoption.unread_next`, ADR-5.2), the plan of the adoption of the others, then `tessr init` again: the
         chain grants no number to a file whose name states none (ADR-26.2.3). A draft refused `E-INIT-EMPTY` carries the folders it did not
         declare, `proposals`, as its answer would have. `answers`, the answers a terminal gave so far (`_Answers`):
         while the draft needs one more, or refuses the last one given, the chain stops before its first step and
@@ -11085,24 +11092,28 @@ class Service:
         unadopted = [item for item in self._unadopted() if waiting is None or item["registry"] not in waiting.keys]
         steps[2]["answer"]["unregistered"] = unadopted
         folders: dict[str, list[str]] = {}
-        foreign: list[dict[str, str]] = []
+        included: list[dict[str, Any]] = []
+        unread: dict[str, dict[str, Any]] = {}
         for item in unadopted:
             registry = self.desired().registries[item["registry"]]
-            stated = adoption.states_foreign(registry, item["path"])
-            if stated is not None:
-                foreign.append({"path": item["path"], "registry": registry.key, "states": stated,
-                                "next": adoption.foreign_next(registry, item["path"])})
+            if registry.unread(item["path"]) is not None:
+                said = adoption.unread_json(registry, item["path"])
+                group = unread.setdefault(registry.path, {**said, "files": [], "holds": []})
+                group["files"].append(item["path"])
+                group["holds"].append(said["holds"])
             elif registry.included(item["path"]):
-                foreign.append({"path": item["path"], "registry": registry.key, "included": True})
+                included.append({"path": item["path"], "registry": registry.key, "included": True})
             else:
                 folders.setdefault(registry.path, []).append(item["path"])
         groups = [{"folder": folder, "files": files} for folder, files in folders.items()]
-        named = {"not_adopted": [*groups, *foreign]} if groups or foreign else {}
+        named = {"not_adopted": [*groups, *included, *unread.values()]} if groups or included or unread else {}
         converged = steps[2]["answer"]["next"]
         if converged is not None:
             return _noticed({"steps": steps, "next": converged, **named}, waiting)
+        adopted = [*folders, *(item["path"] for item in included)]
+        if named and not adopted:
+            return _noticed({"steps": steps, **named, "next": next(iter(unread.values()))["next"]}, waiting)
         if named:
-            adopted = [*folders, *(item["path"] for item in foreign)]
             return _noticed({"steps": steps, **named, "next": f"{suggested('tessr adopt', adopted, '--plan')}"
                                                               f"; then, once adopted: {INIT_TAIL}"}, waiting)
         try:
@@ -12017,34 +12028,6 @@ class Service:
             proposals.append({**report, "declared": True, "evidence": [], "held": []})
         return texts, proposals
 
-    def _renames(self, registry: Registry, head: ledger.LedgerHead | None, documents: list[tuple[str, bytes]],
-                 tracked: set[str]) -> tuple[list[detect.Rename], list[detect.Withheld], str | None]:
-        """The renames the proposed `registry` needs (UGD-2): its candidates unregistered in the working tree
-        against its ledger as last fetched (`head`), each document's root title heading read under the proposed form,
-        a target occupied when it exists in the working tree or shares its `fold_key` with a tracked path (`tracked`
-        holds their keys), a source tracked when `git ls-files` over the storage path lists it; and the command a
-        registry with a row judged `shallow` names next, None otherwise."""
-        tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git))
-        judgement = judge(self.git, registry, head, tree, self.index)
-        data = dict(documents)
-        indexed = {record.decode("utf-8", "surrogateescape") for record in
-                   self.git.check("ls-files", "-z", "--", registry.path).stdout.split(b"\0") if record}
-
-        def heading(path: str) -> str:
-            return node_table(data[path], registry.entry_id(1), registry.form, registry.slugs).root.title
-
-        def occupied(target: str) -> bool:
-            full = self.worktree / target
-            return clonefiles.exists(full) or clonefiles.is_link(full) or fold_key(target) in tracked
-
-        worktree = detect.Worktree(judgement.shallow_reason,
-                                   lambda number: head is not None and head.row(number) is not None, heading, occupied,
-                                   lambda path: path in indexed, lambda directory: clonefiles.is_folder(self.worktree / directory))
-        moved, withheld = detect.renames(registry, self._markdown_files(registry.path), set(judgement.unregistered),
-                                         worktree)
-        held = any(item.reason == detect.SHALLOW for item in withheld)
-        return moved, withheld, detect.UNSHALLOW_NEXT[judgement.shallow_reason] if held else None
-
     def _undeclared(self, selected: list[str], commit: str | None) -> list[str]:
         """The registries of `selected` the default branch's commit (`commit`, as last fetched, `None` when the branch
         has no commit) does not declare: those `detect` writes `check_links` for, by the one rule (`_links_rule`,
@@ -12238,8 +12221,6 @@ class Service:
         view = self._view(state)
         granted = {state.registries[key].entry_id(number): day for key, head in view.items() if head is not None
                    for number, day in head.granted}
-        tracked = {fold_key(record.decode("utf-8", "surrogateescape"))
-                   for record in self.git.check("ls-files", "-z").stdout.split(b"\0") if record}
         spec = f"{commit}:{REGISTRIES_FILE}"
         committed = (declared_registries(self.git, {REGISTRIES_FILE: self.git.read_paths([spec])[spec]})
                      if commit is not None else None)
@@ -12255,10 +12236,7 @@ class Service:
             held = {row.number: row.locator for row in view[key].rows} if view.get(key) is not None else None
             texts, report, proposed, documents = self._propose(registry, texts, held, records.get(key))
             texts, found = self._propose_shape(state, proposed, documents, texts, granted) if shaping else (texts, None)
-            moved, withheld, unshallow = self._renames(proposed, view[key], documents, tracked)
             reports.append({**report, "kind": "directory", **({"shape": found} if shaping else {}),
-                            "renames": [rename.to_json() for rename in moved],
-                            "withheld": [item.to_json() for item in withheld], "renames_next": unshallow,
                             "form_next": self._form_next(proposed, committed)})
         return self._links_rule(texts[REGISTRIES_FILE], self._undeclared(selected, commit)), reports
 
@@ -12375,7 +12353,7 @@ class Service:
                        f"land it or undo it, and declare again: {declaring.rerun(path, key, prefix, title, key in taken.keys, prefix in taken.prefixes)}",
                        path=REGISTRIES_FILE)
         if owner is not None:
-            landing = self._declaring_next(state, landed, remote, branch, [], single or path)
+            landing = self._declaring_next(state, landed, remote, branch, single or path)
             raise self._known(path, owner, f"{edit}; {landing}" if edit is not None else landing)
         stated = declaring.root_prefix(self._candidate_paths()) if path == ROOT and single is None else None
         chosen, chosen_prefix, chosen_title = self._declaration(single or path, key, prefix, title, taken, stated)
@@ -12425,7 +12403,6 @@ class Service:
                 self._allow_hooks()
                 ownfiles.write(self.worktree, REGISTRIES_FILE, text.encode("utf-8"), None)
         hooks = self.hooks_install() if not (plan_only or present) else None
-        renamed = [rename for report in reports for rename in report.get("renames", ())]
         return {"plan": plan_only, "diff": detect.unified_diff(REGISTRIES_FILE, before, text), "written": not plan_only,
                 **({"hooks": hooks} if hooks is not None else {}),
                 "registries": reports, "configuration": {"source": WORKTREE, "declared_from": commit},
@@ -12434,7 +12411,7 @@ class Service:
                 "debt": debt, "grown": grown, "debt_dropped": dropped,
                 **({"record_next": f"{unanswered} --record <path>"}
                    if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
-                "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed,
+                "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch,
                                                                          single or path)}
 
     def _numberings_below(self, path: str, state: DesiredState) -> list[str]:
@@ -12894,13 +12871,12 @@ class Service:
         return command if request.provisional else self._started_first(command)
 
     def _declaring_next(self, state: DesiredState, landed: dict[str, Any], remote: str, branch: str,
-                        renames: list[dict[str, Any]], declared: str) -> str:
+                        declared: str) -> str:
         """The `next` of a declaration (ADR-26.2.19), by the rule of `init`'s (ADR-26.2.12): the configuration's
         commit when `git add` has a change to stage, its landing on the default branch `branch` (its push from it, or
         its merge from another branch or a detached `HEAD`), then the convergence that starts the
         ledgers (ADR-2.2) and the adoption of the storage path of each registry the working tree declares and the default
-        branch does not, in key order; after the `renames` when detection
-        proposed any. While the default branch holds no configuration, the line is the first landing's, as every
+        branch does not, in key order. While the default branch holds no configuration, the line is the first landing's, as every
         `next:` of that state names it (`declared_line`, ADR-26.2.3): its commit of `.tessera/registries.toml`, its
         landing, then `tessr init`, which names the adoption still to plan. Once one has landed, in a clone with no
         `pre-commit` hook that runs the gate (`_hooked`), the adoption's plan is followed by the clause `; then, once
@@ -12912,20 +12888,19 @@ class Service:
         own, since the commit hook refuses one commit that declares the registry and brings it that document (AC-135):
         on another branch, the declaration, of `declared`, waits for that landing."""
         found = bringing(self.git, [registry for key, registry in state.registries.items() if key not in landed],
-                         remote, branch, renames)
-        lead = "run each rename: line above; then: " if renames else ""
+                         remote, branch)
         again = suggested("tessr setup declare", [declared])
         if self._unlanded():
-            return declared_line(self.git, remote, branch, found, again, lead)
+            return declared_line(self.git, remote, branch, found, again)
         documents, whole = found.opening(remote, branch, self._checked_out(), again)
         if whole:
-            return found.after_the_operation(lead + documents)
+            return found.after_the_operation(documents)
         adopt = suggested("tessr adopt", [state.registries[key].path for key in sorted(state.registries)
                                           if key not in landed], "--plan")
         return self._landing_then(
             "Declare Tessera registries", remote, branch, self._started_first(adopt), found.beside,
             said="and adopt its documents", adopted="" if self._hooked() else INIT_TAIL, index=found.index,
-            lead=lead + documents)
+            lead=documents)
 
     def _restore_commit(self, state: DesiredState, restored: str) -> str:
         """The `next:` of a drafted `tessr ledger restore` (ADR-26.2.24.13): the commit of the Moves file, its message

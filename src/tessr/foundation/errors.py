@@ -491,11 +491,6 @@ CATALOG: dict[str, Code] = {
          "The number that the document states belongs to another: a row of the Ledger holds it, a Ledger head that this "
          "clone holds gave it, or the document that bore it was removed, and a removed number is never given again."),
         "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
-    "E-ADOPT-NAME-NUMBER": Code(
-        EXIT_REFUSED,
-        (
-         "The declared template does not number this file, though its name looks numbered."),
-        "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
     "E-ADOPT-DUPLICATE": Code(
         EXIT_REFUSED,
         (

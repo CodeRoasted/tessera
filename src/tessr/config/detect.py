@@ -2,21 +2,16 @@
 from its files, its `exclude` patterns, its document form from its documents, and, for `detect`, its entry shape
 from its entries, and `check_links = false` for a registry discovered over documents holding a link C5 would refuse
 (UGD-2), as
-the declaration diff that writes them, and the command renaming each file whose name states a number the proposed
-template does not render, or the reason it is withheld (`renames`, UGD-2). Shared by `tessr init` and `tessr setup detect`,
-and by `adopt`'s judgement of a name the declared template does not number (`stated_number`).
+the declaration diff that writes them. Shared by `tessr init` and `tessr setup detect`.
 
-The proposal is a function of the listed files' names and bytes and the declaration only; the renames also read the
-ledger and the paths the working tree holds, through the `Worktree` `renames` is given."""
+The proposal is a function of the listed files' names and bytes and the declaration only."""
 
 from __future__ import annotations
 
 import difflib
 import json
-import posixpath
 import re
 import unicodedata
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -29,12 +24,9 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 section_name)
 from ..foundation import leftout, toml
 from ..foundation.errors import TesseraError, fail, literal, visible
-from ..foundation.numbers import number_of
 from . import wildmatch
-from .config import (NEVER_ENTRIES, REGISTRIES_FILE, REWRITTEN_LISTS, Registry, make_registry, rewrite_prefix,
-                     states_foreign)
-from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, is_year,
-                       name_title, oversized_component, parse_template, unportable)
+from .config import (NEVER_ENTRIES, REGISTRIES_FILE, REWRITTEN_LISTS, Registry, make_registry, rewrite_prefix)
+from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Outcome, parse_template)
 
 STORAGE_TABLE = "storage"
 PATH_KEY = "path"
@@ -124,157 +116,6 @@ def stated_number(declared: str, prefix: str, locator: str) -> Stated | None:
     return None
 
 
-SHALLOW = "shallow"
-DATED = "date"
-DUPLICATE = "duplicate"
-TAKEN = "taken"
-NO_TITLE = "no-title"
-TARGET = "target"
-UNSHALLOW_NEXT = {"shallow": "git fetch --unshallow", "grafts": "git replace --convert-graft-file"}
-
-
-@dataclass(frozen=True)
-class Statement:
-    """The number a file's name states (UGD-2), the digit run the reading took it from, and the `{title}` text of
-    the template that read it, None when that template has no `{title}`."""
-
-    number: int
-    digits: str
-    title: str | None
-
-    @property
-    def year(self) -> bool:
-        """Whether the digits read are a year: exactly four, reading 1900 to 2099 (UGD-2, `date`)."""
-        return is_year(self.digits)
-
-
-def statement(template: BoundTemplate, locator: str) -> Statement | None:
-    """What `locator`'s name states under the first reading of UGD-2 that applies: the digits `template` refuses it
-    with (none for digits reading 0), else the number the first candidate template other than it reads; None for a
-    name `template` numbers, for a name neither reading numbers, and for a dated name, which states no number
-    (ADR-4.2)."""
-    outcome = template.parse(locator)
-    if outcome.kind == NUMBERED or dated(template, locator):
-        return None
-    if outcome.kind == REFUSED:
-        number = number_of(outcome.digits)
-        return Statement(number, outcome.digits, template.title_text(locator)) if number else None
-    stated = stated_number(template.source, template.prefix, locator)
-    if stated is None:
-        return None
-    return Statement(stated.number, stated.digits,
-                     parse_template(stated.template).bind(template.prefix).title_text(locator))
-
-
-@dataclass(frozen=True)
-class Rename:
-    """One runnable rename (UGD-2): `tracked` when the git index holds the source (`git mv`, else `mv -n`), and
-    `mkdir` the target's directory the command creates first, None when it exists."""
-
-    source: str
-    target: str
-    number: int
-    tracked: bool
-    mkdir: str | None
-
-    def to_json(self) -> dict[str, Any]:
-        return {"from": self.source, "to": self.target, "number": self.number, "tracked": self.tracked,
-                "mkdir": self.mkdir}
-
-
-@dataclass(frozen=True)
-class Withheld:
-    path: str
-    number: int
-    reason: str
-
-    def to_json(self) -> dict[str, Any]:
-        return {"path": self.path, "number": self.number, "reason": self.reason}
-
-
-@dataclass(frozen=True)
-class Worktree:
-    """What the renames read of the working tree beyond the registry's files (UGD-2): `shallow`, the reason
-    a row of the registry is judged `shallow` (`shallow` or `grafts`, None when none is); `taken`, whether the ledger
-    as last fetched has a row for a number; `heading`, a document's root title heading on one line, empty without
-    one; `occupied`, whether a target exists or collides with a tracked path; `tracked`, whether the git index holds
-    a path; `directory`, whether a directory exists."""
-
-    shallow: str | None
-    taken: Callable[[int], bool]
-    heading: Callable[[str], str]
-    occupied: Callable[[str], bool]
-    tracked: Callable[[str], bool]
-    directory: Callable[[str], bool]
-
-
-def renames(registry: Registry, paths: list[str], unregistered: set[str],
-            worktree: Worktree) -> tuple[list[Rename], list[Withheld]]:
-    """The renames the proposed template P of `registry` (as proposed: its template and its `exclude`) needs (UGD-2):
-    each unregistered candidate of `paths` P does not number whose name states a number, moved to P's rendering of it
-    with the `{title}` text of its old name, else the slug of its name title (`template.name_title`). A file is
-    withheld, the first reason in this order: every one when a row of the registry is judged `shallow`; a number
-    read from a year (`date`, which states nothing for the others); another candidate stating its number too (every
-    one of them listed, a file P numbers included); `taken`; P needing a title the document lacks; a target not
-    portable, with a component over 255 bytes, or `occupied`. Both lists ascend by path as UTF-8 bytes."""
-    template = registry.template
-    titled = any(isinstance(part, Field) and part.kind == "title" for part in template.template.parts)
-    stating: dict[int, list[str]] = {}
-    statements: dict[str, Statement] = {}
-    for path in paths:
-        if not registry.is_candidate(path):
-            continue
-        locator = registry.locator(path)
-        outcome = template.parse(locator)
-        found = (Statement(outcome.number, outcome.digits, None) if outcome.kind == NUMBERED
-                 else statement(template, locator))
-        if found is None:
-            continue
-        if outcome.kind != NUMBERED and path in unregistered:
-            statements[path] = found
-        if outcome.kind == NUMBERED or not found.year:
-            stating.setdefault(found.number, []).append(path)
-    moved: list[Rename] = []
-    withheld: dict[str, Withheld] = {}
-    for path, found in statements.items():
-        number = found.number
-        if worktree.shallow is not None:
-            withheld[path] = Withheld(path, number, SHALLOW)
-            continue
-        if found.year:
-            withheld[path] = Withheld(path, number, DATED)
-            continue
-        if len(stating[number]) > 1:
-            withheld.update((other, Withheld(other, number, DUPLICATE)) for other in stating[number])
-            continue
-        if worktree.taken(number):
-            withheld[path] = Withheld(path, number, TAKEN)
-            continue
-        if found.title is not None:
-            locator = template.render_text(number, found.title)
-        elif titled:
-            title = name_title(worktree.heading(path), (registry.prefix,), number)
-            if not title:
-                withheld[path] = Withheld(path, number, NO_TITLE)
-                continue
-            locator = template.render(number, title, registry.slugs)
-        else:
-            locator = template.render_text(number, "")
-        target = registry.repo_path(locator)
-        if oversized_component(target) is not None or unportable(target) is not None or worktree.occupied(target):
-            withheld[path] = Withheld(path, number, TARGET)
-            continue
-        directory = posixpath.dirname(target)
-        moved.append(Rename(path, target, number, worktree.tracked(path),
-                            None if not directory or worktree.directory(directory) else directory))
-
-    def by_path(path: str) -> bytes:
-        return path.encode("utf-8", "surrogateescape")
-
-    return (sorted(moved, key=lambda rename: by_path(rename.source)),
-            sorted(withheld.values(), key=lambda item: by_path(item.path)))
-
-
 @dataclass(frozen=True)
 class Duplicate:
     """A number the proposed template reads in two files or more, none of which a Ledger row binds to it (ADR-26.2.21):
@@ -320,7 +161,7 @@ class Proposal:
         template that does not number it (`adopt` refuses the file, ADR-26.2.24.5), else None. A file whose number
         field, under the proposed template or a candidate, would read
         a date lead is `date`, its `stated` None: no template reads a date as a number (ADR-4.2). A file it does not
-        number whose name states an id of another numbering carries that id, `states` (`states_foreign`, ADR-5.2)."""
+        number whose name holds one carries it, `holds` (`Registry.unread`, ADR-5.2)."""
         judged = dict(self.rows)
         out = []
         bound = parse_template(self.template).bind(registry.prefix)
@@ -332,14 +173,14 @@ class Proposal:
             outcome = judged[path]
             locator = registry.locator(path)
             if outcome.kind == NOT_NUMBERED and dated(registry.template, locator):
-                out.append({"path": path, "outcome": DATED, "id": None, "stated": None})
+                out.append({"path": path, "outcome": "date", "id": None, "stated": None})
                 continue
             stated = stated_number(self.template, registry.prefix, locator) if outcome.kind == NOT_NUMBERED else None
-            foreign = states_foreign(registry, path) if outcome.kind == NOT_NUMBERED else None
+            held = registry.unread(path) if outcome.kind == NOT_NUMBERED else None
             out.append({"path": path, "outcome": outcome.kind,
                         "id": registry.entry_id(outcome.number) if outcome.number is not None else None,
                         "stated": {"template": stated.template, "number": stated.number, "proposed": self.template}
-                        if stated is not None else None, **({"states": foreign} if foreign is not None else {})})
+                        if stated is not None else None, **({"holds": held} if held is not None else {})})
         return out
 
 

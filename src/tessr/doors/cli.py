@@ -13,7 +13,7 @@ import time
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from collections.abc import Callable, Iterator
-from typing import TYPE_CHECKING, Any, NoReturn
+from typing import TYPE_CHECKING, Any, Iterable, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
@@ -26,7 +26,7 @@ from ..foundation.opened import beyond
 from ..foundation.runtime import current_folder, is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
-                               withheld_reason, yes_no)
+                               unread_line, withheld_reason, yes_no)
 
 if TYPE_CHECKING:
     from ..foundation.walk import Folder
@@ -3009,7 +3009,7 @@ def _shape_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
 
 def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False) -> list[str]:
     """`detect`'s coverage of one registry (UGD-2): its file-name template, its files' outcomes, counted unless
-    `verbose` (`_coverage`), its renames, its exclude patterns, the evidence lines of what the tree's evidence sets
+    `verbose` (`_coverage`), its exclude patterns, the evidence lines of what the tree's evidence sets
     and the `held:` lines of what it does not (ADR-26.2.26), its document form and, when it was read, its entry
     shape; a file registry's shape alone, and nothing when no shape was read (ADR-26.2.24.12)."""
     shaped = _shape_lines(report["shape"]) if "shape" in report else []
@@ -3018,8 +3018,7 @@ def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False
             if "shape" in report else []
     change = "unchanged" if report["template"] == report["declared"] else f"declared {report['declared']}"
     lines = [f"{report['registry']}: file_name {report['template']} ({change})", *_coverage(report["files"], verbose),
-             *_naming_lines(report),
-             *_rename_lines(report["renames"], report["withheld"], report["renames_next"], paint)]
+             *_naming_lines(report)]
     plain = report.get("not_numbered", ())
     if plain:
         one = len(plain) == 1
@@ -3311,17 +3310,39 @@ AT_WORDS = {"creation": "at ledger creation", "convergence": "at convergence"}
 of a Ledger that had granted no number."""
 
 
+def _unread_said(payload: dict[str, Any], line: str) -> str:
+    """What a drafted adoption adds to its `line` when the name of its file holds a number that nothing reads."""
+    held = payload.get("holds", {}).get(line.split("\t")[-1])
+    return f"\t(not numbered: the name holds {held})" if held is not None else ""
+
+
+def _withheld_lines(withheld: Iterable[dict[str, Any]], paint: _Paint) -> list[str]:
+    """What an adoption left aside: one line for each folder's files whose names hold a number that nothing reads, with the
+    choice of their author, then one line for each other file, with its reason."""
+    lines, unread = [], {}
+    for item in withheld:
+        if "holds" in item:
+            unread.setdefault(item["folder"], []).append(item)
+        else:
+            lines.append(f"withheld\t{item['path']}\t({withheld_reason(item)})")
+    said = []
+    for folder, items in unread.items():
+        said += [unread_line("withheld", folder, items[0]["template"], [(item["path"], item["holds"]) for item in items]),
+                 paint.next(items[0]["next"], "  ")]
+    return said + lines
+
+
 def _adopted_line(plan: bool, row: dict[str, Any]) -> str:
     """One assignment of `adopt`: a plan's assignment stating a number above the ledger view is `may adopt`,
     in the view notice's words, since the plan cannot tell a number granted since from one written by hand. A dated
-    name's assignment ends `(not numbered: a date)`, and one whose name states an id of another numbering `(not
-    numbered: the name states <ID>)` (ADR-5.2)."""
+    name's assignment ends `(not numbered: a date)`, and one whose name holds a number that the declaration does not read `(not
+    numbered: the name holds <n>)` (ADR-5.2)."""
     if "above_view" in row:
         return f"may adopt {row['id']}\t{row['path']}\t({above_view(row['above_view'])})"
     verb = "would adopt" if plan else "adopted"
     return (f"{verb} {row['id']}\t{row['path']}" + (f"\t({AT_WORDS[row['at']]})" if row.get("at") else "")
             + ("\t(not numbered: a date)" if row.get("dated") else "")
-            + (f"\t(not numbered: the name states {row['states']})" if row.get("states") else ""))
+            + (f"\t(not numbered: the name holds {row['holds']})" if "holds" in row else ""))
 
 
 def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = False, debt: str | None = None) -> str:
@@ -3544,10 +3565,10 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             return "\n".join([*(f"drafted {drafted}" for drafted in payload["lines"]),
                               "wrote .tessera/moves (not committed); tessr sync binds each in its turn"])
         if payload.get("provisional") is True:
-            return "\n".join([*(f"appended to .tessera/moves: {_drafted_text(line)}" for line in payload["lines"]),
+            return "\n".join([*(f"appended to .tessera/moves: {_drafted_text(line)}{_unread_said(payload, line)}"
+                                for line in payload["lines"]),
                               "wrote .tessera/moves (not committed); tessr sync adopts each in its turn",
-                              *(f"withheld\t{item['path']}\t({withheld_reason(item)})"
-                                for item in payload.get("withheld", ()))])
+                              *_withheld_lines(payload.get("withheld", ()), paint)])
         lines = []
         for item in payload.get("names", ()):
             entry = item["id"] or "the next number"
@@ -3573,8 +3594,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             lines.extend(_skipped_line(payload["plan"], item) for item in report.get("skipped", ()))
             if payload["plan"]:
                 lines.append(f"{report['registry']}: computed against ledger {report['ledger'] or '(not created yet)'}")
-        lines.extend(f"withheld\t{item['path']}\t({withheld_reason(item)})"
-                     for item in payload.get("withheld", ()))
+        lines.extend(_withheld_lines(payload.get("withheld", ()), paint))
         lines.extend(_left_line(item) for item in payload.get("leave", ()))
         if "next" in payload:
             at = len(lines) if qualified is None else qualified
@@ -4903,17 +4923,17 @@ ZERO_RENAME = "  to give such a document an id, rename it to a number no file st
 
 
 def _covered(row: dict[str, Any]) -> str:
-    """A file as a coverage names it: its path, then `(states <ID>)` when its name states an id of another numbering
-    (ADR-5.2)."""
-    return f"{row['path']} (states {row['states']})" if row.get("states") else row["path"]
+    """A file as a coverage names it: its path, then `(holds <n>)` when its name holds a number that the declaration does
+    not read (ADR-5.2)."""
+    return f"{row['path']} (holds {row['holds']})" if "holds" in row else row["path"]
 
 
 def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     """A coverage (UGD-2, ADR-26.2.24.12): under `verbose`, one line per file, its id or its outcome; else one line
     per outcome that holds a file, in the table's order, with its count: the ids numbered, first to last, a count
     alone for the files excluded, and the first path of every other outcome, ` …` after it when it counts more than
-    one; the `not numbered` line names every file whose name states an id of another numbering, each `<path>
-    (states <ID>)`, then the first other file (ADR-5.2). Either way, a coverage that excludes a file for stating 0
+    one; the `not numbered` line names three files whose names hold a number that it does not read, each `<path>
+    (holds <n>)`, then the first other file (ADR-5.2). Either way, a coverage that excludes a file for stating 0
     ends with `ZERO_RENAME` (ADR-4.2)."""
     renamed = [ZERO_RENAME] if any(row["outcome"] == "zero" for row in rows) else []
     if verbose:
@@ -4928,8 +4948,8 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     for outcome in ("not-numbered", "date", "refused", "zero"):
         found = [row for row in rows if not row["id"] and row["outcome"] == outcome and not row.get("stated")]
         if found:
-            shown = [row for row in found if row.get("states")]
-            shown += [row for row in found if not row.get("states")][:1]
+            shown = [row for row in found if "holds" in row][:3]
+            shown += [row for row in found if "holds" not in row][:1]
             lines.append(f"  {len(found)} {COVERAGE_LABELS[outcome]}: {', '.join(_covered(row) for row in shown)}"
                          f"{' …' if len(found) > len(shown) else ''}")
     stated = [row for row in rows if not row["id"] and row.get("stated")]
@@ -4937,30 +4957,6 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
         lines.append(f"  {len(stated)} numbered by another template, not by the proposed "
                      f"{stated[0]['stated']['proposed']}: {stated[0]['path']}{' …' if len(stated) > 1 else ''}")
     return lines + renamed
-
-
-_SHELL_SAFE = re.compile(r"[A-Za-z0-9._/-]+")
-
-
-def _shell_quoted(path: str) -> str:
-    """`path` as a POSIX shell word: as is when it holds only `A`-`Z`, `a`-`z`, `0`-`9`, `.`, `_`, `/` and `-`, else
-    single-quoted, a `'` written `'\\''` (UGD-2)."""
-    path = as_written(path)
-    return path if _SHELL_SAFE.fullmatch(path) else "'" + path.replace("'", "'\\''") + "'"
-
-
-def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]], unshallow: str | None,
-                  paint: _Paint) -> list[str]:
-    """`detect`'s renames (UGD-2): one command per file, `git mv` for a file the git index holds and `mv -n` for an
-    untracked one, after `mkdir -p` when the target's directory is missing; one line per file withheld with its
-    reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
-    fetches the history it lacks."""
-    lines = [(item["from"], "  rename: " + worded(_moved(
-        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renaming(item["tracked"], [])
-        + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}", paint.top))) for item in renames]
-    lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
-    ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]
-    return ordered + ([paint.next(unshallow, "  ")] if unshallow is not None else [])
 
 
 def _outcome(row: dict[str, Any], labels: dict[str, str]) -> str:
@@ -5219,9 +5215,8 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
             print(f"not adopted: {item['path']}, which {item['registry']}'s include lists, states no number; its "
                   "adoption gives it the next one")
             continue
-        if "states" in item:
-            print(f"not adopted: {item['path']} is not numbered; the name states {item['states']}, an id of another "
-                  "numbering")
+        if "holds" in item:
+            print(unread_line("not adopted:", item["folder"], item["template"], list(zip(item["files"], item["holds"]))))
             print(colour.out.next(item["next"], "  "))
             continue
         files, one = item["files"], len(item["files"]) == 1
