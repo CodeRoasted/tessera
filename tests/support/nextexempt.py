@@ -198,6 +198,6 @@ EXEMPTIONS = {
 """),
     "the workflow, the ref and the branch of a release of this repository, which its own configuration names":
         listed("""
- @ ci/nightly.py: release = ref | workflow | repository.branch
+ @ ci/nightly.py: release = ref | repository.branch
 """),
 }
