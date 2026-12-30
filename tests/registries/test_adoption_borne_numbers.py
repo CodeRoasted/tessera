@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, intact, land, mint, write_lf
+from support.ledgerlanded import ADR, REGISTRIES, configured, intact, land, mint, write_lf
 from support.racing import raced
 from support.view import ok
 from support.world import Result, local_repo_with
