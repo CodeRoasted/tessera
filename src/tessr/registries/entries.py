@@ -33,7 +33,7 @@ from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, row_keys
 from ..foundation import leftout, wire
 from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, in_next, is_utf8, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git, kept_property, remembered
-from ..foundation.landing import beyond_head, changes, free
+from ..foundation.landing import beyond_head, free
 from . import history
 from .index import IN_FLIGHT, UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
