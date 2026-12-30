@@ -3142,9 +3142,9 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ENTRY-UNREGISTERED`, another document at the place of an Entry whose document the Default branch does not hold | `tessr relink <id> <its place>`, a number of its own for the document and its citations | a new number whose title changed and whose first commit a squash or an amend erased leaves the tree that a second document leaves (ADR-5.2) |
   | `notice[title]`, a changed title whose document the Default branch does not hold, in a tree without the relink line | the same two, the first after `if it is still that document` | the notice stands beside every retitle of a new number, and a line obeyed for a second document would give it the number (ADR-5.2) |
   | `E-FORM-ROWS` and `E-ADOPT-DUPLICATE`, two rows of one id, one of them under its Entry's title | the two rows made one, a number of its own for the other and its citations | a union merge leaves the same two rows where one branch retitled the row and the other edited it; a wrong mint gives the document a second number (ADR-9.2) |
-  | `E-ENTRY-UNREGISTERED`, a file that holds the text of an Entry whose own file holds another | that own file taken away and `tessr relink <id> <path>`, `tessr adopt <path> --plan` | whether the document was renamed, or rewritten with its old text kept, is the writer's knowledge; a wrong adoption gives the document a second number, a wrong relink takes the number from the page filled in (ADR-5.2) |
+  | `E-ENTRY-UNREGISTERED`, a file that holds the text of an Entry whose own file holds another | that own file taken away and `tessr relink <id> <path>`; `tessr adopt <path> --plan`, or a new name first where an Entry has had the file's | whether the document was renamed, or rewritten with its old text kept, is the writer's knowledge; a wrong adoption gives the document a second number, a wrong relink takes the number from the page filled in (ADR-5.2) |
   | `E-ENTRY-UNREGISTERED`, a file that may be the document of an Entry bound to another, the Ledger knowing neither that other file's text nor its title | the same two; where an active Entry is unbound beside them, its relink between the two | the document went back to a name or changed it, and was edited, or a page was written there: the same files, and a wrong answer gives the number to the page (ADR-5.2) |
-  | `E-ENTRY-UNBOUND`, where names changed hands and the files can mean two things: an exchange or a turn, a shift whose first name holds another text, one document put over another's | the two of the table in ADR-5.2, *A number stays with its document when names change hands* | whether the files changed names, or a text was written where it stands, is the writer's knowledge; a wrong relink moves a number that was right, a wrong new title leaves it on the other document (ADR-5.2) |
+  | `E-ENTRY-NAME`, a file at the name of an Entry whose own document stands nowhere else, holding another Entry's document | `git mv <path> <a new name>`; a title of its own | whether the file was renamed, or its text written there, is the writer's knowledge; a wrong title leaves the number on the other document (ADR-5.2) |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
   | `E-GIT-VERSION` of root's git, `E-ENGINE-UNREACHABLE` of root's remote on this machine (ADR-3.2.2) | the command run as another account; what root does for itself, the update of git or the name of the remote's path in `safe.directory` | `tessr` knows neither whether another account can do the work nor whom root trusts |
   | `E-CITE-STALE`, a line of `HEAD` with no other alike that now cites another section of the Entry, where its own has moved (ADR-6.2) | the Address its section has now, a word added to the line | whether an earlier repair or the author wrote that Address is the writer's knowledge; a wrong rewrite moves a right Citation, and passes every check |
@@ -4094,8 +4094,7 @@ inside its title is printed as a single one.
   | `if it means "<title>"` | `if it means the document of <id>` |
   | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
   | the name of an Entry's file, in `rename or delete <file>, then: tessr relink <id> <path>` | `the file that <id> is bound to` |
-  | the first name of a shift, in `if <file> is a new document` | `the file that holds another text` |
-  | the names in `give <files> each a new title`, where one or more is not plain, or more than 20 files changed names | `the files that changed names` |
+  | the name of a file, in `if <file> was renamed` and `give <file> a title of its own` | `the file` |
   | a declared name | `the name above` |
   | the syntax of a label, in `write the label as "<syntax>" (<shape>)` | `the syntax named above` |
   | a file-name template, in `rename it as <template> names a record` | `its registry's file_name` |
@@ -4105,8 +4104,7 @@ inside its title is printed as a single one.
 
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
   "<new title>" now`, or `; <id> was granted as "<title>"`. For an unbound Entry that has a title on the Default
-  branch, that last ending is `; <id> was titled "<title>"`. Where three files or more changed names, and one name is
-  not plain or the files are more than 20, each finding names two of them, and only the whole output names them all.
+  branch, that last ending is `; <id> was titled "<title>"`.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
   it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it,
   and the title under `did you mean:` as it is, alone on its line: its own quotes end nothing there.

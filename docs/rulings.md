@@ -89,7 +89,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-25.
 
-**Decision:** An Entry is bound, unbound, retired or unregistered (pending was added the same day). The transitions are `adopt`, `relink` and `retire`; an exact move is followed because git proves it, unless it leads to another document than the Entry's; a document that a branch adds at a number's place, or that changes names with other Entries' documents, is the Entry's when it has the text or the title recorded for that number; nothing else is inferred and no similarity matching is ever used; retiring is never automatic; an opt-in setting lets the commit hook adopt new Registry files. A file added without an id may exist while drafting and is refused at commit.
+**Decision:** An Entry is bound, unbound, retired or unregistered (pending was added the same day). The transitions are `adopt`, `relink` and `retire`; an exact move is followed because git proves it, unless it leads to another document than the Entry's; a document that a branch adds at a number's place is the Entry's when it has the text or the title recorded for that number; a file name that an Entry has had is never given to another Entry; nothing else is inferred and no similarity matching is ever used; retiring is never automatic; an opt-in setting lets the commit hook adopt new Registry files. A file added without an id may exist while drafting and is refused at commit.
 
 **Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
 

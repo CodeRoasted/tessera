@@ -942,7 +942,7 @@ stopped for editing a section nobody cites.
     the step, found as binding finds it (an exact move from the former storage, ADR-5.2), and walks on there. The
     relocation's step is a move like any other, and the nodes it moves byte for byte are followed in silence; one
     that also changes the Document form is a form step (above).
-  - At a step where names changed hands, two files that shift or exchange their names (ADR-5.2), it continues where the
+  - At a step of an earlier build where names changed hands (ADR-5.2), it continues where the
     Entry was. Where the Entry moved with its document, that is the path that held the document before the step. Where
     the number stayed as it stands, it is the Entry's own path. The record of the Ledger tells the two, and the `relink`
     lines tell them where it does not know the document (ADR-5.2). A merge that brings the change of names is such a
