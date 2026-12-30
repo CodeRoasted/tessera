@@ -1332,10 +1332,9 @@ stopped for editing a section nobody cites.
     convergence has stamped the move: every `check` refuses it `E-CHECK-START` against the Ledgers' record, and
     convergence refuses to stamp an older start (`E-CONVERGE-START`, `next: tessr fix`). Two records that are not one
     chain exit 2, `E-CHECK-START`, `next: tessr ledger reset <key> --plan`.
-  - **A reinstall starts from the newest horizon ever declared** (RUL-159.3), since it takes back the last configuration
-    that the Default branch held (ADR-13.2), and the starts only move forward. It prints `horizon: <sha12>, the newest
-    ever declared on <branch>`, and ends its output with `to move it further: tessr setup horizon <commit>`. The draft
-    opens no connection to the remote.
+  - **A reinstall starts from the newest horizon ever declared** (RUL-159.3), since it starts from the last
+    configuration that the Default branch held (ADR-13.2), and the starts only move forward. A configuration written by
+    hand with an older start, or none, is refused `E-CHECK-START`.
   - **Its output names what it leaves unread** (RUL-158.4). `tessr setup horizon`, and `check` and the commit hook on the
     tree that moves the start, print one `notice[horizon]` for each Registry that has no Ledger yet, and for each numbered
     folder that no Registry declares, whose numbers the move leaves behind:

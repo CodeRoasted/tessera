@@ -2706,7 +2706,7 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
   first-parent chain, its `mint <n>` and `adopt <n>…` lines, against that commit's `prefixes`: a fixture whose
   Ledger's `entries` and `op` disagree is judged by `op`.
 
-## AC-130 — What an earlier build recorded of a deleted Ledger is read for ever, and never written
+## AC-130 — What an earlier build recorded of a deleted Ledger is read for ever, and no command deletes a Ledger
 
 An earlier build could delete a Ledger, and left a record in its place: a floor `refs/tessera/floor/PLN`, or the witness
 of a clear, `refs/tessera/cleared`. Each fixture below writes these refs as that build did. The remote's floor of `PLN`
@@ -2742,12 +2742,16 @@ holds `counter` 7 and one `purged` line, `plan\t<head>\t7\t<P>`, P a commit of t
   nothing. With the floor so, a mint in `adr`, `tessr check` and `tessr status` answer as without it.
 - **A name that is no prefix.** With `refs/tessera/floor/plan` and `refs/tessera/floor/ABCDEFGHI` added on the remote,
   each at counter 99, every command above prints what it printed without them.
-- **Records of Local mode.** The clone holds a floor of `DEC` at 9 and the witness of its own, and declares a remote.
-  `tessr setup converge` pushes each, at its own commit and before any Ledger, where the remote holds no ref of that
-  name. Where the remote holds a floor of `DEC` at 7, it is left as it stands, the convergence prints `kept in this
-  clone: floor DEC at 9, above origin's at 7`, and a mint in this clone gives `DEC-10`.
-- **Nothing writes a record.** After each clause, the refs under `refs/tessera/floor/` and `refs/tessera/cleared*` are
-  those of the fixture, but for the pushes of the clause above.
+- **Records of Local mode.** The clone holds a floor of `DEC` at 9 and a witness of its own, and declares a remote.
+  `tessr setup converge` publishes both before any Ledger starts, prints `published floor DEC at 9` and `published the
+  clear's witness`, and the clone then holds none of its own. Where the remote holds a floor of `DEC` at 7 for another
+  purge, it is then at 9, a child of the first, with the `purged` lines of both. Where it holds one at 12, it stays at
+  12 with both lines. In this clone and in every other, the next mint is above the greatest. Where a record does not
+  read, on either side, the run is refused and the clone's own refs stand.
+- **Nothing else writes a record**: after each other clause, the refs under `refs/tessera/floor/` and
+  `refs/tessera/cleared*` are those of the fixture.
+- **What nobody can tell.** After an old clear, `docs/plan/PLN-2.md`, another document than the one that `PLN-2` was
+  given to and that never landed, is adopted as `PLN-2`: a stated limit (ADR-13.2). A mint never gives `PLN-2`.
 
 ## AC-131 — Moving a Registry's files
 
@@ -2793,7 +2797,7 @@ whose Ledger also records its former prefix `DEC`:
 - a new registry `notes` declaring the prefix `DEC` is refused `E-CONVERGE-PREFIX` naming
   `refs/tessera/alloc/adr`; `adr` switching back to `DEC` is accepted;
 - a declared registry `empty` whose Ledger has granted no number, switching to `PLN`, converges with one
-  commit recording `PLN`, and its first mint returns `PLN-8`.
+  commit recording `PLN` and counter 7, and its first mint returns `PLN-8`.
 
 ## AC-133 — A Ledger that granted no number purges with nothing to keep
 
@@ -9092,7 +9096,7 @@ converged:
 - the start moved to an ancestor of P instead, after the files' deletion: `notice[horizon]` names no `PLN` number, the
   floor's commit P not lying behind it, and the first mint grants `PLN-8`.
 
-## AC-354 — tessr setup clear removes what Tessera installed and keeps every Ledger, and an installation takes back the last configuration
+## AC-354 — tessr setup clear removes what Tessera installed and keeps every Ledger, and an installation starts from the last configuration
 
 On a fixture with a remote and a second clone. Its default branch `main` declares `adr` (`ADR-1` to `ADR-5`, `ADR-3`
 retired with its file kept, `ADR-4` deleted and recorded removed), `plan`, whose numbers 1 to 3 were given and none
@@ -9125,15 +9129,15 @@ and `CLAUDE.md` holds a line of the user's outside Tessera's block.
   run exit 1 with `E-CONVERGE-PATH` at that folder, and nothing is written. Where it cannot delete `$GIT_DIR/tessera/`
   whole, the run exits 0, and standard error holds `tessr: notice[clear]: <the folder's path> could not be deleted: <the
   system's cause>` and `  next: once this account can delete it, delete what is left: tessr setup clear --plan`.
-- **An installation takes back the configuration.** Once the clear has landed, `tessr init --defaults` in either clone,
-  and in a new one, writes the configuration that `main` held before the clear, prints `took back
-  .tessera/registries.toml from <12 hex>, the last on main` and asks nothing. Its `next:` lines, run as printed,
-  converge with no action on a Ledger. Then `ADR-3` is retired, `ADR-4` removed and each name bound, as before; `tessr
-  mint adr "Six"` gives `ADR-6`; and `tessr mint plan "Four"` gives `PLN-4`.
-- **With `tessr setup declare`.** `tessr setup declare docs/notes --key notes --prefix NOTE`, run in place of `tessr
-  init`, writes that same configuration with the table of `notes` added.
-- **A configuration of an older schema** is taken back as this build spells it. Where the last one does not read,
-  `tessr init` is refused `E-CONFIG-SCHEMA` at `<commit>:.tessera/registries.toml`, and writes nothing.
+- **An installation starts from the last configuration.** Once the clear has landed, `tessr init`, with `--defaults` and
+  without, and `tessr setup declare docs/notes --key notes --prefix NOTE`, in either clone and in a new one, are refused
+  `E-INIT-EXISTS`, exit 1, and write nothing: `main held a configuration until <12 hex>, and its ledgers go on from it`,
+  `next: read it: git show <C>:.tessera/registries.toml; put it back: git restore --source=<C> -- :/.tessera`, C the
+  last commit that held it. Each command runs as printed, from a subfolder too. Once it is put back and landed, `tessr
+  setup converge` has no action on a Ledger. Then `ADR-3` is retired, `ADR-4` removed and each name bound, as before;
+  `tessr mint adr "Six"` gives `ADR-6`; and `tessr mint plan "Four"` gives `PLN-4`. In a clone of depth 1, both are
+  refused `E-RESOLVE-SHALLOW`, `next: git fetch --unshallow`. In a repository that never held a configuration, both
+  answer as before.
 - **The start never goes back.** Once the clear has landed and before any installation, a branch forked before it, whose
   configuration has its start at an ancestor of S1, is merged into `main`. `tessr check` of the merge and the commit
   hook refuse it `E-CHECK-START`, `found` naming that ancestor and S1, `next: tessr fix`, after which the check passes

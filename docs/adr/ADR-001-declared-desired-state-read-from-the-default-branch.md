@@ -86,8 +86,7 @@ about which registries exist, and so about which numbers they own.
     repository's Ledger under the key that it names still stops commands, whether the Default branch declares that key
     now, before or never. While it holds an active row under a key not declared, every side effect is refused, as for a
     withdrawn Registry's. Whether it is another repository's, only a person knows. The refusal prints no deletion, which
-    would end the Ledger of a Registry of this repository. `tessr explain E-CONVERGE-REMOVED` says how the owner deletes
-    such a ref with git.
+    would end the Ledger of a Registry of this repository. ADR-13.2, *Deleting a Ledger by hand*, says what it costs.
     Under a declared key with no Ledger, it is that Registry's, as a colleague's would be, and what is refused of its
     prefix, its kind or its Horizon refuses every side effect. **A forced push of a copy over a Ledger** is the loss of
     that Ledger: a clone that saw it refuses, its `next:` the way out above, and any other judges it missing. If it was

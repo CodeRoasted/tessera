@@ -5,7 +5,7 @@
    The property: the new build gives no number that the clone which asks has seen, that any Ledger of the remote records,
    or that a Ledger which the old build deleted recorded.
    Left out: files, the history of the Default branch (models/borne-numbers), a clone of the old build at work after the
-   upgrade, and a number that only a clone which does not ask has seen: no rule can hold that one. *)
+   upgrade, and a number that only a clone which does not ask has seen: no rule can hold these two. ADR-13.2 states the first. *)
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS Clones, Keys, MaxN, MaxT,
