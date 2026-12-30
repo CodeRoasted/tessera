@@ -56,3 +56,6 @@ required-version = "==0.17.3"
 
 [tool.ruff.lint]
 select = ["F", "PLE", "E9", "RUF100"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/tessr/foundation/deal/**" = ["RUF100"] # a copy, byte for byte: its suppressions are for the rules of its own project

@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
-from ..foundation import clonefiles, wire
+from ..foundation import clonefiles, deal, wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, plain, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
@@ -5591,6 +5591,20 @@ def _refused_early(refused: TesseraError, words: list[str]) -> int:
     return refused.exit_code
 
 
+def _broken(broken: deal.ContractError, words: list[str]) -> int:
+    """A contract that broke in this process: a defect of tessr, refused as the engine refuses one of its own. The answer of
+    the engine may have come before it."""
+    called = broken.__traceback__
+    while called.tb_next is not None and not called.tb_next.tb_frame.f_globals["__name__"].startswith(deal.__name__):
+        called = called.tb_next
+    where = f"{called.tb_frame.f_globals['__name__']}, line {called.tb_lineno}"
+    return _refused_early(fail(
+        "E-ENGINE-INTERNAL", "tessr", "the command failed unexpectedly", "a completed operation",
+        f"a contract broken in {where}: {broken.message}",
+        "report this defect; the command may have written before it, so read the state before retrying: "
+        "tessr status && git status"), words[:words.index("--")] if "--" in words else words)
+
+
 def _version(words: list[str]) -> int:
     """`tessr --version` (ADR-26.2.16): `tessr <version>, build <12 hex>`, the version and the build `tessr system
     engine status` prints, read from this process's package alone: no repository, no engine, no git."""
@@ -5840,7 +5854,11 @@ def main(argv: list[str] | None = None) -> int:
     closed standard output at its end (`tessr system mcp`) has nothing left to flush."""
     if argv is None:
         environments.in_utf8()
-    code = _run(argv)
+    try:
+        code = _run(argv)
+    except deal.ContractError as broken:
+        with deal.unjudged():
+            code = _broken(broken, sys.argv[1:] if argv is None else argv)
     if not sys.stdout.closed:
         sys.stdout.flush()
     return code
