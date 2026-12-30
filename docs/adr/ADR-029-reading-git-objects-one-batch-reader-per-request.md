@@ -565,13 +565,14 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   or cannot be read, a pack, its index or a `multi-pack-index` is damaged, or a ref is broken:
 
   ```
-  next: see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it does, start again in a new clone: <guide>
+  next: see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some or the refusal stays, start again in a new clone: <guide>
   ```
 
   - `<guide>` is UGD-20.5, written as `tessr explain` writes a page (ADR-32.2.6). The engine does not look for what is
     damaged, and moves, writes or deletes no file of git's for it.
   - **Two states, told apart by `git fsck`.** It exits 0 where nothing is damaged: a git that was killed, or a partial clone
-    whose remote is out of reach, which lacks objects by design. So the line is one for every clone.
+    whose remote is out of reach, which lacks objects by design. So the line is one for every clone. A partial clone whose remote has lost the object is
+    refused again, and `git fsck` names nothing there: hence the second way to the new clone.
   - **A Scope's store is Tessera's own**, and holds only what a fetch brings. Its line says to delete the folder of the
     store, then `tessr system fetch`, which makes it again (ADR-33.2.3).
   - Root, in the clone of another account, is told to have its owner run the line (ADR-3.2.2).
@@ -636,7 +637,7 @@ no part of the index and stays.
   worked on it: it could lose an object, never end, or write in another clone, and each correction met the next case. No
   damaged clone was ever reported but those of our tests. `git fsck` fails on each damage of AC-638, with git 2.34.1 and
   2.56.1. The new clone lends the damaged one each object that the remote holds, and `git fetch`
-  brings what was never pushed. What is Tessera's comes with the files of `.git/tessera/`: without the High-water marks, a
+  brings what was never pushed. The High-water marks come too: without them, a
   mint on a rewound Ledger could give a number twice (ADR-2.2). Nothing is deleted: the old folder is kept aside.
   - **What it costs:** the download of a clone, and a page to follow.
   - **What breaks if this is wrong:** one whose own unpushed object is lost gets back his files and his last whole

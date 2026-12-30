@@ -448,7 +448,8 @@ already granted is `E-SYNC-CONFLICT` or `E-MINT-WRITE`.
 A crash or a failing disk can leave a file of `.git` damaged: an object, a pack of objects, or a ref, the file that says
 where a branch stands. `tessr` then says `E-GIT`, names what git cannot read, and gives no other answer. It repairs
 nothing there. `git fsck` lists all that is damaged, and changes nothing. If it lists nothing, no file is damaged: run
-the command again, with your remote in reach.
+the command again, with your remote in reach. In a partial clone that is still refused, the remote has lost an object:
+clone again from a repository that holds it, such as a colleague's.
 
 **Keep the old folder aside, and delete nothing in it.** Below, `../old` is that folder. For a linked worktree, it is the
 main working tree. Run no `git gc` there.
@@ -479,7 +480,7 @@ What only the old folder holds:
    <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
 
    ```sh
-   mkdir -p .git/tessera && cp ../old/.git/tessera/*.json .git/tessera/
+   mkdir -p .git/tessera && cp ../old/.git/tessera/high-water.json .git/tessera/
    echo "$PWD/.git/objects" >> ../old/.git/objects/info/alternates
    ```
 
@@ -512,12 +513,15 @@ What only the old folder holds:
    | anything else: a commit or a file that you never pushed is lost | fetch the last commit before it, by its id: `git -C ../old log <branch>` lists them. If that one stops too, take the one before |
 
 5. **Copy your files** from the old folder and from each linked worktree: those that you had not committed, and those of a
-   lost commit. This writes each file as it was staged in a folder beside, `staged`:
+   lost commit. This writes each file as it was staged, in a folder beside: `staged/1` for the old folder, then one for each
+   linked worktree, in the order of `git -C ../old worktree list`:
 
    <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
 
    ```sh
-   git -C ../old checkout-index -a --prefix="$PWD/../staged/"
+   git -C ../old worktree list --porcelain | sed -n 's/^worktree //p' | { n=0; while read -r at; do
+     n=$((n+1)); git -C "$at" checkout-index -a --prefix="$PWD/../staged/$n/"
+   done; }
    ```
 
    For a file as a lost commit or stash held it, try `git -C ../old show <id>:<path>`.

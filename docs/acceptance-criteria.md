@@ -17593,17 +17593,17 @@ an older commit. The wanted ones come from a clone that holds every object.
   `.tessera` tree, was taken away or left as an empty file. A repository with no commit yet, a detached `HEAD` and a
   remote's `HEAD` that names a pruned branch answer as before.
 - **`next:` leads to a new clone, and Tessera repairs nothing.** Each `E-GIT` above has one `next:`, `see what git
-  cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it does, start again in a
-  new clone: <guide>`, the guide's page being its section on a damaged store. In a Scope's store, it is `delete the folder <store>,
+  cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some or the
+  refusal stays, start again in a new clone: <guide>`, the guide's page being its section on a damaged store. In a Scope's store, it is `delete the folder <store>,
   then run: tessr system fetch`: run so, the wanted answers follow. After each request, every file of the git directory
   outside `tessera/` holds the same bytes, and only a fetched pack is new.
 - **`git fsck` exits with another status than 0** on each of these damages, and with 0 in a partial clone whose remote is
-  gone.
+  gone, or has lost the object.
 - **Nothing that was never pushed is left behind, and nothing is deleted.** A clone has, never pushed, a branch, a tag, a
   note, three stashes, a detached `HEAD` with a commit of its own, a file staged then edited, an untracked file, and a
-  linked worktree with a commit of its own and an edited file. Each damage above is made in what was pushed, then in the
+  linked worktree with a commit of its own, an edited file and a staged one. Each damage above is made in what was pushed, then in the
   branch's file, then in `HEAD`. The steps of that section, done as written, end in a new clone where `git fsck` finds no
-  fault, each commit, tag, note and stash is there with the same id, and each file has its bytes, the staged one too. The
+  fault, each commit, tag, note and stash is there with the same id, and each file has its bytes, the staged ones too. The
   old folder still holds every file but what a step moved. Where a blob of an unpushed commit is lost, the last whole
   commit and the files are there.
 - **The High-water marks come too.** The remote's Ledger is then put back to an earlier head. In that new clone, `tessr mint`
