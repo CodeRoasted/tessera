@@ -190,7 +190,7 @@ syntax = "{label}. "
 required = true
 
 [citations]
-exclude = ["tests/fixtures/**"]
+exclude = ["tests/fixtures/**", "tools/measure/proposals/**", "drafts/trial/**"]
 
 [mcp]
 clients = ["claude-code"]
