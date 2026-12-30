@@ -169,8 +169,8 @@ discover it at merge.
       pushed again at once, the same commit on the same lease, and judged as the first was; refused again, its own words
       refuse the command. The read-back decides, never git's words: the words only spare the second push where they
       already name a refusal that cannot pass, `E-ALLOC-REMOTE-RULESET` and `E-ALLOC-REMOTE-ARCHIVED`, and words a git
-      release or a translated server writes otherwise cost one more push, never a wrong verdict. The second push is made
-      only within the retry budget, and a lost race in it is retried as any other.
+      release or a translated server writes otherwise cost one more push, never a wrong verdict. A lost race in the
+      second push is retried as any other.
       - **Not chosen: a list of git's transient words.** The retry would stop, silently, the day a git release or a
         server's locale words the failure otherwise, and the list would grow with every transient refusal git has.
       - **Not chosen: retrying a refusal until the budget passes.** A ruleset that refuses every push would make each
@@ -182,11 +182,10 @@ discover it at merge.
 
       *Amended* again on 2026-12-15 (built on 2026-12-15; AC-520, AC-246): **the second push belongs to its attempt,
       and a publication has it too.**
-      - **"Within the retry budget" reads as within the attempt the bound counts** (*The bound*, below). The second
-        push is made whatever time the write has taken: its two pushes are one attempt, and a race the second loses
-        is one lost attempt. Only git's words and the mode spare it: words that name `E-ALLOC-REMOTE-RULESET` or
-        `E-ALLOC-REMOTE-ARCHIVED`, and Local mode, which pushes nothing. Whether a refused write is pushed twice
-        never depends on the clock.
+      - **The second push is made whatever time the write has taken** (*The bound*, below): its two pushes are one
+        attempt, and a race the second loses is one lost attempt. Only git's words and the mode spare it: words that
+        name `E-ALLOC-REMOTE-RULESET` or `E-ALLOC-REMOTE-ARCHIVED`, and Local mode, which pushes nothing. Whether a
+        refused write is pushed twice never depends on the clock.
       - **Not chosen: the seconds since the write's first push.** With `TESSR_MINT_RETRY_SECONDS` set to `0`, which
         bounds a write by its count of lost attempts alone (AC-520), no write would ever get its second push. And a
         write that has lost races for the whole budget, the write that meets concurrent pushes, would refuse at a
@@ -322,7 +321,7 @@ discover it at merge.
         one.
       - **What it costs.** Where an attempt takes more than 3.75 s, a write that loses every race lasts eight
         attempts and no longer 30 s: 58 s at the desk's median, 102 s at 12.8 s each. Its clients are told while it
-        lasts (ADR-3.4), so the answer bound no longer has to cover it.
+        lasts (ADR-3.3.4), so the answer bound no longer has to cover it.
       - **No setting.** The budget is the user's, since a contended remote is theirs to judge; the count has no
         variable, and a budget of 0 refuses at the eighth lost attempt.
       - **What it does not cure.** A clone that loses every race because another clone is several times faster and
@@ -614,7 +613,7 @@ discover it at merge.
          wrong:** no mark is left, and a number that a read told is given again.
        - **No count ends these fetches**, since each needs a mark that moved during the one before. The command's own
          deadline does. Past the 5 s of a lazy fetch or of a session's, a read answers as after any fetch that ran out
-         of time (ADR-26.2.8, ADR-22.2.5). Any other command waits as long as its client does (ADR-3.4), and a fetch
+         of time (ADR-26.2.8, ADR-22.2.5). Any other command waits as long as its client does (ADR-3.3.4), and a fetch
          that begins again is no progress to that client: the user reads `E-ENGINE-LOST`, whose `next` stops the engine,
          then names the state to read before the command is run again.
        - **What it leaves: a push on a remote rewound meanwhile.** Git's own fetch can bring the clone a newer head

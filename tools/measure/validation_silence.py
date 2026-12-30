@@ -1,5 +1,5 @@
-"""A cold validation's length and its longest silence (ADR-3.2, ADR-3.4): how long `tessr draft stop --digest` takes in
-a fresh clone of a repository of Tessera's size on a branch holding three drafts, its Derived index deleted, and the
+"""A cold validation's length and its longest silence (ADR-3.2, ADR-3.3.4): how long `tessr draft stop --digest` takes
+in a fresh clone of a repository of Tessera's size on a branch holding three drafts, its Derived index deleted, and the
 longest time its client waits with no answer, the time before the first interim answer or between two of them.
 
 Run with nothing else to do on the machine:

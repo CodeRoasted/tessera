@@ -11,30 +11,26 @@ must never change shared state, and must be closable at once without stopping th
 - **A thin client of the engine.** `tessr system mcp` maps each tool call to one engine request and returns
   the engine's answer verbatim, as one text item of canonical JSON; it holds no resolution, parsing,
   Citation, bounding or policy logic and imports only what the CLI and the language server import.
-  It serves one clone, the working tree it started in, and ignores MCP `roots`.
-  *Amended* on 2026-12-11 (built on 2026-12-12): started in a folder that is no Tessera clone, it serves the one
-  Tessera clone 1 or 2 levels below it, every path of its answers written from that folder, and serves none where there
-  are several (ADR-37.2.1).
-- **Eight read-only tools**: `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list` and `kinds` (RUL-113;
-  `hint` by RUL-157, built on 2026-12-14), listed in that order, annotated read-only and idempotent; `kinds` lists every
-  declared Registry and the Address forms it serves, `list` every allocated number of one Registry with its title and
-  state, so an agent navigates by Address and never needs a path. A refusal is a tool result with `isError: true`
-  carrying the diagnostic in the one message shape. `brief` takes `short`, the short brief (ADR-10). `hint` takes
-  `text`, the user's message, and maps to `POST /v1/hint` with `{"text", "tree": "worktree"}`: it answers the Prompt
-  hint's JSON (ADR-22.2), pointers with their titles and never a node's text, bounded by the hint's own 5 items, with
-  no deadline of the hook's; the endpoint table opens `POST /v1/hint` to the MCP door beside the Prompt hint (AC-321).
-  *Amended* on 2026-12-14 (decided): the request is `{"text"}` alone, with no `tree`. The engine then reads the tree
-  its source serves: a clone's working tree, as `"tree": "worktree"` did, and an imported knowledge base's one
-  commit, where `worktree` is refused `E-KB-TREE` (ADR-30.2.6). With `"tree": "worktree"`, the door's `hint` would be
-  refused over every knowledge folder it serves.
-  *Amended* on 2026-12-06 (RUL-198; decided, built on 2026-12-14 in a clone): a ninth tool, `find`, listed after
-  `kinds`. It maps to `POST /v1/find` and answers what `tessr find --json` prints, with the command's inputs as its
-  properties (ADR-36.2.10). The bounds below stay the outer ones. The closing sentence of the three carriers below
-  names it among the tools whose addresses may be cited: "that hint, find, list or brief returned".
-  *Amended* on 2026-12-13 (RUL-212; decided, built on 2026-12-14): a tenth tool, `import`, listed after `find`. It
-  maps to `POST /v1/kb/import` with `{"path"}` and is refused `E-KB-IN-CLONE` in a clone. Outside a clone the door
-  serves a knowledge folder, and `hint` and `find` are built in the same stage. Each source lists the nine tools it
-  serves, `check` left out over a knowledge folder and `import` in a clone (ADR-30.2.6, ADR-30.2.7).
+  It serves one clone and ignores MCP `roots`: the working tree it started in, or, started in a folder that is no
+  Tessera clone, the one Tessera clone 1 or 2 levels below it, every path of its answers written from that folder. It
+  serves none where there are several (ADR-37.2.1). Started outside every clone, it serves a knowledge folder
+  (ADR-30.2.7).
+- **Ten read-only tools, nine served by each source**: `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list`,
+  `kinds`, `find` and `import` (RUL-113, RUL-157, RUL-198, RUL-212), listed in that order, annotated read-only and
+  idempotent. A clone serves all but `import`, which it refuses `E-KB-IN-CLONE`; a knowledge folder serves all but
+  `check` (ADR-30.2.6, ADR-30.2.7). A refusal is a tool result with `isError: true` carrying the diagnostic in the one
+  message shape.
+  - `kinds` lists every declared Registry and the Address forms it serves, and `list` every allocated number of one
+    Registry with its title and state, so an agent navigates by Address and never needs a path.
+  - `brief` takes `short`, the short brief (ADR-10).
+  - `hint` takes `text`, the user's message, and maps to `POST /v1/hint` with `{"text"}` alone, which the endpoint table
+    opens to the MCP door beside the Prompt hint (AC-321). It answers the Prompt hint's JSON (ADR-22.2), pointers with
+    their titles and never a node's text, bounded by the hint's own 5 items, with no deadline of the hook's. The engine
+    reads the tree its source serves, a clone's working tree or an imported knowledge base's one commit: a `tree` of
+    `"worktree"` would be refused `E-KB-TREE` over every knowledge folder.
+  - `find` maps to `POST /v1/find` and answers what `tessr find --json` prints, with the command's inputs as its
+    properties (ADR-36.2.10). The bounds below stay the outer ones.
+  - `import` maps to `POST /v1/kb/import` with `{"path"}`.
 - **The pointer-first habit** (RUL-157; built on 2026-12-14), carried where each client reads it, since none reads
   every carrier (AC-322):
   - **`hint`'s description**, which every MCP client shows its agent, fixed text: "Call this first, with the user's

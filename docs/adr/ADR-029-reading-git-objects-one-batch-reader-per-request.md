@@ -159,93 +159,73 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   section 2.1 exist at that floor. `--batch-command`, `-z` and the flush of `--buffer` need later gits and are not
   used.
 - **Objects that arrive during a request.** A reader that answered `missing` finds an object fetched afterwards: git
-  reads its pack directory again when an object is missing (verified on git 2.43.0 with a new pack; not verified on
-  2.34.1).
+  reads its pack directory again when an object is missing (verified on git 2.43.0, not on 2.34.1).
 - **Windows.** The reader's input and output are binary pipes. Its standard error goes to a file the engine does not
   hold open, read when the reader fails or ends. A reader holds the pack files it opened for its request's duration
-  alone, as a process per read call does. It starts in a process group of its own, as every git under a deadline
-  does, and is ended with its Job object (amended on 2026-12-18; built on 2026-12-18, AC-307):
+  alone. It starts in a process group of its own, as every git under a deadline does, and is ended with its Job object
+  (AC-307):
   - Git starts suspended and is put in a Job object of its own before its first instruction, so every process it
     starts is in the job. The engine ends the job from its own process (`TerminateJobObject`) and starts no program.
     It never ends a process found by its number, which Windows can give to a process outside the tree.
-  - The job ends every process still in it when its handle closes, so a process git leaves running when it exits on
-    its own is ended too: on Windows, no git the engine starts leaves a process behind. On POSIX such a process
-    outlives git in git's session, and a git daemon leaves the session, where no group signal reaches it.
-  - **What breaks with `taskkill /T /F`:** starting `taskkill.exe` on a loaded runner took up to 2.4 s (hosted
-    windows-2025, 2026-12-18), and AC-307 gives a reader's request 3 s once its input closes. A walk of the system's
-    process snapshots ends the wrong process when a child's number is given again between the snapshot and the end.
-- **One file is git, on every platform** (RUL-195; built on 2026-12-05). Each Tessera process starts git
-  by an absolute path: the first `git`, on Windows the first `git.exe`, among the absolute directories that the
-  `PATH` of the git view's environment names, in the order `PATH` gives them. In the engine, it is found once in each
-  environment (ADR-3.2.2). A relative or an empty entry of `PATH` is skipped, so the current directory, which is the
-  clone's root for the engine, is never searched; on Windows a `git.bat` or a `git.cmd` is never git. No git found is
-  `E-GIT`, and so is a file that no longer starts, and each is looked up again at the next git call.
-  - **What breaks if this is wrong.** Started by its bare name, `git` on Windows is looked up in the current
-    directory before `PATH`. A repository that carries a `git.exe` at its root then has it run by the engine, with
-    the user's rights, at the first `tessr` command in a clone of it.
-- **On Windows, the engine starts git's own binary for a subcommand that stays in the clone** (RUL-195;
-  built on 2026-12-05). Git for Windows puts a launcher first on `PATH`, `<root>\cmd\git.exe` or
-  `<root>\bin\git.exe`. The launcher sets `MSYSTEM`, sets `PLINK_PROTOCOL` and `HOME` when they are unset, prepends
-  three directories to `PATH`, starts the real binary and waits for it, so every git started through it is two
-  processes.
-  Measured on 2026-12-04 (Windows 11, 16 logical CPUs, Python 3.12.10, Git for Windows 2.55.0), one `git rev-parse`
-  started with its output piped and read to the end, 100 calls on one thread: 17.3 ms at the median through either
-  launcher, 9.0 ms by the real binary. Under two doors a refused `resolve` took 359 to 406 ms at the median through
-  the launcher and 187 ms by the real binary.
+  - The job ends every process still in it when its handle closes: on Windows, no git the engine starts leaves a
+    process behind. On POSIX a process that git leaves running outlives it, and a git daemon leaves the session, where
+    no group signal reaches it.
+  - **What breaks with `taskkill /T /F`:** starting it on a loaded runner took up to 2.4 s (hosted windows-2025,
+    2026-12-18), and AC-307 gives a reader's request 3 s once its input closes.
+- **One file is git, on every platform** (RUL-195). Each Tessera process starts git by an absolute path: the first
+  `git`, on Windows the first `git.exe`, among the absolute directories that the `PATH` of the git view's environment
+  names, in order. In the engine, it is found once in each environment (ADR-3.2.2). A relative or an empty entry of
+  `PATH` is skipped, so the current directory, the clone's root for the engine, is never searched; on Windows a
+  `git.bat` or a `git.cmd` is never git. No git found is `E-GIT`, and so is a file that no longer starts, and each is
+  looked up again at the next git call.
+  - **What breaks if this is wrong.** Windows looks a bare `git` up in the current directory before `PATH`. A
+    repository that carries a `git.exe` at its root then has it run by the engine, with the user's rights, at the first
+    `tessr` command in a clone of it.
+- **On Windows, the engine starts git's own binary for a subcommand that stays in the clone** (RUL-195). Git for Windows
+  puts a launcher first on `PATH`, `<root>\cmd\git.exe` or `<root>\bin\git.exe`, which sets variables, prepends
+  three directories to `PATH` and starts the real binary: two processes for each git, 17.3 ms at the median against
+  9.0 ms (2026-12-04, Windows 11, Git for Windows 2.55.0, one `git rev-parse`).
   - **Found by asking, never by naming a layout.** Call L the file the rule above finds. Once in each environment,
     before it starts a git by L, the engine asks L for `--exec-path`, whose answer a variable can change; call the
     answer E. The real binary is `R = E\..\..\bin\git.exe` when all four of these hold, and R is L otherwise:
-    1. E is an absolute path with a drive or a UNC root;
+    1. E is an absolute path with a drive or a UNC root. A Cygwin or an MSYS2 git, which has no launcher, answers a
+       POSIX path, so its R is L;
     2. R is a file, and is not L;
     3. L is the same file as `<root>\cmd\git.exe` or `<root>\bin\git.exe`, `<root>` being `E\..\..\..`, compared
-       by file identity, never by spelling;
-    4. R, asked `--exec-path`, answers E byte for byte.
-  - **Condition 3 keeps a launcher Tessera does not recognise in the path of every call**: a package manager's
-    shim, a company's wrapper that sets a proxy or a `GIT_SSH`. Such an install costs a process more per call and
-    behaves as it did; a Scoop install, a shim before the launcher, stays at three processes a call (read in
-    Scoop's manifest, not measured).
-  - **Condition 4 is a second producer.** The launcher and the candidate each say where the installation is, and
-    they must agree before the engine trusts the candidate.
-  - **Nothing in the rule names `mingw64`**, so an ARM64 or a UCRT64 build, whose binary sits in another directory,
-    is found by the same four conditions. A Cygwin or an MSYS2 git has no launcher and answers a POSIX path, which
-    condition 1 leaves alone.
-  - **The engine starts R with `MSYSTEM` removed from its environment.** The launcher sets `MSYSTEM` and prepends
-    its directories whatever the environment holds. The real binary does both only when `MSYSTEM` is unset or empty
-    (read in both sources). A command sent from a session that exports `MSYSTEM`, Git Bash among them, hands it
-    on to every git. Measured on 2026-12-05 on the same machine, two runs: started with `MSYSTEM` set and a `PATH`
-    that names none of Git's folders, the real binary cannot run a shell (`cannot spawn`, exit 128, where both
-    launchers succeed), so a filter, a hook or a `textconv` fails there; started with `MSYSTEM` removed, under that
-    `PATH` and under a Git Bash session's, it gives its children the launcher's environment but for the order of
-    `PATH`. The engine removes the one variable whose presence stops the real binary from setting itself up, and
-    writes none of what Git for Windows computes.
-- **Every git subcommand the engine runs is declared with its reach** (RUL-195; built on 2026-12-05). The
-  catalog stands where git is started (`Git`), one line per subcommand. The reach is `remote` for `fetch`, `push`,
-  `ls-remote`, `remote`, and any subcommand one of whose forms contacts a remote or runs a credential helper; it is
-  `clone` for every other. A subcommand the catalog does not declare is refused `E-ENGINE-INTERNAL` before any
-  process starts, on every platform, so the Linux suite fails on a subcommand added without its reach. On Windows the
-  engine starts a `clone` subcommand by R and a `remote` subcommand by L. How a fetch or a push finds `ssh`, a
-  credential helper, a proxy or a company's wrapper is then how a user's own `git` finds them, since it is the same
-  process tree.
-- **L and R are facts of one environment**, and the engine remembers them for it alone. The engine's log says once
-  for each L, however many environments find it, whether git starts by R or by L, and names neither: each lies in a
-  folder of `PATH` (ADR-3.2.2, *Secrets*). When the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the
-  engine forgets both, and the next git call of that environment resolves them again.
+       by file identity, never by spelling. So a launcher Tessera does not recognise, such as a package manager's shim
+       or a company's wrapper that sets a proxy or a `GIT_SSH`, stays in the path of every call;
+    4. R, asked `--exec-path`, answers E byte for byte, so the launcher and the candidate agree on where the
+       installation is.
+
+    Nothing in the rule names `mingw64`, so an ARM64 or a UCRT64 build is found too.
+  - **The engine starts R with `MSYSTEM` removed from its environment**, and writes none of what Git for Windows
+    computes. The real binary sets itself up only when `MSYSTEM` is unset or empty, and a session such as Git Bash
+    exports it. With it set, and a `PATH` that names none of Git's folders, a filter, a hook or a `textconv` fails:
+    the binary cannot run a shell.
+- **Every git subcommand the engine runs is declared with its reach** (RUL-195). The catalog stands where git is
+  started (`Git`), one line per subcommand. The reach is `remote` for `fetch`, `push`, `ls-remote`, `remote`, and any
+  subcommand one of whose forms contacts a remote or runs a credential helper; it is `clone` for every other. A
+  subcommand the catalog does not declare is refused `E-ENGINE-INTERNAL` before any process starts, on every platform,
+  so the Linux suite fails on one added without its reach. On Windows the engine starts a `clone` subcommand by R and a
+  `remote` one by L, so a fetch or a push finds `ssh`, a credential helper, a proxy or a company's wrapper as the
+  user's own `git` does.
+- **L and R are facts of one environment**, and the engine remembers them for it alone. Its log says once for each L,
+  however many environments find it, whether git starts by R or by L, and names neither (ADR-3.2.2, *Secrets*). When
+  the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the engine forgets both, and the
+  next git call of that environment resolves them again.
 - **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
-  questions to save fewer process starts. The first rule above holds for every process, since it starts none.
+  questions to save fewer process starts.
 - **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand. An object
   command starts none, since it runs in a view, and the engine fetches what it lacks by L (section 2.5). In a partial
-  clone, a `status` that looks for renames can still fetch a blob from the promisor remote, and that fetch is a child of
-  R (the engine sets no `GIT_NO_LAZY_FETCH`). There the guarantee is Git for Windows' own design. Its real binary,
-  started with `MSYSTEM` unset, sets the same three variables and prepends the same directories as the launcher (read in
-  its sources from 2.26.0 to 2.48.1; measured on 2.55.0, where one of the 32 variables a child receives differs,
-  `PATH`). Two differences remain: `%HOME%\bin` stands before the bundled tools in the `PATH` the real binary builds and
-  after them under the launcher, and the launcher alone reads the `MSYS=` lines of `<root>\etc\git-bash.config`.
+  clone, a `status` that looks for renames can still fetch a blob, as a child of R (the engine sets no
+  `GIT_NO_LAZY_FETCH`). Started with `MSYSTEM` unset, R sets the launcher's variables and directories (read in its
+  sources from 2.26.0 to 2.48.1, measured on 2.55.0), with two differences:
+  `%HOME%\bin` stands before the bundled tools in its `PATH` and after them under the launcher, and the launcher alone
+  reads the `MSYS=` lines of `<root>\etc\git-bash.config`.
 - **What breaks if this is wrong.** A local read behaves differently by R than by L: a filter, a `textconv` or a
-  reference-transaction hook found in `%HOME%\bin` first. A Windows user then sees a `check` verdict or a hook's
-  outcome differ from what their own `git` gives. No push, no fetch and no credential is in that set outside a
-  partial clone.
+  reference-transaction hook found in `%HOME%\bin` first, so a `check` verdict or a hook's outcome differs from what the
+  user's own `git` gives. No push, no fetch and no credential is in that set outside a partial clone.
 - **Fewer gits per request is the larger lever, on every platform**, and another decision (section 5, deferred).
-  This rule halves what each git costs on Windows and leaves their number as it is.
 
 ### 2.4. A configured value reaches git as a checked operand
 

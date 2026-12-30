@@ -1,74 +1,26 @@
-"""The prompt hint's matches (ADR-22): the declared addresses a prompt names, pointers and never answers.
+"""The prompt hint's matches: the declared addresses a prompt names, pointers and never answers.
 
-- **The input**: the prompt's first `INPUT_BYTES` bytes of UTF-8, cut back to a code-point boundary; a text that is not
-  UTF-8 has no item.
-- **The tokens** are the suggestions' (ADR-10.2): the slug's tokens of the text under the project's slug policy, each
-  with the prompt's words it comes from (`slug.words`), so a matched span quotes the prompt as written.
-- **Four classes, in order**, one item per address, its first class:
-  1. *address*: every address-shaped span (`<prefix>-<n>[.<sections>]`, any case, markdown code included) whose prefix
-     is declared as written, the global registry's included, and which resolves: a node the tree binds (a global entry
-     titled by its primary name, a retired one too), or a retired entry with its chain of successors; an entry
-     removed from a temporary registry is no item, and the commit that removed it is never read; any other
-     address-shaped span goes to class 4;
-  2. *name*: a bound entry of the global registry one of whose names or aliases (declared in its row, bound `active`)
-     has slug tokens that occur contiguous and in order in the prompt's tokens, titled by its primary name; the
-     project's own Entry (`own_entries`, ADR-22.2) is no item of this class nor of class 4, nor a candidate of class 4,
-     its Address written still an item of class 1, and its occurrence still holds its span.
-     Case-folding stays (ADR-23.2.1), and two Citation rules hold (ADR-23.2.3): an occurrence with `/` or `\\` just
-     before or after its text, or `.` and a word character just after it, is no match (N4, `naming.in_path`); the
-     prompt is then read from the left, and at each token position the longest remaining occurrence is taken and the
-     scan resumes after it (N7), so a shorter name inside a longer one and a path name nothing. An entry's item spans
-     its first occurrence taken; a longer name (more tokens) first, then the earlier first position;
-  3. *title*: a resolving entry's title (its root title or its row's) of at least 2 tokens whose slug no other
-     resolving entry's title shares, when the prompt holds a contiguous run of at least max(2, ⌈n/2⌉) of its n tokens,
-     contiguous in the title too, that holds every token of the title's anchor (ADR-22.2.1); and a section's title of
-     at least `SECTION_MIN_TOKENS` tokens whose set of tokens no other node's title has, when the prompt holds every one
-     of its tokens, each as written or plural, in any order, the item naming the section, its `why` `section title
-     "<title>"`, its span the prompt's text from the first of those tokens to the last. A title the prompt holds
-     whole first, then the longer run, then the earlier position;
-  4. *near*: "did you mean" (`suggestions.candidates`, unchanged) for each address-shaped span that does not resolve,
-     with the code its resolution is refused with; and for each span of at most `NEAR_SPAN_BYTES` bytes between
-     backticks or double quotes on one line that overlaps no match of classes 1 to 3, the name it misspells, if any
-     (ADR-22.2.3): its tokens the name's, as many and in order, each as written or plural but one word, of at least
-     `QUOTED_MIN` code points, one edit from the name's token of at least `MISSPELT_MIN`, with its first code point,
-     and written in prose (`prose`) in no resolving Entry's document; spans in prompt order, each span's suggestions
-     in their order; a padded span (`DN-003`) is read as `brief` reads it, its unpadded reading its near item when that reading
-     resolves.
-- **What it cannot resolve, it names** (ADR-22.2, RUL-167.9): every address-shaped span the four classes leave with no
-  item is an item of class `unresolved`, in prompt order, its `why` what it is (`removed by <c12>`, `never granted in
-  <key>, counter <n>`, `above this clone's ledger view at counter <n>`, `released`, `no registry here has the prefix
-  <P>`); a span in a former prefix (ADR-1.2) is read through its one rewrite, as a padded span is, that rewrite its
-  near item when it resolves, else the span named with what the rewrite is; the note names them on one line after
-  the items (`foundation.notes`), outside the item bound.
+The rules are ADR-22.2 and its sections 2.1 to 2.4. What only the code says:
 
-  Ties by address in UTF-8 byte order. Never "did you mean" over the prompt's other words.
-- **A token's use** (ADR-22.2.1) is a pair of counts over the judged tree: how many resolving entries have a document
-  holding it (a directory registry's entry its file, a file registry's its row, read with the slug's tokens and counted
-  once per document), then how many titles of the title table hold it; pairs order by the first, then the second. **A
-  title's anchor** is the set of its tokens of least use: one token in general, several when they tie on both counts.
-- **The title table** (`Titles`) is the one part computed from every entry; the engine keeps it per judged tree,
-  keyed by what it is computed from (`title_key`), in memory only. It is summed from each document's two token sets
-  (`Corpus`, `TokenSets`, `Sets`), every token it holds and the tokens it writes in prose (`prose`), the misspelling
-  guard's: two derived-index records keyed by the document's blob id (a row's own `sha256:` digest) and the slug
-  policy, under the build's directory, written only by the engine's background build, so a hint writes no record. A
-  prompt tokenises at most `PROMPT_TOKENISE_BYTES` of documents whose sets the index lacks (`slug.token_set`, the
-  ASCII fast path, and the markdown parse `prose` reads); past that bound the table is incomplete.
-- **Whole, partial or absent** (ADR-22.2.4): an answer is whole, or partial, `"partial": true` with its reason
-  `"partial_reason"` and the classes it lacks, `"missing"`, in class order (`notes.CLASSES`); a partial answer's items
-  are a subsequence of the whole answer's, never an item it would not have. `unfetched`, a clone that shows no fetch of
-  the ledgers, has no item (`unfetched`); `reading` (`notes.READING`) holds the address and name classes while the
-  title table is incomplete, and the address class alone, without the Global registry's addresses, while the Global
-  registry's creation the answer needs is not read (`named` False). A whole answer's reason is null, its `"missing"`
-  `[]`.
-- **The bounds** (`foundation.notes`): titles cut at 96 bytes, the items the note shows and how many it leaves out,
-  and the notice's labels.
+- A span quotes the prompt as written: each slug token keeps the words it comes from (`slug.words`).
+- Class *address* takes a retired entry with its chain of successors, a global entry titled by its primary name. An
+  entry removed from a temporary registry is no item, and the commit that removed it is never read.
+- Classes *title* and *near* are bounded by `SECTION_MIN_TOKENS`, `NEAR_SPAN_BYTES`, `QUOTED_MIN` and `MISSPELT_MIN`.
+- A token's use is a pair: how many resolving entries have a document that holds it, counted once per document, then how
+  many titles of the title table do. Pairs order by the first, then the second.
+- The title table (`Titles`) is the one part computed from every entry. The engine keeps it per judged tree, keyed by
+  `title_key`, in memory only. It is summed from two derived-index records per document (`Corpus`, `TokenSets`,
+  `Sets`), every token it holds and the tokens it writes in prose, which the misspelling guard reads. Only the engine's
+  background build writes them, so a hint writes no record. A prompt tokenises at most
+  `PROMPT_TOKENISE_BYTES` of documents whose sets the index lacks; past that the table is incomplete, and the answer
+  partial (`notes.READING`).
+- `named` False: the Global registry's creation is not read yet, so the address class alone answers, without the Global
+  registry's addresses.
 
-Every item is `{"address", "title", "class", "span", "why", "superseded_by", "cut", "anchor"}`: `span` the prompt's
-text it matched (each run of ASCII whitespace written as one space), `why` the note's parenthesis (None for a node an
-address names), `superseded_by` the chain of a retired entry ([] otherwise), `cut` whether the title was cut, `anchor`
-a title item's anchor tokens in title order, each `{"token", "documents", "titles"}` with its two counts ([] in the other
-classes; the note never shows it). Nothing in an item is a
-node's text: a title, an address and the prompt's own words."""
+Every item is `{"address", "title", "class", "span", "why", "superseded_by", "cut", "anchor"}`: `span` with each run of
+ASCII whitespace written as one space, `why` the note's parenthesis (None for a node an address names), `superseded_by`
+the chain of a retired entry, `cut` whether the title was cut, `anchor` a title item's anchor tokens in title order,
+each `{"token", "documents", "titles"}`; the note never shows it. Nothing in an item is a node's text."""
 
 from __future__ import annotations
 
