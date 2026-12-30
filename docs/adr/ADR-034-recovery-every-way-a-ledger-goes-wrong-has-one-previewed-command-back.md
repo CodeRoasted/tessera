@@ -1175,8 +1175,8 @@ house wording rule (ADR-23.2.5.1).
     `policy.draft` names the policy, and UGD-15's row states what `"all"` refuses and how it is turned off.
 - **The cases.** Three questions carry the advice, each with its route and its links:
   - UC-1.20, "I don't know Tessera well and I'm afraid of breaking things";
-  - UC-5.17, "My agent works on my repository: how do I make sure it breaks nothing?", which says that the host's
-    permissions can forbid the agent `tessr draft stop`;
+  - UC-5.17, "My agent works on my repository: how do I make sure it breaks nothing?", which says that this is
+    a safeguard, not a permission, and that the host's permissions can forbid the agent `tessr draft stop`;
   - UC-5.18, "My agent switched branch, or I have several agents: how do I make every branch draft?", which says to land
     `policy.draft = "endings"` before a repair of a Ledger or a `--now`.
 - **The command examples.** The one of `tessr draft start` has a section, "An agent's branch", which opens with UG-3's
