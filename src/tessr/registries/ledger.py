@@ -151,15 +151,20 @@ def in_ref_order(prefix: str, names: Iterable[str]) -> list[str]:
     return sorted(names, key=key)
 
 
-def fetch_refspecs(remote: str) -> tuple[str, str, str, str]:
+def fetch_refspecs(remote: str) -> tuple[str, ...]:
     """The refspecs of the one fetch of the ledgers from `remote`: every ledger, every reset ref, every
     floor and the clear's witness (ADR-13), each into this clone's view of that remote. The witness's
     refspec is a pattern whose `*` matches the empty tail, so a remote that holds no witness fails no fetch and a
     pruning fetch drops the view of one deleted. `Allocator.fetch` runs them, and `tessr system fetch` runs them with
     the default branch (`fetch_argv`)."""
     return (f"+{REF_PREFIX}*:{INCOMING}{FETCHED_PREFIX}{remote}/*", f"+{RESET_PREFIX}*:{INCOMING}{FETCHED_RESET_PREFIX}{remote}/*",
-            f"+{FLOOR_PREFIX}*:{INCOMING}{FETCHED_FLOOR_PREFIX}{remote}/*", f"+{CLEARED_REF}*:{INCOMING}{cleared_ref(remote)}*")
+            f"+{FLOOR_PREFIX}*:{INCOMING}{FETCHED_FLOOR_PREFIX}{remote}/*", f"+{CLEARED_REF}*:{INCOMING}{cleared_ref(remote)}*",
+            f"+{SEEN_PREFIX}*:{INCOMING}{SEEN_PREFIX}{remote}/*")
 
+
+SEEN_PREFIX = "refs/tessera/seen/"
+"""Prototype: the twin of each Ledger, held where the Ledger is, on the remote or in the clone in Local mode. Each write moves
+both refs in one step, so a Ledger that a hand took back stands behind its twin (`Allocator.marks`)."""
 
 INCOMING = "refs/tessera/incoming/"
 """Prototype: where a fetch of Tessera's writes what the remote holds, each ref under the name of the view. The view itself
