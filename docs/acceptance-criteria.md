@@ -5078,10 +5078,12 @@ Attribution`. Every path the root `LICENSE` names as an MIT-0 File exists, and e
 directory declares `license: MIT-0` in its front matter.
 `LICENSES/Unicode-3.0.txt`, whose first line is `UNICODE LICENSE V3`, holds the
 Unicode License v3, and every path the root `LICENSE` names as Unicode Data exists and carries that text byte for
-byte, each line behind `# ` (a blank line as `#`). `pyproject.toml` declares `license` `BUSL-1.1 AND MIT-0 AND
-Unicode-3.0` and lists `LICENSE`, `LICENSES/MIT-0.txt` and `LICENSES/Unicode-3.0.txt` as its `license-files`. A copy
-that differs from its source by one byte, a named file without its identifier, or a package whose `license` or
-`license-files` leaves Unicode-3.0 out, fails the check naming the file.
+byte, each line behind `# ` (a blank line as `#`). The directory that the root `LICENSE` names for its deal Files holds
+files, and its own `LICENSE` begins with the line `MIT License` and holds deal's copyright line. `pyproject.toml`
+declares `license` `BUSL-1.1 AND MIT-0 AND Unicode-3.0 AND MIT` and lists `LICENSE`, `LICENSES/MIT-0.txt`,
+`LICENSES/Unicode-3.0.txt` and `src/tessr/foundation/deal/LICENSE` as its `license-files`. A copy that differs from its
+source by one byte, a named file without its identifier or its notice, or a package whose `license` or `license-files`
+leaves Unicode-3.0 or MIT out, fails the check naming the file.
 
 ## AC-240 — A side effect's body waits for the engine's go-ahead, and an engine's stop names its cause
 

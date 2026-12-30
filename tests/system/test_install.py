@@ -2144,7 +2144,9 @@ MIT0_HEADER = "# SPDX-License-Identifier: MIT-0\n"
 MIT0_NAMED = re.compile(r"(?:src|\.claude)/[\w./-]*[\w/]")
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 UNICODE_TEXT = "LICENSES/Unicode-3.0.txt"
-UNICODE_EXPRESSION = "BUSL-1.1 AND MIT-0 AND Unicode-3.0"
+DEAL_TEXT = "src/tessr/foundation/deal/LICENSE"
+DEAL_NAMED = re.compile(r"src/[\w./-]*/")
+EXPRESSION = "BUSL-1.1 AND MIT-0 AND Unicode-3.0 AND MIT"
 UNICODE_NAMED = re.compile(r"src/[\w./-]*\w")
 
 
@@ -2159,6 +2161,12 @@ def unicode_named(licence: str) -> list[str]:
     """The paths the root `LICENSE`'s Unicode Data paragraph names: the files whose tables derive from Unicode's."""
     start = licence.index("Unicode Data.")
     return UNICODE_NAMED.findall(licence[start:licence.index("\n\n", start)])
+
+
+def deal_named(licence: str) -> list[str]:
+    """The directory the root `LICENSE`'s deal Files paragraph names."""
+    start = licence.index("deal Files. ")
+    return DEAL_NAMED.findall(licence[start:licence.index("\n\n", start)])
 
 
 def licence_findings(root: Path, tracked: list[str]) -> list[str]:
@@ -2203,9 +2211,15 @@ def licence_findings(root: Path, tracked: list[str]) -> list[str]:
             findings.append(f"LICENSE names {name} as Unicode Data, and the tree holds no such file")
         elif carried not in (root / name).read_text("utf-8"):
             findings.append(f"{name}: does not carry the notice of {UNICODE_TEXT} byte for byte")
+    named = deal_named(licence.decode("utf-8"))
+    if named != [f"{PurePosixPath(DEAL_TEXT).parent}/"] or not [path for path in tracked if path.startswith(named[0])]:
+        findings.append(f"LICENSE names {named} for its deal Files, not the directory of {DEAL_TEXT} and its files")
+    notice = (root / DEAL_TEXT).read_text("utf-8") if (root / DEAL_TEXT).is_file() else ""
+    if not notice.startswith("MIT License\n") or "\nCopyright (c) 2019 Gram <" not in notice:
+        findings.append(f"{DEAL_TEXT}: not the MIT License with deal's copyright line")
     project = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))["project"]
-    if project.get("license") != UNICODE_EXPRESSION or \
-            project.get("license-files") != ["LICENSE", MIT0_TEXT, UNICODE_TEXT]:
+    if project.get("license") != EXPRESSION or \
+            project.get("license-files") != ["LICENSE", MIT0_TEXT, UNICODE_TEXT, DEAL_TEXT]:
         findings.append(f"pyproject.toml: license {project.get('license')!r}, license-files {project.get('license-files')!r}")
     return findings
 
@@ -2223,6 +2237,7 @@ def test_ac239_every_licence_copy_is_the_licence_it_names():
     named = mit0_named((REPO / "LICENSE").read_text("utf-8"))
     assert "src/tessr/registries/agents.py" in named and ".claude/plugins/" in named, named
     assert unicode_named((REPO / "LICENSE").read_text("utf-8")) == ["src/tessr/foundation/unicode15.py"]
+    assert deal_named((REPO / "LICENSE").read_text("utf-8")) == ["src/tessr/foundation/deal/"]
     assert [path for path in tracked if path.startswith("editors/") and path.endswith("/LICENSE")] == \
         ["editors/claude-code/LICENSE", "editors/vscode/LICENSE"], "a copy the check would not see"
 
@@ -2237,16 +2252,20 @@ def test_ac239_every_licence_copy_is_the_licence_it_names():
     (MIT0_MANIFEST, f"{MIT0_MANIFEST}: does not declare `license` `MIT-0`"),
     (UNICODE_TEXT, "src/tessr/foundation/unicode15.py: does not carry the notice of"),
     ("src/tessr/foundation/unicode15.py", "src/tessr/foundation/unicode15.py: does not carry the notice of"),
-    ("pyproject.toml", "pyproject.toml: license 'BUSL-1.1 AND MIT-0',"),
-    ("pyproject.toml#license-files", "pyproject.toml: license 'BUSL-1.1 AND MIT-0 AND Unicode-3.0', license-files"),
+    (DEAL_TEXT, f"{DEAL_TEXT}: not the MIT License with deal's copyright line"),
+    ("pyproject.toml# AND Unicode-3.0", "pyproject.toml: license 'BUSL-1.1 AND MIT-0 AND MIT',"),
+    ("pyproject.toml# AND MIT\"", "pyproject.toml: license 'BUSL-1.1 AND MIT-0 AND Unicode-3.0',"),
+    (f'pyproject.toml#, "{UNICODE_TEXT}"', f"pyproject.toml: license {EXPRESSION!r}, license-files"),
+    (f'pyproject.toml#, "{DEAL_TEXT}"', f"pyproject.toml: license {EXPRESSION!r}, license-files"),
 ])
 def test_ac239_a_drifted_copy_or_a_missing_identifier_is_found(tmp_path, plant, expected):
     """Each file is copied from the repository and one is drifted: a licence copy by one byte, a named file by the loss
-    of its identifier, the Unicode notice by one byte of its text or of the copy a named file carries, the package's
-    licence metadata by the loss of Unicode-3.0 from its expression or of its text from its licence files."""
+    of its identifier, the Unicode notice by one byte of its text or of the copy a named file carries, deal's notice
+    by its copyright line, the package's licence metadata by the loss of a licence from its expression or of its text
+    from its licence files."""
     tracked = tracked_files(REPO)
     licence = (REPO / "LICENSE").read_text("utf-8")
-    kept = [path for path in tracked if path in ("LICENSE", MIT0_TEXT, UNICODE_TEXT, "pyproject.toml")
+    kept = [path for path in tracked if path in ("LICENSE", MIT0_TEXT, UNICODE_TEXT, DEAL_TEXT, "pyproject.toml")
             or (path.startswith("editors/") and path.endswith("/LICENSE"))
             or any(path.startswith(name) for name in mit0_named(licence)) or path in unicode_named(licence)]
     for path in kept:
@@ -2256,10 +2275,10 @@ def test_ac239_a_drifted_copy_or_a_missing_identifier_is_found(tmp_path, plant, 
     plant, _, drift = plant.partition("#")
     target = tmp_path / plant
     data = target.read_bytes()
-    if drift == "license-files":
-        drifted = data.replace(f', "{UNICODE_TEXT}"'.encode(), b"", 1)
-    elif plant == "pyproject.toml":
-        drifted = data.replace(b" AND Unicode-3.0", b"", 1)
+    if drift:
+        drifted = data.replace(drift.encode(), b'"' if drift.startswith(" AND MIT") else b"", 1)
+    elif plant == DEAL_TEXT:
+        drifted = data.replace(b"2019 Gram", b"2019", 1)
     elif plant in (UNICODE_TEXT, "src/tessr/foundation/unicode15.py"):
         drifted = data.replace(b"1991-2026 Unicode", b"1991-2025 Unicode", 1)
     elif plant.endswith("LICENSE"):
