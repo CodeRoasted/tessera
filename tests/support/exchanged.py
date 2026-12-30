@@ -169,6 +169,7 @@ _PUT_OVER = re.compile(r"to put the name back: (git mv \S+ \S+); if the text is 
                        r"(tessr retire \S+ --by \S+)")
 _NEW_OR_REWRITTEN = re.compile(r"if (\S+) is a new document: (git mv \1 <a new name>); if it is \S+ rewritten: "
                                r"(git mv \S+ <a new name>)")
+_ONE_HOME = re.compile(r"if (\S+) was renamed: (git mv \1 <a new name>); if its text was written there: give \1 a title of its own")
 _BESIDE = re.compile(r"if it is (\S+), moved: (?:rename or delete (\S+), then: )?(tessr relink \1 \S+); "
                      r"if it is a new document: (tessr adopt \S+) --plan")
 
@@ -181,6 +182,8 @@ def actions(line: str, fresh: str) -> tuple[list[str], list[str]] | None:
     """The commands of the first action of a choice of ADR-5.2, then those of the second, `<a new name>` being `fresh`
     and `retitle <path>` an edit that `Names.run` makes; None of a line that is none of its four choices, nor the `git
     mv` of a new document alone, nor the round that puts names back."""
+    if found := _ONE_HOME.fullmatch(line):
+        return _in_turn(found[2], fresh), [f"retitle {found[1]}"]
     if found := asked(line):
         return _in_turn(found[0], fresh), [f"retitle {path}" for path in found[1]]
     if re.fullmatch(PUT_BACK + r"git mv \S+ <a new name>( && git mv .+)+", line):
