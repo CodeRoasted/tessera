@@ -55,7 +55,8 @@ def test_every_short_name_bears_the_number_it_holds():
     ("QQR-7.md", 7, 7), ("qqr002-x.md", None, 2), ("QQR002.md", None, 2), ("Qqr 2.md", None, 2), ("0002_x.md", None, 2),
     ("x-2.md", None, 2), ("0002/README.md", None, 2), ("qqr-2-x/index.md", None, 2), ("archive/0002-x.md", None, 2),
     ("2024-01-12-qqr-7.md", None, 7), ("v3-qqr-7.md", None, 7), ("0229a.md", None, 229), ("d9-b-report.md", None, 9),
-    ("20250131-x.md", None, 20250131), ("0000-template.md", None, None), ("2026-08-18-v1.md", None, None),
+    ("20250131-x.md", None, 20250131), ("xqqr3-7.md", None, 3), ("2-qqr-7.md", None, 7),
+    ("0-2.md", None, None), ("QQR-0-2.md", None, None), ("0000-template.md", None, None), ("2026-08-18-v1.md", None, None),
     ("notes-2026-08.md", None, None), ("notes.md", None, None), ("QQR-draft-3f9a1c-1.md", None, None),
     ("README.md", None, None)])
 def test_a_name_bears_what_the_declaration_reads(name, by_template, by_number):

@@ -11,7 +11,7 @@ from typing import Any, NamedTuple
 
 from support.world import REPO
 
-RULES = "b65f1a76a5fd43f1f413e44d9f638ed32ed91c0e27079faea9554cf380092787"
+RULES = "127a3e18ec636489d99031d70172cc1f2ae316a5b095870afa32ed9147aa0d7b"
 D, R, N, HANDS = 2, 1, 3, 2
 """Documents, the greatest number that a name states, numbers, and acts by hand."""
 NONE, GONE = ("n", 0), ("g", 0)
@@ -83,12 +83,17 @@ def given(view: View, documents: frozenset[int], named: frozenset[int]) -> froze
     for d, n in claims.items():
         if l.row[n - 1] or (l.end[n - 1] or x[n - 1]) not in (0, d) or any(m[e - 1] == m[d - 1] for e in DOCS if e != d):
             return "refused"
-    if counted and (any(m[d - 1][0] == "t" and m[d - 1][1] > l.cnt and not l.row[m[d - 1][1] - 1] for d in DOCS if d not in documents)
-                    or any(x[n - 1] and n > l.cnt and not l.row[n - 1] and n not in claims.values() for n in NUMBERS)):
+    top = max(above(m, l, x), default=0)
+    if top and top not in claims.values() and (counted or any(l.cnt < n < top for n in claims.values())):
         return "refused"
     borne = {name[1] for name in m}
     free = [n for n in range(max(l.cnt, *claims.values(), 0) + 1, N + 1) if n not in borne and not l.row[n - 1] and not l.end[n - 1]]
     return frozenset(claims.items()) | frozenset(zip(counted, free)) if len(free) >= len(counted) else None
+
+
+def above(m: tuple[tuple[str, int], ...], l: Ledger, x: tuple[int, ...]) -> list[int]:
+    """The numbers above the counter, in no row, that a document bears or that one alone left."""
+    return [n for n in NUMBERS if n > l.cnt and not l.row[n - 1] and (x[n - 1] or ("t", n) in m)]
 
 
 def pushed(led: Ledger, op: frozenset[tuple[int, int]], x: tuple[int, ...]) -> Ledger:
@@ -100,10 +105,14 @@ def pushed(led: Ledger, op: frozenset[tuple[int, int]], x: tuple[int, ...]) -> L
 
 def reported(state: State) -> bool:
     """Whether the read-back lets the act report."""
-    main, op, h = state.main, state.at.op, state.at.view.h
-    bore = {(d, n) for d, name, n in state.was if name[1] == n}
-    return all((g in bore or g[1] not in {main[e - 1][1] for e in DOCS if e != g[0]})
-               and (h[g[1] - 1] or state.first[g[1] - 1] in (0, g[0])) for g in op)
+    main, op = state.main, state.at.op
+    seen = tuple(0 if hidden else d for d, hidden in zip(state.first, state.at.view.h))
+
+    def alone(d: int, n: int) -> bool:
+        ways = ("t",) if (d, ("t", n), n) in state.was else ("t", "h")
+        return main[d - 1] == ("t", n) or not any(main[e - 1] in [(way, n) for way in ways] for e in DOCS if e != d)
+
+    return all(alone(d, n) and seen[n - 1] in (0, d) for d, n in op) and not above(main, state.led, seen)
 
 
 def steps(s: State) -> Iterator[tuple[str, State]]:
