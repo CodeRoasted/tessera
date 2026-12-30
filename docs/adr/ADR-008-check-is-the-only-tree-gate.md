@@ -828,12 +828,17 @@ with, including on the commits that change the configuration itself.
     naming a file that holds no debt finding. It is located at the entry's string in `.tessera/registries.toml`
     (`:<line>:<col>`), judged on the full check and under `--changed` alike (above). Its message is `<path> is listed in
     citations.debt and holds no finding counted as debt; expected a file that holds debt, found <reason>.`, `<reason>`
-    one of `a file with no such finding`, `no such file`, `a file citations.exclude matches`, `a file citations.history
-    matches` and `a folder`. Its `next:` is `tessr fix`, which deletes the entry; for a folder, the line below; for no
-    such file, `remove "<path>" from citations.debt in .tessera/registries.toml; if the file moved, write its new path
+    one of `a file with no such finding`, `no such file` and `a folder`. Its `next:` is `tessr fix`, which deletes the
+    entry; for a folder, the line below; for no such file, `remove "<path>" from citations.debt in .tessera/registries.toml; if the file moved, write its new path
     in place of the old one in the commit that moves it`. It is never ignorable. **What breaks if this is wrong:** a
     paid file stays listed, and the next regression in it never blocks, new debt in a file that holds none, which
     RUL-168.2 refuses.
+    - **No entry is stale while a pattern covers its path**, the file there or gone: one that `citations.exclude` or
+      `citations.history` matches, read from the tree's own configuration as the entry is (decided, not built; AC-392).
+      The pattern wins (ADR-7.2). So a person who keeps a folder as history after an adoption adds one line and commits.
+      *What it leaves:* findings written while a pattern covers the file are debt once the pattern goes, and the `debt:`
+      line's count alone says so. *Refused, as it was*, the line that an adoption prints led to a commit that the hook
+      stops, one more command away from passing.
     - **No entry is stale for a file that was not read**, nor is an ignore item: ADR-40.2.5 and
       ADR-40.2.8 say which files.
     - *Amended* (built on 2026-11-30): **an entry is stale when its file holds no finding debt takes, counted or
@@ -855,9 +860,8 @@ with, including on the commits that change the configuration itself.
       their citations an Entry to resolve to: the owner had paid debt and was refused, one hand edit per entry. The
       refusal stays. An entry left listed over a file that holds no finding makes the next finding in that file debt,
       new debt in a file that holds none, which RUL-168.2 refuses; a notice would keep the entry for as long as nobody
-      reads notices. What changes is who removes it. For `found a file with no such finding`, `found a file
-      citations.exclude matches` and `found a file citations.history matches`, the removal is a rewrite the engine has
-      proven, and it only tightens: the `next:` becomes `tessr fix`, and `tessr fix` deletes the entry's string from
+      reads notices. What changes is who removes it. For `found a file with no such finding`, the
+      removal is a rewrite the engine has proven, and it only tightens: the `next:` becomes `tessr fix`, and `tessr fix` deletes the entry's string from
       `citations.debt`. It is the one write `fix` makes to the configuration (ADR-26.2.25.7): `fix --plan` prints it in
       its diff, and `fixed:` counts it. `found no such file` keeps its line, a choice between a removal and a new path,
       and `found a folder` keeps its own: listing a folder's files accepts debt, which no `next:` and no rewriter does.
@@ -878,17 +882,9 @@ with, including on the commits that change the configuration itself.
       `check` judged the tree by its own first configuration. After the landing it removed the entry.
       - **`setup declare` drops each entry its declaration pays**, as `setup detect` does, under the same rule
         (ADR-26.2.21: a `next:` of the route names a command that passes). In the diff that declares, `--plan`
-        included, it drops each `citations.debt` entry naming a file present that the configuration it writes leaves
-        stale for a reason `tessr fix` removes: `a file with no such finding`, as the check its declaration would give
-        (ADR-26.2.25.2) finds it; `a file citations.exclude matches` or `a file citations.history matches`, read from
-        that configuration's own two lists, never from the check's.
-        Until the configuration lands, the check judges a finding already there with the default branch's lists (*A
-        declaration carries its own outcomes*, above), so it never finds such an entry stale; once its lists are the
-        default branch's, the file is not judged and the entry is stale whatever the file holds. A pattern the
-        default branch holds and the written configuration removes leaves the entry needed. `setup detect` drops by
-        the same rule (below). It prints
-        `dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`, one line per entry in the list's
-        order, in `setup detect`'s form, since the file holds no finding the gate judges whatever the reason; `--json`
+        included, it drops each `citations.debt` entry that the check its declaration would give (ADR-26.2.25.2) finds
+        `a file with no such finding`, the reason `tessr fix` removes. It prints `dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`, one line per entry in the list's
+        order, in `setup detect`'s form; `--json`
         lists the paths as `"debt_dropped"`, as `detect` does. An entry found `no such file` or `a folder` is kept:
         each is a choice. The two declarations then write the same `citations.debt` in either
         order.
@@ -914,9 +910,7 @@ with, including on the commits that change the configuration itself.
     that `detect` writes no change the gate refuses, `detect` drops each `citations.debt` entry its proposed
     configuration leaves holding no finding, the file present, and prints `dropped debt: <path> (no finding left)`:
     a debt whose citations resolve once the records they cite are adopted is no debt. A file gone is not dropped: it is
-    carried over its move, or stays refused. (Built on 2026-12-07; AC-395: it also drops an entry naming
-    a file present that its proposed configuration's own `citations.exclude` or `citations.history` matches, by
-    `setup declare`'s rule, above.)
+    carried over its move, or stays refused.
   - **The base** of a Judged tree is the commit `--changed` measures it against: `HEAD` for the working tree and the
     staged tree, the first parent for `<rev>` and for `--tree default`; there is none on an unborn branch or for a
     root commit. The stamp already names it, so the notice below adds no input to the answer.
@@ -943,6 +937,10 @@ with, including on the commits that change the configuration itself.
     where one of them holds debt, and none on a commit where none does: a debt file whose text did not change can
     still grow, when a section it cites is renamed elsewhere, so the base is read for every file the change set
     reaches, never only for those whose blob changed.
+    **On a pull request the Action tells the reviewer** (decided, not built; AC-389): one `::warning` at the first
+    finding added, `adds 2 findings to the debt of <path> (14 → 16)`, and the red check that nobody requires, the job
+    that ADR-14.2 describes, named `adds 2 findings to the debt: <path>`. Both count what a file already listed gains: a
+    file that the change itself lists is told there, with what the change stops judging.
     **What breaks if this is wrong:** a notice that compared totals would let a commit trade a paid finding for a
     new one in silence; one that read a stored count would need state beside the list; one that refused would be the
     gate RUL-168 declines for debt.

@@ -68,9 +68,9 @@ See: [which commit the Action judges](../../../../docs/user-guide/011-ci.md), [w
 
 ## 9. I adopted an old repository, and there are hundreds of findings
 
-You need not fix them first. `tessr init` keeps each file with findings as debt. Debt is still judged and counted, and never blocks a commit. To read the rest, ask `tessr check` for one code or one folder at a time.
+You need not fix them first. `tessr init` keeps each file with findings as debt. Debt is still judged and counted, and never blocks a commit. `tessr check --debt` lists it, each finding with what to do.
 
-See: [folders with findings, and their four outcomes](../../../../docs/user-guide/001-start-here.md#2-the-first-minutes), [history and debt](../../../../docs/user-guide/008-citing.md#1-where-an-id-is-a-citation), [printing only the findings of one code](../examples/EX-016-tessr-check.md#4-print-only-the-findings-of-one-code), [what check prints](../../../../docs/user-guide/007-a-commit-refused.md#1-reading-a-finding).
+See: [folders with findings, and their four outcomes](../../../../docs/user-guide/002-existing-documents-and-debt.md#2-what-debt-is), [history and debt](../../../../docs/user-guide/008-citing.md#1-where-an-id-is-a-citation), [what check prints](../../../../docs/user-guide/007-a-commit-refused.md#1-reading-a-finding).
 
 ## 10. Can tessr repair what it finds?
 

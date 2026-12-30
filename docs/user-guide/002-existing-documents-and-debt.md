@@ -73,7 +73,8 @@ in a declared folder is brought in when it has labelled sections and another fil
 `include` (UG-15.4). With one of the two, a `held:` line names it and the line that brings it in.
 
 After its questions about folders, `init` judges your documents with the draft. The findings are your debt (section 2):
-it asks nothing about them, and says how many there are.
+it asks nothing about them, and says how many there are, of which kind and in which folders. A file that it
+could not read is no debt: `init` names it, and your commit passes once it is mended.
 
 Run the `next:` line. Once the configuration is on your Default branch, the second `init` gives each file the number
 its name states, and says how many:
@@ -142,7 +143,7 @@ Debt is held per file: the declaration writes each file holding a finding into `
 folder or not, as `init` does.
 
 To give a folder another outcome, edit that file: add a pattern such as `"docs/old/**"` to `citations.history` or
-`citations.exclude`, then run `tessr fix`, which takes the folder's files out of `citations.debt`. To have a file block
+`citations.exclude`. The folder's files may stay in `citations.debt`, where they no longer count. To have a file block
 again, delete its line there. Do it before you commit the draft, or later in a commit of its own on your Default branch.
 
 ## 3. Living with debt, and paying it down
@@ -185,7 +186,8 @@ $ tessr status | grep debt
 debt: 6 findings in 3 files
 ```
 
-To pay it down, list it. Each debt finding has the shape of an error, with its own `next:`:
+To pay it down, list it. Begin with `E-CITE-IDENTITY` and `E-CITE-REMOVED`: these citations mislead a reader. Each debt
+finding has the shape of an error, with its own `next:`:
 
 <!-- replay: shows tessr check --debt 2>&1 | sed -n '/journal.md:3/,/next:/p' -->
 

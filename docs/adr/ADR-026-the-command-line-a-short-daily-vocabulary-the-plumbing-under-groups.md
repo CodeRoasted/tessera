@@ -4103,7 +4103,8 @@ inside its title is printed as a single one.
 What stood before a declaration is kept as debt, with no question (RUL-168.4). A debt finding is judged and counted and
 never blocks, and debt that grows is said (ADR-7.2, ADR-8.2). This section is the command line's side of it. The commit
 Tessera never reads behind is named the horizon, so that history names the folder outcome alone (RUL-169.2, ADR-6.2).
-Sections 2.25.2, 2.25.3, 2.25.4 and 2.25.6 are decided on 2026-12-30 and not built; the rest is built.
+Sections 2.25.2, 2.25.3, 2.25.4 and 2.25.6 are decided on 2026-12-30 and not built, nor is `line` in `debt_grown`; the
+rest is built.
 
 #### 2.25.1. The configuration: schema 14
 
@@ -4148,38 +4149,32 @@ Sections 2.25.2, 2.25.3, 2.25.4 and 2.25.6 are decided on 2026-12-30 and not bui
 - **A file already debt.** `setup declare` prints `adds <a> findings to the debt of <path> (<b> → <c>)`, in the commit
   notice's form (ADR-8.2). An entry that the declaration pays leaves the list in the same diff, and the run prints
   `dropped debt: <path> (no finding left)`, as `setup detect` does (ADR-8.2, *a declaration drops the entries it pays*).
-- **Another outcome is an edit of the configuration**, by hand, before the first landing or as an outcome-only change
-  after it (ADR-8.2): a pattern in `citations.history` or `citations.exclude`. `tessr fix` then removes each debt entry that
-  the pattern covers. To have a file block again, its line is taken out of `citations.debt`.
+- **Another outcome is an edit of the configuration**, by hand: a pattern in `citations.history` or `citations.exclude`,
+  in the declaration's own commit or as an outcome-only change later (ADR-8.2). The entries that it covers may stay: they
+  count nothing and refuse nothing. To have a file block again, its line is taken out of `citations.debt`.
+- **A file that `check` cannot read whole is no debt** (ADR-7.2): `E-CHECK-BINARY`, `E-CHECK-DEPTH`, `E-CHECK-CONFLICT`. It is
+  not listed, and the run names it (section 2.25.3), since `check` refuses it.
 - **When it cannot be computed**, because that check cannot judge (exit 2) or its configuration is refused, the run
   prints `debt: not computed: <CODE>: <the finding's message>`, and writes no list for it. The owner lists the files later,
   by an outcome-only change (ADR-8.2).
   - *Amended* (proposed on 2026-12-08, to sign): **the line names the stop's cause, not only its code.** It is
     `debt: not computed: <CODE>: <message>; found <found>`, the stop's three fields. When the stop wraps a
-    finding, it starts with that finding: an absent Ledger whose initialisation convergence would refuse
-    (UG-7.1) stops at `E-CHECK-LEDGER`, and its found is that refusal,
-    `<CODE> at <location>: <message> (found <found>)`, several joined by `; `. The line is then `debt: not
-    computed: <found>, so <CODE>: <message>`, with the wrapped code first. If the stop wraps several findings,
-    the line gives the first one in full and counts the rest: `debt: not computed: <first>, and <n> more, so
-    <CODE>: <message>; read them all: <command> --plan --json`. Here `<n>` is the number of the others, and
-    `<command>` is the run's command as typed, `--plan` written once. An absent Ledger left undecided by a
-    candidate or a citation wraps no finding and keeps the first form. Every form is one line. `--json`'s
-    `"reason"` holds what follows `debt: not computed: ` with every wrapped finding in full, and no count and
-    no `read them all:`. **What breaks if this is wrong:** on swiftlang/swift-evolution the plan printed `debt:
-    not computed: E-CHECK-LEDGER: the ledger of registry proposals is not in this clone, …`, which points the
-    owner at a fetch. The cause was six `E-HISTORY-NUMBER` from the history read, and nothing on the line said
-    so. Printing all six in full makes a line of 1,656 characters that nobody reads.
+    finding, it starts with that one: an absent Ledger whose initialisation convergence would refuse
+    (UG-7.1) stops at `E-CHECK-LEDGER`, and its found is that refusal, `<CODE> at <location>: <message> (found
+    <found>)`, several joined by `; `. The line is then `debt: not computed: <found>, so <CODE>: <message>`. If the
+    stop wraps several, the line gives the first in full and counts the others: `debt: not computed: <first>, and
+    <n> more, so <CODE>: <message>; read them all: <command> --plan --json`, `<command>` as typed, `--plan` written
+    once. An absent Ledger left undecided by a candidate or a citation wraps no finding and keeps the first form.
+    Every form is one line. **What breaks if this is wrong:** on swiftlang/swift-evolution the line named
+    `E-CHECK-LEDGER` alone, which points the owner at a fetch. The cause was six `E-HISTORY-NUMBER`, which in full
+    make a line of 1,656 characters that nobody reads.
     - **The debt record carries the stop as data, and the line is rendered from it.** When `computed` is false,
       the record also holds `"stop"`, the stopping finding in the wire form of a finding (`code`, `location`,
       `message`, `expected`, `found`, `next`); `"wrapped"`, each finding it wraps in that same form, in the
       stop's order, `[]` when it wraps none; and, only when `"wrapped"` holds two or more,
-      `"wrapped_next"`, the command `<command> --plan --json` that lists them all. When `computed` is true the
-      record is unchanged: `computed`, `reason` and `units`. The text line and `"reason"` are each rendered
-      from `"stop"`, `"wrapped"` and `"wrapped_next"`, with a wrapped finding written `<code> at <location>:
-      <message> (found <found>)`. The line is never stored, and no reader parses `"reason"` to find the cause.
-      `"reason"` stays as the joined full form for the readers that already take it; it adds no fact the
-      structured keys lack. A stored `"line"` key was the other option. It would hold a second text of the
-      same fact, and a JSON reader would still have to parse a string to find the cause's code.
+      `"wrapped_next"`, the command `<command> --plan --json` that lists them all. The text line and `"reason"` are each rendered from these keys, a wrapped
+      finding written `<code> at <location>: <message> (found <found>)`. No reader parses `"reason"` to find the cause.
+      It holds what follows `debt: not computed: ` with every wrapped finding in full, no count and no `read them all:`.
 - **Why no question.** Five adoptions of public repositories asked 85 to more than 297 questions, one for each folder, each
   up to 22 s, and an end of input lost every answer. The default, debt, is the one outcome that hides nothing and blocks
   nothing, and it was nearly always the answer (2026-12-08). A folder's intent is not guessed: history would stop
@@ -4189,30 +4184,46 @@ Sections 2.25.2, 2.25.3, 2.25.4 and 2.25.6 are decided on 2026-12-30 and not bui
 
 #### 2.25.3. What the run prints
 
-- **Two lines, only where a finding is kept**, before the `drafted` lines of `init` and the `configuration:` line of `setup
-  declare`. A count of 1 takes the singular:
+- **How much, where, and the two ways out**, only where a finding is kept, before the `drafted` lines of `init` and the
+  `configuration:` line of `setup declare`. A count of 1 takes the singular:
 
   ```
-  debt: 630 findings in 121 files, kept as debt: counted, never blocking (tessr check --debt lists them)
-    to leave a folder out, or to keep it as history: citations.exclude or citations.history, in .tessera/registries.toml
+  debt: 630 findings in 121 files, kept as debt: counted, never blocking
+    by code: E-CITE-IDENTITY 2, E-CITE-REMOVED 6, E-LINK-TARGET 512, E-CITE-UNKNOWN 110
+    by folder: docs/notes 310, docs/rfcs 120, . 40, and 24 more folders 160
+    to pay it: tessr check --debt lists each finding with what to do
+    to leave a folder out, or to keep it as history: add a pattern to citations.exclude or citations.history in .tessera/registries.toml
   ```
 
+  - **The wrong citations come first**, whatever their count: `E-CITE-IDENTITY`, `E-CITE-RELEASED`, `E-CITE-REMOVED`,
+    `E-CITE-DROPPED`, in that order. Each names a text that changed or went, and among 500 dead links a count would hide
+    them. Then every other code, in the order of `check`'s summary (ADR-32.2.10).
+  - **The three folders that hold the most**, `.` for the root, in that summary's order, then the others as one count.
+- **The files that could not be read whole**, after them, where no finding is kept too: five names at most, then `and <n> more`.
+
+  ```
+  not kept as debt: 1 file that tessr check cannot read whole, and refuses: docs/a.md (E-CHECK-BINARY)
+    before you commit: tessr check says what to do
+  ```
+
+  Without them, the `next:` of a first `init` names a commit that its own hook refuses, and nothing told why.
 - **A file that debt does not cover** has one line after them: a kept file that would be an unregistered candidate of a
   Registry the run declares (section 2.24).
 
 #### 2.25.4. The plan, the JSON, and the options that go
 
-- **`--plan`** prints the same lines with `would be kept as debt: counted, never blocking` and no parenthesis, then the bytes
-  or the diff, which hold the list. It writes nothing.
-- **`--json`** adds `"debt"`: `{"computed", "reason", "units"}`, `computed` false with `reason` as above when it could not be
-  computed. `units` holds one `{"unit", "findings", "files", "codes", "paths"}` for each folder that directly holds kept
-  files, or file at the repository root, in byte order: `codes` an object of code to count, `paths` the files. `setup
+- **`--plan`** prints the same lines with `would be kept as debt`, less the three that say what to do, since nothing is
+  written yet to check or to edit; then the bytes or the diff, which hold the list. It writes nothing.
+- **`--json`** adds `"debt"`: `{"computed", "reason", "units", "unread"}`, `computed` false with `reason` as above when it
+  could not be computed. The lines above are rendered from it. `units` holds one `{"unit", "findings", "files", "codes",
+  "paths"}` for each folder that directly holds kept files, `.` for the root, in byte order: `codes` an object of code to
+  count, `paths` the files. `unread` holds one `{"path", "code"}` for each file not read whole, in path order. `setup
   declare` adds `"grown"`, one `{"path", "added", "before", "after"}` per debt file that grows, and `"debt_dropped"`.
 - **`--debt`, `--fix`, `--history` and `--exclude` leave `setup declare`.** A script that types one is refused
   `E-CLI-USAGE`, exit 1, before anything is written, with one `next:` for the four: `run it again without --debt, --fix,
-  --history and --exclude: each file that holds a finding is kept as debt; then edit citations.debt, citations.history or
-  citations.exclude in .tessera/registries.toml`. So a script written for an earlier build stops with a reason, and never
-  declares something else than it asked.
+  --history and --exclude: each file that holds a finding is kept as debt; to leave a folder out, or to keep it as history,
+  then add a pattern to citations.exclude or citations.history in .tessera/registries.toml`. So a script written for an
+  earlier build never declares something else than it asked.
 - **`E-DECLARE-ASK` leaves.** A `setup declare` with no terminal, which it refused, now declares.
 - **The declaration carries its outcomes.** The entries `setup declare` adds to `debt` are the declaration's own: they
   do not make the change in flight `E-DECLARE-MIXED`, its `next:` lands them with the declaration in one commit, and the
@@ -4240,17 +4251,14 @@ Sections 2.25.2, 2.25.3, 2.25.4 and 2.25.6 are decided on 2026-12-30 and not bui
 - **`--json`** adds `"debt"`, every debt finding of the run, under `--changed` those in the files the change holds, each
   an item of `errors`' shape, in `check`'s order, present whenever `citations.debt` lists a file, with or without
   `--debt`; and `"debt_grown"`, `{"base", "files"}`, `base` the base commit's 40 hex digits and `files` one `{"path",
-  "added", "before", "after"}` per notice line, present whenever there is a base and `citations.debt` lists a file.
-- **History, renamed.** The `record:` line becomes `history: <n> citations in <m> files, <k> do not resolve (tessr check
-  --json lists them)`; `--json`'s `records` becomes `history`, its items unchanged; `brief`'s `· record` becomes `·
-  history`, and its JSON `"record"` field `"history"`. Two more outputs name the same thing, a Citation in a file
-  `citations.history` lists, and take the same word: the field `"record"` of each Citation the Knowledge graph lists
-  (ADR-30.2.1, UG-21) becomes `"history"`, and the release plan of `tessr retire --name --release` (UG-21) gives
-  such a line the `verdict` `history` in place of `record`. One meaning, one word: a reader of the JSON never meets
-  `record` for what the configuration calls history.
+  "line", "added", "before", "after"}` per notice line, `line` that of the first finding added, present whenever there is a
+  base and `citations.debt` lists a file.
+- **History has one word everywhere**: the line `history: <n> citations in <m> files, <k> do not resolve (tessr check --json
+  lists them)`, `--json`'s `history`, `brief`'s `· history` and its JSON field `"history"`, that field of each Citation the
+  Knowledge graph lists (ADR-30.2.1, UG-21), and the `verdict` `history` in the plan of `tessr retire --name --release`.
 - **The language server** publishes a debt finding as a diagnostic of severity Information, its code the finding's,
   so a file being paid down shows what is left without red. **The GitHub Action** annotates `errors` alone, and its
-  severity input never counts debt, as it never counts an ignored finding. **The MCP door's** `check` answers the JSON
+  severity input never counts debt, as it never counts an ignored finding; a debt that grows it tells apart (ADR-8.2). **The MCP door's** `check` answers the JSON
   above.
 
 #### 2.25.6. What `status` prints
@@ -4262,22 +4270,18 @@ Sections 2.25.2, 2.25.3, 2.25.4 and 2.25.6 are decided on 2026-12-30 and not bui
   (`E-CHECK-LEDGER` among them), there is no count, never 0: `debt: <m> files listed, findings unknown (tessr check --tree
   default cannot judge the default branch's commit)`. A 0 would tell the owner that his debt is paid.
 - **`--json`** adds `"debt"`: `{"judged", "findings", "files", "commit", "by_file"}`, `commit` C's 40 hex digits and `by_file` one
-  `{"path", "findings"}` per listed file in path order. Where C is not judged, `judged` is false and each `findings` null.
+  `{"path", "findings"}` per listed file in path order. A listed file that a pattern covers is in no count and no list here. Where C is not judged, `judged` is false and each `findings` null.
 - **No count since the adoption** (RUL-169.3). It needed a judgement of each commit that first listed a file, and was
-  unknown after each new schema. A growth is said when it happens, by the commit's notice, the Action's for a pull
-  request included (ADR-8.2). **What it loses:** a file that gains one finding a week says so each week, and never the
+  unknown after each new schema. A growth is said when it happens, by the commit's notice, and by the
+  Action on a pull request (ADR-8.2). **What it loses:** a file that gains one finding a week says so each week, and never the
   sum. `tessr check --tree <old commit>` gives that day's count, where the commit has today's schema.
 
 #### 2.25.7. `fix`, and the other rewriters
 
 - **`tessr fix` rewrites inside debt files** as anywhere, each finding with exactly one rewrite, and never inside
   history: the owner pays debt down with it. A rewrite it withholds onto a removed or retired Entry stays withheld in
-  a debt file too. It never writes the configuration, so a file it pays off is `E-DEBT-STALE` at the next check,
-  the commit hook's included, whose `next:` removes the entry.
-  - *Amended* (built on 2026-12-07; AC-392): **before the first landing, `fix` judges the tree by its
-    own first configuration**, as `check --tree worktree` does (ADR-8.2), so a `next: tessr fix` printed before the
-    landing does what it says. Its judgement stopped at C1, `E-CONFIG-SOURCE`, and a tree `check` passed got `fix:
-    0 planned, 1 not planned`, exit 1.
+  a debt file too. In the configuration it writes one thing, the removal of an entry whose file holds no finding left,
+  before the first landing too (ADR-8.2).
   - *Amended* (built on 2026-11-30; RUL-184): **`tessr fix` leaves debt files unless a path names them.** A bare
     `tessr fix` is the commonest `next:` (section 2.5), run for one finding in a file being written; it must not
     rewrite the older documents the owner keeps as debt, as `init` keeps them by default (section 2.25.3). Paying
@@ -4328,13 +4332,10 @@ Sections 2.25.2, 2.25.3, 2.25.4 and 2.25.6 are decided on 2026-12-30 and not bui
       every older document, under a commit about something else, and debt, accepted as never blocking, becomes a
       file Tessera edits unasked; a path that narrowed nothing for normal files would make `tessr fix <path>`, the
       line a debt finding prints, rewrite files its reader never named.
-- **`sync`, `fix renumber`, `registry migrate` and `registry move`** rewrite debt files as normal ones, and leave history
-  byte-unchanged. `registry move` and `registry migrate` also rewrite each debt entry naming a
-  file they rename (ADR-8.2).
-  - *Amended* (built on 2026-11-30; RUL-184.3): **they keep rewriting inside debt files**, with no path operand: a
-    stale Provisional id `sync` records, a section `fix renumber` moves, or a Registry moved or migrated would
-    otherwise leave each debt file citing what no longer resolves, debt that grows by a rewrite the owner ran.
-    Only `tessr fix` asks for a path.
+- **`sync`, `fix renumber`, `registry migrate` and `registry move`** rewrite debt files as normal ones, with no path operand
+  (RUL-184.3), and leave history byte-unchanged: a stale Provisional id, or a section or a Registry that moved, would
+  otherwise leave each debt file citing what no longer resolves. `registry move` and `registry migrate` also rewrite each
+  debt entry naming a file they rename (ADR-8.2).
 - **No `next:` offers debt.** A finding's `next:` never says to list its file in `citations.debt`: a branch's own
   finding cannot be debt in its own commit, so the line could not run as printed. `E-CITE-REMOVED`'s history clause
   reads `if <path> records history, list it in citations.history`.
@@ -4713,7 +4714,7 @@ which change only where their output is quoted.
 - AC-281 — a count of 1 takes its noun in the singular, in every output
 - AC-390 — check counts debt apart from the verdict, check --debt lists each debt finding with its next line, and --json carries debt always
 - AC-391 — tessr status counts the debt of the default branch, and says so where no check can judge its commit
-- AC-394 — tessr init keeps as debt every file that its declared registries leave with a finding, asks nothing about it, and says how many
+- AC-394 — tessr init keeps as debt every file with a citation or a link finding, asks nothing about it, and names the files it could not read
 - AC-395 — tessr setup declare keeps as debt what its declaration brings, with no question and no option for it, and lands in one commit
 - AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 - AC-463 — A commit hook that finds no tessr on PATH refuses the commit with a next: that installs it, and every form a build wrote is still recognised

@@ -442,7 +442,8 @@ be missing from the brief.
     pattern and never a folder. `citations.record` leaves with the bump, with no alias (ADR-26.2.25). A file no list names is
     normal.
   - **Precedence.** A path `exclude` matches is excluded; else a path `history` matches is history; else a path
-    `debt` lists is debt. A debt entry that `exclude` or `history` also covers holds no debt, and is stale (ADR-8.2).
+    `debt` lists is debt. An entry of `debt` that `exclude` or `history` also covers counts
+    nothing and is no fault (ADR-8.2). Once the pattern goes, the file is debt as before.
   - **History is read, never judged**: it produces no finding, of any arm. Its citations stay in the one table, so
     `brief`, `citers`, the Prompt hint and the Knowledge base read them as links, and `brief` marks a history Citer.
   - **Debt is judged and never blocks.** A debt file's citations are judged as a normal file's, every verdict

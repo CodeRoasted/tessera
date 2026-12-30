@@ -121,7 +121,7 @@ text layout never changes its bytes (UG-19.4). UG-5.4 says where colour applies.
   (tessr check --tree default cannot judge the default branch's commit)`.
 - `--json` adds `debt`: `{"judged", "findings", "files", "commit", "by_file"}`. `judged` is false when C has no count;
   `findings` is then null. `commit` is C's 40 hex digits. `by_file` holds one `{"path", "findings"}` per listed file in
-  path order.
+  path order. A listed file that `citations.exclude` or `citations.history` matches is not counted.
 
 In Local mode, after a commit that added two findings to the one debt file, `journal.md`:
 
