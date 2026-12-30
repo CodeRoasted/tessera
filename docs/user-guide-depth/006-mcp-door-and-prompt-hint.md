@@ -20,11 +20,10 @@ handshake revisions `2025-11-25` and `2025-06-18` beside it (section 6).
   `{"name": "tessera", "version": <tessr version>}`.
 - `instructions` is a fixed text for a build. It begins by telling the agent to call `hint` with the user's message
   first, then `brief` on the addresses it needs, and never to guess an id. It says what the tools answer, that every
-  answer is stamped with
-  a coordinate, that a non-empty `bounds.truncated` means the answer is incomplete, and that a refusal's
-  `did you mean:` suggestion is never an answer (UGD-4). Started in a folder above its clone, it gains a second
-  paragraph naming the clone: `This session's folder is no Tessera clone: this door reads the one below it, widget,
-  and every path in its answers is relative to this folder.`
+  answer is stamped with a coordinate, that a non-empty `bounds.truncated` means the answer is incomplete, that a
+  refusal's `did you mean:` suggestion is never an answer (UGD-4), and that an `after:` line is done once its `next:`
+  is. Started in a folder above its clone, it gains a second paragraph naming the clone: `This session's folder is no
+  Tessera clone: this door reads the one below it, widget, and every path in its answers is relative to this folder.`
 
 An agent starts the door:
 
@@ -205,7 +204,8 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - A tool call that the engine answers is a `tools/call` result whose `content` is exactly one text item: the engine's
   bounded response, canonical JSON (UGD-21), byte for byte.
 - A refusal by the engine (any `E-…` code) is a result with `isError: true`, whose one text item is the diagnostic in
-  the one message shape (UG-20.1), its `next:` line included.
+  the one message shape (UG-20.1), its `next:` line included, and its `after:` line where
+  one follows.
 - An input failing its tool's schema is a result with `isError: true` too, `E-CLI-USAGE` located at
   `<tool>.<property>`, in both eras of MCP the door serves (section 6). The door refuses it before any gate, and it
   reaches no engine.

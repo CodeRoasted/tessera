@@ -44,7 +44,7 @@ How to read a `next:` line:
 - words, then `: `, then a command: do what the words say, then run the command, which is what follows the last `: `.
   The words name each file to commit. Stage those files alone, never a whole folder, since a folder can hold work of
   someone else: `, leaving out docs/decisions/ideas.txt` names such a file, which must stay out of the commit;
-- a `then:` line under it: what to do once the command has run, with what it gave you;
+- an `after:` line under it: what to do once the command has run, with what it gave you;
 - words alone, such as `correct the id`: a step you make yourself;
 - several clauses joined by `; `, each after `if …:` or `to …:`: a choice. Run the one whose condition holds, and only
   that one;

@@ -947,7 +947,7 @@ landed, on a branch where `tessr mint decisions "Shard"` granted `DEC-2` and its
   and the Ledger's counter is still 2;
 - renamed to `docs/decisions/DEC-2-sharding.md`, its first line removed, or changed to `# DEC-2 — Partition`, its
   `next:` is `if it is DEC-2, "Shard": tessr relink DEC-2 docs/decisions/DEC-2-sharding.md; if it is a new document:
-  take DEC-2 out of its name and its first line, then: tessr adopt <its path> --plan`, and its `then:` line is that of
+  take DEC-2 out of its name and its first line, then: tessr adopt <its path> --plan`, and its `after:` line is that of
   AC-648 for a file;
 - in a second clone, where the first one minted `DEC-2` and has not landed it, a file `DEC-2-cache.md` written by hand,
   `# DEC-2 — Cache`, gets that choice, and the second action, done, adopts it as `DEC-3`; so does one titled `# DEC-2 —
@@ -1216,7 +1216,8 @@ Consequences` to `DEC-2.md`, neither change committed:
   leaves out .tessera/registries.toml`; the same two lines from the commit hook when both changes are staged;
 - no `next:` of the run holds `--plan, which writes`;
 - `tessr registry migrate decisions` is refused `E-REWRITE-DIRTY` naming `docs/decisions/DEC-2.md`, exit 1, writing
-  nothing, its `next:` `commit those changes in a commit that leaves out .tessera/registries.toml, then run it again`;
+  nothing, its `next:` `commit those changes in a commit that leaves out .tessera/registries.toml, then run it again:
+  tessr registry migrate decisions`;
 - a commit of `DEC-2.md` alone, `.tessera/registries.toml` not staged, passes the hook;
 - `tessr registry migrate decisions` then writes `## Decision {#decision}` and `## Consequences {#consequences}` and
   appends two `section` lines to `.tessera/moves`;
@@ -11774,7 +11775,7 @@ ADR-26.2.24.2 gives the type, the closed set of moves and the words. In every cr
 *pasted* or *followed* has its words done first, as they say, then its command run.
 
 - **The type.** Each `next:` of the package is a `Line` or an `Ask`. Words that need the output of the command stand on
-  its `then:` line, which holds no command. A text given in its place is refused where the value is built, and by the
+  its `after:` line, which holds no command. A text given in its place is refused where the value is built, and by the
   type check of the source;
 - **The set.** Every command that a line prints is a `Run` of a move of that section's table, opened at most by its
   steps. The test holds the table: a move in the source and not in it fails, and so does one in it that no line prints.
@@ -11789,8 +11790,9 @@ ADR-26.2.24.2 gives the type, the closed set of moves and the words. In every cr
 - **Each move is run once**, from a state that its line describes: first with the words skipped, after which no byte of
   the reader's work is changed, staged, untracked and ignored files included, then with them done, after which the
   finding is gone;
-- **A blank gives nothing.** `tessr mint adr "<title>"`, `tessr relink ADR-1 <its file>` and each other command with an
-  operand that is one `<…>` whole are refused `E-CLI-USAGE`, exit 1, before any fetch, and write nothing;
+- **A blank gives nothing.** `tessr mint adr "<title>"`, `tessr relink ADR-1 <its file>` and each other command that
+  writes, with an operand that is one `<…>` whole, are refused `E-CLI-USAGE`, exit 1, before any fetch, and write
+  nothing;
 - **The state gives the line.** In each state of `models/printed-lines/PrintedLines.tla`, built in a clone, `tessr
   init`, `tessr setup declare`, `tessr setup converge`, `tessr setup agents`, `tessr sync` and the commit hook print the
   line of the first row that holds in the table of ADR-26.2.24.2, and none where no row holds. In particular, after a
@@ -12230,7 +12232,7 @@ a code span is a command the parser holds, with only options that command takes.
   - Draft, unless the human told you not to: before you mint, adopt, retire, relink or restore anything, run `tessr status`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. While you draft, nothing you run reaches what others share, and `tessr mint` prints a provisional id, `<PREFIX>-draft-<clone>-<k>`: cite it as printed.
   - While you draft, never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
   - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
-  - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
+  - Do what every `next:` line says, then its `after:` line where one follows, except one that names `tessr draft stop --digest`: that line is for the human.
   - When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only the owner of these numbers answers.
   ```
 
@@ -12265,7 +12267,7 @@ a code span is a command the parser holds, with only options that command takes.
 - The MCP door's `instructions`, in each handshake revision and in `server/discover`, end with:
 
   ```
-  If you also run tessr in a shell here, draft first, unless the human told you not to: run tessr status, and if it prints drafting: off, run tessr draft start and do what its next: line says. While you draft, never edit .tessera/moves by hand, never switch branch to get a final number and never add --now. When your work is done, push the branch and report tessr draft stop --plan to the human, who alone validates.
+  If you also run tessr in a shell here, draft first, unless the human told you not to: run tessr status, and if it prints drafting: off, run tessr draft start and do what its next: line says. Where an after: line follows a next: line, do it once the next: is done. While you draft, never edit .tessera/moves by hand, never switch branch to get a final number and never add --now. When your work is done, push the branch and report tessr draft stop --plan to the human, who alone validates.
   ```
 
 - `tessr setup agents` prints, after the plugin's load lines and before its `next:`, `an agent that handles Tessera
@@ -13189,11 +13191,11 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
 - the commit that line names, made through the hook, prints the `notice[config]` of a first configuration with `next:
   push main to origin, then: git fetch origin && tessr init`;
 - run as printed, `tessr init` prints `adopted 2 in specs`, then `not adopted: 1 file of docs/specs is not numbered
-  (docs/specs/auth-handshake.md); if it is not a record, declare candidates = "named"`, and its last line is `next:
-  tessr adopt docs/specs --plan; then, once adopted: tessr init`; `tessr status specs` lists two entries, and the
-  counter of `specs` is 2;
-- `tessr init --json` gives that line as `next`, and the answer of its step `converge` holds `"unregistered":
-  [{"registry": "specs", "path": "docs/specs/auth-handshake.md"}]`;
+  (docs/specs/auth-handshake.md); if it is not a record, declare candidates = "named"`, and it ends `next: tessr adopt
+  docs/specs --plan`, then `after: once these files have their numbers, run again the command that printed this`; `tessr
+  status specs` lists two entries, and the counter of `specs` is 2;
+- `tessr init --json` gives those lines as `next` and `after`, and the answer of its step `converge` holds
+  `"unregistered": [{"registry": "specs", "path": "docs/specs/auth-handshake.md"}]`;
 - after `tessr adopt docs/specs`, which prints `adopted SPEC-3`, `tessr init` prints no `not adopted:` line and ends
   `next: tessr setup agents`; after `tessr setup agents` and the commit its `next:` names, `tessr init --json` gives
   `"next": null`, and `tessr check --tree default` exits 0;
@@ -13203,8 +13205,8 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
   one where `auth-handshake.md` is absent, `tessr init` prints no `not adopted:` line and ends `next: tessr setup
   agents`;
 - on a variant where `docs/notes`, holding `first-note.md`, is declared with `--prefix NOTE` before the commit, `tessr
-  init` prints two `not adopted:` lines, `docs/notes` first, and ends `next: tessr adopt docs/notes docs/specs --plan;
-  then, once adopted: tessr init`;
+  init` prints two `not adopted:` lines, `docs/notes` first, and ends `next: tessr adopt docs/notes docs/specs --plan`
+  and the same `after:`;
 - in Local mode the declaration ends `next: commit .tessera/registries.toml, then: tessr init`; on another branch it
   ends `then land that commit on main (merge or pull request), then: git fetch origin && tessr init`;
 - once the configuration has landed, the declaration of a further folder `docs/rfcs` ends the same way;
@@ -18399,9 +18401,9 @@ quoted for the table, whose second row is at line 7; for a file, `row` reads `fi
 - **Before the first lands.** In clone b, `tessr check --tree HEAD` exits 1 with `E-ENTRY-UNREGISTERED` at the second
   document: `COIN-3 was given to "Gamma", and the row added at its place is another document; expected COIN-3's
   document, found "Delta".` Its `next:` is `if it is COIN-3, "Gamma": tessr relink COIN-3 docs/coins.md#COIN-3; if it is
-  a new document: tessr mint coins Delta`, and its `then:` line that of ADR-26.2.24.7. For a file, the second action is
-  `take COIN-3 out of its name and its first line, then: tessr adopt <its path> --plan`, and the `then:` line `if it is
-  a new document: change each citation of COIN-3 that means it`. `--json` holds it under `then`.
+  a new document: tessr mint coins Delta`, and its `after:` line that of ADR-26.2.24.7. For a file, the second action is
+  `take COIN-3 out of its name and its first line, then: tessr adopt <its path> --plan`, and the `after:` line `if it is
+  a new document: change each citation of COIN-3 that means it`. `--json` holds it under `after`.
 - **One line for one place.** The `E-CITE-PENDING` of `n.md`, and the `E-RESOLVE-PENDING` of `tessr resolve COIN-3` and
   `tessr brief COIN-3`, give that message and that `next:`. No `E-ENTRY-UNBOUND` names `COIN-3`.
 - **After the first lands,** by a merge or a squash, and clone b has fetched: the message begins `COIN-3 is "Gamma" on

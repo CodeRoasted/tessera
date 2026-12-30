@@ -236,9 +236,10 @@ may filter on and what each filter leaves, with no text.
   candidates no Ledger row resolves to, the files `tessr check --tree default` refuses `E-ENTRY-UNREGISTERED`. For each
   Registry that holds one, in key order, it prints `not adopted: <n> files of <path> are not numbered (<first> …); if
   they are not records, declare candidates = "named"`, and `1 file of <path> is not numbered (<file>); if it is not a
-  record, …` for one. Its last line is then `next: tessr adopt <path>… --plan; then, once adopted: tessr init`, the
-  paths in that order. `--json` gives the same `next`, and the answer of the step `converge` lists the files under
-  `unregistered`, each `{"registry", "path"}`. `next` is null only when no row of section 2.24.2's table holds.
+  record, …` for one. It then ends on `next: tessr adopt <path>… --plan`, the paths in that order, and the line `after:
+  once these files have their numbers, run again the command that printed this`. `--json` gives the same `next`, and the
+  answer of the step `converge` lists the files under `unregistered`, each `{"registry", "path"}`. `next` is null only
+  when no row of section 2.24.2's table holds.
   - **`init` grants no number to a file that states none.** The first convergence adopts the files whose names state a
     number (ADR-5.2): it grants what the documents already say. A file that states none takes a new number, for good, so
     its adoption is named by its plan (section 2.21). A second run of `init` would otherwise number whatever unnumbered
@@ -550,10 +551,8 @@ staged tree never fetches for that, whoever judges it.
   |---|---|---|
   | `E-FORM-LABEL`, a heading lacks a required label, the Judged tree changing the form to one `registry migrate` rewrites | the file's bytes in the Judged tree are those of `HEAD` | `tessr registry migrate <key>` |
   | the same | the file's bytes in the Judged tree differ from those of `HEAD`, or `HEAD` holds no such file | `commit <path> in a commit that leaves out .tessera/registries.toml` |
-  | `E-FORM-LABEL`, a heading lacks a required label, any other tree |
-  | `write the label as "<the label's syntax>" (<shape>) in this heading`, as today, each required rule's syntax named where the form marks several (ADR-4.2) |
-  | `E-REWRITE-DIRTY` of `registry migrate` |
-  | `commit those changes in a commit that leaves out .tessera/registries.toml, then run it again` |
+  | `E-FORM-LABEL`, a heading lacks a required label, any other tree | | `write the label as "<the label's syntax>" (<shape>) in this heading`, as today, each required rule's syntax named where the form marks several (ADR-4.2) |
+  | `E-REWRITE-DIRTY` of `registry migrate` | | `commit those changes in a commit that leaves out .tessera/registries.toml, then run it again: tessr registry migrate <key>` |
   | `E-REWRITE-DIRTY` of `registry move` | the working tree's configuration moves no Registry against `HEAD`'s | `commit those changes, then run it again: <the command as typed>` |
   | the same | it moves one: an earlier move is not committed | `commit the move in flight, then run it again: <the command as typed>` |
 
@@ -2212,9 +2211,9 @@ the `next:` without reading further, and may run it later than it was printed.
 - **A line is a value of one type, `Line`**, and a `next:` holds nothing else: a text in its place is refused where the
   value is built. A wrong line cannot be written:
   - `Line` is words, then at most one command, which ends it. The words are `Say` values, the command a `Run`. What the
-    words need of the command's own output, such as a number it gives, comes after it, on a second line, `  then: `,
-    which holds words alone; `--json` gives it under `then`. Where the `next:` asks, that line opens with the condition
-    of its route.
+    words need of the command's own output, such as a number it gives, comes after it, on a second line, `  after: `,
+    which holds words alone. `--json` gives that line whole under `after`, the key that already holds a line printed
+    after the `next:`. Where the `next:` asks, that line opens with the condition of its route.
   - `Ask` is two to four routes, each a condition in words, then a `Line`. Section 2.24.7 says which finding asks.
   - `Run` names a move of the closed set below and its operands, each quoted as one word (UG-20.1). No other constructor
     gives a command.
@@ -2232,7 +2231,7 @@ the `next:` without reading further, and may run it later than it was printed.
   | reads | `git diff`, `git log`, `git show`, `git status`, `git fsck`, `git ls-remote`, `git config --show-origin`; `tessr check`, `brief`, `resolve`, `status`, `explain`, `setup validate`, `--help` |
   | brings what a remote holds, moving no branch | `git fetch`, `git remote set-branches --add <remote> '*'`, `git remote set-head <remote> --auto`, `tessr system fetch` |
   | plans, with `--plan` | `tessr adopt`, `fix renumber`, `fix confirm`, `fix name`, `setup detect`, `ledger reset`, `ledger purge`, `ledger restore`, `setup clear`, `draft stop` |
-  | writes, by guards that judge the state when it runs | `tessr init`, `sync`, `fix`, `mint`, `relink`, `retire`, `registry move`, `setup declare`, `setup converge`, `setup agents`, `setup hooks`, `setup horizon`, `draft start`, `system engine stop`, `kb export`, `kb import`, `kb merge` |
+  | writes, by guards that judge the state when it runs | `tessr init`, `sync`, `fix`, `mint`, `relink`, `retire`, `registry move`, `registry migrate`, `setup declare`, `setup converge`, `setup agents`, `setup hooks`, `setup horizon`, `draft start`, `system engine stop`, `kb export`, `kb import`, `kb merge` |
   | writes a ref of Tessera's own, by its lease | `git push --force-with-lease=<ref>:<commit>`, `git update-ref` with the old commit |
   | installs `tessr` | `uv tool install tessr`, in the hook that finds none (section 2.18) |
 
@@ -2243,8 +2242,8 @@ the `next:` without reading further, and may run it later than it was printed.
     refuses, or changes nothing, names no act.
   - **A command that its reader typed is repeated** where it is a move of the set. Else the words say `run it again`.
   - **A blank gives nothing.** What only the reader knows is written `<its new address>`, or `"<title>"` between quotes.
-    Every command refuses an operand that is still a blank, `E-CLI-USAGE`, before it reads anything else: `tessr mint
-    adr "<title>"`, pasted as printed, gave a number for good.
+    Every command that writes refuses an operand that is still a blank, `E-CLI-USAGE`, before it reads anything else:
+    `tessr mint adr "<title>"`, pasted as printed, gave a number for good.
   - **Where words must be done first, the command run without them changes nothing**: it plans, reads, is refused, or
     prints the same line.
 - **The words for git**, each written by one function, which takes the names and never a text:
@@ -2335,9 +2334,9 @@ the `next:` without reading further, and may run it later than it was printed.
   tree. Run anywhere else, `tessr` opens each command it prints with `cd <top> && `, the top an absolute path. The
   client writes it, in one place, on each `Run` of a text answer; `GIT_PREFIX` tells it the folder under a hook or an
   alias of git's, and above a clone the top is the clone's (ADR-37.2.3). `--json` and the MCP door write from the top,
-  with no `cd`, and the door's `instructions` say so. **What breaks if this is wrong:** from `docs/`, `git diff --
-  .tessera/registries.toml` prints nothing and exits 0. **Rejected:** `cd ../..`, which leaves the clone when the line
-  runs twice.
+  with no `cd`, and the door's `instructions` say so, as they say to follow the `after:` line. **What breaks if this is
+  wrong:** from `docs/`, `git diff -- .tessera/registries.toml` prints nothing and exits 0. **Rejected:** `cd ../..`,
+  which leaves the clone when the line runs twice.
 - **A path that git reads as a pattern**, or that starts with `-` or `:`, is written `":(literal)<path>"` in `git diff`
   and `git log`.
 - **Lines and refusals of single commands.**
@@ -2596,7 +2595,7 @@ A `next:` is the one action that fixes a finding (UG-7.1). It is a `Line`, or, f
   | states a released number | rename it to a name that states no number, then its adoption there |
   | is a retired Entry's file, moved byte for byte | `rename <path> to <its recorded path>` |
   | states a pending Entry's id, in its name or its first line, under the title that its number was given under | `tessr relink <id> <path>` |
-  | states a pending Entry's id under another title than its document has on the Default branch | take the id out of its name and its first line, then its adoption; `then:` change each Citation of the id that means it |
+  | states a pending Entry's id under another title than its document has on the Default branch | take the id out of its name and its first line, then its adoption; `after:` change each Citation of the id that means it |
   | is of a case of the table below | that question |
   | states a number above the view that no commit of this clone states | the adoption, which reads the remote's Ledger first |
   | states another number above the view | the fetch, as `E-CITE-UNKNOWN`; after one, the adoption |
@@ -2604,7 +2603,7 @@ A `next:` is the one action that fixes a finding (UG-7.1). It is a `Line`, or, f
 
   - **Another document at an Entry's place** (ADR-5.2). The message says whose place it is, `COIN-3 is "Gamma" on
     origin/main, and the row added at its place is another document`, with `was`, `was given to` or `is retired` for the
-    other cases. A file takes the sixth row's words. A row's way out is `tessr mint coins Delta`, and its `then:` line
+    other cases. A file takes the sixth row's words. A row's way out is `tessr mint coins Delta`, and its `after:` line
     `move the text of this row into the new one, delete this row, and change each citation of COIN-3 that means it`.
     `E-CITE-PENDING`, `E-RESOLVE-PENDING`, the `E-ENTRY-UNBOUND` of `resolve` and `E-ADOPT-NUMBER-TAKEN` give the same
     line there.
