@@ -10,3 +10,9 @@ confirm	ADR-30.2.8	The command line, and the consumer's plugin	The command line	
 confirm	RUL-213.8	**A read point whose configuration this build cannot read covers nothing** (ADR-6.2, amended; decided, not	**A read point whose configuration this build cannot read covers nothing** (ADR-6.2). When the effective	ff37d98bd6e9a34e6827a1ed2a9b72bb58e7d12d
 confirm	ADR-29.2.1	One object reader per request and replace view	One object reader per request	30d57fafec67bf2e075aecbf9b535a1d49197701
 confirm	UGD-17.7	A clone that finds no Ledger where one granted numbers: `E-ALLOC-ABSENT`	A Registry with no Ledger: `E-ALLOC-ABSENT`	dabec7ad2e56f2321614813dc914d749336d746b
+confirm	ADR-26.2.25	Debt: what `init` and `setup declare` ask, and what `check` and `status` print	Debt: what `init` and `setup declare` keep, and what `check` and `status` print	3fb61e2afda1dfe0d7819122d06693fdbb305a8f
+confirm	ADR-26.2.25.2	What the owner is asked about, and when	What is kept as debt, and when	aa437416d300e571fe88e57ba277f8fecbbeb5b9
+confirm	ADR-26.2.25.3	The question	What the run prints	89a1d8ab6c8ee7994a52123861a1e2ec9d64bcf2
+confirm	ADR-26.2.25.4	The written forms	The plan, the JSON, and the options that go	1e062a23ed54a401d0d18b432ed0ffa9a5287514
+confirm	RUL-169.1	**Debt is held per file.** The owner answers per folder; the answer lists the folder's files as they stand. A file created later is not debt until a configuration change says so.	**Debt is held per file.** A declaration lists the files that hold a finding as they stand. A file created later is not debt until a configuration change says so.	e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+confirm	RUL-169.3	**A file's debt is counted from the commit that first made it debt**; nothing resets that count.	**A file's debt is what it holds now**; no count of its past is kept.	e69de29bb2d1d6434b8b29ae775ad8c2e48c5391

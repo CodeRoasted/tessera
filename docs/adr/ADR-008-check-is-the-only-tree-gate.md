@@ -864,13 +864,13 @@ with, including on the commits that change the configuration itself.
       And `tessr setup detect` drops, in the diff that changes a template, each entry that change pays, as `tessr
       registry move` rewrites each entry it moves. **What breaks if this is wrong:** as a notice, a paid file stays
       listed and its next regression never blocks; refused with one hand edit each, the commit that pays debt down is
-      the one Tessera makes hardest; with `fix` listing a folder's files, a rewriter accepts debt its owner was never
-      asked about.
+      the one Tessera makes hardest; with `fix` listing a folder's files, a rewriter accepts debt in place of its
+      owner.
     - *Amended* (built on 2026-12-07; AC-392, AC-395): **a declaration drops the entries it pays, and
       `tessr fix` removes a paid entry before the first landing too.** A Registry nested in another's folder, as
       `proposals/testing` in `proposals` on swiftlang/swift-evolution, is declared by a second `setup declare`. Before
-      the first landing, the first declaration asks about every finding of the tree (ADR-26.2.25.2) and lists as debt
-      files holding dead links in the other folder; the second writes `check_links = false` over that folder, as its
+      the first landing, the first declaration lists as debt every file of the tree that holds a finding (ADR-26.2.25.2),
+      those with dead links in the other folder included; the second writes `check_links = false` over that folder, as its
       one writer does (ADR-26.2.21), so those files hold no finding left, and the commit the second declaration's
       `next:` names is refused `E-DEBT-STALE`: 1 entry with `proposals` declared first, 19 with `proposals/testing`
       first, 1 with `proposals/testing` declared after `proposals` had landed. Before the landing, the `next:` of each,
@@ -881,7 +881,7 @@ with, including on the commits that change the configuration itself.
         included, it drops each `citations.debt` entry naming a file present that the configuration it writes leaves
         stale for a reason `tessr fix` removes: `a file with no such finding`, as the check its declaration would give
         (ADR-26.2.25.2) finds it; `a file citations.exclude matches` or `a file citations.history matches`, read from
-        that configuration's own two lists, the patterns its own answers write included, never from the check's.
+        that configuration's own two lists, never from the check's.
         Until the configuration lands, the check judges a finding already there with the default branch's lists (*A
         declaration carries its own outcomes*, above), so it never finds such an entry stale; once its lists are the
         default branch's, the file is not judged and the entry is stale whatever the file holds. A pattern the
@@ -890,19 +890,17 @@ with, including on the commits that change the configuration itself.
         `dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`, one line per entry in the list's
         order, in `setup detect`'s form, since the file holds no finding the gate judges whatever the reason; `--json`
         lists the paths as `"debt_dropped"`, as `detect` does. An entry found `no such file` or `a folder` is kept:
-        each is a choice. With the same answers, the two declarations then write the same `citations.debt` in either
+        each is a choice. The two declarations then write the same `citations.debt` in either
         order.
       - **`tessr fix` judges as `check --tree worktree` does, the first configuration included** (*The commit that adds
         the first configuration*, below). Its write is to the working tree, never to a Ledger, so it is no side effect
         that waits for the landing, and every `next: tessr fix` a check prints before the landing does what it says.
       - **What breaks if this is wrong.** Without the drop, the `next:` a declaration prints is a commit the gate
-        refuses, and the owner who answered every question learns of it from the hook, one refusal per entry. Without
+        refuses, and the owner learns of it from the hook, one refusal per entry. Without
         the first-day judgement, the line that refusal prints, `tessr fix`, writes nothing, and the one way out is a
         hand edit per entry, the act the amendment above removed. The drop never hides debt: its predicate is the
         gate's own, so a file whose entry it dropped and that later gains a finding has that finding refused, never
-        new debt in a file that holds none, which RUL-168.2 refuses. Read from the check alone, the two list reasons
-        would keep an entry a `--history` or `--exclude` answer covers: the declaring commit passes, and the entry is
-        refused `E-DEBT-STALE` at the first full check after the landing, on a commit about something else.
+        new debt in a file that holds none, which RUL-168.2 refuses.
   - **A debt file moved whole keeps its debt.** An entry the Judged tree rewrites from an old path to a new one, where
     the Judged tree no longer holds the old path and the new path's blob equals the old path's blob at the base
     (below), is read from the tree: the same text at a new place is the same debt. A move that also edits is two

@@ -489,10 +489,9 @@ counter counts it, and `tessr status <registry>` lists it. A Citation of it, or 
 commit that removed it.
 
 A record of history, such as a changelog, cites removed numbers on purpose: list it in `citations.history` (UGD-15).
-`tessr init`'s draft writes no `citations.history`. Its question on debt (UG-2.2) counts such a Citation as one of a
-number never allocated, and its default answer writes the citing file into `citations.debt`. After the second `tessr
-init`, its `E-CITE-REMOVED` is then debt, listed by `tessr check --debt`, and it blocks no commit. Answer `history` to
-that question to record the file as history instead.
+`tessr init`'s draft writes no `citations.history`: it keeps the citing file as debt (UG-2.2). After the second `tessr init`,
+the `E-CITE-REMOVED` of such a Citation is then listed by `tessr check --debt`, and blocks no commit. To record the file
+as history instead, add it to `citations.history` and run `tessr fix`.
 
 Three refusals stop the creation, and nothing is written:
 

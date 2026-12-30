@@ -456,9 +456,9 @@ be missing from the brief.
     `sync`, `fix renumber`, `registry migrate` and `registry move` keep rewriting it (ADR-26.2.25.7).
   - **Why debt is a list of files, not patterns.** A finding in a file that holds no debt blocks as before, and adding
     a file to debt is an explicit configuration change (RUL-168.2). A pattern or a folder would make every new file
-    under it debt with no change to the configuration. Debt is held per file, and the owner answers per folder
-    (RUL-169.1, ADR-26.2.25): the answer writes the folder's files as they stand, and a file created later is not
-    debt until a configuration change says so.
+    under it debt with no change to the configuration. Debt is held per file (RUL-169.1, ADR-26.2.25): a declaration
+    lists the files that hold a finding as they stand, and a file created later is not debt until a configuration
+    change says so.
   - **A debt finding's identity** is the ignore list's (ADR-11.2): its code, its path, and its Address or name as
     written, or, for `E-CITE-PADDED` and `E-CITE-WIDTH`, the token as written, or, for C5, the link's destination as written.
     Lines are not part of it. The commit notice counts debt with it (ADR-8.2).

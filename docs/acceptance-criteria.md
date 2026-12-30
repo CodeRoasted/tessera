@@ -9016,10 +9016,10 @@ technical_docs/history/adr-v1 holds 20 numbered documents titled under ADR, the 
 ["README.md"]`, the `{id}.{label} — ` heading rule with `unlabelled = "default"`) and `design-notes` at
 `technical_docs/design_notes` (`{PREFIX}-{n:03}-{title}.md`), with `technical_docs/history/adr-v1/**` in `[citations]
 exclude`; prints no `drafted` line, no `drafted adr at docs/adr` line, no `rename:` line and no `next:`; writes
-nothing; and exits 0. Its debt question names one unit per folder holding findings, each with the default `debt`.
+nothing; and exits 0. Its `debt:` line counts the findings kept as debt.
 Then, saving the `"draft"` of `tessr init --plan --json` as `.tessera/registries.toml` with the
 second numbering's pattern `technical_docs/history/adr-v1/**` widened to `technical_docs/history/**`, and the lines
-of the `technical_docs/history` unit deleted from `[citations] debt`, as its comment says, and running
+of the `technical_docs/history` folder deleted from `[citations] debt`, and running
 `tessr init` and only each command a `next:` line prints, as printed:
 - the first `init`, over the draft not landed yet, writes nothing, is refused `E-CONFIG-SOURCE` and exits 1, and its
   `next:` names the landing of `.tessera` on `main`;
@@ -9993,38 +9993,20 @@ On the fixture of the criterion whose title begins "Every file has one of four o
 - the language server publishes each of `debt.md`'s findings as a diagnostic of severity 3, its code the finding's;
 - every `next:` this criterion prints passes the error-shape criterion's form: each command ends its clause.
 
-## AC-391 — tessr status shows the debt and how it moved since each file first became debt, derived from the default branch's history and never stored
+## AC-391 — tessr status counts the debt of the default branch, and says so where no check can judge its commit
 
-On a fixture with a remote, whose default branch's first-parent history holds: commit 1, `notes` declared and `a.md`
-and `b.md` each citing `NOTE-9` once; commit 2, `citations.debt = ["a.md"]`; commit 3, `b.md` added to the list; commit
-4, a second `NOTE-9` written in `a.md` and one removed from `b.md`, after which `b.md` cites one never-allocated id
-`NOTE-8`:
-- `tessr status` prints, after the unowned Ledger refs and before the notices, `debt: 3 findings in 2 files (+1 since
-  adoption)`, and fetches nothing;
-- its `--json` holds `"debt": {"findings": 3, "files": 2, "since_adoption": 1, "commit": "<commit 4>", "by_file":
-  [{"path": "a.md", "findings": 2, "adopted": "<commit 2>", "at_adoption": 1}, {"path": "b.md", "findings": 1,
-  "adopted": "<commit 3>", "at_adoption": 1}]}`;
-- with `a.md` removed from the list by commit 5 and listed again by commit 6, `a.md`'s `adopted` is still commit 2 and
-  its `at_adoption` still 1: nothing resets the count;
-- with `a.md` moved whole to `c.md` by commit 5, its entry rewritten in that commit, `c.md`'s `adopted` is commit 2
-  and its `at_adoption` 1;
-- on the default branch at commit 3 it reads `debt: 2 findings in 2 files (+0 since adoption)`, and with both of
-  `a.md`'s findings paid after commit 4, `debt: 1 finding in 2 files (-1 since adoption)`;
-- in a clone fetched with `--depth 2`, the parenthesis reads `(since adoption: unknown for 2 files, beyond this
-  clone's history)` and `since_adoption` is `null`;
-- with the horizon declared at commit 3, `a.md`'s `adopted` is commit 3;
-- deleting the Derived index changes no byte of `status`'s output;
+On a fixture with a remote, whose default branch declares `notes` and lists `citations.debt = ["a.md", "b.md"]`, `a.md`
+citing a never-allocated id twice and `b.md` once:
+- `tessr status` prints, after the unowned Ledger refs and before the notices, `debt: 3 findings in 2 files`, and
+  fetches nothing;
+- its `--json` holds `"debt": {"judged": true, "findings": 3, "files": 2, "commit": "<the commit>", "by_file": [{"path":
+  "a.md", "findings": 2}, {"path": "b.md", "findings": 1}]}`, and no other key;
+- with a third finding written in `a.md` and committed there, the line reads `debt: 4 findings in 2 files`;
+- deleting the Derived index changes no byte of `status`'s output, and so it is in a clone fetched with `--depth 2`;
 - with no `citations.debt` on the default branch, `status` prints no `debt:` line and its `--json` no `debt` key;
-- (to sign) with commit 2's configuration also holding a key the schema refuses, which commit 3
-  removes, so that `tessr check --tree <commit 2>` exits 1 with `E-CONFIG-SCHEMA` and judges no Citation: `tessr status` reads `debt: 3 findings in 2 files (since
-  adoption: unknown for 1 file, whose adoption commit cannot be judged)`; its `--json` gives `"judged": true`,
-  `since_adoption` null, `a.md` `"adopted": "<commit 2>"`, `"at_adoption": null` and `"unknown": "unjudged"`, and `b.md`
-  `"at_adoption": 1` and `"unknown": null`; in a clone fetched with `--depth 2`, each file reads `"unknown":
-  "history"`. With `notes`' Ledger ref deleted from the clone's view and the remote unreachable,
-  so that `tessr check --tree default` exits 2 with `E-CHECK-LEDGER`, `tessr status` reads `debt: 2 files listed,
-  findings unknown (tessr check --tree default cannot judge the default branch's commit)` and its `--json` gives
-  `"judged": false`, `findings` null, `since_adoption` null and each file's `findings` null. No `status` in any of
-  these prints a signed count or a count of findings it did not judge.
+- with `notes`' Ledger ref deleted from the clone's view and the remote unreachable, so that `tessr check --tree
+  default` exits 2 with `E-CHECK-LEDGER`, `tessr status` reads `debt: 2 files listed, findings unknown (tessr check --tree
+  default cannot judge the default branch's commit)`, and its `--json` gives `"judged": false` and each `findings` null.
 
 ## AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, on the full check and under --changed alike, and a debt file moved whole keeps its debt
 
@@ -10106,123 +10088,68 @@ file the commit does not change (AC-74):
 - a staged commit that relocates `notes` and adds a debt entry is refused `E-CHECK-RELOCATE`, its `next:` landing the
   change to `citations.debt` first.
 
-## AC-394 — tessr init asks, for each folder its declared registries leave with findings, debt, history, exclude or fix, debt by default, and writes each answer one way
+## AC-394 — tessr init keeps as debt every file that its declared registries leave with a finding, asks nothing about it, and says how many
 
-On a fixture with a remote, no `.tessera/`, holding `docs/adr/001-a.md` and `002-b.md` (recognised),
-`docs/adr/001-a.md` citing `ADR-9`; `technical_docs/journal.md` citing `ADR-1`, `ADR-7` and `ADR-8`, neither of the
-last two allocated; `technical_docs/log/2026.md` citing `ADR-6`; `README.md` citing `ADR-5` and linking `gone.md`,
-which no commit holds; and `tessr init` run under a pseudo-terminal:
-- after the declaration questions it prints `debt: the registries declared above give 6 findings in 4 files, in 3
-  folders and 1 file at the repository root. For each one asked below: debt (judged and counted, never blocks a
-  commit), history (read, never judged), exclude (not read), or fix (judged, blocks a commit until fixed).`, then asks, in this order, `README.md: 2 findings
-  (E-CITE-UNKNOWN 1, E-LINK-TARGET 1). Keep it as debt, record it as history, exclude it, or fix it? [debt]`, the
-  same for `docs/adr` with `1 finding in 1 file (E-CITE-UNKNOWN 1)`, for `technical_docs` with `2 findings in 1 file
-  (E-CITE-UNKNOWN 2)`, and for `technical_docs/log` with `1 finding in 1 file (E-CITE-UNKNOWN 1)`;
-- Enter on every question writes `debt = [` then the four paths, one per line, in byte order, then `]` under
-  `[citations]`, the bytes `tessr init --defaults` writes;
-- answering `history` to `technical_docs` asks `Pattern to record as history? [technical_docs/**]`, and Enter writes
-  `history = ["technical_docs/**"]` and no question for `technical_docs/log`; answering `exclude` asks `Pattern to
-  exclude? [technical_docs/**]`; answering `fix` to `README.md` writes nothing for it;
-- the pattern `technical_docs/log/**` given to `technical_docs` is refused and asked again with `the pattern leaves
-  technical_docs/journal.md unmatched, which holds 2 findings`; the answer `maybe` is refused and asked again;
-- `tessr init --plan` asks nothing, writes nothing, prints the `debt:` line and the four questions with their defaults
-  before `would write .tessera/registries.toml:`, and its bytes are `--defaults`' with, above each folder's paths in
-  `debt`, one comment line beginning `# <folder>: `, `technical_docs`'s reading `# technical_docs: 2 findings in 1 file.
-  For history, add "technical_docs/**" to citations.history, or to exclude it, to citations.exclude, and delete these
-  lines; to fix it, delete them.`; saved as `.tessera/registries.toml` with `"technical_docs/**"`
-  added to `history` and `technical_docs`'s two lines deleted, then `tessr init`, it gives the configuration the
-  terminal gives for that answer;
-- `--plan --json`'s `"debt"` is `{"computed": true, "reason": null, "units": [...]}`, four units in the order asked,
-  `README.md`'s `{"unit": "README.md", "findings": 2, "files": 1, "codes": {"E-CITE-UNKNOWN": 1, "E-LINK-TARGET":
-  1}, "paths": ["README.md"], "default": "debt"}`;
-- in a repository whose folders hold no finding, no `debt:` line is printed and no question asked;
-- a second numbering's folder, excluded at its own question, is not asked about and none of its files is in `debt`;
-- in a clone where the draft's check exits 2, the run prints `debt: not computed: <CODE>: <message>; found <found>`
-  (to sign: for a stop that wraps no finding; in a shallow clone, `debt: not computed:
-  E-CHECK-SHALLOW: this clone is shallow, so the identity of cited sections cannot be judged; found a shallow
-  clone`, with `--plan --json`'s `"debt"` holding `"stop"`, whose `"code"` is `"E-CHECK-SHALLOW"`, and `"wrapped":
-  []`; a stop that wraps findings prints AC-395's forms, its command `tessr init --plan --json`), asks nothing about
-  debt, and writes no `debt` list;
-- the landing commit of the saved draft passes the commit hook, every one of those findings being debt;
-- with `docs/adr/notes.md`, citing `ADR-9`, also present, the
-  question for `docs/adr`, at the terminal and under `--plan`, is followed by `docs/adr/notes.md is a candidate of
-  registry adr that debt does not cover, so every commit that changes it is refused; if it is a record, adopt it once
-  the declaration lands: tessr adopt docs/adr/notes.md --plan; if it is not: exclude it in
-  registries.adr.storage.exclude`, whatever the answer; no such line follows the question for `README.md` or
-  `technical_docs`, whose files are no candidates.
+On a fixture with a remote, no `.tessera/`, holding `docs/adr/001-a.md` and `002-b.md` (recognised), `docs/adr/001-a.md`
+citing `ADR-9`; `technical_docs/journal.md` citing `ADR-1`, `ADR-7` and `ADR-8`, neither of the last two allocated;
+`technical_docs/log/2026.md` citing `ADR-6`; `README.md` citing `ADR-5` and linking `gone.md`, which no commit holds:
+- `tessr init` under a pseudo-terminal asks its questions on the project and on `docs/adr`, and none about a finding. It
+  prints `debt: 6 findings in 4 files, kept as debt: counted, never blocking (tessr check --debt lists them)`, then `  to
+  leave a folder out, or to keep it as history: citations.exclude or citations.history, in .tessera/registries.toml`;
+- it writes `debt = [`, then the four paths, one per line, in byte order, then `]`, under `[citations]`, the bytes that
+  `tessr init --defaults` writes;
+- `tessr init --plan` writes nothing, prints `debt: 6 findings in 4 files, would be kept as debt: counted, never blocking`
+  and the second line before `would write .tessera/registries.toml:`, and its bytes are those of `--defaults`;
+- `--plan --json`'s `"debt"` is `{"computed": true, "reason": null, "units": [...]}`, four units in byte order,
+  `README.md`'s `{"unit": "README.md", "findings": 2, "files": 1, "codes": {"E-CITE-UNKNOWN": 1, "E-LINK-TARGET": 1},
+  "paths": ["README.md"]}`;
+- the landing commit passes the commit hook. So it does once `"technical_docs/**"` is added to `history` by hand and
+  `tessr fix` has run, which takes the two paths of that folder out of `debt`;
+- in a repository whose folders hold no finding, no `debt:` line is printed; a second numbering's folder, excluded at
+  its own question, has no file in `debt`;
+- in a shallow clone, where the draft's check exits 2, the run prints `debt: not computed: E-CHECK-SHALLOW: this clone is
+  shallow, so the identity of cited sections cannot be judged; found a shallow clone`, and writes no `debt` list;
+  `--plan --json`'s `"debt"` holds `"stop"`, whose `"code"` is `"E-CHECK-SHALLOW"`, and `"wrapped": []`;
+- with `docs/adr/notes.md`, citing `ADR-9`, also present, one line follows, in a plan too: `docs/adr/notes.md is a
+  candidate of registry adr that debt does not cover, so every commit that changes it is refused; if it is a record,
+  adopt it once the declaration lands: tessr adopt docs/adr/notes.md --plan; if it is not: exclude it in
+  registries.adr.storage.exclude`.
 
-## AC-395 — tessr setup declare computes the debt it brings, asks per folder or takes --debt, --history, --exclude and --fix, refuses E-DECLARE-ASK with no terminal, and lands in one commit
+## AC-395 — tessr setup declare keeps as debt what its declaration brings, with no question and no option for it, and lands in one commit
 
 On a fixture with a remote, whose default branch declares `adr` and lists `citations.debt = ["notes.md"]`, where
 `docs/specs` holds `auth.md` and `wire.md`, `README.md` cites `SPEC-3`, `docs/guides/a.md` cites `SPEC-4`, and
-`notes.md`, which holds one dead link, cites `SPEC-5`, with standard input not a terminal:
-- `tessr setup declare docs/specs --prefix SPEC` writes nothing and exits 1 with `tessr: error[E-DECLARE-ASK]:
-  docs/specs: declaring specs gives findings in 2 folders whose outcome its owner decides, and no terminal is here to
-  ask; expected a terminal, or an answer for each such folder, found neither.` and `  next: to answer at a terminal:
-  tessr setup declare docs/specs --prefix SPEC; to answer in writing, read the findings it brings: tessr setup declare
-  docs/specs --prefix SPEC --plan, then answer each folder: tessr setup declare docs/specs --prefix SPEC --debt
-  README.md --debt docs/guides`; the last command, run as printed, exits 0;
-- that run prints `adds 1 finding to the debt of notes.md (1 → 2)` before its questions' answers, writes the
-  Registry's tables and `"README.md"` and `"docs/guides/a.md"` into `citations.debt` in one diff, and its `next:` is
-  the one commit, push and adoption a declaration names; that commit passes the commit hook and `tessr check --tree
-  staged` reports the three `SPEC` findings as debt;
-- `--history "docs/guides/**" --debt README.md` writes the pattern into `citations.history` and `README.md` into
-  `debt`; `--fix README.md --debt docs/guides` writes only `docs/guides/a.md`; `--debt docs/adr`, a folder that needs
-  no answer, is refused `E-CLI-USAGE`; `--history "docs/guides/x/**"` is refused `E-CLI-USAGE`, the pattern leaving
-  `docs/guides/a.md` unmatched;
-- under a pseudo-terminal it prints `debt: declaring specs gives 2 findings in 2 files, in 2 folders. …` and asks the
-  two questions of `tessr init`'s form, `[debt]` each, and Enter on both writes what the `--debt` command above writes;
-  the input ended after the first answer writes nothing and refuses `E-DECLARE-ASK` with `the input ended before every
-  folder was answered, and nothing was written; expected an answer to <the second question>, found the end of
-  input.`, its `next:` the one above;
-- `tessr setup declare docs/specs --prefix SPEC --plan` exits 0, writes nothing, prints `would declare`, the diff with
-  both folders as debt, the growth line, the `debt:` line and both questions with `[debt]`; its `--json` holds `"debt"`
-  with two units and `"grown": [{"path": "notes.md", "added": 1, "before": 1, "after": 2}]`;
-- with the working tree's configuration holding those debt entries and the Registry, a second `setup declare` of
-  another folder is not refused `E-DECLARE-MIXED` for them;
-- every `next:` of this criterion passes the error-shape criterion's form;
-- once the declaration of `specs` is landed, `tessr setup declare
-  docs/specs --prefix SPEC --debt docs/guides --history "README.md"` writes nothing and exits 1 with `E-DECLARE-KNOWN`
-  and `next: add each file of docs/guides that holds a finding to citations.debt, and "README.md" to
-  citations.history, in .tessera/registries.toml by hand, and commit that change alone on the default branch`; with
-  `--exclude "docs/guides/**"` alone, `next: add "docs/guides/**" to citations.exclude in .tessera/registries.toml by
-  hand, and commit that change alone on the default branch`; before the declaration's commit, `--debt docs/guides`
-  gives a line that opens `add each file of docs/guides that holds a finding to citations.debt in
-  .tessera/registries.toml by hand; ` and ends with the line the same run gives with no option; `--fix README.md`
-  alone keeps that line; each line passes the `next:` grammar's test; and `"docs/guides/a.md"` added by hand to
-  `citations.debt` on `main`, committed alone, passes the commit hook, and `tessr check --tree default` reports its
-  finding as debt and no `E-DEBT-STALE`.
-- (to sign) on a fixture with a remote whose default branch holds no configuration, where
-  `text` holds `0001-one.md` and `0002-two.md`, and `README.md` and `process/guide.md` each hold a link to a file no
-  tree holds, with standard input not a terminal: `tessr setup declare text --key rfcs --prefix RFC --plan --json`
-  holds the units `README.md` and `process`, each `{"E-LINK-TARGET": 1}`; the same command without `--plan` writes
-  nothing and refuses `E-DECLARE-ASK`; with `--debt README.md --debt process` it writes both files into
-  `citations.debt`; a second declaration before the landing, of a folder `guides` holding no finding, asks about no
-  unit; and once that commit is pushed and `tessr init` has created the Ledger, `RFC-2` resolves and `tessr check`
-  exits 0. Once a configuration has landed, a dead link written in `docs/other/page.md` is no unit of the declaration
-  of `docs/specs`.
-- a declaration drops each debt entry it pays: on a fixture with a remote whose default branch
-  holds no configuration and holds `README.md` linking `old.md`, `docs/0001-one.md` linking `gone.md`,
-  `docs/0002-two.md`, `docs/inner/0001-x.md` linking `0003-missing.md` and `docs/inner/0002-y.md`, no linked file
-  present, with standard input not a terminal:
-  - `tessr setup declare docs --key docs --prefix DOC --debt README.md --debt docs/inner` writes `"README.md"` and
-    `"docs/inner/0001-x.md"` into `citations.debt`; `tessr setup declare docs/inner --key inner --prefix IN`, run next,
-    writes `check_links = false` for `inner`, removes the entry `"docs/inner/0001-x.md"` in its diff, and prints
-    `dropped debt: docs/inner/0001-x.md (no finding left)`; with `--plan` it writes nothing, prints `would drop debt:
+`notes.md`, which holds one dead link, cites `SPEC-5`, with standard input not a terminal, then under a pseudo-terminal:
+- `tessr setup declare docs/specs --prefix SPEC` asks nothing and exits 0. It prints `adds 1 finding to the debt of notes.md
+  (1 → 2)` and `debt: 2 findings in 2 files, kept as debt: counted, never blocking (tessr check --debt lists them)`, and
+  writes the Registry's tables, `"README.md"` and `"docs/guides/a.md"` in one diff. Its `next:` is the one commit, push and
+  adoption that a declaration names; that commit passes the commit hook, and `tessr check --tree staged` reports the
+  three `SPEC` findings as debt;
+- with `--plan` it writes nothing and prints `would declare`, the diff, the growth line and the `debt:` line with `would be
+  kept as debt`; its `--json` holds `"debt"` with two units and `"grown": [{"path": "notes.md", "added": 1, "before": 1,
+  "after": 2}]`;
+- **an option of an earlier build**, `--debt README.md`, `--fix README.md`, `--history "docs/**"` or `--exclude "docs/**"`,
+  with a declared folder too: `E-CLI-USAGE`, exit 1, nothing written, `next: run it again without --debt, --fix, --history
+  and --exclude: each file that holds a finding is kept as debt; then edit citations.debt, citations.history or
+  citations.exclude in .tessera/registries.toml`;
+- with the working tree's configuration holding those debt entries and the Registry, a second `setup declare` of another
+  folder is not refused `E-DECLARE-MIXED` for them;
+- once the declaration is landed, `"docs/guides/b.md"`, which holds a finding, added by hand to `citations.debt` on `main`
+  and committed alone, passes the commit hook, and `tessr check --tree default` reports its finding as debt.
+- **Before the first landing**, on a default branch that holds no configuration, where `text` holds `0001-one.md` and
+  `0002-two.md`, and `README.md` and `process/guide.md` each hold a dead link, `tessr setup declare text --key rfcs --prefix
+  RFC` lists both files as debt. Once that commit is pushed and `tessr init` has created the Ledger, `RFC-2` resolves and
+  `tessr check` exits 0. Once a configuration has landed, a dead link in `docs/other/page.md` is not listed by the
+  declaration of `docs/specs`.
+- **A declaration drops each debt entry it pays.** On a default branch with no configuration, `README.md` links `old.md`,
+  `docs/0001-one.md` links `gone.md`, `docs/inner/0001-x.md` links `0003-missing.md`, no linked file present, and
+  `docs/0002-two.md` and `docs/inner/0002-y.md` link nothing:
+  - `tessr setup declare docs --key docs --prefix DOC`, then `tessr setup declare docs/inner --key inner --prefix IN`, which
+    writes `check_links = false` for `inner`, takes `"docs/inner/0001-x.md"` out of the list and prints `dropped debt:
+    docs/inner/0001-x.md (no finding left)`; with `--plan` it writes nothing, prints `would drop debt:
     docs/inner/0001-x.md (no finding left)`, and its `--json` holds `"debt_dropped": ["docs/inner/0001-x.md"]`;
   - the commit its `next:` names passes the commit hook, and `tessr check --tree staged` before it exits 0;
-  - the same two declarations in the other order, the first given `--debt README.md --debt docs`, drop
-    `"docs/0001-one.md"` the same way, and both orders leave the same `[citations]` table, byte for byte, its one debt
-    entry `"README.md"`;
-  - on this criterion's first fixture with `docs/guides/old.md`, holding one dead link, added to the default branch's
-    `citations.debt`, `--history "docs/guides/**" --debt README.md` removes that entry in its diff and prints
-    `dropped debt: docs/guides/old.md (no finding left)`.
-- (to sign) with standard input not a terminal, on a fixture whose `text` folder's history
-  gives the number 5 to two documents one after the other and whose `README.md` holds a dead link, `tessr setup
-  declare text --key rfcs --prefix RFC --title RFCs --reused RFC-5` refuses `E-DECLARE-ASK`, and each of the three
-  commands of its `next:` is that command as typed, `--reused RFC-5` and `--title RFCs` kept, with `--plan` or the
-  `--debt README.md` answer added; with `--record` or `--candidates named` typed, each is kept the same way; the last
-  command, run as printed, exits 0.
+  - the two declarations in the other order leave the same `[citations]` table, byte for byte.
 - (to sign) a declaration judges its debt with the configuration it writes, its `reused`
   table included: on a fixture with a remote whose default branch declares `adr` at `docs/adr` and lists
   `citations.debt = ["docs/rfcs/0001-one.md", "notes.md"]`, where `notes.md` and `docs/rfcs/0001-one.md` each hold one
