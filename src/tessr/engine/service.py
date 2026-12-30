@@ -12139,15 +12139,7 @@ class Service:
         mixed, change = self._configuration_change(None)
         if mixed or change is None or not self._configuration_change(text)[0]:
             return
-        if isinstance(change, checking.Relocation):
-            flight = f"the relocation of {', '.join(change.relocates)}"
-        elif isinstance(change, checking.Declaration):
-            parts = checking.declaration_parts(list(change.declares), list(change.edits), list(change.removes))
-            flight = f"the declaration that {parts}"
-        elif isinstance(change, checking.Reform):
-            flight = f"the form change of {', '.join(change.reforms)}"
-        else:
-            flight = f"the schema bump to {change.tool_schema}"
+        flight = "the change"
         rerun = " ".join(["tessr setup detect", *(operand(key) for key in keys)])
         raise fail("E-DETECT-MIXED", REGISTRIES_FILE,
                    f"the proposal would add to {flight}, which then lands as a mixed change the gate refuses",

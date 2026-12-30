@@ -2688,16 +2688,13 @@ def _source_line(payload: dict[str, Any], configuration: dict[str, Any]) -> str:
         if "next" in configuration:
             return (f"{configuration['tree']} (this clone holds no default branch; to read the default branch's: "
                     f"{configuration['next']})")
-        if "relocates" in configuration:
-            return f"{configuration['tree']} (relocates {', '.join(configuration['relocates'])})"
-        if "reforms" in configuration:
-            return f"{configuration['tree']} (reforms {', '.join(configuration['reforms'])})"
-        if "declares" in configuration:
-            parts = "; ".join(f"{verb} {', '.join(configuration[verb])}"
-                              for verb in ("declares", "redeclares", "edits", "removes") if configuration[verb])
-            return f"{configuration['tree']} ({parts})"
-        return (f"{configuration['tree']} (default branch at schema {configuration['default_schema']}, this tool "
-                f"reads schema {configuration['tool_schema']})")
+        parts = [f"{verb} {', '.join(configuration[verb])}"
+                 for verb in ("declares", "redeclares", "edits", "removes", "relocates", "reforms", "loosens")
+                 if configuration.get(verb)]
+        if "default_schema" in configuration:
+            parts.insert(0, f"default branch at schema {configuration['default_schema']}, this tool reads schema "
+                            f"{configuration['tool_schema']}")
+        return f"{configuration['tree']} ({'; '.join(parts)})"
     line = f"default branch at {configuration['commit'][:CONFIGURATION_HEX]}"
     if configuration.get("target") == "worktree":
         line += ", target working tree"

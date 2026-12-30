@@ -59,14 +59,13 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from .. import quantity
-from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, GlobalRegistry, PATTERN_LISTS, REWRITTEN_LISTS,
+from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, GlobalRegistry, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, head_pointers,
                              cleared_on, first_committed, half_move, head_in_next, head_ref, recorded_head, bump_in_flight, format_context,
                              in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
                              worktree_files,
-                             readable_at, reads_schema, registries_at, rewrite_prefix, rules_changed_since, state_from, unreadable, untracked_links,
-                             validate_documents, validate_worktree, worktree_pointers)
+                             readable_at, reads_schema, registries_at, rewrite_prefix, rules_changed_since, state_from, unreadable, validate_documents, validate_worktree, worktree_pointers)
 from ..config import detect, wildmatch
 from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
 from ..documents import address as grammar
@@ -107,7 +106,7 @@ from ..registries.kept_places import LastTitles, Retitled, SecondDocument, own_n
 from ..registries.mapped import with_drafts
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
                                 name_errors, name_key, named_by_number, projected_only)
-from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, by_prefix, head_commit, merge_heads, open_tree,
+from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, head_commit, merge_heads, open_tree,
                                 parse_raw, shallow_short_of, WorktreeTree)
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
 from .citations import (BINARY_PROBE, TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Refused, Width, citation_table,
@@ -134,7 +133,6 @@ SEGMENTS_LISTED = 20
 LINEAGE_CODES = ("E-CITE-STALE", "E-CITE-IDENTITY", "E-CITE-DROPPED", "E-CITE-HISTORY")
 """The lineage verdicts: a commit whose check gives one to a Citation with segments outside history, ignored or
 not, verifies as no identity baseline (ADR-6.2, UGD-7.1)."""
-BASELINE_NEXT = "name a commit whose check, in JSON, names it as baseline_candidate: tessr check --tree <commit> --json"
 RESOLVING_CODES = ("E-CITE-STALE", "E-CITE-IDENTITY")
 ROUTED = "routed"
 REFUSED_FORM = "E-CITE-SECTION"
@@ -143,80 +141,37 @@ readable nodes hold (ADR-8.2): `E-CITE-SECTION`, its message naming the refusal 
 REFUSED_STATES = {RELEASED: "E-CITE-RELEASED", REMOVED: "E-CITE-REMOVED", PENDING: "E-CITE-PENDING"}
 
 
-@dataclass(frozen=True)
-class Bump:
-    """A schema bump judged by the judged tree's own configuration (UGD-7.1): the judged tree's kind
-    (`staged`, `worktree` or `commit`, never the `--tree` argument as typed), the default branch's schema, and
-    the schema this tool reads."""
-
-    tree: str
-    default_schema: int
-    tool_schema: int
-
-    def to_json(self) -> dict[str, Any]:
-        return {"source": TREE_SOURCE, "tree": self.tree, "default_schema": self.default_schema,
-                "tool_schema": self.tool_schema}
-
-
 CAP_RAISED = re.compile(r", or raise (?:its )?max_\w+ in \[registries\.[^\]]+\.shape\]\Z")
 """The second way out in the `next:` of an Entry or a section over its cap (`shapes.judge_caps`), which a bump may not
 carry (`E-CHECK-BUMP`): left out while one waits to land (ADR-8.2)."""
 
 
 @dataclass(frozen=True)
-class Relocation:
-    """A relocation judged by the judged tree's own configuration (UGD-7.1): the judged tree's kind and the keys
-    of the registries whose storage path, kind, template or `candidates` it changes."""
+class Change:
+    """What the judged tree's configuration changes, one description for all: it chooses no configuration and refuses
+    nothing."""
 
     tree: str
-    relocates: tuple[str, ...]
-    recandidates: tuple[str, ...] = ()
-    """The keys of `relocates` whose `candidates` it changes (ADR-8.2): such a change moves no file, so the files it
-    puts in or out of the Registry are no changed path, and `--changed` judges as the full check does."""
-
-    def to_json(self) -> dict[str, Any]:
-        return {"source": TREE_SOURCE, "tree": self.tree, "relocates": list(self.relocates)}
-
-
-@dataclass(frozen=True)
-class Declaration:
-    """A declaration judged by the judged tree's own configuration (UGD-7.1, ADR-23.2.6): the judged tree's kind, the
-    keys of the registries it adds (the global registry's among them when it adds that registry), of those whose
-    title, names or description it edits, and of those it removes; and each edited registry's primary name, the first
-    of its `names`, as the desired state declares it and as the judged tree does, where the two differ (a rename,
-    ADR-23.2.6)."""
-
-    tree: str
-    declares: tuple[str, ...]
+    declares: tuple[str, ...] = ()
+    redeclares: tuple[str, ...] = ()
     edits: tuple[str, ...] = ()
     removes: tuple[str, ...] = ()
     renames: tuple[tuple[str, str], ...] = ()
-    redeclares: tuple[str, ...] = ()
-    """The registries it keeps, under their key and prefix, that hold no Entry and whose storage, forms, shape or
-    `check_links` it changes (ADR-8.2, `redeclared_keys`)."""
+    relocates: tuple[str, ...] = ()
+    reforms: tuple[str, ...] = ()
+    loosens: tuple[str, ...] = ()
+    default_schema: int | None = None
     first: bool = False
-    """Whether it is the first configuration, the default branch holding none (ADR-8.2): every Registry it declares is
-    judged as its initialisation, the fetch shown or not, since no Ledger exists before it lands."""
 
     @property
-    def keys(self) -> tuple[str, ...]:
-        return (*self.declares, *self.redeclares, *self.edits, *self.removes)
+    def bumps(self) -> bool:
+        return self.default_schema is not None
 
     def to_json(self) -> dict[str, Any]:
-        return {"source": TREE_SOURCE, "tree": self.tree, "declares": list(self.declares),
-                "redeclares": list(self.redeclares), "edits": list(self.edits), "removes": list(self.removes)}
-
-
-@dataclass(frozen=True)
-class Reform:
-    """A form change judged by the judged tree's own configuration (ADR-8.2, UGD-7.1): the judged tree's kind and the
-    keys of the registries it keeps whose Document form or Row form it changes."""
-
-    tree: str
-    reforms: tuple[str, ...]
-
-    def to_json(self) -> dict[str, Any]:
-        return {"source": TREE_SOURCE, "tree": self.tree, "reforms": list(self.reforms)}
+        named = {name: list(getattr(self, name)) for name in
+                 ("declares", "redeclares", "edits", "removes", "relocates", "reforms", "loosens") if getattr(self, name)}
+        bump = {"default_schema": self.default_schema, "tool_schema": SCHEMA_VERSION} if self.bumps else {}
+        return {"source": TREE_SOURCE, "tree": self.tree, **named, **bump}
 
 
 @dataclass(frozen=True)
@@ -232,7 +187,7 @@ class Unlocated:
         return {"source": TREE_SOURCE, "tree": self.tree, "default_branch": None, "next": self.next}
 
 
-Form = Bump | Relocation | Declaration | Reform | Unlocated
+Form = Change | Unlocated
 """What makes a tree judged with its own configuration (UGD-7.1): one kind of structural change `check` judges, or a
 read where the default branch cannot be located."""
 
@@ -601,14 +556,6 @@ def unwritten(git: Git, tree: Tree, state: DesiredState | None, coordinate: dict
     return stamp(git, fresh, state) == coordinate and fresh.index_entries() == tree.index_entries()
 
 
-def untracked_read(state: DesiredState | None, untracked: Iterable[str]) -> set[str]:
-    """Those of the working tree's `untracked` paths the judgement reads: the files of `.tessera/` and the
-    candidates of the Registries' storage of `state`, the configuration that judges the tree; of `.tessera/` alone
-    when none does. The stamp counts these, and the list-only rule compares them."""
-    return {path for under in by_prefix(judged_folders(state), ((path, None) for path in untracked)).values()
-            for path in under}
-
-
 def judged_folders(state: DesiredState | None) -> list[str]:
     """`.tessera/` and the storage of each Registry of `state`, whose untracked files the judgement reads."""
     return [TESSERA_DIR, *(registry.path for registry in state.registries.values())] if state is not None else [TESSERA_DIR]
@@ -783,25 +730,6 @@ def _bump_changes(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
     return out
 
 
-def _bump_error(changes: list[str], desired_schema: int, next_action: str) -> Diagnostic:
-    listed = ", ".join(changes)
-    return Diagnostic("E-CHECK-BUMP", REGISTRIES_FILE,
-                      f"the judged tree changes the configuration's schema from {desired_schema} to {SCHEMA_VERSION} "
-                      f"and also {listed}", "a schema bump alone", f"a schema bump that also changes {listed}",
-                      next_action, path=REGISTRIES_FILE)
-
-
-FIRST_LISTS = ("citations.exclude", "citations.history", "citations.debt")
-"""The changes a split configuration change lands first (ADR-8.2), with the patterns added to a Registry's
-`storage.exclude` (`lands_first`): a declaration's, relocation's or form change's own judgement reads these lists over
-the whole Registry, and is refused while a path they will exclude cites a number it does not decide, or stands as an
-unregistered candidate."""
-SCHEMA_PATH = ("schema",)
-BUMP_PART = "the schema bump"
-HORIZON_AFTER_BUMP = [(BUMP_PART, frozenset({SCHEMA_PATH})), (horizon.MOVE_PART, frozenset({horizon.KEY}))]
-"""The parts of a bump that also moves the horizon, which lands alone (ADR-6.2)."""
-
-
 @dataclass(frozen=True)
 class Landing:
     """Where the user stands, for the `next:` of a refusal that splits a configuration change (ADR-8.2, the rows of
@@ -825,45 +753,6 @@ def landing(git: Git, tree: Tree, remote: str, branch: str) -> Landing:
     head = _flat(plain_config(git, beneath)[REGISTRIES_FILE]) if beneath is not None else {}
     return Landing(remote, branch, checked_out == branch, head,
                    index_changes(git).operation if tree.kind == "index" else "")
-
-
-def _changed_key(change: str) -> str:
-    """The dotted key a listed change names (`citations.exclude so that … matches …` names `citations.exclude`)."""
-    return change.split(" ", 1)[0]
-
-
-def split_parts(middle: str, changes: list[str], desired: dict[str, dict[str, Any]],
-                judged: dict[str, dict[str, Any]]) -> list[tuple[str, frozenset[tuple[str, ...]]]]:
-    """The parts of a configuration change refused as mixed, in the order in which each passes its own gate (ADR-8.2):
-    the changes that land first among `changes` (`lands_first`), then `middle` (the declaration, relocation or form
-    change), then every other change; each with the dotted keys it changes."""
-    was, now = _flat(desired[REGISTRIES_FILE]), _flat(judged[REGISTRIES_FILE])
-    differ = frozenset(path for path in set(was) | set(now) if was.get(path) != now.get(path))
-
-    def keys_of(listed: list[str]) -> frozenset[tuple[str, ...]]:
-        named = {_changed_key(change) for change in listed}
-        return frozenset(path for path in differ
-                         if any(".".join(path) == key or ".".join(path).startswith(key + ".") for key in named))
-
-    first = [change for change in changes if lands_first(_changed_key(change), was, now)]
-    rest = [change for change in changes if change not in first]
-    ahead, after = keys_of(first), keys_of(rest)
-    parts = [(f"the change to {listed_in_next(first, 'key')}", ahead)] if first else []
-    parts.append((middle, differ - ahead - after))
-    return parts + ([(f"the change to {listed_in_next(rest, 'key')}", after)] if rest else [])
-
-
-def lands_first(key: str, was: dict[tuple[str, ...], Any], now: dict[tuple[str, ...], Any]) -> bool:
-    """Whether the change to the dotted `key` lands before the rest of a split configuration change (ADR-8.2): a change
-    to `citations.exclude` or `citations.history`, or one that adds patterns to a Registry's `storage.exclude` (`was`
-    and `now`, the two configurations flattened), which passes the gate alone as an ordinary configuration change."""
-    if key in FIRST_LISTS:
-        return True
-    path = tuple(key.split("."))
-    if len(path) != 4 or path[0] != "registries" or path[2:] != ("storage", "exclude"):
-        return False
-    before, after = was.get(path) or [], now.get(path)
-    return isinstance(before, list) and isinstance(after, list) and set(after) > set(before)
 
 
 def lands_as(where: Landing, name: str) -> str:
@@ -1141,104 +1030,12 @@ def declaration_changes(desired: dict[str, dict[str, Any]], judged: dict[str, di
             and was.get(path) != now.get(path)]
 
 
-def declaration_parts(declares: list[str], edits: list[str], removes: list[str], redeclares: list[str] = ()) -> str:
-    """A declaration's parts as the stamp line names them: `declares <key>…; redeclares <key>…; edits <key>…;
-    removes <key>…`, each part present."""
-    return "; ".join(f"{verb} {', '.join(keys)}" for verb, keys in (
-        ("declares", declares), ("redeclares", redeclares), ("edits", edits), ("removes", removes)) if keys)
-
-
-def declaration_part(declares: list[str], edits: list[str], removes: list[str], redeclares: list[str]) -> str:
-    """A declaration as a part of a split configuration change names it (ADR-8.2): `the declaration of <key>…`, `the
-    redeclaration of <key>…`, `the edit of <key>…`, `the removal of <key>…`, each present, joined by `and`."""
-    return " and ".join(f"the {noun} of {', '.join(keys)}" for noun, keys in (
-        ("declaration", declares), ("redeclaration", redeclares), ("edit", edits), ("removal", removes)) if keys)
-
-
-def _declare_error(keys: list[str], changes: list[str], edits: list[str], removes: list[str],
-                   next_action: str, redeclares: list[str]) -> Diagnostic:
-    """`E-CHECK-DECLARE`: its message names each part as the stamp does (`declaration_parts`), a Registry redeclared
-    as `redeclares <key>`, never `declares` (ADR-8.2)."""
-    listed = ", ".join(changes)
-    return Diagnostic("E-CHECK-DECLARE", REGISTRIES_FILE,
-                      f"the judged tree {declaration_parts(keys, list(edits), list(removes), list(redeclares))} "
-                      f"and also changes {listed}",
-                      "a declaration alone", f"a declaration that also changes {listed}", next_action,
-                      path=REGISTRIES_FILE)
-
-
 def rewrite_prefix_all(pattern: str, moves: list[tuple[str, str]]) -> str:
     for old, new in moves:
         moved = rewrite_prefix(pattern, old, new)
         if moved != pattern:
             return moved
     return pattern
-
-
-def entry_origins(git: Git, index: DerivedIndex, state: DesiredState, keys: list[str],
-                  heads: dict[str, ledger.LedgerHead | None], tree: Tree, tracked: list[str]) -> dict[str, str]:
-    """The path before the relocation of `keys` of each file among `tracked` that UGD-7.1's first rule maps: the
-    relocated registries judged on `tree` under the judged configuration `state`, an entry file the judgement follows
-    maps to the path it was followed from, and, when the entry's file name has a directory part, every file
-    inside the entry's directory maps by that directory, the rest of its path unchanged."""
-    registries = [state.registries[key] for key in keys]
-    tree.prepare(registries)
-    files: dict[str, str] = {}
-    directories: dict[str, str] = {}
-    for registry in registries:
-        for entry in judge(git, registry, heads.get(registry.key), tree, index).entries.values():
-            if entry.path is None or entry.followed_from is None:
-                continue
-            if "/" in registry.locator(entry.path):
-                directories[posixpath.dirname(entry.path)] = posixpath.dirname(entry.followed_from)
-            else:
-                files[entry.path] = entry.followed_from
-    out = {}
-    for path in tracked:
-        if path in files:
-            out[path] = files[path]
-            continue
-        parent = posixpath.dirname(path)
-        while parent and parent not in directories:
-            parent = posixpath.dirname(parent)
-        if parent:
-            out[path] = directories[parent] + path[len(parent):]
-    return out
-
-
-def widened_patterns(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]], keys: list[str],
-                     tracked: list[str], kept: set[str], origins: dict[str, str]) -> list[str]:
-    """Each pattern of `citations.exclude` and `citations.history` that matches, among the judged tree's files under the
-    relocated paths (`tracked`), one its desired-state value does not match at that file's path before the relocation of
-    `keys` (UGD-7.1), read in UGD-7.1's order: a file the relocated registries' judgement maps (`origins`,
-    `entry_origins`) is where it maps; a file the desired state's tree already holds at its path (`kept`) is where it
-    was; any other is mapped back to the old path. A judged pattern's value before the relocation is every desired
-    pattern the relocation rewrites to its text, none paired with it (ADR-8.2): a file it matches that none of them
-    matched at the file's old path widens it. No other file can be newly matched: a pattern outside the relocated paths
-    matches an unmoved file as before, and a rewritten one names the new path."""
-    before, after = _storage(desired), _storage(judged)
-    moves = [(after[key]["path"], before[key]["path"]) for key in keys if after[key].get("path") != before[key].get("path")]
-
-    def was_at(path: str) -> str:
-        if path in origins:
-            return origins[path]
-        return path if path in kept else rewrite_prefix_all(path, moves)
-
-    forward = [(before[key]["path"], after[key]["path"]) for key in keys]
-    out = []
-    for name in PATTERN_LISTS:
-        old = desired[REGISTRIES_FILE].get("citations", {}).get(name, [])
-        new = judged[REGISTRIES_FILE].get("citations", {}).get(name, [])
-        rewritten: dict[str, list[str]] = {}
-        for was in old:
-            rewritten.setdefault(rewrite_prefix_all(was, forward), []).append(was)
-        for now in new:
-            values = tuple(rewritten.get(now, ()))
-            more = [path for path in tracked if wildmatch.matches(now, path)
-                    and wildmatch.first(values, was_at(path)) is None]
-            if more:
-                out.append(f"citations.{name} so that {now} matches {', '.join(more)}")
-    return out
 
 
 TIGHTENING_LISTS = (("citations", "history"), ("citations", "exclude"), ("citations", "debt"), ("links", "untracked"))
@@ -1319,80 +1116,10 @@ def _loosening(changes: list[str], tight: list[tuple[str, ...]]) -> list[str]:
     return [change for change in changes if not any(change == key or change.startswith(key + ".") for key in covered)]
 
 
-def tightened(state: DesiredState, judged: dict[str, dict[str, Any]], tight: list[tuple[str, ...]], kind: str
-              ) -> DesiredState:
-    """`state` with each key of `tight` read from the judged configuration `judged` (ADR-8.2): the judged tree's value
-    where it only tightens, every other key the desired state's."""
-    if not tight:
-        return state
-    document = judged[REGISTRIES_FILE]
-    changed: dict[str, Any] = {}
-    registries = dict(state.registries)
-    for path in tight:
-        if path == ("citations", "history"):
-            changed["citation_history"] = tuple(_patterns(judged, "citations", "history"))
-        elif path == ("citations", "exclude"):
-            changed["citation_exclude"] = tuple(_patterns(judged, "citations", "exclude"))
-        elif path == DEBT_KEY:
-            changed["citation_debt"] = tuple(_patterns(judged, *DEBT_KEY))
-        elif path == ("links", "untracked"):
-            changed["links_untracked"] = untracked_links(document)
-        elif path[2] == "check_links":
-            registries[path[1]] = replace(registries[path[1]], check_links=True)
-        else:
-            registries[path[1]] = replace(registries[path[1]],
-                                          shape=shape_of(document["registries"][path[1]]["shape"]))
-    return _naming(replace(state, registries=registries, **changed), tight, kind)
-
-
 OUTCOME_LISTS = ("citations.exclude", "citations.history", "citations.debt")
 """The outcome lists (ADR-7.2, ADR-8.2): an outcome-only change is judged with its own, and a declaration that adds a
 Registry carries the entries it adds to each of them, never split from it (AC-343); one that only edits, removes or
 redeclares a Registry brings no finding of its own, so its entries land first, as any other key's (AC-345)."""
-
-
-def outcome_differs(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
-    """The outcome lists the configuration `judged` changes from `desired`, the two read as plain TOML, when it changes
-    nothing else (ADR-8.2): those of `OUTCOME_LISTS` that differ, in order; else none."""
-    was, now = _flat(desired[REGISTRIES_FILE]), _flat(judged[REGISTRIES_FILE])
-    differ = sorted(".".join(path) for path in set(was) | set(now) if was.get(path) != now.get(path))
-    return differ if differ and all(key in OUTCOME_LISTS for key in differ) else []
-
-
-def _outcome_held(listed: list[str], where: Landing) -> tuple[tuple[str, ...], str]:
-    """The outcome notice (UGD-7.1.10.1): the outcome lists of `listed`, which a tree changes beside other files and
-    so judges with the Default branch's lists until the configuration lands alone, and the `next:` that lands it alone
-    where the user stands (`split_next`), the other files after it, whatever git operation is under way, since the
-    notice refuses nothing."""
-    return tuple(listed), split_next(replace(where, operation=""), [
-        (REGISTRIES_FILE, frozenset()), ("the other files", frozenset())], {REGISTRIES_FILE: {}})
-
-
-TREE_NAMES = {"index": "staged", "worktree": "worktree", "commit": "commit"}
-"""The stamp's name of each kind of judged tree (`stamp`)."""
-
-
-def outcome_change(state: DesiredState, judged: dict[str, dict[str, Any]], keys: list[str]) -> DesiredState:
-    """`state` with the three outcome lists read from the judged configuration `judged` (ADR-8.2, the outcome-only
-    change), when it changes the lists of `keys` beyond a tightening; `state` itself when `keys` is empty."""
-    if not keys:
-        return state
-    return replace(state, citation_exclude=tuple(_patterns(judged, "citations", "exclude")),
-                   citation_history=tuple(_patterns(judged, "citations", "history")),
-                   citation_debt=tuple(_patterns(judged, *DEBT_KEY)))
-
-
-def carrying(own: DesiredState, desired: DesiredState) -> DesiredState:
-    """A declaration's judging state (ADR-8.2): the judged tree's own configuration `own`, its three outcome lists
-    those of `desired`, the Desired state's with its tightenings, so that every finding the default branch can hold is
-    judged with them; `own` itself carried, whose lists judge the findings of the registries declared."""
-    return replace(own, citation_exclude=desired.citation_exclude, citation_history=desired.citation_history,
-                   citation_debt=desired.citation_debt, carried=own)
-
-
-def _naming(state: DesiredState, tight: list[tuple[str, ...]], kind: str) -> DesiredState:
-    """`state` naming the keys of `tight` it reads from the judged tree of kind `kind` as tightenings (ADR-8.2)."""
-    return replace(state, tightened=tuple(".".join(path) for path in tight), tightened_by=kind) if tight else state
 
 
 def moved_debt_files(git: Git, tree: Tree, desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]
@@ -1417,10 +1144,6 @@ def moved_debt_files(git: Git, tree: Tree, desired: dict[str, dict[str, Any]], j
             if after[old] is None and before[old] is not None and free.get(before[old])]
 
 
-FORM_TABLES = ("document", "rows")
-"""A registry's tables that declare its forms (ADR-8.2): its Document form and its Row form."""
-
-
 def _kind(declaration: dict[str, Any]) -> Any:
     storage = declaration.get("storage")
     return storage.get("kind") if isinstance(storage, dict) else None
@@ -1436,58 +1159,6 @@ def reformed_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str
                   or (was[key].get("rows") != now[key].get("rows") and _kind(was[key]) == _kind(now[key])))
 
 
-def reform_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]], keys: list[str]
-                   ) -> list[str]:
-    """What a form change of `keys` changes besides their forms (UGD-7.1): every dotted key of the two configurations
-    that differs, except the `document` and `rows` tables of each registry of `keys`."""
-    allowed = {("registries", key, table) for key in keys for table in FORM_TABLES}
-    was, now = _flat(desired[REGISTRIES_FILE]), _flat(judged[REGISTRIES_FILE])
-    return [".".join(path) for path in sorted(set(was) | set(now))
-            if path[:3] not in allowed and was.get(path) != now.get(path)]
-
-
-def _reform_error(keys: list[str], changes: list[str], next_action: str) -> Diagnostic:
-    listed = ", ".join(changes)
-    return Diagnostic("E-CHECK-FORM", REGISTRIES_FILE,
-                      f"the judged tree changes the form of {', '.join(keys)} and also changes {listed}",
-                      "a form change alone", f"a form change that also changes {listed}", next_action,
-                      path=REGISTRIES_FILE)
-
-
-def behind_relocation(git: Git, state: DesiredState, tree: Tree, keys: list[str],
-                      documents: dict[str, dict[str, Any]]) -> str | None:
-    """The `next:` of `E-CHECK-RELOCATE` for a branch behind the default branch's own relocation of `keys`: the commit
-    the judged tree's commit shares with the default branch places each of `keys` where the judged tree does, so the
-    relocation the check reads is the default branch's, which the branch has not merged; a tree whose commit holds the
-    default branch's shares that very commit, whose storage is the Desired state's, so it is never read as behind. The
-    merge comes first; landing that relocation, which the default branch already holds, cannot pass. None otherwise."""
-    if tree.commit is None or state.coordinate is None:
-        return None
-    shared = git.merge_base(tree.commit, state.coordinate)
-    if shared is None:
-        return None
-    before, judged = _storage(plain_config(git, shared)), _storage(documents)
-    if any(before.get(key) != judged.get(key) for key in keys):
-        return None
-    return (f"this branch is behind {in_next(state.default_ref, 'the default branch')}, which relocated the storage of {', '.join(keys)}: merge it "
-            f"first: git merge {operand(state.default_ref)}")
-
-
-def _relocate_error(keys: list[str], changes: list[str], next_action: str) -> Diagnostic:
-    listed = ", ".join(changes)
-    return Diagnostic("E-CHECK-RELOCATE", REGISTRIES_FILE,
-                      f"the judged tree relocates the storage of {', '.join(keys)} and also changes {listed}",
-                      "a relocation alone", f"a relocation that also changes {listed}", next_action,
-                      path=REGISTRIES_FILE)
-
-
-def _baseline_error(proposed: str, why: str) -> Diagnostic:
-    return Diagnostic("E-CHECK-BASELINE", baselines.LOCATION,
-                      f"the identity baseline {proposed} cannot be declared: {why}",
-                      "a first-parent commit of the default branch, descending from the current identity baseline, "
-                      "whose check gives no lineage verdict", proposed, BASELINE_NEXT, path=REGISTRIES_FILE)
-
-
 def carried(git: Git, commit: str, desired: str, tree: Tree) -> bool:
     """Whether this build reads the configuration `commit` declares (`readable_at`, UGD-7.1), or `commit`, taken as the
     identity baseline, is carried to a read point it reads (ADR-6.2): advanced (`baseline.effective`) to a commit whose
@@ -1496,6 +1167,26 @@ def carried(git: Git, commit: str, desired: str, tree: Tree) -> bool:
         return True
     reached = baselines.read_point(git, baselines.effective(git, commit, desired, tree.commit), tree)
     return reached in ("staged", "worktree") or reached != commit and readable_at(git, [reached])[reached] is True
+
+
+def verified(state: DesiredState, judged: dict[str, dict[str, Any]]) -> DesiredState:
+    """`state` judging with the identity baseline the judged tree declares, once `baseline_refusal` has verified it (or
+    found it vouched for): a verified identity baseline is read from the judged tree at once (ADR-6.2), so the tree
+    that declares it is judged as it will be once it lands."""
+    proposed, _ = baselines.declared_of(judged[REGISTRIES_FILE])
+    return state if proposed is None or proposed == state.baseline else replace(state, baseline=proposed)
+
+
+SCHEMA_PATH = ("schema",)
+BUMP_PART = "the schema bump"
+BASELINE_NEXT = "name a commit whose check, in JSON, names it as baseline_candidate: tessr check --tree <commit> --json"
+
+
+def _baseline_error(proposed: str, why: str) -> Diagnostic:
+    return Diagnostic("E-CHECK-BASELINE", baselines.LOCATION,
+                      f"the identity baseline {proposed} cannot be declared: {why}",
+                      "a first-parent commit of the default branch, descending from the current identity baseline, "
+                      "whose check gives no lineage verdict", proposed, BASELINE_NEXT, path=REGISTRIES_FILE)
 
 
 def vouching(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
@@ -1548,14 +1239,6 @@ def baseline_refusal(git: Git, index: DerivedIndex, cache: dict, view: Callable[
                      if error.code in LINEAGE_CODES)
         return _baseline_error(proposed, f"tessr check --tree {proposed[:12]} gives {first.code} at {first.location}")
     return None
-
-
-def verified(state: DesiredState, judged: dict[str, dict[str, Any]]) -> DesiredState:
-    """`state` judging with the identity baseline the judged tree declares, once `baseline_refusal` has verified it (or
-    found it vouched for): a verified identity baseline is read from the judged tree at once (ADR-6.2), so the tree
-    that declares it is judged as it will be once it lands."""
-    proposed, _ = baselines.declared_of(judged[REGISTRIES_FILE])
-    return state if proposed is None or proposed == state.baseline else replace(state, baseline=proposed)
 
 
 def bump_baseline_refusal(git: Git, commit: str, desired: dict[str, Any], judged: dict[str, Any], tree: Tree,
@@ -1624,25 +1307,9 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                   proposed: str | None = None, gate: bool = True, opened: Tree | None = None, first: bool = False,
                   read: bool = False, base: bool = False
                   ) -> tuple[Tree | None, DesiredState | None, list[Diagnostic], bool, Form | None]:
-    """C1: the judged tree (the working tree with the editor buffers of `overlay`, `proposed` among them), the state the other arms
-    judge with, the configuration defects, whether the other arms can run, and the schema bump when that state
-    is the judged tree's own configuration (UGD-7.1: the desired state is of an older schema than this
-    tool's; a bump that also changes the registry set, `citations.exclude`, a document form or a policy key is refused).
-    A relocation's verdict judges the relocated registries first, under the judged configuration with the ledgers
-    `view` reads for it (UGD-7.1, *A file's path before the relocation*); the state returned is that configuration.
-    A form change (ADR-8.2) is read before a declaration and
-    a relocation: a configuration that changes the forms of registries it keeps and anything else is `E-CHECK-FORM`,
-    whatever else it changes. An identity baseline the judged
-    tree declares in place of the Desired state's is verified first (`baseline_refusal`), unless `gate` is off: the
-    verification's own check of the commit it names. `opened` is the tree an earlier judgement of the run read
-    (`Snapshot`), judged again in place of the one `tree_label` names now. `first`, `check`'s own reading: while the
-    default branch holds no configuration, a tree whose own configuration validates is judged by it, the first
-    configuration (ADR-8.2); every other reader, the editor's among them, keeps the refusal until it lands. `read`, a
-    read verb's reading (ADR-1.2, as amended on 2026-12-17): where the default branch's commit cannot be located in
-    remote mode (`DefaultUnlocated`), a tree that has a commit and whose own configuration validates is judged by it,
-    its history read along that commit (`Unlocated`); `check`, the commit hook and every side effect never set it, and
-    keep the refusal, as `--tree default` does. `base`, the base of `--changed`, whose configuration a released schema may
-    have written (`FormatContext.released`, ADR-8.2)."""
+    """C1. One rule: a tree is judged by the configuration that it holds, whatever that changes. The Default branch says
+    where the tree lands (its commit, its horizon), never how it is judged. What the tree changes in its configuration,
+    since it left the Default branch, is described (`changed_from`), and what it stops judging is told (`loosened`)."""
     if tree_label == DEFAULT:
         try:
             state = load_desired(git, cache)
@@ -1661,192 +1328,120 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
         return open_tree(git, DEFAULT, state.coordinate), state, [], True, None
     tree = opened if opened is not None else open_tree(git, tree_label, "", overlay, proposed)
     kind = _judged_kind(tree)
-    tight: list[tuple[str, ...]] = []
-
-    def own(coordinate: str, branch: str) -> DesiredState:
-        """The judged tree's own configuration, read from the default branch `branch` located, naming the keys it reads
-        as tightenings."""
-        return _naming(state_from(documents, coordinate, contents[REGISTRIES_FILE], branch), tight, kind)
-
     contents, errors = _tree_config(git, tree)
     documents: dict[str, dict[str, Any]] = {}
     if not errors:
         documents, errors = validate_documents(contents, replace(format_context(git), released=base))
-    if unreadable(errors):
+    if errors or not documents:
         stated = documents.get(REGISTRIES_FILE, {}).get("schema")
         return tree, None, _beside_desired(git, cache, half_move(git, errors, contents), stated, read), False, None
+    now = documents[REGISTRIES_FILE]
+    source = contents[REGISTRIES_FILE]
+    remote = worktree_pointers(git)[1]
+    change: dict[str, Any] = {}
+    state: DesiredState | None = None
     try:
         state = load_desired(git, cache)
-    except TesseraError as exc:
-        reinstalled = horizon.reinstall_refusal(git, documents[REGISTRIES_FILE],
-                                                _source_text(contents[REGISTRIES_FILE]), exc.commit) \
-            if isinstance(exc, DesiredAbsent) and documents and not errors and gate else None
-        if reinstalled is not None:
-            return tree, None, [reinstalled, *exc.diagnostics], False, None
-        if isinstance(exc, DefaultUnlocated) and read and not errors and documents and tree.commit is not None:
-            return tree, own(tree.commit, ""), [], True, Unlocated(kind, fetch_and_record_next(git, exc.remote))
-        if isinstance(exc, DesiredAbsent) and first and not errors and documents:
-            keys = tuple(sorted(_registries(documents)))
-            remote = worktree_pointers(git)[1]
-            declared = replace(own(exc.commit, exc.branch), first=first_committed(git, remote, exc.branch),
-                               cleared=cleared_on(git, remote, exc.branch))
-            return tree, declared, [], True, Declaration(kind, keys, first=True)
-        moving = _mode_change(git, cache, tree, documents) if isinstance(exc, DesiredElsewhere) and not errors \
-            else None
-        if isinstance(moving, list):
-            return tree, None, moving, False, None
-        if moving is None:
-            bump = bump_in_flight(git)
-            if bump is None and isinstance(exc, DesiredRefused) and not isinstance(exc, DesiredNewer) and not errors:
-                return tree, _repairing(git, tree, kind, exc, documents, contents[REGISTRIES_FILE]), [], True, None
-            if bump is None:
-                reinstalled = horizon.reinstall_refusal(git, documents[REGISTRIES_FILE],
-                                                        _source_text(contents[REGISTRIES_FILE]), None) \
-                    if documents and not errors and gate else None
-                return tree, None, errors + ([reinstalled] if reinstalled is not None else []) + \
-                    _not_stated(exc, errors), False, None
-            if errors:
-                return tree, None, errors, False, None
-            commit, branch, desired_schema, desired = bump
-            planned = plain_config(git, commit)
-            keys = relocated_keys(planned, documents)
-
-            def bumping() -> Landing:
-                return landing(git, tree, worktree_pointers(git)[1], branch)
-
-            if keys:
-                parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the relocation of {', '.join(keys)}", frozenset())]
-                return tree, None, [_relocate_error(keys, [f"the schema from {desired_schema} to {SCHEMA_VERSION}"],
-                                                    split_next(bumping(), parts, documents))], False, None
-            tight = tightened_keys({REGISTRIES_FILE: desired}, documents)
-            named = {f"the {path[2]} of registry {path[1]}" if path[0] == "registries" else ".".join(path)
-                     for path in tight}
-            changes = [change for change in _bump_changes(desired, documents[REGISTRIES_FILE]) if change not in named]
-            if changes:
-                parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the change to {', '.join(changes)}", frozenset())]
-                return tree, None, [_bump_error(changes, desired_schema, split_next(bumping(), parts, documents))], \
-                    False, None
-            bumped = own(commit, branch)
-            if gate:
-                seen = view(bumped)
-                try:
-                    refused, start, _ = horizon.refusal(
-                        git, index, replace(bumped, horizon=horizon.declared(desired)), seen.heads, seen.refs, seen.view,
-                        desired, documents[REGISTRIES_FILE], _source_text(contents[REGISTRIES_FILE]), tree,
-                        lambda: None, lambda _: split_next(bumping(), HORIZON_AFTER_BUMP, documents), lambda _: None)
-                except TesseraError as exc:
-                    return tree, None, exc.diagnostics, False, None
-                if refused is not None:
-                    return tree, None, [refused], False, None
-                start = start if start is not None else horizon.declared(desired)
-                if start is not None:
-                    bumped = with_horizon(bumped, start, None)
-            unreached = bump_baseline_refusal(git, commit, desired, documents[REGISTRIES_FILE], tree, desired_schema,
-                                              bumping)
-            if unreached is not None:
-                return tree, None, [unreached], False, None
-            return tree, bumped, [], True, Bump(kind, desired_schema, SCHEMA_VERSION)
-
+        commit, branch = state.coordinate, state.default_branch
+    except DefaultUnlocated as exc:
+        if read and tree.commit is not None:
+            return tree, state_from(documents, tree.commit, source, ""), [], True, \
+                Unlocated(kind, fetch_and_record_next(git, exc.remote))
+        return tree, None, exc.diagnostics, False, None
+    except DesiredAbsent as exc:
+        reinstalled = horizon.reinstall_refusal(git, now, _source_text(source), exc.commit) if gate else None
+        if reinstalled is not None or not first:
+            return tree, None, [*([reinstalled] if reinstalled is not None else []), *exc.diagnostics], False, None
+        own = replace(state_from(documents, exc.commit, source, exc.branch),
+                      first=first_committed(git, remote, exc.branch), cleared=cleared_on(git, remote, exc.branch))
+        return tree, own, [], True, Change(kind, declares=tuple(sorted(_registries(documents))), first=True)
+    except DesiredNewer as exc:
+        return tree, None, exc.diagnostics, False, None
+    except DesiredElsewhere as exc:
+        moving = _mode_change(git, cache, tree, documents)
+        if not isinstance(moving, DesiredState):
+            return tree, None, moving or exc.diagnostics, False, None
         state = moving
-    desired = plain_config(git, state.coordinate)
+        commit, branch = moving.coordinate, moving.default_branch
+    except DesiredRefused as exc:
+        commit, branch = exc.commit, exc.branch
+        bump = bump_in_flight(git)
+        change["default_schema"] = bump[2] if bump is not None else None
+    except TesseraError as exc:
+        return tree, None, exc.diagnostics, False, None
+    own = state_from(documents, commit, source, branch)
+    if state is not None:  # where the ledgers are is the Default branch's to say until the change lands
+        own = replace(own, remote=state.remote)
+    was = plain_config(git, commit)
+    if gate:
+        seen = view(own)
 
-    def where() -> Landing:
-        return landing(git, tree, state.remote, state.default_branch)
+        def where() -> Landing:
+            return landing(git, tree, remote, branch)
 
-    if documents and not errors and gate:
-        seen = view(state)
         try:
+            judging = own if state is None else state
             refused, start, move = horizon.refusal(
-                git, index, state, seen.heads, seen.refs, seen.view, desired[REGISTRIES_FILE], documents[REGISTRIES_FILE],
-                _source_text(contents[REGISTRIES_FILE]), tree, lambda: _changed_beside(git, tree),
+                git, index, replace(judging, horizon=horizon.declared(was[REGISTRIES_FILE])), seen.heads, seen.refs,
+                seen.view, was[REGISTRIES_FILE], now, _source_text(source), tree, lambda: _changed_beside(git, tree),
                 lambda parts: split_next(where(), parts, documents),
-                lambda commit: lineage_at(git, index, commit, cache, view))
+                (lambda _: None) if change else lambda at: lineage_at(git, index, at, cache, view))
         except TesseraError as exc:
             return tree, None, exc.diagnostics, False, None
         if refused is not None:
             return tree, None, [refused], False, None
         if start is not None:
-            state = with_horizon(state, start, (move.start, move.to) if move is not None else None)
-        if move is None:
-            documents = {**documents, REGISTRIES_FILE: horizon.aligned(documents[REGISTRIES_FILE],
-                                                                       desired[REGISTRIES_FILE])}
-
-    tight = tightened_keys(desired, documents, moved_debt=moved_debt_files(git, tree, desired, documents)) \
-        if documents else []
-    redeclared = redeclared_keys(desired, documents, tight, view(state).heads) \
-        if documents and _kept_tables_differ(desired, documents) else []
-    reformed = [key for key in reformed_keys(desired, documents) if key not in redeclared] if documents else []
-    if reformed:
-        if errors:
-            return tree, None, errors, False, None
-        changes = _loosening(reform_changes(desired, documents, reformed), tight)
-        if changes:
-            parts = split_parts(f"the form change of {', '.join(reformed)}", changes, desired, documents)
-            return tree, None, [_reform_error(reformed, changes, split_next(where(), parts, documents))], False, None
-        return tree, own(state.coordinate, state.default_branch), [], True, Reform(kind, tuple(reformed))
-    added = declared_keys(desired, documents) if documents else []
-    prefixed = prefixed_keys(desired, documents) if documents else []
-    edits = sorted({*edited_keys(desired, documents), *prefixed}) if documents else []
-    removes = removed_keys(desired, documents) if documents else []
-    relocating_keys = relocated_keys(desired, documents) if documents else []
-    if added or prefixed or redeclared or (edits or removes) and not relocating_keys:
-        if errors:
-            return tree, None, errors, False, None
-        renamed = renamed_key(git, desired, documents, removes, added, view(state).refs) if removes and added else None
+            own = with_horizon(own, start, (move.start, move.to) if move is not None else None)
+        unverified = baseline_refusal(git, index, cache, view, state, was, documents, tree) if state is not None else \
+            bump_baseline_refusal(git, commit, was[REGISTRIES_FILE], now, tree, change["default_schema"], where) \
+            if change.get("default_schema") is not None else None
+        if unverified is not None:
+            return tree, None, [unverified], False, None
+    left = forked(git, tree, commit)
+    described = changed_from(was if left == commit else plain_config(git, left), documents, own, view)
+    if described.get("removes") and described.get("declares"):
+        renamed = renamed_key(git, was, documents, list(described["removes"]), list(described["declares"]), view(own).refs)
         if renamed is not None:
             return tree, None, [renamed], False, None
-        carries = bool(added) and not edits and not redeclared
-        changes = _loosening([change for change in declaration_changes(desired, documents, added + removes, edits)
-                              if not redeclarable(change, redeclared) and not (carries and change in OUTCOME_LISTS)],
-                            tight)
-        if changes:
-            parts = split_parts(declaration_part(added, edits, removes, redeclared), changes, desired, documents)
-            return tree, None, [_declare_error(added, changes, edits, removes, split_next(where(), parts, documents),
-                                               redeclared)], False, None
-        declaration = Declaration(kind, tuple(added), tuple(edits), tuple(removes),
-                                  tuple(renamed_primaries(desired, documents, edits)), tuple(redeclared))
-        return tree, carrying(own(state.coordinate, state.default_branch), tightened(state, documents, tight, kind)), \
-            [], True, declaration
-    keys = relocating_keys
-    if not keys:
-        refused = baseline_refusal(git, index, cache, view, state, desired, documents, tree) if gate and documents \
-            else None
-        if refused is not None:
-            return tree, None, [refused], False, None
-        held = held_shapes(desired, documents, tight) if documents and not errors else ()
-        listed = [key for key in outcome_differs(desired, documents)
-                  if tuple(key.split(".")) not in tight] if documents and not errors else []
-        alone = bool(listed) and only_file_differs(git, tree, state, REGISTRIES_FILE)
-        outcomes = listed if alone else []
-        judging = replace(outcome_change(tightened(state, documents, tight, kind), documents, outcomes),
-                          held_shapes=held, outcome_lists=TREE_NAMES.get(tree.kind, tree.kind) if outcomes else None,
-                          outcome_held=_outcome_held(listed, where()) if listed and not alone else None)
-        return tree, verified(judging, documents) if gate and documents else judging, errors, True, None
-    if errors:
-        return tree, None, errors, False, None
-    before, after = _storage(desired), _storage(documents)
-    tight = tightened_keys(desired, documents, [(before[key]["path"], after[key]["path"]) for key in keys],
-                           moved_debt_files(git, tree, desired, documents))
-    changes = _loosening(relocation_changes(desired, documents, keys), tight)
-    if changes:
-        parts = split_parts(f"the relocation of {', '.join(keys)}", changes, desired, documents)
-        return tree, None, [_relocate_error(keys, changes, behind_relocation(git, state, tree, keys, documents)
-                                            or split_next(where(), parts, documents))], False, None
-    relocating = own(state.coordinate, state.default_branch)
-    relocated = sorted({_storage(documents)[key]["path"] for key in keys})
-    previous = CommitTree(git, DEFAULT, state.coordinate)
-    tree.list_under(relocated)
-    previous.list_under(relocated)
-    tracked = sorted({path for where in relocated for path in tree.files(where)})
-    origins = entry_origins(git, index, relocating, keys, view(relocating).heads, tree, tracked)
-    changes = widened_patterns(desired, documents, keys, tracked,
-                               {path for where in relocated for path in previous.files(where)}, origins)
-    if changes:
-        parts = split_parts(f"the relocation of {', '.join(keys)}", changes, desired, documents)
-        return tree, None, [_relocate_error(keys, changes, behind_relocation(git, state, tree, keys, documents)
-                                            or split_next(where(), parts, documents))], False, None
-    return tree, relocating, [], True, Relocation(kind, tuple(keys), tuple(
-        key for key in keys if _recandidated(before[key], after[key])))
+    described |= change
+    return tree, own, [], True, Change(kind, **described) if any(described.values()) else None
+
+
+def forked(git: Git, tree: Tree, commit: str) -> str:
+    """The commit where the judged tree left the Default branch at `commit`: what the tree changes is read from there, so
+    a branch that is behind changes nothing that landed since."""
+    head = tree.commit if tree.commit is not None else git.resolve("HEAD")
+    return (git.merge_base(head, commit) if head is not None else None) or commit
+
+
+def changed_from(was: dict[str, dict[str, Any]], now: dict[str, dict[str, Any]], own: DesiredState,
+                 view: Callable[[DesiredState], LedgerView]) -> dict[str, tuple[Any, ...]]:
+    """What the configuration `now` changes in `was`, by the names of `Change`: a description, which refuses nothing."""
+    if was == now:
+        return {}
+    edits = sorted({*edited_keys(was, now), *prefixed_keys(was, now)})
+    redeclared = redeclared_keys(was, now, [], view(own).heads) if _kept_tables_differ(was, now) else []
+    return {"declares": tuple(declared_keys(was, now)), "removes": tuple(removed_keys(was, now)), "edits": tuple(edits),
+            "renames": tuple(renamed_primaries(was, now, edits)), "redeclares": tuple(redeclared),
+            "relocates": tuple(key for key in relocated_keys(was, now) if key not in redeclared),
+            "reforms": tuple(key for key in reformed_keys(was, now) if key not in redeclared),
+            "loosens": tuple(loosened(was, now))}
+
+
+def loosened(was: dict[str, dict[str, Any]], now: dict[str, dict[str, Any]]) -> list[str]:
+    """What `now` stops judging that `was` judged, one text each: a pattern added to a list that takes files out, a
+    registry whose links are no longer judged, a shape changed. Told, never refused."""
+    told = []
+    for table, name in (*LENIENT_LISTS, ("links", "untracked")):
+        before = _patterns(was, table, name) or []
+        told += [f"{table}.{name} += {entry}" for entry in _patterns(now, table, name) or [] if entry not in before]
+    old, new = _registries(was), _registries(now)
+    for key in sorted(set(old) & set(new)):
+        if new[key].get("check_links") is False and old[key].get("check_links") is not False:
+            told.append(f"registries.{key}.check_links = false")
+        if old[key].get("shape") is not None and new[key].get("shape") != old[key].get("shape"):
+            told.append(f"registries.{key}.shape")
+    return told
 
 
 MODE_KEYS = frozenset({("allocator", "remote"), ("project", "default_branch")})
@@ -1938,57 +1533,6 @@ def _not_stated(desired: TesseraError, errors: list[Diagnostic]) -> list[Diagnos
 LENIENT_LISTS = (("citations", "exclude"), ("citations", "history"), ("citations", "debt"))
 """The lists of the configuration that loosen judging (ADR-1.2), beside `policy` and each registry's `check_links`
 and `shape`, its `enforce` and Cite-from policy among it."""
-LENIENT_REGISTRY_KEYS = ("check_links", "shape")
-
-
-def _lenient(judged: dict[str, Any], lenient: dict[str, Any]) -> dict[str, Any]:
-    """The configuration `judged` with every key that loosens judging (ADR-1.2) read from `lenient`, the last
-    configuration that validated, or absent, its default, where `lenient` does not set it: `LENIENT_LISTS`, the
-    `policy` table, and `LENIENT_REGISTRY_KEYS` of each registry, a registry `lenient` does not declare taking the
-    defaults. A repair never grants itself leniency, nor loses what the last valid configuration gave (ADR-8.2)."""
-    out = copy.deepcopy(judged)
-    for table, name in LENIENT_LISTS:
-        out.get(table, {}).pop(name, None)
-        if name in lenient.get(table, {}):
-            out.setdefault(table, {})[name] = copy.deepcopy(lenient[table][name])
-    out.pop("policy", None)
-    if "policy" in lenient:
-        out["policy"] = copy.deepcopy(lenient["policy"])
-    held = lenient.get("registries", {}) if isinstance(lenient.get("registries"), dict) else {}
-    for key, decl in out.get("registries", {}).items():
-        was = held.get(key, {}) if isinstance(held.get(key), dict) else {}
-        for name in LENIENT_REGISTRY_KEYS:
-            decl.pop(name, None)
-            if name in was:
-                decl[name] = copy.deepcopy(was[name])
-    return out
-
-
-def _repairing(git: Git, tree: Tree, kind: str, refused: DesiredRefused, documents: dict[str, dict[str, Any]],
-               source: bytes | None) -> DesiredState:
-    """The state a tree whose own configuration validates is judged by while the default branch's is refused, no
-    schema bump in flight (ADR-8.2, RUL-167.10): its own configuration, as a declaration is judged, with the keys that
-    loosen judging read from the newest first-parent commit of the default branch whose configuration validated, their
-    defaults where none did (`_lenient`), and the keys it only tightens its own (`tightened`); carrying the `Repair`
-    `notice[config]` names, its `next:` the landing of the repair where the user stands: on the default branch, with a
-    remote, the push, after the commit of the staged or working tree it judges outside the commit hook, whose commit
-    the push then lands."""
-    repair = refused.repair(git)
-    lenient = plain_config(git, repair.lenient_from)[REGISTRIES_FILE] if repair.lenient_from is not None else {}
-    base = {REGISTRIES_FILE: _lenient(documents[REGISTRIES_FILE], lenient)}
-    state = state_from(base, refused.commit, source, refused.branch)
-    tight = tightened_keys(base, documents)
-    where = landing(git, tree, refused.remote, refused.branch)
-    branch = operand(refused.branch)
-    if where.on_default and refused.remote:
-        landed = f"git push {operand(refused.remote)} {branch}"
-        if tree.kind in ("index", "worktree") and not in_hook():
-            landed = f"commit it, then push it: {landed}"
-    elif where.on_default:
-        landed = f"commit it on {branch_in_next(refused.branch)}, which lands it"
-    else:
-        landed = land("it", refused.remote, refused.branch)
-    return replace(tightened(state, documents, tight, kind), repair=replace(repair, next=landed))
 
 
 def _source_text(data: bytes | None) -> str | None:
@@ -2879,7 +2423,7 @@ class Reach:
     def first(self) -> bool:
         """Whether the judged tree declares the first configuration, the default branch holding none (ADR-8.2)."""
         form = self.configured[4]
-        return isinstance(form, Declaration) and form.first
+        return isinstance(form, Change) and form.first
 
     @kept_property
     def ledgers(self) -> LedgerView:
@@ -2903,7 +2447,7 @@ class Reach:
     def declares(self) -> tuple[str, ...]:
         """The keys of the registries the judged tree declares and the default branch does not."""
         bump = self.configured[4]
-        return bump.declares if isinstance(bump, Declaration) else ()
+        return bump.declares if isinstance(bump, Change) else ()
 
     @property
     def counted(self) -> Counted | None:
@@ -2914,7 +2458,7 @@ class Reach:
     def projection(self) -> Projection:
         tree, state, _, _, bump = self.configured
         return project(self.git, self.index, state, tree, self.ledgers, self.declares, self.drafting or self.first,
-                       bump.redeclares if isinstance(bump, Declaration) else (), self.observed)
+                       bump.redeclares if isinstance(bump, Change) else (), self.observed)
 
     @kept_property
     def stop(self) -> str | None:
@@ -2973,8 +2517,8 @@ class Reach:
         item = self.projection.undecided.get(key)
         if item is None:
             return None
-        return undecided_error(key, item, isinstance(bump, Declaration) and key in bump.declares, undo,
-                               isinstance(bump, Bump), self.earlier)
+        return undecided_error(key, item, isinstance(bump, Change) and key in bump.declares, undo,
+                               (isinstance(bump, Change) and bump.bumps), self.earlier)
 
 
 def shallow_refusal(git: Git, tree_label: str, overlay: dict[str, bytes] | None) -> Outcome:
@@ -5618,24 +5162,11 @@ class IgnoreLists:
 
 
 def ignore_lists(git: Git, state: DesiredState, tree: Tree, tree_label: str) -> IgnoreLists:
-    """The default branch's list and the judged tree's, read and intersected as `check` applies them; the
-    LSP door's semantic tokens read the same. With neither file present nothing applies, and the list-only
-    test, which lists the tree's differences, is not run."""
-    context = format_context(git)
-    source = state.coordinate if state.repair is None else state.repair.lenient_from
-    default_list = git.read_paths([f"{source}:{ignore.IGNORE_FILE}"])[f"{source}:{ignore.IGNORE_FILE}"] \
-        if source is not None else None
-    judged_list = default_list if tree_label == DEFAULT else tree.read(ignore.IGNORE_FILE)
-    default_entries, default_errors = ignore.read(default_list, context)
-    judged_entries, list_errors = ignore.read(judged_list, context)
-    present = default_list is not None or judged_list is not None
-    list_only = (present and tree_label != DEFAULT and state.coordinate is not None
-                 and only_list_differs(git, tree, state))
-    if list_only:
-        applies = ignore.applying((), judged_entries, True) if not list_errors else {}
-    else:
-        applies = ignore.applying(default_entries, judged_entries, False) if not (list_errors or default_errors) else {}
-    return IgnoreLists(present, judged_entries, list_errors, list_only, applies)
+    """The judged tree's own ignore list, as its configuration."""
+    data = tree.read(ignore.IGNORE_FILE)
+    entries, errors = ignore.read(data, format_context(git))
+    return IgnoreLists(data is not None, entries, errors, data is not None,
+                       ignore.applying((), entries, True) if not errors else {})
 
 
 def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cache: dict,
@@ -5711,8 +5242,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                        judged, snapshot=taken, unobserved=True)
     projection = reach.projection
     if reach.stop == STOP_UNDECIDED:
-        declares = bump.declares if isinstance(bump, Declaration) else ()
-        refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key), isinstance(bump, Bump),
+        declares = bump.declares if isinstance(bump, Change) else ()
+        refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key), (isinstance(bump, Change) and bump.bumps),
                                    reach.earlier) for key, item in projection.undecided.items()]
         return Outcome(coordinate, ledgers, _sorted(errors + refused + leftout.findings(leftout.files())), arms, judged,
                        fetched=said, snapshot=taken,
@@ -5781,7 +5312,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
 
     arms += list(ARMS[1:])
     allows_unfinished = tree.kind == "worktree" and proposed is None
-    adopted = (proposed is not None or allows_unfinished) and state.adopt_on_commit and not isinstance(bump, Bump)
+    adopted = (proposed is not None or allows_unfinished) and state.adopt_on_commit and not (isinstance(bump, Change) and bump.bumps)
     changes = names_changed(git, index, state, judgements)
     hooked = adopted_by_the_hook(git, index, state, tree, judgements, heads, changes) if adopted and proposed is None else None
     branch = branch_of(git, state, tree, proposed)
@@ -5822,7 +5353,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                 if changed is None or judgements[key].entries[item.number].path in changed]
     for key, registry in state.registries.items():
         found, broken = entry_errors(state, registry, judgements[key], tree, index, relinking, changes[key])
-        if isinstance(bump, Reform) and key in bump.reforms:
+        if isinstance(bump, Change) and key in bump.reforms:
             found = migrating_labels(git, cache, registry, tree, found)
         unaddressable.update(broken)
         errors += found
@@ -5851,10 +5382,10 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             flown.update((location, (registry, member)) for location, member in members.items())
     errors += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
                for error in drafted().document(entry_id).errors]
-    errors += removal_errors(git, state, bump.removes if isinstance(bump, Declaration) else (), heads, refs)
+    errors += removal_errors(git, state, bump.removes if isinstance(bump, Change) else (), heads, refs)
     errors += prefix_errors(git, state, refs)
     if named is not None:
-        renames = bump.renames if isinstance(bump, Declaration) else ()
+        renames = bump.renames if isinstance(bump, Change) else ()
         drafted_found, drafted_rows = named_draft_errors(state, named, moves, projection.shielded)
         errors += [error for error in name_errors(state, named, lasting=True, renames=renames)
                    if not (error.code == "E-NAME-UNREGISTERED" and error.location.rsplit(":", 1)[0] in drafted_rows
@@ -5894,7 +5425,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                   for path in rebound(judgements[key], judge_tree(registry, base_tree))} - changed
         changed |= others
         shaped += shapes(others)
-    if isinstance(bump, Bump):
+    if (isinstance(bump, Change) and bump.bumps):
         shaped = [replace(error, next=CAP_RAISED.sub("", error.next)) for error in shaped]
     errors = [error for error in errors + shaped if in_scope(error)]
     if flown and asked is None:
@@ -5939,11 +5470,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         table = table.restricted(lambda citation: citation.path in changed or edited.holds(citation.address))
         table = table if directives is None else replace(table, directives=directives)
     errors += [conflict_error(state, conflict) for conflict in table.conflicts]
-    carried_out, carried_history = carried_lists(state, bump)
-    table = table.restricted(lambda citation: not carried_out(citation.path, getattr(citation, "address", None)))
 
     def in_history(citation: Any) -> bool:
-        return state.in_history(citation.path) or carried_history(citation.path, getattr(citation, "address", None))
+        return state.in_history(citation.path)
     historic = table.restricted(in_history)
     table = table.restricted(lambda citation: not in_history(citation))
     errors += [refused_error(refused) for refused in table.refused]
@@ -5983,15 +5512,12 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     links = judge_links(index, git, tree, table, lambda path: not left_out(path), state.untracked_pattern, changed)
     errors += links.errors
     listed = None
-    if state.declares_history or state.carried is not None and state.carried.declares_history:
+    if state.declares_history:
         would = citation_verdicts(git, index, state, heads, tree, historic, judgements, unaddressable, judge_tree,
                                   drafted, historic=True, lasting=not allows_unfinished, named=named, fetched=fetched,
                                   located={(tree.kind, tree.commit): located}, skipped=None if history else set())
         would += [former_error(state, citation, lambda: drafted().granted, named) for citation in historic.former]
         listed = history_listing(historic, would)
-    declared = declared_finding(state, bump, tokens)
-    errors = [error for error in errors if not (declared(error) and error.path is not None
-                                                and (carried_out(error.path, None) or carried_history(error.path, None)))]
     errors += landing_drafting(git, state, tree, branch if tree.kind == "index" and proposed is None
                                else checked_out_branch(git, state) if tree.kind in ("worktree", "index") else None,
                                ungranted)
@@ -6006,10 +5532,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     lineage = None if changed is not None else any(error.code in LINEAGE_CODES
                                                    for error in [*kept, *(item.finding for item in ignored)])
     def is_debt(error: Diagnostic) -> bool:
-        return counted_as_debt(state, error) or state.carried is not None and declared(error) \
-            and counted_as_debt(state.carried, error)
+        return counted_as_debt(state, error)
 
-    holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
+    holds_debt = state.declares_debt
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
     kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed,
@@ -6065,7 +5590,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    horizon=horizon_notices(git, index, state, lambda _: reach.ledgers),
                    rewritten=rewriting.notices(kept) if rewriting is not None else {},
                    projected_rows=named is not None and state.names.key in projection.projected
-                   and not (isinstance(bump, Declaration) and state.names.key in bump.declares)
+                   and not (isinstance(bump, Change) and state.names.key in bump.declares)
                    and projected_only(git, state, named))
 
 
@@ -6147,8 +5672,7 @@ def with_outcomes(own: DesiredState, judging: DesiredState, more: Callable[[str]
                 "citation_history": (*state.citation_history, *more("history")),
                 "citation_debt": (*state.citation_debt, *more("debt"))}
 
-    carried = own.carried and replace(own.carried, **lists(judging.carried or judging))
-    return replace(own, **lists(judging), carried=carried)
+    return replace(own, **lists(judging))
 
 
 def outcomes_before(own: DesiredState, judging: DesiredState, base: Tree, tree: Tree) -> DesiredState:
@@ -6271,7 +5795,7 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
     held = [olds[path] for path in files if present[olds[path]] is not None]
 
     def listing(judging: DesiredState | None) -> DesiredState | None:
-        return None if judging is None else replace(judging, citation_debt=tuple(held), carried=listing(judging.carried))
+        return None if judging is None else replace(judging, citation_debt=tuple(held))
 
     with leftout.of(at_base):
         before = _identities(_debt_judgement(git, index, cache, view, reach, at_base, listing(state), bump, held,
@@ -6517,28 +6041,8 @@ def folder_debt_next(folder: str, files: dict[str, str | None], holding: set[str
     return DEBT_FOLDER_NEXT.replace("{files}", files_said)
 
 
-def _declared_prefixes(state: DesiredState, bump: Form | None) -> tuple[list[Registry], list[str]]:
-    """The registries the judged declaration adds (ADR-8.2) and their prefixes, the Global registry's when it adds
-    `[global]`; none outside a declaration."""
-    if not isinstance(bump, Declaration) or state.carried is None:
-        return [], []
-    added = [state.registries[key] for key in bump.declares if key in state.registries]
-    prefixes = [registry.prefix for registry in added]
-    if state.names is not None and state.names.key in bump.declares:
-        prefixes.append(state.names.prefix)
-    return added, prefixes
-
-
 def _of_prefixes(address: Any, prefixes: list[str]) -> bool:
     return isinstance(address, str) and any(address.startswith(prefix + "-") for prefix in prefixes)
-
-
-def declared_finding(state: DesiredState, bump: Form | None, tokens: dict[str, Any]) -> Callable[[Diagnostic], bool]:
-    """Whether a finding is of a Registry the judged declaration adds (ADR-8.2), whose outcomes the declaration carries:
-    a C4 finding whose Citation, name or lookalike (`tokens`, by location) is of that Registry's prefix, the Global
-    registry's when it adds `[global]`, or a C5 finding located in its storage. None is, outside a declaration."""
-    added, prefixes = _declared_prefixes(state, bump)
-    return findings_of(added, prefixes, tokens)
 
 
 def registries_findings(state: DesiredState, keys: Iterable[str], tokens: dict[str, Any]
@@ -6567,28 +6071,6 @@ def findings_of(added: list[Registry], prefixes: list[str], tokens: dict[str, An
         return error.code.startswith("E-CITE-") and _of_prefixes(getattr(tokens.get(error.location), "address", None),
                                                                  prefixes)
     return of
-
-
-def carried_lists(state: DesiredState, bump: Form | None
-                  ) -> tuple[Callable[[str, Any], bool], Callable[[str, Any], bool]]:
-    """What a declaration's own `citations.exclude` and `citations.history` take (ADR-8.2, a declaration carries its
-    own outcomes): two tests of a path and an Address, None for a finding already known to be the declaration's, each
-    true where the Address is of a declared prefix and the judged tree's own list matches the path while the Desired
-    state's does not. Outside a declaration neither ever holds."""
-    _, prefixes = _declared_prefixes(state, bump)
-    if not prefixes:
-        return (lambda path, address: False), (lambda path, address: False)
-    own = state.carried
-
-    def ours(address: Any) -> bool:
-        return address is None or _of_prefixes(address, prefixes)
-
-    def out(path: str, address: Any) -> bool:
-        return ours(address) and own.citation_excluded(path) and not state.citation_excluded(path)
-
-    def history(path: str, address: Any) -> bool:
-        return ours(address) and own.in_history(path) and not state.in_history(path) and not out(path, address)
-    return out, history
 
 
 def debt_code(error: Diagnostic) -> bool:
@@ -6641,77 +6123,6 @@ def allowed_unfinished(error: Diagnostic, drafted: Callable[[], Drafts]) -> bool
     `UNFINISHED_CODES`, a Provisional id among them only where a draft of the tree states it; a Provisional id
     no draft states is refused in the working tree too."""
     return error.code in UNFINISHED_CODES and (error.code != "E-CITE-PROVISIONAL" or error.found in drafted().stated)
-
-
-def only_list_differs(git: Git, tree: Tree, state: DesiredState) -> bool:
-    """Whether `tree` differs from the default branch's commit only at `.tessera/ignore.toml` (the list-only
-    change): `only_file_differs`."""
-    return only_file_differs(git, tree, state, ignore.IGNORE_FILE)
-
-
-def only_file_differs(git: Git, tree: Tree, state: DesiredState, only: str) -> bool:
-    """Whether `tree` lists the same paths as the default branch's commit (`state.coordinate`), each with the same blob
-    and mode, the file `only` aside, and its `only` differs from the commit's (the list-only change; ADR-8.2,
-    the outcome-only change): a tree equal to the commit is none. The paths compared are those the
-    judgement reads, the ones the stamp counts: of the working tree's untracked files and editor buffers,
-    those `untracked_read` names, so an untracked file nothing reads changes neither the stamp nor the list."""
-    commit = state.coordinate
-    spec = f"{commit}:{only}"
-    if tree.read(only) == git.read_paths([spec])[spec]:
-        return False
-    if tree.kind == "commit":
-        out = git.check("diff-tree", "-r", "--name-only", "--no-renames", "-z", commit, tree.commit).stdout
-    elif tree.kind == "index":
-        out = git.check("diff-index", "--cached", "--name-only", "--no-renames", "-z", commit).stdout
-    else:
-        out = git.check("diff-index", "--name-only", "--no-renames", "-z", commit).stdout
-    paths = {raw.decode("utf-8", "surrogateescape") for raw in out.split(b"\0") if raw}
-    unread: set[str] = set()
-    if tree.kind == "worktree":
-        others = {raw.decode("utf-8", "surrogateescape") for raw in
-                  git.check("ls-files", "-z", "--others", "--exclude-standard").stdout.split(b"\0") if raw}
-        read = untracked_read(state, others)
-        unread = others - read
-        paths = _differing_files(git, commit, (paths | read) - {only})
-    overlay = sorted((path for path in (tree.overlay if tree.kind == "worktree" else {}) if path not in unread),
-                     key=lambda path: path.encode("utf-8", "surrogateescape"))
-    if overlay:
-        committed: dict[str, str] = {}
-        for record in git.check("ls-tree", "-z", "--full-tree", commit, "--", *overlay).stdout.split(b"\0"):
-            if record:
-                meta, _, path = record.partition(b"\t")
-                committed[path.decode("utf-8", "surrogateescape")] = meta.decode("ascii").split()[2]
-        buffers = tree.blobs(overlay)
-        paths |= {path for path in overlay if buffers[path] != committed.get(path)}
-    return paths <= {only}
-
-
-def _differing_files(git: Git, commit: str, paths: set[str]) -> set[str]:
-    """The working-tree paths among `paths` (those `diff-index` names, whose stat may merely be stale) whose bytes or
-    mode (unless `core.fileMode` is false, as git itself reads it) differ from `commit`'s, read without refreshing the
-    index: a validator never writes."""
-    if not paths:
-        return set()
-    listed = sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
-    committed: dict[str, tuple[str, str]] = {}
-    for record in git.check("ls-tree", "-r", "-z", "--full-tree", commit).stdout.split(b"\0"):
-        if record:
-            meta, _, name = record.partition(b"\t")
-            if (path := name.decode("utf-8", "surrogateescape")) in paths:
-                mode, _, blob = meta.decode("ascii").split()
-                committed[path] = (mode, blob)
-    regular = [path for path in listed if path in committed and clonefiles.regular(git.worktree / path)]
-    hashed = git.hashed(regular, lambda path: clonefiles.content(git.worktree / path)) if regular else {}
-    modes = git.run("config", "--bool", "core.fileMode").stdout.strip() != b"false"
-    differ = set()
-    for path in listed:
-        if path not in hashed:
-            differ.add(path)
-            continue
-        mode = "100755" if clonefiles.runs(git.worktree / path) else "100644"
-        if hashed[path] != committed[path][1] or (modes and mode != committed[path][0]):
-            differ.add(path)
-    return differ
 
 
 def _sorted(errors: list[Diagnostic]) -> list[Diagnostic]:
