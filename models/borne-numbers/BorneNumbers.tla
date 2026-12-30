@@ -6,8 +6,7 @@
 (* each document of the Default branch, what its name states.               *)
 (*   none      no number                                                    *)
 (*   <<"t",n>> n, read by the naming that the Registry declares             *)
-(*   <<"s",n>> n, by its own name alone, for sure                           *)
-(*   <<"m",n>> maybe n                                                      *)
+(*   <<"h",n>> its name holds n, and the declared naming does not read it   *)
 (* Two clones fetch, decide, push with a lease, and read back. Meanwhile    *)
 (* anybody lands a file by hand or renames one. TLC tries every order.      *)
 (*                                                                          *)
@@ -35,11 +34,11 @@ vars == <<main, led, at, told, said, late, was, hands>>
 Docs == 1..D
 none == <<"n", 0>>
 gone == <<"g", 0>>           \* the document is not on the Default branch
-Names == {none} \cup ({"t", "s", "m"} \X (1..R))
+Names == {none} \cup ({"t", "h"} \X (1..R))
 Max(S) == CHOOSE x \in S : \A y \in S : y <= x
 
 Borne(m) == IF Broken = "the declared naming alone" THEN {m[d][2] : d \in {e \in Docs : m[e][1] = "t"}}
-            ELSE {m[d][2] : d \in {e \in Docs : m[e][1] \in {"t", "s", "m"}}}
+            ELSE {m[d][2] : d \in {e \in Docs : m[e][1] \in {"t", "h"}}}
 Rows(l) == {n \in 1..N : l.row[n] # 0}
 Holds(l, d) == \E n \in 1..N : l.row[n] = d
 \* A number read by the declared naming, above the counter and in no row, stops a grant (AC-621).
@@ -52,12 +51,10 @@ Kth(S, k) == CHOOSE n \in S : Cardinality({y \in S : y < n}) = k - 1
 (* THE RULE, one function of what was fetched: the documents T of an act, of which P by their own path. *)
 Claims(m, T) == {d \in T : m[d][1] = "t"}
 Counted(m, T, P) == {d \in T : \/ m[d][1] \in {"n", "g"}
-                               \/ m[d][1] = "m" /\ (d \in P \/ Broken = "a folder numbers a maybe")
-                               \/ m[d][1] = "s" /\ Broken = "a sure name gets the next number"}
+                               \/ m[d][1] = "h" /\ (d \in P \/ Broken = "a folder numbers a name not read")}
 Refused(m, l, T) ==
-  \/ \E d \in T : m[d][1] = "s" /\ Broken # "a sure name gets the next number"
-  \/ \E d \in Claims(m, T) : \/ l.row[m[d][2]] # 0
-                             \/ \E e \in Docs \ {d} : m[e] = m[d]
+  \E d \in Claims(m, T) : \/ l.row[m[d][2]] # 0
+                          \/ \E e \in Docs \ {d} : m[e] = m[d]
 Given(m, l, T, P) ==
   LET top == Max({l.cnt} \cup {m[d][2] : d \in Claims(m, T)})
       new == Counted(m, T, P)
@@ -84,7 +81,7 @@ Act(c, T, P) ==
      /\ Given(m, l, T, P) # {}
      /\ Counted(m, T, P) # {} => ~\E d \in Docs \ T : m[d][1] = "t" /\ m[d][2] > l.cnt /\ l.row[m[d][2]] = 0
      /\ at' = [at EXCEPT ![c].op = Given(m, l, T, P)]
-     /\ said' = said \cup {d \in P : m[d][1] = "m"}
+     /\ said' = said \cup {d \in P : m[d][1] = "h"}
   /\ UNCHANGED <<main, led, told, late, was, hands>>
 
 Unheld(c) == {d \in Docs : at[c].view.m[d] # gone /\ ~Holds(at[c].view.l, d)}

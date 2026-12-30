@@ -307,20 +307,20 @@ Tessera must work on their documents as they are, without guessing.
   by its recorded locator; its name states no number, so nothing contradicts it. **What breaks if this is wrong:**
   read as numbers, five dated audits are five files stating 2026, and every route that numbers them, a proposal or a
   `next:`, ends in `E-CONVERGE-DUPLICATE` or grants a date as an id for good.
-- **The number a document bears** (AC-draft-38e81b-1; decided, not built). It is read from the file's own name alone, by one
-  function. The name is taken without its ending. For a `README` or an `index` file, whatever its ending, it is
-  the name of the folder that holds it.
-  - **The form.** The name begins with the Registry's prefix or a Former prefix, in any case, then at most one of `-`,
-    `_`, `.` and a space, or with neither. Digits follow, reading a number of 1 or more. `adr002-x.md`,
-    `BEP20.md`, `0002_x.md`, `07.md`, `0003-x.rst` and `0001/README.md` each bear a number.
-  - **It is doubtful, and never settled by `tessr`, in three cases.** A letter follows the digits (`0229a.md`, `5A.md`).
-    A second number follows a dot (`2.0-x.md`). The digits are a date of eight, `20250131-x.md`. Such a name may state a
-    number, and a person says which.
-  - **It states none** where the number is 0, where the digits open a date lead, below, or where two letters or more
-    follow digits that neither the prefix nor a 0 opens, as in `2fa-login.md`.
-  - **A Registry at the root** reads the names at the root and the folders that directly hold a `README` or an `index`
-    file, never a file further down.
-  - **Not read.** A heading, a front-matter field, the text of a document, and a likeness between two names.
+- **The number a document bears** (AC-draft-38e81b-1; decided, not built) is the one that its Registry's declaration reads in its
+  name. The declared form decides alone, and nobody is asked about a name that it reads.
+  - **The file-name template reads first**, and names every new document.
+  - **`candidates = "numbered"`** (ADR-5.2) then reads any other name that holds a number. It takes the number after the
+    Registry's prefix or a Former prefix, in any case, with at most one of `-`, `_`, `.` and a space between them. Where
+    the name holds no such number, it takes the first one, unless a date written `2024-01-12` or `2024-01` opens the
+    name. The text around it may be anything, and its digits may be of any length: `adr002-x.md` bears 2,
+    `d7-b-report.md` 7, `0229a.md` 229, `2024-01-12-adr-7.md` 7 and `20250131-x.md` 20250131.
+  - **What that reading leaves out.** The ending of the name, a date so written, a number of 0 and a provisional id. For
+    a `README` or an `index` file it reads the name of the folder that holds it. It reads no heading, no front-matter
+    field and no text.
+  - **A name that holds a number the declaration does not read** bears none. The same function finds that number, for
+    three uses: a grant passes over it (ADR-2.2), the adoption of a folder leaves the file aside (ADR-5.2), and a
+    declaration asks about it (ADR-26.2.21).
 - **Label shapes**: `number` (`4`, `4.1`), `section` (`7a`, `14a.1`, RUL-49), `code` (`D4`), and
   `token` (for delimited syntaxes such as `{#d4}`). An anchored or labelled node has exactly one
   Address; its slug path stops resolving (RUL-30). Anchors may stand on list items (RUL-31).
@@ -471,11 +471,9 @@ Tessera must work on their documents as they are, without guessing.
 - **Why a year is never proposed**: a rename line run as printed grants the number its new name states, for
   good, at the adoption after it; `notes/2026-01-standup.md -> notes/NOTE-2026.md` would make a standup
   `NOTE-2026`. A withheld line costs one hand rename; a false one costs an id.
-- **Why a name states its number whatever the templates** (AC-draft-38e81b-1): `adr_02.md`, `spec-2-wire-format.md` and `Spec
-  03.md` open with the Registry's own prefix and one number. Read as stating none, each was given another number for
-  good, in silence, and a mint gave its own to a new document. A rename line that keeps 2 is read by a person before it
-  runs. Over the file names of 42 public repositories, the names it misread were almost all those of images
-  and annexes, which bar a number and get none.
+- **Why a declaration, and no list of doubtful names** (AC-draft-38e81b-1): `0229a.md` may be 229 or no record, and no rule on
+  names tells which. The person who declares the form knows. A list of doubtful forms would have to be read by every
+  command, for ever. Asked once, at the declaration, the doubt has one place.
 
 - **Portable names**: a Registry valid on Linux must not break a Windows checkout or collide on a
   case-insensitive filesystem (NTFS, and APFS by default), and validity must be a function of the
@@ -545,7 +543,7 @@ Tessera must work on their documents as they are, without guessing.
 - AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 - AC-347 — setup detect reads only what a template reads: padding from the number field, no date as a number, no number twice, and no proposal it would refuse
 - AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
-- AC-draft-38e81b-1 — A document bears the number its own name states, whatever the naming its Registry declares
+- AC-draft-38e81b-1 — A document bears the number that its Registry's declaration reads in its name
 - AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 - AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
 - AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes

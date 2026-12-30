@@ -19873,38 +19873,41 @@ Decided, not built: the native command.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
 
-## AC-draft-38e81b-1 — A document bears the number its own name states, whatever the naming its Registry declares
+## AC-draft-38e81b-1 — A document bears the number that its Registry's declaration reads in its name
 
-Decided, not built: the reading.
+Decided, not built: `candidates = "numbered"`, and the reading.
 
-The function `own_number` takes the Registry's prefixes and a path inside its storage. It returns no number, a sure
-number, or a doubtful number with its reason. It reads neither the file nor the disk.
-
-- **Sure.** Under the prefix `ADR`, `adr002-x.md`, `ADR002.md`, `adr_02.md`, `Adr 2.md`, `0002_x.md`, `2.md`,
-  `02-x.rst`, `0002/README.md`, `adr-2-x/index.mdx` and `archive/0002-x.md` give 2.
-- **Doubtful.** `0229a.md` gives 229, `5A.md` gives 5, `2.0-x.md` gives 2, and `20250131-x.md` gives 20250131, each with
-  its reason.
-- **None.** `0000-template.md`, `2026-08-18-v1.md`, `2026-01-x.md`, `2fa-login.md`, `notes.md`, `x-2.md` and `README.md`
-  give none, and so does `0002/annex.md`, whose folder alone bears a number.
+- **The template first.** Under `file_name = "{PREFIX}-{n}.md"` and no `candidates`, `ADR-7.md` bears 7, and
+  `adr002-x.md` and `0229a.md` bear none.
+- **Any name that holds a number.** With `candidates = "numbered"` beside it, `ADR-7.md` still bears 7. `adr002-x.md`,
+  `ADR002.md`, `Adr 2.md`, `0002_x.md`, `x-2.md`, `0002/README.md`, `adr-2-x/index.md` and `archive/0002-x.md` bear 2.
+  `2024-01-12-adr-7.md` and `v3-adr-7.md` bear 7, `0229a.md` 229, `d9-b-report.md` 9 and `20250131-x.md` 20250131. No
+  command asks about one of them.
+- **None.** `0000-template.md`, `2026-08-18-v1.md`, `notes-2026-08.md`, `notes.md`, `ADR-draft-3f9a1c-1.md` and
+  `README.md` at the storage path bear none, under both, and are no candidates under `"numbered"`.
 - **Every short name.** For each name of 1 to 6 characters over `A`, `d`, `0`, `1`, `-`, `_`, `.` and a space, followed
-  by `.md`, under the prefix `A`, the function gives the leading number that a reference of ten lines gives. Where it is
-  sure, the template that the name gives (ADR-26.2.21) reads the same number from it. That is 299,592 names.
-- **One reader.** The grant, the adoption, `setup detect`, `check` and `init` take a name's number from this function
-  or from the declared template, and from nothing else.
+  by `.md`, under the prefix `A`, the reading of `"numbered"` gives the number that a reference written apart gives.
+  That is 299,592 names.
+- **One reader.** Every command takes a document's number from one method of its Registry, and no module but its own
+  calls the declared template's `parse`.
+- **Where it is refused.** `candidates = "numbered"` with `path = "."`, or around the storage of another Registry, is
+  refused `E-CONFIG-SEMANTIC` as `"all"` is.
 
-## AC-draft-38e81b-2 — No grant gives a number that a document of the folder bears
+## AC-draft-38e81b-2 — No grant gives a number that a document of the folder bears or holds in its name
 
 Decided, not built: the grant.
 
 - **The case met first.** `docs/adr`, declared `{n:04}-{title}.md`, holds `0001-a.md`, `0002-b.md` and `0003-c.md`,
   adopted, and `ADR-004-queue.md`. `tessr mint adr "Search"` gives `ADR-5`, exit 0, and says once `ADR-4 is not given:
-  docs/adr/ADR-004-queue.md bears it`. So it does with `0004-queue.rst`, `archive/0004-queue.md` under `candidates =
-  "named"`, `0004a-queue.md`, and two files that state 4 and are excluded.
+  docs/adr/ADR-004-queue.md holds it in its name`. So it does with `0004-queue.rst`, `archive/0004-queue.md` under
+  `candidates = "named"`, `0004a-queue.md`, and two files that state 4 and are excluded. With `img-4.png` alone it gives
+  `ADR-4`.
 - **Every act.** An adoption of a file that states no number gives `ADR-5` there. So does the commit hook's adoption
   under `policy.adopt_on_commit`, a validation of a draft, and the `--plan` of each. In Local mode the local branch is
   read.
 - **It hides no landed number.** With the counter at 2, `ADR-003-q.md` and `0005-hand.md` landed by hand, the mint is
-  refused `E-ALLOC-LANDED`, naming `ADR-5`, as it is without `ADR-003-q.md`.
+  refused `E-ALLOC-LANDED`, naming `ADR-5`, as it is without `ADR-003-q.md`. Under `candidates = "numbered"`,
+  `adr009-z.md` landed by hand refuses it too, naming `ADR-9`.
 - **A removed number is given to no other document.** `005-old.md`, written by hand, landed and was removed, then
   `007-seven.md` landed. `005-other.md` is refused `E-ADOPT-NUMBER-TAKEN`, and nothing is adopted, whether it is adopted
   alone, together with `007-seven.md`, or once `ADR-7` is claimed. So it is where the first Ledger recorded `ADR-5`
@@ -19924,76 +19927,75 @@ Decided, not built: the grant.
   docs/adr/another.md --plan`.
 - **A file that lands in between.** `0004-queue.rst` lands after the fetch of a mint and before its push. The mint is
   refused, writes no file, and the next one gives `ADR-5`.
-- **Every small case.** `decide` is called on each case of three files, each stating none, or one of 1 to 3 by the
-  declared naming, for sure, or doubtfully. The Ledger holds any rows and any counter up to 3, each number may have
-  landed for a document since removed, and the act is a mint, the adoption of the folder or that of one path. That is
-  1,315,240 cases. In each, a number is given to one document. It is given to no document while another alone bears it.
-  No document that bears one for sure gets another, and one that may bear one gets another by its own path alone. A file
-  that the act names and that gets nothing is refused or asked about.
+- **Every small case.** `decide` is called on each case of three files. Each name holds no number, or one of 1 to 3 that
+  the declaration reads, that it does not read, or that stands in a file it leaves out. The Ledger holds any rows and
+  any counter up to 3, each number may have landed for a document since removed, and the act is a mint, the adoption of
+  the folder or that of one path. That is 1,315,240 cases. In each, a number is given to one document. It is given to no
+  document while another alone bears it. No document that bears one gets another, and one whose name holds a number not
+  read gets another by its own path alone. A file that the act names and that gets nothing is refused or asked about.
 - **Every history.** The model `models/borne-numbers/BorneNumbers.tla` holds `Kept`, `First` and `Once` over all its
   histories of two clones, three documents and one landing or rename by hand. Each `broken-*.cfg`, one rule taken out,
-  ends in the violation that its first line names. For one clone, two
-  documents, names that state 1 or nothing and one act by hand, TLC writes the whole graph: 8,306 states and the 15,871
-  steps between them. Each step, run in the code with a stand-in for the remote, ends in the state the model gives.
+  ends in the violation that its first line names. For one clone, two documents, names that hold 1 or nothing and one
+  act by hand, TLC writes the whole graph: 6,492 states and the 12,164 steps between them. Each step, run in the code
+  with a stand-in for the remote, ends in the state the model gives.
 - **No way round.** `build_child` and `build_initial` refuse a new row that no `Grant` names, and no module but
   `decide`'s own makes a `Grant`.
 - **The common case.** In a folder of 1,000 files named `0001-x.md` to `1000-x.md`, a mint starts the git processes it
   started before, and prints the same bytes.
 
-## AC-draft-38e81b-3 — An adoption never gives another number to a document that bears one, and says so once for a folder
+## AC-draft-38e81b-3 — A numbered file is adopted where it is, at its number, and a number not read is never taken away in silence
 
 Decided, not built: the adoption.
 
-- **A sure number is kept.** Under `{PREFIX}-{n}.md`, `tessr adopt BEPs/BEP20.md` is refused `E-ADOPT-NAME-NUMBER`. Its
-  `next:` starts `to adopt it as BEP-20, the number its name states: git mv BEPs/BEP20.md BEPs/BEP-20.md && tessr adopt
-  BEPs/BEP-20.md --plan`. Run as printed, then applied, it adopts `BEP-20`.
-- **A name with no title takes the heading's.** Under `{PREFIX}-{n}-{title}.md`, the rename of `ADR-4.md`, headed `# Use
-  Kafka`, is `ADR-4-use-kafka.md`, for `adopt`, `check` and `setup detect` alike. A file with no heading keeps the
-  choice of AC-215.
-- **One refusal for a folder.** `tessr adopt BEPs`, over 52 such files, prints one refusal: `52 files of BEPs bear a
-  number that {PREFIX}-{n}.md does not read, BEPs/BEP1.md (BEP-1) first; nothing is adopted`. Its `next:` is `tessr
-  setup detect beps --plan prints the rename that keeps each number; if they are no records: exclude them in
-  registries.beps.storage.exclude`. The 52 renames run as printed and landed, the adoption gives each file its number.
-- **A doubtful number is asked about.** `tessr adopt rfd`, over `0229a-x.md` and `notes.md`, adopts `notes.md` alone and
-  prints `withheld<TAB>rfd/0229a-x.md<TAB>(the name may state RFD-229: a letter follows its digits; if it is a record of
-  rfd, adopt it by its path)`. `tessr adopt rfd/0229a-x.md` gives it the next number.
-- **Another numbering, glued.** In a Registry of prefix `DEC`, `adr001-x.md` is withheld as `adr-1-x.md` is (AC-174),
-  and `rfc7231.md` is not.
+- **In place.** `BEPs`, prefix `BEP`, `candidates = "numbered"`, holds `BEP1.md`, `BEP-3.md`, `BEP20.md`, `BEP-225.md`
+  and `README.md`. The first convergence adopts `BEP-1`, `BEP-3`, `BEP-20` and `BEP-225`, and `git status` lists no
+  file. The next mint writes `BEPs/BEP-226.md`, and `tessr check` exits 0. `README.md` is no candidate.
+- **Any text.** So it is for `2024-01-12-adr-7.md`, `0229a-t.md`, `d9-b-report.md`, `20250131-x.md` and
+  `archive/0005-e.md` in one folder, adopted as 7, 229, 9, 20250131 and 5. The next mint gives 20250132.
+- **Two styles, one number.** `0004-x.md` and `ADR-004-y.md` under `"numbered"` are refused `E-CONVERGE-DUPLICATE`, and
+  asked about by a declaration that writes that value, as `0004-x.md` and `0004-y.md` are. Neither is adopted by
+  default.
+- **Not read, so left aside.** Under `{n:04}-{title}.md` and no `candidates`, `tessr adopt docs/adr` over `plain.md` and
+  `ADR-004-queue.md` adopts `plain.md`. It prints `withheld 1 file of docs/adr whose name holds a number that
+  {n:04}-{title}.md does not read: docs/adr/ADR-004-queue.md holds 4`. Its `next:` is `to take each number from its
+  name: candidates = "numbered" in [registries.adr.storage]; if it is no record: exclude it in
+  registries.adr.storage.exclude; if it is a record of another number: tessr adopt docs/adr/ADR-004-queue.md --plan`.
+  Over 52 such files it is still one line. The commit hook's adoption leaves them aside too.
+- **By its own path.** `tessr adopt docs/adr/ADR-004-queue.md` gives it the next number, which is not 4, and prints
+  `(not numbered: the name holds 4)`. No command prints `E-ADOPT-NAME-NUMBER`, and `setup detect` prints no `rename:`
+  line.
+- **Once adopted.** `adr003-y.md`, bound as `ADR-3` under `"numbered"` and moved to `adr009-y.md`, is refused
+  `E-ENTRY-NAME`. Moved to `queue.md`, it stays `ADR-3` and `tessr check` exits 0.
 
-## AC-draft-38e81b-4 — A declaration proposes the naming the files bear, asks once whether dates are numbers, and names what it does not read
+## AC-draft-38e81b-4 — A declaration asks once for a folder whether its names give the numbers, and shows what it read
 
 Decided, not built: the declaration.
 
-- **The namings.** `tessr setup declare`, `init` and `setup detect` propose the template at the right for a folder of
-  three files named as at the left. The first adoption keeps each number, the next mint follows the greatest, and `tessr
-  check` exits 0.
-
-  | Names | Template |
-  |---|---|
-  | `adr002-x.md` | `adr{n:03}-{title}.md` |
-  | `0002_x.md` | `{n:04}_{title}.md` |
-  | `02.md` | `{n:02}.md` |
-  | `0002/README.md` | `{n:04}/README.md` |
-  | `CIP-0002/README.md` | `{PREFIX}-{n:04}/README.md` |
-  | `gep-1016/index.md` | `gep-{n}/index.md` |
-
-- **What a fixed candidate numbers is unchanged.** A folder of `0001-x.md` files, and one that mixes 69 `BEP-3.md` and
-  52 `BEP3.md`, keep today's template. No template holds a subfolder's name.
-- **Annexes.** With `0002/annex.md` beside `0001/README.md` and `0002/README.md`, the proposal declares `candidates =
-  "named"`, and the annex gets no number.
-- **What gets no entry, once.** A folder that also holds `0003-c.rst`, `0004-d.mediawiki` and, under `candidates =
-  "named"`, `archive/0005-e.md` prints one line: `borne: 3 files bear a number and get no entry: proposals/0003-c.rst,
-  proposals/0004-d.mediawiki, proposals/archive/0005-e.md (2 are not markdown, 1 lies outside the naming); no new
-  document gets these numbers`. Past three files it names three and counts them all. It is absent where an Entry
-  holds each number.
-- **Dates.** Over `20240901-a.md`, `20241001-b.md` and `20250131-c.md`, a terminal asks one question: `docs/adr: 3 files
-  are named by a date, as 20240901-a.md. Is the date their number? The next document would be ADR-20250132. [y/N]`. `y`
-  drafts `{n}-{title}.md`. Enter, `--defaults` and a run with no terminal number none, and the last two print `dates: 3
-  files are named by a date and not numbered; if the date is their number: file_name = "{n}-{title}.md" in
-  [registries.adr.storage]`. A Registry that declares such a template asks nothing and changes nothing.
-- **`init`'s last line works.** Where a file bears a sure number, it is `<n> files bear a number that the naming does
-  not read (<first> …)`, its `next:` `tessr setup detect --plan`. Where one is doubtful, it is one line for a folder and
-  a reason, its `next:` the adoption of one path.
+- **The question.** Over `adr002-x.md`, `adr003-y.md` and `adr005-z.md`, `tessr init` at a terminal asks `docs/adr: 3
+  files hold a number that {PREFIX}-{n}.md does not read: adr002-x.md as 2, adr003-y.md as 3, adr005-z.md as 5. Take
+  each number from its name? The next document would be ADR-6. [y/N]`. Past three files it shows three and counts them
+  all. `y` drafts `candidates = "numbered"`. `tessr setup declare` and `setup detect` ask the same, and `setup declare
+  --candidates numbered` asks nothing.
+- **No answer.** Enter, `--defaults` and a run with no terminal draft no `candidates`, and print those facts on one
+  `names:` line that ends with `to take them: candidates = "numbered" in [registries.adr.storage]`. No number is taken.
+- **Dates.** Over `20240901-a.md` and `20250131-c.md`, the same question names `20240901-a.md as 20240901` and
+  `ADR-20250132`. `y` drafts `{n}-{title}.md`, and no answer drafts the default template.
+- **Not asked.** Where one file alone holds a number not read, where the reading would give one number to two files, as
+  `CIP-0001/README.md` and `CIP-0001/CIP-0001.md`, or where `adr002-x.md` is the Entry `ADR-1`, no question is asked.
+  One `names:` line gives the reason and the first files.
+- **Declared, never asked.** A Registry that declares `candidates = "numbered"`, or a template that reads the dates,
+  gets no question from any command, and its declaration is not changed.
+- **More templates.** Folders of `01.md` and `02.md`, of `CIP-0001/README.md` and `CIP-0002/README.md`, and of
+  `0001/README.md` and `0002/README.md` are proposed `{n:02}.md`, `{PREFIX}-{n:04}/README.md` and `{n:04}/README.md`. A
+  folder that a candidate of before numbers keeps its proposal.
+- **One document.** `docs/notes/0001-first.md` and `docs/plans/0001-a.md`, each the one numbered file of its folder, get
+  one line from `tessr init`, `not proposed: 2 folders hold one numbered document each (docs/notes, docs/plans); to
+  declare one: tessr setup declare <folder> --prefix <PREFIX>`, and no question.
+  `docs/adr/0001-record-architecture-decisions.md` alone is still drafted as `adr`, with `{n:04}-{title}.md`.
+- **What gets no entry, once.** A folder of `0001-a.md` and `0002-b.md` that also holds `0003-c.rst`, `0004-d.mediawiki`
+  and, under `candidates = "named"`, `archive/0005-e.md` prints one line: `no entry: 3 files hold a number and get none:
+  proposals/0003-c.rst, proposals/0004-d.mediawiki, proposals/archive/0005-e.md (2 are not markdown, 1 lies outside the
+  naming); no new document gets these numbers`. It is absent where an Entry holds each number.
 
 ## AC-draft-38e81b-5 — Before the first numbers are started, a number that only the history bears is named
 

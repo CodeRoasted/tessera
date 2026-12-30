@@ -55,10 +55,10 @@ guessing which file a vanished one became.
   - **The User guide, once built.** UG-14.1's paragraph on the `exclude` list says that the four names are left
     out with or without a pattern, UG-2.1 names the four among the files `adopt` passes over, and UG-2.1 keeps its
     `excluded` line.
-- **A Registry may share its folder, the root included** (RUL-182.1, from the second quickstart
-  run, where 17 decision records, `adr-001-use-adrs.md` to `adr-017-…`, stood at the repository root beside its
-  `README.md` and were adopted only by a move). A directory storage declares `candidates`, `"all"` by default, or
-  `"named"`:
+- **A Registry may share its folder, the root included** (RUL-182.1, from the second quickstart run, where 17 decision
+  records, `adr-001-use-adrs.md` to `adr-017-…`, stood at the repository root beside its `README.md` and were adopted
+  only by a move). A directory storage declares `candidates`, `"all"` by default, `"named"`, or `"numbered"` (*A name
+  never contradicts its id*, below):
   - **`"all"`** is today's rule (UG-15.3): every `.md` file under the path, at any depth, is a candidate, the four
     names above aside, and an unnumbered one is adopted under the counter's next number.
   - **`"named"`**: a candidate is exactly a file whose Locator the file-name template matches (UGD-16.1, step 2), less a
@@ -111,24 +111,24 @@ guessing which file a vanished one became.
     number as the name notice below reads one (amended on 2026-11-30), `git mv <file> <rendering> && tessr adopt
     <rendering>` (`mv` for a file the index does not hold), else `rename it as <template> names a record, then adopt
     it there: git mv <path> <new path> && tessr adopt <new path>`.
-  - **A file that states the prefix off the template is a finding** (RUL-183.2). Under `"named"`,
-    a markdown file where the template names files (directly at the path, for a template with no `/`) whose name
-    states the Registry's prefix, or a Former prefix, with a number, and which the template does not name, is refused
-    `E-FORM-NAME` by C3, at the file: `<path>: the name states <PREFIX> and the number <n>, and the template of
-    registry <key>, <template>, does not name it, so the file is no record; expected a name the template names, found
-    <name>`. A name states the prefix as ADR-26.2.21 reads one: it begins with the prefix, in its case or in
-    lowercase, then `-`, `_` or a space, then digits, so `ADR-018-cache.md` and `adr_018.md` state `ADR` and 18, and
-    `adr-template.md` states nothing and raises nothing. The file is no candidate and is never adopted on its own: the
-    commit hook's adoption, under `policy.adopt_on_commit` too, and the adoption of the folder pass over it, and
-    `tessr adopt` refuses it as the bullet above says. Its `next:` renames it, as `E-ADOPT-NAME-NUMBER`'s does: `to
-    adopt it as <id>, the number its name states: git mv <path> <rendering> && tessr adopt <rendering>`, the rendering
-    being the template's for the stated number with the title the old name held, while no Ledger row and no other
-    candidate holds that number and the target is free and portable (`mv` for a file the index does not hold); else
-    `rename it to a name <template> names, or to one that states no <PREFIX>`; then, for a file that is no record, `;
-    or exclude it (registries.<key>.storage.exclude)`. Under `"all"` such a file is a candidate already, and its
-    adoption is refused as *A name never contradicts its id* says. **What breaks if this is wrong:** without the
-    finding, `ADR-018-cache.md` is silently left out, and the next mint gives `ADR-18` to another document, which its
-    citations then cite; adopted on its own, it would take the counter's next number, an id its name denies.
+  - **A file that states the prefix off the template is a finding** (RUL-183.2). Under `"named"`, a markdown file where
+    the template names files (directly at the path, for a template with no `/`) whose name states the Registry's prefix,
+    or a Former prefix, with a number, and which the template does not name, is refused `E-FORM-NAME` by C3, at the
+    file: `<path>: the name states <PREFIX> and the number <n>, and the template of registry <key>, <template>, does not
+    name it, so the file is no record; expected a name the template names, found <name>`. A name states the prefix as
+    ADR-26.2.21 reads one: it begins with the prefix, in its case or in lowercase, then `-`, `_` or a space, then
+    digits, so `ADR-018-cache.md` and `adr_018.md` state `ADR` and 18, and `adr-template.md` states nothing and raises
+    nothing. The file is no candidate and is never adopted on its own: the commit hook's adoption, under
+    `policy.adopt_on_commit` too, and the adoption of the folder pass over it, and `tessr adopt` refuses it as the
+    bullet above says. Its `next:` renames it: `to adopt it as <id>, the number its name states: git mv <path>
+    <rendering> && tessr adopt <rendering>`, the rendering being the template's for the stated number with the title the
+    old name held, while no Ledger row and no other candidate holds that number and the target is free and portable
+    (`mv` for a file the index does not hold); else `rename it to a name <template> names, or to one that states no
+    <PREFIX>`; then, for a file that is no record, `; or exclude it (registries.<key>.storage.exclude)`. Under `"all"`
+    such a file is a candidate already, and the adoption of the folder leaves it aside, as *A name never contradicts its
+    id* says. **What breaks if this is wrong:** without the finding, `ADR-018-cache.md` is silently left out, and the
+    next mint gives `ADR-18` to another document, which its citations then cite; adopted on its own, it would take the
+    counter's next number, an id its name denies.
   - *Amended* (built on 2026-11-30): **a file whose name starts with a number off the template is noticed, never
     refused**, beside RUL-183.2's finding. Under `"named"`, a markdown file where the template names files, which no
     Registry's template names, which states no prefix, and whose name is digits reading a number of 1 or more, then
@@ -193,86 +193,27 @@ guessing which file a vanished one became.
     candidates name the key and the root, UGD-15's S3 and S14 read candidates, UGD-16.1's step 3 says that a file the
     template does not number is a candidate under `"all"` alone, UG-2.1 names the refusal, and UGD-2 the proposal.
     AC-465 holds the test.
-- **A name never contradicts its id.** A file that the declared template does not number and whose name bears a number
-  (ADR-4.2; `ADR-5-retry-budget.md` or `adr005.md` under the default `{PREFIX}-{n}.md`) is refused by `adopt`,
-  `E-ADOPT-NAME-NUMBER`, naming the number the name states, before any write; the remedy is to declare that template,
-  rename the file or exclude it, and `setup detect` labels such a file in its coverage. Adopting it under the counter's
-  next number would record, for good, an id its own name denies: the rot `E-ENTRY-NAME` refuses for a bound file,
-  created at adoption.
-  - **One refusal for a folder** (AC-draft-38e81b-3; decided, not built). Where the adoption of a folder meets two such files or
-    more, it prints one refusal with their count and the first of them. Its `next:` is `tessr setup detect <key>
-    --plan`, which prints one rename for each. A rename keeps the number, and its title is the heading's where the name
-    has none.
-  - **A doubtful name is withheld** (AC-draft-38e81b-3; decided, not built), as a name of another numbering is, below. The line
-    says `the name may state RFD-229: a letter follows its digits`. The adoption of the file's own path is the person's
-    word: it gives the next number.
-  - **A dated name states no number** (ADR-4.2; built on 2026-11-17): it is adopted under the counter's next number,
-    and its plan line reads `would adopt <id> <path> (not numbered: a date)`.
-  - **The `next:` offers a template only where declaring it grants what the name means** (built on 2026-11-17). It
-    names `declare <template> as registries.<key>.storage.file_name` only when that template, declared, numbers no
-    two candidates of the storage with one number, refuses none, and does not read the refused file's number as a
-    year, four digits from 1900 to 2099, the year rule of ADR-4.2 that withholds a rename line; it may leave other
-    candidates unnumbered. Otherwise it reads `rename the file, or exclude it (registries.<key>.storage.exclude)`. So
-    `ADR-5-retry-budget.md` beside `notes.md` is offered `{PREFIX}-{n}-{title}.md`, and `2024-roadmap.md` is offered
-    no template, whatever stands beside it. A `next:` that runs as printed never leads to `E-CONVERGE-DUPLICATE` and
-    never grants a year as an id.
-  - **The `next:` names first a rename that leads to an adoption** (decided and built on 2026-11-29, from the second
-    quickstart run, where `check`'s `next: tessr adopt` and this refusal's `rename the file` sent an adr-tools name,
-    `docs/adr/0003-use-kafka.md`, round in a loop, and only trial found a name that adopts). Its first choice runs as
-    printed: `to adopt it as <id>, the number its name states: git mv <file> <the declared template's rendering of
-    it> && tessr adopt <that path>`, while no Ledger row and no other candidate holds that number, it is no year, the
-    template's `{title}` has the title the old name held, and the target is free and portable; else `to adopt it under
-    the counter's next number, its name stating none: git mv <file> <its title>.md && tessr adopt <its title>.md`,
-    when that name is free and states no number; else `rename it to a name stating no number, then adopt it there:
-    git mv <file> <new path> && tessr adopt <new path>`. `mv` stands for `git mv` for a working-tree file the index does
-    not hold. The template follows, `or declare <template> as registries.<key>.storage.file_name, which takes effect
-    once .tessera/registries.toml lands on the default branch`, then `or exclude it (…)`. The template is also withheld
-    when a Ledger row, as last fetched, holds the number it would read, which would lead to `E-ADOPT-NUMBER-TAKEN`.
-  - *Amended* on 2026-12-07 (to sign): **a name that states an id of another numbering is adopted only by
-    its own path.** From the adoption of a public proposals repository on 2026-12-07, whose folder `ERCS` held 699
-    records named `erc-{n}.md` and `eip-1.md`, its own copy of a document of another numbering: the plan of `tessr adopt
-    ERCS` listed `would adopt ERC-8528 ERCS/eip-1.md` among 700 lines, with no word, and the `next:` that ends the plan
-    and `init` both lead to that grant. The rules above read a name only for the Registry's own prefix.
-    - **What the name states.** Under `candidates = "all"`, a candidate the template does not number states an id of
-      another numbering when its name begins with 1 to 8 ASCII letters and digits, the first a letter, written all in
-      uppercase or all in lowercase, then `-`, `_` or a space, then digits reading a number of 1 or more, then `.md`,
-      or `-`, `_` or a space and a title, and when those letters, uppercased, are neither the Registry's prefix nor
-      a Former prefix of it. The separator may be missing where the digits open with 0, as in `adr001-x.md` in a
-      Registry of prefix `DEC`. `eip-1.md` states `EIP-1`, `RFC_7231-notes.md` states `RFC-7231`; `v2-plan.md`,
-      `rfc7231.md` and `notes.md` state nothing. A name stating the Registry's own prefix keeps the rules above.
-      Under `"named"` the file is no candidate, and nothing here applies.
-    - **No adoption of a folder takes it.** `tessr adopt <folder>`, with `--plan` or without, and the commit hook's
-      adoption under `policy.adopt_on_commit` pass over it, write no row for it, and print it after their `adopted`
-      lines: `withheld<TAB><path><TAB>(the name states <ID>, an id of another numbering; if it is a record of <key>,
-      adopt it by its path)`; `--json`'s item is `{"registry", "path", "states"}`.
-    - **Its own path adopts it.** `tessr adopt <path>` naming the file gives it the counter's next number, as for
-      any unnumbered file, and its plan line reads `would adopt <id><TAB><path><TAB>(not numbered: the name states
-      <ID>)`, as a date's does.
-    - **Every report of it says what it states and names both ways out.** C3's `E-ENTRY-UNREGISTERED` at the file
-      ends its message `; the name states <ID>, an id of another numbering`, and its `next:` is `if it is no record
-      of <key>, exclude it (registries.<key>.storage.exclude); if it is: tessr adopt <path> --plan`. `init` prints
-      the file on its own `not adopted:` line with that `next:`, and the `tessr adopt <path>… --plan` of its last
-      line names no folder for it, so no `next:` printed for the file leads back to the adoption of its folder. The
-      coverage of `tessr setup detect` and `tessr setup declare` lists it on its `not numbered` line as `<path>
-      (states <ID>)`.
-    - **Why withheld, and not refused.** Read from the name alone, `part-2.md` or `utf-8.md` states an id as
-      `eip-1.md` does, and may be a record of the Registry. Refused, such a record could be adopted only after a
-      rename the owner never needed. Withheld, it costs one command naming its path, which every line above prints.
-      The rule reads the name and nothing else, so a file's status never changes when another file is added
-      (ADR-1.4).
-    - **What breaks if this is wrong.** Without it, following the `next:` of the folder's plan grants a copy of
-      another numbering's document, for good, a number its name denies; in a repository whose numbers are also given
-      outside Tessera, as the proposals repository gives a proposal its pull request's number, the next number is one
-      that numbering may give to another document, and the id then names two documents. What it costs: a record of
-      the Registry whose name reads so, `part-2.md`, is adopted by its own path, never by its folder's.
-- **`setup detect` proposes the renames as commands that run, or withholds them** (2026-10-30). Each line is
-  the command the file needs: `git mv` for a file the git index holds, `mv` for an untracked one (which
-  `git mv` refuses, and which is the commonest file in a folder not yet committed), `mkdir -p` first when the
-  target's directory is missing. A line is withheld, with its reason, when it could be false: every line of a
-  Registry one of whose rows the clone cannot judge without history it lacks (`shallow`), since that row may
-  follow a move to any file read as unregistered; and a name whose number reads as a year (`date`).
-  Renaming a registered Entry is `registry move`'s, which refuses the whole move, `E-MOVE-TITLE`, when an Entry needs a
-  title it does not have, rather than move the others and leave it under the old convention.
+- **A name never contradicts its id, and no file is renamed for its number** (AC-draft-38e81b-3; decided, not built). A file whose
+  name bears a number (ADR-4.2) is adopted where it is, at that number, whatever stands around it.
+  - **`candidates = "numbered"`**, the third value of the key, says that every markdown file under the path whose
+    name holds a number is a record. The files that the template names are records too, and no other file is one. An
+    Entry whose name holds no number stays valid under it. It is refused at the root and around another Registry's
+    folder, as `"all"` is. Two files of one number are asked about as under one template, whatever their styles.
+  - **A number that the declaration does not read is said, and never taken away in silence.** The adoption of a folder,
+    and the commit hook's, adopt the other files and print one line for these. It counts them, names the first with the
+    number that its name holds, and names the ways out: declare `"numbered"`, exclude the file, or adopt it by its
+    path. `check`, `init` and `setup detect` name the same ways out.
+  - **The file's own path is the person's word.** `tessr adopt <path>` gives such a file the next number, and its line
+    says `(not numbered: the name holds 4)`. So it is for `eip-1.md` in a Registry of prefix `ERC`, and for
+    `oauth2-flow.md`. The refusal `E-ADOPT-NAME-NUMBER` goes, and so do the rename lines of `setup detect`.
+  - **A dated name states no number** (ADR-4.2): it is adopted under the counter's next number, and its plan line reads
+    `would adopt <id> <path> (not numbered: a date)`.
+  - **Why aside, and not refused.** `part-2.md` holds a number as `eip-1.md` does, and may be a record. Refused, it
+    could be adopted only after a rename that its owner never needed. Left aside, it costs one command that names its
+    path.
+  - **What breaks if this is wrong.** Read too little, a record gets a number that its name denies, for good. Read too
+    much, under `"numbered"`, a page named `oauth2-flow.md` becomes number 2. The question at the declaration shows
+    it before anything is written (ADR-26.2.21).
 - **The first adoption reads the default branch** (RUL-109). The adoption that
   initialises a Ledger reads the Registry's storage in the default branch's commit, the one the Desired
   state is read from (ADR-1), never a working tree: its rows carry that commit's paths and blobs, and
@@ -1334,7 +1275,7 @@ guessing which file a vanished one became.
 - AC-140 — The first Ledger is read from the default branch
 - AC-172 — Discovered registries are drafted with links unjudged
 - AC-174 — Adopting under a number the name contradicts is refused
-- AC-draft-38e81b-3 — An adoption never gives another number to a document that bears one, and says so once for a folder
+- AC-draft-38e81b-3 — A numbered file is adopted where it is, at its number, and a number not read is never taken away in silence
 - AC-200 — A move with a line-ending flip is followed
 - AC-212 — A move that rewrites its entries' links keeps every id
 - AC-213 — Detect's rename lines run as printed and withhold what could be false
