@@ -19825,9 +19825,9 @@ Decided, not built: the grant.
 - **The case met first.** `docs/adr`, declared `{n:04}-{title}.md`, holds `0001-a.md`, `0002-b.md` and `0003-c.md`,
   adopted, and `ADR-004-queue.md`. `tessr mint adr "Search"` gives `ADR-5`, exit 0, and says once `ADR-4 is not given:
   docs/adr/ADR-004-queue.md holds it in its name`. Where two files or more hold it, the one line names each, in byte
-  order: `ADR-4 is not given: docs/adr/0004-queue.rst and docs/adr/ADR-004-queue.md hold it in their names`. So it does
-  with `0004-queue.rst`, `archive/0004-queue.md` under `candidates = "named"`, `0004a-queue.md`, and two files that
-  state 4 and are excluded. With `img-4.png` alone it gives `ADR-4`.
+  order: `ADR-4 is not given: docs/adr/0004-queue.rst and docs/adr/ADR-004-queue.md hold it in their names`. The mint
+  gives `ADR-5` too with `0004-queue.rst`, `archive/0004-queue.md` under `candidates = "named"`, `0004a-queue.md`, and
+  two files that state 4 and are excluded. With `img-4.png` alone it gives `ADR-4`.
 - **Every act.** An adoption of a file that states no number gives `ADR-5` there. So does the commit hook's adoption
   under `policy.adopt_on_commit`, a validation of a draft, and the `--plan` of each. In Local mode the local branch is
   read.
