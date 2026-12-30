@@ -38,6 +38,8 @@ if ("tessr.engine.engine" in _sys.orig_argv) is {engine}:
     {source}
 """
 SHOWN = "import tessr.foundation.errors as _e; _e.visible.__deal_contract.func = lambda text, lines=False: '\\x1b' + text"
+ANSWERED = SHOWN + " if 'starts git' not in text else text"
+"""`SHOWN`, but for the line that an engine on Windows logs as it starts: the engine then serves, and stops."""
 FOLLOWED = ("import tessr.citations.identity as _i; _i.follow.__deal_contract.func = "
             "lambda *_: _i.Lineage(True, 'DEC-1.9', 'Nowhere')")
 
@@ -100,7 +102,7 @@ def test_a_contract_broken_in_the_prompt_hint_gives_no_hint(world):
 def test_a_contract_broken_in_the_engine_is_a_defect_of_tessr(world):
     # refs: AC-draft-ba1fe3-3
     clone = repo(world)
-    planted(world, clone, SHOWN, engine=True)
+    planted(world, clone, ANSWERED, engine=True)
     refused_once(world.tessr(clone, "brief", "DEC-9"), SENTENCE)
     ok(world.tessr(clone, "system", "engine", "stop"), "its last line of the log breaks the contract too")
 
