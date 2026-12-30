@@ -725,11 +725,11 @@ The words on a numbered file are of 2026-12-30.
 
 **Informs:** no ADR: it governs this repository's own documentation.
 
-## RUL-103 — A fully retired Registry may be withdrawn, and a red button purges a Registry's history
+## RUL-103 — A fully retired Registry may be withdrawn, and Tessera never deletes a Ledger
 
 **Date:** 2026-10-27.
 
-**Decision:** A Registry whose Ledger holds no active row may be withdrawn from the declaration, and convergence accepts it while its Ledger ref keeps every number it ever granted; a second red button, `tessr purge`, deletes an undeclared Registry's Ledger history explicitly, leaving a floor per prefix so no number is granted twice.
+**Decision:** A Registry whose Ledger holds no active row may be withdrawn from the declaration, and convergence accepts it while its Ledger ref keeps every number it ever granted; Tessera never deletes a Ledger, and a Registry declared later on the same prefix counts above every number that it granted.
 
 **Informs:** ADR-1 (convergence and withdrawal) and ADR-13 (red buttons).
 
@@ -1160,7 +1160,7 @@ and the bump that merges it).
 
 1. **Colour marks only what asks for attention, and only its label.** Yellow marks a warning: the
    `notice[<kind>]` label of each notice `tessr status` prints. Red marks danger: the `error[<CODE>]` label of every
-   refusal, and the confirmation line `tessr reset` and `tessr purge` ask you to answer by typing, the last moment
+   refusal, and the confirmation line `tessr reset` asks you to answer by typing, the last moment
    before an apply that cannot be undone. The sentence after a label stays plain, since yellow text reads poorly
    on a light terminal theme and the label alone draws the eye. No data row, header, stamp label or `next:` line is
    coloured.
@@ -1184,7 +1184,7 @@ and the bump that merges it).
 6. **Colour moves nothing between streams.** A refusal goes to standard error, and every other line, each notice
    included, to standard output, as before.
 7. **Where the rule is stated.** UG-19.4 states it, written from this ruling; UG-13.4 gives the notice its label,
-   UG-18.1 the confirmation `reset` and `purge` ask for, and UG-7.1 states the byte identity of `check`'s output
+   UG-18.1 the confirmation `reset` asks for, and UG-7.1 states the byte identity of `check`'s output
    as a property of the plain output.
 
 **Informs:** `AC-266` (the criterion that proves every decision above); AC-265 (the `tessr status` whose notice
@@ -1274,16 +1274,15 @@ label is the first yellow span).
 
 **Informs:** ADR-22 (section 2, the name class and the line); ADR-23.2.1 (the Prompt hint's row); AC-201; AC-202.
 
-## RUL-153 — Refactoring has two ways, sync and replace; a grant is recorded on the Ledger and every move in the tree; a mint never finalises a draft
+## RUL-153 — Refactoring comes back by sync; a grant is recorded on the Ledger and every move in the tree; a mint never finalises a draft
 
 **Date:** 2026-11-10.
 
 **Decision:**
 
-1. **Refactoring has two ways.** A user works ahead of the Ledger, in a draft: a branch that holds provisional
+1. **Refactoring has one way.** A user works ahead of the Ledger, in a draft: a branch that holds provisional
    ids, moved sections and, with the second step, structural changes. The draft comes back by `tessr sync`, a
-   merge, or by `tessr replace`, a force. No draft stays outside both, and a draft may come back by `replace`: its
-   provisional ids are then numbered in the new history.
+   merge.
 2. **When a user drafts.** A mint against an unreachable remote refuses unless `--provisional` is passed. With a
    reachable remote, `--provisional` is the explicit choice to refactor, and it grants a Provisional id. Local mode
    never needs a draft, since the clone's Ledger is the authority and publishing it later keeps every number;
@@ -1306,26 +1305,20 @@ label is the first yellow span).
 7. **A draft may be committed on a branch other than the default.** On such a branch the commit hook warns instead
    of refusing. The default branch, and a check of a commit such as a pull request's, keep refusing the draft
    until `tessr sync` has granted its number.
-8. **`tessr replace` is the force, and a red button.** Its first version is a quiet start-over. It makes a
-   branch's numbering of one Registry its history from `counter_start`, written as a Ledger epoch, so that no clone
-   reads it as a Ledger moving backwards. Its plan scans the open branches, and `--abort` undoes it until the
-   branch lands. Its apply needs the Registry name, the plan's digest and the highest old id it grants again, each
-   typed. Never twice is given up, on purpose, across a replace. There are no generations yet: `check` does not
-   judge a Citation by the history it was written against, so a Citation an open branch wrote against the replaced
-   history, and that the scan did not list, is a stated limit.
+8. **There is no force.** No branch's numbering replaces a Registry's history.
 9. **Any major change is part of drafting.** A tree is read in the Document form it declares, and a form change
    is a refactor: `migrate` records its Address map in the moves file and writes no Ledger. With the second step a
    draft also carries a Registry's declaration, its relocation and its prefix, each judged from the tree that
    declares it.
-10. **`reset` and `purge` become plumbing**, `tessr ledger reset` and `tessr ledger purge`. `--forget-numbers`
+10. **`reset` becomes plumbing**, `tessr ledger reset`. `--forget-numbers`
     leaves the refactor path.
 11. **`--provisional` becomes `--draft`, and Provisional id becomes Draft id**, in one renaming batch.
-12. **Two steps.** The first ships decisions 1 to 7 and the moves file. The second ships decisions 8 to 10.
+12. **Two steps.** The first ships decisions 1 to 7 and the moves file. The second ships decisions 9 and 10.
     Generations, and the measurement of blame against the 2 s edit-time budget that would gate them, wait for a
-    case a quiet start-over does not serve.
+    case that needs them.
 
 **Informs:** ADR-2 (section 2, drafts and sync); ADR-6 (section 2, the moves file); ADR-1 (section 2, a draft
-carries structure, second step); ADR-13 (section 2, `tessr replace`, second step); ADR-24.2 (a section is
+carries structure, second step); ADR-24.2 (a section is
 renumbered with its `tessr renumber`); AC-12; AC-58; AC-170; AC-274; AC-275; AC-276; AC-277; AC-278.
 
 
@@ -1383,17 +1376,17 @@ section "Two towers".
 
 **Informs:** RUL-155; RUL-147.
 
-## RUL-158 — One horizon for the repository: Tessera reads nothing behind it, it only moves forward, and moving it is how a registry's numbers restart
+## RUL-158 — One horizon for the repository: Tessera reads nothing behind it, it only moves forward, and a registry's numbers never restart
 
 **Date:** 2026-11-16.
 
 **Decision:**
 
-1. **History wins.** A number a registry's folder once held stays taken: a purge does not free it.
+1. **History wins.** A number a registry's folder once held stays taken.
 2. **One horizon for the repository**, declared in the configuration. No history read of Tessera looks behind it. It is not the identity baseline, which only makes `check` faster and never changes a verdict. There is no per-registry start: the registries cite each other, so they share one past.
 3. **The start only moves forward.** A move to a commit that does not descend from the current start is refused.
-4. **Restarting a registry's numbers** is done by purging its ledger and moving the start past the purge. The move names every number it frees, in every registry, and every numbered folder not yet declared. A reviewed commit is the confirmation: no number is typed.
-5. **`--forget-numbers` goes** with it: moving the horizon replaces it.
+4. **A registry's numbers never restart.** Once its Ledger exists, no act frees a number. Before that, the start only chooses how much of the history is read: a move names, in every registry with no Ledger and every numbered folder not yet declared, the numbers that it leaves unread. A reviewed commit is the confirmation: no number is typed.
+5. **`--forget-numbers` goes**, and nothing replaces it.
 6. **Built as its own step**, before the repository goes public.
 
 **Informs:** RUL-156.
@@ -1404,12 +1397,12 @@ section "Two towers".
 
 **Decision:**
 
-1. **Two acts are destructive**: moving the horizon forward (RUL-158), and clearing Tessera. **One act frees numbers**: moving the horizon. Clearing removes Tessera's state and frees none: a reinstall rebuilds the same numbers from history, and the clear's plan names the move that would free them. Retiring an entry, withdrawing a registry, purging a withdrawn registry's ledger and resetting a registry's bindings stay, and none of them frees a number.
-2. **Clearing Tessera is one verb**, `tessr setup clear`, run by a human, its plan shown first. It removes what Tessera installed in the repository and on the remote, and leaves one witness ref recording the clear and the horizon in force. Nobody has to uninstall and reinstall Tessera to reset its state. The horizon moves with `tessr setup horizon`.
+1. **No act frees a number once the Ledger exists**: neither moving the horizon forward (RUL-158), nor retiring an entry, withdrawing a registry or resetting a registry's bindings, nor clearing Tessera, which leaves every Ledger: a reinstall goes on counting.
+2. **Clearing Tessera is one verb**, `tessr setup clear`, run by a human, its plan shown first. It removes what Tessera installed in the repository, and leaves the ledgers where they are. Nobody has to uninstall and reinstall Tessera to reset its state. The horizon moves with `tessr setup horizon`.
 3. **A reinstall starts from the newest horizon ever declared** on the default branch, read from git history, never from the first commit. Only a rewrite of git history can take it further back.
 4. **A history read never gives one number two identities.** If, within the history it reads, a number was held by one document, deleted, and later held by another, the read refuses and names the commits. Its next step is the owner's: declare the number reused, which keeps the history of every other number, or declare the horizon past the deletion (RUL-199). A document restored with an edit counts as another document: the comparison is exact, and stays so (RUL-199).
 
-5. **Built with RUL-158's horizon.** A purge's `--forget-numbers` left with it: moving the horizon is the only act that frees numbers.
+5. **Built with RUL-158's horizon.** A purge's `--forget-numbers` left with it.
 
 **Informs:** RUL-158.
 
@@ -1862,7 +1855,6 @@ section "Two towers".
 2. **The budget holds at any number of registries,** not at one alone: a criterion measures it with several registries declared. The first slice reads every Ledger of `refs/tessera/` in one listing per ref state, the whole namespace and never a list of prefixes.
 3. **One operation that writes several ledgers pushes them in one push,** each ref with its own lease, without an all-or-nothing atomic push, then reads them back once and judges each ref from the read-back, never from git's exit status. This amends ADR-2.2 and RUL-67's order of landing.
 4. **Batch mint:** `tessr mint <registry> "<title>" --also "<title>"…` grants several numbers in one Registry, in the order typed, whole or not at all.
-   Where a purge or a clear, found once the numbers are given, already recorded some of them, those titles alone take later numbers, and the others keep theirs.
 5. **A draft mint makes no fetch,** since it grants nothing until the draft is validated.
 6. **The read-back after every push stays on every path.** Dropping it would save about 0.6 s and let two clones own one number.
 

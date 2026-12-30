@@ -4811,7 +4811,7 @@ which change only where their output is quoted.
 - AC-287 — check, brief and resolve fetch the ledgers once, at the first id above the view, and their stamp says so
 - AC-288 — tessr sync fetches before it syncs, tessr system fetch only fetches, and a refresh names tessr system fetch
 - AC-289 — tessr fix rewrites every finding that has exactly one rewrite, and --plan prints that diff
-- AC-290 — A command writes by default and --plan writes nothing; only ledger reset, ledger purge and setup clear ask for a typed key
+- AC-290 — A command writes by default and --plan writes nothing; only ledger reset and ledger restore ask for a typed key
 - AC-291 — The plugin, the extension and the commit hook launch the commands where this surface puts them
 - AC-296 — tessr setup agents writes the [mcp] table the project has not written, and its next line commits what it wrote
 - AC-297 — The agents block teaches minting, citing, checking and following next lines, and the tessera skill is the how-to, described by the declared registries

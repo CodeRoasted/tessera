@@ -716,7 +716,7 @@ Built on 2026-11-18.
 - AC-417 — A command that needs a global registry the project lacks names setup declare --global as its next line
 - AC-418 — Every output that names the global registry writes its key, and tessr mint's help says that its operand is a registry's key or the global registry's key, which status lists
 - AC-419 — tessr brief of an error code, or of a word tessr explain defines and the repository does not declare, names tessr explain as its next line
-- AC-420 — check's skipped arms and reset's witnesses are printed by label and word, and ledger purge never calls a registry withdrawn
+- AC-420 — check's skipped arms and reset's witnesses are printed by label and word, and no output calls a registry withdrawn
 - AC-440 — The User guide's examples and the output blocks it shows replay against the build
 - AC-586 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
 - AC-457 — Every Entry of the cases Registry has the shape tessr explain reads: numbered questions, each an answer of at most 80 words that ends with one to four links that resolve

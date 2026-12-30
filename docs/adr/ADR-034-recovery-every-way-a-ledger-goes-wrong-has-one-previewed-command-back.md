@@ -1275,7 +1275,7 @@ house wording rule (ADR-23.2.5.1).
 - AC-447 — A restore is a recorded act a later reset reads, and it never binds a number or a name to another holder
 - AC-448 — tessr ledger reset joins the histories of the Global registry by its names, and releases no Entry for stating no number
 - AC-449 — A Ledger commit that does not parse is refused as no Ledger commit, never an internal error, and a reset takes it as a parent it reads no row from
-- AC-450 — A purged or cleared Ledger that a clone still holds is put back by a push a command names
+- AC-450 — A Ledger that an earlier build deleted and a clone still holds is put back by a push a command names, and a clear prints its own undo
 - AC-451 — A High-water file that does not read is refused by name and rebuilt from the clone's view by one command
 - AC-452 — Every situation of the user case of a mistake in the Ledger is printed by a command, and the command its answer names runs as printed
 - AC-453 — An act that ends or rebinds what a citation means writes a line of the Moves file by default, read as made in every tree that holds it, and --now writes the Ledger at once

@@ -171,8 +171,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **An installation takes back the last configuration.** Where the Default branch declares none, and its first-parent
     history holds one, `tessr init` and `tessr setup declare` start from the newest that it holds, as this build's schema
     spells it (ADR-6.2), and say `took back .tessera/registries.toml from <12 hex>, the last on main`. `init` then asks
-    nothing, and `declare` adds its table. So every Registry whose Ledger stands is declared, with its prefix, its forms and its Horizon, and what a team
-    wants otherwise it changes afterwards, as in any configuration.
+    nothing, and `declare` adds its table. So every Registry whose Ledger stands is declared, with its prefix, its forms
+    and its Horizon. What a team wants otherwise it changes afterwards, as in any configuration.
     - **What breaks if this is wrong.** A draft made from the folders alone misses the Registry whose folder is empty or
       gone. Its Ledger holds active rows, so every command that writes is refused `E-CONVERGE-REMOVED`, once the draft
       has landed. A Registry drafted under another key is refused its own prefix.
@@ -206,8 +206,9 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **A record that cannot be read is never taken for absent.** Where `refs/tessera/floor/<PREFIX>` holds no floor of
     that prefix, or the witness does not read, each act that would write under a prefix it may speak of is refused
     `E-ALLOC-REGRESSION` at that ref, `next: restore <ref> to its last commit, by a push`. Another prefix's acts, and
-    every command that writes nothing, go on without a word. A name under `floor/` that is no prefix is not read. On a disk that
-    folds case, git may keep one file for `floor/pln` and `floor/PLN`: whoever pushes the first by hand can hide the second.
+    every command that writes nothing, go on without a word. A name under `floor/` that is no prefix is not read. On
+    a disk that folds case, git may keep one file for `floor/pln` and `floor/PLN`: whoever pushes the first by hand can
+    hide the second.
   - **A Ledger that gave numbers never takes a prefix that a floor holds** (`E-CONVERGE-PREFIX`, `next: choose another
     prefix`), since its own numbers would read as the purged ones.
   - **Records of Local mode are pushed as they stand** when a remote is declared, before any Ledger, each where the
@@ -364,13 +365,13 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - AC-109 — Local mode
 - AC-110 — Confirmed
 - AC-111 — Explicit
-- AC-130 — Purging a Registry's history
+- AC-130 — What an earlier build recorded of a deleted Ledger is read for ever, and never written
 - AC-132 — A prefix switch never reaches a granted number
 - AC-133 — A Ledger that granted no number purges with nothing to keep
-- AC-354 — tessr setup clear removes what Tessera installed, plan first and idempotent, and a reinstall starts from the newest horizon ever declared, reopening no number
+- AC-354 — tessr setup clear removes what Tessera installed and keeps every Ledger, and an installation takes back the last configuration
 - AC-461 — A clear records each prefix's counter in its witness, and a reinstall grants above it
 - AC-462 — A clear deletes the ledgers only once the Default branch declares no Registry
 - AC-620 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
-- AC-622 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
+- AC-622 — A reset changes nothing while the remote's default branch is another than the one the clone records
 - AC-624 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
 - AC-637 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply

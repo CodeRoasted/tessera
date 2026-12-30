@@ -1214,7 +1214,18 @@ discover it at merge.
     - **What breaks if this is wrong.** A colleague is given `DEC-4`, and `git fetch` brings it. The remote's Ledger is
       set back to `DEC-3`, and `git fetch` brings that. The next mint gives `DEC-4` again, exit 0. Where the Ledger was
       deleted, the owner's own `y` puts back `DEC-3`, on a question which says that this clone saw no more.
-  - **What it costs.** One comparison: each fetch already brings the floors and the witness.
+  - **The remote's record counts, not the clone's view of it.** A mint that pushes first has fetched none, and a clone
+    of an earlier build can purge after any act's fetch. So every act that grants compares again on its read-back, which
+    brings the floors and the witness, before it prints anything. A number that the counter gave at or below one of
+    them is told to nobody. The act's next commit releases it, unbinds the names it bound (`unbind-name`, ADR-34.2.4),
+    and gives the next one above. Of a commit that gave several, only those are released, so the numbers of one `tessr
+    mint --also` may then be neither consecutive nor in the order typed. A number that a file or a row states is
+    compared with the floor alone (ADR-13.2): it is released, and the act refused `E-ADOPT-FLOOR`.
+    - **A `map` line of such a number is not obeyed**, unless the Default branch states the number in that draft's
+      document. The validation gives the draft a new number, and releases the old one in the same commit. No search
+      tells whether the old one was honest: it may be taken back, and none is given twice.
+  - **What it costs.** One comparison, and one more on the read-back, which brings the records already. Where it finds
+    such a number, one push more.
   - **What breaks if this is wrong.** On a throwaway repository, each line followed being one `tessr` printed, a purge
     undone left the Ledger at counter 1 beside a floor at 2, and the next mint gave `DEC-2` a second time.
 - **A place holds one Entry** (AC-626). A place is a file's path, or a row's key in its file. Each new row's
@@ -1390,9 +1401,13 @@ discover it at merge.
     own fetch pruned the view beside a ref an older `tessr` left), then deleted on the remote. It still waits, so it
     is published with no question. After a publication that ended `E-ALLOC-REMOTE`, run `tessr system fetch` before
     anything else.
-  - **A purge and its undo by an earlier build, both between the fetch of a grant and its push.** The grant counts from
-    the head put back, misses the floor written meanwhile, and can give a number that the purge recorded. Take every
-    clone to a build that deletes no Ledger.
+  - **An act killed, or refused for a full disk, between its push and that release**, right after a purge was undone
+    (section 2, *The remote's record counts*). An adopted file stays bound to a number that another document may have,
+    and a mint's numbers stay `active`, listed as pending by `tessr status`. Where `tessr adopt` ended with no number
+    printed, ask everyone who minted before you cite what `tessr resolve` says of that file.
+  - **An honest number taken back** (no number is given twice). A draft was given a number and did not land, then an
+    earlier build purged the Ledger and its head was put back. Its branch validated again, the draft gets a new number.
+    Cite the new one: a Citation elsewhere is `E-CITE-RELEASED` until you change it.
   - **A Default branch renamed on the remote, the old one kept, and a Ledger rewound.** A mint does not ask the remote
     which branch is its default: a number that landed on the new branch alone is given again. A clone follows the
     change with `git remote set-head <remote> --auto`; a reset does ask.
