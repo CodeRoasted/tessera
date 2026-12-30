@@ -167,6 +167,9 @@ class Places:
 
     @deal.ensure(lambda self, rows, result: (result is None) == self._free(rows),
                  message="a place holds one Entry: it is refused when another holds it, and then alone")
+    @deal.ensure(lambda self, rows, result: result is None or result.row in rows
+                 and fold_key(result.row.locator) == fold_key(result.holder.locator),
+                 message="what is refused is a new row, with the row that holds its place")
     def taken(self, rows: Collection[Row]) -> "Taken | None":
         """The first of `rows`, new rows of one commit, whose place an Entry holds, a row before it in the same commit
         included; None when each place is free."""
