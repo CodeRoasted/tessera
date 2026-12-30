@@ -281,13 +281,11 @@ it keeps its export's verdict.
   scoped Registry and ranks over that part's corpus, a brief's coverage counts that part, and leaving another part
   out changes no byte about P outside `across`. The criterion is mechanical: for every tool and every Address, the
   merged answer less `knowledge_base` and `across` equals the single file's.
-- **Coordinates.** An answer about one part's node carries that part's commit as `coordinate`. An answer about no
-  single part (`hint`, `kinds`, and `find` over every registry) carries the merged file's content identity, and `tree`
-  accepts `default`, a part's commit or the merged identity. *Amended* on 2026-12-14: for an answer about part P,
-  `tree` accepts `default`, P's commit, P's content identity and the merged identity, and another part's commit is
-  refused `E-KB-TREE`; for an answer about no single part, `default` and the merged identity.
-  Two replicas serving two merged files answer page 1 and page 2 of one list from two files unless `tree` is passed:
-  the User guide says so.
+- **Coordinates.** An answer about one part's node carries that part's commit as `coordinate`. An answer about no single
+  part (`hint`, `kinds`, and `find` over every registry) carries the merged file's content identity. For an answer about
+  part P, `tree` accepts `default`, P's commit, P's content identity and the merged identity, and another part's commit
+  is refused `E-KB-TREE`; for an answer about no single part, `default` and the merged identity. Two replicas serving
+  two merged files answer page 1 and page 2 of one list from two files unless `tree` is passed: the User guide says so.
 - **`knowledge_base`** holds the merged file's `sha256` and `identity`, `merger_version`, `home`, and the parts the
   answer read, each with its scope, content identity, commit, date, fingerprint and `withholds`, never the whole
   table. `kinds` lists every part first, then every part's registries, each with its scope. A part's date is how old
