@@ -19872,3 +19872,66 @@ Decided, not built: the native command.
   none. It sends no variable, and writes no file.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
+
+## AC-draft-ba1fe3-2 — The package holds a copy of deal, equal to its fork's
+
+Decided, not built: the copy.
+
+- **Equal.** Each file of `src/tessr/foundation/deal/` but `__init__.py` has the digest that the fork's release gives it.
+  One byte changed in one of them fails the test, and so does a file added.
+- **Nothing to install.** The wheel declares no dependency, and holds deal's licence. Its licence expression names MIT.
+- **Nothing left behind.** After `import tessr.foundation.deal`, `sys.excepthook` is the one that stood before.
+- **Always on.** Under `python -O`, and with `NO_COLOR` set, a broken contract still raises.
+- **Threads.** Of 80,000 calls that break a contract, made on 4 threads at once, each raises.
+
+## AC-draft-ba1fe3-3 — A contract that breaks is refused as a defect, and no number is given past it
+
+Decided, not built: the contracts.
+
+- **In the engine.** With a fault planted under a contract of `foundation`, `registries` and `citations` in turn, the
+  command exits 2 with one `E-ENGINE-INTERNAL`, whose `found` holds the sentence of the contract.
+- **Before the push.** With a fault planted under each contract that a mint, an adoption and a validation meet before
+  their push, every ref of the remote is as before.
+- **In the command.** With the contract of `visible` broken in the command alone, the command exits 2 with
+  `E-ENGINE-INTERNAL` and prints no `Traceback`.
+- **In the Prompt hint.** The same fault gives no hint and exit 0.
+
+## AC-draft-ba1fe3-4 — The pure core holds on every input up to a stated size
+
+Decided, not built: the enumerations.
+
+Each line is judged by a statement of the rule written apart from the code. Each names a fault, planted, on which it
+fails.
+
+- **`LandedNumbers.stops`**: numbers 1 to 3, counters 0 to 3. Each number landed nowhere, was removed, or stands at one
+  or two of two places. Each is given at one of two places, claimed or not, recorded removed or not, passed over, or
+  not named: 500,000 inputs.
+- **`following` and `Held.passed`**: each set of numbers from 1 to 6, each start from 0 to 4.
+- **`Places.taken`**: 2 rows held and 2 new, over five spellings of two places.
+- **`build_child`**: each head of numbers 1 to 3, each set of rows from 1 to 5. A row that the caller leaves out stays.
+- **The texts of a Ledger**, `entries`, `names`, `acts` and `map`: every line of fields taken from a stated list, valid
+  and not, and every two valid lines. Each is read when its form says so, and is written back byte for byte. A text that
+  gives one number, or one name, twice is no Ledger.
+- **`identity.follow`**: each table of 3 sections over 1 step, and of 2 sections over 2 steps, with 2 titles, 2 bodies
+  and the empty ones.
+- **What a clone knows of a Ledger**: the 32 combinations of a Ledger in the view, Local mode, a last fetch that answered,
+  another Ledger in the view, and a landed number that shows one is missing. Each gives one of `Found`, `Absent` and
+  `Unread`. It is `Absent` only in Local mode, after a fetch that answered, or beside another Ledger with no such number.
+  Reading `Absent` or `Unread` as true or false raises.
+- **The words of a line to type**: every text of at most 2 characters over ASCII and one character of each Unicode
+  category, and every text of 3 special ones. `sh` and `bash` read each back as it was.
+- **`visible`**: every Unicode character.
+- **No draw.** None of these tests draws at random, and each prints how many inputs it judged.
+
+## AC-draft-ba1fe3-5 — A mark stands with its proof
+
+Decided, not built: the marks.
+
+- **None without.** A function of the package marked `pure`, `deterministic` or `thread_safe` that has no proof fails the
+  suite by its name. So does a proof whose function lost its mark.
+- **`pure`.** deal's linter reports nothing on the package, and one `print` added to a marked function makes it report.
+  deal's run-time check passes on each input of the function's enumeration.
+- **`deterministic`.** Two processes that differ by hash seed, time zone, locale and folder give one digest of the
+  answers to the whole enumeration. A function that joins a `set` as it comes gives two.
+- **`thread_safe`.** Two calls on one object, under every schedule of bytecodes with at most one switch away from a call
+  that could go on, give what one order of them gives. The same object with its lock taken out fails.
