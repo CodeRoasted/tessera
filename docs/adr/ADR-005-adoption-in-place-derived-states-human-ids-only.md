@@ -545,16 +545,28 @@ guessing which file a vanished one became.
 - **A file name that an Entry has had is never given to another Entry** (RUL-13). Take ADR-5 at `old.md` and ADR-6 at
   `other.md`. A link to `other.md` means ADR-6. If ADR-5's document could take that name, each such link would lead to
   another document, and every check would pass. An Entry may leave its name, and may come back to it.
-  - **The names of an Entry** are the paths where the Ledger records it or recorded it, the path of a landed `relink`
-    line of it, and the path where the default branch binds it. A retired Entry keeps its names. Where an earlier build
+  - **A file name** is here the path of a document below its Registry's storage, as the Ledger records it: `old.md`, or
+    `api/old.md`, under `docs/adr`. When the storage moves, its files keep their names, and so do the entries: `old.md`
+    under `docs/decisions` is ADR-5's as before.
+  - **The names of an Entry** are those where the Ledger records it or recorded it, that of a landed `relink` line of
+    it, and the one where the default branch binds it. A retired Entry keeps its names. Where an earlier build
     let a name pass from one Entry to another, it is the last one's, and what the Ledger records stands. A row's key in
     a File registry is its identity (UGD-9.5), and is outside this rule.
   - **Whose a document is, the Ledger says.** A document is an Entry's **by the record** when its text is the one that
     the default branch holds for it, or one that the Ledger recorded for it, else when its title is. The titles are
     those that the number was given under and those of its recorded texts. A text or a title of two entries says only
     that the document is no third one's: such a file is offered to those two alone. No commit is asked. A recorded text
-    that this clone does not hold is compared by its blob's id, and is never `E-GIT`. A version that a reader fails on
-    is passed over for the one before it (ADR-40.2.5): what could not be read is never taken for a document that agrees.
+    that this clone does not hold is compared by its blob's id, and is never `E-GIT`. At the Entry's own name, a file
+    with the Entry's text under another title is the Entry's too: two titles exchanged over texts that stay move no
+    number.
+  - **What does not read is never taken for a document that agrees** (ADR-40.2.5). Text is compared by its id, which
+    needs no reader. For a title, a version that a reader fails on gives way to the one before it. That title may be an
+    old one. So where such a version is the newest of ADR-5, and no file is ADR-5's by the record, each file that is
+    nobody's by the record, at a name that another Entry has had, is asked about too. Its message says `and may hold the
+    document of ADR-5, whose version at <commit12> was not read`, and its `next:` is `if docs/adr/other.md was renamed:
+    git mv docs/adr/other.md <a new name>; if its text was written there: tessr relink ADR-6 docs/adr/other.md`. A
+    judged file that a reader fails on is `E-ENGINE-INTERNAL`, and no other verdict of it stands for one: no command
+    that writes goes on.
   - **A document at another Entry's name** is `E-ENTRY-NAME`, at that file, in every tree, the default branch's own
     commit too. The file is known by the record, as above. Everywhere else a new text at an Entry's path is an edit of
     it, and the Entry stays.
@@ -567,7 +579,19 @@ guessing which file a vanished one became.
     ```
 
     So each shift, exchange or turn of names is one answer for each file, and no order of lines. Once each file has a
-    name of its own, each Entry has the finding and the relink that it would have after any rename.
+    name of its own, each Entry has the finding and the relink that it would have after any rename. The document of a
+    copy stands at its own name too: a page copied over another is an edit of that one, told by `notice[title]` (below).
+  - **Where the template names a file by its number alone**, as `{n}.md` does, a document has one name, and two
+    documents cannot exchange theirs. The way out is one name off the template, for a moment. `5.md` holds ADR-6's
+    document, and `6.md` ADR-5's. Each finding prints the `git mv` to `<a new name>`. The author runs one, `git mv
+    docs/adr/5.md docs/adr/aside.md`. `check` then prints, at `6.md`, `git mv docs/adr/6.md docs/adr/5.md`, and at
+    `aside.md`, `once docs/adr/6.md is free: git mv docs/adr/aside.md docs/adr/6.md`. Each move but the first puts one
+    document at its place for good, so it ends. Where a file off the template is a candidate (any `candidates` but
+    `"named"`), its new name may stay.
+  - **One `next:` for `E-ENTRY-NAME`**: a `git mv` of that file. It goes to the name that the template gives its number,
+    where there is one alone and it is free. Else it goes to `<a new name>`, which the author chooses. A document
+    renamed to another number's name, or off a template that must name it, has the first (section 2, *A bound Entry
+    keeps its file*).
   - **Where the text may have been written there.** ADR-6's own document stands nowhere else in its Registry, so
     ADR-5's text may be a new version of ADR-6. The `next:` is then a choice: `if docs/adr/other.md was renamed: git mv
     docs/adr/other.md <a new name>; if its text was written there: give docs/adr/other.md a title of its own`. After the
@@ -634,12 +658,18 @@ guessing which file a vanished one became.
     - a new document written in an Entry's file: it is an edit of it, and `notice[title]` alone tells it (below);
     - two histories of a Ledger that gave one number to two documents at one path: once a reset has joined them, both
       titles are the Entry's by the record. The plan of the reset names it (ADR-13.2), and nothing else does;
-    - a name that an Entry had on a branch alone, in no commit of the default branch and in no line that landed.
+    - a name that an Entry had on a branch alone, in no commit of the default branch and in no line that landed;
+    - the folder that a storage left: a page of another Registry, or of none, can take there a path that a link to ADR-5
+      still holds.
 
     In two more, a printed answer is true and does not say all: a document with no title, or retitled, moved and edited
     in one commit, is offered by AC-30's choice; and a page given a number, then moved and retitled before any commit
     holds it, is offered its adoption, a second number. Run `tessr relink <id> <path>`, or commit the page before it
     changes.
+  - **The price for an author.** Each link by path to the old name is dead once the document has left it, in whatever
+    file it stands. `check` names each one in the Citation scope, and the author writes it again by hand: no command
+    does. Those outside, in another repository or a ticket, lead nowhere, and never to another document. A Citation by
+    id needs nothing.
   - **The cost.** The record and the names are read in one request for a Registry, and kept in the Derived index under
     the Ledger's head. A warm `check` with no name changed runs no more git processes than without this rule. The
     history of `.tessera/moves` is read only where a step of the history changed names.
@@ -1107,6 +1137,7 @@ guessing which file a vanished one became.
 - AC-28 — Relink
 - AC-draft-90a03e-1 — A file name that an Entry has had is never given to another Entry
 - AC-draft-90a03e-2 — Two files that can be one Entry's document are asked about once, and a branch that is behind merges first
+- AC-draft-90a03e-3 — Names that an earlier build let change hands stand as the Ledger records them, and each Citation from before keeps its meaning or is questioned
 - AC-29 — Retire
 - AC-210 — Supersession recorded on retire, and corrected by a later retire --by
 - AC-211 — Supersession followed by every read

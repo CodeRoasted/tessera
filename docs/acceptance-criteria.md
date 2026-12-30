@@ -19726,12 +19726,28 @@ Decided, not built: the rule on the names of files (ADR-5.2).
   offers an Entry a file that is not its document, nor a document that has a number a second one. Followed to the end
   by an author who takes the first action of each choice, and by one who takes the second, each line runs, and each
   number that the answers leave certain is on its own document.
-- **What does not read.** With the version of `old.md` at `main`'s tip that a reader fails on, each tree above has the
-  verdict that it has without that version. It never exits 0 in place of a refusal.
-- **A name that an earlier build passed on.** The Ledger records `DEC-5` at `other.md` and `DEC-6` at `old.md`, after an
-  exchange that an earlier build landed: `check` finds nothing, and each id resolves there. With the lines of that
-  exchange landed and not recorded, `check` of `main` refuses the two files `E-ENTRY-NAME`, and `tessr sync` records
-  neither line.
+- **What does not read.** A reader fails on the version of `old.md` at `main`'s tip, which gave it a new title, "Cold
+  room". On the branch, `old.md` holds `DEC-6`'s document, and `other.md` that of `DEC-5`, edited, titled "Cold room":
+  both are refused, `other.md` with `and may hold the document of DEC-5, whose version at <commit12> was not read`.
+  After each action of its choice, run as printed, no number is on another document. Each tree above has its refusals
+  with that version too. Where the reader fails on `other.md` as the branch holds it, `check` exits 2,
+  `E-ENGINE-INTERNAL` at that file, and `tessr sync`, `tessr adopt` and the hook write nothing.
+- **A template of numbers alone.** Under `{n}.md`, with `candidates = "named"`, `5.md` and `6.md` exchange their
+  documents. Each printed line run, one file at a time from either, `check` ends at 0 findings with each document at its
+  number's name, in three moves for two files and four for a turn of three. Under `"all"`, the file moved aside may keep
+  that name.
+- **Links to the old name.** After the answers, `check` names each link of a file of the Citation scope that led to a
+  name now free, and none leads to another document.
+- **A copy, and titles alone.** `other.md` overwritten with a copy of `old.md`, which stays, or with the page of a
+  retired Entry whose file stays; or the first lines of the two files exchanged, and nothing else. `check` exits 0 and
+  prints, at each file whose title changed, `tessr: notice[title]: DEC-6 was "Night shift" on main and is "Cold store"
+  here, the title of DEC-5; if this is another document, it needs a number of its own`, its item of `retitled` holding
+  `"on": "main"` and `"of": "DEC-5"`.
+- **Its cost.** With no change of names, a warm `check` starts as many git processes as without this rule, and at most
+  two more where names changed. An Entry that another clone minted, whose first text no commit of this one holds,
+  changes no finding, and no command is refused `E-GIT`.
+- **The storage moves.** `tessr registry move` takes the folder to `docs/decisions`, and lands. A new page at
+  `docs/decisions/old.md`, `DEC-5` having left that name before the move, is refused as above.
 - **Landed with no check.** `main` holds one of the trees above: `check --tree default` gives the findings and the lines
   that a branch would have got, and they run on a branch from it. `tessr sync` records nothing of these Entries.
 - **With `--changed`,** in Local mode, with a remote and in a tree that drafts, the findings are the same.
@@ -19771,3 +19787,24 @@ moved: rename or delete <the other file>, then: tessr relink DEC-5 <this file>; 
   answer that the merged tree asks for, and names the merge no more. Where the merge kept the file, it is the relink of
   its Entry. With a remote, it is `git merge origin/main`.
 - **A new page that the branch wrote** at a path that `main` changed since gets its own finding, never the merge.
+
+## AC-draft-90a03e-3 — Names that an earlier build let change hands stand as the Ledger records them, and each Citation from before keeps its meaning or is questioned
+
+Decided, not built: the rule on the names of files (ADR-5.2).
+
+`main` binds `DEC-5` at `old.md` ("Cold store") and `DEC-6` at `other.md` ("Night shift"). `docs/plan.md` cites
+`DEC-5.1` and `DEC-6.1`, whose titles differ. Then the two files exchanged names, and an earlier build let that land. A
+later commit of `main` cites both sections again. Each clause is on that history, read by this build.
+
+- **Landed with its two `relink` lines, recorded by a sync.** The Ledger has `DEC-5` at `other.md` and `DEC-6` at
+  `old.md`. `check` finds nothing, each id resolves there, and no Citation is a finding, from before the exchange or
+  after it. It is the same after a second exchange that landed so.
+- **Landed with a new title in each file, and no line.** Each number stayed at its name. Each Citation from before the
+  exchange is `E-CITE-IDENTITY`, and none of the later ones is a finding. Once `tessr fix confirm DEC-5.1 DEC-6.1` has
+  landed, `check` finds nothing, before `tessr sync` and after it.
+- **Landed with its lines, and not recorded.** `check` of `main` refuses the two files `E-ENTRY-NAME`, and `tessr sync`
+  records neither line. After the answers of AC-draft-90a03e-1, each number is on its own document, and no Citation from
+  before the exchange has changed its section.
+- **Landed with no line and no title.** `check --tree default` refuses the two files as a branch would have been.
+- **The names count from there.** In the first clause, `other.md` is a name of `DEC-5` and no more of `DEC-6`: each may
+  leave its name and come back to it, and a new page at either is refused.

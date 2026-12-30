@@ -165,7 +165,7 @@ is judged as one, its path written `<scope>::<path>`.
   - **A text that fails proves nothing** where the Ledger recorded it for no Entry and it replaced none that reads: the
     number of that place stays unbound.
   - **Where only the version that fails could tell** whose the document at another Entry's name is, `check` refuses the
-    file, with the choice of `E-ENTRY-NAME`. It never passes with no word.
+    file `E-ENTRY-NAME`, with the choice of ADR-5.2, *What does not read*. It never passes with no word.
   - **One question that compares two versions takes no step back**: whether a rename needs a `relink` line
     (`check.unfollowed`). It is asked of the commits as git holds them, since git compares those once the branch lands.
     With a step back, the branch would pass with no word, and the Default branch would turn red.
