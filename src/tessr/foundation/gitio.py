@@ -28,7 +28,6 @@ from . import clonefiles, opened
 from .environment import Environment
 from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, literal, operand
 from .runtime import read_bytes, read_message_file, remove, remove_tree, unseal, write_atomic
-from .words import page
 
 if TYPE_CHECKING:
     from . import objectview
@@ -2670,6 +2669,8 @@ BATCH_READ = ("git cat-file", "a git cat-file --batch read failed",
 def damaged(location: str, message: str, expected: str, found: str) -> Diagnostic:
     """The one refusal where git cannot read its store (ADR-29.2.5). `git fsck` tells its two endings apart: it names damage,
     or none. Tessera repairs no file of git's."""
+    from .words import page  # a failure's alone
+
     return Diagnostic("E-GIT", location, message, expected, found,
                       "see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; "
                       f"if it names some or the refusal stays, start again in a new clone: {page(STORE_GUIDE)}")
