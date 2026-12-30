@@ -72,7 +72,7 @@ discover it at merge.
     the remote: `git push --porcelain --force-with-lease=<ref>:<commit> <remote> <child>:<ref>`, the commit empty
     where the builder read no ref. git refuses it in the clone when the remote advertises another value, or none,
     and the remote refuses it when the ref moved after the advertisement. A mint, an act, a creation, a publication
-    and a reset's epoch all push this way; a purge and a clear already do, and in Local mode every write already
+    and a reset's epoch all push this way, and in Local mode every write already
     names its old value (`git update-ref <ref> <new> <old>`). The commit pushed descends from the commit named, so
     every push that lands is a fast-forward: naming the commit only refuses pushes a plain push makes, and `--force`
     stays written nowhere. The push a person runs from `E-ALLOC-REGRESSION`'s `next:` stays plain: that person has
@@ -85,7 +85,7 @@ discover it at merge.
       push reads the remote's advertisement, then sends no command and no pack.
     - **Why it is needed now.** A clone that fetched a moment ago hardly ever meets a ref forced back or deleted. A
       clone that pushes on the head it holds meets every change made since its last read, and cannot tell them
-      apart: putting the ref back is right after an accident, and wrong after a purge, a clear, or a `git remote
+      apart: putting the ref back is right after an accident, and wrong after a `git remote
       set-url` that points the name at a fork. Only a fetch tells, so the push must not land.
   - **When a mint pushes first.** `tessr mint` makes its push its first act on the remote, with no fetch before it,
     when all of these hold, each read in the clone:
@@ -376,7 +376,7 @@ discover it at merge.
     2.46 or later, removes that request. Tessera sets neither, each being the user's git configuration, and neither
     is measured.
   - **What breaks if this is wrong.**
-    - With a plain push and no fetch before it, a clone restores a Ledger that a purge or a clear deleted, creates
+    - With a plain push and no fetch before it, a clone restores a Ledger that somebody deleted, creates
       one on a fork, and puts a rewound one back unseen: `E-ALLOC-REGRESSION` never fires in the clone best placed
       to see it.
     - Built on a view behind its mark, a first push grants again numbers the clone saw granted.
@@ -467,8 +467,7 @@ discover it at merge.
 
     From then on `git fetch`, `git fetch <R>`, `git pull` and `git remote update` bring the ledgers, the reset
     witnesses, the floors and the clear's witness into the view every command reads. All four are written, never the
-    first alone: a view that holds a Ledger without the floor or the witness that explains it is a state no reader was
-    written for. They are added after the values the remote already holds (`git config --local --add`), and no other
+    first alone: a view without the floor or the witness holds a Ledger that may stand below it. They are added after the values the remote already holds (`git config --local --add`), and no other
     value is read or changed.
   - **When it writes none.** In Local mode; when `<R>` is no remote of the clone; and when `remote.<R>.fetch` holds no
     value, since a first value would stop `git fetch <R>` from fetching the remote's branches.
@@ -512,7 +511,7 @@ discover it at merge.
 
        - **The refusal is the reader's**, the one that a ref holding no Ledger head already meets: every command that
          reads the Ledger gives it, through every door, and `tessr status` prints `-` for the counter. A draft mint
-         reads no Ledger, and is not refused; a reset, a rebuild of the marks and a clear read the refs as they stand,
+         reads no Ledger, and is not refused; a reset and a rebuild of the marks read the refs as they stand,
          since they are what repairs or ends them.
        - **Every fetch leaves in the view what the remote serves**: git's own, a command's, and the session's
          (ADR-22.2.5). Tessera's then checks each head against its mark, and where it refuses one that lost
@@ -529,8 +528,7 @@ discover it at merge.
          there is no fetch, and the `next:` is that repair.
        - **A remote that holds no Ledger may be a fork**, `gh repo fork` run in this clone or `origin` set to another
          URL. A push would copy the Ledger there, and both would give the next number. Or its Ledger was deleted, and
-         another clone may have seen later numbers than this one. So where no floor and no witness records the Ledger's
-         end, a fetch's refusal of an absent ref, and a reset's plan that has only that ref to put back, name two
+         another clone may have seen later numbers than this one. So a fetch's refusal of an absent ref, and a reset's plan that has only that ref to put back, name two
          actions and no push: `if origin is a fork or a copy: git remote rename origin fork && git remote rename
          upstream origin && tessr system fetch; if its ledger was deleted, the owner of these numbers puts it back at a
          terminal: tessr setup converge`, or the reset's plan where git pruned `S`. The first is the route of
@@ -549,8 +547,7 @@ discover it at merge.
          reset adr --plan; if its owner took them back on purpose: run nothing, and take a fresh clone`. In Local mode,
          no fresh clone holds another Ledger, and each `next:` is its first command alone.
        - **A clone whose grants the repair dropped stays refused.** `tessr ledger reset` in that clone joins what is
-         missing. Who may not push has one way out, and each refusal of a mark that a fetch gives says it, a purge's
-         (ADR-13.2) included, right after `or a descendant of it`: `; if you may not push, ask the repository's owner to
+         missing. Who may not push has one way out, and each refusal of a mark that a fetch gives says it, right after `or a descendant of it`: `; if you may not push, ask the repository's owner to
          repair it, and take a fresh clone if they leave it as it is`. `tessr ledger reset <key> --plan` needs no right
          to push: it lists what this clone saw and the remote lacks, which is what a fresh clone gives up.
        - **Reading at the mark is said.** `tessr check`, in every tree, and `tessr status` print, once per Ledger read so,
@@ -566,7 +563,7 @@ discover it at merge.
          at a time, `git fetch <remote> refs/tessera/alloc/<key>:refs/tessera/alloc/<key>`, and where no view does, the
          word below. The refusal reads no network, since a read gives it too. Judged as its initialisation, that Ledger
          would show a retired Entry as bound.
-       - **What is no mark here.** A mark that a floor or the clear's witness covers (ADR-13.2) is dropped, as a fetch of
+       - **What is no mark here.** A mark that an old record covers (ADR-13.2) is dropped, as a fetch of
          Tessera's drops it. A Ledger this clone has yet to publish is judged by its publication.
     2. **A head a command read is a head the clone saw.** A command that reads a view head descending from its mark, or
        the head of a Ledger with no mark, moves the mark to it before it answers; a mark never moves to a head that does
@@ -607,10 +604,6 @@ discover it at merge.
          can be left at the reset's commit, behind the mark, and a read then answers from the mark (rule 1).
          **What breaks if this is wrong:** the reset puts the mark back behind a number that a read told, and a remote
          rewound to the reset is refused no more.
-       - **A purge that landed ends the mark in two cases alone**, judged the same way: the mark is still the one that its
-         plan read, or it is at or before the head that the purge deleted, whose numbers the floor holds. A mark that a
-         read moved past that head stays, since the floor holds no number that this read told. **What breaks if this is
-         wrong:** no mark is left, and a number that a read told is given again.
        - **No count ends these fetches**, since each needs a mark that moved during the one before. The command's own
          deadline does. Past the 5 s of a lazy fetch or of a session's, a read answers as after any fetch that ran out
          of time (ADR-26.2.8, ADR-22.2.5). Any other command waits as long as its client does (ADR-3.3.4), and a fetch
@@ -631,7 +624,7 @@ discover it at merge.
 
     The check a fetch of Tessera's makes is unchanged. It reads the refs as fetched, never by rule 1: a remote head
     behind the mark is `E-ALLOC-REGRESSION`. The commands that repair a Ledger or a mark read the refs as they stand
-    too: `tessr ledger reset`, `tessr ledger restore`, `tessr system fetch --rebuild-marks` and `tessr setup clear`.
+    too: `tessr ledger reset`, `tessr ledger restore` and `tessr system fetch --rebuild-marks`.
     Rule 2 is a command's: the MCP door and the language server read by rule 1 and move no mark.
   - **Never twice.** A number is granted only by a command that makes its own fetch, checks the fetched head against
     the mark, builds on that head, pushes without force and reads the remote back (above), or by a mint that pushes
@@ -652,9 +645,9 @@ discover it at merge.
       them. Every other `fetch` value is the user's, and is never read.
     - `tessr setup clear` removes every line of Tessera's, in the clone's part, each listed by its plan as `remove
       remote.<name>.fetch <value>, which tessr setup hooks wrote`, and by its run as `removed remote.<name>.fetch
-      <value>` (ADR-13.2). Left in place, the next `git fetch` would bring the clear's witness back under
-      `refs/tessera/`, into a clone that was cleared.
-  - **Stated limits.** A fetch that names its own refspec brings no Ledger. A Ledger deleted, by a purge, a clear or by
+      <value>` (ADR-13.2). Left in place, the next `git fetch` would bring the ledgers back under `refs/tessera/`, into
+      a clone that was cleared.
+  - **Stated limits.** A fetch that names its own refspec brings no Ledger. A Ledger deleted, by an earlier build or by
     hand, stays in the view of a clone whose git does not prune, until a fetch of Tessera's (rule 1). Between a `git
     remote rename` and the next `tessr system fetch`, `tessr sync` or `tessr setup hooks`, a fetch of the renamed remote
     writes or prunes the view of its old name: rule 2 moves no mark there, and a view left with no Ledger is
@@ -662,7 +655,7 @@ discover it at merge.
   - **What breaks if this is wrong.**
     - Without the lines, a teammate's first commit after a pull that brought a new id is refused, and the language
       server and the MCP door, which never fetch, show ids the Default branch holds as unknown.
-    - With lines that name the ledgers alone, a view holds a Ledger its floor or its witness no longer explains.
+    - With lines that name the ledgers alone, a view lacks the old record that a grant counts from.
     - With lines that fetch into `refs/tessera/alloc/`, git writes what every reader takes for this clone's own Ledger
       awaiting publication, and `tessr setup converge` tries to publish it.
     - Without rule 1, a stale fetch hides a number the clone itself was granted, and a gate passes on the Ledger that the
@@ -800,8 +793,8 @@ discover it at merge.
     `tessr sync`.
 - **Local mode** (RUL-11): a repository with no remote keeps its ledgers locally, this clone being the authority, the
   engine's serial queue making each update atomic. When a remote is declared, `setup converge` publishes each local
-  Ledger unchanged (same commits, same numbers), with the floors and the clear's witness that Local mode wrote
-  (ADR-13.2); a remote holding another history of the same Registry is refused (`E-ALLOC-PUBLISH`), never merged.
+  Ledger unchanged (same commits, same numbers), after the floors and the witness that an earlier build wrote in
+  Local mode (ADR-13.2); a remote holding another history of the same Registry is refused (`E-ALLOC-PUBLISH`), never merged.
 - **Every row records its grant date** (RUL-113): a `granted` file in every Ledger
   commit, one UTC calendar day per row, the input of `tessr status`'s age notice (ADR-1, ADR-16). A mint
   records the minting clone's day, read once per group commit: the one wall-clock read of a Ledger write,
@@ -941,12 +934,11 @@ discover it at merge.
         docs/note.md:1:5	ADR-8
         docs/note.md:4:12	ADR-9
       ```
-    - **A reset of a deleted Ledger needs that number.** Where the remote holds none, or this clone in Local mode, and
-      no floor and no witness records its end, a reset with no `--floor` above every other witness writes nothing. It
+    - **A reset of a deleted Ledger needs that number.** Where the remote holds none, or this clone in Local mode, a reset with no `--floor` above every other witness writes nothing. It
       ends as a reset with nothing to do, with the `next:` of `E-ALLOC-REGRESSION`. Applied from a clone that was
       behind, it would release a row and bring back the old counter, with no question asked.
-    - **After a purge or a clear** the push that undoes it stays printed (ADR-34.2.6): the floor or the witness holds
-      every counter it deleted, and a grant counts from there (below).
+    - **After an old purge or an old clear** a reset's plan ends on the push that puts the Ledger back (ADR-34.2.6),
+      with no question: the record holds every counter that it deleted, and a grant counts from there (below).
   - **Where the clone sees that the numbers are taken, nobody is asked** (AC-460). The refusal gives the route to the
     Ledger, and only `--new-ledger` starts another. Two facts show it: another remote of the clone that holds the Ledger,
     and a **landed number**, read in the Default branch's first-parent history from the start in force (ADR-6.2):
@@ -957,7 +949,7 @@ discover it at merge.
       walk passes it over;
     - a landed number is a number of the Registry that a commit after D adds to the Registry's storage, that D's tree
       does not state, and that lies above every counter a record keeps for the Registry's prefix: its floor and the
-      counter the clear witness records (ADR-13.2), each read only where the start in force reads it. The number named is
+      counter that the witness records (ADR-13.2). The number named is
       the greatest such number, with the commit that added it.
 
   The exact lines, for the fixture of AC-460 (Registry `adr`, declared at `3290ddd7cbf5`, `ADR-2` added at
@@ -1019,8 +1011,8 @@ discover it at merge.
   - **What breaks if this is wrong.** Without the word, a contributor in a fork mints `ADR-3`, cites it, and learns at the
     pull request that the upstream gave `ADR-3` to someone else. With any commit after D read as a landed number, a
     first install whose configuration landed before other work would need the option in place of the question. So would a
-    reinstall, if the counter of the clear's witness explained no number, as soon as a colleague lands one that the
-    cleared Ledger granted (AC-461).
+    reinstall, if the counter of an old clear's witness explained no number, as soon as a colleague lands one
+    that the cleared Ledger granted.
 - **No number is given below one that landed above the counter** (AC-621). A Ledger rewound or replaced on
   the remote is whole in itself for a clone that never saw what it lost, and its next grant would give a lost number
   again. What such a clone does hold is the Default branch, so a number that stands there above the counter stops the
@@ -1065,7 +1057,7 @@ discover it at merge.
     the Global registry states no number.
   - **Who is refused though nothing was lost.** Everyone who asks for a number after a hand-written one landed above the
     counter, past the gate that refuses it (`E-ENTRY-UNREGISTERED`), until one person claims it or takes it out. A gap,
-    and a number that a floor or a clear's witness covers, are below it.
+    and a number that an old record covers, are below it.
   - **What it costs.** No round trip: one more ref in a fetch the run makes, and the Default branch's new commits. The
     history read is one path-limited `git log`, kept in the derived index by C.
   - **What breaks if this is wrong.** On a throwaway repository, its Ledger rewound past `ADR-3`, landed in
@@ -1091,7 +1083,7 @@ discover it at merge.
     file. Above the counter the number stops the grant, unless a `reused` line or an exclusion covers it. The Horizon
     does not pass a removal that no row and no `reused` line holds (ADR-6.2). Such a line taken out later leaves nothing
     that shows the number. A clone cut above the start gives no number, `E-RESOLVE-SHALLOW`; the hook refuses its
-    commits already, and a draft needs no history. The numbers of a purged Ledger stay as RUL-158.4 has them.
+    commits already, and a draft needs no history.
   - **One pure function gives numbers** (AC-draft-38e81b-9), `decide`, and a second, `stands`, judges the read-back. Neither reads
     git or the disk. `decide` alone makes a `Grant`, and `build_child` and `build_initial` refuse an active row, new or
     returned, that no `Grant` names. A row written as removed needs none, since it gives nothing.
@@ -1102,12 +1094,13 @@ discover it at merge.
   - **What it costs.** The names are read in the listing that reads the landed numbers, kept by tree.
   - **What breaks if this is wrong.** Beside `0003-c.md` and `ADR-004-queue.md`, a mint gave `ADR-4` to a new document.
     A line that cited the queue then meant that document, and `tessr check` was green.
-- **A grant counts from the greatest counter on record** (AC-621): the Ledger's own, the floor of its prefix
-  and the one the clear's witness records for it, each read where the start in force reads it (ADR-13.2). A purge or a
-  clear made by mistake is undone by a push of the head it deleted, and a reset can join one, so a Ledger may stand
-  below either. A mint, an adoption of a file that states no number and a validation then take the number after the
-  greatest. The numbers between are passed over: nothing is refused, and nobody has a Ledger to repair. The counter also
-  passes over each number that `registries.<key>.reused` names (ADR-5.2), since a document had it already.
+- **A grant counts from the greatest counter on record** (AC-621): the Ledger's own, the floor of its prefix and the
+  one that a clear's witness records for it, as an earlier build left them (ADR-13.2). A purge made by mistake is undone
+  by a push of the head it deleted, and a reset can join one, so a Ledger may stand below either. A mint, an adoption of
+  a file that states no number and a validation then take the number after the greatest. A new Ledger needs no rule of
+  its own for them, since its first grant has this one. The numbers between are passed over: nothing is refused, and
+  nobody has a Ledger to repair. The counter also passes over each number that `registries.<key>.reused` names
+  (ADR-5.2), since a document had it already.
   - **A Ledger head that git holds is on record too** (AC-636), though no command read it and the remote
     holds it no more. Two fetches of git's can follow each other with no command between them, and the second replaces
     or prunes what the first brought. Each number that such a head records and the Ledger does not is passed over, as
@@ -1148,8 +1141,8 @@ discover it at merge.
       taken: a commit of this one may have lost its push. From both, a head counts that descends from the view's head or
       from the mark, or shares a grant with one of them. Where a shallow fetch cut the history between the two, a row of
       the same number, place and file in both is a shared grant. The commit that starts a Ledger is no grant: two
-      Ledgers that number apart, as a fork's and its upstream's, can start with the same one. A head whose end a purge
-      or a clear recorded does not count: it is judged by its counter, as a stale mark is (ADR-13.2).
+      Ledgers that number apart, as a fork's and its upstream's, can start with the same one. A head whose end an old
+      record covers does not count, as for a mark (ADR-13.2).
     - **In a partial clone, a head that cannot be read counts for nothing**, and nobody is refused: this is a safety,
       never a lock. The clone holds every commit but not every file, and the remote may no longer give a file of a head
       that it lost. Which heads descend from the view or the mark is therefore judged on commits alone, before any file
@@ -1158,8 +1151,7 @@ discover it at merge.
       fetches nothing, and takes the heads whose files the clone holds. A head is saved as unread only where the remote
       says that it lacks a file of it, and is then not asked for again. A fetch that broke says nothing of the kind,
       even where the remote answers another request just after: nothing is saved, and the next run asks again. No
-      notice names a head that was not read: after a purge it would be a false alarm, and the clone cannot name the
-      numbers.
+      notice names a head that was not read: the clone cannot name its numbers.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for. A copy, next, counts in both.
@@ -1222,31 +1214,7 @@ discover it at merge.
     - **What breaks if this is wrong.** A colleague is given `DEC-4`, and `git fetch` brings it. The remote's Ledger is
       set back to `DEC-3`, and `git fetch` brings that. The next mint gives `DEC-4` again, exit 0. Where the Ledger was
       deleted, the owner's own `y` puts back `DEC-3`, on a question which says that this clone saw no more.
-  - **The remote's record counts, not the clone's view of it.** A mint that pushes first has fetched none, and a purge
-    can be made and undone after any act's fetch. So every act that grants compares again on its read-back, which
-    brings the floors and the witness, before it prints anything. A number that the counter gave at or below one of
-    them is told to nobody. The act goes on from the head read back: its next commit releases that number, unbinds the
-    names it bound (`unbind-name`, ADR-34.2.4), which leaves the file, the row, the name or the draft free, and gives
-    the next one above. A number that a file or a row states is compared with the floor alone, since the witness
-    refuses no adoption (ADR-13.2): at or below it, one commit releases it and grants nothing, and the act is refused
-    `E-ADOPT-FLOOR`. The document that had the number first cannot take it back: adopted, it gets a new one, once its
-    name and first line state none.
-    - **Until that release lands, a `map` line of such a number is not obeyed**, and the number is released on proof,
-      one case apart. The proof is that no head which the floor or the witness lists as deleted holds the commit that gave it.
-      One case has no proof: a purge may take its counter from a clone's mark, above every head that the floor or the
-      witness lists. Nothing then tells whose a number between the two was, and it is read as taken: an honest number
-      may be taken back, and none is given twice. The validation then gives the draft a new number, and releases the
-      old one in the same commit. It brings by its id a deleted head that the clone lacks. Where the remote no longer
-      gives it, nothing is released and nothing granted: `E-RESOLVE-SHALLOW`, `DOC-draft-3f9a1c-1 was given DOC-5, a
-      number that a purge or a clear recorded, and only the ledger it deleted tells whether another document had
-      DOC-5; nothing is granted`, its `next:` `validate this branch in a clone that holds <12 hex of that head>: tessr
-      draft stop --plan`. A number that the Default branch states in that draft's document is kept.
-    - **Of a commit that gave several numbers, only those that a record holds are released.** The others stand, so the
-      titles of one `tessr mint --also` may hold numbers that are neither consecutive nor in the order typed: with a
-      floor at 6, three titles given 5, 6 and 7 end at 8, 9 and 7. To release 7 too would burn a number that nobody
-      else had.
-  - **What it costs.** One comparison, and one more on the read-back: each fetch already brings the floors and the
-    witness. Where the read-back finds such a number, one push more.
+  - **What it costs.** One comparison: each fetch already brings the floors and the witness.
   - **What breaks if this is wrong.** On a throwaway repository, each line followed being one `tessr` printed, a purge
     undone left the Ledger at counter 1 beside a floor at 2, and the next mint gave `DEC-2` a second time.
 - **A place holds one Entry** (AC-626). A place is a file's path, or a row's key in its file. Each new row's
@@ -1422,28 +1390,15 @@ discover it at merge.
     own fetch pruned the view beside a ref an older `tessr` left), then deleted on the remote. It still waits, so it
     is published with no question. After a publication that ended `E-ALLOC-REMOTE`, run `tessr system fetch` before
     anything else.
-  - **An adoption killed, or refused for a full disk, between its push and that release**, right after a purge or a
-    clear was undone (section 2, *The remote's record counts*). The file stays bound to a number another document may
-    have. Where `tessr adopt` ended with no number printed, ask everyone who minted before you cite what `tessr resolve` says of that file.
-  - **A mint refused there for a full disk** (no number is given twice). It names the numbers that are not its own, and
-    no later run releases them: they stay `active`, and `tessr status` lists them as pending.
-  - **A draft whose number only a lost Ledger could judge.** No clone and no remote holds the head that a purge or a
-    clear deleted, so its validation stays refused `E-RESOLVE-SHALLOW`. Draft the document again: `tessr mint
-    --provisional` gives it another id, then delete the first draft and change each Citation of its id. A drafted
-    adoption takes another path too, or its row another title, since the Ledger holds the first place. The old number
-    stays a gap.
+  - **A purge and its undo by an earlier build, both between the fetch of a grant and its push.** The grant counts from
+    the head put back, misses the floor written meanwhile, and can give a number that the purge recorded. Take every
+    clone to a build that deletes no Ledger.
   - **A Default branch renamed on the remote, the old one kept, and a Ledger rewound.** A mint does not ask the remote
     which branch is its default: a number that landed on the new branch alone is given again. A clone follows the
-    change with `git remote set-head <remote> --auto`; a purge, a clear and a reset do ask.
+    change with `git remote set-head <remote> --auto`; a reset does ask.
   - **A clone with a non-empty `info/grafts`, and a Ledger rewound.** Git reads the grafts, so a number that landed and
     was then removed can be hidden, and a mint in that clone gives it again. `git replace --convert-graft-file` turns
     the grafts into replace refs, which no git that Tessera starts reads (ADR-5.2).
-  - **An honest number taken back** (no number is given twice). A Ledger was rewound, then purged from a clone whose
-    mark stood higher, and its head put back. A draft given a number above the deleted head, and not landed, gets a
-    new one when its branch is validated again, though no other document had the old one. A `purged` line that names a
-    commit that is no Ledger, which only a hand writes, is read in the same way. The validation prints the new number,
-    and the old one is `released`. Cite the new number: the Citations in the validated branch follow, and those
-    elsewhere are `E-CITE-RELEASED` until you change them.
   - **A clone put back from a backup** forgot each grant it saw since. So does one whose marks were rebuilt, `tessr
     system fetch --rebuild-marks`, after git's own fetch brought the damaged Ledger to its view. It refuses no Ledger
     that lost one, and its mint gives the number again where git holds no head that gave it. Before
@@ -1456,9 +1411,8 @@ discover it at merge.
   - **A wrong word**, whoever gives it, to start a Ledger or to put one back: from a clone that was behind, the numbers
     the others saw given are given again. It is worth what its speaker knows, and an agent that holds a pseudo-terminal
     can type `y`.
-  - **A purge or a clear made in Local mode is unknown to the remote until that clone converges.** A Ledger that another
-    clone starts first, with a word, gives its numbers again. Converge first in the clone that worked in Local mode:
-    `tessr setup converge` there publishes what it recorded.
+  - **What Local mode recorded is unknown to the remote until that clone converges.** A Ledger that another clone starts
+    first, with a word, gives its numbers again. Converge first in the clone that worked in Local mode.
   - **A word that was true when it was given.** The push that starts a Ledger, or puts one back, lands only where the
     remote holds none. Held up on the way, it can land after another clone's Ledger was started and then deleted.
   - **A `--floor` below a number that was given.** A reset of a deleted Ledger counts from the number typed, and its
@@ -1604,7 +1558,7 @@ discover it at merge.
   copied too.
 - **A refusal for a Provisional id that another title holds in the `map`.** The person can do nothing but draft again,
   which is what a new number does without them.
-- **A refusal for a Ledger below a floor or a clear's counter.** Its repair would be a push that raises the counter,
+- **A refusal for a Ledger below an old record's counter.** Its repair would be a push that raises the counter,
   which the next grant makes by itself.
 
 ## 6. Acceptance criteria

@@ -185,8 +185,7 @@ The operands of the build at this record's base, kind by kind:
 - `none`: every other operand and value: a title, a reason, a template, a new key, prefix or alias, a number, a
   digest, a commit of a Ledger, a client name, the text of `system hint`, `system complete`'s words, a view's name
   (`kb export <view>`); and every typed
-  confirmation of a red button, `ledger reset|purge|restore --confirm`, `--digest`, and `ledger purge <registry>`,
-  the key of a Registry no longer declared. A typed key exists so that a red button is applied by a person who typed
+  confirmation of a red button, `ledger reset|restore --confirm` and `--digest`. A typed key exists so that a red button is applied by a person who typed
   what it destroys (ADR-26.2.9); a Tab would type it for them.
 
 - `revision`: `setup horizon <commit>` (ADR-26.2.22), the revisions of `tree` alone: `HEAD`, the local branches and
