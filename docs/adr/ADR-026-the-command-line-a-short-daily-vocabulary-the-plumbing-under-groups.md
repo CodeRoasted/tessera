@@ -2282,87 +2282,69 @@ Built on 2026-11-18 (RUL-158, RUL-159, the names `horizon` and `setup horizon` R
 
 ### 2.23. `init` asks: the draft's decisions are the user's
 
-Decided (RUL-164, RUL-165); built on 2026-11-18. The draft holds decisions: which folders become registries, under
-which keys and prefixes, and what Tessera does not read. RUL-164.3 makes an unknown folder the user's to decide, and
-RUL-164.1 asks that an adoption end safe and true: on the third dry run on a private documentation repository, a history read as advice left
-`next: tessr fix` rewriting 22 frozen history files. `init`'s other steps, validate, converge and hooks, and `tessr setup agents`, stay
-mechanics anyone may run.
+The draft holds decisions (RUL-164, RUL-165): which folders become registries, under which keys and prefixes, and what
+Tessera does not read. `init`'s other steps, validate, converge and hooks, and `tessr setup agents`, stay mechanics
+anyone may run.
 
 - **The command:** `tessr init [--preset <name>] [--plan] [--defaults] [--json]`.
-- *Amended* (built on 2026-11-18; RUL-167.2): `E-INIT-ASK` carries the options given and tells an end of input from no
-  terminal, `init` checks what would refuse before it asks, `--plan` prints an unrecognised folder as a commented
-  table rather than refuse `E-INIT-EMPTY`, and a session whose answers declare nothing ends `nothing declared`
-  (section 2.24.2).
 - **When it asks.** `tessr init` with no `.tessera/registries.toml` in the working tree asks when its standard input and
-  standard output are both terminals and `--json` is not given. Once a draft exists, `init` asks none of the questions
-  below: it runs the mechanics, whose one question is a missing Ledger's (ADR-2.2). `--plan` never asks.
-- **Where nobody can answer, it refuses** (RUL-165.1). With no terminal and no draft,
-  `init` writes nothing and refuses **`E-INIT-ASK`**, exit 1: `tessr: error[E-INIT-ASK]: .tessera/registries.toml: the
-  draft holds decisions its owner makes, and no terminal is here to ask them; expected a terminal, or the answers
-  written, found neither.`, its `next:` `to take every default, when the repository's owner
-  chose them: tessr init --defaults; to answer in writing, print the proposal for the repository's owner and save the
-  answers as .tessera/registries.toml: tessr init --plan`, each command ending its clause (AC-39).
-  `tessr init --defaults` accepts every default without asking, for a script or CI whose owner chose them; this
-  `next:` alone names it, with that condition, and the agents' skill says to use it only when the user asked.
-  *Amended* on 2026-11-28: the `next:` named the terminal and the written answers, and no `--defaults`, so a
-  newcomer's script with no terminal found the option only in UC-1, which no command opened. A named choice holds two
-  clauses (section 2.24.7), and the terminal is the one a reader with no terminal cannot take. Every criterion whose fixture drafts with `tessr init` outside a terminal runs it as
-  `tessr init --defaults`. The alternative, defaults applied in silence where nobody can answer, is
-  the behaviour this section replaces.
-- **`tessr init --plan` is the proposal, written.** It asks nothing and writes nothing. It prints the `not declared:`
-  lines, each a question with its default, then `would write .tessera/registries.toml:`, then the exact bytes
-  `--defaults` would write; it prints no `drafted` line, which the bytes hold, and no `next:`, since it writes nothing. `--json` carries them as `"draft"`. An agent shows the proposal, the user answers, and the agent writes the
-  answers into that text and saves it as `.tessera/registries.toml`: the written form of RUL-164.4.
-  - **It lists every question it took the default of first** (decided and built on 2026-11-29, from the second
-    quickstart run: an agent showing the plan to its owner never showed the project's name, its scope, nor where the
-    Registry would live, `Create docs/adr?`). Its first line is `init would ask, and this plan takes each default in
-    brackets:`, then each question of the list below the terminal would ask, in its order and words, its default in
-    brackets, indented by two spaces: `  Project name [acme]`, `  Scope [acme] (from origin's URL)` (the source named since 2026-12-04), `  docs/adr: 2 files. Declare it as a
-    registry? [Y/n]`, then that folder's key, prefix and title. The debt line and its questions follow, after the `not
-    declared:` lines, as section 2.25.4 says. `--json` carries the questions as `"questions"`, each its words.
+  standard output are both terminals and `--json` is not given. Once a draft exists, it asks none of the questions
+  below: it runs the mechanics, whose one question is a missing Ledger's (ADR-2.2). `--plan` never asks. `init` checks
+  what would refuse before it asks (section 2.24.2).
+- **Where nobody can answer, it refuses `E-INIT-ASK`** (RUL-165.1), exit 1, and writes nothing. AC-367 holds its text;
+  it carries the options given, and tells an end of input from no terminal (section 2.24.2). Its `next:` names
+  `tessr init --defaults`, under the condition that the repository's owner chose the defaults, then `tessr init --plan`.
+  - `tessr init --defaults` accepts every default without asking, for a script or CI whose owner chose them. This
+    `next:` alone names it, and the agents' skill says to use it only when the user asked.
+  - A criterion whose fixture drafts outside a terminal runs `tessr init --defaults`.
+  - **Not chosen: defaults applied in silence where nobody can answer.**
+- **`tessr init --plan` is the proposal, written.** It asks nothing and writes nothing. It prints, in this order:
+  1. `init would ask, and this plan takes each default in brackets:`, then each question below that the terminal would
+     ask, in its order and words, its default in brackets, indented by two spaces: `  Project name [acme]`, `  Scope
+     [acme] (from origin's URL)`, `  docs/adr: 2 files. Declare it as a registry? [Y/n]`, then that folder's key, prefix
+     and title;
+  2. the `not declared:` lines, each a question with its default, then the debt line and its questions (section 2.25.4);
+  3. `would write .tessera/registries.toml:`, then the exact bytes `--defaults` would write, an unrecognised folder as a
+     commented table. It prints no `drafted` line and no `next:`.
+
+  `--json` carries the bytes as `"draft"` and the questions as `"questions"`, each its words. An agent shows the
+  proposal, the user answers, and the agent writes the answers into that text and saves it as `.tessera/registries.toml`
+  (RUL-164.4).
 - **The questions, in this order, each showing its default in brackets; Enter keeps it.**
-  1. The project's name, `[<derived name>]`, and, only when the clone has two remotes or more, the remote that holds
-     the ledgers, `[origin]` or the first `git remote` lists.
+  1. The project's name, `[<derived name>]`; then, only when the clone has two remotes or more, the remote that holds
+     the ledgers, `[origin]` or the first `git remote` lists; then, when that remote's URL gives one, the Scope, its
+     question naming that remote as the source of its default.
   2. Each recognised folder, in byte order: `<folder>: <n> files. Declare it as a registry? [Y/n]`, `<n>` counting the
-     files its `drafted` line counts, those the proposed `exclude` leaves (built on 2026-11-18), or `[y/N]` when an
-     earlier folder or a Ledger already holds its key or its prefix, so Enter keeps the draft's old outcome; then, when
-     declared, its key `[<key>]`, its prefix `[<PREFIX>]` and its title `[<title>]`, each editable: `ROAD` in place of
-     `RM` is an answer.
+     files the proposed `exclude` leaves, or `[y/N]` when an earlier folder or a Ledger already holds its key or its
+     prefix; then, when declared, its key `[<key>]`, its prefix `[<PREFIX>]` and its title `[<title>]`, each editable.
   3. Each numbered folder `init` does not recognise, in byte order, the second numbering of ADR-26.2.21 included:
      `<folder>: <the not declared: line's facts>. Declare it, exclude it, or judge it as it stands? [<default>]`.
      Declaring asks a key `[<derived key>]` and a prefix, `[<PREFIX>]` when the names state one, with no default
-     otherwise. Excluding asks the pattern, `[<folder>/**]`, editable, so `technical_docs/history/**` may widen
-     `technical_docs/history/adr-v1/**`. The default is `exclude` for a second numbering, whose titles state a drafted
-     prefix, and `judge` otherwise (RUL-165.2), the outcome a folder had before this section: declaring makes a prefix permanent,
-     and excluding hides real findings, so neither is taken without the user.
+     otherwise. Excluding asks the pattern, `[<folder>/**]`, editable, so it may be widened. The default is `exclude`
+     for a second numbering, whose titles state a drafted prefix, and `judge` otherwise (RUL-165.2): declaring makes a
+     prefix permanent, and excluding hides real findings, so neither is taken without the user.
   4. Only when the repository holds no folder of documents: `No folder of documents. Create docs/adr as a registry
      of decision records? [Y/n]`. When it holds folders of documents, none numbered and none recognised: `<n> folders of
      documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]`, whose no
      refuses `E-INIT-EMPTY` (section 2.21).
-  The detected template, `exclude` list and Document form of each declared folder are shown as `detect` proposes
-  them, and not asked: `tessr setup detect` changes them later.
-- *Amended* (RUL-168): a fifth question follows the fourth, once the declarations are answered:
-  for each folder the declared registries leave with findings, whether it is debt, history, excluded, or fixed
-  (section 2.25).
+  5. For each folder the declared registries leave with findings, whether it is debt, history, excluded, or fixed
+     (RUL-168; section 2.25).
+
+  The detected template, `exclude` list and Document form of each declared folder, and `[horizon] start` (ADR-6.2), are
+  shown and not asked: `tessr setup detect` changes the first three later.
 - **Each answer is checked where it is given,** and a refused answer is asked again, the reason on its own line:
   a key outside `[a-z][a-z0-9-]{0,31}`, a key or a prefix that an earlier answer, a Ledger or a floor already holds,
   a prefix outside the configuration's grammar, an empty title, a pattern that is no valid wildmatch or matches no
   tracked file, and an answer to a choice that is none of its words. An end of input writes nothing and refuses
-  `E-INIT-ASK` as above; an interrupt writes nothing.
+  `E-INIT-ASK`; an interrupt writes nothing.
 - **The answers are the draft, written one way.** A declared folder is its `[registries.<key>]` table; an excluded
-  folder is its pattern in `[citations] exclude`, in answer order; a declined folder, a folder judged as it stands and
-  a declined default Registry write nothing. One writer renders the answers, so the same answers, given at a terminal,
-  by `--defaults` or by Enter on every question, give byte-identical files, and a `--plan` text edited by hand to the
-  same decisions gives the same configuration. When every answer declines, `init` writes no file, prints `nothing
-  declared`, and exits 0 with `next: to run it again: tessr init; to declare a folder: tessr setup declare <folder>
-  --prefix <PREFIX>`.
-- **The route after it is unchanged in kind.** The draft's `next:` commits, lands and runs `tessr init` again, which
-  converges and installs the hooks; every later step is a `next:`. AC-351's replay writes its answers: it saves `tessr
-  init --plan --json`'s `"draft"` with the second numbering's pattern widened to `technical_docs/history/**`, the one
-  written answer a user of that repository gives, then runs only `next:` lines; its end state holds no finding under
-  `technical_docs/history`, and `tessr fix --plan`'s diff touches no file there.
-- **The horizon is shown, not asked** (built on 2026-11-18; ADR-6.2): the
-  draft also holds `[horizon] start` as ADR-6.2 writes it, shown with the detected templates and not asked.
+  folder is its pattern in `[citations] exclude`, in answer order; a declined folder, a folder judged as it stands and a
+  declined default Registry write nothing. The same answers, given at a terminal, by `--defaults` or by Enter on every
+  question, give byte-identical files, and a `--plan` text edited by hand to the same decisions gives the same
+  configuration. When every answer declines, `init` writes no file, prints `nothing declared`, and exits 0 with `next:
+  to run it again: tessr init; to declare a folder: tessr setup declare <folder> --prefix <PREFIX>`.
+- **The route after it.** The draft's `next:` commits, lands and runs `tessr init` again, which converges and installs
+  the hooks; every later step is a `next:` (AC-351).
 - **What breaks if this is wrong.** A draft decided for the user declares a prefix he did not want, for good, or
   judges a frozen history, and the first `next: tessr fix` on the route rewrites it.
 
