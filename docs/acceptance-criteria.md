@@ -8222,7 +8222,8 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
 - `tessr kb export public` run twice, in two directories, under two locales (`C.UTF-8`, `fr_FR.UTF-8`), with
   `PYTHONHASHSEED` 0 and 1, and at two clock times, writes two files of the same bytes;
 - run under each Python release from 3.12 to 3.14 the CI provides, writes files whose `manifest.json` bytes are equal;
-- the zip's members are, in order, `manifest.json`, `nodes.jsonl`, `citations.jsonl`, `text.md`, each deflated, dated
+- the zip's members are, in order, `manifest.json`, `README.md`, `nodes.jsonl`, `citations.jsonl` and `text.md`, which
+  is laid out as AC-579 states, each deflated, dated
   1980-01-01 00:00, with no extra field, no data descriptor and no archive comment;
 - changing one byte of one root's text in the graph, its length and its lines kept, changes that root's bytes in
   `text.md`, the members' digests and the content identity, and no line of `nodes.jsonl` or `citations.jsonl`;
@@ -8237,9 +8238,7 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
 - `stamp` holds `commit`, `committed`, `configuration`, `identity`, `ledger_digest`, `tessera_version`,
   `exporter_version`, `scope`, `project`, `slugs`, `scopes`, `excluded_files`, `null` while `view.withholds` is `true`,
   else the number of tracked files the Citation scope leaves out, and `view` with its `name`, `dangling`, `history`,
-  `open` and `withholds`, each equal to its source, and nothing
-  else; `scopes` is `{}` and `open` `[]` here;
-- the members are five, `README.md` second, with `text.md` laid out as AC-579 states;
+  `open` and `withholds`, each equal to its source, and nothing else; `scopes` is `{}` and `open` `[]` here;
 - from a second canned graph, that of the scoped fixture with `lib::DEC-9` taken out of `ADR-1`, and `open =
   ["lib"]` added to the view: `stamp.scopes` equals the graph's `scopes`, and a third canned graph that differs from
   the second by `scopes.lib.tip` alone gives another content identity.
