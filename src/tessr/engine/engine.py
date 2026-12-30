@@ -39,7 +39,7 @@ from ..foundation import acted, denied, gitio, leftout
 from ..foundation import runtime as places
 from ..foundation.environment import Caller, Environment, caller, serve_callers
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, recorded, sent, toml_in_next, visible
-from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
+DECLARE_ANSWERS = ()
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp, trace, trace_without_text
 from ..foundation.opened import is_root, read

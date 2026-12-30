@@ -6325,51 +6325,6 @@ def _debt_list(data: bytes | None) -> list[str] | None:
     return [path for path in listed if isinstance(path, str)] if isinstance(listed, list) else []
 
 
-def debt_adoptions(git: Git, commit: str) -> dict[str, tuple[str, str] | None]:
-    """D_f (ADR-26.2.25.6, RUL-169.3), for each path `commit`'s configuration lists in `citations.debt`: the oldest
-    first-parent commit of the default branch whose configuration lists it while its first parent's does not, with
-    the path the file held there. An entry removed and listed again keeps its first D_f; an entry a commit rewrites
-    from g to f, the debt file moved whole (`moved_debt_files`' rule: g gone, f's bytes g's at the first parent),
-    keeps D_g. None when unknown: listed at a commit whose parents this clone's shallow boundary hides. Derived by one
-    path-limited first-parent log of the configuration and one batch read of its versions; never stored."""
-    shallow = identity.Shallow.read(git).commits
-    logged = [line.split() for line in git.check("log", "--first-parent", "--reverse", "--format=%H %P", commit, "--",
-                                                 REGISTRIES_FILE).text.splitlines() if line]
-    read = git.read_paths([f"{entry[0]}:{REGISTRIES_FILE}" for entry in logged])
-    origin: dict[str, tuple[str, str] | None] = {}
-    first: dict[str, tuple[str, str] | None] = {}
-    for entry in logged:
-        at, parent = entry[0], entry[1] if len(entry) > 1 else None
-        listed = _debt_list(read[f"{at}:{REGISTRIES_FILE}"])
-        if listed is None:
-            continue
-        if at in shallow:
-            origin = {path: first.setdefault(path, None) for path in listed}
-            continue
-        gone = [path for path in origin if path not in listed]
-        added = [path for path in listed if path not in origin]
-        moved: dict[str, str] = {}
-        if gone and added and parent is not None:
-            found = git.read_paths([*(f"{at}:{path}" for path in [*gone, *added]),
-                                    *(f"{parent}:{path}" for path in gone)])
-            for old in gone:
-                was = found[f"{parent}:{old}"]
-                new = next((path for path in added if path not in moved and was is not None
-                            and found[f"{at}:{old}"] is None and found[f"{at}:{path}"] == was), None)
-                if new is not None:
-                    moved[new] = old
-        now: dict[str, tuple[str, str] | None] = {}
-        for path in listed:
-            if path in origin:
-                now[path] = origin[path]
-            elif path in moved:
-                now[path] = origin[moved[path]]
-            else:
-                now[path] = first.setdefault(path, (at, path))
-        origin = now
-    return origin
-
-
 def debt_entries(tree: Tree) -> list[tuple[str, int, int]]:
     """The judged tree's own `citations.debt` (ADR-8.2): each path its configuration lists, with the line and column
     where it is written. Empty when the configuration lists none, or is no UTF-8 text; `run` reads none from a

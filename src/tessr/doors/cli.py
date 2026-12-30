@@ -1319,15 +1319,6 @@ def _parser() -> _Parser:
     declared.add_argument("--column", metavar="header", help="with --global: the header cell of the column that holds "
                                                              "the names; default: Name, else Term", kind=NONE)
     declared.add_argument("--plan", action="store_true", help="print the declaration diff, write nothing")
-    declared.add_argument("--debt", action="append", default=[], metavar="folder",
-                          help="keep as debt each file of this folder that brings a finding, written to citations.debt: "
-                               "judged and counted, never blocking", kind=FILES)
-    declared.add_argument("--fix", action="append", default=[], metavar="folder",
-                          help="fix the findings this folder brings: they block a commit until fixed", kind=FILES)
-    declared.add_argument("--history", action="append", default=[], metavar="pattern",
-                          help="record the files the pattern matches as history: read, never judged", kind=FILES)
-    declared.add_argument("--exclude", action="append", default=[], metavar="pattern",
-                          help="exclude the files the pattern matches: not read", kind=FILES)
     declared.add_argument("--record", action="append", default=[], metavar="file",
                           help="of the files that state one number, the record: kept a candidate, the others "
                                "excluded", kind=FILES)
@@ -2258,7 +2249,7 @@ def _declare_body(args: argparse.Namespace, worktree: Path, answers: list[str] |
     """`setup declare`'s request: the folder relative to the repository root, the options as given, a terminal's
     answers so far, None with no terminal (ADR-26.2.25.4), and `ended`, the question its input ended at."""
     return {"path": _path_from_cwd(args.path, worktree), "key": args.key, "prefix": args.prefix, "title": args.title,
-            "plan": args.plan, "debt": args.debt, "fix": args.fix, "history": args.history, "exclude": args.exclude,
+            "plan": args.plan,
             "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "candidates": args.candidates, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
 
 
@@ -3256,17 +3247,7 @@ def status_debt_line(debt: dict[str, Any]) -> str:
     if not debt["judged"]:
         return (f"debt: {files} listed, findings unknown (tessr check --tree default cannot judge the default "
                 f"branch's commit)")
-    if debt["since_adoption"] is None:
-        causes = [(sum(1 for item in debt["by_file"] if item["unknown"] == cause), words) for cause, words in (
-            (wire.DEBT_UNKNOWN_HISTORY, "beyond this clone's history"),
-            (wire.DEBT_UNKNOWN_UNJUDGED, "whose adoption commit cannot be judged"))]
-        causes = [(count, words) for count, words in causes if count]
-        unknown = quantity(sum(count for count, _ in causes), "file", "files")
-        why = f", {causes[0][1]}" if len(causes) == 1 else ": " + ", ".join(f"{count} {words}" for count, words in causes)
-        moved = f"since adoption: unknown for {unknown}{why}"
-    else:
-        moved = f"{debt['since_adoption']:+d} since adoption"
-    return f"debt: {quantity(debt['findings'], 'finding', 'findings')} in {files} ({moved})"
+    return f"debt: {quantity(debt['findings'], 'finding', 'findings')} in {files}"
 
 
 def _left_line(item: dict[str, Any]) -> str:
@@ -3517,8 +3498,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                  f'prefix {declared["prefix"]}, title "{declared["title"]}"', *_newest_horizon(payload),
                  payload["diff"].rstrip("\n"),
                  *(wire.debt_growth_line(item) for item in payload["grown"])]
-        if payload["plan"] or not payload["debt"]["computed"]:
-            lines.extend(_debt_questions(payload["debt"], f"declaring {declared['key']} gives"))
+        lines.extend(_debt_questions(payload["debt"], f"declaring {declared['key']} gives"))
         lines.extend(f"{'carried' if payload['written'] else 'would carry'} debt: {item['from']} -> {item['to']}"
                      for item in payload.get("debt_renames", ()))
         lines.extend(f"{'dropped' if payload['written'] else 'would drop'} debt: {path} (no finding left)"
@@ -5102,8 +5082,8 @@ def _debt_questions(debt: dict[str, Any] | None, subject: str) -> list[str]:
         return [wire.debt_unjudged_line(debt)]
     if not debt["units"]:
         return []
-    return [wire.debt_stake_line(subject, debt["units"]),
-            *(line for unit in debt["units"] for line in (wire.debt_question(unit), *wire.debt_candidate_lines(unit)))]
+    return [wire.debt_kept_line(subject, debt["units"]),
+            *(line for unit in debt["units"] for line in wire.debt_candidate_lines(unit))]
 
 
 def _numbering_line(item: dict[str, Any]) -> str:

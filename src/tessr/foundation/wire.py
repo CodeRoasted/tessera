@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import Uninstalled, quantity, stated_version, version_witness
-from .errors import Diagnostic, TesseraError, command, fail, json_escaped, operand, visible
+from .errors import Diagnostic, TesseraError, command, fail, json_escaped, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 POLICY_FILE = "views.toml"
@@ -754,12 +754,6 @@ def horizon_text(item: dict[str, Any]) -> str:
 DEBT_ANSWER, HISTORY_ANSWER, EXCLUDE_ANSWER, FIX_ANSWER = "debt", "history", "exclude", "fix"
 """The four answers to a folder's debt question (ADR-26.2.25.3): its words, which the engine asks and the command
 line prints, live here, where the thin client reads them."""
-DEBT_ANSWERS = (DEBT_ANSWER, HISTORY_ANSWER, EXCLUDE_ANSWER, FIX_ANSWER)
-"""The four answers to a folder's debt_question, in the order the debt_question names them."""
-DEBT_STAKES = ("For each one asked below: debt (judged and counted, never blocks a commit), history (read, never judged), "
-               "exclude (not read), or fix (judged, blocks a commit until fixed).")
-"""What the debt line says of the four answers, so the debt_question needs no guide."""
-DEBT_QUESTION = "Keep it as debt, record it as history, exclude it, or fix it?"
 DEBT_INIT_SUBJECT = "the registries declared above give"
 """What `init`'s debt line says gives the findings; `setup declare` says `declaring <key> gives`."""
 
@@ -816,29 +810,11 @@ def debt_root_file(unit: dict[str, Any]) -> bool:
     return "/" not in unit["unit"] and unit["paths"] == [unit["unit"]]
 
 
-def debt_stake_line(subject: str, units: list[dict[str, Any]]) -> str:
-    """The line before the questions: `subject`, then what the questions below ask about, each folder and each file
-    at the repository root, which is asked about alone (`debt_root_file`), counted as what it is."""
-    findings = sum(unit["findings"] for unit in units)
-    files = sum(unit["files"] for unit in units)
-    alone = sum(1 for unit in units if debt_root_file(unit))
-    asked = " and ".join(part for count, part in (
-        (len(units) - alone, quantity(len(units) - alone, "folder", "folders")),
-        (alone, quantity(alone, "file at the repository root", "files at the repository root"))) if count)
-    return (f"debt: {subject} {quantity(findings, 'finding', 'findings')} in {quantity(files, 'file', 'files')}, in "
-            f"{asked}. {DEBT_STAKES}")
-
-
-def debt_facts(unit: dict[str, Any]) -> str:
-    """A unit's findings as its debt_question states them: counted, then by code, most first."""
-    codes = ", ".join(f"{code} {count}" for code, count in unit["codes"].items())
-    files = "" if debt_root_file(unit) else f" in {quantity(unit['files'], 'file', 'files')}"
-    return f"{quantity(unit['findings'], 'finding', 'findings')}{files} ({codes})"
-
-
-def debt_question(unit: dict[str, Any]) -> str:
-    """A unit's question, its default `debt` in brackets."""
-    return f"{unit['unit']}: {debt_facts(unit)}. {DEBT_QUESTION} [{DEBT_ANSWER}]"
+def debt_kept_line(subject: str, units: list[dict[str, Any]]) -> str:
+    """What a declaration says of the findings that stood before it: all kept as debt (RUL proposed)."""
+    findings, files = (sum(unit[key] for unit in units) for key in ("findings", "files"))
+    return (f"debt: {subject} {quantity(findings, 'finding', 'findings')} in {quantity(files, 'file', 'files')}, kept as debt: "
+            "counted, never blocking; tessr check --debt lists them")
 
 
 def debt_candidate_lines(unit: dict[str, Any]) -> tuple[str, ...]:
@@ -849,30 +825,6 @@ def debt_candidate_lines(unit: dict[str, Any]) -> tuple[str, ...]:
                  "commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr "
                  f"{command('adopt', [item['path']], '--plan')}; if it is not: exclude it in "
                  f"registries.{item['registry']}.storage.exclude" for item in unit.get("unregistered", ()))
-
-
-def debt_default_pattern(unit: dict[str, Any]) -> str:
-    """The pattern `history` and `exclude` propose: the folder's `<folder>/**`, a root file's own path."""
-    return unit["unit"] if debt_root_file(unit) else f"{unit['unit']}/**"
-
-
-def debt_pattern_prompt(unit: dict[str, Any], answer: str) -> str:
-    """The debt_question after `history` or `exclude`, its default in brackets."""
-    asked = "Pattern to record as history?" if answer == HISTORY_ANSWER else "Pattern to exclude?"
-    return f"{asked} [{debt_default_pattern(unit)}]"
-
-
-def debt_answer_problem(value: str) -> str | None:
-    """Why `value` answers no folder's debt_question: none of its four words, in any case."""
-    return None if value.lower() in DEBT_ANSWERS else \
-        f"{value if value else 'an empty answer'} is none of {', '.join(DEBT_ANSWERS)}"
-
-
-def debt_plan_comment(unit: dict[str, Any]) -> str:
-    """The comment `init --plan` writes above a unit's paths in `debt`, which the owner edits to his answer."""
-    return visible(f"# {unit['unit']}: {quantity(unit['findings'], 'finding', 'findings')} in "
-            f"{quantity(unit['files'], 'file', 'files')}. For history, add \"{debt_default_pattern(unit)}\" to "
-            "citations.history, or to exclude it, to citations.exclude, and delete these lines; to fix it, delete them.")
 
 
 def debt_growth_line(item: dict[str, Any]) -> str:

@@ -65,7 +65,7 @@ from ..foundation.environment import Pauses, Unnamed, author_date, caller, carri
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
                                  branch_in_next, cause_of, declaration, fail, file_in_next, file_operand,
                                  flagged, from_folder, in_next, is_utf8, key_in_next, listed_in_next, literal,
-                                 name_in_next, operand, pattern_in_next, place_in_next, quoted, renaming, sent, visible)
+                                 name_in_next, operand, place_in_next, quoted, renaming, sent, visible)
 from ..foundation.errors import adoption as adopting, command as suggested
 from ..foundation import clonefiles, cloneowner, denied, gitio, hooksfolder, leftout, objectview, ownfiles, toml, wire
 from ..foundation import landing as landings
@@ -2942,27 +2942,9 @@ class Service:
         commit = state.coordinate
         listed = sorted(state.citation_debt, key=lambda path: path.encode("utf-8", "surrogateescape"))
         now = checking.debt_at(self.git, self.index, self._cache, self._ledgers_read, commit, listed, observed)
-        adopted = checking.debt_adoptions(self.git, commit)
-        by_commit: dict[str, list[str]] = {}
-        for path in listed:
-            if adopted.get(path) is not None:
-                by_commit.setdefault(adopted[path][0], []).append(adopted[path][1])
-        then = {at: checking.debt_at(self.git, self.index, self._cache, self._ledgers_read, at, paths, observed)
-                for at, paths in by_commit.items()}
-        by_file = []
-        for path in listed:
-            origin = adopted.get(path)
-            counted = then[origin[0]] if origin is not None else None
-            by_file.append({"path": path, "findings": now[path] if now is not None else None,
-                            "adopted": origin[0] if origin else None,
-                            "at_adoption": counted[origin[1]] if counted is not None else None,
-                            "unknown": None if counted is not None else wire.DEBT_UNKNOWN_HISTORY if origin is None
-                            else wire.DEBT_UNKNOWN_UNJUDGED})
-        findings = sum(item["findings"] for item in by_file) if now is not None else None
-        known = findings is not None and all(item["unknown"] is None for item in by_file)
-        return {"judged": now is not None, "findings": findings, "files": len(listed), "commit": commit,
-                "by_file": by_file,
-                "since_adoption": findings - sum(item["at_adoption"] for item in by_file) if known else None}
+        by_file = [{"path": path, "findings": now[path] if now is not None else None} for path in listed]
+        return {"judged": now is not None, "findings": sum(now.values()) if now is not None else None, "files": len(listed),
+                "commit": commit, "by_file": by_file}
 
     def _age_notices(self, state: DesiredState, view: dict[str, str]) -> list[dict[str, Any]]:
         """The age notices: one per entry of a registry declaring `max_age` that the default branch's
@@ -11417,22 +11399,9 @@ class Service:
             return text, wire.debt_unjudged(found, wire.INIT_COMMAND)
         findings, unregistered = found
         units = owed.units(findings)
-        shown = [_with_unregistered(unit, unregistered) for unit in units]
-        answered = owed.Answered()
-        stake = wire.debt_stake_line(wire.DEBT_INIT_SUBJECT, shown)
-        for unit, words in zip(units, shown):
-            if owed.covered(unit, answered.patterns()):
-                continue
-            answer = given.ask(wire.debt_question(words), wire.DEBT_ANSWER, wire.debt_answer_problem,
-                               (stake,) if unit is units[0] else (), wire.debt_candidate_lines(words)).lower()
-            pattern = None
-            if answer in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):
-                pattern = given.ask(wire.debt_pattern_prompt(words, answer), wire.debt_default_pattern(words),
-                                    lambda value, unit=unit: owed.pattern_problem(value, unit))
-            answered.take(unit, answer, pattern)
-        comments = {unit.paths[0]: wire.debt_plan_comment(words) for unit, words in zip(units, shown)} if plan else None
-        return detect.add_citation_entries(text, answered.lists(), comments), \
-            {"computed": True, "reason": None, "units": shown}
+        debt = [path for unit in units for path in unit.paths]
+        return detect.add_citation_entries(text, {"debt": debt}, None), \
+            {"computed": True, "reason": None, "units": [_with_unregistered(unit, unregistered) for unit in units]}
 
     def _draft_findings(self, text: str, branch: str) -> tuple[list[tuple[str, str]], dict[str, str]] | Diagnostic:
         """The check the draft `text` would give (ADR-26.2.25.2, `_judged_draft`): each finding debt takes, as
@@ -12301,10 +12270,8 @@ class Service:
         added = sorted(key for key in state.registries if key not in landed)
         owner = next((name for name, registry in state.registries.items()
                       if not registry.is_file and registry.path == path), None)
-        edit = self._hand_edit(outcomes)
         if owner is not None and owner in landed:
-            raise self._known(path, owner, f"{edit}, and commit that change alone on the default branch"
-                              if edit is not None else f"tessr status {operand(owner)}")
+            raise self._known(path, owner, f"tessr status {operand(owner)}")
         changes = [change for change in checking.declaration_changes(committed, {REGISTRIES_FILE: toml.loads(base)},
                                                                      added)
                    if change not in checking.OUTCOME_LISTS] if present and held else []
@@ -12319,7 +12286,7 @@ class Service:
                        path=REGISTRIES_FILE)
         if owner is not None:
             landing = self._declaring_next(state, landed, remote, branch, [], single or path)
-            raise self._known(path, owner, f"{edit}; {landing}" if edit is not None else landing)
+            raise self._known(path, owner, landing)
         stated = declaring.root_prefix(self._candidate_paths()) if path == ROOT and single is None else None
         chosen, chosen_prefix, chosen_title = self._declaration(single or path, key, prefix, title, taken, stated)
         self._untaken(taken, chosen, chosen_prefix, single or path, title)
@@ -12586,69 +12553,7 @@ class Service:
             return text, wire.debt_unjudged(found, typed), []
         units, grown, unregistered = found
         shown = [_with_unregistered(unit, unregistered) for unit in units]
-        by_name = {unit.unit: unit for unit in units}
-        answered = owed.Answered()
-        chosen: dict[str, str] = {}
-        for option, answer in (("--debt", wire.DEBT_ANSWER), ("--fix", wire.FIX_ANSWER)):
-            for name in outcomes.get(answer, []):
-                if name not in by_name:
-                    raise fail("E-CLI-USAGE", option, f"{name} is no folder whose outcome this declaration asks",
-                               "a folder the plan asks about", f'"{name}"',
-                               f"read the folders it asks about: {rerun} --plan")
-                chosen[name] = answer
-        for option, answer in (("--history", wire.HISTORY_ANSWER), ("--exclude", wire.EXCLUDE_ANSWER)):
-            for pattern in outcomes.get(answer, []):
-                why = wildmatch.check(pattern)
-                whole = [] if why is not None else \
-                    [unit for unit in units if any(wildmatch.matches(pattern, item) for item in unit.paths)]
-                why = why or next((owed.pattern_problem(pattern, unit) for unit in whole
-                                   if owed.pattern_problem(pattern, unit) is not None), None)
-                if why is None and not whole:
-                    why = next((owed.pattern_problem(pattern, unit) for unit in units
-                                if pattern.startswith(unit.unit + "/")),
-                               f"the pattern {pattern} answers no folder whose outcome this declaration asks")
-                if why is not None:
-                    raise fail("E-CLI-USAGE", option, why,
-                               "a pattern that matches every file with findings of each folder it answers",
-                               f'"{pattern}"', f"read the folders it asks about: {rerun} --plan")
-                answered.take(whole[0], answer, pattern)
-                for unit in whole:
-                    chosen.setdefault(unit.unit, answer)
-        left = [unit for unit in units if unit.unit not in chosen and not owed.covered(unit, answered.patterns())]
-        if left and answers is None and not plan_only:
-            defaults = " ".join(flagged("--debt", unit.unit) for unit in left)
-            given = "".join(" " + flagged(f"--{answer}", name) for answer in ("debt", "fix")
-                            for name in outcomes.get(answer, []))
-            given += "".join(" " + flagged(f"--{answer}", pattern) for answer in ("history", "exclude")
-                             for pattern in outcomes.get(answer, []))
-            route = (f"to answer at a terminal: {rerun}{given}; to answer in writing, read the findings it brings: "
-                     f"{rerun}{given} --plan, then answer each folder: {rerun}{given} {defaults}")
-            if ended is not None:
-                raise fail("E-DECLARE-ASK", path, "the input ended before every folder was answered, and nothing was "
-                           "written", f"an answer to {ended}", "the end of input", route)
-            raise fail("E-DECLARE-ASK", path,
-                       f"declaring {key} gives findings in {quantity(len(left), 'folder', 'folders')} whose outcome its "
-                       "owner decides, and no terminal is here to ask",
-                       "a terminal, or an answer for each such folder", "neither", route)
-        lines = [wire.debt_growth_line(item) for item in grown]
-        stake = wire.debt_stake_line(f"declaring {key} gives", shown)
-        first = True
-        for unit, words in zip(units, shown):
-            if unit.unit in chosen:
-                if chosen[unit.unit] == wire.DEBT_ANSWER:
-                    answered.take(unit, wire.DEBT_ANSWER, None)
-                continue
-            if owed.covered(unit, answered.patterns()):
-                continue
-            answer = given.ask(wire.debt_question(words), wire.DEBT_ANSWER, wire.debt_answer_problem,
-                               (*lines, stake) if first else (), wire.debt_candidate_lines(words)).lower()
-            first = False
-            pattern = None
-            if answer in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):
-                pattern = given.ask(wire.debt_pattern_prompt(words, answer), wire.debt_default_pattern(words),
-                                    lambda value, unit=unit: owed.pattern_problem(value, unit))
-            answered.take(unit, answer, pattern)
-        return detect.add_citation_entries(text, answered.lists()), \
+        return detect.add_citation_entries(text, {"debt": [path for unit in units for path in unit.paths]}), \
             {"computed": True, "reason": None, "units": shown}, grown
 
     def _declared_debt(self, text: str, key: str, drafting: str | None
@@ -12706,23 +12611,6 @@ class Service:
         in one process."""
         listed = self.git.check("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout
         return [record.decode("utf-8", "surrogateescape") for record in listed.split(b"\0") if record]
-
-    def _hand_edit(self, outcomes: dict[str, list[str]]) -> str | None:
-        """The hand edit `E-DECLARE-KNOWN` names for a declaration run again with `--debt`, `--history` or `--exclude`
-        (ADR-26.2.19): each list's operands in the order typed, the lists in the order `debt`, `history`, `exclude`, in
-        `.tessera/registries.toml`; a folder given to `--debt` reads `each file of <folder> that holds a finding`, a
-        file or a pattern its quoted value. None when none of the three is given: `--fix` writes nothing."""
-        lists = []
-        for answer in ("debt", "history", "exclude"):
-            items = outcomes.get(answer, [])
-            if items:
-                words = [f"each file of {in_next(item, 'the folder that was typed')} that holds a finding" if answer == "debt" and clonefiles.is_folder(self.worktree / item)
-                         else pattern_in_next(item, item.split("*"), '"<what was typed>"', quotes=True) for item in items]
-                lists.append(f"{' and '.join(words)} to citations.{answer}")
-        if not lists:
-            return None
-        listed = lists[0] if len(lists) == 1 else f"{', '.join(lists[:-1])}, and {lists[-1]},"
-        return f"add {listed} in {REGISTRIES_FILE} by hand"
 
     @staticmethod
     def _known(path: str, owner: str, next_action: str) -> TesseraError:

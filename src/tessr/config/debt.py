@@ -5,12 +5,10 @@ from __future__ import annotations
 
 import posixpath
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Iterable
 
-from .. import quantity
-from ..foundation.wire import DEBT_ANSWER as DEBT, EXCLUDE_ANSWER as EXCLUDE, HISTORY_ANSWER as HISTORY
-from . import wildmatch
+from ..foundation.wire import DEBT_ANSWER as DEBT
 
 
 def _bytes(path: str) -> bytes:
@@ -50,46 +48,3 @@ def units(findings: Iterable[tuple[str, str]]) -> list[Unit]:
         counts[path] += 1
     return [Unit(name, dict(sorted(codes.items(), key=lambda item: (-item[1], _bytes(item[0])))), dict(counts))
             for name, (codes, counts) in sorted(grouped.items(), key=lambda item: _bytes(item[0]))]
-
-
-def pattern_problem(value: str, unit: Unit) -> str | None:
-    """Why `value` is no pattern for `unit` (ADR-26.2.25.3): no valid wildmatch, or one that leaves a file of the unit
-    holding a finding unmatched, the first such file named with its count."""
-    why = wildmatch.check(value)
-    if why is not None:
-        return f"{value if value else 'an empty answer'} is no pattern: {why}"
-    for path in unit.paths:
-        if not wildmatch.matches(value, path):
-            return (f"the pattern leaves {path} unmatched, which holds "
-                    f"{quantity(unit.counts[path], 'finding', 'findings')}")
-    return None
-
-
-def covered(unit: Unit, patterns: Iterable[str]) -> bool:
-    """Whether the patterns an earlier answer gave cover `unit` whole: every file of it holding a finding matched."""
-    patterns = tuple(patterns)
-    return bool(patterns) and all(wildmatch.first(patterns, path) is not None for path in unit.paths)
-
-
-@dataclass
-class Answered:
-    """What the answers to the units' questions write (ADR-26.2.25.3): the files kept as debt, and the patterns given
-    to `history` and `exclude`, each in answer order; `fix` writes nothing."""
-
-    debt: list[str] = field(default_factory=list)
-    history: list[str] = field(default_factory=list)
-    exclude: list[str] = field(default_factory=list)
-
-    def patterns(self) -> list[str]:
-        return [*self.history, *self.exclude]
-
-    def take(self, unit: Unit, answer: str, pattern: str | None) -> None:
-        if answer == DEBT:
-            self.debt.extend(unit.paths)
-        elif answer == HISTORY and pattern is not None:
-            self.history.append(pattern)
-        elif answer == EXCLUDE and pattern is not None:
-            self.exclude.append(pattern)
-
-    def lists(self) -> dict[str, list[str]]:
-        return {"exclude": self.exclude, "history": self.history, "debt": self.debt}
