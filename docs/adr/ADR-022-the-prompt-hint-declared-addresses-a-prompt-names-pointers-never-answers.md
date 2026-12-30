@@ -337,24 +337,21 @@ window. Four rules close it:
   is the complete one. Past the bound the answer is partial. The build pauses before each document while a hint is
   answered, and parses the titles before it records the token sets, so the prompt that finds the build complete pays for
   neither (measured 2026-11-04).
-- **A partial answer is the prefix of the complete one.** *Amended* on 2026-12-13: it is a
-  subsequence of the whole answer, and its note says it is partial and why (section 2.4). It holds the address and name
-  classes only, neither
-  the title class nor the near class. Near is left out because it reads the spans the title class matched. The
-  four classes come in the order address, name, title, near, and items are added in that order, so a partial
-  answer's items are the first items of the complete answer. It never names what the complete answer would not.
+- **A partial answer is a subsequence of the complete one**, and its note says that it is partial and why (section
+  2.4). It holds the address and name classes only, neither the title class nor the near class. Near is left out because
+  it reads the spans the title class matched. It never names what the complete answer would not.
   The note and the notice keep their form (AC-202), with fewer items, and end with section 2.4's `reading` line.
   `--json` carries `"partial": true`, so a test tells a partial answer from a
   complete one. A last complete table is never used for a newer tree: any edit changes the counts, so it can
   change an anchor, and a stale anchor can name what the current tree would not (decided on 2026-11-04).
 
 The complete answer is the function ADR-22.2 names (*Deterministic*). Whether a prompt gets the complete answer or
-its prefix depends on the index and the clock, as whether it gets any answer depends on the deadline. Deleting
-the index changes answers into their prefix for a time, and never into a different answer.
+a partial one depends on the index and the clock, as whether it gets any answer depends on the deadline. Deleting
+the index makes answers partial for a time, and never different.
 
 Decided, not built: the complete table is part of the kept state of ADR-15, and a refresh brings it up to date after an
 edit. The counts are whole-number sums over documents, so replacing one document's tokens gives the full table's
-counts. A prompt that finds no complete table still gets the prefix, and waits for no build of it.
+counts. A prompt that finds no complete table still gets the partial answer, and waits for no build of it.
 
 **The first-ever start of a large repository** tokenises its whole corpus once, in the background, from its first
 prompt. Measured on 2026-11-04, on AC-225's reference machine, that window took 3 307 ms on this
