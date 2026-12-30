@@ -14011,9 +14011,6 @@ fresh clone" is `git clone -b bump` of the remote with `git remote set-head orig
 - **The Coordinate's tables ride no bump.** A staged tree at schema N + 1 that also changes `allocator.remote`, adds
   or removes a `[scopes.<scope>]` table, or changes `project.scope` is refused `E-CHECK-BUMP` with exit 1, located
   at `.tessera/registries.toml`, as AC-119 refuses a bump that adds a Registry.
-- **Each bullet fails on the code before it.** On the build this criterion amends, the first, the Action's, the lazy
-  fetch's, the stale record's and the Local mode bullets each fail with `E-CONFIG-SCHEMA` at the Default branch's
-  `schema` key.
 
 ## AC-538 — A foreign Citation reads the endings its Scope's tip drafts
 
@@ -14036,8 +14033,6 @@ bare remotes, `pub` and `cit`, in remote mode, converged:
 - **A line the Scope's own judgement refuses is not applied.** With DEC-1's file kept, and a retirement line naming
   DEC-9, never granted, as its successor, written by hand in `pub`'s Moves file and landed: `cit` judges
   `pub::DEC-1` as `pub`'s Ledger records it, active and bound, and reports no finding on it.
-- **It fails on the code before it.** On the build this criterion amends, the first bullet's `tessr check` in `cit`
-  exits 1 with `E-CITE-PENDING` on `pub::DEC-1` before the recording.
 
 ## AC-539 — A draft departs from its default only on evidence counted in the tree, prints that evidence, and holds in a printed line what falls below the bar
 
@@ -14053,8 +14048,6 @@ The fixture is a repository holding `docs/decisions/0001-a.md` to `0005-e.md` an
   tokens and their 2 distinct numbers, and says that 3 distinct numbers propose it.
 - **No network, no model.** The plan runs with no network interface, and with no provider key or model program in its
   environment, and prints the same bytes.
-- **It fails on the code before it.** On the build this criterion amends, the first variant's prefix line reads
-  `prefix [DEC]`, and no `evidence` item exists.
 
 ## AC-540 — init proposes the prefix that the corpus's links and dashed tokens bind to a numbered folder, and none on a contradiction
 
@@ -14080,8 +14073,6 @@ a space, and 34 links `[ADR <n>](<the record's file>)`, each naming its own file
   records 1 to 40, is bound to `ADR` by a link too, neither folder is proposed `ADR`.
 - **The names come first.** On a variant whose records are named `ADR-0001-<slug>.md` and whose documents
   link them as `[DR 3](…)`, the draft proposes `ADR` and holds `DR`.
-- **It fails on the code before it.** On the build this criterion amends, the first bullet's plan proposes `prefix
-  [DEC]`.
 
 ## AC-541 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
 
@@ -14110,8 +14101,6 @@ a space, and 34 links `[ADR <n>](<the record's file>)`, each naming its own file
   with `tessr setup declare docs/plan-of-record.md --prefix <PREFIX>`.
 - **`setup declare <file>`** writes the declaration of the second bullet for `docs/roadmap.md`, where the build before
   it refuses `E-DECLARE-PATH`.
-- **It fails on the code before it.** On the build this criterion amends, `include` is refused `E-CONFIG-SCHEMA`,
-  and the draft of the second bullet declares no Registry for the roadmap.
 
 ## AC-542 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
 
@@ -14129,8 +14118,6 @@ another file reads `[Index design §2.1](../design/index.md#21-<slug>)`.
   labelled nodes.
 - **The rule stands without the key.** With `include` absent, `index.md` is no candidate, `tessr adopt` refuses it
   `E-ADOPT-OUTSIDE` with the message naming the four names, and `tessr check` raises no finding for it.
-- **It fails on the code before it.** On the build this criterion amends, the first bullet's draft writes `exclude =
-  ["index.md"]` and no `include`.
 
 ## AC-543 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
 
@@ -14149,8 +14136,6 @@ the paragraphs `D2. State batch…` and `D3. Change release…`, then a list ite
   paragraphs `D<n>. ` across 15 documents, proposes the paragraph rule. On a variant where the only matching
   paragraph is one `Q1. …`, it proposes none. On a variant whose paragraphs open `S3 stores…` and `H2 headings…`, it
   proposes none.
-- **It fails on the code before it.** On the build this criterion amends, a paragraph rule is refused
-  `E-CONFIG-SCHEMA`.
 
 ## AC-544 — A Registry that declares cite_separator space reads its ids written with one space, under its cite policy, and never writes one
 
@@ -14269,8 +14254,6 @@ section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX
   `pub::<name>`, lists its cites the same way.
 - **A document's short brief is unchanged.** `tessr brief DOC-2 --short`, as text and as JSON, prints the same bytes
   on the build this criterion amends and on the build that meets it.
-- **It fails on the code before it.** On the build this criterion amends, `tessr brief LEX-1 --short` prints, under
-  `== cites (3) ==`, the counts `  doc: 1` and `  lexicon: 2`, and its JSON's `cites` is `{"total": 3, "counts": [...]}`.
 
 ## AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
 
@@ -14284,8 +14267,6 @@ section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX
 - **The note still fits.** A prompt that names five entries of the fixture, each titled with more than 96 bytes and
   each matched by a name of at most 32 bytes, prints a note of at most 1 024 bytes of UTF-8 that shows all five items,
   with no `(+<k> not shown)` line.
-- **It fails on the code before it.** On the build this criterion amends, the header ends `read one with tessr brief
-  <address or name> before relying on it.`, and the door's instructions hold `then only what it does not answer`.
 
 ## AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 
@@ -14305,8 +14286,6 @@ declares `Widget` (`LEX-1`), `Widget engine` (`LEX-2`) and `Ledger` (`LEX-3`), e
   widget" and "what is a gizmo" print nothing, and "What does LEX-1 say?" answers `LEX-1`.
 - **No project name in the lexicon, nothing changes.** On a variant whose project name is `other`, every prompt above
   answers on the build that meets this criterion what it answers on the build before it.
-- **It fails on the code before it.** On the build this criterion amends, "How do I install Widget?" answers `LEX-1`,
-  of class `name`, its span `Widget`, and the hook prints a note and a notice.
 
 ## AC-550 — The Prompt hint's name class matches a declared name written in its plural
 
@@ -14324,8 +14303,6 @@ hint --json` once the title table is complete.
   `"partial": true`.
 - **Citations do not change.** `tessr check` on a tree whose `docs/doc/DOC-1.md` writes "Ledgers" reports no
   Citation of `LEX-1` there, and `tessr brief LEX-1` lists no Citer in that file, on this build and the one before it.
-- **It fails on the code before it.** On the build this criterion amends, "how do ledgers work" and "list the entries"
-  print nothing.
 
 ## AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
 
@@ -14380,8 +14357,6 @@ command runs with the named folder as its working directory.
 - **A linked worktree is a clone.** In `ws2`, `tessr brief DOC-1 --json` answers with `"clone": "wt"`.
 - **Inside the clone nothing changes.** In `widget` and in `widget/docs`, `tessr brief DOC-1 --json` holds no `clone`
   field, its paths relative to `widget`'s root, as on the build before.
-- **It fails on the code before it.** On the build this criterion amends, `tessr brief DOC-1` is refused `E-GIT`,
-  exit 2, in `ws` and in `ws2`, and `E-CONFIG-SOURCE`, exit 1, in `sp`.
 
 ## AC-553 — Read from the folder above its clone, every answer is the clone's own, its paths written from the folder
 
@@ -14399,8 +14374,6 @@ Ledger work" as it takes, through `tessr system mcp --client claude-code` starte
   `DOC-2`'s finding in `check`, located at `widget/docs/doc/DOC-2.md`, and each path of the short brief's outline.
 - **The text answer too.** `tessr brief DOC-1` in `ws` prints `clone: widget, below this folder`, then the lines it
   prints in `widget`, each path in them preceded by `widget/`.
-- **It fails on the code before it.** On the build this criterion amends, each read in `ws` is refused `E-GIT`, and
-  the MCP door started there answers `initialize` with an error.
 
 ## AC-554 — The Prompt hint and the MCP door at the folder above their clone name the clone they read
 
@@ -14428,8 +14401,6 @@ The fixture is `ws` of AC-553. Each door is started in `ws`, then in `widget`.
   refused `E-MCP-CLOSED`.
 - **Inside the clone nothing changes.** In `widget`, the note's header and the door's `instructions` are byte for byte
   the build before's.
-- **It fails on the code before it.** On the build this criterion amends, the hook in `ws` prints nothing, and the
-  MCP door started there answers `initialize` with JSON-RPC error -32000 carrying `E-GIT`.
 
 ## AC-555 — With several Tessera clones below the folder, or more entries than the search reads, no clone is read
 
@@ -14459,8 +14430,6 @@ Each fixture folder is a plain folder that is no git working tree; each clone in
   JSON object whose `systemMessage` is `tessr: no Tessera clone read here, the folder is too wide` and whose
   `additionalContext` is `tessr: this folder is no Tessera clone, and the search for one below it stopped at 10 000
   entries. tessr and its MCP door read none here: run tessr inside the project's clone.`.
-- **It fails on the code before it.** On the build this criterion amends, `tessr brief DOC-1` in `ws3` and in `big`
-  is refused `E-GIT`, exit 2, and `tessr system hint --hook claude-code --session` prints nothing in either.
 
 ## AC-556 — A command that changes a clone is refused at the folder above it, and its next line runs it inside
 
@@ -14473,8 +14442,6 @@ command runs in `ws`, and the state of `widget` (its working tree, its index and
 - **Init and setup act on the folder's own repository.** `tessr init` and `tessr setup validate` in `sp` answer as on
   the build before, and no line of their output names `group/widget`.
 - **What needs no clone.** `tessr explain E-ROOT-WRITE` in `ws` prints the code's page, exit 0.
-- **It fails on the code before it.** On the build this criterion amends, `tessr mint doc "Next step"` in `ws` is
-  refused `E-GIT`, exit 2.
 
 ## AC-557 — E-CONFIG-SOURCE's next line says what the HEAD commit holds
 
@@ -14489,8 +14456,6 @@ command runs in `ws`, and the state of `widget` (its working tree, its index and
   before the deletion, the line reads `restore the file: put .tessera/registries.toml back as you staged it`. With a
   folder at that path, it is `restore the file: move the folder at its path aside, then put .tessera/registries.toml
   back as HEAD holds it`, and holds no command. With a change of the file staged too, it ends `back as you staged it`.
-- **It fails on the code before it.** On the build this criterion amends, both refusals' `next:` line reads `restore
-  the file, or declare the registries again with init`.
 
 ## AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 
@@ -14677,8 +14642,6 @@ hook with "see DOC-1".
 - **A running door follows a fetch made elsewhere.** With the fetch failed as above and the remote restored, `tessr
   system fetch` run in a shell makes the same door's next `brief` answer the entry, with no restart of the door or the
   engine.
-- **It fails on the code before it.** On the build this criterion amends, the fresh clone's session hook prints nothing
-  and the clone holds no ledger ref after it.
 
 ## AC-561 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
 
@@ -14708,8 +14671,6 @@ system fetch` and `tessr system pre-commit`.
   engine's log holds one line that says that a remote was skipped, and not its name.
 - **The spawn point refuses an unchecked operand.** Asked to start `git ls-remote` with a repository operand that is
   a plain string and was not checked, the engine's git layer starts no process and raises an internal error.
-- **It fails on the code before it.** On the build this criterion amends, `tessr check` with `--tessr-test-option`
-  records an `ls-remote` whose argument list holds the value.
 
 ## AC-562 — A scope's URL is an https or ssh URL or an absolute local path, and reaches git after the end of its options
 
@@ -14731,8 +14692,6 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
 - **Each scope fetch marks the end of its options.** With the bare repository's absolute path, `tessr system fetch`
   fetches `kb` as on the build before, and both of the scope's recorded `fetch` argument lists hold `--end-of-options`
   immediately before the path, with `--depth=1` written as one argument.
-- **It fails on the code before it.** On the build this criterion amends, `http://example.invalid/kb.git` passes
-  `tessr setup validate --worktree`.
 
 ## AC-563 — A body field of another JSON type is refused E-CLI-USAGE at the field, naming the endpoint and the type sent, before anything runs
 
@@ -15602,9 +15561,6 @@ constant changed) and the commit hook installed:
   branch by a merge that no check judged, `check --tree default` reports the Citation in `README.md` `E-CITE-HISTORY`,
   and so does a check of a later commit retitling `## 1. Errors` and rewriting its body: it is never resolved, and never
   passes with no finding.
-- **It fails on the code before it.** On the build before it, the first clause is refused `E-CHECK-BUMP`,
-  "a commit since it changes a judged path", whose `next:` names the identity baseline the Desired state already
-  advances to; and the fifth clause reports neither code on the Citation.
 
 ## AC-586 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
 
@@ -15622,8 +15578,6 @@ constant changed) and the commit hook installed:
   configuration, and so every such id.
 - **A bump changes no chapter.** With the build's schema constant and its schema file changed to the next number,
   and nothing else of the guide, every chapter of both folders replays with no difference.
-- **It fails on the code before it.** On the build before it, the guide states the configuration's schema as a number, and
-  with the constant changed the replay of `docs/user-guide/004-brief.md` fails at its first step, `E-CONFIG-SCHEMA`.
 
 ## AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
 
@@ -15821,8 +15775,6 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
 - **Under `enforce = "all"`** landed after B, `NOTE-1` is refused at 400, naming no size at the baseline.
 - **One verdict.** Two clones at one coordinate print the same bytes for `tessr check --json`. `tessr status` prints
   `notice[shape]` for `notes` counting `NOTE-1` and `NOTE-2` among the entries `enforce = "all"` would refuse.
-- **It fails on the code before it.** On the build before it, the commit adding one byte to `NOTE-1` passes with no
-  finding.
 
 ## AC-593 — Schema 15 is schema 14 with the ratchet and with section_max_bytes counting each heading's own text, and a repository at schema 14 bumps once no Entry exceeds what schema 15 allows
 
@@ -16412,7 +16364,6 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
 - **A branch and what it lands.** A branch that deletes `NOTE-1`, puts it back edited to 601 bytes in its next commit
   and moves `NOTE-2` is refused naming 600, and has, in `tessr check --tree staged`, the findings by code and location
   that `tessr check --tree default` gives once the branch has landed: by a merge, by a squash and by a rebase.
-- **It fails on the code before it**: there `loose.md` moved to `m.md` and adopted unchanged is refused.
 
 ## AC-613 — An Entry whose file states no number is found at the baseline by the texts and places recorded for it, the oldest first, and no record takes room away
 
@@ -16598,8 +16549,6 @@ schema N, in Remote mode and in Local mode.
 - **No released schema is forgotten.** For each release tag `v*` of Tessera's source repository, the schema that its
   build reads is the tool's own or one whose reader the tool holds. It fails when a build raises its schema and holds no
   reader of one that a release carried. It also fails when it finds no release tag, as in a clone fetched without tags.
-- **It fails on the build before it.** On that build, the first clause's commit is refused `E-CHECK-BUMP`, and the
-  commit that its `next:` asks for is refused `E-CONFIG-SCHEMA`.
 
 ## AC-615 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
 
@@ -16636,8 +16585,6 @@ checkout is a branch other than the Default branch. Each clause holds in both mo
   below M, and the Default branch at K, `tessr check`, `tessr check --tree staged` and the commit hook each give R at
   the Default branch, and no second finding. It fails if a `next:` holds `set schema`.
   `tessr setup validate --worktree`, which reads the tree's file alone, keeps `set schema = <M>`.
-- **It fails on the build before it.** On that build, the first clause's `next:` is `set schema = <M>`, and a tree that
-  lowered the number over a Default branch whose identity baseline reaches it passes `tessr check --tree staged`.
 
 ## AC-616 — A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
 
@@ -16685,8 +16632,6 @@ schema T, later than N. The test holds the finding that a release of schema N gi
   fetched at that tip. The notice and the line of the fetch are those of the third clause, with U for K. Their `next:`
   is `move pub's configuration to schema <T> in its own repository, then fetch it: tessr system fetch`. It fails if the
   line of the fetch names one commit twice.
-- **It fails on the build before it.** On that build, the first clause's `check` exits 0 with the four Citations
-  unverified, and the `next:` of each notice is `tessr system fetch`.
 
 ## AC-617 — No git setting or pathspec mode of the user changes what check answers
 
@@ -18743,8 +18688,6 @@ quoted for the table, whose second row is at line 7; for a file, `row` reads `fi
   the Registry's path. In a shallow clone `check` gives no verdict, `E-CHECK-SHALLOW`.
 - **What is not judged.** Under `file_name = "{n}-{title}.md"`, in a table keyed by its text, and for a table's row or a
   file with no title, no finding of this criterion appears. A heading `## COIN-3` with no title is no row of `COIN-3`.
-- **It fails on the code before it**: there clone b's `tessr check --tree HEAD` exits 0, and `tessr brief COIN-3` prints
-  the text of "Delta".
 
 ## AC-649 — A document that keeps its number under a changed title is told in one notice, and its author answers once where his squash or his amend erased the first title
 
