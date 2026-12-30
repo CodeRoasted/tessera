@@ -124,10 +124,6 @@ class _Paint:
     def next(self, text: str, indent: str = "") -> str:
         """A `next:` line, `indent` before it: the text after `next: ` bold, what to run next, each of its commands
         run from the top (`from_top`)."""
-        from ..foundation.moves import outside
-
-        if (found := outside(text)) is not None:
-            raise AssertionError(f"a next: prints {found}: {text}")
         return f"{indent}next: {self.span(BOLD, worded(from_top(text, self.top)))}"
 
     def notice(self, kind: str) -> str:

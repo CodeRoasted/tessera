@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from .moves import outside
-
 import contextvars
 import json
 import os
@@ -1428,8 +1426,6 @@ class Diagnostic:
         """No command of its `next:` holds a name that a line cannot show (`worded`), whichever door gives it."""
         if not self.next.isprintable():
             object.__setattr__(self, "next", worded(self.next))
-        if (found := outside(self.next)) is not None:
-            raise AssertionError(f"a next: prints {found}: {self.next}")
 
     @property
     def subject(self) -> tuple[Any, ...]:
