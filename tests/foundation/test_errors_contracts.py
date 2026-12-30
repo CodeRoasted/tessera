@@ -4,6 +4,7 @@ tessr, and gives the Prompt hint nothing to say. One broken under `foundation` o
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -53,7 +54,8 @@ def repo(world):
 
 
 def planted(world, clone, source: str, engine: bool) -> None:
-    ok(world.tessr(clone, "system", "engine", "stop"), "engine stop")
+    """The fault `source` in each process that starts next: an engine whose start was in flight would serve without it."""
+    world.stop_all()
     write_sitecustomize(world.root / "engine-starts-shim", IN.format(engine=engine, source=source))
 
 
@@ -201,3 +203,26 @@ def test_an_engine_whose_first_line_of_the_log_breaks_the_contract_starts(world)
     refused_once(world.tessr(clone, "brief", "DEC-9"), SENTENCE)
     ok(world.tessr(clone, "system", "engine", "stop"), "engine stop")
     assert ": \x1bfirst" in (clone / ".git/tessera/engine.log").read_text("utf-8")
+
+
+@pytest.mark.xfail(strict=True, reason="the hook's request is told as an adoption that was done, where it adopted nothing")
+def test_a_commit_hook_that_adopts_nothing_tells_no_adoption(world):
+    # refs: AC-draft-ba1fe3-3
+    clone = repo(world)
+    planted(world, clone, PRINTED, engine=False)
+    refused_once(world.tessr(clone, "system", "pre-commit"), "planted; the engine had answered no act")
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="this account writes in every folder")
+@pytest.mark.xfail(strict=True, reason="a mint refused once its number is given is told as refused, and its number is not")
+def test_a_number_given_to_a_file_that_could_not_be_written_is_named(world):
+    # refs: AC-draft-ba1fe3-3
+    clone = repo(world)
+    planted(world, clone, SHOWN, engine=False)
+    (clone / "docs/dec").chmod(0o555)
+    try:
+        told = world.tessr(clone, "mint", "dec", "Two")
+    finally:
+        (clone / "docs/dec").chmod(0o755)
+    refused_once(told, "E-MINT-WRITE")
+    assert "DEC-2" in told.err, told.err

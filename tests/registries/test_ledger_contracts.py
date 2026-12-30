@@ -137,8 +137,8 @@ _ledger.build_child = lambda git, head, counter, *rest: _built(git, head, 0, *re
 
 
 def planted(world, repo, source: str) -> None:
-    """The engine of `repo` started again with the fault `source`."""
-    ok(world.tessr(repo, "system", "engine", "stop"), "engine stop")
+    """The engine of `repo` started again with the fault `source`; one whose start was in flight would serve without it."""
+    world.stop_all()
     write_sitecustomize(world.root / "engine-starts-shim", source)
 
 
