@@ -28,17 +28,18 @@ from ..documents.forms import document_title
 from ..documents.markdown import plain_text
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, read_rows
 from ..foundation import leftout
-from ..foundation.errors import Diagnostic, adoption, command, literal, renaming, title_in_next
+from ..foundation.errors import Blank, Diagnostic, adoption, command, literal, pattern_in_next, renaming, title_in_next
 from ..foundation.gitio import Git, remembered
 from . import moves as moving
 from .index import UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, Row, granted_titles, title_line
 from .states import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND
-from .trees import Tree, history_cut, merge_heads, tree_records, versions_before, blobs_at
+from .trees import Tree, WorktreeTree, history_cut, merge_heads, tree_records, versions_before, blobs_at
 
 if TYPE_CHECKING:
     from .entries import Judgement
 
+NEW_PATH = Blank("<new path>")
 _LOGGED = re.compile(rb"\x01[0-9a-f]{40,64}")
 TREE = ""
 """The judged tree, where a walk begins, as a commit is named."""
@@ -119,19 +120,40 @@ def own_number(registry: Registry, entry_id: str, title: str) -> str:
     return f"take {entry_id} out of its name and its first line, adopt it with this, then {cited}: tessr adopt <its path> --plan"
 
 
-def new_record(path: str) -> str:
-    """The commands that make the file at `path`, whose name bears another document's number, a record of its own."""
+def template_in_next(registry: Registry) -> str:
+    source, parts = registry.template.source, registry.template.template.parts
+    return pattern_in_next(source, [part for part in parts if isinstance(part, str)],
+                           "its registry's file_name")
+
+
+def renamed_as_template(registry: Registry, path: str, tracked: bool) -> str:
+    """The rename of the file at `path` to a name of its author's choice, which the Registry's template numbers, then the plan of
+    its adoption there; `tracked`, whether `git mv` renames it (`in_index`)."""
+    return (f"rename it as {template_in_next(registry)} names a record, then adopt it there: "
+            f"{renaming(tracked, [path, NEW_PATH])} && tessr adopt <new path> --plan")
+
+
+def in_index(tree: Tree, path: str) -> bool:
+    """Whether `git mv` renames `path` (`renaming`): not a file of the working tree that the index does not hold."""
+    return not isinstance(tree, WorktreeTree) or tree.tracked(path)
+
+
+def new_record(registry: Registry, path: str, tracked: bool) -> str:
+    """The clause that makes the file at `path`, whose name bears another document's number, a record of its own: under a name
+    with no number, or, where the declaration takes no such name, under one of its author's choice (ADR-5.2)."""
     folder = path.rpartition("/")[0]
     another = f"{folder}/another.md" if folder else "another.md"
-    return f"{renaming(True, [path, another])} && {adoption(another)}"
+    return "if it is a new record: " + (renamed_as_template(registry, path, tracked) if registry.named else
+                                        f"{renaming(tracked, [path, another])} && {adoption(another)}")
 
 
-def rewritten_or_new(registry: Registry, number: int, member: str) -> str:
+def rewritten_or_new(registry: Registry, number: int, member: str, tracked: bool) -> str:
     """The choice of the author of the document at `member`, which bears `number`, the number of an entry whose document is
     gone and which nothing tells it to be (ADR-26.2.24.7)."""
     entry_id = registry.entry_id(number)
-    held, new, own = ("row", "row", "change its key, then adopt it") if registry.is_file else ("file", "record", new_record(member))
-    return f"if this {held} is {entry_id}, rewritten: {command('tessr relink', [entry_id, member])}; if it is a new {new}: {own}"
+    held, own = ("row", "if it is a new row: change its key, then adopt it") if registry.is_file else \
+        ("file", new_record(registry, member, tracked))
+    return f"if this {held} is {entry_id}, rewritten: {command('tessr relink', [entry_id, member])}; {own}"
 
 
 def relink_or_own(registry: Registry, number: int, was: str | None, member: str, title: str) -> str:
@@ -161,6 +183,8 @@ class SecondDocument:
     standing: str
     titled: bool = False
     """Whether the place says a title beside the number, so that the document there needs another name."""
+    tracked: bool = True
+    """Whether `git mv` renames its file (`in_index`)."""
 
     @property
     def entry_id(self) -> str:
@@ -174,7 +198,7 @@ class SecondDocument:
     @property
     def next(self) -> str:
         if self.titled:
-            return rewritten_or_new(self.registry, self.number, self.member)
+            return rewritten_or_new(self.registry, self.number, self.member, self.tracked)
         if not self.relinks:
             return own_number(self.registry, self.entry_id, self.title)
         return relink_or_own(self.registry, self.number, self.was, self.member, self.title)
@@ -513,7 +537,7 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
             standing = ENDED if retired else HELD if landed[number] else DELETED if past else GIVEN
             judgement.seconds[entry.member] = SecondDocument(
                 registry, number, entry.member, now.title, was or last or next(iter(given.get(number, ())), ""), standing,
-                not says_number_alone(registry, entry.row))
+                not says_number_alone(registry, entry.row), registry.is_file or in_index(judgement.tree, entry.member))
         landed_beneath = branch.beneath(number) or last is not None and not landed[number]
         judgement.entries[number] = replace(entry, state=RETIRED if retired else UNBOUND if landed_beneath else PENDING,
                                             path=None, followed_from=None)

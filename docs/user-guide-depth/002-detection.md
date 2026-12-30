@@ -142,7 +142,7 @@ the new template. To rename them to it, use `tessr registry move --template` (UG
 When the files of a folder hold numbers that the proposed template does not read, `tessr init`, `tessr setup declare` and
 `tessr setup detect` ask once for the folder, at a terminal: `<folder>: <k> files hold a number that <template> does not
 read: <name> as <n>, <name> as <n>, <name> as <n>. Take each number from its name? The next document would be <id>.
-[y/N]`. The line shows three files and counts them all.
+[y/N]`. The line shows three files, those whose number is a day first, and counts them all.
 
 - `y` writes `candidates = "numbered"` (UGD-15). Where the names are days and a template reads each of them, it writes
   that template instead: `file_name = "{n}-{title}.md"`.

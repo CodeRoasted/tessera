@@ -103,7 +103,7 @@ from ..registries.entries import (BOUND, FOLLOWED, PENDING, answered_again, decl
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
                                   restorable, sole_candidate, unbound_error)
 from ..registries.index import UNREAD_NODES, DerivedIndex
-from ..registries.kept_places import LastTitles, Retitled, SecondDocument, own_number, relink_or_own, unrepeated
+from ..registries.kept_places import LastTitles, Retitled, SecondDocument, in_index, own_number, relink_or_own, unrepeated
 from ..registries.mapped import with_drafts
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
                                 name_errors, name_key, named_by_number, projected_only)
@@ -3412,7 +3412,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if removed is not None and removed.state == REMOVED and stated is not None and not registry.is_temporary:
             gone = Removal(removal(removed) or "", removed.row.locator, removed.row.blob)
             if gone.blob != text_of(member):
-                other = removed_number_error(registry, stated, member, gone)
+                other = removed_number_error(registry, stated, member, gone, registry.is_file or in_index(judgement.tree, member))
                 return replace(other, code="E-ENTRY-UNREGISTERED", location=location,
                                path=registry.path if registry.is_file else member)
         elif removed is not None and removed.state == REMOVED:
