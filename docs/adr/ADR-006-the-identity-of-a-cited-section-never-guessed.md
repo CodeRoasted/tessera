@@ -1390,12 +1390,9 @@ stopped for editing a section nobody cites.
     - `notice[horizon]: <folder>: the horizon <sha12> frees the numbers <n> deleted files stated (<a> to <b>),
       for a registry declared there from now on`, for a numbered folder (ADR-26.2.21) that no Registry declares.
 
-    - **A Ledger that stands loses no number to a move** (AC-draft-38e81b-2; decided, not built), but for those of a floor, as the
-      second notice says. Where a deletion behind the new start left a number that no row and no `reused` line holds,
-      the move is refused `E-HORIZON-REMOVED` by `tessr setup horizon`, `check` and the hook, its `next:` `tessr setup
-      converge`, which records it. The Ledger records none above its counter. For such a number the `next:` is that of
-      `E-ALLOC-LANDED` where the file is gone (ADR-2.2): the `reused` line, which may land with the move, or the
-      document brought back and adopted.
+    - **A Ledger that stands loses no number to a move** (AC-draft-38e81b-8; decided, not built), a floor's aside. Past a removal
+      that no row and no `reused` line holds, the move is refused `E-HORIZON-REMOVED`. Its `next:` is `tessr setup
+      converge`, and above the counter that of `E-ALLOC-LANDED` (ADR-2.2).
 
     Each notice is its own line, in byte order of its label, then of its prefix: a floor whose key a declared
     Registry of another prefix holds prints its own line under that key, beside the Registry's, never in its place

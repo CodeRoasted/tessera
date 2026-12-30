@@ -2083,34 +2083,24 @@ marked decided, not built.
     two sections share the title "<title>"`, and `declare` never refuses what it proposed.
 - **A doubt about a name is settled at the declaration, by one question for the folder** (AC-draft-38e81b-4; decided, not
   built). `init`, `setup declare` and `setup detect` ask it, and no other command does.
-  - **Six more fixed candidates**, after the others: `{n:0W}.md`, `{PREFIX}-{n:0W}/README.md` and `{n:0W}/README.md`,
-    each with its unpadded twin.
   - **What is asked.** Two files or more hold a number that the proposed template does not read, or the template reads
-    dates of eight digits as numbers. The question shows what was read: `docs/adr: 3 files hold a number that
-    {PREFIX}-{n}.md does not read: adr002-x.md as 2, adr003-y.md as 3, adr005-z.md as 5. Take each number from its name?
-    The next document would be ADR-6. [y/N]`. A yes writes `candidates = "numbered"`, or, for the dates, the template.
-  - **With no answer, nothing is taken.** Enter, `--defaults` and a run with no terminal write neither, and print one
-    line with the facts of the question and the key to write. An agent asks its human before it writes that key, a
-    `reused` line, or a `tessr relink`, one that a `next:` prints too: each says for good whose a number is. The
-    instructions of `tessr setup agents` say so.
-  - **It is not asked** where the reading would give one number to two files, or at the root. One line says which. A
-    file that is an Entry already is not counted, whatever its number.
-  - **One numbered document makes no Registry.** A folder that `init` does not know by name and that holds one is told
-    on one line, all such folders together, and never asked about. A folder that it knows, `docs/adr`, is drafted
-    with one record or none, as before: `adr-tools init` leaves exactly one, `0001-record-architecture-decisions.md`.
-  - **What gets no entry is told once**, on one line for a folder: its files that hold a number no Entry has, by their
-    other ending, their subfolder or an exclusion.
+    dates of eight digits as numbers. The question shows what was read and the next document's number. A yes writes
+    `candidates = "numbered"`, or, for the dates, the template. Enter, `--defaults` and a run with no terminal write
+    neither, and print one line with the facts and the key.
+  - **It is not asked** where the reading would give one number to two files, or at the root. One line says which.
+  - **An agent asks its human** before it writes that key, a `reused` line, or a `tessr relink`, even one that a `next:`
+    prints: each says for good whose a number is.
+  - **One numbered document makes no Registry**: a folder that `init` does not know by name and that holds one is told
+    on one line, never asked about. `docs/adr` is drafted with one record or none, as before.
+  - **What gets no entry is told once**, on one line for a folder: its files that hold a number no Entry has.
   - **What breaks if this is wrong.** Fifteen records named `adr001-…` to `adr016-…` were adopted under other numbers,
     and `tessr check` was green.
-- *Amended* (decided on 2026-12-01, built on 2026-12-02; AC-347, AC-366): **a number two files state bars no template: the
-  template is proposed, and the two files are asked about.** On rust-lang/rfcs, 656 markdown files under `text`, `init`,
-  `setup declare` and `setup detect` kept `{PREFIX}-{n}.md`, which numbers none of them, proposed 647 renames to it, and
-  wrote a `next:` that runs them. `{n:04}-{title}.md` numbers 645 and was barred, with no line saying so, by one pair,
-  `2071-impl-trait-existential-types.md` and `2071-impl-trait-type-alias.md`, which it refused as one number stated
-  twice. Established on 2026-12-01 by removing one file of the pair, after which the template is proposed; the nine
-  files under `text/3392-leadership-council/`, whose names state no number, bar nothing. The pair then surfaced at the
-  first commit, as `E-CHECK-LEDGER` quoting `E-CONVERGE-DUPLICATE`, beside a `notice[config]` whose `next:` pushed the
-  tree just refused.
+- *Amended* (decided on 2026-12-01, built on 2026-12-02; AC-347, AC-366): **a number two files state bars no template:
+  the template is proposed, and the two files are asked about.** On rust-lang/rfcs, 656 markdown files under `text`,
+  `init`, `setup declare` and `setup detect` kept `{PREFIX}-{n}.md`, which numbers none of them. `{n:04}-{title}.md`
+  numbers 645 and was barred, with no line saying so, by one pair, `2071-impl-trait-existential-types.md` and
+  `2071-impl-trait-type-alias.md`, which it refused as one number stated twice. The pair then surfaced at the first
+  commit, as a refusal.
   - **A candidate template numbers neither file of a duplicate, and no longer refuses them.** The files a candidate
     would give one number are its duplicates: `<D>` files, counted apart from the `<N>` it numbers and the `<R>` it
     refuses. A challenger is eligible when `<R>` is 0, it beats the incumbent as before, and `<N>` is greater than
@@ -2196,11 +2186,10 @@ marked decided, not built.
     no number: git mv <second path> <new path>; if one is not: exclude it in registries.<key>.storage.exclude`. A run
     that refuses a tree prints no `notice[config]` that tells its reader to land that tree.
   - **What breaks if this is wrong.** With a duplicate counted as refused, one anomaly in 647 files decides the
-    template, and the `next:` has an adopter rename every record. With one file of the pair chosen for the user, a
-    number is given for good on a guess. With both left as candidates, the question waits for the first commit, where
-    answering it costs a configuration change after the draft was read. A proposed `exclude` hides a record until its
-    owner reads the `duplicate:` line: so that line is printed in every mode, never behind `--verbose` (section
-    2.24.12).
+    template. With one file of the pair chosen for the user, a number is given for good on a guess. With both left as
+    candidates, the question waits for the first commit, where answering it costs a configuration change after the draft
+    was read. A proposed `exclude` hides a record until its owner reads the `duplicate:` line: so that line is printed
+    in every mode, never behind `--verbose` (section 2.24.12).
   - **The User guide, once built.** UGD-2's choice counts `<D>`, and UGD-2's table gains the `duplicate:` and `not
     proposed:` lines.
 - **A prefix nobody declared is named as such.** Built on 2026-11-16. `resolve`, `brief` and the doors refuse an
@@ -3628,7 +3617,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 - *Amended* (decided on 2026-12-01, built on 2026-12-01): **an alternative that ends on a command is a conditional
   choice, and no clause offers one.** A reader runs the command a clause ends on, so a clause whose words offer an
   alternative, `A, or B: <command>`, runs branch B for every reader. The package held 23 such texts on 2026-12-01,
-  `E-ADOPT-NAME-NUMBER`'s among them, whose clauses opened with `or `, six of them printed by the guide. Each is a
+  whose clauses opened with `or `, six of them printed by the guide. Each is a
   choice: one clause per route, each opening with its condition, `if <condition>: `
   or `to <end>: `, then the route's command or its words. A route that two steps make keeps its command last, the
   steps before it in its words. The conditions are the writer's knowledge, which no input the engine reads holds;
@@ -3648,7 +3637,6 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | 7 | `E-ENTRY-UNBOUND`, a global Entry, registries/names.py | `restore its row in a declaring file, or retire the entry: tessr retire {id}` | `to keep it: restore its row in a declaring file; to end it, drafted: tessr retire {id}`; for a Registry's table, `restore its registry in .tessera/registries.toml` |
     | 8 | `E-LINK-TARGET`, a target `.gitignore` excludes, citations/links.py | `if every clone holds it beside the repository, list its pattern in links.untracked; else link a tracked file, or track it: git add -f sibling/README.md` | `if it belongs in the repository: git add -f sibling/README.md; if every clone holds it beside the repository: list its pattern in links.untracked; if neither: link a tracked file` |
     | 9 | `E-ENTRY-UNREGISTERED`, a removed Entry's file or row, citations/check.py | `TK-1 was removed by commit 8c329f8a8354: delete this row, or reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"` | `if its work is done: delete this row; if it goes on, reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"`; the removing commit stays in the finding's `found` |
-    | 10 | `E-ADOPT-NAME-NUMBER`, registries/adoption.py | `to adopt it as DEC-9, the number its name states: mv … && tessr adopt … --plan; or declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect once .tessera/registries.toml lands on the default branch; or exclude it (registries.decisions.storage.exclude)` | `to adopt it as DEC-9, the number its name states: mv … && tessr adopt … --plan; to number every such file by its name: declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect once .tessera/registries.toml lands on the default branch; if it is no record: exclude it in registries.decisions.storage.exclude`, the middle clause only where the template is offered today |
     | 11 | `E-NAME-RELEASED`, registries/names.py | `a released name is never bound again: remove "{name}" from the row, or merge the branch whose rows no longer declare it: git merge {merged}` | `if this branch has not merged the release yet: git merge {merged}; if you declared it since: remove "{name}" from the row, since a released name is never bound again` |
     | 12 | `E-DECLARE-PATH`, the Global registry's file, engine/service.py | `add a table whose header row is \| Name \| Aliases \| Meaning \| to {path}, or name the column that holds the names: tessr setup declare {path} --global --column <header>` | `if a table there names its rows in another column: tessr setup declare {path} --global --column <header>; if it holds none: add a table whose header row is \| Name \| Aliases \| Meaning \| to {path}` |
     | 13 | `E-INIT-EXISTS`, engine/service.py | `edit .tessera/registries.toml by hand, or set up the configuration already there: tessr init` | `to set up the configuration already there: tessr init; to change it: edit .tessera/registries.toml by hand` |
