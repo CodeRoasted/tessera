@@ -9970,6 +9970,10 @@ On a fixture whose default branch declares `notes` binding `NOTE-1` and lists `c
 - a commit that removes one of the 14 lines and adds one new unknown id prints `adds 1 finding to the debt of
   technical_docs/journal.md (14 → 14)`;
 - a commit that only removes findings from the journal prints nothing and exits 0;
+- a local merge that brings those two lines prints the notice too, by the `pre-merge-commit` hook, and exits 0;
+- with `technical_docs/**` landed in `citations.history`, the journal still listed, a commit that takes the pattern out
+  prints `adds 14 findings to the debt of technical_docs/journal.md (0 → 14)`; so it does with `citations.exclude`. A commit
+  that lists a file that no list named prints no such line for it;
 - a commit that renames a section of `NOTE-1` the journal cites by that section's old Address, in another file, prints
   the notice for the journal under `--changed` exactly as the full check prints it;
 - the notice's counts are the same whether the clone's Derived index is deleted or not, and no file under `.tessera/`
@@ -10101,9 +10105,9 @@ citing `ADR-9`; `technical_docs/journal.md` citing `ADR-1`, `ADR-7` and `ADR-8`,
 `technical_docs/log/2026.md` citing `ADR-6`; `README.md` citing `ADR-5` and linking `gone.md`, which no commit holds:
 - `tessr init` under a pseudo-terminal asks its questions on the project and on `docs/adr`, and none about a finding. It
   prints `debt: 6 findings in 4 files, kept as debt: counted, never blocking`, then `  by code: E-CITE-UNKNOWN 5,
-  E-LINK-TARGET 1`, `  by folder: . 2, technical_docs 2, docs/adr 1, and 1 more folder 1`, `  to pay it: tessr check --debt
-  lists each finding with what to do` and `  to leave a folder out, or to keep it as history: add a pattern to
-  citations.exclude or citations.history in .tessera/registries.toml`;
+  E-LINK-TARGET 1`, `  by folder: root files 2, technical_docs 2, docs/adr 1, and 1 more folder 1`, `  to pay it: tessr
+  check --debt lists each finding with what to do` and `  to leave a folder out, or to keep it as history (read, never
+  judged): add a pattern to citations.exclude or citations.history in .tessera/registries.toml`;
 - with a `docs/adr/003-c.md` that one earlier commit added and another deleted, and `ADR-3` cited in the journal, the second
   line reads `  by code: E-CITE-REMOVED 1, E-CITE-UNKNOWN 5, E-LINK-TARGET 1`;
 - **a file that could not be read is told apart**: with a `docs/bin.md` that holds a NUL byte, two more lines follow, `not kept
@@ -10147,8 +10151,8 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   "after": 2}]`;
 - **an option of an earlier build**, `--debt README.md`, `--fix README.md`, `--history "docs/**"` or `--exclude "docs/**"`,
   with a declared folder too: `E-CLI-USAGE`, exit 1, nothing written, `next: run it again without --debt, --fix, --history
-  and --exclude: each file that holds a finding is kept as debt; to leave a folder out, or to keep it as history, then add a
-  pattern to citations.exclude or citations.history in .tessera/registries.toml`;
+  and --exclude: each file that holds a finding is kept as debt; to leave a folder out, or to keep it as history (read, never
+  judged), then add a pattern to citations.exclude or citations.history in .tessera/registries.toml`;
 - with the working tree's configuration holding those debt entries and the Registry, a second `setup declare` of another
   folder is not refused `E-DECLARE-MIXED` for them;
 - once the declaration is landed, `"docs/guides/b.md"`, which holds a finding, added by hand to `citations.debt` on `main`

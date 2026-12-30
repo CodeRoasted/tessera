@@ -4190,15 +4190,15 @@ rest is built.
   ```
   debt: 630 findings in 121 files, kept as debt: counted, never blocking
     by code: E-CITE-IDENTITY 2, E-CITE-REMOVED 6, E-LINK-TARGET 512, E-CITE-UNKNOWN 110
-    by folder: docs/notes 310, docs/rfcs 120, . 40, and 24 more folders 160
+    by folder: docs/notes 310, docs/rfcs 120, root files 40, and 24 more folders 160
     to pay it: tessr check --debt lists each finding with what to do
-    to leave a folder out, or to keep it as history: add a pattern to citations.exclude or citations.history in .tessera/registries.toml
+    to leave a folder out, or to keep it as history (read, never judged): add a pattern to citations.exclude or citations.history in .tessera/registries.toml
   ```
 
   - **The wrong citations come first**, whatever their count: `E-CITE-IDENTITY`, `E-CITE-RELEASED`, `E-CITE-REMOVED`,
     `E-CITE-DROPPED`, in that order. Each names a text that changed or went, and among 500 dead links a count would hide
     them. Then every other code, in the order of `check`'s summary (ADR-32.2.10).
-  - **The three folders that hold the most**, `.` for the root, in that summary's order, then the others as one count.
+  - **The three folders that hold the most**, `root files` for the root, in that summary's order, then the others as one count.
 - **The files that could not be read whole**, after them, where no finding is kept too: five names at most, then `and <n> more`.
 
   ```
@@ -4221,9 +4221,9 @@ rest is built.
   declare` adds `"grown"`, one `{"path", "added", "before", "after"}` per debt file that grows, and `"debt_dropped"`.
 - **`--debt`, `--fix`, `--history` and `--exclude` leave `setup declare`.** A script that types one is refused
   `E-CLI-USAGE`, exit 1, before anything is written, with one `next:` for the four: `run it again without --debt, --fix,
-  --history and --exclude: each file that holds a finding is kept as debt; to leave a folder out, or to keep it as history,
-  then add a pattern to citations.exclude or citations.history in .tessera/registries.toml`. So a script written for an
-  earlier build never declares something else than it asked.
+  --history and --exclude: each file that holds a finding is kept as debt; to leave a folder out, or to keep it as history
+  (read, never judged), then add a pattern to citations.exclude or citations.history in .tessera/registries.toml`. So a script
+  written for an earlier build never declares something else than it asked.
 - **`E-DECLARE-ASK` leaves.** A `setup declare` with no terminal, which it refused, now declares.
 - **The declaration carries its outcomes.** The entries `setup declare` adds to `debt` are the declaration's own: they
   do not make the change in flight `E-DECLARE-MIXED`, its `next:` lands them with the declaration in one commit, and the

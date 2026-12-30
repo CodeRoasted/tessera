@@ -2606,7 +2606,8 @@ it. So it takes everything that is staged, and would end that merge under its ow
 
 The findings a file adds are counted by identity, the ignore list's (section 3.7), against the commit's base. The base is
 the first parent for a commit, and `HEAD` for the staged or working tree. Lines are not part of the identity, so moving
-lines adds nothing, and a file moved whole is compared with its old path.
+lines adds nothing, and a file moved whole is compared with its old path. When a pattern that covered a listed file goes,
+the findings that come back are counted as added.
 
 Where a debt file adds at least one finding, `check` and the hook print one line per file, in path order, on standard
 error after the findings. On the same commit, `tessr check --tree <commit>` names it:

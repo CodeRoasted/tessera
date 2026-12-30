@@ -836,9 +836,9 @@ with, including on the commits that change the configuration itself.
     - **No entry is stale while a pattern covers its path**, the file there or gone: one that `citations.exclude` or
       `citations.history` matches, read from the tree's own configuration as the entry is (decided, not built; AC-392).
       The pattern wins (ADR-7.2). So a person who keeps a folder as history after an adoption adds one line and commits.
-      *What it leaves:* findings written while a pattern covers the file are debt once the pattern goes, and the `debt:`
-      line's count alone says so. *Refused, as it was*, the line that an adoption prints led to a commit that the hook
-      stops, one more command away from passing.
+      The day the pattern goes, the notice of growth tells the findings that come back (below).
+      *Refused, as it was*, the line that an adoption prints led to a commit that the hook stops, one more command away
+      from passing.
     - **No entry is stale for a file that was not read**, nor is an ignore item: ADR-40.2.5 and
       ADR-40.2.8 say which files.
     - *Amended* (built on 2026-11-30): **an entry is stale when its file holds no finding debt takes, counted or
@@ -915,8 +915,11 @@ with, including on the commits that change the configuration itself.
     staged tree, the first parent for `<rev>` and for `--tree default`; there is none on an unborn branch or for a
     root commit. The stamp already names it, so the notice below adds no input to the answer.
   - **Debt that grows is said, never refused.** With a base, for each debt file, `check` judges the file in the
-    Judged tree and in the base, both with the configuration and the Ledger view that judge the Judged tree, so a
-    difference is the text's alone. The findings a file adds are the multiset difference of their identities
+    Judged tree and in the base, each by the configuration that it holds, with one Ledger view (decided, not built). So
+    a file grows with its text, and also when a pattern of `citations.exclude` or `citations.history` that covered it
+    goes, since it held no debt there. A file that none of the base's three lists named is left out: the change lists
+    it, and that is what the reader is told. Where the base's configuration cannot be read, as in a schema bump or a
+    repair, the Judged tree's judges both. The findings a file adds are the multiset difference of their identities
     (ADR-7.2), the Judged tree's less the base's, each counted as often as it occurs; a path the base does not hold
     counts none there, a file moved whole the old path's. Where a file adds at least one, `check` prints on standard
     error, after the findings and the unfinished notices, one line per file in path order. Standard error, because the
@@ -939,8 +942,8 @@ with, including on the commits that change the configuration itself.
     reaches, never only for those whose blob changed.
     **On a pull request the Action tells the reviewer** (decided, not built; AC-389): one `::warning` at the first
     finding added, `adds 2 findings to the debt of <path> (14 → 16)`, and the red check that nobody requires, the job
-    that ADR-14.2 describes, named `adds 2 findings to the debt: <path>`. Both count what a file already listed gains: a
-    file that the change itself lists is told there, with what the change stops judging.
+    that ADR-14.2 describes, named `adds 2 findings to the debt: <path>`. A file that the change itself
+    lists is told there too, with what the change stops judging.
     **What breaks if this is wrong:** a notice that compared totals would let a commit trade a paid finding for a
     new one in silence; one that read a stored count would need state beside the list; one that refused would be the
     gate RUL-168 declines for debt.
