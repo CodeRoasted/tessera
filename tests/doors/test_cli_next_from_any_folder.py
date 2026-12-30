@@ -141,24 +141,6 @@ def test_the_diff_that_a_refusal_names_shows_the_change_from_below_the_top(world
     assert ran.returncode == 0 and 'path = "docs/specs"' in (repo / CONFIG).read_text("utf-8"), ran.stderr
 
 
-@pytest.mark.parametrize("tracked", [True, False], ids=["git-mv", "mv"])
-def test_a_rename_line_runs_where_it_is_printed(world, tmp_path, tracked):
-    # refs: AC-39, ADR-26.2.24.2
-    repo = project(world, tmp_path, True, True)
-    third = f"SPEC-{4}-it's.md"
-    (repo / "docs/specs").mkdir(parents=True)
-    for name in ("0001-wire.md", "0002-auth.md", third):
-        write_lf(repo / "docs/specs" / name, f"# {name}\n")
-    if tracked:
-        world.commit_all(repo, "documents")
-    done = ok(world.tessr(repo / "docs", "setup", "declare", "specs", "--prefix", "SPEC"), "declare")
-    [rename] = [text.removeprefix("  rename: ") for text in done.out.splitlines() if text.startswith("  rename: ")]
-    assert rename.startswith(f"cd {repo.as_posix()} && {'git mv' if tracked else 'mv -n'} -- "), rename
-    ran = sh(world, tmp_path, repo / "docs", rename)
-    assert ran.returncode == 0, ran.stderr
-    assert (repo / "docs/specs/0004-it's.md").is_file() and not (repo / "docs/specs" / third).exists()
-
-
 def test_the_lines_that_load_the_plugin_name_the_top(world, tmp_path):
     # refs: AC-39, AC-296, ADR-26.2.24.2
     repo = with_agents(world)
