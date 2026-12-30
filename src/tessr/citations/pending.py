@@ -287,6 +287,61 @@ def repaired(row: Line, leads: Leads) -> tuple[str, ...]:
     return tuple(leads(address, credit) or address for address, credit in zip(row.addresses, row.credits, strict=True))
 
 
+def _reading(rows: Sequence[Line], new: Sequence[Line], leads: Leads, ordered: bool) -> dict[tuple[str, ...], tuple[object, ...]] | None:
+    """What the Addresses of `new` mean, read as `rows` moved: as they were, or as their repair writes them, the rows whose
+    section is gone there or taken out. None where they are neither; an empty dict where they are both, with two meanings."""
+    now = [row.addresses for row in new]
+    left = [row for row in rows if None not in map(leads, row.addresses, row.credits)]
+    found = []
+    for some in ([rows, left] if len(left) < len(rows) else [rows]):
+        for moved in ((False, True) if len(some) == len(left) else (False,)):
+            at = [repaired(row, leads) if moved else row.addresses for row in some]
+            if (at if ordered else sorted(at)) != (now if ordered else sorted(now)):
+                continue
+            per: dict[tuple[str, ...], tuple[object, ...]] = {}
+            if any(per.setdefault(place, means(row, leads)) != means(row, leads) for place, row in zip(at, some)):
+                return {}
+            found.append(per)
+    return None if not found else found[0] if all(one == found[0] for one in found) else {}
+
+
+def read_whole(parents: Sequence[Sequence[Line]], base: Sequence[Line], new: Sequence[Line], leads: Leads, version: str) -> list[Line]:
+    """`new` read against each version before it, whole: a list where no section moved is its author's; else it stands as it
+    was, or as its repair, or every row of it is asked about. The meanings of the sides of a merge are merged as git merges
+    lines: `base`, plus what each side changed."""
+    credits = {(row.addresses, means(row, leads)): row for rows in parents for row in rows}
+    known = {row.addresses: row for rows in parents for row in rows}
+    if all(row.addresses == means(row, leads) for rows in parents for row in rows):
+        return [_as(replace(known[row.addresses], asked=()), row) if row.addresses in known else row for row in new]
+    if len(parents) == 1:
+        found = _reading(parents[0], new, leads, True) or {}
+    else:
+        before = Counter((row.addresses, means(row, leads)) for row in base)
+        sides = [Counter((row.addresses, means(row, leads)) for row in rows) for rows in parents]
+        kept = {key: before[key] + sum(side[key] - before[key] for side in sides) for key in {*before, *(key for side in sides for key in side)}}
+        torn = min(kept.values(), default=0) < 0
+        says: dict[tuple[str, ...], set[tuple[object, ...]]] = {}
+        for (addresses, meant), count in kept.items():
+            if count > 0:
+                says.setdefault(addresses, set()).add(meant)
+        every = {(row.addresses, means(row, leads)): row for row in (*base, *credits.values())}
+        read = [None if torn else _reading([every[key] for key, count in kept.items() for _ in range(count)], new, leads, False)]
+        for rows in parents:
+            one = _reading(rows, new, leads, True)
+            read.append({} if one and (torn or any(says.get(at, {meant}) != {meant} for at, meant in one.items())) else one)
+        told = [one for one in read if one is not None]
+        found = told[0] if told and all(one == told[0] for one in told) else {}
+    out = []
+    for row in new:
+        if row.addresses not in found:
+            out.append(replace(row, asked=tuple(range(len(row.addresses))), since=version))
+        elif (old := credits.get((row.addresses, found[row.addresses]))) is not None:
+            out.append(_as(replace(old, asked=()), row))
+        else:
+            out.append(row)
+    return out
+
+
 @dataclass(frozen=True)
 class Word:
     """What the parent `commit` of a merge says of one Citation: a section it means, None for a question that stands there,
@@ -734,21 +789,13 @@ class _File:
             return {}
         new = [Line(number, tuple(token.address for token in cited), (judged,) * len(cited)) for number, cited in held]
         old = then = self._committed(beneath[0], shape)
-        if alone and not merging:
-            row = read_lone(old[0], new[0], leads, lambda was, to, now: entry_of(was) == entry_of(now)
-                            and sections.title(now, judged) is not None)
-            left = tuple(at for at in old[0].asked if row.addresses[at] == old[0].addresses[at])
-            return self._readings(held, [replace(row, asked=(*row.asked, *left))], lambda row, at: (
-                self._alike(old, old[0], 1) if at in left else self._lone(old[0], row, at)))
         if merging:
-            rows = read_merge([(commit, self._committed(commit, shape)) for commit in parents], new, leads, judged, True,
-                              sections.within, partial(self._history(shape, []).rewrote, {
-                                  commit: self.versions.newest(commit, self._name(commit)) for commit in parents}))
-            then = [replace(row, since=MERGED) if row.asked else row for row in rows]
+            sides = [self._committed(commit, shape) for commit in parents]
+            fork = self.git.merge_base(*parents[:2])
+            rows = read_whole(sides, self._committed(fork, shape) if fork is not None else [], new, leads, judged)
         else:
-            rows = read_change(old, new, leads, judged, True)
-        if (gone := self._before_repair(rows, leads)) is None:
-            rows = settled(rows, partial(read_change, then, leads=leads, version=judged, keep=True), new, leads, judged)
+            rows = read_whole([old], [], new, leads, judged)
+        gone = None
         counts = Counter(row.since for row in rows if row.asked)
         if gone is not None:
             rows = [row if row.asked else replace(row, asked=tuple(
