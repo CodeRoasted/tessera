@@ -960,11 +960,11 @@ def _plain_beside_records(registry: Registry, files: list[str]) -> list[str]:
         return []
     candidates = [path for path in files if registry.is_candidate(path)]
     stating = [path for path in candidates
-               if registry.template.parse(registry.locator(path)).kind != NOT_NUMBERED
+               if registry.read(registry.locator(path)).kind != NOT_NUMBERED
                or detect.dated(registry.template, registry.locator(path))
                or detect.stated_number(registry.template.source, registry.prefix, registry.locator(path)) is not None]
     plain = [path for path in candidates if path not in stating]
-    numbered = all(registry.template.parse(registry.locator(path)).kind == NUMBERED for path in stating)
+    numbered = all(registry.read(registry.locator(path)).kind == NUMBERED for path in stating)
     return plain if numbered and len(stating) >= declaring.NUMBERED_LEAST else []
 
 
@@ -1093,7 +1093,7 @@ def _unportable_error(reg: Registry, path: str) -> TesseraError | None:
 def _misread_error(reg: Registry, path: str, number: int, next_action: str = "pass another title") -> TesseraError | None:
     """`E-MINT-TITLE` when the name of the rendered entry path reads back as no number, or as another one, than the
     `number` it is rendered from (ADR-4.2)."""
-    read = reg.template.parse(reg.locator(path))
+    read = reg.read(reg.locator(path))
     if read.kind == NUMBERED and read.number == number:
         return None
     found = "a date" if read.dated else "no number" if read.kind != NUMBERED else reg.entry_id(read.number)
@@ -6003,7 +6003,7 @@ class Service:
                 continue
             for name in declaring.numbered_names(found):
                 path = posixpath.join(found.path, name) if found.path else name
-                own = (found.path or ROOT) == reg.path and reg.template.parse(reg.locator(path)).kind == NUMBERED
+                own = (found.path or ROOT) == reg.path and reg.read(reg.locator(path)).kind == NUMBERED
                 if not own and not judging.citation_excluded(path) and not judging.in_history(path):
                     files.append(path)
         return sorted(files, key=lambda path: path.encode("utf-8", "surrogateescape"))
@@ -9317,7 +9317,8 @@ class Service:
                             "adopted": creation + [{"id": registry.entry_id(row.number), "number": row.number,
                                                     "path": registry.repo_path(row.locator),
                                                     **({"above_view": above[row.number]} if row.number in above else {}),
-                                                    **({"dated": True} if detect.dated(registry.template, row.locator)
+                                                    **({"dated": True} if registry.bears(row.locator) is None
+                                                       and detect.dated(registry.template, row.locator)
                                                        else {}),
                                                     **({"states": stated} if (stated := adoption.states_foreign(
                                                         registry, registry.repo_path(row.locator))) else {})}
@@ -10421,7 +10422,7 @@ class Service:
         unentered = empty and not registry.is_file
         if target != registry.path:
             registries = detect.set_storage_key(registries, key, detect.PATH_KEY, target)
-        if target == ROOT and not registry.named:
+        if target == ROOT and not registry.by_template:
             registries = detect.set_storage_key(registries, key, detect.CANDIDATES_KEY, CANDIDATES_NAMED)
         if renamed:
             registries = detect.set_storage_key(registries, key, detect.FILE_NAME_KEY, template)
@@ -10868,7 +10869,7 @@ class Service:
                     "deleted": []}
         broken = [entry.entry_id for entry in judgement.entries.values() if entry.state == UNBOUND]
         unnumbered = [entry.path for entry in entries
-                      if registry.template.parse(registry.locator(entry.path)).number != entry.row.number]
+                      if registry.read(registry.locator(entry.path)).number != entry.row.number]
         if broken or judgement.unregistered or unnumbered:
             raise fail("E-MIGRATE-STATE", registry.key,
                        "the registry holds unbound, unregistered or unnumbered entries in the working tree",
@@ -11066,7 +11067,7 @@ class Service:
         judged = self._judge(state, self._judged_view(state, tree), tree)
         return [{"registry": key, "path": member} for key in sorted(judged) if not state.registries[key].is_file
                 for member in sorted(judged[key].unregistered, key=lambda path: path.encode("utf-8", "surrogateescape"))
-                if state.registries[key].template.parse(state.registries[key].locator(member)).kind != REFUSED]
+                if state.registries[key].read(state.registries[key].locator(member)).kind != REFUSED]
 
     def _draft(self, preset: str | None, plan: bool, defaults: bool, answers: list[str] | None) -> dict[str, Any]:
         """The chain's first step (ADR-26.2.3, ADR-26.2.14, ADR-26.2.21, ADR-26.2.23): with no configuration file in
@@ -11160,7 +11161,7 @@ class Service:
         drafted = self._worktree_state(text)
         out = []
         for key, reg in sorted(drafted.registries.items()):
-            if reg.is_file or any(reg.template.parse(reg.locator(path)).kind == NUMBERED
+            if reg.is_file or any(reg.read(reg.locator(path)).kind == NUMBERED
                                   for path in self._markdown_files(reg.path)):
                 continue
             files, padded = self._numbering_evidence(reg, drafted)
@@ -11457,7 +11458,7 @@ class Service:
             if registry is None or registry.is_file or not isinstance(first, converge.Initial):
                 continue
             for member in judge(self.git, registry, first.head(), tree, self.index).unregistered:
-                if registry.template.parse(registry.locator(member)).kind != REFUSED:
+                if registry.read(registry.locator(member)).kind != REFUSED:
                     out[member] = key
         return out
 
@@ -11671,7 +11672,7 @@ class Service:
         withheld: list[declaring.Evidence] = []
         reserved = [path for path in files if path.rsplit("/", 1)[-1] in NEVER_ENTRIES
                     and not registry.is_file and not registry.named
-                    and registry.template.parse(registry.locator(path)).kind != NUMBERED
+                    and registry.read(registry.locator(path)).kind != NUMBERED
                     and not registry.included(path)
                     and wildmatch.first(declared, registry.locator(path)) is None]
         if not reserved:
@@ -11726,7 +11727,7 @@ class Service:
         if not registry.is_file:
             out = []
             for path, data in documents:
-                parsed = registry.template.parse(registry.locator(path))
+                parsed = registry.read(registry.locator(path))
                 entry_id = registry.entry_id(parsed.number) if parsed.kind == NUMBERED else path
                 out.append(detect.ShapeEntry(entry_id, outline(data, registry.form), cited(path, data)))
             return out
@@ -11804,7 +11805,7 @@ class Service:
                                 candidates=decl[detect.STORAGE_TABLE].get(detect.CANDIDATES_KEY, CANDIDATES_ALL),
                                 include=tuple(decl[detect.STORAGE_TABLE].get(detect.INCLUDE_KEY, ())))
             texts, report, proposed, _ = self._propose(reg, texts, None, dict(item.records), decided.readings)
-            errors.extend(converge.form_name_error(reg, row["path"], reg.template.parse(reg.locator(row["path"])))
+            errors.extend(converge.form_name_error(reg, row["path"], reg.read(reg.locator(row["path"])))
                           for row in report["files"] if row["outcome"] == REFUSED)
             off = [path for path, _ in adoption.stating_off_template(proposed, self._markdown_files(proposed.path))]
             proposals.append({**report, "declared": True, **drafted, **({"off_template": off, "prefix": reg.prefix} if off else {}),

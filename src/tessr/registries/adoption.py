@@ -490,7 +490,7 @@ def unregistered_candidates(state: DesiredState, judgements: dict[str, Judgement
         judgement = judgements[key]
         files = judgement.tree.folded(registry.path) if not registry.is_file else Folded(())
         found[key] = [member for member in judgement.unregistered
-                      if registry.is_file or (registry.template.parse(registry.locator(member)).kind != REFUSED
+                      if registry.is_file or (registry.read(registry.locator(member)).kind != REFUSED
                                               and portability_error(registry, member, files) is None)]
     return found
 
@@ -587,7 +587,7 @@ def _plans(state: DesiredState, tree: Tree, judgements: dict[str, Judgement], ch
         texts = tree.read_many(paths) if paths else {}
         candidates = []
         for path in sorted(paths, key=lambda p: p.encode("utf-8", "surrogateescape")):
-            outcome = registry.template.parse(registry.locator(path))
+            outcome = registry.read(registry.locator(path))
             number = outcome.number if outcome.kind == NUMBERED else None
             tracked = tree.tracked(path) if isinstance(tree, WorktreeTree) else True
             with leftout.refusing(path, texts[path]):
@@ -733,10 +733,10 @@ def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated)
         return target is not None and target not in held and not folded.collisions(target) and unportable(
             registry.locator(target)) is None
 
-    if free(kept) and registry.template.parse(registry.locator(kept)).number == stated.number:
+    if free(kept) and registry.read(registry.locator(kept)).number == stated.number:
         return (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states",
                 _renamed_to(tracked, path, kept))
-    if free(unnumbered) and registry.template.parse(registry.locator(unnumbered)).kind == NOT_NUMBERED and \
+    if free(unnumbered) and registry.read(registry.locator(unnumbered)).kind == NOT_NUMBERED and \
             stated_number(registry.template.source, registry.prefix, registry.locator(unnumbered)) is None:
         return ("to adopt it under the counter's next number, its name stating none",
                 _renamed_to(tracked, path, unnumbered))
@@ -804,7 +804,7 @@ def _off_named(registry: Registry, paths: Iterable[str]) -> list[str]:
     """The files among `paths` a `"named"` storage holds off its template (ADR-5.2): each markdown file where the
     template names files, at its depth under the storage path, not excluded, no draft, that the template does not
     name, in path order. None for any other storage."""
-    if registry.is_file or not registry.named:
+    if registry.is_file or not registry.by_template:
         return []
     return [path for path in sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
             if registry.follows(path) and not registry.template_names(path)
@@ -915,7 +915,7 @@ def _renaming(registry: Registry, judgement: Judgement, path: str, stated: OffTe
 
 
 def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagnostic:
-    """`E-ADOPT-OUTSIDE` of a file of a `"named"` storage its template does not name (ADR-5.2): its `next:` the rename to
+    """`E-ADOPT-OUTSIDE` of a file of a `"named"` or a `"numbered"` storage whose name it does not read (ADR-5.2): its `next:` the rename to
     the template's rendering of the number its name states, with the prefix (`states_prefix`) or as its leading number
     (`leading_number`), and the adoption there, when the rename may take it (`_rendering`), else the rename to a name of
     the reader's choice. A name that is no UTF-8 is `E-FORM-PORTABLE`."""
@@ -928,8 +928,8 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
               f"{_renamed_to(tracked, path, target)}" if target is not None else
               f"rename it as {_template_in_next(registry)} names a record, then adopt it there: {renaming(tracked, [path, NEW_PATH])} "
               "&& tessr adopt <new path> --plan")
-    return _outside(path, f"registry {registry.key} holds only the files its template, {registry.template.source}, "
-                          "names", remedy)
+    held = f"its template, {registry.template.source}, names" if registry.by_template else "whose names hold a number"
+    return _outside(path, f"registry {registry.key} holds only the files {held}", remedy)
 
 
 def _renamed_to(tracked: bool, path: str, target: str) -> str:
@@ -953,7 +953,7 @@ def _rendering(registry: Registry, judgement: Judgement, path: str, stated: OffT
     target = registry.repo_path(registry.template.render_text(stated.number, stated.title or ""))
     if target in held or set(Folded(held).collisions(target)) - {path} \
             or unportable(registry.locator(target)) is not None \
-            or registry.template.parse(registry.locator(target)).number != stated.number:
+            or registry.read(registry.locator(target)).number != stated.number:
         return None
     return target
 
@@ -965,7 +965,7 @@ def _titled(registry: Registry) -> bool:
 def _number_of(registry: Registry, path: str) -> int | None:
     """The number a candidate's name gives or states: the declared template's, else the first candidate template's
     (`stated_number`); None for neither."""
-    outcome = registry.template.parse(registry.locator(path))
+    outcome = registry.read(registry.locator(path))
     if outcome.kind == NUMBERED:
         return outcome.number
     stated = stated_number(registry.template.source, registry.prefix, registry.locator(path))
@@ -996,7 +996,7 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str], def
     numbers: dict[int, list[str]] = {}
     head = judgement.head
     for path in filter(is_utf8, paths):  # any other name is `E-FORM-PORTABLE`'s alone
-        outcome = registry.template.parse(registry.locator(path))
+        outcome = registry.read(registry.locator(path))
         if outcome.kind == REFUSED:
             errors.append(refused_name_error(registry, path, outcome))
         elif outcome.kind == NOT_NUMBERED:
@@ -1087,7 +1087,7 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
         owner = judgement.owner_of(path)
         why = f"a file of {owner.entry_id} ({owner.state})"
     else:
-        outcome = registry.template.parse(registry.locator(path))
+        outcome = registry.read(registry.locator(path))
         if outcome.kind == REFUSED or (outcome.kind == NUMBERED and outcome.number != number):
             why = f"a name the template numbers {outcome.digits}, not {number}"
     if why is not None:

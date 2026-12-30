@@ -131,6 +131,9 @@ numbering of its own, so a Registry inside another's folder is declared by two c
 file then belongs to the innermost Registry whose folder holds it, unless it is a candidate of an
 outer one alone, which lists it in `include`.
 
+When the records of a folder are numbered in names of several forms, set `candidates = "numbered"`: every file whose
+name holds a number is then a candidate, under that number, and keeps its name. The template still names the new files.
+
 ## 5. When the schema changes
 
 A `tessr` works with one schema, the number on the configuration's first line. After an upgrade that raises it, `tessr

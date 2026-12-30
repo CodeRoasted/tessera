@@ -3130,7 +3130,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
             if refused is not None:
                 out.append(refused)
         for path in judgement.candidates:
-            outcome = registry.template.parse(registry.locator(path))
+            outcome = registry.read(registry.locator(path))
             if outcome.kind == REFUSED:
                 out.append(form_name_error(registry, path, outcome))
             portable = portability_error(registry, path, files)
@@ -3142,7 +3142,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
     contents = {} if registry.is_file else tree.read_many([entry.path for _, entry in resolving])
     for number, entry in resolving:
         if not registry.is_file:
-            outcome = registry.template.parse(registry.locator(entry.path))
+            outcome = registry.read(registry.locator(entry.path))
             if outcome.kind == NUMBERED and outcome.number != number:
                 out.append(Diagnostic("E-ENTRY-NAME", entry.path,
                                       f"the file name states {registry.entry_id(outcome.number)}, but the file is "
@@ -3150,7 +3150,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
                                       f"the number {outcome.number}",
                                       f"rename the file so that its name states {number}, or name it without a number",
                                       path=entry.path))
-            elif registry.named and not registry.template_names(entry.path) and not registry.included(entry.path):
+            elif registry.by_template and not registry.template_names(entry.path) and not registry.included(entry.path):
                 out.append(off_template_entry(registry, entry, tree))
         data = judgement.data if registry.is_file else contents[entry.path]
         table = index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
@@ -3450,7 +3450,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                                 "resolves to it", "every row of the file an entry", f"the unregistered row {row.key}",
                                 member, row.number))
             continue
-        outcome = registry.template.parse(registry.locator(member))
+        outcome = registry.read(registry.locator(member))
         if outcome.kind == REFUSED or portability_error(registry, member, files) is not None:
             continue
         message = f"the file is a candidate of registry {registry.key} and no ledger row resolves to it"
@@ -3711,7 +3711,7 @@ def _undeciding(registry: Registry, judgement: Judgement, members: list[str]) ->
     def stated(member: str) -> int | None:
         if registry.is_file:
             return judgement.rows.find(registry.locator(member)[1:]).number
-        outcome = registry.template.parse(registry.locator(member))
+        outcome = registry.read(registry.locator(member))
         return outcome.number if outcome.kind == NUMBERED else None
 
     numbers = Counter(map(stated, judgement.unregistered))
@@ -4633,7 +4633,7 @@ def stated_number(draft: Draft) -> int | None:
     validation grants it; None where it states none."""
     if draft.row is not None:
         return draft.row.number
-    outcome = draft.registry.template.parse(draft.registry.locator(draft.path))
+    outcome = draft.registry.read(draft.registry.locator(draft.path))
     return outcome.number if outcome.kind == NUMBERED else None
 
 
@@ -5145,7 +5145,7 @@ def second_document(state: DesiredState, judgements: dict[str, Judgement], error
                 row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):])
                 number = row.number if row is not None else None
             else:
-                number = registry.template.parse(registry.locator(member)).number
+                number = registry.read(registry.locator(member)).number
             entry = judgement.entries.get(number) if number is not None else None
             if entry is not None and entry.resolves:
                 return entry.entry_id

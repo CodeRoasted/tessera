@@ -209,7 +209,7 @@ def numbered_by(registry: Registry, locator: str, number: int) -> bool:
     the id that keys a row."""
     if registry.is_file or locator.startswith(LOCATOR_MARK):
         return locator.startswith(LOCATOR_MARK)
-    outcome = registry.template.parse(locator)
+    outcome = registry.read(locator)
     return outcome.kind == NUMBERED and outcome.number == number
 
 
@@ -692,7 +692,7 @@ class Reset:
                                                           "rekey": locator[len(LOCATOR_MARK):]}))
                 lines = range(row.line, row.last_line + 1)
             else:
-                outcome = registry.template.parse(registry.locator(document.path))
+                outcome = registry.read(registry.locator(document.path))
                 if outcome.kind == NUMBERED and outcome.number == document.number:
                     steps.append(((place, 0), {"path": document.path, "rename": renaming(
                         True, [document.path, Blank("<a name stating no number>")])}))

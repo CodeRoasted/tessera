@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from ..config.config import (GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, check_storage_path, format_context,
+from ..config.config import (CANDIDATES_NUMBERED, GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, check_storage_path, format_context,
                              validate_documents)
 from ..config.template import NUMBERED, REFUSED, Outcome, oversized_component
 from ..documents.markdown import canonical_body, masked_form
@@ -54,7 +54,7 @@ class Action:
 
 def judge_files(registry: Registry, paths: list[str]) -> list[tuple[str, Outcome]]:
     """Each file's outcome under the registry's template: a function of its own locator alone."""
-    return [(path, registry.template.parse(registry.locator(path))) for path in paths]
+    return [(path, registry.read(registry.locator(path))) for path in paths]
 
 
 def form_name_error(registry: Registry, path: str, outcome: Outcome) -> Diagnostic:
@@ -483,6 +483,7 @@ def _history_key(registry: Registry, base: str, start: str | None, cut: str | No
     """The key of `stated_history`'s record."""
     return {"base": base, "path": registry.path, "template": registry.template.source,
             "prefixes": list(registry.prefixes), "exclude": list(registry.exclude),
+            **({"candidates": registry.candidates} if registry.candidates == CANDIDATES_NUMBERED else {}),
             **({"start": start} if start is not None else {}), **({"cut": cut} if cut is not None else {}),
             **({"reused": [[number, commit] for number, commit in registry.reused]} if registry.reused else {})}
 
@@ -513,7 +514,7 @@ def _numbered(registry: Registry, path: str) -> int | None:
     """The number a candidate path of a directory registry states under its template, None for any other path."""
     if not registry.is_candidate(path):
         return None
-    outcome = registry.template.parse(registry.locator(path))
+    outcome = registry.read(registry.locator(path))
     return outcome.number if outcome.kind == NUMBERED else None
 
 

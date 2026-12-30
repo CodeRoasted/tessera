@@ -23,7 +23,7 @@ from functools import cache, cached_property
 from typing import TYPE_CHECKING
 
 from ..config.config import REGISTRIES_FILE, Registry, registries_at_many
-from ..config.template import NUMBERED, Field
+from ..config.template import Field
 from ..documents.forms import document_title
 from ..documents.markdown import plain_text
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, read_rows
@@ -98,8 +98,8 @@ def says_number_alone(registry: Registry, row: Row) -> bool:
     if row.locator.startswith(LOCATOR_MARK) \
             or any(isinstance(part, Field) and part.kind == "title" for part in registry.template.template.parts):
         return False
-    stated = registry.template.parse(row.locator)
-    return stated.kind == NUMBERED and stated.number == row.number
+    return registry.bears(row.locator) == row.number and any(
+        row.locator == registry.template.template.bind(prefix).render_text(row.number, "") for prefix in registry.prefixes)
 
 
 # -- what is said of a place ------------------------------------------------------------------------------------------

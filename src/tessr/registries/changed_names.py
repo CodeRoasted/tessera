@@ -761,7 +761,7 @@ class ChangedNames:
                 continue  # git follows it onto the document of another, which is no move of it
             if path is None:
                 return f"the document of {self._id(number)} is not found"
-            stated = registry.template.parse(registry.locator(path))
+            stated = registry.read(registry.locator(path))
             if stated.kind == REFUSED or stated.kind == NUMBERED and stated.number != number:
                 return f"the name {path} states another number"
         held = holding(self.judgement, {**self.judgement.lines, **turn.moved})

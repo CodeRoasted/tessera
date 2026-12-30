@@ -2931,7 +2931,7 @@ class CitationJudge:
             before = (former.path, row_id(files[former.path], rows[0].key))
         else:
             if registry.is_file or former.template.source != registry.template.source:
-                outcomes = {path: former.template.parse(former.locator(path)) for path in files if former.is_candidate(path)}
+                outcomes = {path: former.read(former.locator(path)) for path in files if former.is_candidate(path)}
                 paths = [path for path, outcome in outcomes.items() if outcome.kind == NUMBERED and outcome.number == number]
             else:
                 paths = [former.repo_path(registry.locator(after[0]))]
@@ -3283,7 +3283,7 @@ class CitationJudge:
             document = row_id(blobs[registry.path], older)
         else:
             matches = [blob for path, blob in blobs.items()
-                       if (outcome := registry.template.parse(registry.locator(path))).kind == NUMBERED
+                       if (outcome := registry.read(registry.locator(path))).kind == NUMBERED
                        and outcome.number == number]
             if len(matches) != 1:
                 return None

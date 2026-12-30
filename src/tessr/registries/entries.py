@@ -219,7 +219,7 @@ class Judgement:
             if self.registry.is_file:
                 row = self.rows.find(self.registry.locator(member)[len(LOCATOR_MARK):])
                 out[row.number if row is not None else None].append(member)
-            elif (outcome := self.registry.template.parse(self.registry.locator(member))).kind != REFUSED:
+            elif (outcome := self.registry.read(self.registry.locator(member))).kind != REFUSED:
                 out[outcome.number if outcome.kind == NUMBERED else None].append(member)
         return out
 
@@ -567,7 +567,7 @@ def _stated_pending(registry: Registry, judgement: Judgement) -> None:
     for member in judgement.unregistered:
         if member in judgement.seconds:
             continue
-        outcome = registry.template.parse(registry.locator(member))
+        outcome = registry.read(registry.locator(member))
         number = outcome.number if outcome.kind == NUMBERED else None
         if number not in pending and not registry.is_file:
             number = first_line_number(registry, judgement.tree.read(member))
@@ -797,7 +797,7 @@ def stated_places(git: Git, index: DerivedIndex, registry: Registry, commit: str
     for name in out.split(b"\0"):
         path = registry.repo_path(name.decode("utf-8", "surrogateescape")) if name else ""
         if path and registry.is_candidate(path):
-            outcome = registry.template.parse(registry.locator(path))
+            outcome = registry.read(registry.locator(path))
             if outcome.kind == NUMBERED:
                 found.setdefault(outcome.number, []).append(registry.locator(path))
     return {number: tuple(places) for number, places in found.items()}
@@ -806,7 +806,7 @@ def stated_places(git: Git, index: DerivedIndex, registry: Registry, commit: str
 def _numbered_files(registry: Registry, candidates: list[str]) -> dict[int, list[str]]:
     out: dict[int, list[str]] = {}
     for path in candidates:
-        outcome = registry.template.parse(registry.locator(path))
+        outcome = registry.read(registry.locator(path))
         if outcome.kind == NUMBERED:
             out.setdefault(outcome.number, []).append(path)
     return out
@@ -1413,7 +1413,7 @@ def citers(judgements: dict[str, Judgement]) -> Callable[[str, int], str]:
             continue
         for path in judgement.candidates:
             owner = judgement.owner_of(path)
-            outcome = registry.template.parse(registry.locator(path)) if owner is None else None
+            outcome = registry.read(registry.locator(path)) if owner is None else None
             files[path] = (owner.entry_id if owner is not None else
                            registry.entry_id(outcome.number) if outcome.kind == NUMBERED else path)
         files.update(judgement.drafts)

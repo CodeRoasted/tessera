@@ -425,7 +425,7 @@ def propose(registry: Registry, paths: list[str], held: dict[int, str] | None = 
     file_name = None if winner == DEFAULT_TEMPLATE else winner
     judged_registry = make_registry(registry.key, registry.prefix, registry.title, registry.counter_start,
                                     registry.path, file_name, registry.slugs)
-    rows = tuple((path, judged_registry.template.parse(locator)) for path, locator in zip(paths, locators))
+    rows = tuple((path, judged_registry.read(locator)) for path, locator in zip(paths, locators))
     duplicates = _judge(winner, registry.prefix, locators, True, held).duplicates
     return Proposal(file_name, rows, duplicates, not_proposed)
 
@@ -531,7 +531,7 @@ def propose_form(registry: Registry, documents: list[tuple[str, bytes]]) -> Form
     placeholder = registry.entry_id(1)
     read = []
     for path, data in documents:
-        parsed = registry.template.parse(registry.locator(path))
+        parsed = registry.read(registry.locator(path))
         entry_id = registry.entry_id(parsed.number) if parsed.kind == NUMBERED else None
         with leftout.refusing(path, data):
             read.append(_Document(path, data, entry_id,
