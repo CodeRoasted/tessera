@@ -1950,14 +1950,13 @@ A shallow clone fetched down to the Horizon is judged as a full one (UG-18.5).
 A partial clone, made with `git clone --filter`, is refused the same way: `remote.<remote>.partialclonefilter` says so
 in its configuration. `next:` is a line that completes it. The line downloads the clone twice, and changes none of your
 branches and files. If it stops, run it again. If it stops each time, start again in a new clone, with no filter
-(UGD-20.5). If git says of a tag that it `would clobber existing tag`, the remote has another tag of that name: rename
-yours, `git tag <new name> <tag>` then `git tag -d <tag>`, and run the line again.
+(UGD-20.5). If it stops because that remote is gone, take its filter away alone: `git config --unset-all
+remote.<remote>.partialclonefilter`. If git says of a tag that it `would clobber existing tag`, the remote has another
+tag of that name: rename yours, `git tag <new name> <tag>` then `git tag -d <tag>`, and run the line again.
 
-The other commands answer in a partial clone when it holds all that they read. When it does not, they are `E-GIT`, with
-the same `next:`. No `tessr` command fetches a missing object.
-
-`E-RESOLVE-SHALLOW` stays for `resolve` and `brief`, which judge one Address. `check` also raises it in a repository
-that is not shallow but holds a non-empty `info/grafts` (UGD-8.3).
+Each command that gives a number, or writes in your files or in a Ledger, is refused there like `check`. One that only
+reads answers when the clone holds what it reads. When it does not, it is `E-GIT`, with the same `next:`. `tessr` itself
+fetches no missing object. Git still can, inside a command such as `tessr status`.
 
 #### 2.11.2. The Ledger is required
 

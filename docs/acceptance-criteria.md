@@ -17490,9 +17490,10 @@ until the one each clause names. Each clause holds where B's last grant wrote it
 - **A shallow Ledger.** So it does where B's git fetched each head of `adr` with `--depth 1`. Where `DEC-1` to `DEC-3`
   were all moved after the Ledger was set back, `tessr sync` has recorded it, and B's git has fetched that head, the
   mint gives `DEC-4`.
-- **A partial clone.** B is made with `--filter=blob:none`, or `tree:0`, its log names `S`, and it lacks the files of
-  `S`. The mint, an adoption, a validation and the plan of a reset are `E-GIT`, with the line of AC-638, and give no
-  number. That line run while the remote still has `S` under a ref, the mint gives `DEC-5`.
+- **A partial clone.** B is made with `--filter=blob:none`, or `tree:0`, and its log names `S`. The mint, an adoption, a
+  validation and the plan of a reset are `E-CHECK-SHALLOW`, and give no number, whether or not B holds the files of `S`.
+  The line of AC-638 run while the remote still has `S` under a ref, the mint gives `DEC-5`. Run once no ref of the
+  remote reaches `S`, each of these acts is `E-GIT`, where the log names `S` and where the search alone finds it.
 - **Thrown away.** With the log and the commit `S` gone before any grant, `git reflog expire --expire=all --all && git
   gc --prune=now`, the mint of the first clause gives `DEC-4`: nothing is left in the clone that tells it.
 - **What it costs.** In a clone of two registries, `tessr check`, `status`, `system fetch`, `sync --plan`, `sync` with
@@ -17573,18 +17574,14 @@ an older commit. The wanted ones come from a clone that holds every object.
   answers. Stopped after its first or its second fetch, it leaves the refusal, and works when run again. A shallow clone
   is told `git fetch --unshallow` first. With git 2.34.1, `next:` is `start again in a new clone, with no filter:
   <guide>`.
-- **Another command in that clone** answers as in a whole clone, or is `E-GIT` with that same line: `brief`, `find`,
-  `status` and `tessr mint`, which then grants nothing. With a pack damaged there, it is `E-GIT` with the `next:` of a
-  damaged store.
-- **Each object in turn.** Each object of the clone's store is taken away, then left as an empty file, and the Derived
-  index emptied. `check` of the working tree, of the staged tree and of the Default branch, `brief`, `find` and `status`
-  each answer as with the object, or `E-GIT`, exit 2, whose `found` names the id or quotes git. The fixture is on a
-  branch, with a commit of its own and an edit. So it is, for `check`, with each object of the store of a Scope that it
-  cites. Once the object is there, the same engine gives the wanted answers.
-- **The one pack of a clone**, damaged near its start, in its middle and near its end, cut to two thirds, deleted with its
-  index left; its index left empty, damaged or deleted; its `multi-pack-index` made of zeros from its middle, then whole:
-  the same commands answer as with the pack, or `E-GIT`. So it is where a `git` first on `PATH` stops with status 139
-  and no word in place of a command that reads that pack.
+- **Each command that gives a number or writes** is refused so in that clone, though it lacks nothing that the command
+  reads: `tessr mint`, `adopt`, `sync`, `fix`, `draft stop --plan` and the plan of a reset. No Ledger ref and no file
+  changes.
+- **A command that only reads**, `brief`, `find` or `status`, answers there as in a whole clone, or is `E-GIT` with that
+  same line. With a pack damaged there, it is `E-GIT` with the `next:` of a damaged store.
+- **The line in other clones.** It works from a linked worktree with a commit of its own. With a second remote that has
+  a filter, the next run names that one, and nothing is lacking after both lines. With that remote gone, its filter
+  taken away as UGD-7.2.11.1 says, `check` answers, or is `E-GIT`.
 - **A clone that borrows from a partial one**, by `git clone --shared`, has no filter in its configuration. An object
   that neither holds is `E-GIT`, with the `next:` of a damaged store.
 - **Nothing is remembered of it.** Once the object is there, a new engine that keeps the index gives the wanted answers,
@@ -17636,6 +17633,10 @@ an older commit. The wanted ones come from a clone that holds every object.
 - **A released Entry's last text that was never committed** is in no repository. `check` refuses a Citation of its
   section `E-CITE-RELEASED`, and `tessr fix renumber` says `blob <id>, not in this clone`, never `E-GIT`. Once the text
   is there, the same engine answers from it.
+- **A recorded text that the clone lacks is told.** A page was minted in another clone, given another title before its
+  first commit, recorded so, and the record's text is in no repository. It then changes names with another page. Where
+  that title alone could tell whose the page is, `check` prints the `notice[unread]` of ADR-29.2.5, and its exit code is
+  as without it. With the text there, no notice is printed.
 - **The working tree's text.** With `core.autocrlf=true`, an untracked file, an edited one and an editor's buffer have
   ids that no store holds. `check` answers, and in a clone that holds every object no object command runs in the clone.
 - **A failure that a command only prints.** `git blame` exits 0 where it cannot read a commit, and `git merge-base` of

@@ -991,8 +991,8 @@ setuid program of root's runs root's commands, whichever account started it.
     - where the repository has no remote, its Ledgers, which are nowhere else;
     - what lies under `tessera/`: the High-water marks, the lost Ledger heads found (ADR-2.2), the next provisional
       number and the MCP door's state. The copy draws a clone id of its own (section 2).
-  - **What `cp` leaves out is not lost in silence.** A lacking object is `E-GIT`, whose `next` leads to a new
-    clone (ADR-29.2.5). A Ledger's view comes back by the next fetch, and a committed file by `git restore`.
+  - **What `cp` leaves out is not lost in silence.** A lacking object is `E-GIT`, with the `next` of
+    ADR-29.2.5. A Ledger's view comes back by the next fetch, and a committed file by `git restore`.
     The rest is in `<clone>`, and its owner alone can read it.
   - **No copy is offered where it would hide a loss.** Without `packed-refs`, git shows a clone with no commit, and one
     with no remote would grant its numbers again. So the look also covers `HEAD`, `config`, `packed-refs`, `index`,

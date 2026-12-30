@@ -119,9 +119,9 @@ your own commands. Each way out below needs none of root's rights, and none dele
   set aside stays beside, under a name that ends in `.1`: delete what you can of it when you like.
 - **Where you may not even read a file that root's git left**, the `next:` line has you copy the whole clone, then work
   in the copy. It holds all that you may read: your commits, branches, tags and stashes, your uncommitted and ignored
-  files, your hooks and settings. The line ties your linked worktrees to it. `cp` names each file that it
-  may not read. Where one was an object of git's, the next command leads you to UGD-20.5. `git restore` brings back a
-  committed file.
+  files, your hooks and settings. The line ties your linked worktrees to it. `cp` names each file that it may not read.
+  Where one was an object of git's, the next command that needs it is `E-GIT`, and its `next:` line says how to get it
+  back. `git restore` brings back a committed file.
 - **Where a copy would hide a loss**, the `next:` line says to commit nothing. It names a file that says which branches
   or which numbers your clone holds. Only the account that owns it can give it back to you.
 

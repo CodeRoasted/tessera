@@ -215,11 +215,12 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   next git call of that environment resolves them again.
 - **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
   questions to save fewer process starts.
-- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand, as it can in a
-  clone that was once partial (section 2.5). An object command starts none, since it runs in a view. Started with
-  `MSYSTEM` unset, R sets the launcher's variables and directories (read in its sources from 2.26.0 to 2.48.1, measured
-  on 2.55.0), with two differences: `%HOME%\bin` stands before the bundled tools in its `PATH` and after them under the
-  launcher, and the launcher alone reads the `MSYS=` lines of `<root>\etc\git-bash.config`.
+- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand, as a `status`
+  that looks for renames can in a clone that is partial or was (section 2.5). An object command starts none, since it
+  runs in a view. Started with `MSYSTEM` unset, R sets the launcher's variables and directories (read in its sources
+  from 2.26.0 to 2.48.1, measured on 2.55.0), with two differences: `%HOME%\bin` stands before the bundled tools in its
+  `PATH` and after them under the launcher, and the launcher alone reads the `MSYS=` lines of
+  `<root>\etc\git-bash.config`.
 - **What breaks if this is wrong.** A local read behaves differently by R than by L: a filter, a `textconv` or a
   reference-transaction hook found in `%HOME%\bin` first, so a `check` verdict or a hook's outcome differs from what the
   user's own `git` gives. No push, no fetch and no credential is in that set.
@@ -415,10 +416,13 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   latest committer date, then the smallest id. Of several, git alone names one or another as a commit-graph comes or
   goes. A base whose committer line holds no date has the date 0, as in git.
 - **Tessera works in a whole clone, and fetches no object that a clone lacks** (RUL-62). A clone made with a filter says
-  so in its configuration, `remote.<remote>.partialclonefilter`. There `check` exits 2, `E-CHECK-SHALLOW`, before
-  judging, for every tree and in the commit hook, whatever the clone lacks. A shallow clone is told that first. Another
-  command answers where the clone holds all that it reads, and is `E-GIT` where it lacks an object. Both have the same
-  `next:`. A damaged object is told as below, with a filter or not.
+  so in its configuration, `remote.<remote>.partialclonefilter`. There `check` exits 2, `E-CHECK-SHALLOW`,
+  before judging, for every tree and in the commit hook, whatever the clone lacks. A shallow clone is told that first.
+  - **So does each command that gives a number, or writes in the working tree or in a Ledger**, its `--plan` included,
+    before it reads anything else: `tessr mint`, `adopt`, `sync`, `fix`, `draft stop` and a reset among them. A number
+    that a lost Ledger head gave could lie in a file that the clone lacks.
+  - **A command that only reads** answers where the clone holds what it reads, and is `E-GIT` where it lacks an object.
+    The `next:` is the same. A damaged object is told as below, with a filter or not.
   - **The `next:` completes the clone**, and changes no branch and no file:
 
     ```
@@ -429,7 +433,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     - The filter goes last: a line that stops midway leaves the refusal, and is run again. Left in place, the filter
       would keep the objects of the next fetch out.
     - Where `remote.origin.fetch` lacks the lines that bring the Ledgers (ADR-2.2), each fetch names its values and
-      those, in double quotes. Each remote that has a filter gets its own three commands.
+      those, in double quotes. The line names one remote. Where another has a filter too, the next run names it.
+    - A remote that is gone stops the line. UGD-7.2.11.1 has its filter taken away alone: what only that remote held is
+      then `E-GIT` where it is read.
     - Git before 2.36 has no `--refetch`. There, the line is `start again in a new clone, with no filter: <guide>`,
       the guide's page being that of a damaged store, below.
   - **What the line cannot bring** is an object that no ref of the remote reaches any more. Git still asks for it by
@@ -506,8 +512,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - the reading of a text that a Ledger recorded, whose blob the Ledger names: the last text of a released Entry, and
     each text by which the rule on names knows a document (ADR-5.2). That text may never have been committed, so it can
     be in no repository. On a no, the refusal about a released Entry says `not in this clone` and asks for a rewrite by
-    hand. The rule on names compares texts by their ids, so a no hides a title alone, and it takes the one that the
-    number was given under.
+    hand. The rule on names compares texts by their ids, so a no hides a title alone. Where that title could tell whose
+    a document is, and nothing else does, `check` says it, and its exit code stays: `tessr: notice[unread]: <id>: a text
+    that its ledger recorded is not in this clone, so its title was not compared`.
 - **Git's log of a ref is read from its file**, `logs/<ref>`, whose path `git rev-parse --git-path` gives. For root,
   that file is named from the git directory that `tessr` opened, with no link followed (ADR-3.2.2). `git log -g` looks
   the ref up, and a view has none. A clone of the `reftable` format has no

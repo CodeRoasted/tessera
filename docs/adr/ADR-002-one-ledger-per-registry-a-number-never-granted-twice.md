@@ -1155,9 +1155,10 @@ discover it at merge.
       the same number, place and file in both is a shared grant. The commit that starts a Ledger is no grant: two
       Ledgers that number apart, as a fork's and its upstream's, can start with the same one. A head whose end a purge
       or a clear recorded does not count: it is judged by its counter, as a stale mark is (ADR-13.2).
-    - **A head that git's log names and whose files the clone lacks is `E-GIT`** (ADR-29.2.5), and no number is given:
-      what could not be read is never taken for absent. In a clone made with a filter, so is one that the search finds.
-      In any other, the search takes the heads whose files the clone holds: git may have thrown the others away.
+    - **A head whose commit the clone holds and whose files it lacks is `E-GIT`** (ADR-29.2.5), named by git's log or
+      found by the search, and no number is given: what could not be read is never taken for absent. A clone with a
+      filter is refused before (RUL-62). Completed, it is still refused where no ref of the remote reaches that head any
+      more, and the way out is a new clone.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for. A copy, next, counts in both.
@@ -1392,7 +1393,8 @@ discover it at merge.
     a person asks for it. A shorter `gc.reflogExpireUnreachable`, set by the user, hides a head sooner. A number that a
     run has already found stays on record in that clone alone: a lost Ledger is then put back without it, and another
     clone gives it again.
-  - **A Ledger head that no log names, and whose files the clone lacks.** What it gave is given again, unless it landed.
+  - **A Ledger head whose files a clone lacked, once a new clone took its place.** What it gave is given again, unless
+    it landed.
   - **A lost head in a shallow clone, where every row that it shares with the Ledger has moved since.** The history
     between the two is cut, and no row of the same number, place and file is left to tie them: `DEC-4` is given twice,
     unless it landed.
