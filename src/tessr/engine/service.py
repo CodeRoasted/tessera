@@ -5923,6 +5923,7 @@ class Service:
         if state.local_mode:
             return None
         view = allocator.fetched_view()
+        allocator.landings.moved(state.coordinate)
         allocator.raise_marks(view)
         marks = self.runtime.high_water_read()
         if marks is None or any(view.get(name) != mark["ledger"] for name, mark in marks.items()):

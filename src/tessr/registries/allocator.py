@@ -2010,8 +2010,6 @@ class Allocator:
         goes on from."""
         order = in_key_order(wanted)
         self.gives()
-        if self.landings is not None:
-            self.landings.moved(self.state.coordinate)
         computes = {key: self._granting(wanted[key]) for key in order}
         started = self._clock()
         built: dict[str, tuple[ledger.BuiltCommit, Granted]] = {}
