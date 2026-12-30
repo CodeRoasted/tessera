@@ -124,7 +124,7 @@ class Exporter:
         write_lf(self.directory / policy_file, policy)
         args = ["kb", "export", *argv] + ([] if "--out" in argv or "--plan" in argv else ["--out", out])
         self.capsys.readouterr()
-        code = _run(args)
+        code = _run(args, [])
         captured = self.capsys.readouterr()
         named = argv[argv.index("--out") + 1] if "--out" in argv else out
         return Run(code, captured.out, captured.err, self.directory / named)

@@ -13,9 +13,14 @@ from pathlib import Path
 from support.world import REPO, package_copy, run_bounded, venv_executable, write_lf
 from tessr.foundation.lock import held
 
+DEAL_MODULES = ["tessr.foundation.deal", *(f"tessr.foundation.deal.{name}" for name in (
+    "_cached_property", "_colors", "_exceptions", "_runtime", "_runtime._contracts", "_runtime._decorators",
+    "_runtime._dispatch", "_runtime._has_patcher", "_runtime._inherit", "_runtime._invariant", "_runtime._validators",
+    "_source", "_state", "_types"))]
+"""What a contract loads, on `visible` in each process."""
 CLI_MODULES = ["tessr", "tessr.doors", "tessr.doors.cli", "tessr.foundation", "tessr.foundation.clonefiles",
                "tessr.foundation.environment", "tessr.foundation.errors", "tessr.foundation.gitio",
-               "tessr.foundation.opened", "tessr.foundation.runtime", "tessr.foundation.wire"]
+               "tessr.foundation.opened", "tessr.foundation.runtime", "tessr.foundation.wire", *DEAL_MODULES]
 """What importing the CLI loads, and all that `tessr --version`, `tessr help` and a refused command line load."""
 HELP_MODULES = sorted([*CLI_MODULES, "tessr.doors.manual", "tessr.foundation.words"])
 """What a command's help loads: the CLI's modules and the manual it reads its examples from; no Unicode table."""
