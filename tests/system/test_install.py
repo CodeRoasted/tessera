@@ -212,6 +212,11 @@ def release_source(root: Path) -> Path:
     return root
 
 
+NO_INDEX = "http://127.0.0.1:1/simple"
+"""An index where nothing listens, in the real one's place: a uv that asks an index for `tessr` fails, whatever the real one
+serves that day."""
+
+
 class Uv:
     """uv with a tool folder of its own and an index, a folder, that serves the release of the tree under test, so no
     test reads the real one."""
@@ -220,10 +225,11 @@ class Uv:
         release = built_wheel(tmp_path / "index", release_source(tmp_path / "release"))
         self.release = release.name.split("-")[1]
         self.tessr = executable(tmp_path / "bin", "tessr")
+        write_lf(tmp_path / "uv.toml", "no-index = true\n")
         self.env = {**{key: value for key, value in world.env.items() if key != "PYTHONPATH"},
                     "UV_TOOL_DIR": str(tmp_path / "tools"), "UV_TOOL_BIN_DIR": str(tmp_path / "bin"),
-                    "UV_CACHE_DIR": str(tmp_path / "uv-cache"), "UV_PYTHON": sys.executable, "UV_NO_INDEX": "1",
-                    "UV_FIND_LINKS": str(release.parent)}
+                    "UV_CACHE_DIR": str(tmp_path / "uv-cache"), "UV_PYTHON": sys.executable, "UV_CONFIG_FILE": str(tmp_path / "uv.toml"),
+                    "UV_FIND_LINKS": str(release.parent), "UV_DEFAULT_INDEX": NO_INDEX}
 
     def run(self, line: str) -> None:
         program, *argv = shlex.split(line)
