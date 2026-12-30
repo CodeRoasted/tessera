@@ -13,7 +13,8 @@
 #   repository is public, both run with no edit here.
 # - the nightly schedule (03:23 UTC): `all`, what `tools/suite.py --full` runs on the
 #   desk. A landing on the desk runs only the tests its change can break (CONTRIBUTING.md), so this schedule is what
-#   catches the change the rule did not foresee.
+#   catches the change the rule did not foresee. It alone starts every process of the tests for real, where any other
+#   run forks the most of them from one that has imported `tessr` (`TESSERA_TESTS_REAL_STARTS`, CONTRIBUTING.md).
 # - a dispatch: `all` by default, or `slow` alone, on the Python version chosen, on the branch it names
 #   (`gh workflow run tests --ref <branch>`), which runs that branch's copy of this file.
 # Each event has its own concurrency group per ref: a newer push or pull request cancels the older one of its event,
@@ -77,6 +78,11 @@ on:
         type: choice
         options: ["3.12", "3.13", "3.14"]
         default: "3.12"
+      starts:
+        description: How the tests start tessr. The nightly run starts every process for real.
+        type: choice
+        options: ["forked", "real"]
+        default: "forked"
   schedule:
     - cron: "23 3 * * *"
 permissions:
@@ -84,6 +90,7 @@ permissions:
 env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
+  TESSERA_TESTS_REAL_STARTS: ${{ (github.event_name == 'schedule' || inputs.starts == 'real') && '1' || '' }}
   SHARDS: "20"
   SLOW_SHARDS: "4"
   PART_SECONDS: "2400"
