@@ -292,26 +292,51 @@ def test_only_a_whole_run_of_the_default_branch_counts(repository):
 OTHER = "0d" * 20
 
 
-def both(repository, conclusion: str | None = "success", **more) -> dict:
-    """Windows green on the tagged commit, and macOS as told."""
+def others(repository, conclusion: str | None = "success", **more) -> dict:
+    """Linux and Windows green on the tagged commit, and macOS as told."""
+    repository.ran("success", leg="linux", sha=COMMIT, event="workflow_dispatch",
+                   title=title_of("linux", "workflow_dispatch", starts="real"))
     repository.ran("success", leg="windows", sha=COMMIT)
     return repository.ran(conclusion, **{"sha": COMMIT, **more})
 
 
 def refused(repository, *words: str) -> None:
     code, said = repository.release()
-    assert code == 1 and "Windows is green on c0c0c0c0" in said and "nothing is published\n  next: " in said, said
+    assert code == 1 and all(f"{system} is green on c0c0c0c0" in said for system in ("Linux", "Windows")), said
+    assert "nothing is published\n  next: " in said, said
     assert all(word in said for word in words), said
 
 
 def test_a_release_passes_on_a_green_whole_run_of_each_system_on_its_own_commit_however_old(repository):
-    both(repository, hours=900)
+    others(repository, hours=900)
     code, said = repository.release()
     assert code == 0 and "macOS is green on c0c0c0c0" in said and "::error" not in said, said
 
 
+@pytest.mark.parametrize("event, inputs, fork", [("pull_request", {}, ""), ("push", {}, ""), ("workflow_dispatch", {}, ""),
+                                                 ("workflow_dispatch", {"starts": "real", "marks": "slow"}, ""),
+                                                 ("workflow_dispatch", {"starts": "real", "python": "3.13"}, ""),
+                                                 ("workflow_dispatch", {"starts": "real"}, "f/r")])
+def test_no_run_of_linux_but_a_whole_one_with_real_starts_releases_a_commit(repository, event, inputs, fork):
+    """The release pull request's own run is green on the same commit, and its processes were forked."""
+    for leg in ("windows", "macos"):
+        repository.ran("success", leg=leg, sha=COMMIT)
+    title = title_of("linux", event, **inputs) or "Release 0.1.0.dev7"
+    repository.ran("success", leg="linux", sha=COMMIT, event=event, title=title, fork=fork)
+    code, said = repository.release()
+    assert code == 1 and "Linux has no whole run on c0c0c0c0" in said, said
+    assert "next: start it with `gh workflow run tests --ref release-7 -f starts=real`" in said, said
+    red = repository.ran("failure", "test_one", leg="linux", sha=COMMIT, event="workflow_dispatch", hours=0.5,
+                         title=title_of("linux", "workflow_dispatch", starts="real"))
+    code, said = repository.release()
+    assert code == 1 and f"Linux is red on c0c0c0c0, the head of the release: {red['html_url']}" in said, said
+    repository.ran("success", leg="linux", sha=COMMIT, event="workflow_dispatch", hours=0,
+                   title=title_of("linux", "workflow_dispatch", starts="real"))
+    assert repository.release()[0] == 0
+
+
 def test_a_repair_that_landed_after_the_tagged_commit_does_not_release_it(repository):
-    red = both(repository, "failure", hours=3)
+    red = others(repository, "failure", hours=3)
     repository.ran("success", sha=OTHER)
     refused(repository, "macOS is red on c0c0c0c0", red["html_url"], "cut a new release")
     repository.state["runs"]["tests-macos"].pop()
@@ -322,7 +347,7 @@ def test_a_repair_that_landed_after_the_tagged_commit_does_not_release_it(reposi
 @pytest.mark.parametrize("attempt", [1, 2])
 def test_a_run_that_still_goes_or_goes_again_hides_nothing_behind_an_older_green_one(repository, attempt):
     repository.ran("success", sha=COMMIT, hours=9)
-    both(repository, None, attempt=attempt)
+    others(repository, None, attempt=attempt)
     refused(repository, "macOS still runs on c0c0c0c0", "next: wait")
 
 
@@ -330,25 +355,25 @@ def test_a_run_that_still_goes_or_goes_again_hides_nothing_behind_an_older_green
     ("cancelled", "was cancelled"), ("timed_out", "is red"), ("skipped", "is red"), ("startup_failure", "is red")])
 def test_a_newest_run_that_is_no_success_refuses_over_an_older_green_one(repository, conclusion, words):
     repository.ran("success", sha=COMMIT, hours=9)
-    both(repository, conclusion)
+    others(repository, conclusion)
     refused(repository, words)
 
 
 def test_a_partial_run_of_the_commit_neither_releases_it_nor_hides_the_whole_one(repository):
     slow = {"event": "workflow_dispatch", "title": "tests-macos: slow, Python 3.12"}
-    both(repository, **slow)
+    others(repository, **slow)
     refused(repository, "has no whole run")
     repository.ran("success", sha=COMMIT, event="workflow_dispatch", title="tests-macos: all, Python 3.12", hours=5)
     assert repository.release()[0] == 0
 
 
 def test_a_ref_named_as_the_default_branch_stands_for_no_commit(repository):
-    both(repository, sha=OTHER, event="workflow_dispatch", title="tests-macos: all, Python 3.12")
+    others(repository, sha=OTHER, event="workflow_dispatch", title="tests-macos: all, Python 3.12")
     refused(repository, "has no whole run")
 
 
 def test_a_forks_runs_neither_release_a_commit_nor_hide_its_run_nor_a_red_night(repository):
-    red = both(repository, "failure", hours=3)
+    red = others(repository, "failure", hours=3)
     for n in range(100):
         repository.ran("success", sha=COMMIT, event="pull_request", title="tests-macos: all, Python 3.12", hours=n / 100,
                        fork="f/r")
@@ -368,7 +393,7 @@ def test_a_red_night_that_runs_again_is_not_told_green(repository):
 
 
 def test_a_release_refuses_when_github_does_not_answer(repository):
-    both(repository)
+    others(repository)
     repository.state["down"] = True
     repository.write()
     code, said = repository.release()

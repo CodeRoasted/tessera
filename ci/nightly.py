@@ -52,9 +52,8 @@ class Leg:
 LEGS = {"tests": Leg("Linux", "linux", "tests: all, Python 3.12, real starts", " -f starts=real"),
         "tests-macos": Leg("macOS", "macos", "tests-macos: all, Python 3.12"),
         "tests-windows": Leg("Windows", "windows", "tests-windows: all, Python 3.12")}
-RELEASED = ("tests-macos", "tests-windows")
-"""The workflows whose green whole run on its own commit a release waits for. Linux's pull request runs `linux`, a
-required check."""
+"""The systems, each told while it is red, and each waited for by a release. The check `linux` that a release pull request
+requires is of forked processes, and stands for no whole run."""
 AUTHOR = "github-actions[bot]"
 SHOWN = 40
 """The lines of one list of the issue: past as many test functions, it names their files."""
@@ -214,8 +213,8 @@ def issue_of(repository: Repository, workflow: str, red: list[dict], green: dict
         lines += ["", "Red with no list of tests: " + ", ".join(f"`{name}`" for name in silent) + ". Read the run."]
     elif not cases:
         lines += ["", "No part names a failed test. Read the run."]
-    needed = "A release needs a green run of this system on its own commit. " if workflow in RELEASED else ""
-    lines += ["", f"{needed}To judge a repair on `{repository.branch}` before the next scheduled run:", "", "```",
+    lines += ["", "A release needs a green run of each system on its own commit. To judge a repair on "
+                  f"`{repository.branch}` before the next scheduled run:", "", "```",
               f"gh workflow run {workflow} --ref {repository.branch}{leg.dispatch}", "```", "",
               "Each run edits this issue, and a green one closes it."]
     return title, "\n".join(lines) + "\n"
@@ -271,10 +270,10 @@ def release(repository: Repository, commit: str, ref: str) -> int:
     """0 when the newest whole run of each system on `commit` itself is green; `ref` is the branch it is the
     tip of, which a dispatch needs."""
     refused = False
-    for workflow in RELEASED:
-        system = LEGS[workflow].system
+    for workflow, leg in LEGS.items():
+        system = leg.system
         run = next(iter(repository.whole_runs(workflow, f"head_sha={commit}")), None)
-        start = f"start it with `gh workflow run {workflow} --ref {ref}`; when it is green, re-run this job"
+        start = f"start it with `gh workflow run {workflow} --ref {ref}{leg.dispatch}`; when it is green, re-run this job"
         on = f"on {commit[:8]}, the head of the release"
         if run is None:
             why, then = f"{system} has no whole run {on}", start

@@ -196,8 +196,8 @@ EXEMPTIONS = {
         listed("""
  @ doors/cli.py: span = PLAIN | code | text; next = indent
 """),
-    "the workflow, the ref and the branch of a release of this repository, which its own configuration names":
+    "the workflow and its options, the ref and the branch of a release of this repository, which its own configuration names":
         listed("""
- @ ci/nightly.py: release = ref | repository.branch
+ @ ci/nightly.py: release = leg.dispatch | ref | repository.branch | workflow
 """),
 }

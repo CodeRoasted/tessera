@@ -14,7 +14,8 @@
 #   release pull request's head, the release commit's one child, which states V+unreleased and nothing else apart
 #   (ADR-32.2.6): so the head's App check `verdict`, which passes only when every check the ruleset requires passed
 #   on it and its review covers it, is read, and the two trees are compared line for line. The newest whole
-#   run on Windows and on macOS of that head is green too, which no pull request waits for (ci/nightly.py).
+#   run on Linux with real starts, on Windows and on macOS of that head is green too, which no pull request waits for
+#   (ci/nightly.py).
 # - build: the sdist and the wheel, built from the tagged commit with no git history by hatchling, installed with
 #   --require-hashes; each states V, and the wheel installed in an empty venv prints `tessr V, build <digest>`.
 # - attest: build provenance for both files (actions/attest-build-provenance), before anything leaves the run.
@@ -101,11 +102,13 @@ jobs:
           echo "head=$head" >> "$GITHUB_OUTPUT"
           echo "ref=$(jq -r '.[0].ref' <<< "$pulls")" >> "$GITHUB_OUTPUT"
           echo "release: the head $head of #$number, the one child of the tagged commit $commit, states $version+unreleased and passed verdict"
-      # The README promises Windows and macOS, which no required check reads: the newest whole run of each on the head the
-      # step above proved to be the tagged commit but for the version line, where `verdict` passed too, is green, or
-      # nothing is published (ci/nightly.py). Never the tagged commit: tests of the suite refuse a tree that states a
-      # release (AC-463, AC-588, and those that read a `see:` line). CONTRIBUTING.md starts the runs before the tag.
-      - name: Windows and macOS are green on the release pull request
+      # The README promises Windows and macOS, which no required check reads, and `linux` forks the processes of its
+      # tests, which hides some faults (CONTRIBUTING.md): the newest whole run of each system, Linux's with real starts,
+      # on the head the step above proved to be the tagged commit but for the version line, where `verdict` passed too,
+      # is green, or nothing is published (ci/nightly.py). Never the tagged commit: tests of the suite refuse a tree
+      # that states a release (AC-463, AC-588, and those that read a `see:` line). CONTRIBUTING.md starts the runs
+      # before the tag.
+      - name: Linux with real starts, Windows and macOS are green on the release pull request
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
