@@ -1553,7 +1553,7 @@ Take a Citation of Address A with meaning m, a title, in a Judged tree T.
 | followed, Address changed | it is followed, and its Address in T is A′ ≠ A | red, `E-CITE-STALE`, with the exact fix: `tessr fix` rewrites A to A′ |
 | followed to the Entry | a section move ends at the Entry E | red, `E-CITE-STALE`, with the exact fix: rewrite A to E |
 | dropped | a section move ends at `-` | red, `E-CITE-DROPPED`, naming the title the Citation meant; no rewrite is offered |
-| asked | at one step nothing tells where the section is, and no answer or section move covers the step | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4; where the page holds the title several times, `next:` also offers to give the section a title of its own |
+| asked | at one step nothing tells where the section is, and no answer or section move covers the step | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4; where the page holds the title several times, `next:` first asks to give the other section another title |
 | the page not told | nothing tells which file was the document where the line was written (section 3.2.3) | red, `E-CITE-HISTORY` |
 | not placed | the line is one of `HEAD`'s in which Addresses alone changed, and it reads neither as it did nor as repaired, or its list reads as neither or both (section 3.2.8) | red, `E-CITE-STALE`, asking which section you mean; `tessr fix` leaves the line |
 
@@ -1569,8 +1569,9 @@ before the step, the title now, and the body hash before the step.
   so it outlives a rebase, a squash and a later edit of the section.
 - The answers that one version brings are read one after the other: `Two` to `Three`, then `Three` to `Four`, cover one
   step from `Two` to `Four`.
-- **Two sections with the same title and the same text**: nothing tells one from the other, so each change of the page
-  asks. An answer holds until the next change; a title of its own for the cited section ends it.
+- **It counts only where the page holds the title once.** When two sections share the title that you confirm, `tessr fix
+  confirm` refuses: first give the other section another title. Do not retitle the cited one: in the same commit, its
+  Citation would go to the other. If you cannot edit that page, rewrite the citing line (section 3.2.1).
 - 0.1.0.dev7 reads these lines. It can ask again where one line answers several steps: upgrade that clone, or that CI.
 
 **A section move** covers a break at a step when the Moves file of T holds the line `section` (A, title before the step,
@@ -1609,8 +1610,8 @@ Tessera says nothing in these cases, and the Citation can be wrong:
 Tessera asks more than once, or asks somebody else, in these:
 
 - **A merge can ask what no commit of the branch asked.** On the branch, you edit the cited section, then give another
-  one the same title. Each step tells, and the one step of the merge does not. On the branch, give the cited section a
-  title of its own, and run `tessr fix confirm` for it.
+  one the same title. Each step tells, and the one step of the merge does not. On the branch, give the other section
+  another title.
 - **Nobody cited the section when it was retitled**, and a branch opened before that cites it. Whoever merges the two is
   asked.
 - **An answer is for the Address, not for one line.** Two lines that cite one Address, and whose meaning was not told, or

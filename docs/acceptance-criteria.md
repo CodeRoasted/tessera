@@ -1350,13 +1350,13 @@ Decided on 2026-12-30, not built.
 `DEC-1` holds two sections titled `Overview`, and a committed line cites the first. Each change is one commit:
 
 - another section of the page changes, and neither `Overview` does: `check` exits 0;
-- the text of the first changes: `E-CITE-IDENTITY`, whose `next:` also offers to give the section a title of its own;
+- the text of the first changes: `E-CITE-IDENTITY`, whose `next:` first asks to give the other section another title;
 - the first is taken out, so that the second takes its Address: `E-CITE-IDENTITY`;
-- the second gets the text of the first: `E-CITE-IDENTITY`; `tessr fix confirm` answers, and the next change of the page asks
-  again, whether the answer was given in the commit of the step or in a later one;
-- the first gets the title `Scope`, and `tessr fix confirm` answers: a later edit of its text is silent.
+- the second gets the text of the first: `E-CITE-IDENTITY`.
 
-After `tessr fix confirm` answers for the second case, `check` exits 0. The next change of that text is asked again.
+In the second and the fourth case, `tessr fix confirm` is `E-CONFIRM-STATE` while two sections share the title, and names
+the other one. Once the other has the title `Scope`, in the same commit or in a later one, `tessr fix confirm` answers where `check`
+still asks, and `check` exits 0 with the Citation on the section that it meant.
 A second `Overview` added under a cited one whose text does not change in that commit asks nothing.
 
 ## AC-57 — One answer is enough, and outlives a history rewritten
@@ -19810,7 +19810,8 @@ Decided, not built: the function, its test, and the job that runs the model.
 - **Every small folder.** So it is of the search of the page, for each 4 files, each this Entry's, another's or nobody's.
 - **It fails on a broken code.** Each of these, put in the code, turns it red: the title counted in one of the two pages
   alone; a retitle followed by its text; a title held twice followed though its text changed, or though another section is
-  the same; an answer that speaks of a later step, or of two copies as one line; two answers not read one after the other; a page not told read as absent; nobody's file taken by its name.
+  the same; an answer that speaks of a later step, or that is taken where the title stands twice; the same answer given
+  twice counted once; two answers not read one after the other; a page not told read as absent; nobody's file taken by its name.
 - **The model.** The folder `models/one-title` states the rule, and the first line of each configuration file says what its
   run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states it states; each `broken-*.cfg` and
   `found-*.cfg` ends with the violation it states.

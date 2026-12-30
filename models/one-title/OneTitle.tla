@@ -221,7 +221,7 @@ Next1(old, new, k) ==
 
 (* Clause 3: the answers of the moves file. An answer speaks of two versions: the one that asks, and the first one that holds the
    answer. So it says nothing of a version that already held it, years later. The answers that one version brings are read one
-   after the other. `Said(said, i, s)` is what version s holds, the last version too, and none before it since version i. *)
+   after the other, and one counts only where the page holds its new title once. `Said(said, i, s)` is what version s holds, the last version too, and none before it since version i. *)
 Said(said, i, s) == (said[s] \cap said[Len(said)]) \ UNION {said[j] : j \in i..s - 1}
 RECURSIVE Led(_, _)
 Led(answers, nodes) ==
@@ -229,7 +229,8 @@ Led(answers, nodes) ==
   IN IF more = nodes THEN nodes ELSE Led(answers, more)
 Ends(answers, node, doc) ==
   LET first == {<<a.at, a.to>> : a \in {b \in answers : <<b.addr, b.from>> = node}}
-  IN {m \in (IF Broken = "answers are not read one after the other" THEN first ELSE Led(answers, first)) : At(doc, m[1]).title = m[2]}
+      Once(title) == Cardinality(With(doc, title)) = 1 \/ Broken = "an answer is taken where the title stands twice"
+  IN {m \in (IF Broken = "answers are not read one after the other" THEN first ELSE Led(answers, first)) : At(doc, m[1]).title = m[2] /\ Once(m[2])}
 (* Where the answers put the section `node` of version i: a version and an address, or nothing. *)
 Nowhere == [at |-> 0, by |-> 0]
 Told(docs, said, i, node, text) ==
@@ -269,7 +270,8 @@ Start(pages, k) ==
   IF pages.told # "not told" THEN [at |-> k, by |-> 1]
   ELSE LET n    == Len(pages.docs)
            good == {s \in 2..n : \E a \in Said(pages.said, 1, s) :
-                                    a.addr = k /\ a.at = k /\ a.from = a.to /\ At(pages.docs[s], k).title = a.to}
+                                    a.addr = k /\ a.at = k /\ a.from = a.to /\ At(pages.docs[s], k).title = a.to
+                                    /\ Cardinality(With(pages.docs[s], a.to)) = 1}
        IN IF good = {} THEN Nowhere ELSE [at |-> k, by |-> CHOOSE s \in good : \A z \in good : s <= z]
 
 (* The number leads to the page: at the name the Ledger recorded last, at one a relink line gives, or moved whole from one. *)
@@ -304,19 +306,30 @@ Excused == Answer.taken /\ "exchanged in one step" \notin Limits
    answer is to take the line out. `tessr fix confirm` where it is the address of the line, `tessr fix renumber` where it is
    another: that rewrites the line too. *)
 Here == LET at == {i \in 1..Len(Doc(tree).secs) : Doc(tree).secs[i].id = meant} IN IF at = {} THEN 0 ELSE CHOOSE i \in at : TRUE
-Given ==
-  LET pages == TLCEval(Pages(tree, Tip))
-      start == TLCEval(Start(pages, tree.line.addr))
+(* Where other sections have the same title, the person first gives each of them another one. *)
+Named ==
+  LET doc    == Doc(tree)
+      others == {i \in 1..Len(doc.secs) : i # Here /\ doc.secs[i].title = At(doc, Here).title}
+  IN IF Broken = "an answer is taken where the title stands twice" THEN tree
+     ELSE [tree EXCEPT !.files[tree.at].secs = [i \in 1..Len(doc.secs) |-> IF i \in others THEN [doc.secs[i] EXCEPT !.title = 30 + doc.secs[i].id] ELSE doc.secs[i]]]
+Given(t) ==
+  LET pages == TLCEval(Pages(t, Tip))
+      start == TLCEval(Start(pages, t.line.addr))
       done  == TLCEval(Walk(pages.docs, pages.said, start.by, start.at, FALSE))
-      title == At(Doc(tree), Here).title
+      title == At(Doc(t), Here).title
       was   == At(pages.docs[done.at], done.from)
-      a     == IF start.at = 0 THEN [addr |-> tree.line.addr, from |-> title, at |-> Here, to |-> title, text |-> 0]
+      a     == IF start.at = 0 THEN [addr |-> t.line.addr, from |-> title, at |-> Here, to |-> title, text |-> 0]
                ELSE [addr |-> done.from, from |-> was.title, at |-> Here, to |-> title, text |-> was.text]
-      held  == {b.n : b \in {b \in tree.answers \cup UNION {pages.said[v] : v \in 1..Len(pages.said)} :
+      held  == {b.n : b \in {b \in t.answers \cup UNION {pages.said[v] : v \in 1..Len(pages.said)} :
                              [addr |-> b.addr, from |-> b.from, at |-> b.at, to |-> b.to, text |-> b.text] = a}}
       times == IF Broken = "the same line is written once" THEN 1 ELSE 1 + Cardinality(held)
   IN {[addr |-> a.addr, from |-> a.from, at |-> a.at, to |-> a.to, text |-> a.text, n |-> n] : n \in 1..times}
-Answered == [tree EXCEPT !.answers = @ \cup Given, !.line = IF Here = tree.line.addr THEN @ ELSE [addr |-> Here, by |-> 0]]
+Answered ==
+  LET t == TLCEval(Named)
+      j == TLCEval(Judge(t, Tip))
+  IN IF j.kind = "silent" THEN t
+     ELSE IF j.kind = "stale" THEN [t EXCEPT !.line = [addr |-> j.to, by |-> 0]]
+     ELSE [t EXCEPT !.answers = @ \cup Given(t), !.line = IF Here = t.line.addr THEN @ ELSE [addr |-> Here, by |-> 0]]
 
 (* -------------------- the acts -------------------- *)
 
@@ -353,10 +366,13 @@ Move == /\ tree.at # Draft
              /\ tree' = [tree EXCEPT !.files = [@ EXCEPT ![n] = Doc(tree), ![tree.at] = Nil], !.at = n]
         /\ Act /\ UNCHANGED <<commits, heads, on, record, meant>>
 
-Relink == /\ tree.at \in Names \ tree.relinks /\ tree' = [tree EXCEPT !.relinks = @ \cup {tree.at}]
+(* With one name for the page and one title over it, the record and the ties can change no answer: they are left out. *)
+Record == Cardinality(Free) > 1 \/ "head" \in Kinds \/ Drafted
+
+Relink == /\ Record /\ tree.at \in Names \ tree.relinks /\ tree' = [tree EXCEPT !.relinks = @ \cup {tree.at}]
           /\ Act /\ UNCHANGED <<commits, heads, on, record, meant>>
 
-Sync == /\ on = "main" /\ Clean /\ tree.at # Draft
+Sync == /\ Record /\ on = "main" /\ Clean /\ tree.at # Draft
         /\ LET new == [last |-> tree.at, docs |-> record.docs \cup {Doc(tree)},
                        heads |-> record.heads \cup {Doc(tree).head}]
            IN new # record /\ record' = new
@@ -449,8 +465,10 @@ Holds(k) == LET s == At(Doc(tree), k) IN s # None /\ s.id = meant
 
 KeptOrQuestioned == Judged => (Answer.kind = "silent" => Holds(tree.line.addr) \/ Excused)
 RightRepair      == Judged => (Answer.kind = "stale" => Holds(Answer.to) \/ Excused)
-OneCommand       == Judged /\ Answer.kind = "asked" /\ Answer.why # "unbound" /\ ~Excused /\ Here # 0
-                      => Judge(Answered, Tip).kind = "silent"
+OneCommand       == Judged /\ Answer.kind = "asked" /\ Answer.why # "unbound" /\ ~Excused /\ Here # 0 =>
+                      LET t == TLCEval(Answered)
+                          j == TLCEval(Judge(t, Tip))
+                      IN j.why = "unbound" \/ (j.kind = "silent" /\ At(Doc(t), t.line.addr).id = meant)
 
 (* Where the two sides of a merge hold the line, and neither is asked, the merge asks nothing. *)
 Quiet(c) == LET t == commits[c].tree IN t.line.addr # 0 /\ t.at # Draft /\ Judge(t, c).kind = "silent"

@@ -696,7 +696,7 @@ stopped for editing a section nobody cites.
     another, it is `E-CITE-STALE`, which `tessr fix` rewrites.
   - **Where a version holds the title several times**, or the section has none, the section is at its Address only if
     its title and its text have not changed, and no other section has both, before or after. Otherwise it is asked, and
-    the `next:` line also offers to give it a title of its own.
+    the `next:` line first asks to give the other section another title.
   - **Anything else is asked**, a new title too: `E-CITE-IDENTITY`, with the choice between `tessr fix renumber
     <from>=<to>`, "it moved", `tessr fix confirm <addresses>`, "it is the same section", and to take the Citation out.
   - **What a title is.** It is compared as the Ledger's `map` reads it, with its link destinations masked (below), and
@@ -729,8 +729,10 @@ stopped for editing a section nobody cites.
   `confirm\t<address>\t<from-title>\t<to-title>\t<body>` to `.tessera/moves`; `tessr fix renumber` appends a `section` line
   where the Address is another (below). It writes no Ledger and needs no remote, and it answers for every tree that holds it.
   - **It speaks of two versions of the page**: the one that asks, and the first one after it that holds the answer. The
-    Citation goes on from there. So one line answers a retitle, a section taken out and put back, and one of two copies:
-    every question has an answer that a person can give.
+    Citation goes on from there. So one line answers a retitle, and a section taken out and put back.
+  - **It counts only where the page holds its new title once.** Where two sections share it, give the other one another
+    title, then answer: so every question has an answer that a person can give. To retitle the cited one instead would send
+    its Citation to the other, if both changes are one step.
   - **It says nothing of a later step.** A version that already held the line, before the step, takes nothing from it. When
     the same question comes back, years later, it is asked again, and the same line is written once more: a version brings
     a line when it holds it more times than each version since the one that asks. The Judged tree holds it too, so a
@@ -741,7 +743,8 @@ stopped for editing a section nobody cites.
     read, and dev7 reads the new ones. It can still ask, where one line answers several steps.
   - **Two silences come with it**, both in the guide: the page changes after the answer and before its commit; a branch
     is merged while its own check still asks, with an answer that it held before.
-  - **What breaks if this is wrong.** Two other keys fail in the model. The two titles alone answer for ever. With
+  - **What breaks if this is wrong.** Three other keys fail in the model. The two titles alone answer for ever. An answer taken where
+    the title stands twice, merged with a branch that put a namesake above, gives the Citation to the namesake. With
     the text before the step, a stub's `To be written.` comes back and is answered by an old line; and a branch that edits a
     section, then retitles it, is asked again once it lands.
 - **A `section` line carries a body**, as its last field, `<body>`: the body hash of the node before the breaking step, as
@@ -1440,8 +1443,7 @@ stopped for editing a section nobody cites.
   a line on one branch covers nothing on the other.
 - **The title is the meaning**: a body edit of a title that the page holds once is never asked about.
 - **A merge can ask what no commit of the branch asked**: the branch edits the cited section, then gives a second one its
-  title. Each step tells; the one step of the merge does not. A title of its own for the cited section, confirmed on the
-  branch, ends it.
+  title. Each step tells; the one step of the merge does not. Another title for the second one, on the branch, ends it.
 - **Blame cost**: the full attribution build cost 10.2 s on 8 workers (69.3 s serially) on a
   repository of 10 951 first-parent commits and 4 101 Citation lines, paid once per clone; the
   commit hook's range call 51 to 66 ms. A fresh CI clone pays the full build each run unless it
