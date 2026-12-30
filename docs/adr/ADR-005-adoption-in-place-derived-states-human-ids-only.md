@@ -42,10 +42,11 @@ guessing which file a vanished one became.
     registries drafted after it. The rule reaches every Registry, changes no configuration, and leaves no `next:` to
     follow.
   - **Why these four.** They are the names the drafts already leave out. No name is added without a case.
-  - **A path the storage's `include` lists is a candidate, whatever its name** (ADR-26.2.26.4). The drafts list a file of the four names there only when it holds labelled
-    sections under its Registry's Document form and another file cites or links it, and print a `held:` line where
-    only one of the two holds. The rule stands for every file `include` does not list. **What breaks if this is
-    wrong:** a design document named `index.md` stays without an Address and without a finding.
+  - **A path the storage's `include` lists is a candidate, whatever its name** (ADR-26.2.26.4). The drafts list a file
+    of the four names there only when it holds labelled sections under its Registry's Document form and another file
+    cites or links it, and print a `held:` line where only one of the two holds. The rule stands for every file
+    `include` does not list. **What breaks if this is wrong:** a design document named `index.md` stays without an
+    Address and without a finding.
   - **What breaks if this is wrong.** A record written as `index.md` in a Registry's folder gets no number and no
     finding; its adoption by name says why, and how. The rule only removes a refusal, so a clone on an older
     build still refuses such a file: the hooks and the CI of a repository move to the build together.
