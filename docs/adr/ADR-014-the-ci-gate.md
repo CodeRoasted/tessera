@@ -34,8 +34,8 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   - **A red check that says "look" stands on the conversation tab**, which does not show the warning. On a pull request,
     the Action gives one output, `look`: `stops judging 60 things: citations.exclude`, the number of parts and the key of
     the first. It is empty where there is nothing to look at. The documented workflow has a second job, `look`, that
-    runs where the output is not empty, has it for its name, and fails. Nobody requires that job: its red asks a person
-    to look before he approves, and says of nothing that it is broken.
+    runs where the output is not empty, has it for its name, and fails. Nobody requires that job. Its own page says
+    `Look before you approve. Nothing is broken.`, then what to look at and where.
     - It has more than one cause: findings added to a debt file (ADR-8.2) are the second, after `; `. A cause is a
       number, a noun and one key or path. Nothing else that a contributor wrote enters it, and it is one line of 100
       characters at most.

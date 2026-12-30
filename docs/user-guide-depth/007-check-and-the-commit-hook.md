@@ -18,7 +18,7 @@ the configuration your Default branch holds (UG-15.1). Section 1.10 says which o
 |---|---|---|
 | C1 configuration | the configuration (UGD-15) at the Judged tree's `.tessera/` (for `default`, the Desired state), its ignore list included (UGD-7.3) | `E-CONFIG-*`, `E-IGNORE-CODE`, `E-IGNORE-DUPLICATE`; `E-CONVERGE-PREFIX` for a Registry's key renamed (section 1.17) |
 | C2 entries | every Ledger row's state (UGD-9), every file name (UGD-16.1, UGD-9), every form rule (UGD-8.1, UGD-12); the Global registry's entries, names and declaring rows (UGD-12) | `E-ENTRY-UNBOUND`, `E-FORM-NAME`, `E-FORM-PORTABLE`, `E-ENTRY-NAME`, `E-FORM-ANCHOR`, `E-FORM-LABEL`, `E-FORM-ROWS`, `E-NAME-SHAPE`, `E-NAME-DUPLICATE`, `E-NAME-UNBOUND`, `E-NAME-RELEASED`; for a tree that changes the declared registries (section 1.17), `E-CONVERGE-REMOVED` and `E-CONVERGE-PREFIX` |
-| C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12); refused in the commit that adds it, told once landed (section 1.6.2), allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
+| C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12). A file is refused in the commit that adds it, and told once landed (section 1.6.2). A name is refused in `staged` and in every commit. Both are allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
 | C4 citations | every Citation of the scope (UGD-8.2), exactly one verdict each (sections 1.5 and 1.7) | `E-CITE-UNKNOWN`, `E-CITE-PADDED`, `E-CITE-WIDTH`, `E-CITE-SECTION`, `E-CITE-PENDING`, `E-CITE-PROVISIONAL`, `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-HISTORY`, `E-CITE-DROPPED`, `E-RESOLVE-SHALLOW`; `E-CITE-RELEASED`, `E-CITE-REMOVED`, `E-CITE-FROM`; `E-CITE-NAME-RETIRED`; every unresolved git conflict of a markdown file of the scope, `E-CHECK-CONFLICT`; and every markdown file of the scope nested too deep, `E-CHECK-DEPTH`, or holding a NUL byte, `E-CHECK-BINARY` (UGD-8.2.8) |
 | C5 links | every relative markdown link, image and reference definition in a markdown file of the scope, outside code, not in a history file: its target path, and its `#anchor` | `E-LINK-TARGET`, `E-LINK-ANCHOR` |
 | C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, the cap on each heading's own text, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a text unchanged since the baseline is not refused, and a grandfathered Entry is judged by its caps alone (UGD-14.5) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
@@ -914,8 +914,11 @@ Locator `a.md` reads as `docs/a.md`. A file there is the Entry's document when i
 Any other is refused `E-ENTRY-UNREGISTERED`, whether it stood there before or came with your change, since the number
 would pass to it. The `next:` renames it: `git mv docs/a.md docs/<another name>.md`.
 
-An Entry whose file stayed where it was keeps it: `check` follows it there, even in a folder that you exclude, and `tessr
-sync` records it once landed.
+The title is all that tells two documents apart: another document with the same title at that place takes the number,
+and nothing says so. Give one of the two another title first.
+
+An Entry whose file stayed where it was keeps it while the new path still holds that file, even in a folder that you
+exclude, and `tessr sync` records it once landed. Where the new path does not hold it, the Entry is `E-ENTRY-UNBOUND`.
 
 #### 1.16.3. A file's path before the relocation
 
@@ -2193,8 +2196,9 @@ consent. Turning it on or off never requires reinstalling the hook.
 
 #### 3.3.1. What it adopts, and what it withholds
 
-When the policy is `true`, the staged adoption adopts, in one `adopt`, every candidate C3 would report
-`E-ENTRY-UNREGISTERED` in the staged tree, files and rows. It adopts none that an existing Entry may own:
+When the policy is `true`, the staged adoption adopts, in one `adopt`, the candidates with no number that the commit
+adds or changes, files and rows. A number is for good, so a file that the commit does not touch gets none, though
+`check` tells it (section 1.6.2). It adopts none that an existing Entry may own:
 
 - every candidate of a Registry holding an unbound Entry, because a file moved and edited in one step is that Entry's to
   `relink`;

@@ -13,7 +13,7 @@ with, including on the commits that change the configuration itself.
   `check [--tree default|worktree|staged|<rev>] [--changed] [--was <commit>] [--json]` runs its arms in order:
   - **C1 configuration**: the Judged tree's own `.tessera/`;
   - **C2 entries**: every Ledger row's state, every file name, every form rule;
-  - **C3 unregistered**: every candidate no row resolves to, refused in `staged` and in a commit,
+  - **C3 unregistered**: every candidate no row resolves to, refused or told in `staged` and in a commit (below),
     allowed in the working tree (drafting);
   - **C4 citations**: every Citation of the scope, exactly one verdict each, and every unresolved git conflict of a
     markdown file of the scope, but one shown whole in a code block (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18),
@@ -177,7 +177,8 @@ with, including on the commits that change the configuration itself.
     `unregistered`.
   - **Only a file whose one way out is the adoption is told.** One that states a number an Entry holds, that takes an
     Entry's place, or whose name the template refuses, keeps its finding. So does a Citation of a number that it states.
-  - The commit hook's adoption takes the files told too, where the policy is on, and withholds those that wait.
+  - The commit hook's adoption, where the policy is on, takes the candidates that the commit itself adds or changes, and
+    no other: a number is for good, and nobody gets one for a file he did not touch. It withholds those that wait.
   - **What breaks if this is wrong.** Refused where `adopt` refuses it too, the file leaves its author no way out. Told
     on the branch and refused once landed, it turns the Default branch red with no warning.
 - **An Entry keeps its document when its storage moves** (AC-draft-2b4b1f-4). The Ledger records its place below the

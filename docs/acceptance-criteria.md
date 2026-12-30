@@ -1589,7 +1589,7 @@ entry or item that judged the base and that the change removes, or whose count i
 - an item of `.tessera/ignore.toml` is removed, or its count lowered, while its finding stands: the finding;
 - a Registry's `prefix` changes, or a Registry is declared whose prefix a file already uses: `E-CITE-STALE`, or
   `E-CITE-UNKNOWN`, at the citing file;
-- a Registry's `storage.path` changes and its files stay: `E-ENTRY-UNBOUND` for each Entry;
+- a Registry's `storage.path` changes and its files stay, outside the new path: `E-ENTRY-UNBOUND` for each Entry;
 - a file is added whose name differs from an Entry file's by case alone: `E-FORM-PORTABLE` at the Entry file;
 - a row is added that declares a name a later declaring file already declares: `E-NAME-DUPLICATE` at the later file;
 - a row that declares a name is removed, while another file holds a directive on a line whose one Citation is that name:
@@ -2410,7 +2410,7 @@ elsewhere:
   keeps its verdict (no `E-CITE-STALE`, no `E-CITE-IDENTITY`); once it is on the default branch,
   `check --tree default` exits 0 with the stamp of a check judging with the Desired state;
 - the same commit with any other configuration change beside it is judged the same way, its line naming each part;
-- a relocation that leaves one Entry file behind reports that Entry `E-ENTRY-UNBOUND`;
+- a relocation that leaves one Entry file behind, outside the new path, reports that Entry `E-ENTRY-UNBOUND`;
 - **the identity of a cited section crosses the relocation.** A Citation of `SPEC-1.2` written before the relocation,
   when `## 2. Errors` held that Address, is followed across it: after the relocation lands, a commit that moves `## 2.
   Errors` to `## 1. Errors` and gives `## 2.` another title and body makes it `E-CITE-STALE`, expecting `SPEC-1.1`,
@@ -19672,7 +19672,9 @@ The Action's `judge` step runs on the merge commit of a pull request whose tree 
   after `; `. It is one line of at most 100 characters that holds a number, a key or a path, and no reason and no
   pattern. It is empty where neither cause holds, and on every event but a pull request.
 - The workflow that UG-11.1 documents, run on that pull request, ends with `tessera` green and one red job, named by the
-  output. Where the output is empty, the job is skipped. This part is seen on GitHub, once for each change of it.
+  output. The page of that job holds the notice `Look before you approve`, whose text says that nothing is broken,
+  repeats the output, and names the tab **Files changed**. Where the output is empty, the job is skipped. This part is
+  seen on GitHub, once for each change of it.
 - The step reads no token, and the workflow that this repository documents asks for `contents: read` alone.
 - A pull request that stops judging nothing has no part of this cause, in a warning or in `look`. A push to the Default
   branch has neither.
@@ -19701,7 +19703,8 @@ moves `docs/dec/DEC-1.md` to `docs/DEC-1.md`, and adds a new `docs/new.md`. The 
   Entry's place, one that states a number above the clone's view. A Citation of a number that a file told states is
   `E-CITE-UNKNOWN`.
 - **The hook's adoption.** With `policy.adopt_on_commit = true`, the hook prints `withheld` for each of the three beside
-  the change of path, and no Ledger ref moves. The first commit on a branch made after the landing adopts them.
+  the change of path, and no Ledger ref moves. After the landing, a commit that touches none of them adopts none, and
+  one that edits `docs/new.md` adopts that file alone.
 - **More than three** are counted: `52 files of dec have no number: docs/a.md, docs/b.md, docs/c.md and 49 more`, and the
   `next:` adopts the folder.
 - **Where the number of the initialisation is in doubt, nothing is told.** Two files that state one number in a Registry
@@ -19721,6 +19724,8 @@ the commit hook.
   document`, with `next: git mv docs/a.md docs/<another name>.md`. `tessr resolve DEC-1` answers `docs/dec/a.md`.
 - **Whatever is excluded.** With `exclude = ["dec/**"]` beside the path, in the same commit or in another, they refuse
   the same. It fails if no finding names either file.
+- **A file that stayed.** With no other document, `docs/dec/a.md` where it was: exit 0 under `path = "docs"`, `DEC-1` at
+  that file, and `E-ENTRY-UNBOUND` under `path = "docs/other"`.
 - **The way out.** That `git mv` done, `check` exits 0 and tells the renamed file. `DEC-1` answers `docs/dec/a.md` on the
   branch, on the Default branch once landed, and after `tessr sync`, with the exclusion and without it.
 - **With the Entry's document gone.** `docs/dec/a.md` deleted in the same change, they refuse the same, and the `next:`

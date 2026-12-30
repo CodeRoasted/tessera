@@ -38,17 +38,14 @@ guessing which file a vanished one became.
     pattern. **What breaks if this is wrong:** told to remove its pattern and land that change to adopt it, the
     owner of a `README.md` does so, and the adoption is refused again, by the rule: a `next:` that leads to a
     second refusal is no action that fixes the finding.
-  - **Why a candidate rule, and no `next:` that excludes the file.** `exclude` is part of the storage, which
-    takes effect once it lands: a commit that adds the pattern and the file together is refused, the file still
-    a candidate of the storage the Default branch declares, so one `README.md` would take two landings; and a
-    pattern the drafts wrote would reach only the registries drafted after it. The rule reaches every Registry,
-    changes no configuration, and leaves no `next:` to follow.
+  - **Why a candidate rule, and no `next:` that excludes the file.** A pattern the drafts wrote would reach only the
+    registries drafted after it. The rule reaches every Registry, changes no configuration, and leaves no `next:` to
+    follow.
   - **Why these four.** They are the names the drafts already leave out. No name is added without a case.
-  - *Amended* on 2026-12-10 (ADR-26.2.26.4): **a path the storage's `include` lists is a
-    candidate, whatever its name.** The drafts list a file of the four names there only when it holds labelled
+  - **A path the storage's `include` lists is a candidate, whatever its name** (ADR-26.2.26.4). The drafts list a file of the four names there only when it holds labelled
     sections under its Registry's Document form and another file cites or links it, and print a `held:` line where
     only one of the two holds. The rule stands for every file `include` does not list. **What breaks if this is
-    wrong:** a design document named `index.md` stays without an Address and without a finding, as an adoption run of 2026-12-10 measured.
+    wrong:** a design document named `index.md` stays without an Address and without a finding.
   - **What breaks if this is wrong.** A record written as `index.md` in a Registry's folder gets no number and no
     finding; its adoption by name says why, and how. The rule only removes a refusal, so a clone on an older
     build still refuses such a file: the hooks and the CI of a repository move to the build together.
@@ -854,7 +851,9 @@ guessing which file a vanished one became.
 - **A place keeps its Entry's document.** Two branches can each write `COIN-3`: one minted it, the other counted the
   rows and typed it. Whichever lands second must not take the number. The rule judges the places that say only the
   number: a file that a `file_name` with no `{title}` names, and a row keyed by its id. Any other name says the title
-  too, so a second document does not land on it by accident.
+  too, so a second document does not land on it by accident, save at one place: where the default branch's own
+  configuration puts no document of the Entry, since that branch emptied it or since a new storage path gives it. There
+  the rule judges any name.
   - **The rule.** (1) A document that the branch has from the default branch, from its fork or by a merge, is the
     Entry's: left as it was, whatever the default branch made of it since, or edited in any way. (2) A document that the
     branch added there itself is the Entry's when it has the text or the title recorded for the number, or had one of
@@ -873,10 +872,12 @@ guessing which file a vanished one became.
     place is read under the judged tree's, else under the default branch's.
   - **A new storage path moves the place, never the document** (AC-draft-2b4b1f-4). The default branch's document of the
     Entry is the one that its own configuration binds. Any file that the judged tree holds at the place its new path
-    gives is therefore one that the branch added there, whatever its name and whenever it came, and rule (2) judges it. The Entry is followed from the default branch's document, never from another
-    file at the new place. A second document there is renamed, and keeps no number: `next: git mv docs/a.md
-    docs/<another name>.md`. The relink is offered beside it only where the Entry's document is gone and the default
-    branch held no file there.
+    gives is therefore one that the branch added there, whatever its name and whenever it came, and rule (2) judges it.
+    The Entry is followed from the default branch's document, never from another file at the new place: a file that
+    stayed where it was is still the Entry's, excluded or not, while the new path holds it, and the Entry is unbound
+    where it does not. A second document there is renamed, and keeps no number: `next: git mv docs/a.md docs/<another
+    name>.md`. The relink is offered beside it only where the Entry's document is gone and the default branch held no
+    file there.
     - **What breaks if this is wrong.** `DEC-1` becomes the text at `docs/a.md`, and `sync` records it for good. With
       `exclude = ["dec/**"]` beside the path, no finding names either file.
   - **The Entry's state** is the one it has with the place empty: retired; unbound, where the judged tree's history on
