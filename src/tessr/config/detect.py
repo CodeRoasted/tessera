@@ -310,7 +310,7 @@ SHOWN = 3
 @dataclass(frozen=True)
 class HeldNames:
     """The files of a folder whose names hold a number that the proposed declaration does not read (ADR-26.2.21), each its
-    locator and that number: `registry`, as proposed; `twice`, the files of the first number that the reading would give to
+    locator and that number, the days first: `registry`, as proposed; `twice`, the files of the first number that the reading would give to
     two; `last`, the greatest number known, theirs included; `taken`, the declaration that takes them; `excluded`, those
     that the proposed `exclude` leaves out."""
 
@@ -376,6 +376,7 @@ def held_names(declared: Registry, proposed: Registry, naming: Proposal, paths: 
              and (number := proposed.unread(proposed.repo_path(locator))) is not None]
     if not files:
         return None
+    files.sort(key=lambda found: not is_day(str(found[1])))
     holders: dict[int, set[str]] = {number: {locator} for number, locator in entries.items()}
     for locator in locators:
         if locator not in bound and (number := proposed.bears(locator)) is not None:

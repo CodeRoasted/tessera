@@ -18,17 +18,17 @@ from ..documents.forms import document_title
 from ..documents.rows import LOCATOR_MARK
 from ..foundation import clonefiles, leftout
 from ..foundation.errors import (Blank, Diagnostic, TesseraError, adoption, fail, file_in_next, in_next, is_utf8, key_in_next, literal,
-                                 operand, pattern_in_next, renaming, toml_in_next)
+                                 operand, renaming, toml_in_next)
 from ..foundation.numbers import number_of
 from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Removal, Taken
 from .held_head import Head, Held
-from .kept_places import entry_title, new_record, rewritten_or_new
+from .kept_places import NEW_PATH, entry_title, in_index, new_record, renamed_as_template, rewritten_or_new, template_in_next
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
 
-NEW_NAME, NEW_PATH = Blank("<new name>"), Blank("<new path>")
+NEW_NAME = Blank("<new name>")
 """What the reader fills in a rename."""
 
 
@@ -89,7 +89,7 @@ class AdoptionPlan:
             gone = None if candidate.number is None or ended else removal(candidate.number)
             if gone is not None:
                 if gone.blob != candidate.blob:
-                    errors.append(removed_number_error(self.registry, candidate.number, candidate.path, gone))
+                    errors.append(removed_number_error(self.registry, candidate.number, candidate.path, gone, candidate.tracked))
             elif holder is not None:
                 errors += taken(Taken(Row(candidate.number or 0, ACTIVE, candidate.locator, candidate.blob), holder,
                                       False)).diagnostics
@@ -101,7 +101,7 @@ class AdoptionPlan:
                                      f"{self.registry.entry_id(candidate.number)} recorded at {row.locator} ({row.state})",
                                      taken_next(self.registry, candidate.number, candidate.path,
                                                 candidate.number in self.unbound and row.state == ACTIVE,
-                                                row.state == RELEASED)))
+                                                row.state == RELEASED, candidate.tracked)))
             elif ended:
                 errors.append(floor_error(self.registry, candidate.path, candidate.number, floor))
             elif candidate.number is not None and (given := held.row(candidate.number)) is not None \
@@ -157,21 +157,21 @@ class AdoptionPlan:
                     "<new name> --plan")
 
 
-def removed_number_error(registry: Registry, number: int, path: str, gone: Removal) -> Diagnostic:
+def removed_number_error(registry: Registry, number: int, path: str, gone: Removal, tracked: bool) -> Diagnostic:
     """`E-ADOPT-NUMBER-TAKEN` of another document that states a removed number (ADR-2.2, *A removed number stays with its
     document, for ever*), its `next:` a choice (ADR-26.2.24.7): a new record, or that document, edited, brought back as it
-    was and edited again."""
+    was and edited again; `tracked`, whether `git mv` renames the file at `path`."""
     entry_id, place = registry.entry_id(number), registry.repo_path(gone.locator)
     by = f"{gone.commit[:12]} removed" if gone.commit else "was removed"
     if registry.is_file:
         steps = "if it is a new row: change its key, then adopt it" + (
-            f"; if it is that row, edited: write it as git show {operand(gone.commit)}^:{operand(registry.path)} prints it, adopt it, "
-            "then edit it again" if gone.commit else "")
+            f"; if it is that row, edited: write it as this prints it, adopt it, then edit it again: "
+            f"git show {operand(gone.commit)}^:{operand(registry.path)}" if gone.commit else "")
     else:
         aside = f"edited-{entry_id}"
-        steps = f"if it is a new record: {new_record(path)}" + (
-            f"; if it is that document, edited: mkdir {aside} && mv {operand(path)} {aside}/ && git restore "
-            f"--source={operand(gone.commit)}^ -- {operand(place)} && {adoption(place)}, then edit it again" if gone.commit else "")
+        steps = new_record(registry, path, tracked) + (
+            f"; if it is that document, edited: adopt it as it was, then edit it again: mkdir {aside} && mv {operand(path)} {aside}/ && git restore "
+            f"--source={operand(gone.commit)}^ -- {operand(place)} && {adoption(place)}" if gone.commit else "")
     return _error("E-ADOPT-NUMBER-TAKEN", path,
                   f"{entry_id} is {place}, which {by}; a removed number is never given again",
                   "that document as it was", "another text", steps)
@@ -245,12 +245,12 @@ def known_next(registry: Registry, path: str, number: int, retired: bool, tracke
             f"there: {move} && tessr adopt <new name> --plan")
 
 
-def taken_next(registry: Registry, number: int, member: str, unbound: bool, released: bool = False) -> str:
+def taken_next(registry: Registry, number: int, member: str, unbound: bool, released: bool = False, tracked: bool = True) -> str:
     """The `next:` of `E-ADOPT-NUMBER-TAKEN` (AC-25): a choice when the number's entry is unbound in the judged tree, `relink`,
     since the candidate may be its file moved and edited in one step, or a record of its own; the rename that drops a `released` number from
     a file's name, then the adoption (`renaming_next`); otherwise another number, or none."""
     if unbound:
-        return rewritten_or_new(registry, number, member)
+        return rewritten_or_new(registry, number, member, tracked)
     if registry.is_file:
         return "change the row's id, or adopt it without one"
     if released:
@@ -831,19 +831,13 @@ def name_notice(registry: Registry, judgement: Judgement, path: str, stated: Off
     `next:` is the rename to a path the owner chooses, `<new path>`, then the adoption's plan there."""
     held = holder(registry, judgement, path, stated.number)
     target = _rendering(registry, judgement, path, stated)
-    tracked = _tracked(judgement, path)
+    tracked = in_index(judgement.tree, path)
     return {"path": path, "registry": registry.key, "template": registry.template.source, "target": target,
             "holder": held,
-            "next": f"rename it as {_template_in_next(registry)} names a record, then adopt it under its new name"
+            "next": f"rename it as {template_in_next(registry)} names a record, then adopt it under its new name"
                     if not is_utf8(path) else _renamed_to(tracked, path, target) if target is not None else
-                    f"rename it as {_template_in_next(registry)} names a record, then adopt it: {renaming(tracked, [path, NEW_PATH])} && "
+                    f"rename it as {template_in_next(registry)} names a record, then adopt it: {renaming(tracked, [path, NEW_PATH])} && "
                     "tessr adopt <new path> --plan"}
-
-
-def _template_in_next(registry: Registry) -> str:
-    source, parts = registry.template.source, registry.template.template.parts
-    return pattern_in_next(source, [part for part in parts if isinstance(part, str)],
-                           "its registry's file_name")
 
 
 def holder(registry: Registry, judgement: Judgement, path: str, number: int) -> dict[str, str | None] | None:
@@ -895,8 +889,8 @@ def _renaming(registry: Registry, judgement: Judgement, path: str, stated: OffTe
     target = _rendering(registry, judgement, path, stated)
     if target is not None:
         return (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: "
-                f"{_renamed_to(_tracked(judgement, path), path, target)}")
-    return f"rename it to a name {_template_in_next(registry)} names, or to one that states no {registry.prefix}"
+                f"{_renamed_to(in_index(judgement.tree, path), path, target)}")
+    return f"rename it to a name {template_in_next(registry)} names, or to one that states no {registry.prefix}"
 
 
 def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagnostic:
@@ -908,11 +902,10 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
         return portability_error(registry, path)
     stated = states_prefix(registry, path) or leading_number(path)
     target = _rendering(registry, judgement, path, stated) if stated is not None else None
-    tracked = _tracked(judgement, path)
+    tracked = in_index(judgement.tree, path)
     remedy = (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: "
               f"{_renamed_to(tracked, path, target)}" if target is not None else
-              f"rename it as {_template_in_next(registry)} names a record, then adopt it there: {renaming(tracked, [path, NEW_PATH])} "
-              "&& tessr adopt <new path> --plan")
+              renamed_as_template(registry, path, tracked))
     held = f"its template, {registry.template.source}, names" if registry.by_template else "whose names hold a number"
     return _outside(path, f"registry {registry.key} holds only the files {held}", remedy)
 
@@ -920,11 +913,6 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
 def _renamed_to(tracked: bool, path: str, target: str) -> str:
     """The rename of `path` to `target` (`renaming`), then the plan of the adoption there."""
     return f"{renaming(tracked, [path, target])} && {adoption(target)}"
-
-
-def _tracked(judgement: Judgement, path: str) -> bool:
-    """Whether `git mv` renames `path` (`renaming`): not a file of the working tree that the index does not hold."""
-    return not isinstance(judgement.tree, WorktreeTree) or judgement.tree.tracked(path)
 
 
 def _rendering(registry: Registry, judgement: Judgement, path: str, stated: OffTemplate) -> str | None:
@@ -984,14 +972,15 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str], def
                 errors.append(_error("E-ADOPT-NUMBER-TAKEN", path,
                                      f"the number its name states is in the name of the file of {holder.entry_id}",
                                      "a number that no entry's file bears",
-                                     f"{registry.entry_id(outcome.number)} in {holder.path}", new_record(path)))
+                                     f"{registry.entry_id(outcome.number)} in {holder.path}", new_record(registry, path, in_index(judgement.tree, path))))
             elif row is not None:
                 entry = judgement.entries.get(outcome.number)
                 errors.append(_error("E-ADOPT-NUMBER-TAKEN", path, "the number its name states already has a ledger row",
                                      f"a number without a row in registry {registry.key}",
                                      f"{registry.entry_id(outcome.number)} recorded at {row.locator} ({row.state})",
                                      taken_next(registry, outcome.number, path,
-                                                entry is not None and entry.state == UNBOUND, row.state == RELEASED)))
+                                                entry is not None and entry.state == UNBOUND, row.state == RELEASED,
+                                                in_index(judgement.tree, path))))
     for number, holders in sorted(numbers.items()):
         if len(holders) > 1:
             for path in holders:
