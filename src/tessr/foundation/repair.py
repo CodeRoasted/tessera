@@ -145,6 +145,9 @@ def free(folder: Path, name: str) -> str:
 def store_line(git: Git, said: str, lacked: list[str]) -> str:
     """The `next:` for the clone's object store, from what git `said` of its failure and the id in `lacked`, if any, that
     the store lacks."""
+    promisors = git.promisors()
+    if promisors and lacked and NAMED_PACK.search(said) is None:
+        return f"this clone is partial: bring once what it left out: git fetch --refetch --no-filter {operand(promisors[0])}"
     places = Places(git)
     stopped = places.half_moved()
     if stopped is not None:

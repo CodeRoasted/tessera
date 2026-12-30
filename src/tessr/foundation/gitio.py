@@ -1047,33 +1047,15 @@ class Git:
             self._prove_trees(args)
         done = self._run(args, input_bytes)
         if self._in_view(args):
-            return self._fetched(args, input_bytes, done) if _unanswered(args, done) else done
+            if _unanswered(args, done):
+                said = _words(done)
+                raise self._unread(f"git {_subcommand(args)}", said, self._lacking(_named_objects(said)))
+            return done
         subcommand = _subcommand(args)
         if subcommand == "for-each-ref" and (broken := broken_ref(done)) is not None:
             raise self._broken(broken, _words(done))
         if subcommand == "symbolic-ref" and done.returncode not in (0, 1):
             raise self._broken(args[-1], _words(done))
-        return done
-
-    def _fetched(self, args: tuple[str, ...], input_bytes: bytes | None, done: Completed) -> Completed:
-        """The view's answer to `args`, which it left unanswered (`done`), once what the store lacks for it is fetched by
-        its id, one turn after another, as long as a turn names an id that no turn named (ADR-29.2.5). An id that the
-        store holds by now, fetched by another command, is a new one too. What is still lacking fails the request."""
-        command = f"git {_subcommand(args)}"
-        asked: set[str] = set()
-        while _unanswered(args, done):
-            said = _words(done)
-            named = _named_objects(said)
-            wanted = self._lacking(named)
-            if _NAMED_DATA.search(said):
-                raise self._unread(command, said, wanted)
-            wanted = wanted or self._on_the_way(args, named)
-            if asked.issuperset([*named, *wanted]):
-                raise self._unread(command, said, wanted)
-            asked.update(named, wanted)
-            if wanted:
-                self._bring(wanted, lambda: self._listed_missing(args))
-            done = self._run(args, input_bytes)
         return done
 
     def left_history(self, *args: str, input_bytes: bytes | None = None) -> Completed | None:
@@ -1088,63 +1070,6 @@ class Git:
         if not lacked or _NAMED_DATA.search(said):
             raise self._unread("git rev-list", said, self._lacking(_named_objects(said)))
         return None
-
-    def _on_the_way(self, args: tuple[str, ...], named: list[str]) -> list[str]:
-        """The first object that the store lacks on the way of what `args` reads: each commit that git `named` or that the
-        arguments name, its tree, then each path that they give. Asked of a reader of its own: the request's may not
-        read what lies beside this store."""
-        before, paths = _operands(args)
-        questions = [arg for arg in before if OBJECT_NAME.match(arg) and ":" in arg]
-        for oid in dict.fromkeys([*named, *(oid for arg in before for oid in _named_objects(arg))]):
-            questions += [oid, f"{oid}^{{tree}}", *(f"{oid}:{path}" for path in paths)]
-        if not questions:
-            return []
-
-        def walked() -> list[str]:
-            proved = self._proved(questions)
-            ids = list(dict.fromkeys(proved[question] for question in questions if question in proved))
-            held = self.stored(ids)
-            return [oid for oid in ids if oid not in held][:1]
-        return serve(walked)
-
-    def _listed_missing(self, args: tuple[str, ...]) -> list[str]:
-        """What `git rev-list` calls missing for the revisions and the paths of `args`, else, with no path, the trees: so
-        that one fetch brings a history. Its failure counts for nothing."""
-        if _subcommand(args) not in LISTED:
-            return []
-        before, _ = _operands(args)
-        revisions = [arg for arg in before if not arg.startswith("-") and _named_objects(arg)]
-        after = args[args.index("--"):] if "--" in args else ()
-        for narrowed in ((*revisions, *after), ("--filter=blob:none", *revisions)):
-            listed = self._run(("rev-list", "--objects", "--missing=print", *narrowed), None).text
-            if missing := [line[1:] for line in listed.splitlines() if line.startswith("?")]:
-                return missing
-        return []
-
-    def _bring(self, wanted: list[str], listed: Callable[[], list[str]] = list) -> str:
-        """`wanted`, and what `listed` adds to save turns, fetched where the clone has a promisor remote; what git says of
-        `wanted` and of a fetch that failed. An object that git finds in a damaged pack fails the request, never
-        fetched, and so does one at which git stops without a word."""
-        seen = self._run(("cat-file", "--batch"), _lines_of(wanted))
-        said = _words(seen)
-        if _NAMED_DATA.search(said) or seen.returncode != 0 and not said:
-            raise self._unread("git cat-file", said, wanted if said else [])
-        return "\n".join(filter(None, (said, self._fetch_apart(wanted, listed))))
-
-    def _fetch_apart(self, wanted: list[str], listed: Callable[[], list[str]]) -> str:
-        """`wanted` fetched from each promisor remote until one gives them (`fetch_apart`): "", or what git said of the last
-        failure."""
-        remotes, said = self.promisors() if clonefiles.is_folder(self.store().objects / "pack") else None, ""
-        if not remotes:
-            return ""
-        more = list(dict.fromkeys([*wanted, *listed()]))
-        for remote in remotes:
-            for oids in (more, wanted) if len(more) > len(wanted) else (wanted,):
-                done = self.fetch_apart(remote, oids, "--filter=blob:none")
-                if done.returncode == 0:
-                    return ""
-                said = stripped(_words(done))
-        return said
 
     def fetch_apart(self, remote: Repository, oids: list[str], filtered: str) -> Completed:
         """One `git fetch` of `oids` from `remote`, a promisor, run in an empty repository of the engine's own, and the pack
@@ -1769,15 +1694,9 @@ class Git:
         if scope is None:
             return serve(lambda: self.objects(questions))
         found = dict(zip(questions, self._answers(scope, questions)))
-        asked: set[str] = set()
-        said = ""
-        while lacked := self._proved([question for question, item in found.items() if item is None]):
-            wanted = sorted(set(lacked.values()))
-            if asked.issuperset(wanted):
-                raise self._unread("git cat-file", said, wanted)
-            asked.update(wanted)
-            said = self._bring(wanted)
-            found.update(zip(lacked, self._answers(scope, list(lacked))))
+        lacked = self._proved([question for question, item in found.items() if item is None])
+        if lacked:
+            raise self._unread("git cat-file", "", sorted(set(lacked.values())))
         return [found[question] for question in questions]
 
     def _answers(self, scope: Scope, questions: list[str]) -> list[Found | None]:
@@ -1888,29 +1807,12 @@ class Git:
     def obtained(self, oids: list[str]) -> set[str]:
         """Those of `oids` that this store holds, once those it does not are fetched, all of them together: for objects that
         may be in no repository, whose no is an answer (ADR-29.2.5)."""
-        held = self.stored(oids)
-        lacked = [oid for oid in oids if oid not in held]
-        if not lacked:
-            return held
-        self._bring(lacked)
-        return held | self.stored(lacked)
+        return self.stored(oids)
 
     def recorded(self, oids: list[str]) -> set[str]:
         """`obtained`, for the texts that a Ledger recorded, which every check asks for: a whole store is asked with no
         process and no fetch."""
-        held = self.stored(oids)
-        return held if len(held) == len(set(oids)) or self._whole() else self.obtained(oids)
-
-    def _whole(self) -> bool:
-        """Whether this store lacks nothing that its history names: git filled no pack of it from a promisor remote, each of
-        which it marks, and it borrows from no other store."""
-        objects = self.store().objects
-        try:
-            packs = clonefiles.names(objects / "pack")
-        except OSError:  # git says why
-            return False
-        return not clonefiles.stands(objects / "info" / "alternates") and not any(
-            name.startswith("pack-") and name.endswith(".promisor") for name in packs)
+        return self.stored(oids)
 
     def merge_base(self, left: str, right: str) -> str | None:
         """The best common ancestor of two commits; of several, the newest, then the one of the smallest id: git alone
