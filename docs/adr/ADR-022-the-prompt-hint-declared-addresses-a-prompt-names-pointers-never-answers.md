@@ -451,9 +451,8 @@ of it. A plural
   why `name "<span>"`. Plurals need no table, so a partial answer holds them.
 - **Misspellings, in the near class, after its spans.** A prompt word is read for a misspelling when it lies outside
   markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class
-  already read, has at least 6 code points, and no resolving Entry's document holds it: its use's first count
-  (section 2.1) is 0. *Amended* on 2026-12-13: no resolving Entry's document writes it in prose, as **The guard
-  reads prose** below reads it. A declared name or alias matches by misspelling when its tokens occur contiguous in
+  already read, has at least 6 code points, and no resolving Entry's document writes it in prose, as **The
+  guard reads prose** below says. A declared name or alias matches by misspelling when its tokens occur contiguous in
   the prompt, each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string
   alignment: one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token,
   which has at least 6 code points and the same first code point. Distances are over the code points of the pinned
