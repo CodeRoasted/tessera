@@ -43,15 +43,18 @@ How to read a `next:` line:
 - a command alone: run it as printed, whole;
 - words, then `: `, then a command: do what the words say, then run the command, which is what follows the last `: `.
   The words name each file to commit. Stage those files alone, never a whole folder, since a folder can hold work of
-  someone else;
+  someone else: `, leaving out docs/decisions/ideas.txt` names such a file, which must stay out of the commit;
+- a `then:` line under it: what to do once the command has run, with what it gave you;
 - words alone, such as `correct the id`: a step you make yourself;
 - several clauses joined by `; `, each after `if …:` or `to …:`: a choice. Run the one whose condition holds, and only
   that one;
 - a clause that opens with a place, such as `in CI, `: it applies only there;
 - a `<…>` in a command, or `"<title>"`, is a value only you know: write it before you run the command.
 
-Tessera prints no command of git that changes your files, your commits or your remote. It says those acts in words, and
-you choose how to do them. A `did you mean:` line names what you may have meant. Nothing was run for it.
+Tessera prints no command of git that changes your files, your commits or your branches. It says those acts in words,
+and you choose how to do them. One git command that writes is printed, for a ref of Tessera's own: the `git push` that puts
+a lost ledger back, or takes a wrong copy of one away. Git refuses it if that ref moved since. A `did you mean:` line
+names what you may have meant. Nothing was run for it.
 
 To see the findings again without committing, run `tessr check --tree staged`. A plain `tessr check` judges your
 working tree: every file git tracks, and every file of a Registry's folder. It does not read another new file before you

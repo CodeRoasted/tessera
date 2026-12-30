@@ -20,9 +20,10 @@ endpoint `/v1/readdress` to `tessr fix name`.
 | An error of a form, a row, an Entry (one numbered document or row) or a Citation | `<path>:<line>:<col>` in the Judged tree, the tree the command judged: a commit, the staged content or the working tree (UG-7.1) |
 | Any other | the thing the error is about, by its own name: a Registry key or a prefix, an Address, a ref or a remote, a hook (`pre-commit`), the command or the option you typed (`tessr mint`, `digest`), a setting (`mcp.max_calls_per_minute`, `TESSR_ENGINE_IDLE_SECONDS`), an endpoint's path (`/v1/mint`), a path such as `.git/shallow`, or `engine` |
 
-**The JSON form.** The API, and every command under `--json`, returns the same fields as `{"error": {"code",
-"location", "message", "expected", "found", "next"}}`, with `"suggestions"` when a resolution refusal has any. A
-refused `tessr setup validate` writes `"error"` as a list of such objects, one per defect, even for one.
+**The JSON form.** The API, and every command under `--json`, returns the same fields as `{"error": {"code", "location",
+"message", "expected", "found", "next"}}`, with `"suggestions"` when a resolution refusal has any, and `"then"` when a
+`then:` line follows the `next:`. A refused `tessr setup validate` writes `"error"` as a list of such objects, one per
+defect, even for one.
 
 **A command in a message runs as written** when pasted into a POSIX shell, so each operand it interpolates, a path, a
 Locator, a Registry's title, a declared name, a remote, a ref or an operand you typed, is one word there:
