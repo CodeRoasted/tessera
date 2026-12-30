@@ -5443,7 +5443,7 @@ class Service:
             if diagnostics:
                 raise refused from None
             tree = state_from(documents, None, contents[REGISTRIES_FILE], bump[1] if refused.remote != "" else None)
-            return tree, checking.Bump(WORKTREE, bump[2], SCHEMA_VERSION).to_json(), True
+            return tree, checking.Change(WORKTREE, default_schema=bump[2]).to_json(), True
         return state, self._configuration(state), False
 
     def _rebuilt_marks(self, state: DesiredState) -> dict[str, Any]:
@@ -11477,7 +11477,7 @@ class Service:
             reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read, opened=tree,
                                    drafting=True)
             reach.__dict__["configured"] = (tree, state, [], True,
-                                            checking.Declaration(tree.kind, tuple(sorted(state.registries))))
+                                            checking.Change(tree.kind, declares=tuple(sorted(state.registries))))
         else:
             reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read,
                                    {REGISTRIES_FILE: source})
