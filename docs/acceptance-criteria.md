@@ -19795,8 +19795,7 @@ Decided, not built: the native command.
 
 - **Equal.** Each file of `src/tessr/foundation/deal/` but `__init__.py` has the digest that the fork's release gives it.
   One byte changed in one of them fails the test, and so does a file added.
-- **Nothing to install.** The wheel declares no dependency, and holds deal's licence. Its licence expression names MIT
-  (decided, not built).
+- **Nothing to install.** The wheel declares no dependency, and holds deal's licence. Its licence expression names MIT.
 - **Nothing left behind.** After `import tessr.foundation.deal`, `sys.excepthook` is the one that stood before.
 - **Always on.** Under `python -O`, and with `NO_COLOR` set, a broken contract still raises.
 - **Threads.** Of 80,000 calls that break a contract, made on 4 threads at once, each raises.
@@ -19832,20 +19831,21 @@ Each is judged by a statement of the rule written apart from the code, and fails
   | `map` | 1 to 4 | `draft`, `X-draft-a-1`, `X-1`, `X-01`, `1`, `x` | any first word is read |
 
 - **The texts of a Ledger, written.** Every set of at most 2 rows, names or acts, and of at most 3 grants of drafts, is
-  read back as it was. Fault: the acts are written sorted.
-- **`following`**: each set of numbers from 1 to 8 passed over, each counter from 0 to 4. Fault: a number passed over is
-  given.
-- **`Held.passed`**: each set held and each set given of numbers from 1 to 6, each start from 0 to 4. Fault: a number
-  given is counted as passed over.
-- **`Places.taken`**: at most 2 rows held and 2 new, over 5 spellings of 2 places. Fault: a new row is refused for the
-  place of another.
+  read back as it was, the empty set too. Faults: the acts are written sorted, and a line feed is written for no name.
+- **`following`**: each set of numbers from 1 to 8 passed over, each counter from 0 to 4. The first four given are the
+  next ones left, in order. Faults: one passed over is given, one is skipped, one is given twice.
+- **`Held.passed`**: each set held and each set given of numbers from 1 to 6, each start from 0 to 4. It is every number
+  held between the start and the greatest given that is given to nobody. Faults: one given is counted, none is counted.
+- **`Places.taken`**: at most 2 rows held and 2 new, over 5 spellings of 2 places. It names a new row and the one that
+  holds the same place. Fault: it names another row.
 - **`operand` and `quoted`**: every text of at most 2 characters over ASCII and one character of each Unicode category,
   and every text of 3 characters over the ASCII signs, the space, `a` and `é`. `sh` and `bash` read back as it was each
   one that a line can show. Fault: a leading `~` stays bare.
 - **`visible`**: every Unicode character alone, since it treats each character apart. Fault: a format character is
   shown.
 - **No draw.** None of these tests draws at random, and each prints how many inputs it judged.
-- **The tests that these replace are gone**, 63 cases: `test_every_operand_reads_back_as_the_one_word`,
+- **The tests that these replace leave with the change that brings these**, 63 cases:
+  `test_every_operand_reads_back_as_the_one_word`,
   `test_no_command_holds_a_word_that_a_line_cannot_show`,
   `test_a_helper_of_a_command_gives_one_word_that_a_shell_reads_back`,
   `test_an_entries_line_that_is_not_a_number_a_state_a_locator_and_a_blob_reads_as_no_ledger`,
