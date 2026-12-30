@@ -339,178 +339,134 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 
 ### 2.3. The Knowledge base file
 
-- **A zip archive of four members, in this order** (AC-326, AC-327):
+- **A zip archive of five members, in this order** (AC-326, AC-327, AC-579):
 
   | Member | Holds |
   |---|---|
-  | `manifest.json` | `{"format": 3, "stamp", "registries", "counts", "members"}` |
+  | `manifest.json` | `{"format": 3, "stamp", "registries", "counts", "members", "requires"}` |
+  | `README.md` | the file's reading instructions and its index (below) |
   | `nodes.jsonl` | one line per node the view shows, and one per card `allow` keeps (section 2.5), in the graph's order: the graph's node fields, `text` replaced by `text_bytes`, its length in `text.md`; a section's `within` recomputed in the view's text; `equal_titles` cut to the entries the view shows |
-  | `citations.jsonl` | one line per Citation the view keeps, an open one included (section 2.5), the graph's fields, `within` recomputed in the view's text, `range` the source's, `null` while the view withholds anything (AC-326) |
-  | `text.md` | every shown root's text as the view serves it, concatenated in node order, each root starting at the sum of the earlier roots' `text_bytes` |
+  | `citations.jsonl` | one line per Citation the view keeps, an open one included (section 2.5), the graph's fields, `within` recomputed in the view's text, `range` the source's, `null` while the view withholds anything |
+  | `text.md` | every shown root's text as the view serves it, in node order, each after one line of its own, `<!-- tessera: <Address> · <title> · <state> -->`, and followed by a line ending when it has none |
 
-  - `stamp`: `commit` (40 hex), `configuration` and `ledger_digest` as the graph gives them, `tessera_version`,
-    `exporter_version`, `scope`, `project`, `slugs`, `scopes`, the graph's item for each foreign scope a kept
-    Citation names, and `view`: its `name`, `dangling`, `history` and `open` (sections 2.4 and
-    2.5). Neither the view's `include` and `exclude` nor any digest of the policy file is written: an exclusion
-    names what the view withholds, and a digest of the policy file confirms a guessed exclusion in a few hundred
-    tries. The policy file's digest is in the export's printed record (section 2.8).
-    *Amended* (decided on 2026-12-13; built on 2026-12-13, AC-327): `view` also holds `withholds`. It is `false` when the file's lines
-    and text are the graph's own: every node of the graph has its line, with the graph's text and no card, and every
-    Citation its line. It is `true` otherwise, whatever withheld it: a node left out, a section cut, a Citation
-    removed, redacted or carded, a retired text left out under `history = false`. It is the one bit the file says
-    of what its view leaves out, and every answer of the reader carries it (section 2.6).
-    *Amended* on 2026-12-13, second (decided; built on 2026-12-13, AC-326, AC-567, AC-568 and AC-569): `stamp` also
-    holds `committed`, the graph's (section 2.1),
-    which says how old the file's knowledge is, `identity`: `{"repository", "fingerprint"}`, the view's declared
-    `repository` URL or `null` (section 2.4) and the graph's `identity`.
-    Each item of `scopes` holds the graph's `identity` and `committed` for that scope, so an answer can say how old a
-    foreign verdict is. While `withholds` is `true`, `ledger_digest` is the digest of the Ledger heads of the
-    registries the view shows, computed from `kinds[].ledger` as the engine computes a Ledger digest: a mint in a
-    withheld Registry changes no byte of the file. No member holds the time of the export.
-    *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-569): while `withholds` is `true`, each item of
-    `registries` holds `ledger` `null`,
-    as it holds `counter`. A Ledger head moves with every act on its Ledger, a withheld Entry's mint or retirement in
-    a shown Registry included, so two exports of one commit whose heads differ in Registry X tell that something
-    happened in X that the file does not show. `ledger_digest` stays, a coordinate as the commit's id is: it names
-    the Ledger view the file's states were read under, and tells that a shown Registry's Ledger moved, never which.
-    No reader reads the heads: the import answers `kinds` without them, and a digest recomputed from heads its own
-    writer wrote proves nothing. **What breaks if this is wrong:** excluded from the comparison instead, the heads
-    would publish, per Registry, when withheld work happens, and the test that should catch it would be told to
-    look away.
-  - `registries`: each Registry the view shows a node of, as `kinds` answers it, with `counter` `null` and `counts`
-    over the shown nodes. A Registry the view shows nothing of is absent.
-    *Amended* on 2026-12-06 (RUL-198; decided; built on 2026-12-14, tests `test_adr30_2_3_*`): each carries its
-    `declared` as `kinds` gives it
-    (section 2.1), and each shown root's line of `nodes.jsonl` its `fields`, `within` recomputed in the view's text.
-    The exporter cuts from every `cites` list a Registry key the view shows nothing of, and lists no item for a
-    field whose bytes the view withholds or rewrites.
-    *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-333 and tests `test_adr30_2_3_*`): **what an import
-    needs to answer as the clone does.** A Global entry's line of
-    `nodes.jsonl` holds `names`, its primary name first, then its aliases in the order its row writes them, as the
-    graph's `names` gives them (section 2.1), and `ended`, as the graph gives it: a name goes with its Entry's line,
-    ended or not, so a withheld Entry's names are in no line. While `withholds` is `true`, `ended` is empty unless the
-    view's `history` is `true` (AC-569): a name a shown Entry no longer has is its history, as its
-    last text is. The Global registry's `path` then names only its files that hold a shown Entry (same clause).
-    Each item of `registries` holds `counter` as `kinds` gives
-    it while `withholds` is `false` (section 2.6), and `null` otherwise, and the stamp holds `excluded_files` under the
-    same rule, since both count what the repository holds and not what the view shows, and while `withholds` is `false`
-    the items are the graph's `kinds` whole, a declared Registry with no node included; a Registry the view shows
-    nothing of is absent only while `withholds` is `true`. These keys only add, so the format stays 3 and `requires`
-    gains no name. **What breaks without them:** an import refuses `brief <name>` and the hint's names, `find` has no
-    field to filter on, and `kinds` differs from the clone's on a view that withholds nothing.
-    *Amended* (decided on 2026-12-17; built on 2026-12-17, AC-333): **a name the configuration declares keeps its
-    passage.** A Global
-    entry that the configuration declares, a Registry's own names (ADR-23.2.6), has no text: its brief's `text` is
-    empty. A clone's `find` still reads one passage for it: the configuration's lines that declare its names, at the
-    line `resolve` gives. Its line of `nodes.jsonl` therefore holds `declaration`, `{"lines": [<first>, <last>],
-    "text": "<bytes>"}`: the line range and the text of that passage as the clone's `find` serves them, read from the
-    configuration the export reads, a comment on those lines included. Over an import, `find` reads that passage from
-    it, so both count and serve the same passages. The key goes with the Entry's line, so a withheld Entry's
-    declaration is in no line. It only adds: the format stays 3 and `requires` gains no name. An older engine reads
-    past it and serves no passage for the Entry, as every engine did before. A file exported without it gives none
-    to a newer engine either, until the next export. **What breaks if this is wrong:** set aside instead, `find`
-    over a knowledge base never finds a Registry's Entry in the Global registry by its own name, where the clone
-    does, and every `find` of that Registry counts fewer passages than the clone's. A run that compares the two, as
-    AC-576's step 4 does, could then never print `0 differences` on a repository whose registries declare names.
-  - `members`: `[{"name", "bytes", "sha256"}]` for the three other members.
-  - Every JSON byte is canonical: keys sorted, no space, UTF-8 unescaped, one LF after each line.
-  - *Amended* (decided on 2026-12-13; built on 2026-12-14, AC-570): **what a reader must understand, the file
-    says.** `manifest.json`
-    holds `requires`, the sorted names of the features a reader must implement to answer from the file truthfully. A
-    reader refuses a file that requires a name it does not know, `E-KB-REQUIRES`, naming it, and reads past a key it
-    does not know that no required name covers. A field that only adds stays out of the list; one that changes how
-    another field must be read enters it: `withholds`, a Citation's `judged`, the reading keys of `declared`,
-    `outside_citers` and the foreign `cited` are each a name. This is the split git's repository format extensions
-    make: the number stays, and an older reader refuses a newer file whenever it would misread it. The exporter writes
-    only the keys it reads and drops any other key of the graph's answer, since a key it does not know is one it cannot
-    cut under a view. The first member says what the file is: `manifest.json` for one repository's file, `merge.json`
-    for a merge (ADR-38); a reader refuses a first member it does not read, `E-KB-FORMAT`.
-    **A file from a newer Tessera is served and said to be newer.** Given a file whose `tessera_version` is newer than
-    its own, and whose `requires` it understands, the engine imports it: every answer about its part holds
-    `"newer_tessera": true` in `knowledge_base`, and the door's instructions say what a part whose `newer_tessera` is
-    true means (amended on 2026-12-16, section 2.6). Refusing would make every Tessera release a flag day for every consumer; serving with no
-    word would present an untested pair as tested.
-    Once a file is published, a reader and a merge read a stated range of formats, and each raise of the format ships
-    with a file-to-file upgrade where the new field can be derived from the old file, or a statement that it cannot.
-    **What breaks if this is wrong:** an older reader that skips a key it does not understand serves a newer file as if
-    the key were absent. When that key is `withholds`, a link's `judged` or a reading key, the agent never learns it,
-    and the answer differs from the repository's without a word.
-  - *Amended* (decided on 2026-12-13; built on 2026-12-14, AC-580): **the container is checked whole.** `tessr kb verify`, `tessr kb merge`
-    and the import refuse, `E-KB-MEMBER`, a zip that is not exactly its stated members in order, contiguous from byte 0: bytes before
-    the first member, a member not named, two members of one name, an archive comment. Each member's declared size is
-    checked against the load bound, `--max-load-bytes` on a command and `max_load_bytes` in the trust file, 256 MiB
-    by default, before it is inflated, and inflating stops at the declared size. `unzip` and
-    Python's reader resolve such files differently, so a person reading `text.md` and an agent reading the reader
-    would read two texts.
-  - *Amended* (decided on 2026-12-13; built on 2026-12-13, AC-579, but for the session with an agent AC-579 marks
-    not built): **an agent with no tool but a file reader answers from the file as the engine would** (AC-579). The file is what moves (section 2.7), and an agent without Tessera, a
-    claude.ai chat among them, is handed it with "read this". So the file reads without Tessera:
-    - **Five members**: `manifest.json`, then `README.md`, then `nodes.jsonl`, `citations.jsonl` and `text.md`.
-    - **`text.md` names what it holds.** Each root's text stands after one line of its own, `<!-- tessera: <Address> ·
-      <title> · <state> -->`, and is followed by a line ending when its text has none. Each root's line of
-      `nodes.jsonl` gains `text_at`, the byte where its text starts in `text.md`, and `line_at`, the line, in place of
-      the rule that each root starts at the sum of the earlier roots' `text_bytes`. The bytes of each text are those
-      the view serves.
-    - **`README.md` is the file's reading instructions and its index**, written for an agent, fixed text with tables the
-      exporter fills, in this order: what the file is (the project, the scope, the commit, its date, the view, and
-      whether it withholds); what an Address is (`<PREFIX>-<n>`, `.n` for a section, `<scope>::` for another
-      repository's, the prefixes the file declares with their Registry titles and the reading keys of section 2.1);
-      how to find an Entry (the index below, then the lines of `text.md` it names); how to answer: read the lines, cite
-      only an Address the index lists, and answer an Address the index does not list "not in this knowledge base: its
-      repository never allocated it, or this file's view does not show it", never that it does not exist; what
-      `[withheld]` means (something was withheld here, never what) and what a card means (an Entry known by its
-      Address, title and state, whose text is not in this file); what a foreign Citation's verdict means and where each
-      is listed; and, when `withholds` is `true`, the sentence of section 2.6. *Amended* (decided on 2026-12-14; built on
-      2026-12-14, AC-579): the paragraphs claim nothing the file does not hold. `text.md` holds the text of each Entry the view shows whole,
-      as the view wrote it at the commit, which under `remove`, `allow` or `redact` differs from the repository's
-      where a link or a Citation left the view. An Address written in that text that the index does not list is
-      answered as one the index does not list: the view left it out, or the repository never allocated it. What the
-      view left out, an Entry, a section or a Citation, is absent from the index, and its absence says nothing of the
-      repository. A foreign Citation's text is not in the file. An answer holds as of the commit and its date. Then
-      the index: one row per node the file holds, `| Address | Title | State | Lines of text.md | Cites |`, a
-      section's lines inside its root's, a card's lines empty; then one row per foreign Citation, its root, the
-      Address as written, its verdict and the commit it was judged at. Of the text a view cut, the paragraphs say, true
-      of each policy (AC-579): `where the view withholds something, a link may be its words alone,
-      an Address may be plain words, and [withheld] may stand for either`, the marker in backticks.
-    - **The single-file form**, `tessr kb text <file>`, prints `README.md` then `text.md` as one Markdown text, for an
-      agent that takes pasted text alone; for a merged file, the merge's `README.md` then each part's
-      (ADR-38). It is whole only within the agent's context. On 2026-12-13, on this repository's default
-      branch, the root texts of a full view held 3 038 822 bytes and its 5 463 nodes an index of about 716 000 bytes;
-      on Tessera's private half the same day, 1 423 550 and about 139 000. At about 4 bytes a token, a merged single-file form of
-      the two is over a million tokens. `tessr kb text` therefore prints a notice to standard error when its form passes
-      400 000 bytes, about 100 000 tokens, naming the size: past it, an agent reads the zip's members by the index with
-      a file reader, which every agent that reads files has.
-    - **What breaks if this is wrong.** Instructions that leave a rule out, the "not in this knowledge base" answer, the
-      marker, the card, or a foreign verdict, let a toolless agent say that a withheld policy does not exist, read
-      `[withheld]` as text, or cite a foreign Address as verified: the same differences the reader is built to refuse.
+- **`stamp`** holds:
+  - `commit` (40 hex), `committed` (the graph's, section 2.1), `configuration` and `ledger_digest` as the graph gives
+    them, `tessera_version`, `exporter_version`, `scope`, `project`, `slugs`;
+  - `identity`: `{"repository", "fingerprint"}`, the view's declared `repository` URL or `null` (section 2.4) and the
+    graph's `identity`;
+  - `scopes`: the graph's item for each foreign scope a kept Citation names, with the graph's `identity` and
+    `committed` for that scope, so an answer can say how old a foreign verdict is;
+  - `view`: its `name`, `dangling`, `history`, `open` (sections 2.4 and 2.5) and `withholds`;
+  - `excluded_files`, how many tracked files the Citation scope leaves out, `null` while `withholds` is `true`.
+- **`withholds`** is `false` when the file's lines and text are the graph's own: every node has its line, with the
+  graph's text and no card, and every Citation its line. It is `true` otherwise, whatever withheld it: a node left out,
+  a section cut, a Citation removed, redacted or carded, a retired text left out under `history = false`. It is the one
+  bit the file says of what its view leaves out, and every answer of the reader carries it (section 2.6).
+- **`registries`** holds one item for each Registry, as `kinds` answers it, its `declared` included (section 2.1), with
+  `counts` over the shown nodes. The exporter cuts from every `cites` list a Registry key the view shows nothing of.
+- **What `withholds` changes** (AC-333, AC-569):
+
+  | | `false` | `true` |
+  |---|---|---|
+  | a Registry the view shows nothing of | its item is there | absent |
+  | `counter` | as `kinds` gives it | `null` |
+  | `ledger` | as `kinds` gives it | `null` |
+  | `ledger_digest` | the graph's | the digest of the Ledger heads of the registries the view shows, computed as the engine computes one |
+  | the Global registry's `path` | as `kinds` gives it | only its files that hold a shown Entry |
+  | `ended` of a Global entry | as the graph gives it | empty, unless the view's `history` is `true` |
+
+  So a mint in a withheld Registry changes no byte of the file. `ledger_digest` tells that a shown Registry's Ledger
+  moved, never which. **What breaks if the heads are written:** two exports whose heads differ in Registry X tell that
+  something happened in X that the file does not show. No reader needs them: an import answers `kinds` without the
+  heads.
+- **`members`**: `[{"name", "bytes", "sha256"}]` for the other members.
+- **A root's line of `nodes.jsonl`** also holds:
+  - `text_at`, the byte where its text starts in `text.md`, and `line_at`, the line;
+  - `fields`, `within` recomputed in the view's text, with no item for a field whose bytes the view withholds or
+    rewrites;
+  - for a Global entry, `names`, its primary name first, then its aliases in its row's order, and `ended`: a withheld
+    Entry's names are in no line;
+  - for a Global entry that the configuration declares (ADR-23.2.6), `declaration`, `{"lines": [<first>, <last>],
+    "text": "<bytes>"}`: the passage that the clone's `find` serves for it, read from the configuration the export
+    reads, a comment on those lines included (AC-333). It goes with the Entry's line. A reader that does not know it, or
+    a file without it, serves no passage for the Entry.
+
+  **What breaks without them:** an import refuses `brief <name>` and the hint's names, `find` has no field to filter on
+  and counts fewer passages than the clone's.
+- **What the file never says**: the view's `include` and `exclude`, a digest of the policy file, which confirms a
+  guessed exclusion in a few hundred tries (the export's printed record has it, section 2.8), and the time of the
+  export.
+- **Every JSON byte is canonical**: keys sorted, no space, UTF-8 unescaped, one LF after each line.
+- **What a reader must understand, the file says** (AC-570). `requires` holds the sorted names of the features a reader
+  must implement to answer from the file truthfully.
+  - A reader refuses a file that requires a name it does not know, `E-KB-REQUIRES`, naming it, and reads past a key it
+    does not know that no required name covers.
+  - A field that only adds stays out of the list. One that changes how another field must be read enters it:
+    `withholds`, a Citation's `judged`, the reading keys of `declared`, `outside_citers` and the foreign `cited` are
+    each a name.
+  - The exporter writes only the keys it reads, and drops any other key of the graph's answer: one it does not know is
+    one it cannot cut under a view.
+  - The first member says what the file is: `manifest.json` for one repository's file, `merge.json` for a merge
+    (ADR-38). A reader refuses a first member it does not read, `E-KB-FORMAT`.
+  - **A file from a newer Tessera is served and said to be newer.** Where the engine understands its `requires`, every
+    answer about its part holds `"newer_tessera": true` in `knowledge_base`, and the door's instructions say what that
+    means (section 2.6). Refused, every release would stop every consumer until it upgrades. Served with no word, an
+    untested pair would pass for a tested one.
+  - A reader and a merge read a stated range of formats. Each raise of the format ships with a file-to-file upgrade
+    where the new field can be derived from the old file, or a statement that it cannot.
+  - **What breaks if this is wrong:** an older reader skips a key it does not understand, and its answer differs from
+    the repository's without a word.
+- **The container is checked whole** (AC-580). `tessr kb verify`, `tessr kb merge` and the import refuse, `E-KB-MEMBER`,
+  a zip that is not exactly its stated members in order, contiguous from byte 0: bytes before the first member, a member
+  not named, two members of one name, an archive comment. Each member's declared size is checked against the load bound
+  before it is inflated, and inflating stops at the declared size. The bound is `--max-load-bytes` on a command and
+  `max_load_bytes` in the trust file, 256 MiB by default. Otherwise `unzip` and Python's reader resolve such a file
+  differently, and a person and an agent read two texts.
+- **An agent with no tool but a file reader answers from the file as the engine would** (AC-579).
+  - **`README.md`** is written for an agent, fixed text with tables the exporter fills, in this order:
+    1. what the file is: the project, the scope, the commit, its date, the view, and whether it withholds;
+    2. what an Address is: `<PREFIX>-<n>`, `.n` for a section, `<scope>::` for another repository's, the prefixes the
+       file declares with their Registry titles, and the reading keys of section 2.1;
+    3. how to find an Entry: the index, then the lines of `text.md` it names;
+    4. how to answer: read the lines, cite only an Address the index lists, and answer any other, one written in the
+       text included, "not in this knowledge base: its repository never allocated it, or this file's view does not show
+       it", never that it does not exist;
+    5. what `[withheld]` means (something was withheld here, never what), and a card (an Entry known by its Address,
+       title and state, whose text is not in this file);
+    6. what a foreign Citation's verdict means and where each is listed;
+    7. when `withholds` is `true`, the sentence of section 2.6;
+    8. the index: one row per node, `| Address | Title | State | Lines of text.md | Cites |`, a section's lines inside
+       its root's, a card's lines empty; then one row per foreign Citation: its root, the Address as written, its
+       verdict and the commit it was judged at.
+  - **Its paragraphs claim nothing the file does not hold.** They say that `text.md` holds each shown Entry's text as
+    the view wrote it at the commit; that what the view left out is absent from the index, which says nothing of the
+    repository; that a foreign Citation's text is not in the file; that an answer holds as of the commit and its date;
+    and, of a cut text, `where the view withholds something, a link may be its words alone, an Address may be plain
+    words, and [withheld] may stand for either`, the marker in backticks.
+  - **The single-file form**, `tessr kb text <file>`, prints `README.md` then `text.md` as one Markdown text; for a
+    merged file, the merge's `README.md` then each part's (ADR-38). Past 400 000 bytes, about 100 000 tokens, it prints
+    a notice to standard error naming the size: an agent then reads the zip's members by the index.
+  - **What breaks if this is wrong.** Instructions that leave a rule out let a toolless agent say that a withheld policy
+    does not exist, read `[withheld]` as text, or cite a foreign Address as verified.
 - **Two identities, each with its use.**
-  - **The file's digest**, the SHA-256 of the zip's bytes, is the deploy identity of the one canonical build: CI
-    exports the file once, and its storage's checksum names these bytes. A consumer pins it with `tessr kb verify
-    --expect` (section 2.8).
-  - **The content identity**, the SHA-256 of `manifest.json`, which names every other member's SHA-256, is the
-    content check across platforms: two builds of equal inputs on two deflate implementations have two file digests
-    and one content identity. `tessr kb verify <file>` prints both, and refuses a member whose digest differs.
-- *Amended* (decided on 2026-12-13; built on 2026-12-13, AC-326 and AC-567): the inputs below, stated exactly: the commit, the Ledger view, each
-  open scope's fetched tip, Tessera's and the exporter's versions, the policy file and the view's name. Equal inputs
-  give an equal content identity; a shallow clone gives no file (section 2.1).
-- **Determinism.** A Knowledge base file's members are a function of four inputs: the graph answer's bytes, the
-  policy file's bytes, the view's name and the exporter's version. The graph answer is a function of the commit,
-  the configuration commit, the Ledger heads and Tessera's version, as a brief is (UG-4.3), and of the fetched tip
-  and Ledger heads of each foreign scope the tree cites (ADR-33.2.4); the stamp names all of them but the policy
-  file. No member reads a clock, a locale, an environment variable, an absolute path or a
-  hash table's order. So:
+  - **The file's digest**, the SHA-256 of the zip's bytes, names the one canonical build: CI exports the file once. A
+    consumer pins it with `tessr kb verify --expect` (section 2.8).
+  - **The content identity**, the SHA-256 of `manifest.json`, which names every other member's SHA-256, is the content
+    check across platforms. `tessr kb verify <file>` prints both, and refuses a member whose digest differs.
+- **Determinism** (AC-326, AC-567). A file's members are a function of the commit, the configuration commit, the Ledger
+  view, each open scope's fetched tip and Ledger heads (ADR-33.2.4), Tessera's and the exporter's versions, the policy
+  file and the view's name. The stamp names all of them but the policy file. No member reads a clock, a locale, an
+  environment variable, an absolute path or a hash table's order. A shallow clone gives no file (section 2.1). So:
   - equal inputs give an equal content identity, on every platform and Python release the package supports;
-  - the zip's bytes, so the file's digest, are equal too where the deflate implementation is the same: members
-    stored in the order above, deflated at level 9, dated 1980-01-01 00:00, external attributes a regular file of
-    mode 0644, created on Unix, no extra field, no data descriptor, no comment. Python 3.14's `zlib` may be built on
-    zlib-ng, whose bytes are not promised equal to zlib's, so a deploy pins the canonical build's digest and never
-    expects a rebuild elsewhere to reproduce it. No deflate of the package's own is written.
+  - the zip's bytes are equal too where the deflate implementation is the same: members stored in the order above,
+    deflated at level 9, dated 1980-01-01 00:00, external attributes a regular file of mode 0644, created on Unix, no
+    extra field, no data descriptor, no comment. No deflate of the package's own is written, and Python 3.14's `zlib`
+    may be built on zlib-ng, so a deploy pins the canonical build's digest and never expects a rebuild to reproduce it.
 - **Readable without git, an engine or this package**: `unzip -p <file> text.md` prints the text, and each other
-  member is JSON. The file is read whole: the engine imports it into memory when it starts.
-- **What breaks if this is wrong.** A member that iterates a set or reads the clock gives two files for one commit,
-  so a deploy republishes unchanged knowledge and no one can prove which commit a published file shows. A consumer
-  that pinned the content identity alone would accept a file rewritten with its manifest; one that pinned the file's
-  digest of a rebuild would refuse the canonical file.
+  member is JSON or Markdown. The file is read whole: the engine imports it into memory when it starts.
+- **What breaks if this is wrong.** A member that iterates a set or reads the clock gives two files for one commit, so
+  no one can prove which commit a published file shows. A consumer that pinned the content identity alone would accept a
+  file rewritten with its manifest; one that pinned the digest of a rebuild would refuse the canonical file.
 
 ### 2.4. The view policy file
 
