@@ -10,18 +10,15 @@ without a switch that silences the gate.
 
 - **Ignored by name, in a declared, reviewed list** (RUL-83): `.tessera/ignore.toml` (RUL-85), its
   own file with its own `schema = 1`. Absent file: nothing ignored.
-- **A branch never grants itself a silence; it may always drop one** (decided on 2026-10-30). The
-  list is read on both sides, the Desired state's and the Judged tree's:
-  - **The entries that apply** are the Desired state's, intersected with the Judged tree's: an entry
-    applies only when both lists hold its finding, with the lower of the two counts. A branch can
-    remove an entry or lower a count; an entry or a raised count it adds applies nowhere until it lands.
-  - **One exception, the list-only change**: a Judged tree that differs from the default branch's
-    commit only at `.tessera/ignore.toml` is judged with its own list. Such a tree holds no finding the
-    default branch does not hold, so the silence it grants is for a finding already there, and the
-    change is reviewed alone.
-  - **Staleness is judged on the Judged tree's own list**: an entry it holds is stale when the tree
-    holds fewer findings of its kind than its count.
-  - A list with any defect ignores nothing; the Judged tree's list is validated with the configuration.
+- **The list is the judged tree's own** (RUL-83, RUL-202.7), as its configuration is (ADR-8.2). So the commit that brings
+  a finding may accept it, with its reason.
+  - **It is told, by name.** An entry that the tree adds, or whose count it raises, is a part of the notice of what a
+    change stops judging (ADR-8.2): its code, its Address, its path and its reason. The reviewer of a pull request reads
+    it there (ADR-14.2). An entry removed, a count lowered and a reason rewritten are silent.
+  - **An entry is stale** when the tree holds fewer findings of its kind than its count.
+  - A list with any defect ignores nothing; it is validated with the configuration.
+  - **What breaks if this is wrong.** A pull request can accept its own finding. What stops a bad one is the person who
+    reads the line, so the line must be where he looks, and must name the finding and not its number.
 - **An entry names one finding, never a class**: `code` (one code, from the defects C2–C4 report),
   `path` (one path exactly, no glob: the path the finding is located in), `address` (the cited
   Address, for a Citation finding; the token as written, for a zero-padded lookalike), `count` (how
@@ -44,45 +41,26 @@ without a switch that silences the gate.
   squash names to keep its lines as written (ADR-6.2) answers the one question asked, which section those lines mean, as
   RUL-27 lets an author do by writing a line again. The commit is judged whole for everything else, and says what was
   kept.
-- **A directive is no item of the list** (*amended* on 2026-12-09, RUL-202; built on 2026-12-09). The
+- **A directive is no item of the list** (RUL-202). The
   directive of ADR-7.2 takes one line out of the Citation scope: what stood on it was never a Citation, and is in
-  no answer. An item of this list waives one verdict of a Citation that stays in the table, with its reason, once
-  it is on the default branch.
+  no answer. An item of this list waives one verdict of a Citation that stays in the table, with its reason.
   - **They never meet on one token.** A token a directive takes out has no finding, so an item that named its
     finding is `E-IGNORE-STALE`. `E-IGNORE-UNUSED` and `E-IGNORE-REASON` are never ignorable, `E-IGNORE-CODE`.
   - **Each states a reason.** An item's `reason` is its review record, and a directive's reason is written after
     it on its line (ADR-7.2); neither is judged beyond being there.
   - **Which one.** A token that is no Citation, an identifier or a fixture, takes a code span or a directive, in
     the change that writes it, and an id of another numbering takes a scope declared as not judged (ADR-33.2.3). A
-    Citation whose finding the team accepts takes an item, which lands alone.
-  - **What breaks if this is wrong.** With the list alone, a fixture id in a script needs a landing on the default
-    branch before its own branch passes, or the exclusion of its whole file. With the directive alone, a Citation
-    that is one would have its finding silenced by taking it out of every brief.
+    Citation whose finding the team accepts takes an item, in the same change too.
+  - **What breaks if this is wrong.** With the list alone, each line of a fixture takes an item, and every one of them is
+    told to a reviewer. With the directive alone, a Citation that is one would have its finding silenced by taking it out
+    of every brief.
 
-- **An ignore entry serves only a finding already on the default branch**. A branch
-  never grants itself a silence, so a finding a change introduces is fixed at its source: a code span, a
-  quotation or a directive (above) for a token that is no Citation, a move out of the Registry's storage for a file
-  that is no Entry. A finding that stays
-  an error while the Judged tree's list holds an entry the default branch's lacks says so in its `next:`, never
-  "land this entry alone", which for a new finding leads only to `E-IGNORE-STALE` (from a usage audit of
-  UG-7.1).
-  - **The route through the commit hook, for a line its author wants to keep as written**, is the directive, in the same
-    commit: the hook and the full check both pass it. It hides nothing from the reviewer, who reads the reason on the
-    changed line, and `check` counts every directive in every run. A whole file takes a pattern of `citations.history`
-    or `citations.exclude`, landed alone first, which may name a file that does not exist yet.
-  - **A Citation that must stay one has no such route.** An item before its finding is `E-IGNORE-STALE`, the finding
-    before its item is refused, and both in one commit are refused for the finding (RUL-83, RUL-202.7). The author
-    corrects the Citation. An item serves what no commit of a branch caused: a finding that a Ledger act or a newer
-    build brought to the default branch.
-  - **What breaks if this is wrong.** A branch that could ignore its own new finding would make the list a bypass:
-    every red pull request could silence itself in the same change.
-- **A printed line calls an element of the list an item** (decided and built on 2026-11-30). The User guide and
+- **A printed line calls an element of the list an item**. The User guide and
   the manual call an element of this list, and of the outcome lists of ADR-7.2, an item, so that "entry" keeps the
   one sense Entry declares. The lines `tessr` prints follow, word for word, "entry" becoming "item" and nothing else:
   `E-IGNORE-STALE`'s message, `the item ignoring <code> in <path> …`, and its `next:`, `remove the item or lower its
   count`; `E-IGNORE-DUPLICATE`'s message, expected, found and `next:`; `E-IGNORE-CODE`'s `next:`, `remove the item:
-  …`; the `next:` of a finding the list holds beyond what applies, `an item applies once it is on the default
-  branch, … or land the item alone if the finding is on the default branch`; and the meanings `tessr explain` prints
+  …`; and the meanings `tessr explain` prints
   for `E-IGNORE-CODE`, `E-IGNORE-DUPLICATE`, `E-IGNORE-STALE` and `E-DEBT-STALE`. This record keeps its own word.
   **What breaks if this is wrong:** the guide says item and the refusal says entry, and a reader of `remove the
   entry` looks for an Entry to remove.
@@ -95,40 +73,29 @@ without a switch that silences the gate.
   finding; naming a line would make every edit above it stale the entry.
 - Staleness forces dead entries out, so the list never accumulates exceptions for defects that are
   gone.
-- **The intersection is what keeps a protected default branch passable.** Read from the default branch
-  alone, a pull request that fixes an ignored finding is stale on an entry it cannot remove, and one
-  that ignores a finding already on the default branch cannot grant itself the entry: once a green
-  check is required to merge, neither merges, and the only routes left are a red commit on the
-  default branch or turning the protection off. With the rule above, from any state of the default
-  branch a green pull request exists: a fix that drops its entry, or a list-only change that adds,
-  lowers or removes entries.
-- **The list-only exception keeps the invariant.** A branch's own finding needs a change outside the
-  list, and a tree with such a change only gets the intersection, which cannot grant.
+- **The list of the judged tree keeps a protected default branch passable.** Read from the default branch alone, a pull
+  request that fixes an ignored finding is stale on an entry it cannot remove, and one that brings an entry cannot use it:
+  once a green check is required to merge, neither merges.
+- **It hides less than what a branch may do beside it.** A commit may exclude a whole file, and says so. Refused the one
+  entry, an agent would take the exclusion, which hides every finding of the file.
 - The baseline tool suppresses diagnostics by code, file glob or message text, with no reason and no
   report of an unused suppression; a by-name list with counts and staleness is stricter.
 
 ## 4. Consequences
 
-- **An entry takes effect once it lands** on the default branch; a pull request adding one changes
-  nothing else, and on that pull request (whose Judged tree is the merge, UG-11.1) it already applies.
-- **Removing an entry, or lowering its count, takes effect on the branch that does it.**
+- **Adding an entry, removing one or changing its count takes effect in the tree that does it.**
 - **The commit hook judges staleness as CI's full check does** (ADR-8.2), so the commit that clears an ignored
   finding drops its entry.
 - **Ignored findings are never counted** by CI's severity input either.
 - Two pull requests each green against the default branch can leave it stale once both merge (one
   fixes a finding, the other raises its entry's count): a merge-order defect like any other, closed
-  by requiring branches to be up to date, and repaired by a list-only change.
+  by requiring branches to be up to date, and repaired by a change of the list.
 
 ## 5. Alternatives rejected
 
-- **Read the list from the Judged tree alone.** Any pull request could silence its own red.
-- **Read the list from the default branch alone** (this record's first form). A protected default
-  branch deadlocks: neither a fix nor a new entry can merge (§3).
-- **Judge staleness only for entries the Judged tree holds, entries still applying from the default
-  branch.** A branch removing an entry whose finding it still holds would pass, and the default
-  branch would be red after the merge.
-- **Refuse an added entry unless it lands alone**, like a declaration. The intersection already makes
-  it inert; a refusal would add a code and say nothing the unignored finding's `next:` does not.
+- **Read the list from the default branch alone.** A protected default branch deadlocks (§3).
+- **Apply only the entries that both lists hold**, with an exception for a commit that changes the list alone. An accepted
+  Citation then takes two landings, the finding before its entry, and the first of them is red.
 - **A table in `registries.toml`.** A schema bump, and findings mixed into configuration.
 - **Name a line or a line hash.** Stale on every edit above it; a hash is opaque to a reviewer.
 - **Judge staleness on the full check alone.** The commit that clears an ignored finding, or adds the file its link

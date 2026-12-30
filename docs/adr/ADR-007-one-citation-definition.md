@@ -245,8 +245,7 @@ be missing from the brief.
     directive is read, and none is a finding. In a debt file and in a normal file it is read, and an unused one is
     an error in both: a directive is never old text. A token a directive takes out is no debt finding, and an item
     of the ignore list that named its finding matches nothing and is stale.
-  - **It takes effect in the tree that holds it**, as a code span does, where the lists that loosen judging wait
-    for the default branch (ADR-1.2). It reaches one line, and it is written beside what it takes out, in the
+  - **It takes effect in the tree that holds it**, as a code span does. It reaches one line, and it is written beside what it takes out, in the
     change a reviewer reads.
   - **What a `next:` offers.** In a text read whole, the clause that names the exclusion names the directive first:
     `if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`, and for

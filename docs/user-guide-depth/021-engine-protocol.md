@@ -1054,7 +1054,7 @@ earlier fetch answers for a Ledger that the view lacks, else `null`.
 | `"default_branch"` | an item of `"unfollowed"` holds `"held"`: the Default branch's name, which the notice prints |
 | `"retitled": [{"id", "path", "was", "title", "of"?, "on"?, "next"?}]` | `check` prints the title notice (UGD-9.1): `was` the title before; `of` the Entry whose title it now is (UGD-9.3.7); `on` the Default branch's name, where `was` is a title it holds or held; `next` where the notice has a `next:` |
 | `"drafts": {"branch", "count", "acts"}` | `--tree staged` on a branch other than the default prints the draft notice (UGD-7.1); `acts` is the drafted acts it counts (UGD-3) |
-| `"ignored"` beside `errors`, and `"ignore_list"` (`"tree"` or `"intersection"`) | the Judged tree or the Default branch holds `.tessera/ignore.toml` (UGD-7.3) |
+| `"ignored"` beside `errors` | the Judged tree holds `.tessera/ignore.toml` (UGD-7.3) |
 | `"held_shapes"` | a staged tree's shape notice prints (UGD-7.1) |
 | `"untracked_links"` | C5 left a link unjudged under `links.untracked` (UGD-7.2) |
 | `"unfinished"` | the working tree holds an unfinished finding: its unfinished findings, each as an error (UGD-7.2) |
@@ -1274,7 +1274,7 @@ Under `plan`, the answer is `{"plan": true, "files", "questions": [{"path", "dif
 
 ### 20.5. `/v1/detect`'s answer
 
-The answer is `{"plan", "diff", "written", "deferred": [{"key", "value", "shown"}], "next", "registries": [{"registry",
+The answer is `{"plan", "diff", "written", "next", "registries": [{"registry",
 "path", "declared", "template", "file_name", "files": [{"path", "outcome", "id", "stated"}], "exclude",
 "declared_exclude", "document", "declared_document", "rules": [{…rule, "matched", "unmatched", "unlabelled"}],
 "dropped", "held_rule", "kind", "shape", "renames": [{"from", "to", "number", "tracked", "mkdir"}], "withheld":
@@ -1285,14 +1285,7 @@ A File registry's item is `{"registry", "path", "kind": "file", "shape"}`.
 `shape` is the shape's coverage (UG-14.1): `{"proposed", "not_proposed", "declared", "entries", "longest", "sections",
 "unordered", "refused", "rules", "most"}`. It is there only under `"shape": true`.
 
-`diff` covers the configuration file. When a proposal mixed on its own is written part by part (`tessr help setup
-detect`), `diff` covers the part written, and:
-
-- `deferred` lists each key of the later parts, with its value as the proposal writes it, `null` for a key it removes,
-  and `shown` as its `would also propose` line prints it;
-- `next` lands the written part and runs the same detect again.
-
-Otherwise `deferred` is `[]` and `next` is `null`.
+`diff` covers the configuration file.
 
 | Field | Values |
 |---|---|

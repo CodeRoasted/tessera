@@ -708,8 +708,8 @@ and the command's own output each say that an agent drafts (ADR-34.2.11.8).
   - `declared`: the file holds an `[mcp]` table whose `clients` holds `"claude-code"`. It writes nothing there.
   - `withheld`: the file holds an `[mcp]` table whose `clients` does not hold it. The project decided which clients
     the door admits, so it writes nothing there.
-  - `deferred`: the file holds no `[mcp]` table and differs from the default branch's. A change in flight, such as a
-    declaration, lands alone (ADR-8.2), so it writes nothing there.
+  - `deferred`: the file holds no `[mcp]` table and differs from the default branch's. The user has a change in
+    flight, which this command does not add to, so it writes nothing there.
 
   After the plugin's load lines, it prints for `written` `[mcp] admits claude-code once this commit lands on
   <branch>`, for `withheld` `[mcp] does not list claude-code: the plugin's MCP server is refused until mcp.clients
@@ -717,8 +717,8 @@ and the command's own output each say that an agent drafts (ADR-34.2.11.8).
   agents again once that change lands`; for `declared`, nothing. `<branch>` is the default branch. The line `add this
   table to .tessera/registries.toml on the default branch (tessr never writes it):` and the table after it leave.
   `[mcp]` is still read from the Desired state alone (ADR-12.2): the table admits Claude Code once the commit holding
-  it lands on the default branch, reviewed with the files the plugin needs. An `[mcp]` table added is an ordinary
-  configuration change, judged by the Desired state until it lands (ADR-8.2).
+  it lands on the default branch, reviewed with the files the plugin needs. No verdict of `check` reads it
+  (ADR-8.2).
 - **It ends with the commit.** While a file it manages is not committed as it is written, its last line is a `next:`
   naming their commit and its landing, in the shapes of `init`'s draft (section 2.3), the message `Set up Tessera for
   agents`:
@@ -1642,12 +1642,8 @@ a file.
   - A key or a prefix that a Registry or the Global registry declares, or that a Ledger records, is refused
     `E-DECLARE-TAKEN`, located at `registries.<key>`, its `next:` naming the whole command with `--key <key>` or
     `--prefix <PREFIX>` to choose.
-- **A declaration lands alone** (ADR-8.2). The working tree's configuration may differ from the default branch's,
-  as last fetched, only by registries it adds: another change in flight is refused `E-DECLARE-MIXED`, at
-  `.tessera/registries.toml`, its `next:` `land or undo the configuration change in flight, which git diff --
-  .tessera/registries.toml shows, then declare again: tessr setup declare docs/specs --prefix SPEC`, the command as it
-  was run, so that the command ends the line (AC-39). Two folders declared one after the other make one declaration,
-  landed by one commit.
+- **A declaration may stand beside any other change in flight** (ADR-8.2). Two folders declared one after the other make
+  one declaration, landed by one commit.
 - **What it prints**, in this order: `declared <key> at <path>: prefix <PREFIX>, title "<title>"`; the diff of
   `.tessera/registries.toml`, before the write against after it, in `setup detect`'s form; `wrote the working-tree
   configuration (not committed)`; the coverage lines `tessr setup detect <key> --plan` prints once the write is
@@ -1776,12 +1772,11 @@ a file.
   folder of documents already there`.
 - **Why.** Declaring a Registry over unnumbered documents took eight lines of TOML copied from UG-2.1, and both
   refusals the user met said "declare the registry first" without saying how. `setup` holds init's steps, and the
-  draft is the step that declares; a declaration is the configuration change ADR-8.2 names, which lands alone.
+  draft is the step that declares.
   **Alternatives rejected:** `tessr setup detect <folder> --declare`, a flag that makes an operand a path where it
   is a key, the two meanings section 2.16 refuses a prefix in a key's place; `tessr registry add`, a group whose
   commands rewrite a declared Registry's files and refuse a dirty tree, while this one only declares. **What breaks
-  if this is wrong:** a derived prefix written by default makes a guessed prefix permanent through one pasted line;
-  a declaration written beside another change in flight makes its commit refused `E-CHECK-DECLARE`.
+  if this is wrong:** a derived prefix written by default makes a guessed prefix permanent through one pasted line.
 
 ### 2.20. The stamp in one line, and in full under `--verbose`
 
@@ -1805,11 +1800,9 @@ UG-7.1, UGD-4, UG-4.3, UG-19.4 and the `POST /v1/registry` row of UG-21 rewritte
   | Part | Form |
   |---|---|
   | `<tree>` | `commit <12 hex>`; `worktree <12 hex>` or `staged <12 hex>`, the first 12 hex digits of `HEAD` (twelve `0` with no commit), followed, when paths differ, by `, <k> paths differ (<12 hex>)`, `1 path differs` for one, the digest of UG-4.3; then, under `--propose`, `, proposed <path> <12 hex>`, the blob's first digits. `resolve` prints none, as today. |
-  | `<configuration>` | `default branch <12 hex>`, followed by ` (your working tree differs)` when today's line names the files that differ, ` (your working tree differs, read once on <default branch>)` when they include `.tessera/registries.toml` (built on 2026-11-18; the CLI writes `<default branch>` from the `"branch"` key the default form of `--json`'s `configuration` carries, `{"source": "default", "commit", "branch", "worktree_differs"}`, filled by the engine from the Desired state's default branch, and in that form only); or the Judged tree's own configuration as today's line writes it: `staged (declares notes)`, `staged (relocates adr)`, `staged (reforms adr)`, `staged (default branch at schema <n>, this tool reads schema <m>)`. Absent when the run stopped before choosing one. |
+  | `<configuration>` | `default branch <12 hex>`, followed by ` (your working tree differs)` when today's line names the files that differ, ` (your working tree differs, read once on <default branch>)` when they include `.tessera/registries.toml` (built on 2026-11-18; the CLI writes `<default branch>` from the `"branch"` key the default form of `--json`'s `configuration` carries, `{"source": "default", "commit", "branch", "worktree_differs"}`, filled by the engine from the Desired state's default branch, and in that form only); or the Judged tree's own configuration as today's line writes it: `staged (declares notes)`, `staged (relocates adr)`, `staged (reforms adr)`, `staged (changes citations.exclude)` for each key that no other word covers, `staged (default branch at schema <n>, this tool reads schema <m>)`. Absent when the run stopped before choosing one. |
   | `ledgers <digest>` | the 12 hex digits of section 2.8, over every Ledger the configuration declares, an absent one with an empty head; then ` (fetched by this run)` after a lazy fetch, ` (stated fetched)` under `--fetched`, ` (fetched earlier)` as section 2.8 says. `check` computes it from the heads its answer carries, so its `--json` is unchanged. `ledgers none read` when today's block says `ledgers: none read`. |
 
-  The clause naming a tightening read from the tree, and the one naming the list-only ignore list, are printed under
-  `--verbose` alone: each is a function of the Judged tree and the default branch's commit, both in the line.
 - **Examples**, each the one line of an output whose block was taken in a throwaway repository on 2026-11-15:
 
   ```
@@ -2032,20 +2025,8 @@ marked decided, not built.
   `.tessera/registries.toml`, in `setup detect`'s form, then each move, or `no file to move`; `nothing to move` is
   printed only when neither the configuration nor any file would change. The move without `--plan` prints the same diff, then each file it moves,
   then `staged .tessera/registries.toml (not committed)`, since it stages what it writes.
-- **`detect` writes no change the gate refuses.** Without `--plan`, `tessr setup detect` refuses `E-DETECT-MIXED`,
-  writing nothing, when its write would turn the working tree's configuration into a change that `check` refuses
-  as mixed (`E-CHECK-DECLARE`, `E-CHECK-RELOCATE`, `E-CHECK-FORM`, `E-CHECK-BUMP`) while it is not one before the
-  write. Its `next:` names the change in flight, as `E-DECLARE-MIXED`'s does, then `tessr setup detect <key>`.
-  - **A proposal mixed on its own is written part by part** (built on 2026-11-17). With no change in flight, a proposal
-    for a Registry that holds entries may still mix a relocation (`file_name`), a form change (`document`) and other
-    keys (`exclude`, `shape`), which `check` refuses together. `detect` then writes the first part in ADR-8.2's order:
-    the patterns it adds to `exclude`, then the relocation, then the form change, then the other keys. The `exclude`
-    comes first because a relocation or a form change is judged over the whole Registry, where a tracked file the
-    pattern will exclude, such as `README.md`, is still an unregistered candidate and refuses the commit. It prints each other part as `would also propose <key>:
-    <value>, after this part lands`; and its `next:` lands the written part, then runs `tessr setup detect <key>`
-    again, which writes the next part. Written whole, the proposal's own `next:` would be a commit the gate refuses: the
-    four refused commits of the dry run on a private documentation repository. A Registry with no entry is redeclared, not relocated (ADR-8.2), so
-    its proposal is never split.
+- **`detect` writes its whole proposal at once**, beside whatever change is in flight: one commit may hold a new template,
+  a new form, an `exclude` and a shape (ADR-8.2).
 - **`adopt` never numbers a file the working tree's configuration excludes or names otherwise.** `tessr adopt`
   of a folder whose Registry's `storage` table differs between the working tree and the Desired state refuses
   `E-ADOPT-CONFIG`, writing nothing, naming the differing keys; its `next:` lands that change first, in the words of
@@ -2387,11 +2368,7 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
 
 - **A second `setup declare` before the configuration's first landing adds to the draft.** Built on 2026-11-18. When the default branch
   holds no configuration, the working tree's file is the whole draft (ADR-1.2, a draft carries structure): `setup
-  declare` adds its Registry to it, as the first declaration did, and is never refused `E-DECLARE-MIXED` for the keys
-  the first one wrote (`schema`, `[project]`, `[allocator]`). `E-DECLARE-MIXED` is refused only against a
-  configuration the default branch holds, and its `next:` names the diff that shows the change in flight against
-  that branch, `git diff <default ref> -- .tessera/registries.toml`, `origin/main` with a remote, `main` in Local
-  mode: `git diff -- <file>` shows nothing for an untracked file, nor for a staged or committed change.
+  declare` adds its Registry to it, as the first declaration did.
 - **A printed command never destroys work, never commits or pushes a file that it does not name, and runs to its end.**
   Work is what no commit holds: an edit, a staged version, an untracked file, an ignored one. Where no command can keep
   the three promises, the line says in words what to do, and holds no such command. A command that follows words in its
@@ -2826,8 +2803,6 @@ RUL-167.5, as `init` asks (ADR-26.2.23). Built on 2026-11-18.
   - `setup detect`'s line for a file another template numbers names both templates: `numbered 7 by
     {PREFIX}-{n}.md, not by the proposed {PREFIX}-{n:03}.md`. It compared against the proposed template, so "a template
     this registry does not declare" was false where the Registry declares it.
-  - `fix --plan`'s configuration line reads `; tightened by the working tree: <key>, …`, `the staged tree` for the
-    staged tree, never "the worktree tree".
   - The `offset` refusal of `/v1/brief` names every list `list` takes: `name the list it reads with list, one of
     coverage.case_variants, coverage.equal_titles, cites, cited_by, outside_policy`.
   - `E-MINT-NO-TABLE` says which column it lacks, and when the Global registry declares no aliases column it is
@@ -3154,7 +3129,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     Citations' findings and never `E-ENTRY-UNREGISTERED`, so every commit that changes it is refused, and the one
     route the line offered numbers it for good. The ruling of 2026-11-26 above rejected the move out of the folder,
     which no command runs and which leaves a finished record silent. The exclusion is another act: an edit of the
-    configuration, which lands alone on the Default branch and is read in its review (ADR-8.2), and which the line
+    configuration, told on its pull request and read in its review (ADR-8.2), and which the line
     offers only under its condition. Neither action is the one the order above selects, one granting a number and
     the other editing the configuration, so the code enters the table.
   - **Why only a file listed in `citations.debt`.** The list is the owner's own word, given to `init` or `setup
@@ -3187,7 +3162,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 
   - **What breaks if this is wrong.** With the adoption alone, a page `init` kept as debt blocks every edit, and an agent that
     follows the line numbers it for good. Followed without reading, the second clause leaves a finished record with
-    no number and no finding; the configuration's diff, which lands alone, is the one place that shows it. Widened
+    no number and no finding; the notice of ADR-8.2 is the one place that shows it. Widened
     to every unregistered candidate, the choice would sit on the commonest finding a newcomer meets, a record just
     written by hand, and an agent that reads past the first condition would exclude it.
 
@@ -3391,14 +3366,12 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 
     The second command refuses `E-RETIRE-BY` until the move has landed. With a successor recorded, the line is
     its first clause alone, unchanged; for a file the git index does not hold, `mv` stands for `git mv`.
-  - **Thirteen lines more put a second command after a comma or inside the prose**, and take the same forms:
+  - **Eleven lines more put a second command after a comma or inside the prose**, and take the same forms:
 
     | Code | Before | Ruled |
     |---|---|---|
     | `E-RELINK-STATE`, a released Entry | `adopt the document with tessr adopt: it receives a new id` | `adopt the document, which receives a new id: tessr adopt docs/decisions/DEC-9.md`, the path the one given to `relink` |
-    | `E-DECLARE-MIXED`, two places | `land or undo the configuration change in flight, which git diff origin/main -- .tessera/registries.toml shows, then declare again: tessr setup declare docs/specs --key specs --prefix SPEC` | `see the configuration change in flight: git diff origin/main -- .tessera/registries.toml; then land it or undo it, and declare again: tessr setup declare docs/specs --key specs --prefix SPEC` |
     | `E-HORIZON-MIXED` | `land or undo the configuration change in flight, which git diff -- .tessera/registries.toml shows, then move the horizon: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` | `see the configuration change in flight: git diff -- .tessera/registries.toml; then land it or undo it, and move the horizon: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` |
-    | `E-DETECT-MIXED` | `land the form change of specs in flight first, which git diff -- .tessera/registries.toml shows, then: tessr setup detect specs` | `see the form change of specs in flight: git diff -- .tessera/registries.toml; then land it, and detect again: tessr setup detect specs` |
     | `E-CHECK-START`, a baseline that does not descend from the Horizon | `move the identity baseline first: declare [identity] baseline = 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e and land it alone, then tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` | `move the identity baseline first, declare [identity] baseline = 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e and land it alone, then move the horizon: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` |
     | `E-RETIRE-STATE`, its second route | `to keep the move, land the line on main, then record it: tessr sync, then retire it: tessr retire ADR-3 --reason obsolete --force` | `to keep the move, land the line on main, then record it and retire it: tessr sync && tessr retire ADR-3 --reason obsolete --force` |
     | `E-MIGRATE-FORM`, and the form line of `setup detect` | `correct the citations this form moves in the same commit, and renumber each E-CITE-IDENTITY the fix leaves: tessr fix, then tessr fix renumber --plan <address>=<its new address>` | `correct the citations this form moves in the same commit: tessr fix; then renumber each E-CITE-IDENTITY the fix leaves: tessr fix renumber --plan <address>=<its new address>` |
@@ -4145,10 +4118,8 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
   rule across keys S15, `citations.debt` names each file once (UGD-15, after ADR-1.3's S1 to S14). Its
   characters are matched byte for byte, so `*` in an entry is a character, never a wildcard.
 - **`citations.record` leaves, with no alias.** At schema 14 it is an unknown key, refused `E-CONFIG-SCHEMA` as any
-  is. Removing a key is a change of shape, so this is a schema bump, from 13 to 14, and it lands alone (UG-15.1): the
-  bump's shape renames `citations.record` to `citations.history`, its patterns unchanged, and nothing else. A bump
-  commit holding that rename is a bump alone; one that also adds a `debt` entry, or changes a pattern while renaming
-  the key, is refused `E-CHECK-BUMP`, as any other change beside a bump is. Debt is accepted after the bump lands.
+  is. Removing a key is a change of shape, so this is a schema bump, from 13 to 14 (UG-15.1): it renames
+  `citations.record` to `citations.history`. The notice of ADR-8.2 compares the two lists after the rename.
 - **How Tessera writes `debt`.** One path per line, in byte order, inside the brackets, so that a diff of the list
   shows one line per file accepted or paid:
 
@@ -4307,9 +4278,8 @@ Every answer has a written form (RUL-164.4).
   debt line and the questions with their defaults, and writes nothing; `--json` adds the `"debt"` object above and
   `"grown"`, one `{"path", "added", "before", "after"}` per debt file that grows.
 - **The declaration carries its outcomes.** The entries `setup declare` adds to the three lists are the
-  declaration's own: they do not make the change in flight `E-DECLARE-MIXED`, its `next:` lands them with the
-  declaration in one commit, and the gate reads them from that commit for the declared registries' findings
-  (ADR-8.2).
+  declaration's own: its `next:` lands them with the declaration in one commit, and the gate reads them from that
+  commit (ADR-8.2).
 
 #### 2.25.5. What `check` prints
 
@@ -4516,7 +4486,7 @@ The guide holds what is built, so these are written when the build lands, as sta
 The term is renamed now: what RUL-113 called records is history (RUL-169.7), and the decision records and criteria
 say history wherever they name the outcome. What the build holds keeps its bytes until the build that brings schema
 14, and is rewritten in the commit that builds it: the key `citations.record`, which becomes `citations.history`, in
-ADR-1.2, ADR-7.2, ADR-8.2 (the keys that loosen, the tightening lists, the split order and the bump's comparison),
+ADR-1.2, ADR-7.2, ADR-8.2 (the keys that the notice tells),
 ADR-23.2 and section 2.17; and the `record:` line, `· record` and the JSON fields and value section 2.25.5 renames,
 in ADR-30 and UG-21 too. The amended
 bullets of this record then lose their marks.
@@ -4869,7 +4839,7 @@ which change only where their output is quoted.
 - AC-367 — tessr init with no terminal refuses to decide for the user, --plan prints the proposal and the bytes it would write, and --defaults accepts every default
 - AC-368 — tessr fix and fix --plan print what they rewrite and a count of what they leave, never the findings
 - AC-371 — tessr fix never writes a rewrite onto a removed or retired entry: the finding names the target's state, and fix_plan lists the rewrite unplanned
-- AC-372 — A second setup declare before the configuration's first landing adds to the draft, and E-DECLARE-MIXED names a diff that shows the change
+- AC-372 — A second setup declare before the configuration's first landing adds to the draft
 - AC-373 — retire --plan previews every form of retirement, its help says so, and E-RETIRE-STATE names both routes as commands that run
 - AC-374 — tessr init checks its preconditions before it asks, carries the options it was given into E-INIT-ASK, tells an end of input from no terminal, and its plan never refuses E-INIT-EMPTY
 - AC-375 — brief and resolve read a padded id as check does, and an unknown command names the commands within two edits

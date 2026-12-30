@@ -49,7 +49,7 @@ See: [what adopt numbers and what it refuses](../../../../docs/user-guide/002-ex
 You have three ways, from the narrowest:
 
 - in markdown, write the id as code, between backticks: an id in code is an example;
-- name that one finding in the ignore list, with a reason, when your Default branch already holds it;
+- name that one finding in the ignore list, with a reason;
 - exclude the whole file, when Tessera should read none of it.
 
 See: [ignoring a false positive by name](../../../../docs/user-guide/007-a-commit-refused.md#3-when-the-finding-is-wrong), [where citations are read](../../../../docs/user-guide/008-citing.md#1-where-an-id-is-a-citation).
@@ -118,7 +118,7 @@ See: [judging only what a change can affect](../../../../docs/user-guide/007-a-c
 
 ## 16. The refusal is in a file Tessera should not read at all
 
-Tell it so in the configuration. A file of fixtures or generated text is excluded: it is not read. A changelog is declared history: it is read, and never refused. That change lands on your Default branch first, on its own, and the file after it.
+Tell it so in the configuration. A file of fixtures or generated text is excluded: it is not read. A changelog is declared history: it is read, and never refused. That change may be in the commit that brings the file.
 
 See: [where citations are read, and where they are not](../../../../docs/user-guide/008-citing.md#1-where-an-id-is-a-citation), [which configuration judges your tree](../../../../docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges).
 
@@ -192,11 +192,11 @@ The hook already judges only what your commit can affect. A clone pays once, at 
 
 See: [git settings, history and speed](../../../../docs/user-guide/019-engine-and-command-line.md#2-the-cache), [judging only what a change can affect](../../../../docs/user-guide/007-a-commit-refused.md#5-the-hooks).
 
-## 26. I added a file to `citations.debt`, and the commit is still refused for it
+## 26. I excluded a file, or accepted a finding, and `check` says that my change stops judging it
 
-Your commit changes the outcome lists beside other files, so your Default branch's lists still judge it. Commit `.tessera/registries.toml` alone and land it first, then commit the rest: the notice printed before the findings says how, where you stand. The same holds for `citations.exclude` and `citations.history`.
+It is no refusal. Your commit may change what Tessera judges, and one line then says what is no longer judged, so that a reviewer sees it. Commit, and give the reason in the pull request.
 
-See: [a loosening lands first, alone](../../../../docs/user-guide-depth/007-check-and-the-commit-hook.md#1101-a-loosening-lands-first-alone), [the changes judged by the tree's own configuration](../../../../docs/user-guide-depth/007-check-and-the-commit-hook.md#112-the-changes-judged-by-the-trees-own-configuration).
+See: [what a change stops judging](../../../../docs/user-guide-depth/007-check-and-the-commit-hook.md#111-what-a-change-stops-judging-is-told).
 
 ## 27. A link to a file in a sibling repository is refused
 

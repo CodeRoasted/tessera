@@ -765,9 +765,7 @@ stopped for editing a section nobody cites.
   first-parent chain, a merged branch's, is read in its own configuration too. A Row form change alone is no form step for a section's identity: a re-keyed row's nodes are
   matched by R1 to R3, and a node whose bytes are identical is followed in silence. A form step it cannot prove is a
   break like any other (ADR-8.2).
-- **A step that relocates a Registry and changes its Document form is a form step** (decided 2026-11-23). The commit
-  hook and `check` refuse the pair (`E-CHECK-FORM`, ADR-8.2), but history can hold it, made before that rule or
-  without the hook. The Document forms the step's two sides are read in decide alone, whatever else the step changes:
+- **A step that relocates a Registry and changes its Document form is a form step** (ADR-8.2). The Document forms the step's two sides are read in decide alone, whatever else the step changes:
   - A relocation that keeps the Document form is no form step, and neither is a change of storage kind that keeps it:
     the Row form and the heading-row reading such a change brings belong to the relocation (ADR-8.2), and its nodes
     are followed by R1 to R3, as AC-126 requires.
@@ -1087,7 +1085,7 @@ stopped for editing a section nobody cites.
     a released schema included: a build reads that schema in history, and judges no document of it but for the base of
     `--changed`, by this build's rules (ADR-8.2). Only `[identity] vouched` waives this check (below). That one check, bounded by the current identity baseline, is the
     declaration's whole cost. The tree that declares it is judged with it at
-    once, as a tightening is: C1 has verified it, or accepted its waiver, in that very run, so nothing unverified is
+    once: C1 has verified it, or accepted its waiver, in that very run, so nothing unverified is
     read, and the commit that lands it, the first baseline of a history no build reads among them, passes its own
     gate. Landed, the identity baseline is the Desired state's, trusted
     as the rest of it is, and never verified again.
@@ -1274,7 +1272,7 @@ stopped for editing a section nobody cites.
     behind S is known only from the Ledger), an Entry shape's rollout baseline (never behind S), the first adoption's
     removal read (ADR-5.2), and the Reset floors (ADR-13): a floor whose purge read a commit at or behind S is not
     read. Absent, S is the root, and every read is as before. There is no start per Registry: the registries cite one
-    another, so they share one past (RUL-158.2). The key is new, so it arrives with a schema bump, which lands alone
+    another, so they share one past (RUL-158.2). The key is new, so it arrives with a schema bump
     (ADR-1.2).
   - **Not the identity baseline, and why two keys** (accepted, RUL-158.2). The identity baseline D preserves verdicts:
     it is verified so that reading from it changes none, and a team moves it often, at each `baseline_candidate`, to
@@ -1293,8 +1291,8 @@ stopped for editing a section nobody cites.
     descends from the current start (below); the identity baseline, when declared, descends from S; `check --tree S`
     passes the identity baseline's verification at S; and every Ledger is caught up to S, every move, relink and
     removal that S's first-parent history proves being recorded by `tessr sync` (`next: tessr sync`). A move lands
-    alone: anything else in the same commit is refused `E-CHECK-START`, its parts named in ADR-8.2's order, the move
-    last.
+    alone, since it frees numbers: anything else in the same commit is refused `E-CHECK-START`, its `next:` landing the
+    rest first, then the move.
   - **Never back** (RUL-158.3). A move to a commit that does not descend from the current start is refused
     `E-CHECK-START`, `found` `<new sha12>, which does not descend from the horizon <current sha12>`. On a
     configuration that declares it, the `next:` is `tessr fix`, which writes the current start back into the working

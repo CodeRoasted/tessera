@@ -25,9 +25,19 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   `fail`).
 - **It judges the merge commit** on a pull request (RUL-63): the checkout's `HEAD`, the tree the
   default branch would hold if it merged now; on a push to the default branch, the pushed commit.
-  C2–C4 judge with the Desired state, as on every clone; a commit that only declares registries is
-  judged with its own configuration (ADR-8), so the pull request that declares a Registry gets the
-  verdict its merge will get.
+  That tree is judged with its own configuration, as every tree is (ADR-8.2), so a pull request gets
+  the verdict its merge will get.
+- **It shows the reviewer what the pull request stops judging** (AC-draft-2b4b1f-2). Where `check`'s `--json`
+  holds a `configuration.loosens` that is not empty (ADR-8.2), the Action prints one `::warning` at its first line in
+  `.tessera/registries.toml`, before every other annotation and under both values of `on-findings`. GitHub shows it on
+  the pull request, under that line in the files that it changes. The conversation tab does not show it.
+  - **One warning holds every part**, an accepted finding with its reason among them. A runner sends ten warnings a step
+    and 4,096 characters of each, and drops the rest in silence. So the text opens with the number of its parts, stops at
+    the last whole one that fits, and says how many it leaves: `and 3 more, which tessr check prints`. It names keys and
+    files, since a line of the merge commit may stand elsewhere in the branch.
+  - **It needs no token that writes**, so a pull request from a fork shows it too. Where a forge holds the workflow of a
+    first contributor until a person starts it, no verdict of any kind shows before.
+  - **What breaks if this is wrong.** Said in the job's log alone, no reviewer of a green pull request reads it.
 - **Full history**: the documented checkout sets `fetch-depth: 0`, and `check` in any shallow
   repository exits 2 `E-CHECK-SHALLOW` before judging (RUL-62).
 - **Severity** (RUL-82, RUL-86): `on-findings: fail` (the default) makes `check`'s exit code the
@@ -74,7 +84,7 @@ cannot be skipped runs where the change lands: on the pull request and on the de
 - **A fresh CI clone pays the full attribution build** each run unless it restores the Derived index.
 - **The trigger set is the cost driver**: one checkout, one install and one `check` per job; a
   repository narrows its `on:` block or runs its own runner.
-- **Non-goals**: no pull request comments, no other CI system (they run the
+- **Non-goals**: no pull request comments, which need a token that writes, no other CI system (they run the
   same commands by hand).
 
 ## 5. Alternatives rejected
@@ -93,3 +103,4 @@ cannot be skipped runs where the change lands: on the pull request and on the de
 - AC-116 — One build
 - AC-117 — Platforms
 - AC-123 — CI severity
+- AC-draft-2b4b1f-2 — The Action shows on the pull request itself what the change stops judging

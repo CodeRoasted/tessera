@@ -393,7 +393,7 @@ class Outcome:
     """The tree whose own outcome lists judged it, on an outcome-only change (ADR-8.2, AC-141): `worktree`, `staged` or
     `commit`; None, and absent from the wire, on every other judgement."""
     outcome_held: dict[str, Any] | None = None
-    """The outcome notice (UGD-7.1.10.1): `{"lists", "next"}`, the outcome lists the judged tree changes beside other
+    """The outcome notice (ADR-8.2): `{"lists", "next"}`, the outcome lists the judged tree changes beside other
     files, which the Default branch's lists judge until the configuration lands alone, and the landing that does it;
     None, and absent from the wire, on every other judgement."""
     foreign: foreign_scopes.Judged | None = None
@@ -1360,7 +1360,7 @@ def outcome_differs(desired: dict[str, dict[str, Any]], judged: dict[str, dict[s
 
 
 def _outcome_held(listed: list[str], where: Landing) -> tuple[tuple[str, ...], str]:
-    """The outcome notice (UGD-7.1.10.1): the outcome lists of `listed`, which a tree changes beside other files and
+    """The outcome notice (ADR-8.2): the outcome lists of `listed`, which a tree changes beside other files and
     so judges with the Default branch's lists until the configuration lands alone, and the `next:` that lands it alone
     where the user stands (`split_next`), the other files after it, whatever git operation is under way, since the
     notice refuses nothing."""

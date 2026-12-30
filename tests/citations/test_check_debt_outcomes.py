@@ -196,7 +196,7 @@ def assert_the_notice_first(code: int, printed: str) -> None:
 
 
 def test_ac393_a_debt_entry_beside_another_file_prints_the_outcome_notice_before_the_findings(world, tmp_path):
-    """UGD-7.1.10.1: the full check, refusing a debt entry staged beside another file, prints one notice, before the
+    """ADR-8.2: the full check, refusing a debt entry staged beside another file, prints one notice, before the
     findings, that the configuration lands alone first, with the landing as its `next:`; that `next:` followed, the
     configuration committed alone and pushed, then the other file, each commit passes the hook."""
     clone = mixed(world, tmp_path, "debt-notice", "clean.md", "Still nothing cited.\n")

@@ -94,8 +94,7 @@ From the narrowest way to the widest:
 1. In markdown, write the id as code, between backticks. An id in code is an example. Or take its line out with a
    directive that says why, `tessr:ignore <reason>`, in a comment on that line, in any file (UG-8.7). Both work in the
    commit that writes the line.
-2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason, when your Default branch already
-   holds the finding. The item applies once that branch holds it too:
+2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason:
 
    <!-- replay
    git rm -q --cached docs/decisions/expiry.md && rm docs/decisions/expiry.md
@@ -119,8 +118,8 @@ From the narrowest way to the widest:
    reason = "A quotation of a former project's numbering, kept verbatim."
    ```
 
-   Land the change to the list alone. An item names one finding, never a whole code, path or pattern, and `check`
-   lists what it ignores:
+   The item may stand in the commit that brings the finding, and your reviewer reads its reason on the pull request. An
+   item names one finding, never a whole code, path or pattern, and `check` lists what it ignores:
 
    <!-- replay: shows tessr check 2>&1 | grep ignored -->
 
@@ -130,7 +129,7 @@ From the narrowest way to the widest:
    ```
 
 3. Exclude the whole file with `citations.exclude`, or declare it history with `citations.history` when it is a
-   changelog whose old ids must stay (UG-2). That change lands on your Default branch first, on its own.
+   changelog whose old ids must stay (UG-2), in the same commit. `check` says what it stops judging.
 
 No flag, environment variable or hook option silences the check. git lets you skip a hook, and the finding then goes
 into your commit, where CI or the next `tessr check` refuses it.

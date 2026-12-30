@@ -94,112 +94,107 @@ with, including on the commits that change the configuration itself.
   stamp is a block, one fact per line: the coordinate, the configuration that judged (the line every verb prints,
   below), then `ledgers:` and each Ledger head read, one line per Registry in key order. `--json` carries the same facts
   as fields, in a shape the text layout never changes.
-- **Which configuration: structure from the Judged tree, leniency from the default branch.** C1 judges the
-  Judged tree's own `.tessera/`. C2–C4 judge with the **Desired state**, the default branch's configuration, as
-  `resolve` and the allocator do, except for **structure**, what a Registry is, where it lives and what its
-  addresses are: its declaration or its removal, its prefix, its storage, its Document form and Row form, and the
-  schema the configuration is written in. A tree is judged by the
-  structure it declares, so a pull request gets the verdict the default branch will give once it lands, never a
-  green that the merge turns red. A key that loosens judging (`check_links`, an Entry shape and its `cited_from`,
-  `citations.exclude`, `citations.history`, `links.untracked`) is read from a branch only for a Registry that branch declares, and
-  `policy.*` never is; any other such change takes effect once it lands, in its own commit, and the documents it
-  governs follow, so a branch never grants itself leniency. `citations.exclude` stays such a key: it takes files
-  out of the Citation scope, so a branch that set it would silence its own findings.
-- **A tightening is read from the tree** (from a usage audit of UG-8.1). Each such key
-  is decided on its own, per Registry where it is a Registry's: the Judged tree's value is read when it only
-  tightens the Desired state's, else the Desired state's is, as above. A value only tightens when it judges a
-  superset of what the old one judged, decided on the configuration text alone:
-  - `citations.history` and `citations.exclude`: the tree's list is the Desired state's with entries removed, every
-    pattern compared as a string, order ignored; a pattern rewritten, even to a narrower one, is a removal and an
-    addition, and an addition loosens;
-  - `check_links`: `false` in the Desired state, `true` or absent in the tree;
-  - a Registry's `cite_separator`: `"written"` or absent in the Desired state, `"either"` in the tree, which reads
-    every token the Desired state reads and more (*amended* on 2026-12-09; decided, not built; ADR-4.2 reads the
-    Registry's other id keys from the Desired state);
-  - an Entry shape: one added to a Registry that declares none, or a shape that tightens the Desired state's in
-    every key (from a usage audit of UG-14.1). The two shapes are compared key by key on their
-    parsed values, each default written out (`enforce` `"all"`, `headings` `"open"`, `required` `true`), strings
-    byte for byte, lists as sets, and the tree's tightens when at least one key differs and each key is:
-    - `enforce`: equal, or `"new"` raised to `"all"`; `headings`: equal, or `"open"` made `"closed"`;
-    - `max_lines`, `max_bytes`, `section_max_bytes`, `max_sections`, `max_entries`, and each section's `max_lines`
-      and `max_bytes`: equal, added, or lowered;
-    - `cited_from`: equal, a subset of the Desired state's, or, for a durable Registry, added where none was (absent,
-      a durable Registry is cited from anywhere; a temporary one's default is no list to compare, so it stays
-      absent);
-    - `sections`: each of the Desired state's sections, identified by its `title` and `label` as written, is in the
-      tree's, the Desired state's in the same relative order, its `required` kept or raised from `false` to `true`;
-      a section the tree adds is a tightening only where the Desired state's `headings` is `"open"`, since under
-      `"closed"` it admits a heading that was refused;
-    - `fields`: each of the Desired state's fields, identified by its `name`, is in the tree's with the same
-      `value`, its `required` kept or raised, its `values` and `cites` equal or a subset, or `cites` added where none
-      was; a field the tree adds is a tightening, since declaring a field changes the value of no other.
-
-    Any other difference, a section or field removed, renamed or given another kind, a list widened, makes the whole
-    shape no tightening, and the Desired state's shape judges the tree. The shape is decided as one unit, never key by
-    key within it: read in part from each side, it would be a third shape that neither declares. Each rule above
-    only adds findings: a required item more, a cap lower, a place fewer, a heading refused that was not, a value
-    judged that was not;
-  - `policy.*` never.
-
-  A removed pattern can only shrink the set of files the list matches, links judged are judged more, and a shape
-  added only adds findings, so the tree read for a tightening never passes what the default branch refuses once it
-  lands. The stamp names every key read so, `; tightened by the <tree> tree: <dotted key>…`, so a reader sees which
-  configuration judged them. A tightening is no kind of its own: it may ride in any commit, beside a bump, a relocation, a declaration
-  or a form change, none of which counts it as another change, and a loosening beside it still takes effect only
-  once it lands. The ignore list already works so, read as the intersection of the tree's and the default
-  branch's (UG-7.3).
-  - **What breaks if this is wrong.** Read from the default branch, removing a history pattern, re-enabling links or
-    adding a shape passes on its branch and turns the default branch red at the merge, the green this section
-    exists to prevent, and a revert of a loosening behaves the same. For a shape it is worse: a required field added
-    to a landed shape passed its branch, turned the default branch red at the merge, and the commit that removes the
-    field is a loosening, judged by the shape that holds it, so under required checks no gated commit undoes it
-    (verified in a usage audit of UG-14.1). Read too widely, a branch that edits a shape both ways would judge itself by
-    the half it loosened; the closed list above, with no tightening for anything it does not name, only ever delays
-    a change.
-  - **A notice for an edit that mixes tightening and loosening**: such a shape is
-    read from the default branch, so the staged tree cannot show what it will refuse once it lands. `check --tree
-    staged` and the commit hook, on a branch other than the default branch, as for `notice[draft]` and
-    `notice[move]`, then print, in the advisory class of the age and links notices, `notice[shape]: this change edits
-    registries.<key>.shape; read from the default branch until it lands, then it refuses <ids>`, the ids those of
-    the Judged tree's entries the tree's own shape refuses and the Desired state's does not, a function of the
-    tree and both configurations, and changing no exit code. It is worth having there, and only there: a pure
-    tightening is read from the tree and its findings are the gate itself, so a notice would repeat them. **What
-    breaks without it:** a mixed edit is green on its branch and red on the default branch at the merge, by the
-    entries it tightens, with no line telling the author before it lands.
-  - **The way back for a team already there.** The commit that fixes the entries the landed rule refuses, which
-    its findings name one by one, passes the gate; it is the one gated way, since the removal is a loosening and
-    an ignore entry is read as the intersection of the tree's list and the default branch's (UG-7.3). Where that
-    fix cannot be written now, the removal lands once outside the gate, by the forge's administrator merge, and
-    is then reviewed as any loosening is. With the rule above, a shape tightened on a branch is red on that branch,
-    so the state is not reached again through the gate. Read by meaning instead of by text, a pattern
-    rewritten to a narrower glob would be accepted at once, but deciding globs' inclusion is a matcher's question no
-    two implementations need to agree on; the text rule is conservative and only ever delays a change. This build reads four kinds
-  of structural change from the tree, each in a commit that holds no other kind: the schema bump, the relocation,
-  the declaration, a prefix change being the declaration's prefix case, and the form change, below. Only the
-  judging follows the tree: the allocator, convergence and every side effect read the Desired state (ADR-1).
-  - *Amended* on 2026-12-09 (RUL-208): **a fetch is no side effect on what others
-    read.** It writes this clone's view alone, so it reads the Coordinate before it fetches and, while a bump is still
-    in flight after it, the configuration the bump is judged with (the schema bump, below).
-- **The schema bump** (RUL-77): when the Desired state is of an older schema than this tool's, which happens only
-  while a bump is in flight, C2–C4 judge a `staged`, `worktree` or `<rev>` tree with that tree's
-  own configuration, and the stamp says so. A bump that also changes the Registry set,
-  `citations.exclude` or a Document form is refused `E-CHECK-BUMP`: those keys land apart. So is one that
-  differs from the Desired state in `citations.history`, `check_links`, `links.untracked` or an Entry shape,
-  `cited_from` included (RUL-115), unless the difference only tightens: a commit judged by its own configuration
-  never loosens it. A row-form
-  change is not refused (RUL-78). The comparison reads the Desired state's `registries.toml` as plain TOML, since
-  this tool cannot load it. A bump that changes the horizon is refused `E-CHECK-START` (ADR-6.2), and one that changes a
-  Registry's storage path, kind, template or `candidates` `E-CHECK-RELOCATE`, each `next:` landing the bump first, but
-  for a start removed or moved back, which keeps ADR-6.2's refusal and its `next:`, `tessr fix`. The rest of a
-  `storage` table is not compared: a storage a bump changes is judged as a relocation's
-  is, by the tree's own configuration, where an Entry that no longer binds is refused.
+- **Which configuration: the one that the tree holds** (RUL-77). Every arm judges a tree with that tree's own
+  `.tessera/registries.toml`, whatever the tree changes in it. The configuration that judges is a function of the tree
+  and of nothing else. So a branch gets the verdict that the Default branch gives once it lands, and one commit may
+  hold any change of the configuration beside any other, with the documents they govern. The ignore list is
+  the tree's own too (ADR-11.2).
+  - **What guards the numbers is still read from the Default branch**, in this closed list:
+    - *Where the Ledgers and the Default branch are*, `allocator.remote` and `project.default_branch`: read as the mode
+      that the tree leaves reads them (the change of mode, below).
+    - *What a fetch may contact*, `scopes.<scope>.url`: no command fetches an address that only a branch declares. A
+      Citation of such a scope is unverified (ADR-33.2.9), and the notice below names the scope.
+    - *What a number is*: a Registry's key is permanent, a prefix that another Ledger records is refused
+      `E-CONVERGE-PREFIX`, and a Registry that holds numbers is not taken away by its table alone (section 2.6 of
+      ADR-23).
+    - *How far back history is read*, `horizon.start` and `identity.baseline`: verified before the tree is judged with
+      them (ADR-6.2).
+    - *Every act*: `mint`, `adopt`, `sync`, `retire` and convergence read the Desired state alone (ADR-1.2), its
+      storage, first numbers, `reused` and `policy` among it.
+  - **What the tree changes** is read against the commit where it left the Default branch: the merge base of the two,
+    so a branch that is behind changes nothing. For the merge commit that CI judges, that commit is the Default
+    branch's. The stamp names each change (ADR-26.2.20), and it refuses none.
+  - **What breaks if this is wrong.** Judged by two configurations at once, each kind of change needs a rule of its own
+    to say which key is read where, what may stand beside it, and in which order a refused commit is split. A branch
+    could then pass and turn the Default branch red at the merge, wherever one of those rules missed a case.
+- **What a change stops judging is told, never refused** (AC-draft-2b4b1f-1). `check` and the commit hook print one
+  notice, before the findings, on every tree but the Default branch's: `tessr: notice[config]: this change stops judging:
+  citations.exclude += drafts/** (3 files); registries.adr.check_links = false (12 files)`. It has no `next:` and changes no exit code. `--json` carries
+  it as `configuration.loosens`, each part with its key, its value, its files and the place where it is written.
+  - **The promise**: where `check` prints no such notice, every file that the configuration before the change judges is
+    judged by the new one as much, by every arm, and so is every path where no file stands yet. Where a Registry
+    *lives* is no part of it: the stamp says `relocates <key>`. Nor are the two keys that say how far back history is
+    read: each has its own gate (above).
+  - **A key is told unless it is known to judge no less.** Every key of the schema has one class, and a key without a
+    class fails the build's own test:
+    - *silent*, since no verdict reads it: `schema`, `project.name`, `project.slugs`, `policy.*`, `mcp.*`, the titles,
+      the descriptions, `counter_start`, `max_age`, and the keys that the list above verifies or reads from the Default
+      branch;
+    - *told when an item is added*: `citations.exclude`, `citations.history`, `citations.debt`, `links.untracked` and a
+      Registry's `storage.exclude`. An item that moves to a list which judges more is silent: from `exclude` to
+      `history`, or from either to `debt`;
+    - *told when an item is removed*: `names`, `global.files` and `storage.include`;
+    - *told in one direction*: `check_links` set to `false`, `cite_policy` from `"strict"` to `"relaxed"`,
+      `candidates = "named"`;
+    - *told when it changes at all*: a prefix, a Document form, a Row form, `lifetime`, `reused`, `project.scope`, a
+      scope's table, a Registry or `[global]` taken away;
+    - *a shape*: silent when it only tightens (below), else told;
+    - *the rest of `storage`* is told by its files: those of the tree that were judged, at the path they had, and are
+      judged less.
+  - **An accepted finding is a part too**: each item that the change adds to the ignore list, or whose count it raises,
+    `ignore += E-CITE-UNKNOWN of DEC-41 in docs/old.md, reason: A quotation` (ADR-11.2).
+  - **It is exact on files, never on patterns alone.** A pattern that a relocation only rewrote is silent while it takes
+    out the files that it took out before. A new pattern that matches no file is told all the same, `(0 files)`: a later
+    change could else add the file in silence. A Registry whose links are not judged, and whose named candidates grow, is
+    told for the same reason.
+  - **A shape only tightens** when each key of it, its default written out, is equal or changed so:
+    - `enforce`: `"new"` raised to `"all"`; `headings`: `"open"` made `"closed"`;
+    - `max_lines`, `max_bytes`, `section_max_bytes`, `max_sections`, `max_entries`, and each section's `max_lines` and
+      `max_bytes`: added or lowered;
+    - `cited_from`: made a subset, or, for a durable Registry, added where none was;
+    - `sections`: each one, known by its `title` and `label`, still there in the same order, its `required` kept or
+      raised. One is added only where `headings` was `"open"`: under `"closed"` it admits a heading that was refused;
+    - `fields`: each one, known by its `name`, still there with the same `value`, its `required` kept or raised, its
+      `values` and `cites` equal or a subset, or `cites` added where none was. One may be added.
+  - **The reviewer reads it on the pull request**, from the Action (ADR-14.2).
+  - **What breaks if this is wrong.** An agent that is refused could exclude the file in the same commit, and nobody
+    would be told that the judge was changed. A refusal instead would cost two landings for each such change, and stop
+    nobody who has the right to write.
+- **A file that a change brings into a Registry is told, not refused, until the change lands** (AC-draft-2b4b1f-3). A
+  candidate that no Ledger row holds is `E-ENTRY-UNREGISTERED` in a staged tree and in a commit, and `tessr adopt` clears
+  it. But `adopt` reads the Desired state, so it cannot number a file that only the change makes a candidate. Such a file
+  is one that the configuration before the change does not make a candidate at that path. `check` then prints
+  `tessr: notice[config]: this change brings 2 files into dec, which no number holds yet: docs/a.md, docs/b.md`, and
+  `  next: once it has landed: tessr adopt docs/a.md docs/b.md --plan`.
+  - `--json` lists the files as `configuration.brings`.
+  - It covers every way a file comes in: a Registry declared, one whose storage, template, `exclude` or `candidates`
+    changes, and the first configuration of a repository.
+  - **Only a file whose one way out is the adoption is told.** One that states a number an Entry holds, that takes an
+    Entry's place, or whose name the template refuses, keeps its finding. So does a Citation of a number that it states.
+  - The commit hook's adoption withholds it, `withheld <path>`, and `tessr adopt` refuses it `E-ADOPT-CONFIG` until the
+    landing. Once landed, `check` refuses it on the Default branch until it is adopted, as after any declaration.
+  - **What breaks if this is wrong.** Refused, the change could never pass whole: its author would land patterns that
+    exclude the files, then the change, then take the patterns out again.
+- **An Entry keeps its file when its storage moves** (AC-draft-2b4b1f-4). The Ledger records an Entry's place below the
+  storage path, so a new path can give that place to another file: `DEC-1`, recorded as `a.md` under `docs/dec`, reads as
+  `docs/a.md` once the path is `docs`. A file that stood at that place before the change is no moved Entry. It is refused
+  `E-ENTRY-UNBOUND` at that file, whatever the change excludes, its `next:` `rename docs/dec/a.md, whose place docs/a.md
+  takes, alone, land it and run tessr sync, then make this change again`.
+  - One case is a move all the same: the former file is gone, and the file at its place holds the bytes it had.
+  - **What breaks if this is wrong.** `DEC-1` becomes another document, and every Citation of it changes its meaning.
+    With the pattern `dec/**` added beside the path, no finding names either file.
+- **The schema bump** (RUL-77). While a bump is in flight the Desired state is of an older schema than this tool's. The
+  tree is judged with its own configuration, as every tree is, and the Desired state's is read as plain TOML, since this
+  tool cannot load it. The stamp says so. The notice above compares the two after the bump's own renames, and where it
+  cannot tell what a storage held, it names the storage. Two things are refused beside a bump, `E-CHECK-BUMP`:
+  a change to `[allocator]`, `[project]` or `[scopes]`, which say what a fetch reads (RUL-208), and a change to the
+  identity baseline, or a history that it does not reach (ADR-6.2). A changed horizon is `E-CHECK-START` (ADR-6.2).
   - **A bump from a released schema may carry documents** (AC-614; decided, not built). ADR-6.2 defines a
     released schema and reads its history, so a document changed beside the bump is judged as in any commit: a section
     it rewrites is `E-CITE-IDENTITY`, a file with no number `E-ENTRY-UNREGISTERED`. The bump itself is one line,
     `schema`. The documents may ride for one reason: a rule the new schema tightens can refuse an Entry the old one
     passed, and the new build can commit its repair neither before the bump, where it judges no tree, nor after a bump
-    it refuses. The keys listed above still land apart, since a configuration never loosens its own judging. Tessera's
-    own bump carries no document (RUL-213).
+    it refuses. Tessera's own bump carries no document (RUL-213).
   - **The number only rises** (AC-615; decided, not built). A build that meets a schema newer than its own,
     in the Judged tree or on the Default branch, is the one out of date: its `next:` asks for a newer `tessr` and leaves
     the file as it is. On a newer Default branch no bump is in flight and nothing is to repair, so every command that
@@ -231,15 +226,10 @@ with, including on the commits that change the configuration itself.
       read as its default, the key turns a waiting draft into `holds no line "drafting"`, exit 0. A command that reads
       the Default branch's file alone, as `tessr init` and `tessr setup validate` do, says to land the bump, never to
       set the number that the working tree already holds.
-    - **No line offers a route the bump has closed.** Until the bump lands, three kinds of route are refused: a change
-      to a key that lands apart, a verb that waits, and an item of the ignore list landed alone. The `next:` of a
-      finding or a notice is written for that state, whichever door prints it.
-      - **An alternative that changes such a key leaves the line** when another repairs the same finding
-        (AC-614 for a cap, AC-611 for the rest; decided, not built). An Entry over its cap is to
-        be shortened, never its cap raised. It is the one action ADR-26.2.24.7 keeps in any state. **What breaks
-        without it:** the schema tightens a cap, `check` offers to raise it, `E-CHECK-BUMP` refuses that and asks for
-        the bump alone, and the bump alone is refused for the cap: a loop.
-      - **Any other closed route says when it opens** (AC-611; decided, not built): `once the schema bump
+    - **No line offers a route the bump has closed.** Until the bump lands, a verb that waits is
+      refused. The `next:` of a finding or a notice is written for that state,
+      whichever door prints it.
+      - **A closed route says when it opens** (AC-611; decided, not built): `once the schema bump
         has landed: tessr sync --plan`. This one is a detour and no loop. A finding already on the Default branch does
         not stop the commit hook from passing the bump, but for an `E-SHAPE-*`, repaired beside the bump, a stale entry
         of a list, removed beside it, and an absent Ledger, whose line is below (`--changed` says why none of them is
@@ -250,175 +240,56 @@ with, including on the commits that change the configuration itself.
         `E-CHECK-LEDGER`, the commit hook's of the bump included, and `tessr setup converge` waits for the bump: a
         loop. The `next:` takes the document out of the tree, lands the bump, then puts it back and adopts it.
       - **A number its history gave twice is declared reused in the bump's commit** (AC-614; decided, not
-        built). The other way out, a move of the horizon, waits for the bump. `registries.<key>.reused` may ride
-        because it loosens nothing there: its owner writes it, the read that needs it verifies its commit (ADR-5.2,
-        RUL-199), and before the Registry's first Ledger nothing else reads it. Once a Ledger stands, that reason is
-        gone, and the key's class alone decides.
+        built). The other way out, a move of the horizon, waits for the bump. The read that needs
+        `registries.<key>.reused` verifies its commit (ADR-5.2, RUL-199).
       - **The state ends when the bump reaches the Default branch**, by a merge, a squash or a rebase alike: the line
         is then the one of any tree. A merge commit that has not landed is still judged with the bump waiting.
-    - **`[allocator]`, `[project]` and `[scopes]` are compared too**, as plain TOML after the bump's own renames, so
-      a bump that `check` accepts declares the Coordinate and the scopes its fetch read.
     - **What breaks if this is wrong.** Every bump's pull request fails at the shipped Action's `tessr system
       fetch`, in every repository, as it does at schema 14. If a writer read the tree, a mint on a bump's branch
       would write the shared Ledger under a configuration that may never land.
     - Its criterion is AC-537.
-- **The relocation** (RUL-92, RUL-104): a tree whose configuration differs from the Desired state only by a
-  Registry's storage path, kind (with what the new kind requires) or file-name template, and by the patterns of
-  `citations.exclude` and `citations.history` rewritten by the same prefix (each list compared as a
-  multiset: the Desired state's patterns, each with the old storage path's prefix replaced by the new, sorted,
-  equal to the tree's, sorted, so no pattern is paired with another and two patterns that rewrite to one text count
-  twice; a pattern the tree keeps as written under the old storage path matches nothing once the files have moved,
-  so it counts as removed, a tightening, and leaves the Desired state's list for that comparison), is judged with
-  its own configuration, the stamp naming the
-  registries it relocates; anything else alongside is refused `E-CHECK-RELOCATE`. `tessr registry move <registry>
-  [--path <path>] [--template <template>] [--plan]` makes exactly that commit: the exact moves
-  that keep every id, the storage rewrite and the exclude rewrite, and the rewrite of every markdown link
-  destination whose target it moves, to the target's new path in the link's own form (RUL-125: a destination is an
-  exact path; a moving Entry's own links are rewritten too, its move still proven, ADR-5.2; a history file and a file
-  outside the Citation scope, neither judged by C5, are listed, never rewritten, and so is every other mention of an
-  old path that the move leaves in place, never one it rewrites), so the commit passes C5 as it passes C2 to C4; an
-  untracked
-  candidate (a draft) stays
-  where it is and is listed, never a refusal (built on 2026-10-29). It replaced `tessr relocate`, which it
-  contains (`--path` alone); one verb moves a Registry, whatever moves. A locator of the other storage kind binds by
-  the number it states, with no Ledger write. That number is read through the former declaration, which only the
-  first-parent history holds: a clone whose history does not reach it, shallow or holding `info/grafts`, cannot
-  judge that Entry, `E-RESOLVE-SHALLOW` (exit 2) with its usual `next:` (`git fetch --unshallow`, or `git replace
-  --convert-graft-file` for grafts), never `unbound` and
-  never a `next:` naming `tessr relink`, as for a move it cannot follow (ADR-5.4). Once the relocation is on the
-  default branch, `tessr sync` from a full clone records each new locator, and every clone binds the Entry from the
-  Ledger alone. **What breaks if this is wrong:** read `unbound`, every Entry of a relocated Registry in a CI
-  checkout of depth 1 is red until `sync` runs, and the `next:` sends the user to relink an Entry that is
-  already bound, a Ledger write that `sync` would have made without a person.
-  - *Amended* on 2026-12-07 (to sign): **`storage.candidates` is a storage key like the others.** From the
-    adoption of a public proposals repository on 2026-12-07: once its Registry `ercs`, declared with `check_links =
-    false`, held entries, a commit setting `candidates = "named"` was judged as an ordinary change, by the Desired
-    state's `"all"`, and passed the commit hook. On the Default branch the file it took out of the Registry,
-    `ERCS/eip-1.md`, was judged as any file of the repository (ADR-5.2), and its 9 dead links were 9 errors no commit
-    had been refused for.
-    - **The rule.** `registries.<key>.storage.candidates` joins the keys a relocation may change, beside the storage
-      path, kind, template and `exclude`, and the keys a redeclaration of a Registry that holds no Entry may change.
-      A tree that changes it is judged with its own configuration and lands alone, as a relocation does; the stamp
-      names the Registry as relocated or redeclared.
-    - **Why with the relocation.** `candidates`, `file_name` and `exclude` all decide which files are the Registry's,
-      and C3 and `check_links = false` read exactly that set. Judged by the configuration
-      it replaces, a change of that set is judged on the files it does not change, and its first verdict comes on the
-      Default branch, the case a tightening is read from the tree for (UGD-7.1.11).
-    - **What breaks if this is wrong.** A commit that passes the hook leaves the Default branch refusing every next
-      commit for files it never touched, and the owner learns of them from a red on a branch that changed nothing.
-- **A migration writes ids in the prefix the tree declares, and waits for a prefix change to land** (decided
-  2026-11-23, built on 2026-12-04).
-  - **It refuses while a prefix change is in flight.** `tessr registry migrate`, any pair, with `--plan` or without,
-    refuses while the working tree declares the Registry under a prefix other than the Desired state's, whether the
-    change is uncommitted or committed on a branch that has not landed. The refusal is `E-MIGRATE-STATE`, located at
-    `.tessera/registries.toml#registries.<key>.prefix`, its `next:` `land the prefix change alone first, then plan
-    again`, and it writes nothing. A prefix change that has landed and not yet converged refuses nothing: the
-    declared prefix numbers the rows, so every Entry binds.
+- **The relocation** (RUL-92, RUL-104) changes where a Registry's files live: its storage path, its kind, its file-name
+  template or its `candidates`. The tree is judged with its own configuration, the stamp naming the registries it
+  relocates.
+  - **`tessr registry move <registry> [--path <path>] [--template <template>] [--plan]` makes such a commit**: the exact
+    moves that keep every id, the storage rewrite, the rewrite of each pattern of `citations.exclude` and
+    `citations.history` by the same prefix, and the rewrite of every markdown link destination whose target it moves, to
+    the target's new path in the link's own form (RUL-125: a destination is an exact path). A moving Entry's own links
+    are rewritten too, its move still proven (ADR-5.2). A history file, a file outside the Citation scope and every other
+    mention of an old path are listed, never rewritten. An untracked candidate stays where it is and is listed.
+  - **A locator of the other storage kind binds by the number it states**, with no Ledger write. That number is read
+    through the former declaration, which only the first-parent history holds. A clone whose history does not reach it,
+    shallow or holding `info/grafts`, cannot judge that Entry: `E-RESOLVE-SHALLOW` (exit 2), never `unbound`. Once the
+    relocation is on the Default branch, `tessr sync` from a full clone records each new locator, and every clone then
+    binds the Entry from the Ledger alone. **What breaks if this is wrong:** read `unbound`, every Entry of a relocated
+    Registry in a CI checkout of depth 1 is red until `sync` runs, and the `next:` relinks an Entry that is bound.
+- **A migration writes ids in the prefix the tree declares.**
   - **Each row states its Entry's id in the prefix the working tree declares.** That declaration is the
-    configuration that judges the tree holding the file, as it judges a relocation (above). While the refusal holds,
-    it is the Desired state's prefix too. Once a draft carries structure (ADR-1.2, the second step), the refusal
-    lifts and the same rule writes the prefix the draft declares.
+    configuration that judges the tree holding the file, so a prefix change may stand in the same commit.
   - **A row's title is its document's name title** (UG-16.2): the root title heading's text less an id lead for the
     Entry's own number. The lead is read in the prefix the working tree declares, in the Desired state's, in each
     former prefix of the Registry (ADR-1.2), or as digits alone. A prefix is followed by `-` in a lead, so at most one
     prefix matches. In a Registry whose former prefix is `CRIT`, `# CRIT-14 — Title` becomes `## REQ-14 — Title`. A
     lead naming another number is kept whole, and an empty name title refuses the plan, `E-MIGRATE-FORM`, as before.
-  - **Why refuse rather than write the declared prefix.** `check` refuses a commit that holds a prefix change beside
-    a relocation or a form change (`E-CHECK-DECLARE`: a declaration lands alone). Applied, the migration would delete
-    every Entry file for a tree no gate passes, and restoring them by hand would be the only way out. Refused, its
-    `next:` names the order that passes, as every refusal that splits a configuration change does (below).
   - **What breaks if this is wrong.** Rows written in the Desired state's prefix, while the tree declares another,
     state a prefix the tree's configuration does not read: a landed prefix no Ledger records yet binds nothing, so
     every Entry is `E-ENTRY-UNBOUND`. A title kept whole carries the old id into every row, as `## REQ-14 — CRIT-14 —
     Title`. That `CRIT-14` is a former prefix token `check` refuses as written, and the rewrite `tessr fix` makes
     leaves the id twice in every row's title for good.
-- **A Registry that holds no Entry is redeclared, not relocated** (from the dry run on a private documentation repository of 2026-11-16). A Registry whose Ledger holds no row, or which has no Ledger, has no Entry for a relocation to keep.
-  A tree whose configuration changes such a Registry's table, its key and prefix kept, is judged as a declaration of
-  it: C2–C4 with the tree's own configuration, the storage path, kind, template, `exclude`, Document form, Entry
-  shape and `check_links` free to change in one commit, nothing else alongside (`E-CHECK-DECLARE`). Its Ledger, when
-  it has one, is read as it stands, so the files of its new storage are candidates for `tessr adopt`, but for a
-  Ledger that has granted no number, which is judged as its initialisation (below). `tessr
-  registry move` of such a Registry writes `check_links = false` when the new folder holds a markdown file, as `tessr
-  setup declare` does (ADR-26.2.19), and removes the old storage folder when it holds no file.
-  - **Its wording** (built on 2026-11-17). The stamp and every message that names the parts of a judged change say
-    `redeclares <key>`: `configuration: staged (redeclares adr)`, and `E-CHECK-DECLARE`'s `the judged tree redeclares
-    adr and also changes citations.exclude`, never `declares adr`, which names a Registry the default branch lacks.
-  - **Its move leaves the old folder's files where they are** (built on 2026-11-17). A Registry with no entry has
+- **A Registry that holds no Entry is redeclared, not relocated.** Its Ledger holds no row, or it has none, so a
+  relocation has no Entry to keep. The stamp says `redeclares <key>`. Its Ledger, when it has one, is read as it stands,
+  so the files of its new storage are candidates for `tessr adopt`, but for a Ledger that has granted no number (below).
+  `tessr registry move` of such a Registry writes `check_links = false` when the new folder holds a markdown file, as
+  `tessr setup declare` does (ADR-26.2.19), and removes the old storage folder when it holds no file.
+  - **Its move leaves the old folder's files where they are.** A Registry with no entry has
     nothing to migrate, so `registry move` never refuses it `E-MIGRATE-STATE` for the files its old folder holds:
     it moves none of them, lists each as `stays: <path> (no entry: adopt it where its registry is, or move it
     yourself)`, and removes the old folder only when it holds no file.
-  - **The commit hook adopts nothing a change in flight would number** (built on 2026-11-17). With
-    `policy.adopt_on_commit`, the hook withholds every candidate of a Registry whose `storage` table the staged
-    configuration changes, as `tessr adopt` refuses it `E-ADOPT-CONFIG` (ADR-26.2.21), printing `withheld <path>: the
-    commit changes registries.<key>.storage; adopt it once the change lands`, and writes no Ledger for it.
-  - **An unregistered candidate of a storage in flight names the order that passes** (built on 2026-11-17). In a
-    staged tree or a commit, `E-ENTRY-UNREGISTERED` of a candidate of a Registry whose `storage` table the Judged
-    tree's configuration changes against the Desired state cannot be cleared by `tessr adopt`, which refuses
-    `E-ADOPT-CONFIG` until that change lands. Its `next:` lands the change without the file, then adopts it, in the
-    rows of ADR-26.2.19's table, the message `Change the storage of <key>`: on the default branch with a remote,
-    `git restore --staged -- <path> && git commit -m "Change the storage of <key>" -- .tessera/registries.toml && git
-    push <remote> <branch> && tessr adopt <path> --plan`, only while the index holds nothing else than that change and
-    no git operation is under way, and in words elsewhere (ADR-26.2.24.2); in Local mode, without the push; on another
-    branch, `git restore --staged -- <path> && git commit -m "Change the storage of <key>" -- .tessera/registries.toml;
-    then land that commit on <branch> (merge or pull request), and adopt again: git fetch <remote> && tessr adopt <path>
-    --plan`; in Local mode on another branch, `(merge or cherry-pick)` and no fetch. The line ends on the plan, which
-    writes nothing and names the adoption: a grant is for good. Several such candidates are named in one `git restore
-    --staged --`, in path order, and adopted in one `tessr adopt`; a File registry's candidate rows name its storage
-    file once. This route is the staged tree's: the restore has nothing to unstage in a commit, so for a commit, as CI
-    judges one, the `next:` is `land the change to registries.<key>.storage without <path> first, then tessr adopt
-    <path> --plan`. Any other `E-ENTRY-UNREGISTERED` keeps its `next:`.
-    - *Amended* on 2026-12-08 (to sign): **the restore names only what the staged tree brings.** From the
-      build of the adoption audit's fixes, where a staged change of `exclude` alone gave a candidate the Default branch
-      already held `git restore --staged -- <that file>`, a restore with nothing to unstage, read as "this file is part of
-      the change". A staged tree places each candidate of the route by what git can do with it. One whose index
-      bytes differ from `HEAD`'s, or that `HEAD` lacks, is **staged**: it goes into the restore, which unstages it,
-      so that the commit hook, judging the changed paths, does not judge it. One that `HEAD` holds and the Default
-      branch does not, brought by an earlier commit of the branch, is **carried**: no restore can leave it out, so
-      the landing reads as a commit's, `land the change to registries.<key>.storage without <path> first`, after
-      the commit; a carried candidate edited and staged is in both. Any other, which the Default branch
-      holds and `HEAD`'s own configuration already refuses, needs nothing: it was there before the change.
-      The route is `[git restore --staged -- <staged> && ]git commit -m "Change the storage of <key>" --
-      .tessera/registries.toml`, then the landing (the push, the merge, or the carried form), then `tessr adopt <path>…
-      --plan` of every candidate of the three the changed storage keeps, in path order; with none, the landing ends it.
-      A File registry's storage file is restored once when any of its candidate rows is staged. A commit's route is
-      unchanged. **What breaks if this is wrong:** with the restore kept for a file `HEAD` already holds, the reader is
-      told the file belongs to the change, and on another branch the route lands that file with the change, which the
-      landing's check then refuses with the commit's route: the `next:` leads to a second refusal.
-    - **A file that the change alone makes a candidate is kept out of the Registry first.** `HEAD` holds the file, and
-      its own configuration does not make it one: the new path, template or `candidates` does. No restore can leave it
-      out, `tessr adopt` waits for the landing, and a protected default branch refuses the tree that would land. So the
-      `next:` lands the patterns that exclude it, in the words of a split configuration change (above): on another
-      branch, `land the patterns "dec/notes.md", "other/guide.md" added to registries.dec.storage.exclude alone on main
-      (merge or pull request), then this change`; on the default branch with a remote, `commit the patterns … alone and
-      push it to origin main, then commit this change and push it`. Each pattern is the file's path from the storage
-      path the change declares, its wildmatch characters escaped, in path order. A pattern that names a file outside
-      today's storage matches nothing, and one that also matches an Entry's file leaves it bound, so the first landing
-      passes the gate alone.
-      - A file that `HEAD` binds to an Entry is never excluded. It is a candidate because the change gives the Entry's
-        locator to another file: `DEC-1` is recorded as `a.md`, under `docs/dec`, and under the new path `docs` that
-        locator is `docs/a.md`. While such a file is left, the `next:` gives the Entry a locator of its own first: `land
-        the rename of docs/dec/a.md, whose place docs/a.md takes, alone on main (merge or pull request), run tessr sync,
-        then make this change again`. Renaming `docs/a.md` is no way out: its history still holds that path, and the
-        Entry is then unbound. **What breaks if this is wrong:** with the Entry's file excluded, every check passes and
-        `DEC-1` is another document.
-      - It is the one `next:` of every `E-ENTRY-UNREGISTERED` of that Registry, in a staged tree and in a commit, whose
-        first parent stands for `HEAD`, until no such file is left. The route above then holds for the rest.
-      - For a Registry whose Ledger has granted no number, it names those files alone that keep the projection (below)
-        from deciding: one the template does not number, and each of those that state one number.
-      - A File registry excludes no row, so the `next:` of its row lands the change without it: `land this change
-        without the row RL-2 of docs/more.md on main (merge or pull request), then write it back and adopt it: tessr
-        adopt docs/more.md#RL-2 --plan`.
-      - An excluded file is numbered later by the route `E-ADOPT-OUTSIDE` names: its pattern is removed, that lands
-        alone, and `tessr adopt` numbers it.
-      - **What breaks if this is wrong.** A `next:` that says to commit and land the change is refused by the hook, and
-        by CI where the hook is not installed. Behind a protected branch no route is left.
-  - **A Registry whose Ledger has granted no number is judged as its initialisation** (decided and built on
-    2026-11-29). A Ledger has granted no number when no epoch of it records a row and its counter is
-    `counter_start − 1`. A tree that redeclares such a Registry, of a File or a directory storage, the Global
+  - **A Registry whose Ledger has granted no number is judged as its initialisation.** A Ledger has granted no
+    number when no epoch of it records a row and its counter is `counter_start − 1`. A tree that redeclares such a Registry, of a File or a directory storage, the Global
     registry aside, is judged against the Registry's projection, as an absent Ledger is (below): every candidate of
     its new storage that its template numbers, adopted at its stated number. The projection is used only when it
-    decides everything, on the conditions an absent Ledger's states; otherwise the Ledger is read as it stands,
-    and the route above holds.
+    decides everything, on the conditions an absent Ledger's states; otherwise the Ledger is read as it stands.
     - **After the landing.** The first convergence of the landed change, by `tessr setup converge` or the first
       side effect, writes the projection as the Ledger's next commit, adopting from the landed commit, as it writes
       an absent Ledger's first commit (ADR-5.2). It is a grant like any other, by compare-and-swap (ADR-2.2). When the
@@ -428,67 +299,21 @@ with, including on the commits that change the configuration itself.
       in the clone that holds it is refused `E-MINT-NUMBERING`, since the new storage's files are another numbering
       of the prefix outside the Desired state's storage. The identity of a cited section is judged as ADR-6.2 says
       of a projection: the adoption commit is the landed one.
-    - **Why judge it as a declaration.** A Ledger with no grant has nothing a commit gate protects: no Entry to keep
-      bound, no number to give twice. The route above, applied to files moved by `git mv`, lands the deletion of the
-      old paths with the configuration, so the Default branch holds none of the documents until a second commit
-      adds them, and the clone holds them untracked in between. The route above keeps its place for a projection
-      that decides nothing, such as an unnumbered candidate or a number stated twice.
-    - **The test.** On a clone whose Registry `adr` is declared at `docs/adr` and converged,
-      its Ledger with no row, three records `adr-001-…` to `adr-003-…` moved into `records` by `git mv`, `tessr
-      registry move adr --path records` and `tessr setup detect adr`: `tessr check --tree staged` exits 0, its stamp
-      naming `redeclares adr` and the projection's counter 3, and the commit hook accepts the commit. After the push,
-      `tessr setup converge` adopts `ADR-1` to `ADR-3` at their paths, one Ledger commit, and `tessr check --tree
-      default` exits 0. With a mint made into `adr` from a second clone before the push, the staged check still
-      exits 0, the fetched check of CI refuses each candidate `E-ENTRY-UNREGISTERED`, and the adoption of the one
-      the mint's number names is refused `E-ADOPT-NUMBER-TAKEN`. With an unnumbered file in `records`, the verdict
-      is today's: `E-ENTRY-UNREGISTERED` and the route above.
     - **What breaks if this is wrong.** A projection read while another clone grants a number gives the commit a
       positive verdict its landing does not keep: the Default branch reds until `tessr adopt` runs, and CI's fetched
       check is what refuses it first. No number is ever granted twice: the projection writes nothing, and the
       adoption that follows the landing is a compare-and-swap that refuses a number taken.
 
-  **What breaks if this is wrong:** moving an empty Registry onto its documents takes three commits in an order no `next:` names, the
-  `exclude` that keeps a README out lands after the adoption that numbers it for good, and the links of documents
-  nobody has adopted yet red the first commit.
-- **The declaration**: a tree whose configuration differs from the Desired state
-  only by the registries it adds (a `[registries.<key>]` table, its `storage` table included, under a key
-  and a prefix the Desired state does not declare), and by the prefix of a Registry it keeps or of the Global
-  registry, is judged by C2–C4 with its own configuration, the
-  stamp naming the registries it declares and edits. **The prefix case**: the Ledger already records the old
-  prefix, so in the tree that changes it the old prefix is a former prefix (ADR-1.2), and the commit that changes a
-  prefix carries the rewrite of every old token; a new prefix another Ledger records is refused
-  `E-CONVERGE-PREFIX`, as convergence would refuse it once landed, and the Ledger records the new prefix only when
-  convergence runs on the landed change. A new Registry has no Ledger yet, so it is judged as its
-  initialisation (below). Any other configuration change alongside is refused `E-CHECK-DECLARE`: a
-  declaration lands alone, never with a bump or a relocation. Only the judging changes: the allocator,
-  convergence and every side effect still read the Desired state from the default branch (ADR-1).
-- **A refusal that splits a configuration change names an order that passes, and what landing is** (from the
-  dry run on a private documentation repository of 2026-11-16; built on 2026-11-16, but for `E-CHECK-BUMP`, whose `next:` names the bump before a
-  change to `citations.exclude` or `citations.history`, since this build reads no configuration of the schema before
-  it). The `next:` of `E-CHECK-DECLARE`, `E-CHECK-RELOCATE`,
-  `E-CHECK-FORM` and `E-CHECK-BUMP` lists the parts in the order in which each passes its own gate: a change to
-  `citations.exclude` or `citations.history`, and the patterns added to a Registry's `storage.exclude`, first, since
-  the judgement of a declaration, relocation or form change reads those lists over the whole Registry and is refused
-  while a path they will exclude cites a number its initialisation does not decide, or stands as an unregistered
-  candidate, a tracked `README.md` for one; then the declaration, relocation, form change or bump; then every other
-  key. Patterns added to `storage.exclude` alone are none of those changes: they pass the gate as an ordinary
-  configuration change. A declaration splits none of the three outcome lists from itself: it carries the entries it
-  adds to them (Debt in the gate, above), so its `next:` names every other key after it, and only
-  a relocation, a form change and a bump land the lists first. **A bump always comes first** (built on 2026-11-17): while a bump is in flight this build cannot
-  read the Desired state's schema, so no other part, an exclusion included, can be judged before the bump lands;
-  `E-CHECK-BUMP`'s `next:` names the bump, then the exclusions, then every other key. It says what landing is where the user stands: committed
-  and pushed to the default branch with a remote, committed in Local mode, merged into it from another branch, the
-  rows of ADR-26.2.19's table. A part is landed once the Desired state holds it, so a second part committed on top
-  of an unpushed first is judged against the default branch still, and refused again. **What breaks if this is
-  wrong:** a user follows the `next:` exactly and is refused again, four times in the dry run, until they find the
-  order and the push by hand.
-- **The form change** (decided on 2026-11-11, from the review of UG-8.2): a tree whose configuration differs from the
-  Desired state only by the Document form or the Row form of registries it keeps (the `document` and `rows` tables
-  of a `registries.<key>`; `[global].rows` is no form change, and a `rows` table that changes with a storage kind
-  belongs to that relocation) is judged by C2–C4 with its own configuration, the stamp naming the registries it reforms. Its documents
-  may change in the same commit, and they must: it carries the citation corrections the new form requires.
-  - A form change is no leniency: it changes what an Address means, and every Citation is still judged, under the
-    form the tree declares, so the commit's verdict is the one the default branch gives once it lands.
+- **The declaration** adds a Registry, removes one, or changes the title, the names, the description or the prefix of one
+  that the tree keeps. The stamp names each. **The prefix case**: the Ledger already records the old prefix, so in the
+  tree that changes it the old prefix is a former prefix (ADR-1.2), and the commit carries the rewrite of every old
+  token. A new prefix that another Ledger records is refused `E-CONVERGE-PREFIX`, as convergence would refuse it once
+  landed, and the Ledger records the new prefix only when convergence runs on the landed change. A new Registry has no
+  Ledger yet, so it is judged as its initialisation (below).
+- **The form change** gives a Registry that the tree keeps another Document form or Row form. The stamp names the
+  registries it reforms. Its documents may change in the same commit, and they must: it carries the citation corrections
+  that the new form requires. It changes what an Address means, and every Citation is still judged, under the form that
+  the tree declares.
   - Each commit of a cited section's history is read in the form it declares, and the step that changes the form
     follows a node to its Address under the new form only where the step proves it (ADR-6.2): its heading line and
     body unchanged, or changed by its label alone, or a `section` line of the moves file covering it, as `tessr
@@ -517,11 +342,8 @@ with, including on the commits that change the configuration itself.
     locator of the other storage kind does, when an earlier Row form of the same storage gave that row its recorded
     key, and `sync` records its new locator once landed; any other row, one that states no number among them, is
     unbound until it is relinked.
-  - Any other configuration change alongside is refused `E-CHECK-FORM`, which lists every dotted key that differs:
-    a form change lands alone, never with a bump, a relocation or a declaration. A commit history holds that
-    relocated a Registry and changed its Document form, made before this rule or without the hook, is still read as
-    a form change: its step is a form step (ADR-6.2), and its Citations get the verdicts the same change gives in two
-    commits.
+  - A commit that relocates a Registry and changes its Document form is read as a form change in history too: its step is
+    a form step (ADR-6.2), and its Citations get the verdicts that the same change gives in two commits.
   - Under `--changed`, as in the commit hook, the full check judges a form change (`--changed`, below): the Citations a
     form moves sit in files the commit need not touch.
   - **A form step the follower cannot prove breaks there**, as any step does: its Citation is `E-CITE-IDENTITY` with
@@ -531,11 +353,6 @@ with, including on the commits that change the configuration itself.
   - A heading row a Row form re-keys is followed when its heading line and body are unchanged and it binds by the
     number it states, and its sections follow it by the same rule; a re-keying that rewrites the heading line is
     followed only through the `section` lines `registry migrate` writes or `tessr fix renumber` records.
-  - **What breaks if this is wrong.** Judged by the configuration it replaces, a form change must land alone, and
-    the default branch and every open pull request are red until a second commit corrects the citations, since a
-    commit that carries the corrections is judged by the old form and refused: the green the merge turns red that
-    this section exists to prevent. Judged by its own form with no exact rewrite across the step, every moved
-    Citation would read `E-CITE-SECTION` and be corrected by hand.
 - **A candidate above the view keeps its verdict.** A candidate stating a number above its Registry's Ledger as
   last fetched is still `E-ENTRY-UNREGISTERED`, its `next:` the fetch, never a pass:
   - passing it would be silent, since `check` gives no warning, so a hand-written number would cross the commit
@@ -547,17 +364,13 @@ with, including on the commits that change the configuration itself.
     beside the tree, the Ledger heads and the configuration.
 
   Keeping the verdict costs one fetch, named by the finding itself.
-- **Every verb names the configuration it used**. Every verb
-  that plans or judges states in one line the source it really read, never a uniform claim: the
-  default branch's commit for the verbs that read the Desired state (and, when the working tree's
-  `.tessera/` files differ from that commit's, which ones), the Judged tree's own for `check`,
-  `resolve` and `brief` during a bump, a relocation, a declaration or a form change, both for `registry migrate` and `registry move`,
-  and the working tree for `setup detect`, which proposes declarations against it. For `check` it is the
-  second part of the stamp's line, in short (ADR-26.2.20), and under `--verbose` the stamp's second line, that same
-  line; either is present whenever a configuration was chosen (a run stopped before
-  choosing one, in a shallow clone or on an unreadable configuration, names the arms it did not run). The rule
-  that the default branch is the authority stays; what changes is that no output hides which configuration made it, and none claims
-  the default branch for a verb that did not read it.
+- **Every verb names the configuration it used**, in one line: the Default branch's commit for a verb that reads the
+  Desired state, with the working tree's `.tessera/` files that differ from it; the Judged tree's own for `check`,
+  `resolve` and `brief` wherever it differs from the configuration before the change, a change that only tightens
+  included; both for `registry migrate` and `registry move`; and the working tree for `setup detect`, which proposes
+  declarations against it. For `check` it is the second part of the stamp's line, in short (ADR-26.2.20), and under
+  `--verbose` the stamp's second line. A run stopped before it had a configuration, in a shallow clone or on an
+  unreadable one, names the arms it did not run.
 - **One configuration selection.** `resolve`, `brief`, `fix`, `fix renumber` and the language server choose the
   configuration as `check` does, so an editor's hover never contradicts its diagnostics and a rewriter
   rewrites exactly what `check` reports. `fix renumber` and `fix confirm` write their lines into the
@@ -613,8 +426,8 @@ with, including on the commits that change the configuration itself.
   Judged tree nor a directory holding one, is not judged, neither its target nor its fragment; a destination that
   matches and is tracked is judged as every link is. So a broad pattern cannot hide a broken link to a document
   the repository holds. `--json` lists each link left unjudged so under `untracked_links`, and a line printed
-  before the stamp, after `history:`, counts them (UG-7.1). The key loosens judging, so it is read as the other such keys are (below): a pattern added takes effect
-  once it lands, a pattern removed is a tightening.
+  before the stamp, after `history:`, counts them (UG-7.1). A pattern added is told as what a change stops judging
+  (above).
   - **Why not an ignorable C5 code.** A site or a report is a class of targets, not one false positive: an ignore
     entry names one finding by path, address and count, so a generated site would need one entry per link, each
     stale at the next regeneration.
@@ -625,9 +438,7 @@ with, including on the commits that change the configuration itself.
 - **A Registry may leave its own links unjudged, visibly.** A Registry
   declaring `check_links = false` (schema 7) has the links written in its files (every file under a
   directory Registry's storage path, a File registry's one file) left out of C5; a link from any other file
-  into its files is still judged, target and anchor. The key is read as C2–C4 read the configuration, so a
-  declaring commit is judged by its own and a Registry declared with the key never reds on its first
-  commit. `tessr init` and `tessr setup detect` write `check_links = false` for every Registry they discover over
+  into its files is still judged, target and anchor. `tessr init` and `tessr setup detect` write `check_links = false` for every Registry they discover over
   existing documents (a drafted Registry whose folder already holds a markdown file); a Registry drafted
   over an empty folder is judged from its first link. The judging is off only where it is declared, and
   `tessr status` names every such Registry in a notice (ADR-1.2), with the count of its links C5 would
@@ -737,8 +548,7 @@ with, including on the commits that change the configuration itself.
     and form, the grant day its Ledger row records and the configuration's registries; never on another Entry. So
     selecting entries by path before judging gives exactly the findings that filtering by location after judging
     gives: for a directory Registry, each Entry's file; for a File registry, whose rows share its one file, all its
-    rows or none. The branch notice of a held shape (`notice[shape]`, above) states the whole tree and keeps reading
-    every Entry.
+    rows or none.
   - **A finding's path is carried, never parsed back from its location** (built on 2026-11-14). That path is the one the
     finding was located at, held beside the location text, never cut from the text at its first `:` or `#`: a path may
     hold either. Cut from the text, `docs/adr/a:b.md` reads as `docs/adr/a`, and the commit hook drops that file's
@@ -780,50 +590,8 @@ with, including on the commits that change the configuration itself.
   - **A debt finding is never an error.** It changes no exit code, in every tree and under `--changed`, and it is no
     unfinished notice, since no commit refuses it: an unfinished finding in a debt file whose code debt takes is debt in
     every tree. The ignore list applies first: a finding an applying entry accepts is ignored, not debt.
-  - **The lists loosen as `citations.exclude` does.** `citations.history` and `citations.debt` take the place of
-    `citations.record` wherever this section names a key that loosens, a list a tightening compares (an entry removed
-    tightens; debt entries compared as strings, as patterns are), and a list a split configuration change lands first.
-  - **The outcome-only change**, as ADR-11.2's list-only change. A Judged tree that differs from the default branch's
-    commit only in `.tessera/registries.toml`, and there only by entries added to or removed from `citations.exclude`,
-    `citations.history` and `citations.debt`, is judged with its own three lists. It holds no finding the default
-    branch does not hold, so what it adds classifies a finding already there, and its diff is the lists alone,
-    reviewed alone. **What breaks without it:** a commit that adds a debt entry is judged by the lists it replaces,
-    and the findings it classifies refuse it, so a default branch that holds them can never accept them as debt
-    through the gate.
-    - **Measured against the Default branch, never the base** (decided on 2026-11-30, no change to the build). A
-      branch whose earlier commits differ from the Default branch is no outcome-only change, wherever its last
-      commit changes the lists alone, so the lists it adds wait until they land, and the full check refuses it meanwhile
-      for the findings they would classify, `E-CITE-STALE` among them. The commit hook leaves out those that `HEAD`
-      gives in files the commit does not change (`--changed`, above), as it does with no list touched. Measuring the
-      change against the base, `HEAD` for the commit hook, would make the lists classify them; it is not done.
-      - **What breaks if it were done.** CI judges the merge (UG-11.1), whose first parent is the Default branch: the
-        merge differs from it by every commit of the branch, so the lists come from the Desired state, and a finding the
-        commit itself causes in a listed file is debt for the hook and an error for CI. And the invariant goes:
-        the base can hold findings the Default branch does not, made by an earlier commit of the branch committed
-        without the hook or made red by a Ledger act since. A later commit that lists them as debt would classify
-        findings the branch brought, new debt in a file that held none, which RUL-168.2 refuses.
-      - **The route that passes.** A finding the branch brought is fixed in the branch: `E-CITE-STALE` carries its
-        exact rewrite, `tessr fix`. A finding the Default branch already holds is listed as debt by a commit of the
-        lists alone, made on the Default branch or merged into it first, as every loosening lands (above); the
-        branch then merges it.
-    - **The notice of a list that waits goes with a refusal.** When a change adds to a list beside anything else, a run
-      that refuses it prints `notice[config]` before the findings, its `next:` landing the lists alone first. The full
-      check does, and so does the hook where a finding refuses the commit. A commit the hook passes prints none: git
-      makes it at once, so a `next:` that splits it could no longer be followed as printed, and the lists count as soon
-      as that commit reaches the Default branch. Before that, the full check, by hand or in CI, refuses the finding with
-      the notice beside it, so nobody reads the entry as counted.
-  - **A declaration carries its own outcomes.** A declaration that adds a Registry (above) may also add entries to the
-    three lists, and is not refused `E-CHECK-DECLARE` for them, whether or not it also removes another Registry: the
-    entries are read for the added Registry's findings alone, so the removed one's tokens, judged with the Desired
-    state's lists, gain nothing from them. A tree that edits or redeclares a Registry the Desired
-    state holds carries none: its list entries split as before, `E-CHECK-DECLARE` naming the lists first (AC-345),
-    since what it brings is no new prefix whose findings the entries could be read for alone. The entries it adds are
-    read from the tree for the findings of the registries it declares; every other finding is judged with the Desired
-    state's lists. A finding of a Registry K is a C4 finding whose Citation, name or lookalike is of K (of the Global
-    registry, when the tree adds `[global]`), or a C5 finding located in K's storage. So the commit that declares K
-    classifies the debt K brings, as `tessr init` and `tessr setup declare` write it (ADR-26.2.25), and silences
-    nothing the default branch already holds. A relocation, a form change and a bump keep their split: the lists land
-    first.
+  - **The lists are the tree's own**, as every key is (above). A commit may add a debt entry beside anything else, and
+    the notice names it. An entry counts every finding of its file, whichever Registry it is of.
   - **A stale debt entry is a finding**, **`E-DEBT-STALE`**, exit 1: an entry of the Judged tree's `citations.debt`
     naming a file that holds no debt finding. It is located at the entry's string in `.tessera/registries.toml`
     (`:<line>:<col>`), judged on the full check and under `--changed` alike (above). Its message is `<path> is listed in
@@ -836,13 +604,6 @@ with, including on the commits that change the configuration itself.
     RUL-168.2 refuses.
     - **No entry is stale for a file that was not read**, nor is an ignore item: ADR-40.2.5 and
       ADR-40.2.8 say which files.
-    - *Amended* (built on 2026-11-30): **an entry is stale when its file holds no finding debt takes, counted or
-      not.** A finding of the verdict, a C4 or C5 finding the entry does not count yet, keeps the entry: in a commit
-      that is no outcome-only change, as one beside an edit of another file or on a branch ahead of the default
-      branch, the lists that judge the tree are the default branch's, so the entry counts nothing there, and the
-      full check refuses the commit for the finding alone; the hook passes it when `HEAD` gives that finding in a file
-      the commit does not change. **What breaks if this is wrong:** the owner who lists a file holding
-      findings is told to remove the entry, the opposite of the act that accepts them once it lands.
     - *Amended* (built on 2026-11-30): **an entry naming a folder** is `E-DEBT-STALE` with `found a folder.`, since
       debt is held per file (RUL-169.1) and a file added later is not debt until a configuration change says so. Its
       `next:` is `replace "<folder>" in citations.debt in .tessera/registries.toml with the path of each of its files
@@ -882,11 +643,8 @@ with, including on the commits that change the configuration itself.
         stale for a reason `tessr fix` removes: `a file with no such finding`, as the check its declaration would give
         (ADR-26.2.25.2) finds it; `a file citations.exclude matches` or `a file citations.history matches`, read from
         that configuration's own two lists, the patterns its own answers write included, never from the check's.
-        Until the configuration lands, the check judges a finding already there with the default branch's lists (*A
-        declaration carries its own outcomes*, above), so it never finds such an entry stale; once its lists are the
-        default branch's, the file is not judged and the entry is stale whatever the file holds. A pattern the
-        default branch holds and the written configuration removes leaves the entry needed. `setup detect` drops by
-        the same rule (below). It prints
+        A pattern the default branch holds and the written configuration removes leaves the entry needed. `setup
+        detect` drops by the same rule (below). It prints
         `dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`, one line per entry in the list's
         order, in `setup detect`'s form, since the file holds no finding the gate judges whatever the reason; `--json`
         lists the paths as `"debt_dropped"`, as `detect` does. An entry found `no such file` or `a folder` is kept:
@@ -903,15 +661,12 @@ with, including on the commits that change the configuration itself.
         new debt in a file that holds none, which RUL-168.2 refuses. Read from the check alone, the two list reasons
         would keep an entry a `--history` or `--exclude` answer covers: the declaring commit passes, and the entry is
         refused `E-DEBT-STALE` at the first full check after the landing, on a commit about something else.
-  - **A debt file moved whole keeps its debt.** An entry the Judged tree rewrites from an old path to a new one, where
-    the Judged tree no longer holds the old path and the new path's blob equals the old path's blob at the base
-    (below), is read from the tree: the same text at a new place is the same debt. A move that also edits is two
-    commits, the move first. `registry move` and `registry migrate` rewrite every debt entry naming a file they
+  - **A debt file that moves takes its entry along**, in the commit that moves it. `registry move` and `registry migrate` rewrite every debt entry naming a file they
     rename, in the write that renames it, as they rewrite the `exclude` and `history` patterns. `tessr setup detect`
     carries an entry over the same way (decided and built on 2026-11-29): where the working tree no longer holds a
     path `citations.debt` lists and holds that path's blob at `HEAD`, unchanged, at a new path, as `git mv` leaves
     it, the configuration detect writes lists the new path in the old one's place, and prints `carried debt: <old> ->
-    <new>`. A move that also edits is not carried, as above. `E-DEBT-STALE` of such an entry names it: `next: <old>
+    <new>`. A move that also edits is not carried. `E-DEBT-STALE` of such an entry names it: `next: <old>
     moved whole to <new>, which keeps its debt: tessr setup detect`. In the same write, applying ADR-26.2.21's rule
     that `detect` writes no change the gate refuses, `detect` drops each `citations.debt` entry its proposed
     configuration leaves holding no finding, the file present, and prints `dropped debt: <path> (no finding left)`:
@@ -938,8 +693,7 @@ with, including on the commits that change the configuration itself.
     `this commit` names the staged tree, `the working tree` the working tree, `commit <sha12>` a revision; the counts
     are the file's totals at the base and in the Judged tree; a count of 1 takes the singular, `adds 1 finding`. A
     commit that pays one finding and adds another prints `adds 1 finding … (14 → 14)`. A file whose debt only falls
-    prints nothing. The notice changes no exit code, and the commit hook prints it on a passing commit, as it prints
-    `notice[shape]`. Under `--changed` the files read are those holding a debt finding the run judges or a path the
+    prints nothing. The notice changes no exit code, and the commit hook prints it on a passing commit. Under `--changed` the files read are those holding a debt finding the run judges or a path the
     change set holds; a file whose debt grew holds a new finding in that set, so the lines are the full check's.
     **Its cost** is two restricted runs, each over those files alone, the Judged tree's and the base's, on a commit
     where one of them holds debt, and none on a commit where none does: a debt file whose text did not change can
@@ -957,8 +711,8 @@ with, including on the commits that change the configuration itself.
   it binds each declaring row but those that a `draft` line names, which are drafted as beside a Ledger. The projection
   is used only when it decides everything the Judged tree gives that Ledger: convergence would write it without refusal
   (no number found twice, none at or below a floor, no prefix another Ledger records, no name the template refuses), every
-  candidate in the Registry's storage is one of its rows or is named by a `draft` line of the tree's Moves file
-  (ADR-34.2.9), and every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number
+  candidate in the Registry's storage is one of its rows, is a file that the change brings in (above) or is named by a
+  `draft` line of the tree's Moves file (ADR-34.2.9), and every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number
   its history removed included (ADR-5.2; built on 2026-11-16), whose Citation is then judged removed. Every verdict it
   gives on that Registry is then a positive one (an adopted Entry is bound, a Citation of it resolves, its sections are
   judged as usual), and the Registry's Ledger line names the projection's counter and adopted ids. Otherwise the run
@@ -1036,45 +790,28 @@ with, including on the commits that change the configuration itself.
     either side is reported, and the conflict is reported once, `E-CHECK-CONFLICT`. **What breaks if this is wrong:**
     in a File registry of heading rows, a conflict gave `E-FORM-ROWS` beside `E-CHECK-CONFLICT`, a level-1 heading
     read from git's own marker, and its `next:` told the user to make git's text a row heading.
-- **A commit that repairs a refused Desired state is judged by its own configuration** (built on 2026-11-18;
-  RUL-167.2, RUL-167.10). When the configuration of the default branch, as last fetched, is refused by validation, or
-  its bytes are not TOML (decided, not built: RUL-174.3), and its schema is neither older than this tool's, a bump in
-  flight, nor newer (both keep their rule, above), `check --tree staged`, `check --tree worktree`, the commit hook
-  and CI judge a tree whose own configuration validates by that configuration, as they judge a declaration, and
-  report the default branch's refusal as one notice, `tessr: notice[config]: the default branch's configuration is
-  refused (<code> at <key>), and this tree repairs it: land it`, `  next: ` the landing of ADR-26.2.19's table. The
-  keys that loosen judging (ADR-1.2: `check_links`, a Cite-from policy, a shape's `enforce`, `citations.exclude`,
-  `citations.history`, `policy.*`, the ignore list) are read from the newest commit of the default branch's first-parent
-  history, from its tip down to the horizon, whose configuration validated, and take their defaults when
-  there is none: a
-  repair never grants itself leniency, and never loses the leniency the last valid configuration gave. A tree whose
-  own configuration is refused too is refused at its own file and key, its `next:` about that file; the default
-  branch's refusal is located `<default ref>:.tessera/registries.toml#<key>`, so a `next:` never tells the user to
-  repair a key the working tree already holds right. `check --tree default` and `setup validate`, which judge the
-  default branch's configuration itself, keep its own location, `.tessera/registries.toml#<key>` (AC-1, AC-119);
-  the `<default ref>:` location is for a tree judged against it and for the side effects. The repair covers a
-  configuration that parses and that validation refuses: bytes that are not TOML stay refused `E-CONFIG-SYNTAX`
-  before any judgement, as AC-119 states, so such bytes on the default branch are repaired outside the hook, by a
-  push that does not run it. Every side effect, `mint`, `sync`, `adopt`, `retire` and
-  convergence, still refuses until the repair lands, its `next:` naming the route: `repair .tessera/registries.toml and
-  land it: the commit hook judges a repair by its own configuration`.
-  Bytes that are not TOML (decided, not built: RUL-174.3) state no schema and no key: no bump is in flight, so the
-  Judged tree's own configuration judges, whatever schema of this tool it states; the notice reads
-  `(E-CONFIG-SYNTAX at <line>:<column>)`, and the refusal is located
-  `<default ref>:.tessera/registries.toml:<line>:<column>`; the keys that loosen judging, `policy.adopt_on_commit`
-  among them, come from the newest valid commit as for any refusal, so the hook's adoption no longer refuses before
-  `check` runs. **What breaks if this is wrong:** a broken
-  configuration that reached the default branch, by a commit made without the hook or a push from elsewhere, refused
-  every later commit through the hook, the repair included, and the one way out, `--no-verify`, skips the gate.
-- **A fetch during a repair or a change of mode reads the configuration that judges the tree** (AC-381, AC-382),
-  as during a schema bump (RUL-208). It holds for the lazy fetch (ADR-26.2.8) and for `tessr system
-  fetch`. In a repair, the remote is the one the working tree names, and the foreign scopes and the configuration line
-  are those `check` judges the tree with. In a change of mode, all three are those of the mode it leaves, so leaving
-  Local mode fetches nothing. A tree `check` judges by neither keeps its refusal. A lazy fetch that can read no
-  configuration is a fetch that failed: the run answers its first judgement, since a refusal of the fetch never stands
-  in place of a finding. **What breaks if this is wrong:** a repair that cites one id above the clone's view is told
-  that the default branch's configuration is broken, the very thing it repairs, and the citation is never named; and the
-  pull request of every repair fails at the shipped Action's `tessr system fetch`.
+- **A commit that repairs a refused Desired state** (RUL-167.2, RUL-167.10). When validation refuses the Default branch's
+  configuration, as last fetched, or its bytes are not TOML, a tree whose own configuration validates is judged by it, as
+  every tree is. `check` prints one notice, `tessr: notice[config]: the default branch's configuration is refused (<code>
+  at <key>), and this tree repairs it: land it`, its `next:` the landing of ADR-26.2.19's table. Bytes that are not TOML
+  state no key: the notice gives `<line>:<column>`.
+  - **What the repair stops judging** is read against the newest commit of the Default branch's first-parent history, from
+    its tip down to the horizon, whose configuration validated. With none, every item of a list is told. The hook reads
+    `policy.adopt_on_commit` from that commit too.
+  - **A tree whose own configuration is refused too** is refused at its own file and key, its `next:` about that file. The
+    Default branch's refusal is located `<default ref>:.tessera/registries.toml#<key>`, so a `next:` never tells the user
+    to repair a key that the working tree holds right. `check --tree default` and `setup validate` keep their own location
+    (AC-1, AC-119).
+  - **Every act still refuses** until the repair lands, its `next:` `repair .tessera/registries.toml and land it: the
+    commit hook judges a repair by its own configuration`.
+  - **A schema newer than this tool's** is no refusal to repair (the schema bump, above).
+- **A fetch reads the configuration that judges the tree** (AC-381, AC-382) while the Desired state cannot be read, as
+  during a schema bump (RUL-208). It holds for the lazy fetch (ADR-26.2.8) and for `tessr system fetch`. In a repair, the
+  remote is the one that the working tree names. In a change of mode, the remote and the scopes are those of the mode it
+  leaves, so leaving Local mode fetches nothing. A lazy fetch that can read no configuration is a fetch that failed: the
+  run answers its first judgement. **What breaks if this is wrong:** a repair that cites one id above the clone's view is
+  told that the Default branch's configuration is broken, the very thing it repairs, and the pull request of every repair
+  fails at the shipped Action's `tessr system fetch`.
 - **The commit that adds the first configuration is judged by its own configuration** (built on 2026-11-18 for a
   default branch with no commit yet; built on 2026-11-24 for a default branch with history; ADR-1.2, "a draft
   carries structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check
@@ -1086,17 +823,13 @@ with, including on the commits that change the configuration itself.
   branch holds no configuration, and this tree declares the first one: land it`, then the landing `next:`, the row
   of ADR-26.2.3's table the commit being made leaves (`git push origin main && tessr init` on `main` with a
   remote). With no commit yet, the absent Ledger is projected with the day of the commit being made, and the
-  commit is judged as if the default branch held every file of the judged tree (built on 2026-11-24; AC-421). A
+  commit is judged as if the default branch held every file of the judged tree. A
   remote that the clone records no ref of at all, a hosted repository cloned empty, is a default branch with no
   commit yet in the same sense, the branch `HEAD` names (ADR-26.2.3), whether or not `HEAD` has commits of its own,
   none of them on the remote, once the remote, asked, answers that it holds no branch (ADR-26.2.3; built on
-  2026-11-24, the question on 2026-11-25; AC-421). A candidate its
-  initialisation does not adopt, an unnumbered document of a drafted folder, is unregistered and held, as one the
-  default branch holds is with history, never undecided, and stays unregistered until adopted, as the draft says of it
-  (UGD-2), `tessr adopt` giving it the next number (UG-2.1).
-  **What breaks if this is wrong:** `init`'s `next:` adds each drafted folder holding an untracked document to that
-  first commit (ADR-26.2.21), and the hook it installs refused that very commit `E-CHECK-LEDGER`, its `next:`
-  "land the declaration without" the file: on a branch with no commit, nothing lands before it. The hook's
+  2026-11-24, the question on 2026-11-25; AC-421). A candidate
+  that its initialisation does not adopt, an unnumbered document of a drafted folder, is a file that the change brings
+  in: it is told (above), and `tessr adopt` gives it the next number after the landing (UG-2.1). The hook's
   adoption, a side effect, does nothing until the configuration lands, with a remote as on a branch with no commit
   yet. Every side effect but a provisional mint still refuses until the configuration lands, its `next:` that
   table's row for where the user stands, and the editor's reads answer as AC-222 states.
@@ -1158,21 +891,17 @@ with, including on the commits that change the configuration itself.
   breaks if this is wrong:** with the hooks installed by the draft (ADR-26.2.3), every unrelated commit of a clone
   whose draft is not committed yet, or was deleted, is refused `E-CONFIG-SOURCE` until a configuration lands, and the
   one way out, `--no-verify`, skips the gate on the commit that adds the configuration too.
-- **The move from Local mode to a remote, and back, is one commit judged by the mode it leaves** (built on 2026-11-18;
-  RUL-167.2). A tree whose configuration differs from the Desired state only by `allocator.remote` and
-  `project.default_branch`, the change UG-17.4 makes, is a mode change. Its Desired state is read where the mode it
-  leaves reads it: from `refs/heads/<default_branch>` when it leaves Local mode, from the remote's HEAD when it leaves a
-  remote. The tree is judged by that configuration, and the mode change is accepted when the branch the new mode
-  names is the one the old mode read: leaving Local mode, the clone records `refs/remotes/<remote>/HEAD` and it names
-  `project.default_branch`; entering it, `project.default_branch` names the branch the remote's HEAD names. It lands
-  alone, as a declaration does: any other change beside it is refused `E-CHECK-DECLARE`, its `next:` naming the mode
-  change first. Either key changed alone is refused at its key, `E-CONFIG-SCHEMA`, with a `next:` that makes both
-  changes in one commit. Convergence publishes the ledgers once it lands (UG-17.4). The `next:` of `E-CONFIG-SOURCE`
-  for a working tree that locates the Desired state otherwise than the default branch no longer starts with the
-  command that undoes the user's change: `if you are moving to remote origin, change allocator.remote and remove
-  project.default_branch in one commit; to undo the change, put allocator.remote and project.default_branch back as
-  refs/remotes/origin/main has them`. **What breaks if this is wrong:** UG-17.4's route was refused by the hook in
-  either order; AC-19 passed only because its fixture committed with no hook.
+- **The move from Local mode to a remote, and back, is one commit** (RUL-167.2). It changes `allocator.remote` and
+  `project.default_branch`, as UG-17.4 says, beside any other change. The tree's own configuration judges it. Its Default
+  branch and its Ledgers are read where the mode it leaves reads them: at `refs/heads/<default_branch>` when it leaves
+  Local mode, at the remote's HEAD when it leaves a remote.
+  - **It is refused unless the two modes name one branch**, `E-CONFIG-SOURCE`: leaving Local mode, the clone records
+    `refs/remotes/<remote>/HEAD`, and it names `project.default_branch`; entering it, `project.default_branch` names the
+    branch that the remote's HEAD names. Either key changed alone is refused at its key, `E-CONFIG-SCHEMA`, with a `next:`
+    that makes both changes in one commit.
+  - Convergence publishes the ledgers once it lands (UG-17.4). The `next:` of `E-CONFIG-SOURCE` for a working tree that
+    locates the Desired state otherwise than the Default branch starts with `if you are moving to remote origin`, and
+    gives the way back last.
 - **The working tree is judged from `HEAD` to its bytes, as `git commit -a` records them** (built on 2026-11-18;
   RUL-167.2). An Entry's binding in the working tree is proven by the one step from `HEAD`'s tree to the working tree's
   bytes, the untracked candidates added (ADR-26.2.17): a move the index holds, then an edit the index does not, is no
@@ -1223,18 +952,13 @@ with, including on the commits that change the configuration itself.
   output said nothing (an `adopt --plan` that assigned the wrong numbers, a `detect` against a template
   not yet landed, a `citations.exclude` change judged by the old list). One line removes the surprise
   without weakening the rule.
-- A declaration adds rules and loosens none: a new prefix makes more tokens citations, and no existing
-  Registry's forms, exclusions or storage change. A changed prefix loosens nothing either: every old token stays
-  refused, as a former prefix's, until it is rewritten. Judging it with its own configuration is therefore not
-  a branch granting itself rules, and it gives the pull request the verdict the default branch will give
-  once it lands, instead of a green that the first push after the merge turns red.
-- Judging with the Desired state means a branch is never judged against a Ledger that cannot exist
-  yet, and a branch cannot loosen its own rules (a new exclude pattern, a new form) for itself.
-- A schema bump and a relocation are the two commits that cannot be judged by the configuration
-  they replace (measured: the documentation refactor's moves gave 7 `E-ENTRY-UNBOUND` and 72
-  Citation errors by exact `git mv`, and 1 105 `E-CITE-PENDING` when the configuration landed
-  first); judging them by their own configuration, alone, and saying so, judges them instead of
-  waving them through, with no compatibility path to an old schema.
+- One configuration judges a tree, so its verdict is the one that the Default branch gives once it lands. A schema bump, a
+  relocation and a form change cannot be judged by what they replace: the documentation refactor's exact moves gave 7
+  `E-ENTRY-UNBOUND` and 72 Citation errors under the old configuration, and 1 105 `E-CITE-PENDING` when the new one
+  landed first.
+- A loosening is told because a refusal stops nobody who may write in the repository, and each one cost two landings.
+  What a team needs is that no such change passes unseen, and the pull request shows it. A team that wants a second
+  person for each one gives `.tessera/` an owner in its forge.
 - Without the Ledger every Citation would read as unknown; a gate that cannot judge must say so, not
   pass.
 - **`tessr registry move`:**
@@ -1252,11 +976,10 @@ with, including on the commits that change the configuration itself.
     would make the one verb that relocates a Registry fail on a declaration it can rewrite exactly.
   - *A pattern that would match less is listed, not refused*: matching less is the safe direction, more of the tree
     judged, never less, and the listing says it before anything moves. It is not rewritten to a renamed file's new
-    name, since a pattern is rewritten by one rule, its prefix, a function of the pattern and the two paths alone, and
-    `check` accepts a relocation's pattern change only when that same rule re-derives it; a second rule would have to
-    be accepted by `check` too, for a case the user fixes by editing one string in the next commit (AC-247).
-  - *A pattern that would match more is refused*: the relocation's commit is judged by its own configuration, and a
-    pattern that excludes or records more would loosen that judging.
+    name, since a pattern is rewritten by one rule, its prefix, a function of the pattern and the two paths alone. The
+    user fixes that case by editing one string (AC-247).
+  - *A pattern that would match more is refused*: no command of Tessera loosens the judging by itself. A person who wants
+    it edits the pattern in the same commit, and `check` tells it.
 - **The stamp is read, so it is laid out one fact per line** (decided on 2026-11-08). Written as one
   line, it was 569 bytes on this repository's nine registries that day, grew by 43 bytes and its key per
   declared Registry, and put the configuration, what a reader needs first after a red, last. As a block it is
@@ -1267,10 +990,10 @@ with, including on the commits that change the configuration itself.
 
 ## 4. Consequences
 
-- **A configuration change lands in its own commit**; a commit changing `citations.exclude` or a
-  form is judged by the old one.
-- **A bump or relocation commit** is judged by its own configuration, so a defect only the old
-  configuration would show is missed for that one commit; the next commit is judged normally.
+- **A branch can loosen its own judge, in the open.** One commit may exclude a file and break it: the notice names the
+  pattern and the file, and the reviewer decides.
+- **A configuration that cannot be read hides the other findings of the run**, since no other judges the tree: one round
+  more.
 - **Pending citations block cross-branch work**: citing an Entry minted on another branch refuses the
   commit until that branch lands.
 - **The hook is bypassable**; CI runs the same `check` where it cannot be skipped.
@@ -1287,13 +1010,14 @@ with, including on the commits that change the configuration itself.
 
 ## 5. Alternatives rejected
 
-- **A form change judged by the configuration it replaces.** It forced the change to land alone, and every Citation
-  it moved was red on the default branch and on every open pull request until a second commit corrected them.
 - **`validate --tree` beside `check`.** Two verbs that judge a tree.
 - **Accept pending citations on feature branches**, refusing them only on the default branch. The
   hook would need to know its branch, and the default branch could still receive them by merge.
-- **Judge every tree with its own configuration.** A branch would judge itself by rules it grants
-  itself.
+- **Judge a branch's leniency by the Default branch, and its structure by the tree.** No branch loosens its own judge,
+  but each kind of change needs its own rule, its own place among the others and its own refusal, and a commit is split for
+  an order rather than for a fault.
+- **Refuse a loosening beside anything else.** The same two landings, with one rule. An agent that means to hide a
+  finding makes two commits instead of one.
 - **Judge with the previous schema during a bump.** A compatibility path for every key, kept correct forever. Reading
   a released schema in history (ADR-6.2) and at a foreign tip (ADR-33.2.3) is not this path: it asks where the sections
   of that commit stand, and judges none of its documents, but for the base of `--changed` (section 2), which this
@@ -1307,7 +1031,6 @@ with, including on the commits that change the configuration itself.
   document, and no repository set up before it gains one.
 - **A command that writes the bump.** It would write one line, `schema`, and its commit would meet the same judgement:
   it repairs nothing that the reader does not, and needs it all the same.
-- **Land a relocation's configuration first.** The default branch reds until the files follow.
 - **`converge --desired <rev>`**, converging against a commit not yet on the default branch. It writes a
   shared Ledger for a declaration nobody has merged; if that commit never lands, an undeclared Ledger
   holding active rows refuses every side effect on every clone (`E-CONVERGE-REMOVED`), the hazard reading
@@ -1358,6 +1081,9 @@ with, including on the commits that change the configuration itself.
 - AC-74 — `--changed` is the full verdict, restricted
 - AC-75 — The hook judges what the commit records
 - AC-76 — No Ledger, no verdict
+- AC-draft-2b4b1f-1 — What a change stops judging is told in one notice, exact on files, and a silent change judges no less
+- AC-draft-2b4b1f-3 — A file that a change brings into a Registry is told until the change lands, then adopted
+- AC-draft-2b4b1f-4 — A new storage path never gives the place of an Entry to a file that stood there before
 - AC-119 — Judging a schema bump
 - AC-537 — The fetch during a schema bump in flight
 - AC-615 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
@@ -1374,21 +1100,20 @@ with, including on the commits that change the configuration itself.
 - AC-171 — A Registry's links may be left unjudged
 - AC-173 — The links notice of tessr status
 - AC-178 — move leaves untracked candidates
-- AC-294 — check --changed judges an entry's shape only when its path changed, with the full check's findings, and a tightening read from the tree as a full check
-- AC-343 — A refusal that splits a configuration change names an order that passes and says what landing is
-- AC-345 — A Registry that holds no Entry is redeclared in one commit, and adopt waits for the configuration in flight
+- AC-294 — check --changed judges an entry's shape only when its path changed, with the full check's findings, and a change of the configuration as a full check
+- AC-345 — A Registry that holds no Entry is redeclared in one commit, and adopt waits for the landing
 - AC-350 — The working tree and the staged tree give the same findings on the same bytes, and the working tree prints each unfinished finding it allows
 - AC-370 — A dead link whose target the tree's .gitignore excludes says so, and its next line names links.untracked or tracking the file
 - AC-378 — An entry whose form is refused hides no citation of its sections: each one no readable node holds is E-CITE-SECTION, naming the form's refusal
 - AC-379 — The marker lines of a merge conflict are read as blank lines, so a conflict gives E-CHECK-CONFLICT and no finding made of git's markers
-- AC-381 — A commit that repairs a configuration the default branch holds broken passes the hook when its own configuration validates, and leniency comes from the last valid one
+- AC-381 — A commit that repairs a configuration the default branch holds broken passes the hook when its own configuration validates
 - AC-382 — Moving from Local mode to a remote, and back, is one commit that passes the commit hook in the order the guide gives
 - AC-383 — The working tree judges an entry moved in the index and edited in the working tree as git commit -a records it, and names the order that passes
 - AC-247 — A relocation's patterns are judged at each file's old name, and a pattern a renamed file leaves is listed
 - AC-280 — a form change lands in one commit with the citation corrections it requires, judged by the form it declares
 - AC-389 — A commit that adds findings to a debt file passes and says so, counting the findings it adds by identity against its base, never a stored count
 - AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, on the full check and under --changed alike, and a debt file moved whole keeps its debt
-- AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
+- AC-393 — A list of outcomes judges the commit that changes it, beside anything else
 - AC-421 — The commit that adds the first configuration to a repository with history passes the hook, judged by its own configuration, and no next line names that commit again
 - AC-524 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
 - AC-533 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once

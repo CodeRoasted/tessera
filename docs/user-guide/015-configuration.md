@@ -36,7 +36,7 @@ In depth: UGD-15 (every key and rule); detection is UGD-2's.
 4. Run `tessr setup converge`. It creates what each new Registry needs, its folder and its Ledger, and never deletes
    anything. It asks you, at a terminal, before it starts a Registry's numbers (UG-1.2).
 
-An edit takes effect once it lands. Until then nothing is created from it.
+`check` judges your branch by your edit at once. Nothing is created from it until it lands.
 
 `tessr setup declare <folder> --prefix <PREFIX>` writes a Registry's tables for you, and `tessr setup detect` proposes
 the naming, the exclusions and the shape that fit the files already there. Each takes `--plan`.
