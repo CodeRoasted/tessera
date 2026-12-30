@@ -16,7 +16,7 @@ from . import moves as moving
 from .entries import FOLLOWED, PENDING, UNBOUND, EntryState, Judgement, borne_out, judge
 from .index import DerivedIndex
 from .ledger import ACTIVE, RETIRED, VACATED
-from .trees import DEFAULT, CommitTree, WorktreeTree
+from .trees import DEFAULT, CommitTree, WorktreeTree, merge_heads
 
 NEW_NAME = Blank("<a new name>")
 
@@ -35,11 +35,17 @@ class Reading:
         self.files = {path: blob for path, blob in self.default.listed(registry.path).items() if registry.is_candidate(path)}
         self.blobs = judgement.tree.blobs(judgement.candidates)
         landed = judge(git, registry, judgement.head, self.default, index).entries
+        whole: dict[int, list[str]] = defaultdict(list)
+        for path, blob in self.files.items():
+            if (owner := judgement.recorded.of_text(blob)) is not None:
+                whole[owner].append(path)
         self.names: dict[int, str] = {}
         for row in judgement.head.rows:
             if row.state in VACATED or row.number not in judgement.entries:
                 continue
             at = landed[row.number].path if row.number in landed and row.state != RETIRED else None
+            if at in self.files and len(whole[row.number]) == 1 and at not in whole[row.number] and row.state == ACTIVE:
+                at = whole[row.number][0]  # a new text took the name that its document left
             self.names[row.number] = at if at in self.files else registry.repo_path(row.locator)
 
     @cached_property
@@ -78,7 +84,7 @@ class Reading:
     @cached_property
     def fork(self) -> str | None:
         beneath = self.judgement.tree.commit
-        if beneath is None or beneath == self.coordinate:
+        if beneath is None or beneath == self.coordinate or self.coordinate in merge_heads(self.git):
             return None
         found = self.git.run("merge-base", beneath, self.coordinate)
         base = found.text.strip().split("\n")[0] if found.returncode == 0 else ""
@@ -164,7 +170,21 @@ class ChangedNames:
     def left(self, number: int) -> str:
         return self.reading.names.get(number, "")
 
+    @cached_property
+    def had(self) -> dict[str, int]:
+        """The Entry that has had the name of each unregistered file, which is another document."""
+        if self.reading is None or not self.judgement.unregistered:
+            return {}
+        judgement = self.judgement
+        names = {judgement.registry.repo_path(place): number for number, entry in judgement.entries.items()
+                 if entry.row.state in (ACTIVE, RETIRED) for place in judgement.recorded.places(number)}
+        return {path: names[path] for path in judgement.unregistered if path in names and path not in judgement.earlier_files
+                and path not in judgement.stated_pending and self.reading.of(path) != names[path]
+                and judgement.entries[names[path]].path not in (None, path)}
+
     def next_of(self, path: str) -> str | None:
+        if path in self.had and path not in self.documents and path not in self.beside:
+            return self.asked_next(path, self.renamed(path, chosen=True)) if path in self.asked else self.renamed(path)
         if not self.misplaced:
             return None
         owner = self.documents.get(path)
@@ -174,7 +194,7 @@ class ChangedNames:
         return self._next(owner if owner in self.misplaced else next(iter(self.misplaced)))
 
     def refilled_said(self, path: str) -> str:
-        return ""
+        return f"; {self._id(self.had[path])} has had this name" if path in self.had else ""
 
     def next_for(self, number: int) -> str | None:
         return self._next(number) if number in self.misplaced else None
@@ -216,8 +236,10 @@ class ChangedNames:
         """The unregistered files that the branch did not create, and that the default branch changed since."""
         if self.reading is None:
             return frozenset()
-        return frozenset(path for path in self.judgement.unregistered
-                         if path not in self.judgement.earlier_files and self.reading.behind(path))
+        asked = [path for path in self.judgement.unregistered if path not in self.judgement.earlier_files]
+        return frozenset(path for path in asked if self.reading.behind(path) or self.reading.fork is not None
+                         and (owner := self.homeless(path)) is not None and self.judgement.entries[owner].state == PENDING
+                         and self.reading.names.get(owner) in self.reading.files)
 
     def merges(self, number: int) -> bool:
         return any(self.homeless(path) == number for path in self.inherited)
@@ -255,9 +277,77 @@ class ChangedNames:
     def retaken(self) -> tuple[int, ...]:
         return ()
 
-    @property
+    @cached_property
     def asked(self) -> dict[str, int]:
-        return {}
+        """The entry whose document each unregistered file may be, by path, where the entry's own file says it no better
+        (ADR-5.2, *Two files for one Entry*): the record knows that file neither by its text nor by its title. The other,
+        its text recorded for nobody, has the entry's title, or a title recorded for nobody either and a place where the
+        Ledger has or had the entry, or where a line of the tree puts it. Nothing is asked where the default branch holds
+        the entry's file as the tree does, and none of the others."""
+        judgement, reading = self.judgement, self.reading
+        if reading is None:
+            return {}
+        recorded, registry, out = judgement.recorded, judgement.registry, {}
+        here = [path for path in judgement.unregistered if path not in self.documents and path not in self.beside
+                and path not in judgement.stated_pending and path not in judgement.earlier_files
+                and path not in self.inherited and not self._blank(reading.blobs[path])]
+        landed = judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate
+        beside = any(path in reading.files for path in here)
+        doubtful = [number for number, entry in sorted(judgement.entries.items())
+                    if entry.row.state == ACTIVE and entry.path in reading.blobs and number not in self.members
+                    and (landed or reading.files.get(entry.path) != reading.blobs[entry.path]
+                         or beside)
+                    and not judgement.as_recorded(number, entry.path)] if here else []
+        if not doubtful:
+            return {}
+        titled, untitled = defaultdict(list), set()
+        for path in here:
+            if not recorded.knows(reading.blobs[path]):
+                if self._recorded_title(path):
+                    titled[judgement.owner(path)].append(path)
+                else:
+                    untitled.add(path)
+        order = {path: at for at, path in enumerate(here)}
+        for number in doubtful:
+            entry = judgement.entries[number]
+            places = {registry.repo_path(place) for place in recorded.places(number)} | {judgement.lines.get(number)}
+            files = sorted([*titled[number], *(place for place in places if place in untitled)], key=order.__getitem__)
+            if not files or recorded.knows(reading.blobs[entry.path]) or self._recorded_title(entry.path):
+                continue
+            if landed or reading.files.get(entry.path) != reading.blobs[entry.path] or any(path in reading.files for path in files):
+                out.update((path, number) for path in files if path not in out)
+        return out
+
+    def _blank(self, blob: str) -> bool:
+        """Whether a text says nothing of whose it is: an empty one, or one that the default branch holds at two paths."""
+        return blob == self.judgement.recorded.empty or list(self.reading.files.values()).count(blob) > 1
+
+    def _recorded_title(self, path: str) -> bool:
+        """Whether the file has a title recorded for an entry, one or more."""
+        return self.judgement.recorded.knows_title(_title(self.judgement, path))
+
+    def asked_message(self, path: str) -> str:
+        """What the finding of the file at `path`, one of `asked`, says of the entry, for a person who opens both files."""
+        entry = self.judgement.entries[self.asked[path]]
+        said = self.judgement.recorded.said(entry.row.number, entry.row.blob)
+        return (f"the file may be {entry.entry_id}'s document: {f'{entry.entry_id} {said}, and ' if said else ''}"
+                f"its file {entry.path} holds another text")
+
+    def asked_next(self, path: str, other: str) -> str:
+        """The choice of the file at `path`, one of `asked`; `other`, the `next:` it has where it is not that entry's."""
+        return f"{self._if_moved(self.asked[path], path)}; {other if other.startswith('if ') else f'if it is a new document: {other}'}"
+
+    def _if_moved(self, number: int, path: str) -> str:
+        """The action that binds entry `number` to the file at `path`, under its condition: the relink, once the entry's own
+        file is out of the way, unless a line of the tree takes the entry elsewhere."""
+        entry, entry_id = self.judgement.entries[number], self._id(number)
+        relink = command("tessr relink", [entry_id, path])
+        if self.judgement.lines.get(number, path) != path:
+            act = moving.LINE_ELSEWHERE_NEXT
+        else:
+            act = relink if entry.state == FOLLOWED else \
+                f"rename or delete {in_next(entry.path, f'the file that {entry_id} is bound to')}, then: {relink}"
+        return f"if it is {entry_id}, moved: {act}"
 
     @cached_property
     def beside(self) -> dict[str, int]:
@@ -340,3 +430,8 @@ def changed_names(git: Git, index: DerivedIndex, judgement: Judgement, coordinat
 
 
 __all__ = ["ChangedNames", "Reading", "UNBOUND", "changed_names"]
+
+
+def _title(judgement: Judgement, path: str) -> str:
+    with leftout.of(judgement.tree):
+        return judgement.recorded.title(judgement.tree.blobs([path])[path], lambda: judgement.tree.read(path), path)

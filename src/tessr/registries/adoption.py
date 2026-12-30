@@ -368,6 +368,12 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
             errors.append(_outside(path, "outside every registry" if registry is None else "not a markdown candidate"))
             continue
         judgement = judgements[registry.key]
+        change = (changes or {}).get(registry.key)
+        if change is not None and path in change.had:
+            entry_id = registry.entry_id(change.had[path])
+            errors.append(_error("E-ADOPT-KNOWN", path, f"{entry_id} has had this name", "a name that no entry has had",
+                                 f"the name of {entry_id}", change.renamed(path)))
+            continue
         if path not in judgement.candidates:
             errors.append(_outside(path, "ignored by git"))
             continue
@@ -474,7 +480,7 @@ def moved_documents(changes: Iterable[ChangedNames]) -> dict[str, Withheld]:
             out[path] = Withheld(registry.key, path, moved_from=change.left(number), **named)
         for path in change.inherited:
             out[path] = Withheld(registry.key, path, behind=change.default_ref)
-        for path, number in {**change.beside, **change.asked}.items():
+        for path, number in {**change.beside, **change.asked, **change.had}.items():
             entry = change.judgement.entries[number]
             out[path] = Withheld(registry.key, path, text=entry.entry_id, file=entry.path)
     return out
