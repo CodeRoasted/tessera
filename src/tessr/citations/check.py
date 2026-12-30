@@ -81,7 +81,7 @@ from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHER
                                  in_next, is_utf8, key_in_next, listed_in_next, literal, name_in_next, operand,
                                  place_in_next, quoted, renaming, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, named_file, stage, under_way
+from ..foundation.landing import after_fetch, changes as index_changes, land, ordered, pushed, stage, under_way
 from ..foundation.runtime import held_clone_id
 from ..foundation.wire import FETCH_NEXT, build_digest, count_next, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
@@ -902,7 +902,7 @@ def split_next(where: Landing, parts: list[tuple[str, frozenset[tuple[str, ...]]
     first, keys = parts[0]
     if keys and all(where.head.get(path) == now.get(path) for path in keys):
         return out_of_operation(
-            where, f"land {first}, already committed: git push {operand(where.remote)} {operand(where.branch)}; {later}")
+            where, f"land {first}, already committed: {pushed(where.remote, where.branch)}; {later}")
     return out_of_operation(where, f"{lands_as(where, names[0])}, then {later}")
 
 
@@ -1470,7 +1470,7 @@ def behind_relocation(git: Git, state: DesiredState, tree: Tree, keys: list[str]
     if any(before.get(key) != judged.get(key) for key in keys):
         return None
     return (f"this branch is behind {in_next(state.default_ref, 'the default branch')}, which relocated the storage of {', '.join(keys)}: merge it "
-            f"first: git merge {operand(state.default_ref)}")
+            "first")
 
 
 def _relocate_error(keys: list[str], changes: list[str], next_action: str) -> Diagnostic:
@@ -1979,11 +1979,11 @@ def _repairing(git: Git, tree: Tree, kind: str, refused: DesiredRefused, documen
     state = state_from(base, refused.commit, source, refused.branch)
     tight = tightened_keys(base, documents)
     where = landing(git, tree, refused.remote, refused.branch)
-    branch = operand(refused.branch)
+
     if where.on_default and refused.remote:
-        landed = f"git push {operand(refused.remote)} {branch}"
+        landed = pushed(refused.remote, refused.branch)
         if tree.kind in ("index", "worktree") and not in_hook():
-            landed = f"commit it, then push it: {landed}"
+            landed = f"commit it, then {landed}"
     elif where.on_default:
         landed = f"commit it on {branch_in_next(refused.branch)}, which lands it"
     else:
@@ -3739,8 +3739,8 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
     if not alone:
         route = f"land the change to registries.{key}.storage alone"
         return f"{route} first, then adopt again: {after_fetch(where.remote, adoption(*adopted))}" if adopted else route
-    restore = "git restore --staged -- " + " ".join(map(named_file, restored)) + " && " if restored else ""
-    commit = f"{restore}{commit_staged(f'Change the storage of {key}')} -- {REGISTRIES_FILE}"
+    restore = f"unstage {files_in_next(restored)}" if restored else ""
+    commit = ordered(restore, f"commit {REGISTRIES_FILE}")
     adopt = adoption(*adopted) if adopted else None
     if carried:
         route = (f"{commit}; land the change to registries.{key}.storage without "
@@ -3748,12 +3748,11 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
         if adopt and not where.on_default:
             adopt = after_fetch(where.remote, adopt)
         return f"{route}, then adopt again: {adopt}" if adopt else route
-    branch = operand(where.branch)
+
     if not where.on_default:
         landing = land("that commit", where.remote, where.branch, adopt or "", "and adopt again")
         return f"{commit}; then {landing}" if adopt else f"{commit}; {landing}"
-    landed = commit if not where.remote else f"{commit} && git push {operand(where.remote)} {branch}"
-    return f"{landed} && {adopt}" if adopt else landed
+    return ordered(commit, pushed(where.remote, where.branch), then=adopt or "")
 
 
 def _revived(location: str, path: str, message: str, expected: str, registry: Registry, entry: EntryState,
@@ -4013,7 +4012,7 @@ def conflict_error(state: DesiredState, conflict: Conflict) -> Diagnostic:
                    f"else {resolve}")
     return Diagnostic("E-CHECK-CONFLICT", f"{path}:{conflict.line}:1", "the file holds an unresolved merge conflict",
                       "no conflict marker", f"<<<<<<< at line {conflict.line}, ======= at line {conflict.middle}, "
-                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: {stage([path])}", path=path)
+                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then {stage([path])}", path=path)
 
 
 def refused_error(refused: Refused) -> Diagnostic:

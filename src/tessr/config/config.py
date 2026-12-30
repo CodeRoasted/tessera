@@ -21,6 +21,7 @@ from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, branch_in_nex
 from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, after_operation, changes, folder_documents, free,
                                   land, literal, uncommitted)
 from ..foundation.landing import commit as commit_line
+from ..foundation.landing import ordered, pushed
 from ..foundation.gitio import Git, Memo, Repository, failed, kept_property, remembered, remote_fault, scope_url_fault
 from ..foundation.numbers import number_of
 from ..foundation.opened import repair
@@ -1950,7 +1951,7 @@ def source_ref(default_branch: str, remote: str) -> str:
     return f"refs/heads/{default_branch}" if remote == "" else f"refs/remotes/{remote}/{default_branch}"
 
 
-RESTORE_NEXT = f"restore the file: git checkout HEAD -- {REGISTRIES_FILE}"
+RESTORE_NEXT = f"put {REGISTRIES_FILE} back as HEAD holds it"
 """`E-CONFIG-SOURCE`'s `next:` for a configuration file deleted from a working tree whose `HEAD` commit holds it
 (ADR-37.2.1), where nothing stands at its path (`free`)."""
 RESTAGE_NEXT = f"restore the file: put {REGISTRIES_FILE} back as you staged it"
@@ -2136,7 +2137,7 @@ def no_record(git: Git, remote: str) -> tuple[str, str]:
         checked_out = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
         own = operand(checked_out.name) if checked_out.returncode == 0 else "<branch>"
         return (", and this clone holds no branch of it",
-                f"if the remote holds no branch yet: git push -u {operand(remote)} {own} && {set_head_next(remote)}; "
+                f"if the remote holds no branch yet: push {own} to {in_next(remote, 'the remote')}, then: {set_head_next(remote)}; "
                 f"else: git fetch {operand(remote)} && {set_head_next(remote)}")
     named = operand(held[0]) if len(held) == 1 else "<branch>"
     return (f"{NO_DEFAULT_BRANCH}: if set-head cannot determine it, as on a new bare repository, make {named} its "
@@ -2402,9 +2403,8 @@ def landing_next(remote: str, branch: str, checked_out: str | None, commit: str,
     (`merge_first`), so the push that follows is a fast-forward. `documents`, on the default branch, the
     commands that land documents with no number before the configuration, each ended with ` && ` (ADR-26.2.19)."""
     if checked_out == branch:
-        push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
-        recorded = f"git remote set-head {operand(remote)} --auto" if remote and empty else ""
-        return merge + documents + " && ".join(command for command in (commit, push, recorded, INIT) if command)
+        return ordered(merge, documents, commit, pushed(remote, branch),
+                       then=f"{set_head_next(remote)} && {INIT}" if remote and empty else INIT)
     landing = land("that commit" if commit else "the commit of .tessera", remote, branch, INIT, SET_UP)
     return f"{commit}; then {landing}" if commit else landing
 
@@ -2422,8 +2422,7 @@ def merge_first(git: Git, remote: str, branch: str) -> str:
     if head is not None and git.is_ancestor(tip, head):
         return ""
     unrelated = head is not None and git.merge_base(tip, head) is None
-    return (f"git merge --no-edit {'--allow-unrelated-histories ' if unrelated else ''}"
-            f"{operand(f'{remote}/{branch}')} && ")
+    return f"merge {in_next(f'{remote}/{branch}', 'the default branch')}" + (", whose history is unrelated" if unrelated else "")
 
 
 def checked_out(git: Git) -> str | None:
@@ -2464,8 +2463,7 @@ class Bringing:
         if here != branch:
             landing = land("that commit" if commit else "the commit of the documents", remote, branch, again)
             return f"{commit}; then {landing}" if commit else landing, True
-        push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
-        return "".join(f"{command} && " for command in (commit, push) if command), False
+        return ordered(commit, pushed(remote, branch)), False
 
     def after_the_operation(self, text: str) -> str:
         """`text`, a whole line that commits, after the git operation under way (`after_operation`); as it is where
@@ -2553,9 +2551,9 @@ def declared_line(git: Git, remote: str, branch: str, found: Bringing, again: st
     here = checked_out(git)
     opening, whole = found.opening(remote, branch, here, again)
     if whole:
-        return found.after_the_operation(lead + opening)
+        return found.after_the_operation(ordered(lead, opening))
     commit, merge = found.configuration(), merge_first(git, remote, branch)
-    line = lead + landing_next(remote, branch, here, commit, remote_empty(git, remote), merge, opening)
+    line = ordered(lead, landing_next(remote, branch, here, commit, remote_empty(git, remote), merge, opening))
     return found.after_the_operation(line) if commit or opening or merge else line
 
 
@@ -2588,7 +2586,7 @@ def clear_taken(remote: str, branch: str, cleared: str, landing: str | None) -> 
     Tessera; then, for a repository that installs Tessera again on purpose, the landing of the tree's configuration."""
     merged = branch if remote == "" else f"{remote}/{branch}"
     again = f"; to install Tessera again instead: {landing}" if landing else ""
-    return f"the default branch cleared Tessera at {cleared[:12]}: take the clear: git merge {operand(merged)}{again}"
+    return f"the default branch cleared Tessera at {cleared[:12]}: merge {in_next(merged, 'the default branch')}, which takes the clear{again}"
 
 
 def first_committed(git: Git, remote: str, branch: str) -> str | None:

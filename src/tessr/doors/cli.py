@@ -124,6 +124,10 @@ class _Paint:
     def next(self, text: str, indent: str = "") -> str:
         """A `next:` line, `indent` before it: the text after `next: ` bold, what to run next, each of its commands
         run from the top (`from_top`)."""
+        from ..foundation.moves import outside
+
+        if (found := outside(text)) is not None:
+            raise AssertionError(f"a next: prints {found}: {text}")
         return f"{indent}next: {self.span(BOLD, worded(from_top(text, self.top)))}"
 
     def notice(self, kind: str) -> str:
@@ -1890,7 +1894,7 @@ def unread_notice(said: dict[str, Any], paint: _Paint) -> list[str]:
 
 
 POST_MERGE_REFUSED = "tessr: CI will refuse this merge commit; undo or repair it before you push"
-POST_MERGE_NEXT = "undo the merge: git reset --keep ORIG_HEAD; or repair the finding and commit the repair"
+POST_MERGE_NEXT = "repair the finding and commit the repair before you push, or undo the merge"
 """What the `post-merge` hook prints after the findings of a merge commit CI will refuse (ADR-26.2.18). `--keep`, since `--merge`
 deletes a new file that was staged for something else."""
 
@@ -4946,8 +4950,7 @@ def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]],
     reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
     fetches the history it lacks."""
     lines = [(item["from"], "  rename: " + worded(_moved(
-        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renaming(item["tracked"], [])
-        + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}", paint.top))) for item in renames]
+        renaming(item["tracked"], [item["from"], item["to"]]), paint.top))) for item in renames]
     lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
     ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]
     return ordered + ([paint.next(unshallow, "  ")] if unshallow is not None else [])

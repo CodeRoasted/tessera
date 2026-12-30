@@ -24,6 +24,6 @@ def shallow_error(location: str, subject: str, reason: str, path: str | None = N
         return Diagnostic("E-RESOLVE-SHALLOW", location,
                           f"{subject} needs history, and this repository holds info/grafts, which no flag neutralises",
                           "a repository without grafts", "a non-empty info/grafts",
-                          "git replace --convert-graft-file", path=path)
+                          "delete .git/info/grafts, which git reads no more", path=path)
     return Diagnostic("E-RESOLVE-SHALLOW", location, f"{subject} needs history this shallow clone lacks",
                       "the full history", "a shallow clone", "git fetch --unshallow", path=path)

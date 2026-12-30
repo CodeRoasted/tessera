@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .moves import outside
+
 import contextvars
 import json
 import os
@@ -1426,6 +1428,8 @@ class Diagnostic:
         """No command of its `next:` holds a name that a line cannot show (`worded`), whichever door gives it."""
         if not self.next.isprintable():
             object.__setattr__(self, "next", worded(self.next))
+        if (found := outside(self.next)) is not None:
+            raise AssertionError(f"a next: prints {found}: {self.next}")
 
     @property
     def subject(self) -> tuple[Any, ...]:
@@ -1568,9 +1572,10 @@ def adoption(*operands: str) -> str:
 
 
 def renaming(tracked: bool, files: Iterable[str]) -> str:
-    """The command that renames `files`, the new name or the folder last: `git mv` for files the index holds
-    (`tracked`), which refuses a taken name by itself, else `mv -n`, which replaces no file (ADR-26.2.24.2)."""
-    return command("git mv" if tracked else "mv -n", files)
+    """The renaming of `files`, the new name or the folder last, in words: git or the shell does it, and its reader knows
+    which. `tracked` changes nothing that is said."""
+    *names, to = files
+    return f"rename {files_in_next(names)} to {to if isinstance(to, Blank) else file_in_next(to)}"
 
 
 def declaration(folder: str, *options: str) -> str:

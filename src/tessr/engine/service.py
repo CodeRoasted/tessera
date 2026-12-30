@@ -576,11 +576,11 @@ def _bind_lines(registry: GlobalRegistry, number: int, previews: list, coordinat
 
 
 INIT_EMPTY_NEXT = ("if your documents are in a folder, as a not declared: line above names it: tessr setup declare "
-                   "<folder> --prefix <PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr")
+                   "<folder> --prefix <PREFIX>; if you have none yet: tessr setup declare docs/adr")
 """The `next:` of `E-INIT-EMPTY` (ADR-26.2.21): the declaration a `not declared:` line names, or the conventional
 folder created and declared, which `tessr setup declare` runs on a working tree holding no configuration."""
 INIT_UNREPORTED_NEXT = ("if your documents are in a folder: tessr setup declare <folder> --prefix <PREFIX>; if you have "
-                        "none yet: mkdir -p docs/adr && tessr setup declare docs/adr")
+                        "none yet: tessr setup declare docs/adr")
 """`INIT_EMPTY_NEXT` when no `not declared:` line prints above it: folders of documents, none numbered and none
 recognised (ADR-26.2.21)."""
 INIT_UNCOMMENT_NEXT = ("uncomment the table of each folder to declare in .tessera/registries.toml, then run again: "
@@ -3377,7 +3377,7 @@ class Service:
         written = [] if plan_only else self._placed(after)
         staged = sorted({*written, *self._unstaged(follows)} if written else written,
                         key=lambda path: path.encode("utf-8", "surrogateescape"))
-        merge = next((error.next for error in judged.errors if error.next.startswith("git merge ")), None)
+        merge = next((error.next for error in judged.errors if error.next.startswith("merge ")), None)
         return {**outcome, "plan": plan_only, "written": written,
                 "next": landings.stage(staged) or merge}
 
@@ -6031,7 +6031,7 @@ class Service:
             steps = [f"tessr registry move {operand(reg.key)} {flagged('--path', home)}"]
         else:
             move = renaming(all(path in indexed for path in outside), [*outside, Blank(f"{operand(reg.path)}/")])
-            steps = [f"{suggested('mkdir -p', [reg.path])} && {move}"] if outside else []
+            steps = [move] if outside else []
         steps.append(f"tessr setup detect {operand(reg.key)}")
         index = landings.changes(self.git)
         standing = {reg.repo_path(posixpath.basename(path)) if path in outside and home == reg.path else path: path
@@ -6046,7 +6046,7 @@ class Service:
         return self._landing_then(
             f"Number the {reg.prefix} records in {reg.key}", state.remote, state.default_branch, "tessr setup converge",
             brought, said="and adopt them", written=True, index=index, held=staged,
-            lead=f"number those records in {reg.key}, each under the number its name states: {' && '.join(steps)} && ")
+            lead=f"number those records in {reg.key}, each under the number its name states: {', then '.join(steps)}")
 
     # -- the global registry's declarations ------------------------------------------------------------
 
@@ -6640,8 +6640,7 @@ class Service:
         if found.returncode != 0:
             raise fail("E-GIT", "git var GIT_AUTHOR_IDENT", "a name's binding is signed by its author, and git names none",
                        "a configured user.name and user.email", found.stderr.decode("utf-8", "replace").strip()
-                       or "no identity", 'no number was allocated; set your identity, then bind again: git config user.name "<name>" && git config '
-                       'user.email "<email>"')
+                       or "no identity", 'no number was allocated; tell git your user.name and user.email, then bind again')
         return found.stdout.strip()
 
     def refuse_left(self) -> None:
@@ -8966,7 +8965,7 @@ class Service:
         if self._checked_out() == branch:
             raise fail("E-MOVES-DRAFTING", "tessr draft start", f"{branch} is the default branch, whose tree never "
                        "holds the line \"drafting\"", f"a branch other than {branch}", branch,
-                       "to draft on a branch of your own: git switch -c <branch> && tessr draft start")
+                       "make a branch of your own, then: tessr draft start")
         data = ownfiles.held(self.worktree, movesfile.MOVES_FILE)
         after = movesfile.drafting_head(data)
         if after == (data or b""):
@@ -9139,7 +9138,7 @@ class Service:
         shown, ref = landed[0]
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, f"the default branch {shown} holds a configuration, and this "
                    "branch never held one", "the configuration the default branch holds", "none in the staged tree",
-                   f"git merge {operand(shown)}")
+                   f"merge {in_next(shown, 'the default branch')} into this branch")
 
     def _landed_defaults(self) -> list[tuple[str, str]]:
         """The default branches a commit's hook reads, located, that hold a configuration, each as a merge names it and
@@ -10521,7 +10520,7 @@ class Service:
                            "each file changed staged", "; ".join([
                                refused.diagnostics[0].found, f"not staged: {', '.join(map(visible, changed))}",
                                *(f"not deleted: {visible(item['path'])}, a copy of {visible(item['of'])}" for item in kept)]),
-                           f"with no other git command at work: {landings.stage(changed)}") from refused
+                           f"with no other git command at work, {landings.stage(changed)}") from refused
         written = [] if plan_only else [*[move.target for move in planned], *configs,
                                         *[path for path in edited if path not in moved_from]]
         return _with_refusal({"plan": plan_only, "registry": key, "moves": [move.to_json() for move in planned],
@@ -10575,12 +10574,12 @@ class Service:
         moved = sorted({registry.key, *(key for key in after if after[key] != before.get(key))})
         if len(moved) > 1:
             together = f"commit the moves of {', '.join(map(key_in_next, moved[:-1]))} and {key_in_next(moved[-1])} together"
-            return f"{AGENTS_NEXT} && {landings.stage(stale)}; {together}" if stale else together
+            return f"{AGENTS_NEXT}; then {together}, with what it wrote" if stale else together
         folders = {"" if place == ROOT else place for place in (registry.path, target)}
         held = landings.Files(tuple(landings.grouped(staged, folders, landings.changes(self.git))), frozenset(staged))
         message = f"Move {registry.key} to {target}" if target != registry.path else f"Rename the files of {registry.key}"
         line = self._named_next(state, stale, message, landed=False, holding="it", held=held)
-        return f"{AGENTS_NEXT} && {line}" if stale else line
+        return f"{AGENTS_NEXT}; then {line}" if stale else line
 
     def _carry(self, planned: list[moving.Move], staged: dict[str, str],
                rewrites: dict[str, tuple[bytes, bytes, int | None]]) -> list[dict[str, str]]:
@@ -12856,19 +12855,19 @@ class Service:
         on another branch, the declaration, of `declared`, waits for that landing."""
         found = bringing(self.git, [registry for key, registry in state.registries.items() if key not in landed],
                          remote, branch, renames)
-        lead = "run each rename: line above; then: " if renames else ""
+        lead = "do each rename: above" if renames else ""
         again = suggested("tessr setup declare", [declared])
         if self._unlanded():
             return declared_line(self.git, remote, branch, found, again, lead)
         documents, whole = found.opening(remote, branch, self._checked_out(), again)
         if whole:
-            return found.after_the_operation(lead + documents)
+            return found.after_the_operation(landings.ordered(lead, documents))
         adopt = suggested("tessr adopt", [state.registries[key].path for key in sorted(state.registries)
                                           if key not in landed], "--plan")
         return self._landing_then(
             "Declare Tessera registries", remote, branch, self._started_first(adopt), found.beside,
             said="and adopt its documents", adopted="" if self._hooked() else INIT_TAIL, index=found.index,
-            lead=lead + documents)
+            lead=landings.ordered(lead, documents))
 
     def _restore_commit(self, state: DesiredState, restored: str) -> str:
         """The `next:` of a drafted `tessr ledger restore` (ADR-26.2.24.13): the commit of the Moves file, its message
@@ -12879,7 +12878,7 @@ class Service:
         commit = landings.commit(f"Restore {restored}", [movesfile.MOVES_FILE], index)
         branch, remote = state.default_branch, state.remote
         if self._checked_out() == branch:
-            line = f"{commit} && git push {operand(remote)} {operand(branch)}" if remote else commit
+            line = landings.ordered(commit, landings.pushed(remote, branch))
         else:
             line = f"{commit}; {landings.land('that commit', remote, branch)}"
         return landings.after_operation(index, line)
@@ -12910,18 +12909,17 @@ class Service:
         to_commit = written or bool(files.named) or REGISTRIES_FILE in index.changed
         stale = self._agents_chained(remote, branch) if to_commit else []
         brought = landings.Files((*files.named, *map(landings.literal, stale)), files.paths | set(stale), files.gone)
-        commit = (f"{AGENTS_NEXT} && " if stale else "") + landings.commit(message, [REGISTRIES_FILE], index, brought, held) \
-            if to_commit else ""
+        commit = landings.commit(message, [REGISTRIES_FILE], index, brought, held) if to_commit else ""
+        lead = landings.ordered(f"run {AGENTS_NEXT}" if stale else "", lead)
         once = f"; then, once adopted: {adopted}" if adopted else ""
         if self._checked_out() == branch:
-            push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
-            line = lead + " && ".join(command for command in (commit, push, then) if command) + once
+            line = landings.ordered(lead, commit, landings.pushed(remote, branch), then=then) + once
             return landings.after_operation(index, line) if commit else line
         landing = landings.land("that commit" if to_commit else f"the commit of {REGISTRIES_FILE}", remote, branch,
                                 then, said)
         if not commit:
-            return lead + landing + once
-        return landings.after_operation(index, lead + (f"{commit}; then {landing}" if then else f"{commit}; {landing}") + once)
+            return landings.ordered(lead, landing) + once
+        return landings.after_operation(index, landings.ordered(lead, commit, landing) + once)
 
     def _agents_chained(self, remote: str, branch: str) -> list[str]:
         """The agent files a `declare` or `detect` write leaves stale (`_stale_agents`), which its `next` has `tessr
@@ -13339,9 +13337,9 @@ class Service:
             index = landings.changes(self.git)
             commit = landings.commit(f"Put back {found.entry_id} at {path}", [], index,
                                      held=landings.Files((landings.literal(path),), frozenset({path})))
-            put = f"git checkout {last.text.strip()[:12]}^ -- {operand(landings.literal(path))} && {commit}"
-            remedy = (f"put its file back at its recorded path, land it and restore again: {put} && git push "
-                      f"{operand(state.remote)} {operand(state.default_branch)} && {command} --plan"
+            put = f"it stands in {last.text.strip()[:12]}^; {commit}"
+            remedy = (f"put its file back at its recorded path, land it and restore again: {put}, "
+                      f"{landings.pushed(state.remote, state.default_branch)}, then: {command} --plan"
                       if self._checked_out() == state.default_branch and state.remote else
                       f"put its file back at its recorded path: {put}; then {landing}")
             remedy = landings.after_operation(index, remedy)
@@ -13547,13 +13545,12 @@ class Service:
                        if not registry.is_file]
             commit = landings.commit(message, [], index, landings.naming(pending, folders, index), held)
             if on_default:
-                line = commit + (f" && git push {operand(remote)} {operand(branch)}" if remote else "") \
-                    + (f"; {why}" if why else "")
+                line = landings.ordered(commit, landings.pushed(remote, branch)) + (f"; {why}" if why else "")
             else:
                 line = f"{commit}; {why + '; ' if why else ''}{landings.land('that commit', remote, branch)}{then}"
             return landings.after_operation(index, line)
         if landed:
             return None
         if on_default:
-            return f"git push {operand(remote)} {operand(branch)}" if remote else None
+            return landings.pushed(remote, branch) or None
         return landings.land(f"the commit that holds {holding}", remote, branch)

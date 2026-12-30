@@ -31,9 +31,9 @@ from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_
 from ..config.template import NUMBERED, REFUSED, BoundTemplate
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, row_keys
 from ..foundation import leftout, wire
-from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, is_utf8, operand
+from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, in_next, is_utf8, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git, kept_property, remembered
-from ..foundation.landing import beyond_head, changes, commit_staged, free, named_file
+from ..foundation.landing import beyond_head, changes, free
 from . import history
 from .index import IN_FLIGHT, UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
@@ -1745,7 +1745,7 @@ def pending_next(registry: Registry, entry_id: str, default_ref: str, landed: bo
     one abandoned, and a retirement is returned only by `tessr ledger restore`: drafted like the retirement, or at once
     with `--now`, a red button (ADR-34.2.3)."""
     if landed:
-        return f"git merge {operand(default_ref)}"
+        return f"merge {in_next(default_ref, 'the default branch')} into this branch"
     held = "row" if registry.is_file else "file"
     relink = f"if this tree holds the document under another name: tessr relink {entry_id} <its {held} in this tree>"
     if local:
@@ -1860,10 +1860,7 @@ def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: s
                     path=registry.path)
     relink = command("tessr relink", [entry.entry_id, candidate if candidate and is_utf8(candidate) else Blank("<its file>")])
     if staged is not None and is_utf8(staged):
-        index = changes(git)
-        commit = f": {commit_staged(f'Move {entry.entry_id}')}" \
-            if index.staged == {index.renamed.get(staged, path), staged} and not index.operation else ""
-        remedy = (f"to keep the move git proves, commit it alone, then the edit{commit}; to bind it to the new path "
+        remedy = (f"to keep the move git proves, commit it alone, then the edit; to bind it to the new path "
                   f"instead: {command('tessr relink', [entry.entry_id, staged])}")
         return fail("E-ENTRY-UNBOUND", path,
                     f"{entry.entry_id} is unbound in the {tree_label} tree: its file is gone, or was moved and edited "
@@ -1871,7 +1868,7 @@ def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: s
                     path=path)
     if landed is not None:
         beyond = remembered(("beyond-head", git.reader_key, git.extra_env.get(INDEX_FILE_ENV)), lambda: beyond_head(git))
-        back = f"git checkout {operand(landed)} -- {named_file(path)}" if free(git, path, beyond) else \
+        back = "put its file back from there" if free(git, path, beyond) else \
             "put its document there and stage it, keeping the work that stands there"
     remedy = (f"{branch_in_next(landed)} binds {entry.entry_id} at {file_in_next(path)}: {back}; to bind it to another file: {relink}; "
               f"{_ending(entry.entry_id)}" if landed is not None else f"to restore it: put {file_in_next(path)} back; to bind it to another file: {relink}; "

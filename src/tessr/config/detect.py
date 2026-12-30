@@ -130,7 +130,7 @@ DUPLICATE = "duplicate"
 TAKEN = "taken"
 NO_TITLE = "no-title"
 TARGET = "target"
-UNSHALLOW_NEXT = {"shallow": "git fetch --unshallow", "grafts": "git replace --convert-graft-file"}
+UNSHALLOW_NEXT = {"shallow": "git fetch --unshallow", "grafts": "delete .git/info/grafts, which git reads no more"}
 
 
 @dataclass(frozen=True)

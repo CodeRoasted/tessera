@@ -272,7 +272,7 @@ class Purge:
         move = f"tessr setup horizon {self.state.coordinate}"
         if declared is not None and not declared.is_file:
             path = declared.path
-            kept = f"declare it again: {command('mkdir -p', [path])} && {declaring(path, key, prefix)}"
+            kept = f"declare it again: {declaring(path, key, prefix)}"
         else:
             shown = commit if commit is not None else str(self.state.coordinate)
             kept = (f"restore the table declaring {key}, which this prints, and land it: git show "

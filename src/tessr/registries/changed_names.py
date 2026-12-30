@@ -24,7 +24,7 @@ from ..config.config import ROOT
 from ..config.template import NUMBERED, REFUSED
 from ..documents.rows import LOCATOR_MARK
 from ..foundation import leftout
-from ..foundation.errors import Blank, Diagnostic, adoption, command, in_next, is_utf8, literal, operand, renaming
+from ..foundation.errors import Blank, Diagnostic, adoption, command, in_next, is_utf8, literal, renaming
 from ..foundation.gitio import Git, committed_at, remembered
 from . import history
 from . import moves as moving
@@ -421,7 +421,7 @@ class ChangedNames:
     @property
     def merge_next(self) -> str:
         """The `next:` of what the default branch changed and this branch lacks."""
-        return f"git merge {operand(self.default_ref)}"
+        return f"merge {in_next(self.default_ref, 'the default branch')} into this branch"
 
     @cached_property
     def retaken(self) -> list[Retitled]:
@@ -672,7 +672,7 @@ class ChangedNames:
         """The `next:` that keeps each number of `turn` with its document; `chosen`, as an action of a choice, whose
         condition stands in place of the words before a command."""
         if not self._once(self._writable, turn):
-            return "rename the file to a portable name: git mv <file> <portable name>"  # no line holds such a name (ADR-4.2)
+            return "rename the file to a portable name"  # no line holds such a name (ADR-4.2)
         if self._obstacle(turn) is None:
             if self._written(number):
                 number = next(other for other, its in self.misplaced.items() if its is turn and not self._written(other))
@@ -729,7 +729,7 @@ class ChangedNames:
             acts.append(self._renames(path, free))
             free = path
         acts.append(self._renames(first, free, now=Blank("<that new name>")))
-        return f"{'' if chosen else 'to put the names back: '}{' && '.join(acts)}"
+        return f"{'' if chosen else 'to put the names back: '}{', then '.join(acts)}"
 
     @cached_property
     def _asked_turns(self) -> dict[tuple[Callable[[Turn], Any], int], Any]:

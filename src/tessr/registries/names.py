@@ -34,7 +34,7 @@ from ..documents.markdown import (TableCell, cells_under, parse, plain_text, pla
                                   table_rows)
 from ..foundation import leftout, toml
 from ..foundation.errors import (Diagnostic, TesseraError, adoption, branch_in_next, in_next, literal, name_in_next,
-                                 operand, quoted)
+                                 quoted)
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
 from . import moves as moving
@@ -759,8 +759,8 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
             elif bound.name in rename:
                 remedy = rename[bound.name]
             elif bound.name in judgement.default_names:
-                remedy = (f"merge {branch_in_next(merged)}, whose tree declares {name_in_next(bound.name)}: git merge "
-                          f"{operand(merged)}; to remove the name on this branch, retire it: tessr retire --name {quoted(bound.name)}")
+                remedy = (f"merge {branch_in_next(merged)}, whose tree declares {name_in_next(bound.name)}; "
+                          f"to remove the name on this branch, retire it: tessr retire --name {quoted(bound.name)}")
             elif judgement.entries.get(bound.number) == UNBOUND:
                 remedy = _unbound_remedy(judgement, bound.number, where)
             elif where == REGISTRIES_FILE:
@@ -785,7 +785,7 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
             out.append(Diagnostic("E-NAME-RELEASED", written.location,
                                   f'the name {literal(name)} was released: it is plain words, never declared again',
                                   "a name the ledger does not record as released", f'the released name {literal(name)}',
-                                  f"if this branch has not merged the release yet: git merge {operand(merged)}; if you declared it "
+                                  f"if this branch has not merged the release yet: merge {branch_in_next(merged)}; if you declared it "
                                   f'since: remove {name_in_next(name)} from the row, since a released name is never bound again',
                                   path=written.path))
     if lasting:

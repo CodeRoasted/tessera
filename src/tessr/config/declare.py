@@ -13,7 +13,6 @@ from importlib import resources
 from .. import quantity
 from ..foundation.errors import Blank, declaration, flagged, is_utf8, operand, renaming
 from ..foundation.numbers import number_of
-from ..foundation.errors import command as ordered
 from ..foundation.scope import SCOPE_NAME
 from . import wildmatch
 from .config import RESERVED_FOLDERS, SCHEMA_FILE
@@ -200,11 +199,11 @@ def move_command(found: Folder, tracked: bool) -> str:
     homed = home(found.prefix)
     names = numbered_names(found)
     if homed is None:
-        return ("choose the folder and the prefix of these records: mkdir -p <folder> && "
-                f"{renaming(tracked, [*names, Blank('<folder>/')])} && tessr setup declare <folder> --prefix <PREFIX>")
+        return ("choose the folder and the prefix of these records: "
+                f"{renaming(tracked, [*names, Blank('<folder>/')])}, then: tessr setup declare <folder> --prefix <PREFIX>")
     folder, key = homed
     declared = declaration(folder) if key is None else command(folder, key, found.prefix)
-    return f"{ordered('mkdir -p', [folder])} && {renaming(tracked, [*names, Blank(f'{operand(folder)}/')])} && {declared}"
+    return f"{renaming(tracked, [*names, Blank(f'{operand(folder)}/')])}, then: {declared}"
 
 
 def title_prefix(title: str) -> str | None:

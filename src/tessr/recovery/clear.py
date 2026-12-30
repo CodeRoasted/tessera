@@ -735,9 +735,8 @@ class Clear:
         line = landings.commit(COMMIT_MESSAGE, [], index,
                                held=landings.Files(tuple(map(landings.literal, paths)), frozenset(paths)))
         if state is None or state.local_mode or checked_out(self.git) == state.default_branch:
-            push = f"git push {operand(state.remote)} {operand(state.default_branch)}" \
-                if state is not None and not state.local_mode else ""
-            return " && ".join(command for command in (line, push, again) if command)
+            push = landings.pushed(state.remote, state.default_branch) if state is not None and not state.local_mode else ""
+            return landings.ordered(line, push, then=again)
         landing = landings.land("that commit", state.remote, state.default_branch, again, "and plan the rest")
         return f"{line}; then {landing}" if again else f"{line}; {landing}"
 
@@ -747,9 +746,8 @@ class Clear:
         the hooks it removed are written again. None when it did neither."""
         steps = []
         if plan.tracked:
-            tree, commit = (self.git.check(*asked).text.strip() for asked in (("write-tree",), ("rev-parse", "HEAD")))
-            steps.append(landings.undone((edit.path for edit in plan.tracked), tree, commit))
-        return " && ".join([*steps, *(["tessr setup hooks"] if plan.hooks else [])]) or None
+            steps.append(landings.undone(edit.path for edit in plan.tracked))
+        return landings.ordered(*steps, then="tessr setup hooks" if plan.hooks else "") or None
 
     def _undo(self, plan: Plan) -> str | None:
         """The way back from the second run of a clear made by mistake (ADR-34.2.6): every
@@ -764,16 +762,15 @@ class Clear:
             return None
         state = self.state
         assert state is not None
-        revert = f"git revert --no-edit {self.removed}" if self.removed is not None else None
+        revert = f"revert the commit {self.removed} and land that" if self.removed is not None else None
         low = {ledger.ledger_ref(item.key): item.command for item in plan.returns if item.low}
         whole = [(name, oid) for name, oid in plan.remote_refs if name not in low and name.isprintable()]
         if state.local_mode:
             steps = [f"git update-ref {operand(name)} {oid} ''" for name, oid in whole]
         else:
             steps = [" ".join([f"git push {operand(state.remote)}", *(operand(f"{oid}:{name}") for name, oid in whole)])] if whole else []
-        if revert:
-            steps += [revert, *([] if state.local_mode else [f"git push {operand(state.remote)} {operand(state.default_branch)}"])]
-        return " && ".join([*steps, *(command for command in low.values() if command.isprintable())]) or None
+        line = " && ".join([*steps, *(command for command in low.values() if command.isprintable())])
+        return "; then ".join(part for part in (line, revert) if part) or None
 
     def _remote_part(self, plan: Plan) -> None:
         """Every Ledger, reset ref and floor deleted, each leased to the head the plan read, and the witness written,

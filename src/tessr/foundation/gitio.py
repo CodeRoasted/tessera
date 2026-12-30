@@ -110,6 +110,11 @@ def _subcommand(args: tuple[str, ...]) -> str:
     return args[at] if at < len(args) else args[0] if args else ""
 
 
+DAMAGED = ("git's store is damaged, and Tessera does not repair it: see what git misses: git fsck; then clone the repository "
+           "again and bring there the commits you had not pushed (UGD-20.5)")
+"""The `next:` of an object, a pack or an index that git cannot read."""
+
+
 class SpawnRefused(Exception):
     """The OS refused to start git: `error` is its refusal. When it is a limit, a descriptor or a process
     (`E-ENGINE-EXHAUSTED` in full: an
@@ -2060,8 +2065,8 @@ class Git:
                                           opened.repair(f"write in {file_in_next(Path(self.git_path('MERGE_HEAD')).as_posix())}, one on a line, the id of each "
                                           f"commit that you were merging, which {in_next(Path(self.git_path('MERGE_MSG')).as_posix(), 'MERGE_MSG beside it')} "
                                           "names; to read an id, where that branch has not moved since: git rev-parse <the "
-                                          "branch merged>; if you cannot find it, keep every file and let the next commit "
-                                          "be no merge: git merge --quit")))
+                                          "branch merged>; if you cannot find it, keep every file and end the "
+                                          "merge without its commit")))
         self.objects([f"{item}^{{commit}}" for item in named])
         return tuple(named)
 
@@ -2092,9 +2097,7 @@ class Git:
         any, that the store lacks."""
         if self._of_scope:
             return f"delete the folder {operand(str(self.worktree))}, then run: tessr system fetch"
-        from . import repair  # a failure's alone
-
-        return repair.store_line(self, said, lacked)
+        return DAMAGED
 
     def advised(self, finding: Diagnostic) -> Diagnostic:
         """`finding`, its `next:` a `repair`, as the account of the command is told it."""
@@ -2149,29 +2152,9 @@ class Git:
         """The `next:` that writes the broken `ref` again, its file moved aside first (ADR-29.2.5). Where the reader's
         shell can hold a variable that leads git elsewhere, the line unsets it, and its git names the folder that holds
         that file, which such a variable can have made another clone's."""
-        from . import repair  # a failure's alone
-
-        unset, file = repair.Unset.of(self.environment.variables), self.git_path(ref)
-        holder = file.parents[ref.count("/")]
-        leads = repair.at_git_dir(holder) if unset.first else ""
-        if ref == "HEAD" and not self._of_scope:
-            return f"name the branch of this worktree again: {unset.first}git {leads}symbolic-ref HEAD refs/heads/<branch>{unset.last}"
-        find = ""
         if self._of_scope or ref.startswith((*VIEW_PREFIXES, FETCHED_IDENTITY_PREFIX)):
-            again = "tessr system fetch"
-        elif ref.startswith("refs/remotes/"):
-            remotes = [remote for remote in self._remotes() if ref.startswith(f"refs/remotes/{remote}/")]
-            stands = repair.at_git_dir(holder, Path(os.path.abspath(self.worktree))) if leads else ""
-            again = f"git {stands}fetch {operand(max(remotes, key=len)) if remotes else '<remote>'}"
-        else:
-            known = self._last_known(ref)
-            again = f"git {leads}update-ref {operand(ref)} {known or '<id>'}"
-            if known is None:
-                find = "; <id> the lost commit, listed as `dangling commit` by: git fsck --no-reflogs"
-        if ref == "HEAD" or not clonefiles.stands(file):
-            return f"write the ref again: {unset.first}{again}{find}{unset.last}"
-        return (f"move the ref's file aside, then write the ref again: {unset.first}"
-                f"{repair.aside(self, file, ref.replace('/', '-'))} && {again}{find}{unset.last}")
+            return f"delete the file of the ref {ref}, then: tessr system fetch"
+        return f"write the ref {ref} again: its last commits are listed by: git fsck --no-reflogs"
 
     def _last_known(self, ref: str) -> str | None:
         """The id `ref` last named: a Ledger's by its High-water mark, any other by its reflog, else, for the branch of

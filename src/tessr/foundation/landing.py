@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Iterable, Mapping
 
 from . import clonefiles
-from .errors import branch_in_next, operand
+from .errors import branch_in_next, files_in_next, in_next, listed_in_next, operand
 from .gitio import SQUASHED, Git, Pathspec, read_message
 
 AGAIN = "and run it again"
@@ -121,25 +121,36 @@ class Files:
 
 
 def commit(message: str, paths: Iterable[str], index: Changes, files: Files = Files(), held: Files = Files()) -> str:
-    """`git add` of `paths`, each one file, and of `files`, then their commit under `message`, with `held`, the files
-    the command staged itself. A path that is gone takes no `git add`. The commit always names its files, so that what is
-    staged for something else stays staged, before the line is printed or after (ADR-26.2.24.2); with none that git still
-    knows, the `git add` leaves nothing to commit (ADR-26.2.19). A git operation under way ends first (`after_operation`),
-    so that a path the index lost is no longer in `HEAD`, and one it holds alone is."""
-    paths = list(dict.fromkeys(paths))
-    added = [*(literal(path) for path in paths if path not in index.gone), *files.named]
-    staging = f"git add {_operands(added)}" if added else ""
-    line = f"{staging} && {commit_staged(message)}" if staging else commit_staged(message)
-    gone = [literal(path) for path in (*(path for path in paths if path in index.gone), *files.gone, *held.gone)]
-    lost = {literal(path) for path in (index.gone if index.operation else index.dropped)} - {*held.named}
-    known = [name for name in dict.fromkeys([*added, *held.named, *gone]) if name not in lost]
-    return f"{line} -- {_operands(known)}" if known else staging
+    """The commit of `paths`, of `files` and of `held`, those the command staged itself, in words that name each file: how
+    they reach the commit is git's and its reader's. Empty with none. `message` is not printed: a message is its author's."""
+    named = [*paths, *files.paths, *files.gone, *held.paths, *held.gone]
+    return f"commit {said_files(named)}" if named else ""
+
+
+def said_files(paths: Iterable[str]) -> str:
+    """`paths` in words, or their number and folders beyond `NAMED_DOCUMENTS`."""
+    paths = sorted(set(paths), key=lambda path: path.encode("utf-8", "surrogateescape"))
+    if len(paths) <= NAMED_DOCUMENTS:
+        return files_in_next(paths)
+    folders = sorted({path.rpartition("/")[0] or "the repository's root" for path in paths})
+    return f"the {len(paths)} files it wrote or found in {listed_in_next(folders, 'folder')}"
+
+
+def pushed(remote: str, branch: str) -> str:
+    """The push of the default branch, in words; empty in Local mode."""
+    return f"push {branch_in_next(branch)} to {in_next(remote, 'the remote')}" if remote else ""
+
+
+def ordered(*steps: str, then: str = "") -> str:
+    """The `steps` in words, those not empty, then the one command `then`, last."""
+    said = ", then ".join(step for step in steps if step)
+    return (f"{said}, then: {then}" if said else then) if then else said
 
 
 def after_operation(index: Changes, line: str) -> str:
     """`line`, whole, whose commit no git operation under way may take (ADR-26.2.24.2): that operation first, in words,
     since each ends by a command of its own; `line` as it is with none."""
-    return f"{finish(index.operation)}; then: {line}" if index.operation else line
+    return f"{finish(index.operation)}, then {line}" if index.operation else line
 
 
 def finish(operation: str) -> str:
@@ -174,32 +185,21 @@ def beyond_head(git: Git) -> frozenset[str] | None:
     return frozenset(path.decode("utf-8", "surrogateescape") for status, path in zip(fields[::2], fields[1::2]) if status != b"D")
 
 
-def undone(paths: Iterable[str], tree: str, commit: str) -> str:
-    """The undo of a command that wrote `paths`, each one file, and staged them on `commit`, the index then `tree`: the
-    change in reverse, which git refuses whole over a later edit of the same lines or one not staged
-    (ADR-26.2.24.2). The refresh keeps git from refusing a file whose date alone changed."""
-    return (f"git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff {tree} {commit} -- "
-            f"{_operands(map(literal, paths))} | git apply --index --whitespace=nowarn")
+def undone(paths: Iterable[str]) -> str:
+    """The way back from a command that wrote `paths` and staged them, before their commit, in words."""
+    return f"take back what it staged in {said_files(paths)}, from the last commit"
 
 
 def unmarked(marked: Mapping[str, Iterable[str]]) -> str:
-    """The commands that take the marks that hide a change from git off the files of `marked`, by the option of
-    `git update-index` that takes each off: one command for each, since git reads one of the two options alone."""
-    return " && ".join(f"git update-index {option} -- {_operands(paths)}" for option, paths in marked.items())
-
-
-def commit_staged(message: str) -> str:
-    """The commit of the whole index: printed alone only while the index holds nothing else than what its line is about,
-    and no git operation is under way (ADR-26.2.24.2)."""
-    return f"git commit -m {operand(message)}"
+    """The marks that hide a change from git, taken off the files of `marked`, in words."""
+    marks = {"--no-assume-unchanged": "--assume-unchanged", "--no-skip-worktree": "--skip-worktree"}
+    return " and ".join(f"take the mark {marks[option]} off {said_files(paths)}" for option, paths in marked.items())
 
 
 def stage(paths: Iterable[str], ignored: bool = False) -> str:
-    """The `git add` of `paths`, each one file, `ignored` where a `.gitignore` file names them; empty for none."""
-    named = _operands(map(literal, paths))
-    if not named:
-        return ""
-    return f"git add -f {named}" if ignored else f"git add {named}"
+    """The staging of `paths`, in words; empty for none."""
+    paths = list(paths)
+    return f"stage {said_files(paths)}" if paths else ""
 
 
 def _operands(named: Iterable[str]) -> str:

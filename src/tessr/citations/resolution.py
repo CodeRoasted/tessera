@@ -15,7 +15,7 @@ from ..config.config import ROOT, DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
 from ..foundation import leftout, wire
 from ..foundation.gitio import Git, failed
-from ..foundation.errors import Blank, Diagnostic, TesseraError, adoption, command, fail, flagged, in_next, literal, operand
+from ..foundation.errors import Blank, Diagnostic, TesseraError, adoption, branch_in_next, command, fail, flagged, in_next, literal, operand
 from ..registries import drafts, ledger
 from ..registries.changed_names import changed_names
 from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW,
@@ -290,12 +290,12 @@ def brought(git: Git, index: DerivedIndex, state: DesiredState, stated: dict[str
             or not _states(git, index, state, state.coordinate, stated, read):
         return act
     if state.local_mode:
-        return f"git switch {operand(state.default_branch)} && {act}"
-    merge = f"git merge --ff-only {operand(state.default_ref)} && {act}"
+        return f"on {branch_in_next(state.default_branch)}: {act}"
+    merge = f"bring {branch_in_next(state.default_branch)} up to {in_next(state.default_ref, 'the default branch')}, then: {act}"
     current = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
     if current.returncode == 0 and current.name == state.default_branch:
         return merge
-    return f"git switch {operand(state.default_branch)} && {merge}"
+    return f"on {branch_in_next(state.default_branch)}: {merge}"
 
 
 def uncommitted(git: Git, index: DerivedIndex, state: DesiredState, key: str, number: int,
@@ -569,7 +569,7 @@ def _resolve_global(state: DesiredState, tree: Tree, parsed: grammar.Address, ju
     if entry_state == PENDING:
         if landed_global(tree.git, state, judgement, parsed.number):
             raise _pending_error(parsed.entry_id, f"{parsed.entry_id} is allocated but no row of this tree declares "
-                                 f"it; {landed_clause(state.default_ref)}", f"git merge {operand(state.default_ref)}")
+                                 f"it; {landed_clause(state.default_ref)}", f"merge {in_next(state.default_ref, 'the default branch')} into this branch")
         raise _pending_error(parsed.entry_id, f"{parsed.entry_id} is allocated but no row of this tree declares it",
                              "merge the branch that declares its row first")
     if entry_state == UNBOUND:

@@ -143,7 +143,7 @@ class AdoptionPlan:
                     f"{entry_id} at {where}, {holder.state}",
                     "give the row another title, then adopt it under its new key: "
                     + adoption(Blank(f"{operand(registry.path)}#<its new key>")) if registry.is_file else
-                    f"rename it and adopt it there: {renaming(tracked, [path, NEW_NAME])} && tessr adopt "
+                    f"rename it and adopt it there: {renaming(tracked, [path, NEW_NAME])}, then: tessr adopt "
                     "<new name> --plan")
 
 
@@ -197,13 +197,13 @@ def known_next(registry: Registry, path: str, number: int, retired: bool, tracke
                 "under its new key")
     move = renaming(tracked, [path, NEW_NAME])
     if retired:
-        steps = (f"rename it and adopt it under its new name: {move} && tessr adopt <new name> "
+        steps = (f"rename it and adopt it under its new name: {move}, then: tessr adopt <new name> "
                  f"--plan; then land the move, and name its successor: tessr retire {entry_id} --by <its new id>"
-                 if successor is None else f"rename it, adopt it under its new name and land the move: {move} "
-                 "&& tessr adopt <new name> --plan")
+                 if successor is None else f"rename it, adopt it under its new name and land the move: {move}, "
+                 "then: tessr adopt <new name> --plan")
         return f"the file is {entry_id}, retired: to give the document a new number, {steps}"
     return (f"nothing to adopt: the file is {entry_id}{where}; if it is another document, rename it and adopt it "
-            f"there: {move} && tessr adopt <new name> --plan")
+            f"there: {move}, then: tessr adopt <new name> --plan")
 
 
 def taken_next(registry: Registry, number: int, member: str, unbound: bool, released: bool = False) -> str:
@@ -222,7 +222,7 @@ def taken_next(registry: Registry, number: int, member: str, unbound: bool, rele
 def renaming_next(member: str) -> str:
     """The step a file whose name states a released number needs (AC-273): that number can never be granted
     again, so the file is renamed to a name stating none, then adopted there, which gives it a new number."""
-    return (f"rename it to a name stating no number, then adopt it there: {renaming(True, [member, NEW_PATH])} && "
+    return (f"rename it to a name stating no number, then adopt it there: {renaming(True, [member, NEW_PATH])}, then: "
             "tessr adopt <new path> --plan")
 
 
@@ -242,12 +242,12 @@ def portability_error(registry: Registry, path: str, files: Folded = Folded(()))
     if why is not None:
         return _error("E-FORM-PORTABLE", path, "the entry's file name is not portable to every OS",
                       "a name Linux, macOS and Windows can all create (UGD-16.1)", why,
-                      "an exact move is followed, so rename the file to a portable name: git mv <file> <portable name>", path)
+                      "an exact move is followed, so rename the file to a portable name", path)
     others = files.collisions(path)
     if others:
         return _error("E-FORM-PORTABLE", path, "another tracked path equals this one under case folding and NFC",
                       "paths that differ on a case-insensitive filesystem", ", ".join([path, *others]),
-                      "an exact move is followed, so rename one of the files: git mv <file> <new name>", path)
+                      "an exact move is followed, so rename one of the files", path)
     return None
 
 
@@ -357,7 +357,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                 continue
             if registry is not None and registry.never_entry(path):
                 errors.append(_outside(path, f"{', '.join(NEVER_ENTRIES[:-1])} and {NEVER_ENTRIES[-1]} are never entries",
-                                       f"rename it, then adopt it there: {renaming(True, [path, NEW_PATH])} && tessr adopt "
+                                       f"rename it, then adopt it there: {renaming(True, [path, NEW_PATH])}, then: tessr adopt "
                                        "<new path> --plan"))
                 continue
             if registry is not None and registry.excluded(registry.locator(path)):
@@ -741,7 +741,7 @@ def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated)
         return ("to adopt it under the counter's next number, its name stating none",
                 _renamed_to(tracked, path, unnumbered))
     return ("rename it to a name stating no number, then adopt it there",
-            f"{renaming(tracked, [path, NEW_PATH])} && tessr adopt <new path> --plan")
+            f"{renaming(tracked, [path, NEW_PATH])}, then: tessr adopt <new path> --plan")
 
 
 @dataclass(frozen=True)
@@ -851,7 +851,7 @@ def name_notice(registry: Registry, judgement: Judgement, path: str, stated: Off
             "holder": held,
             "next": f"rename it as {_template_in_next(registry)} names a record, then adopt it under its new name"
                     if not is_utf8(path) else _renamed_to(tracked, path, target) if target is not None else
-                    f"rename it as {_template_in_next(registry)} names a record, then adopt it: {renaming(tracked, [path, NEW_PATH])} && "
+                    f"rename it as {_template_in_next(registry)} names a record, then adopt it: {renaming(tracked, [path, NEW_PATH])}, then: "
                     "tessr adopt <new path> --plan"}
 
 
@@ -926,15 +926,15 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
     tracked = _tracked(judgement, path)
     remedy = (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: "
               f"{_renamed_to(tracked, path, target)}" if target is not None else
-              f"rename it as {_template_in_next(registry)} names a record, then adopt it there: {renaming(tracked, [path, NEW_PATH])} "
-              "&& tessr adopt <new path> --plan")
+              f"rename it as {_template_in_next(registry)} names a record, then adopt it there: {renaming(tracked, [path, NEW_PATH])}, "
+              "then: tessr adopt <new path> --plan")
     return _outside(path, f"registry {registry.key} holds only the files its template, {registry.template.source}, "
                           "names", remedy)
 
 
 def _renamed_to(tracked: bool, path: str, target: str) -> str:
     """The rename of `path` to `target` (`renaming`), then the plan of the adoption there."""
-    return f"{renaming(tracked, [path, target])} && {adoption(target)}"
+    return f"{renaming(tracked, [path, target])}, then: {adoption(target)}"
 
 
 def _tracked(judgement: Judgement, path: str) -> bool:

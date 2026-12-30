@@ -500,8 +500,8 @@ def _no_repository(cwd: Path) -> TesseraError:
     if refused is not None:
         return refused
     return fail("E-GIT", str(cwd), "not inside a git working tree", "a git repository", "no repository",
-                "if the project has a clone elsewhere: run the command inside it; if this directory is the project: "
-                "git init")
+                "if the project has a clone elsewhere: run the command inside it; if this directory is the project, "
+                "make it a git repository")
 
 
 def declares(worktree: Path) -> bool:

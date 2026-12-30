@@ -278,7 +278,7 @@ def grafts_error(git: Git) -> Diagnostic:
     return Diagnostic("E-RESOLVE-SHALLOW", location,
                       "the identity of cited sections reads history, and this repository holds info/grafts, "
                       "which no flag neutralises", "a repository without grafts", "a non-empty info/grafts",
-                      "git replace --convert-graft-file", path=NOWHERE)
+                      "delete .git/info/grafts, which git reads no more", path=NOWHERE)
 
 
 def history_refusal(git: Git) -> Diagnostic | None:
