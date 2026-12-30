@@ -136,6 +136,25 @@ def test_each_way_out_of_a_removed_number_runs_as_printed(world, way):
     ok(world.tessr(a, "check"), "check")
 
 
+@pytest.mark.parametrize("above", [True, False], ids=["above the counter", "below it"])
+def test_no_line_that_brings_a_removed_document_back_writes_over_a_file(world, above):
+    """The author has written the document again at its place, git holds nothing of that text yet, and the line is printed."""
+    if above:
+        remote, a = intact(world)
+        removed(world, a)
+        write_lf(a / OLD, "# Old\n\nWritten again this morning.\n")
+        lines = refused(world.tessr(a, "mint", "adr", "x"), "E-ALLOC-LANDED")
+    else:
+        remote, a, _ = below(world)
+        write_lf(a / OLD, "# Old\n\nWritten again this morning.\n")
+        write_lf(a / OTHER, ANOTHER)
+        lines = refused(world.tessr(a, "adopt", OTHER), "E-ADOPT-NUMBER-TAKEN")
+    back = re.search(r"(?:mkdir [^;]*&& )?git restore [^;]*", lines)[0]
+    run_line(world, a, back.partition(" && tessr ")[0])
+    kept = [path for path in a.rglob("*.md") if "Written again this morning." in path.read_text("utf-8")]
+    assert kept, f"no file holds the author's text once this is run: {back}"
+
+
 def test_the_same_document_returns_at_another_place_and_is_edited_then(world):
     remote, clone = first_ledger(world)
     write_lf(clone / "docs/adr/002-moved.md", "# 002-two\n\nIts text.\n")
