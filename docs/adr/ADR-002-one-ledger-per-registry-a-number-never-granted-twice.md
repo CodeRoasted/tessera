@@ -1108,10 +1108,23 @@ discover it at merge.
   - **The read-back compares borne numbers too.** Where a file landed between the fetch and the push, and bears a number
     just given to another document, the act is refused as for a number that landed. A file that lands after the act
     has reported comes second, and its adoption is refused.
-  - **One pure function gives numbers.** `decide` takes what each name states, the Ledger's rows and counter, and the
-    act. It returns what is given, refused, asked and passed over, and it reads neither git nor the disk. It alone can
-    make a `Grant`. The two functions that write a new row in a Ledger, `build_child` and `build_initial`, take grants
-    and no number, so an act that goes round the rule has nothing to write.
+  - **A number that landed and was removed stays with its document** (AC-draft-38e81b-2; decided, not built). The history read of
+    ADR-5.2 already knows which file stated it, with which content. An act that claims the number for another file is
+    refused `E-ADOPT-NUMBER-TAKEN`, even where the same act claims the greatest number that landed. The file that comes
+    back with the same content takes it. So does any file once the number is declared `reused` (RUL-199.1).
+    - **Below the counter too** (to sign). Today such an adoption passes once a greater number is claimed: a file
+      `005-other.md` takes `ADR-5` from the `005-old.md` that landed and was deleted, and a Citation of the old one
+      changes its meaning. The sentence of ADR-5.2, `a file that states one is still adopted at it`, then holds for a
+      number that no file of the history stated.
+    - **What an honest user loses.** Whoever deletes a file nobody adopted, then writes its successor under the same
+      number, or restores it with an edit, lands one line in the configuration before the adoption. The refusal prints
+      that line. The first adoption asks for the same one (`E-HISTORY-NUMBER`), so the answer no longer depends on the
+      day the Ledger was made. In a shallow clone, a removal before its oldest commit stays unseen.
+  - **One pure function gives numbers.** `decide` takes what each name states, the Ledger's rows and counter, the
+    numbers that the history removed, and the act. It returns what is given, refused, asked and passed over, and it
+    reads neither git nor the disk. It alone can make a `Grant`. The two functions that write a new row in a Ledger,
+    `build_child` and `build_initial`, take grants and no number, so an act that goes round the rule has nothing to
+    write. `build_child` keeps every row of the head it is given, so no caller can drop one.
   - **What is checked, and how far.** Every case of three files, three numbers and every act is enumerated.
     The model `models/borne-numbers/BorneNumbers.tla` adds time: two clones, and a file that lands or is renamed by hand
     between any two steps. Assumed: that git lists C's names as they are, and that the push honours its lease.

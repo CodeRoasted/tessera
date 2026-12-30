@@ -19904,14 +19904,23 @@ Decided, not built: the grant.
   read.
 - **It hides no landed number.** With the counter at 2, `ADR-003-q.md` and `0005-hand.md` landed by hand, the mint is
   refused `E-ALLOC-LANDED`, naming `ADR-5`, as it is without `ADR-003-q.md`.
+- **A removed document keeps its number.** `005-old.md`, written by hand, landed and was removed, then `007-seven.md`
+  landed. `tessr adopt docs/adr/005-other.md docs/adr/007-seven.md` is refused `E-ADOPT-NUMBER-TAKEN` at
+  `docs/adr/005-other.md`, and nothing is adopted: `ADR-5 is docs/adr/005-old.md, which <sha12> removed`. Its `next:` is
+  `if this file takes its place, land it as reused: [registries.adr.reused] 5 = "<sha40>" in .tessera/registries.toml,
+  then adopt it; if it is a new record: git mv docs/adr/005-other.md docs/adr/another.md && tessr adopt
+  docs/adr/another.md --plan`. Once that line has landed, or for a file with the content of `005-old.md`, the
+  adoption gives 5.
+- **So it does below the counter** (to sign). With `ADR-7` claimed first, `tessr adopt docs/adr/005-other.md` alone is
+  refused the same way.
 - **A file that lands in between.** `0004-queue.rst` lands after the fetch of a mint and before its push. The mint is
   refused, writes no file, and the next one gives `ADR-5`.
 - **Every small case.** `decide` is called on each case of three files, each stating none, or one of 1 to 3 by the
-  declared naming, for sure, or doubtfully. The Ledger holds any rows and any counter up to 3, and the act is a mint,
-  the adoption of the folder or that of one path. That is 417,000 cases. In each, a number is given to one document. It
-  is given to no document while another alone bears it. No document that bears one for sure gets another, and one that
-  may bear one gets another by its own path alone. A file that the act names and that gets nothing is refused or asked
-  about.
+  declared naming, for sure, or doubtfully. The Ledger holds any rows and any counter up to 3, each number may have
+  landed for a document since removed, and the act is a mint, the adoption of the folder or that of one path. That is
+  1,315,240 cases. In each, a number is given to one document. It is given to no document while another alone bears it.
+  No document that bears one for sure gets another, and one that may bear one gets another by its own path alone. A file
+  that the act names and that gets nothing is refused or asked about.
 - **Every history.** The model `models/borne-numbers/BorneNumbers.tla` holds `Kept`, `First` and `Once` over all its
   histories of two clones, three documents and one landing or rename by hand. Each `broken-*.cfg`, one rule taken out,
   ends in the violation that its first line names. For one clone, two
