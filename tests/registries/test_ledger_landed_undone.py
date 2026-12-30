@@ -113,3 +113,20 @@ def test_no_number_is_released_while_the_mark_cannot_be_written(world, act):
     assert not list((fresh / "docs/adr").glob("003-*")), "DOC-3 was given to another document"
     if act == "validation":
         assert "\n3\treleased\t" in world.ledger_file(remote, ADR, "entries")
+
+
+def test_a_number_that_an_adoption_claimed_and_a_record_holds_is_released_and_keeps_its_row(world):
+    # refs: AC-621
+    """The floor at 3 reaches the remote between the fetch and the push of an adoption whose file states 3: the adoption is
+    refused, and what it had written of 3 is a released row, never a counter with no row under it."""
+    remote, _ = undone(world, "a purge")
+    record = world.git(remote, "rev-parse", FLOOR)
+    world.git(remote, "update-ref", "-d", FLOOR)
+    fresh = world.clone(remote, "fresh")
+    write_lf(fresh / "docs/adr/003-loose.md", "# Loose\n")
+    ran = raced(world, fresh, remote, "adopt", "docs/adr/003-loose.md", at="push", steps=[["update-ref", FLOOR, record]])
+    assert ran.acted and ran.result.code == 1, ran.result.out + ran.result.err
+    released = world.tessr(fresh, "resolve", "DOC-3")
+    assert released.code == 1 and "E-RESOLVE-RELEASED" in released.err, released.out + released.err
+    rows = world.git(remote, "show", f"{ADR}:entries").splitlines()
+    assert [row.split("\t")[:2] for row in rows if row.startswith("3\t")] == [["3", "released"]], rows

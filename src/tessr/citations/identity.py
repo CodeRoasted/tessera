@@ -39,6 +39,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from typing import Any, Callable, Collection, Iterable
 
+from ..foundation import deal
 from ..config.config import (REGISTRIES_FILE, DesiredState, FormatContext, Registry, declared_registries,
                              history_context, readable_at, registries_at, registries_at_many, relocated)
 from ..config.template import NUMBERED
@@ -1576,6 +1577,9 @@ class Granted:
         return all(self._read.get(self._declared(token)) == final for token, final in seen.items())
 
 
+@deal.ensure(lambda _: not _.result.followed or _.result.kind == PAIRED or not _.steps
+             or _.result.address in _.steps[-1][1],
+             message="a section that is followed stands in the last table")
 def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[NodeFacts], bool]],
            sections: tuple[SectionMove, ...], entry_id: str,
            confirmations: tuple[Confirmation, ...], granted: Callable[[str], str]) -> Lineage:
