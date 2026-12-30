@@ -1937,15 +1937,24 @@ The object holds the same fields and bytes whatever the text layout, `--verbose`
 |---|---|
 | 0 | no defect |
 | 1 | at least one defect |
-| 2 | cannot judge: git missing, a shallow repository, a grafts boundary under a cited line, a Ledger ref absent and not judged as its initialisation, a file of the Judged tree that Tessera failed to read (an older version of a file changes no exit: `notice[unread]` names it); 2 also where there are other findings |
+| 2 | cannot judge: git missing, a shallow repository or a partial clone, a grafts boundary under a cited line, a Ledger ref absent and not judged as its initialisation, a file of the Judged tree that Tessera failed to read (an older version of a file changes no exit: `notice[unread]` names it); 2 also where there are other findings |
 
-#### 2.11.1. A shallow repository
+#### 2.11.1. A shallow repository, or a partial clone
 
 In a shallow repository, `check` exits 2 `E-CHECK-SHALLOW` before judging, for every tree. The test is git's own:
 `git rev-parse --is-shallow-repository` is `true`. The verdict therefore never depends on which citations happen to need
 history.
 
 A shallow clone fetched down to the Horizon is judged as a full one (UG-18.5).
+
+A partial clone, made with `git clone --filter`, is refused the same way: `remote.<remote>.partialclonefilter` says so
+in its configuration. `next:` is a line that completes it. The line downloads the clone twice, and changes none of your
+branches and files. If it stops, run it again. If it stops each time, start again in a new clone, with no filter
+(UGD-20.5). If git says of a tag that it `would clobber existing tag`, the remote has another tag of that name: rename
+yours, `git tag <new name> <tag>` then `git tag -d <tag>`, and run the line again.
+
+The other commands answer in a partial clone when it holds all that they read. When it does not, they are `E-GIT`, with
+the same `next:`. No `tessr` command fetches a missing object.
 
 `E-RESOLVE-SHALLOW` stays for `resolve` and `brief`, which judge one Address. `check` also raises it in a repository
 that is not shallow but holds a non-empty `info/grafts` (UGD-8.3).

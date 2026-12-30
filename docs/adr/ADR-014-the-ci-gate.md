@@ -28,8 +28,8 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   C2–C4 judge with the Desired state, as on every clone; a commit that only declares registries is
   judged with its own configuration (ADR-8), so the pull request that declares a Registry gets the
   verdict its merge will get.
-- **Full history**: the documented checkout sets `fetch-depth: 0`, and `check` in any shallow
-  repository exits 2 `E-CHECK-SHALLOW` before judging (RUL-62).
+- **A whole clone**: the documented checkout sets `fetch-depth: 0`, and neither `filter` nor `sparse-checkout`, which
+  sets a filter by itself. In any other clone `check` exits 2 `E-CHECK-SHALLOW` before judging (RUL-62).
 - **Severity** (RUL-82, RUL-86): `on-findings: fail` (the default) makes `check`'s exit code the
   job's; `report` prints the findings and a count line and exits 0 on findings; a run that cannot
   judge (exit 2) always fails; any other value fails before installing; ignored findings are never
@@ -69,8 +69,7 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   documented beside the Action.
 - **A fresh CI clone cannot detect a Ledger regression** that happened before it fetched; CI judges
   the Ledger it is given.
-- **A full-history checkout costs time** proportional to the history; the scale test measures it,
-  and a partial clone is the candidate remedy, unmeasured.
+- **A full-history checkout costs time** proportional to the history; the scale test measures it.
 - **A fresh CI clone pays the full attribution build** each run unless it restores the Derived index.
 - **The trigger set is the cost driver**: one checkout, one install and one `check` per job; a
   repository narrows its `on:` block or runs its own runner.

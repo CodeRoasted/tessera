@@ -39,7 +39,7 @@ about which registries exist, and so about which numbers they own.
   Ledger under another name of `refs/tessera/alloc/`. A Ledger head names its Registry's key in its `registry` file.
   Where that is not the ref's own key, the ref holds a **copy**, and no sentence of this section that says Ledger means
   it. A tag is read as the commit it names, and the deletion below names the tag. A ref that git cannot read, or whose
-  head lacks an object in this clone, is not shown to be a copy: it is fetched or refused `E-GIT`, as ADR-29.2.5 says of
+  head lacks an object in this clone, is not shown to be a copy: it is refused `E-GIT`, as ADR-29.2.5 says of
   any ref, and never read as absent.
   - *It stops these acts, each for the Registry concerned alone*, and nothing else:
 

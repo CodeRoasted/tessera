@@ -500,7 +500,7 @@ wrong.
 - **What is declared to depend on content alone** is shared by all. Its key names everything that it was made from, the
   program `git` aside (*Left out*): the ids and digests of ADR-29.2.5, or the bytes themselves. The function that makes
   it is given its key and the object view, and nothing of the environment that can change its answer. It asks git
-  nothing in the clone. An object that the store lacks is fetched (ADR-29.2.5) by the environment of the command. The
+  nothing in the clone. The
   Derived index holds nothing else.
 - **What is under way is remembered too.** A command joins the work that another started, such as a fetch, a scan or a
   refresh, only in the same environment. In another, it does its own, and never receives the other's result or failure.
@@ -511,8 +511,8 @@ wrong.
   of a Scope's store (ADR-33.2.3): with a lock for each environment, two `git fetch` would write one store at once. A
   command can wait there for its turn, one that must fetch behind another's fetch for example. Then it reads the files
   as they stand, and does its own work if any is left: an MCP door that finds the ledgers there fetches nothing. One
-  that has nothing to write or to fetch does not wait there. Nor does the fetch of an object that a store lacks, nor the
-  writing of an object view (ADR-29.2.5): each adds whole files, and changes none that is there.
+  that has nothing to write or to fetch does not wait there. Nor does the
+  writing of an object view (ADR-29.2.5): it adds whole files, and changes none that is there.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
   state (AC-664), the cold build and the session's fetch that of the request that asked for them, a start
   that carries the session's request included (ADR-22.2.5).
@@ -670,9 +670,10 @@ setuid program of root's runs root's commands, whichever account started it.
     - **It holds no command**, though root could paste one. An agent does what `next` says, and it cannot know whom root
       trusts. UG-19.1 gives the command after what it grants.
     - **No line leads him there.** Where a line that `tessr` gives root to type would contact a remote that it refuses
-      him, the `next` of that refusal stands in its place, after `root is refused the remote <name>, at <path>: `, or `by
-      <protocol>: `. So it names the remote that is refused, where `found` can tell of another. In a partial clone, a git that needs an object fetches it from
-      a promisor by itself. So there, each line that names a git command is judged at each promisor too.
+      him, the `next` of that refusal stands in its place, after `root is refused the remote <name>, at <path>: `, or
+      `by <protocol>: `. So it names the remote that is refused, where `found` can tell of another. Where the clone has
+      a promisor remote, a git that lacks an object fetches it there by itself. So there, each line that names a git
+      command is judged at each promisor too.
     - **A remote by https, by ssh or by git's daemon is served**: the git at the other end runs under the account that
       the address logs in to, or the server's. An address that logs in as root by ssh gives root's rights there, and
       `tessr` cannot see whose the repository is.

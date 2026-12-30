@@ -439,11 +439,11 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Informs:** ADR-12 (the MCP door).
 
-## RUL-62 — check refuses any shallow repository
+## RUL-62 — check refuses any repository that is not whole
 
 **Date:** 2026-10-26.
 
-**Decision:** In a shallow repository `check` exits 2, `E-CHECK-SHALLOW`, before judging, for every tree, so its verdict never depends on which citations need history.
+**Decision:** In a repository that is shallow or a partial clone `check` exits 2, `E-CHECK-SHALLOW`, before judging, for every tree, with the command that completes it, so its verdict never depends on what the clone lacks.
 
 **Informs:** ADR-14 (the CI gate).
 

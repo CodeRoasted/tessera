@@ -1436,7 +1436,7 @@ stopped for editing a section nobody cites.
   holds a value computed from that blob's bytes; a value computed from any other bytes is keyed by their own SHA-256,
   never by a blob id. A record written before this rule lies under another build's directory and is never read, since a
   poisoned record cannot be told from an honest one. An object that the store
-  lacks is fetched or refused, and never recorded as absent (ADR-29.2.5).
+  lacks is refused, and never recorded as absent (ADR-29.2.5).
 - **A record belongs to the build that wrote it, and the index holds one build's records** (AC-295).
   Records live under `$GIT_DIR/tessera/index/<build>/<kind>/`,
   `<build>` the build digest's 64 hex digits (UG-21.1), the digest of the package's bytes and its stated version.

@@ -1155,16 +1155,9 @@ discover it at merge.
       the same number, place and file in both is a shared grant. The commit that starts a Ledger is no grant: two
       Ledgers that number apart, as a fork's and its upstream's, can start with the same one. A head whose end a purge
       or a clear recorded does not count: it is judged by its counter, as a stale mark is (ADR-13.2).
-    - **In a partial clone, a head that cannot be read counts for nothing**, and nobody is refused: this is a safety,
-      never a lock. The clone holds every commit but not every file, and the remote may no longer give a file of a head
-      that it lost. Which heads descend from the view or the mark is therefore judged on commits alone, before any file
-      is read. The files of a head that git's log names are asked of the remote once: in one fetch for all, and, where
-      the remote refuses it, in one for each head, since one lost file fails the whole fetch. The search of the objects
-      fetches nothing, and takes the heads whose files the clone holds. A head is saved as unread only where the remote
-      says that it lacks a file of it, and is then not asked for again. A fetch that broke says nothing of the kind,
-      even where the remote answers another request just after: nothing is saved, and the next run asks again. No
-      notice names a head that was not read: after a purge it would be a false alarm, and the clone cannot name the
-      numbers.
+    - **A head that git's log names and whose files the clone lacks is `E-GIT`** (ADR-29.2.5), and no number is given:
+      what could not be read is never taken for absent. In a clone made with a filter, so is one that the search finds.
+      In any other, the search takes the heads whose files the clone holds: git may have thrown the others away.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for. A copy, next, counts in both.
@@ -1175,8 +1168,7 @@ discover it at merge.
       numbers, and by the rules above an adoption is refused a number that it gave to another document, a question to
       put a Ledger back counts it, and a reset asks. Read from the ref, it adds nothing to `held.json`, where a search
       still writes each head it finds, a copy's commit or not, so that no copy weakens the rules above. Deleted, it
-      counts no more, unless a search finds its commit among the clone's objects, as it finds any head. In a partial
-      clone, its files are fetched as those of any ref are (ADR-29.2.5), so it is never left out as unread. In Local
+      counts no more, unless a search finds its commit among the clone's objects, as it finds any head. In Local
       mode, the notice says `this clone's ledger` for `origin's ledger`, and its `"remote"` is null.
       - **What it does not cover.** A mint that pushes first has not read a copy pushed since its clone's last fetch, so
         it can give a number that this copy records. That takes a Ledger set back by hand, with its only full copy
@@ -1205,8 +1197,8 @@ discover it at merge.
       finds the heads that the Ledger does not descend from. What a commit says never changes, so an engine reads each
       commit that the log names once in its life, for every environment (ADR-3.2.2), and a long log slows no series of
       grants. The search lists every object of the clone, so it grows with the repository: 12 s for 1.2 million objects.
-      Nothing is printed meanwhile, and no interim answer is sent (UGD-21.4.1). The fetches of the held heads' files, in
-      a partial clone, are as silent. A run that they and the search make longer than the client's bound, 90 s, ends
+      Nothing is printed meanwhile, and no interim answer is sent (UGD-21.4.1). A run that
+      it makes longer than the client's bound, 90 s, ends
       `E-ENGINE-LOST` though the number is given, and its `next:` reads what was given. The search is made at the first
       grant after an upgrade, after a prune of the view of the Ledger granted in, and 30 days after the last one. A
       Ledger with no grant yet has a head with no parent, so no entry is written there, and its second grant searches
@@ -1400,8 +1392,7 @@ discover it at merge.
     a person asks for it. A shorter `gc.reflogExpireUnreachable`, set by the user, hides a head sooner. A number that a
     run has already found stays on record in that clone alone: a lost Ledger is then put back without it, and another
     clone gives it again.
-  - **A Ledger head whose files a partial clone lacks**, and that the remote no longer gives, or that no log names.
-    What it gave is given again, unless it landed. The one run whose fetch of those files broke can give it again too.
+  - **A Ledger head that no log names, and whose files the clone lacks.** What it gave is given again, unless it landed.
   - **A lost head in a shallow clone, where every row that it shares with the Ledger has moved since.** The history
     between the two is cut, and no row of the same number, place and file is left to tie them: `DEC-4` is given twice,
     unless it landed.

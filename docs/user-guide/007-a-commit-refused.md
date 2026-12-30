@@ -151,6 +151,8 @@ tessr: error[E-CHECK-SHALLOW]: .git/shallow: this clone is shallow, so the ident
   next: git fetch --unshallow; in CI, check out with fetch-depth 0
 ```
 
+A clone made with `git clone --filter` is refused with the same code, and its `next:` completes it.
+
 The fix is in your environment: fetch, unshallow, reach the remote. When the code starts with `E-ENGINE-`, see UG-19.
 
 ## 5. The hooks

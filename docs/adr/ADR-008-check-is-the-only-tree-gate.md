@@ -85,8 +85,8 @@ with, including on the commits that change the configuration itself.
     is no second one, since a read line cites none there (RUL-206).
   - **What breaks if this is wrong.** Uncounted, the directives of a tree are seen one change at a time and never
     together: its graph thins while every run prints `✓`. With the unused one passing, see ADR-7.2.
-- **Exit 0, 1 or 2, never a warning.** 2 means cannot judge: git missing, a shallow repository
-  (`E-CHECK-SHALLOW` before judging, for every tree, RUL-62), a grafts boundary under a cited line,
+- **Exit 0, 1 or 2, never a warning.** 2 means cannot judge: git missing, a shallow or
+  partial clone (`E-CHECK-SHALLOW` before judging, RUL-62), a grafts boundary under a cited line,
   or an absent Ledger (`E-CHECK-LEDGER`). `check` reads the ledgers as last fetched, and
   fetches them only where ADR-26.2.8 says. Output is sorted and byte-identical on two machines and after deleting the
   Derived index, and it ends with its **stamp**, one line, `stamp: <tree> · <configuration> · ledgers <digest>`: the

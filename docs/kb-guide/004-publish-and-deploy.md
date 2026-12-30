@@ -41,7 +41,8 @@ pinned key signed, and that the trust file does not mark trusted, is left out by
 `kb-publish.yml` is a GitHub Actions workflow: copy it to `.github/workflows/` of the repository to publish. On each
 push to the repository's Default branch, and when run by hand on it, its job enters the environment `kb-publish` and:
 
-1. checks out the whole history, keeping no credential: the export refuses a shallow clone, `E-CHECK-SHALLOW`;
+1. checks out the whole history, keeping no credential: the export refuses a shallow or a partial clone,
+   `E-CHECK-SHALLOW`;
 2. records the repository's Default branch from the push event, `git remote set-head origin`: the checkout records
    none, and a private repository's export that asks `origin` with no credential is refused, `E-CONFIG-SOURCE`;
 3. installs the `tessr` release `TESSR_VERSION` names;

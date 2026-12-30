@@ -29,7 +29,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   its id, whether it exists, a commit's parent. It is one `git cat-file --batch` process per request and object store,
   the clone's or a Scope's: the object reader, which runs in that store's object view (section 2.5). It starts at the
   request's first read of the store and never before, and it ends with the request. A request that reads no object
-  starts none. Only an object that the store lacks can need one more (section 2.5).
+  starts none.
 - **What it is asked: object names alone.** A question is a full object id in the repository's object format,
   followed by any sequence of `^{<type>}`, `^<n>` and `~<n>` (`<n>` optional, as git reads it), then optionally by
   `:<path>`: `<id>^^{commit}`, the commit a parent names, is one. It is never a ref name, `HEAD`, an abbreviated id
@@ -158,7 +158,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
 - **git 2.34.1 and later** (ADR-6.2). `--batch`, its `missing` and `ambiguous` lines, and the object names of
   section 2.1 exist at that floor. `--batch-command`, `-z` and the flush of `--buffer` need later gits and are not
   used.
-- **Objects that arrive during a request.** A reader that answered `missing` finds an object fetched afterwards: git
+- **Objects that arrive during a request**, by another command's fetch. A reader that answered `missing` finds them: git
   reads its pack directory again when an object is missing (verified on git 2.43.0, not on 2.34.1).
 - **Windows.** The reader's input and output are binary pipes. Its standard error goes to a file the engine does not
   hold open, read when the reader fails or ends. A reader holds the pack files it opened for its request's duration
@@ -215,16 +215,14 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   next git call of that environment resolves them again.
 - **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
   questions to save fewer process starts.
-- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand. An object
-  command starts none, since it runs in a view, and the engine fetches what it lacks by L (section 2.5). In a partial
-  clone, a `status` that looks for renames can still fetch a blob, as a child of R (the engine sets no
-  `GIT_NO_LAZY_FETCH`). Started with `MSYSTEM` unset, R sets the launcher's variables and directories (read in its
-  sources from 2.26.0 to 2.48.1, measured on 2.55.0), with two differences:
-  `%HOME%\bin` stands before the bundled tools in its `PATH` and after them under the launcher, and the launcher alone
-  reads the `MSYS=` lines of `<root>\etc\git-bash.config`.
+- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand, as it can in a
+  clone that was once partial (section 2.5). An object command starts none, since it runs in a view. Started with
+  `MSYSTEM` unset, R sets the launcher's variables and directories (read in its sources from 2.26.0 to 2.48.1, measured
+  on 2.55.0), with two differences: `%HOME%\bin` stands before the bundled tools in its `PATH` and after them under the
+  launcher, and the launcher alone reads the `MSYS=` lines of `<root>\etc\git-bash.config`.
 - **What breaks if this is wrong.** A local read behaves differently by R than by L: a filter, a `textconv` or a
   reference-transaction hook found in `%HOME%\bin` first, so a `check` verdict or a hook's outcome differs from what the
-  user's own `git` gives. No push, no fetch and no credential is in that set outside a partial clone.
+  user's own `git` gives. No push, no fetch and no credential is in that set.
 - **Fewer gits per request is the larger lever, on every platform**, and another decision (section 5, deferred).
 
 ### 2.4. A configured value reaches git as a checked operand
@@ -330,21 +328,18 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 - **A git on a repository of Tessera's own gets a short, relative name for it.** Git for Windows refuses a `GIT_DIR` of
   more than 220 characters. So for a view, git starts in the git directory that the view serves, and `GIT_DIR` is
   `tessera/view/<name>`. For the client's own view (below), it starts in the folder that holds the view. For a Scope's
-  store, its `git init` included, git starts in the store, and `GIT_DIR` is `.`. A fetch apart (below) starts in the
-  working tree, from which a relative URL counts, and its repository is named from there. In a linked worktree, that
-  name goes up by `..`, so git starts at the tree's path with every link resolved. Where the full path is shorter, or on
+  store, its `git init` included, git starts in the store, and `GIT_DIR` is `.`. Where the full path is shorter, or on
   another drive, git gets that. A relative folder of the caller's `GIT_ALTERNATE_OBJECT_DIRECTORIES` still counts from
   the top of the working tree: the engine writes it in full.
 - **Such a repository lies deeper than the clone, so Tessera handles its long paths itself.** Without
   `core.longPaths=true`, Git for Windows opens no path of 260 characters or more. A view's `config` sets it. For a
-  Scope's store and a fetch apart, Tessera adds it to the settings in the environment (ADR-6.2). Git reads the `config`
+  Scope's store, Tessera adds it to the settings in the environment (ADR-6.2). Git reads the `config`
   of a repository before it obeys the setting, so a view has a short name (below). Tessera's own reads and writes of a
-  view and of a fetched pack use the `\\?\` form of Windows, which no setting of the machine changes. The clone's own
+  view use the `\\?\` form of Windows, which no setting of the machine changes. The clone's own
   `core.longPaths` stays the user's.
 - **No path of a clone that the build before the object view accepts is refused.** Measured on Windows with git 2.56.1,
   at 11 lengths from 100 to 220 characters (2026-12-25), with Windows' own long paths on and off:
   - a clone that lacks no object answers up to 220, and up to 215 with them off;
-  - a partial clone answers up to 215, and git itself makes none at 220;
   - a clone with a Scope named `pub` answers up to 200, where the build before stops at 150. At 210, `tessr system
     fetch` is refused, since git no longer finds the view of the Scope's store.
 - **In a view, git has an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the store's
@@ -352,11 +347,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   user. The engine drops every other variable of the command's (ADR-3.2.2) whose name starts with `GIT_`, save
   `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
   change no answer.
-- **For root, git starts in the repository itself and finds it there** (ADR-3.2.2): a view, that of a fetch apart or a
-  Scope's store. So `GIT_DIR` names none of the three, and each variable that names a store of the clone or of a Scope
+- **For root, git starts in the repository itself and finds it there** (ADR-3.2.2): a view or a
+  Scope's store. So `GIT_DIR` names neither, and each variable that names a store of the clone or of a Scope
   does it by a path from that folder. Root's `tessr` runs no `git init`, and makes an empty store itself.
-- **A git that Tessera runs on a repository of its own is led to no other.** Such a repository is a view, that of a
-  fetch (below) or a Scope's store. `GIT_DIR` names it, save for root (above). The engine drops `GIT_NAMESPACE`, `GIT_QUARANTINE_PATH`,
+- **A git that Tessera runs on a repository of its own is led to no other.** Such a repository is a view or a Scope's
+  store. `GIT_DIR` names it, save for root (above). The engine drops `GIT_NAMESPACE`, `GIT_QUARANTINE_PATH`,
   `GIT_REFERENCE_BACKEND` and each variable that `git rev-parse --local-env-vars` prints, save those that Tessera sets
   and, for a fetch, the caller's settings (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`). Else a `GIT_OBJECT_DIRECTORY`
   or a `GIT_COMMON_DIR` of the caller's makes the `git gc --prune=now` of a Scope's store delete the clone's own
@@ -419,9 +414,31 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 - **Where the engine asks for a base, it asks `merge-base` for all of them** (`--all`), and takes the one with the
   latest committer date, then the smallest id. Of several, git alone names one or another as a commit-graph comes or
   goes. A base whose committer line holds no date has the date 0, as in git.
-- **An object that the store lacks is fetched or refused, never read as absent.** A partial clone lacks objects that its
-  trees name. So does a clone that borrows from one, and a damaged one. The engine never asks which clone it is in. It
-  proves each absence:
+- **Tessera works in a whole clone, and fetches no object that a clone lacks** (RUL-62). A clone made with a filter says
+  so in its configuration, `remote.<remote>.partialclonefilter`. There `check` exits 2, `E-CHECK-SHALLOW`, before
+  judging, for every tree and in the commit hook, whatever the clone lacks. A shallow clone is told that first. Another
+  command answers where the clone holds all that it reads, and is `E-GIT` where it lacks an object. Both have the same
+  `next:`. A damaged object is told as below, with a filter or not.
+  - **The `next:` completes the clone**, and changes no branch and no file:
+
+    ```
+    next: git fetch --refetch --no-filter --tags origin && git fetch --refetch --no-filter --tags origin && git config --unset-all remote.origin.partialclonefilter; in CI, check out with neither filter nor sparse-checkout
+    ```
+
+    - The same fetch twice, since one that brings a new ref does not ask again for the objects of the others.
+    - The filter goes last: a line that stops midway leaves the refusal, and is run again. Left in place, the filter
+      would keep the objects of the next fetch out.
+    - Where `remote.origin.fetch` lacks the lines that bring the Ledgers (ADR-2.2), each fetch names its values and
+      those, in double quotes. Each remote that has a filter gets its own three commands.
+    - Git before 2.36 has no `--refetch`. There, the line is `start again in a new clone, with no filter: <guide>`,
+      the guide's page being that of a damaged store, below.
+  - **What the line cannot bring** is an object that no ref of the remote reaches any more. Git still asks for it by
+    itself, since the clone keeps `remote.<remote>.promisor`. Tessera is `E-GIT` where it reads it, with the `next:` of
+    a damaged store. A tag that moved on the remote stops the line, and git names it.
+  - **What breaks if this is wrong.** A form of partial clone that this setting does not show is not refused at once.
+    The proof of each absence, next, still refuses each object that it lacks.
+- **An object that the store lacks is refused, never read as absent.** A damaged clone lacks objects that its trees
+  name. So does one that borrows from a partial clone, and no configuration says so. The engine proves each absence:
   - **A path.** `missing` says both that no tree holds the path and that an object is not there. So the engine reads the
     trees of the path, from the commit down, by the same reader. The path is absent where a tree that the store holds
     has no such entry, or where the path goes on below a file or a submodule. A submodule's commit is no object of the
@@ -451,8 +468,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - **The client, which has no engine yet,** asks one question: whether the commit of `HEAD` holds the configuration
     file, where the working tree holds none. It gets the id of `HEAD` as above. Then it writes a view of its own in the
     system's temporary directory, asks `git cat-file --batch` there for `<id>:.tessera/registries.toml`, and deletes the
-    view. It proves an absence and fetches what the store lacks as the engine does. Where the object is still lacking,
-    or lies in a damaged pack, the command is `E-GIT`, the commit hook's included, with the `next:` below.
+    view. It proves an absence as the engine does. Where the store lacks the object, or holds it in a damaged pack, the
+    command is `E-GIT`, the commit hook's included, with the `next:` below.
   - **A file of the git directory**, `MERGE_HEAD` or `shallow` for one, is absent only where the system says that there
     is no such file. Another failure to read it is `E-GIT`, and each id in `MERGE_HEAD` names an object that must be
     there.
@@ -474,7 +491,7 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - **A broken ref**, as a crash leaves it with an empty file, is `E-GIT` at the name that was asked, `HEAD` for one,
     and so is any listing in which git calls a ref broken. `symbolic-ref` that exits with another status than 0 or 1 is
     `E-GIT` too. The `next:` is that of a damaged store, below: `git fsck` names the broken ref.
-- **Whether a store holds an id is a question of its own.** It fetches nothing, its `missing` is an answer, and that
+- **Whether a store holds an id is a question of its own.** Its `missing` is an answer, and that
   answer serves the request alone. No read of an object is made this way. Eight callers ask it, and each treats a no as
   a reason to write, to compute again, to refuse, or to leave out a commit that git threw away:
   - the commit of uncommitted text and the converted blobs, for the trees and blobs that they need not write;
@@ -482,68 +499,20 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - the reads of the High-water mark, of the clear's witness and of a purge, for a head that the clone may have pruned;
   - the reads of a Horizon and of a floor, for a commit that a shallow clone may not have;
   - the search of lost Ledger heads (ADR-2.2), for each commit that git's log of a view names and that the engine has
-    not read before, and for each on the way from a head to the Ledger. Git may have thrown it away, and no remote is
-    asked for it. The head then counts for nothing;
+    not read before, and for each on the way from a head to the Ledger. Git may have thrown it away. The head then
+    counts for nothing;
   - the Derived index, for the tip of an earlier record, and the reading of an id that the user gave;
   - a refusal, for each id that git names in a failure;
   - the reading of a text that a Ledger recorded, whose blob the Ledger names: the last text of a released Entry, and
     each text by which the rule on names knows a document (ADR-5.2). That text may never have been committed, so it can
-    be in no repository, and no fetch would repair the clone. On a no, the engine fetches the blob, as below, then asks
-    again. After a second no, the refusal about a released Entry says `not in this clone` and asks for a rewrite by
-    hand. That is safe while the remote cannot be reached: the refusal stays one, and the next request asks again. The
-    rule on names compares texts by their ids, so a no hides a title alone, and it takes the one that the number was
-    given under.
-- **To fetch, git runs in an empty repository of the engine's own, never in the clone.** It lies beside the views, holds
-  a copy of the view's `shallow`, and is deleted after the fetch. An engine that starts deletes one that was left. For
-  each promisor remote of the clone, until one gives the objects, the engine runs the line below. `GIT_DIR` names that
-  repository. The command starts in the working tree, so a remote whose URL is a relative path is the clone's own:
-
-  ```sh
-  git -c include.path=<shared git dir>/config -c remote.<remote>.promisor=true -c fetch.negotiationAlgorithm=noop fetch -q \
-      --no-tags --no-write-fetch-head --no-auto-maintenance --recurse-submodules=no --filter=blob:none --stdin <remote>
-  ```
-
-  - `include.path` gives it the settings of the git directory that all worktrees share, so the clone's login. The ids
-    come on its standard input. The repository has no other object, so nothing damaged is in its reach, and one
-    `git fetch` is enough.
-  - What comes is one pack. The engine moves its files into the folder `pack` of the store, the `.idx` last, so git
-    never finds half a pack. Where a file of that name is there, the new pack takes the checksum at its own end as its
-    name. Where the store lies on another disk, each file is first copied there under a name that starts with `tmp_`,
-    which git's own upkeep deletes.
-  - A clone with no promisor remote starts no fetch.
-  - It is a git of the command's environment, as one that runs in the clone is (ADR-3.2.2): the command's `git`, its
-    access to the remote, and for root the owner checked. A login can be in the settings that the command's variables
-    hold, so this fetch keeps them (above), for a Scope's store too.
-  - **For root, git starts in that repository and finds it there**, with no `GIT_DIR`, as in a view (ADR-3.2.2). Its own
-    `config` names the clone's by a path from its folder (`include.path = ../../../config` in a main working tree),
-    since a path from the root of the disk could lead to the settings of a clone put there since, and they can name a
-    program. Git takes such a path from a file, not from `-c`. That `config` also gives the whole path of a remote whose
-    URL is a relative path (`url.<path>.insteadOf`). A program that the settings name by a relative path is not found
-    there, and the request is `E-GIT`.
-  - The files of a lost Ledger head are fetched there too, with `--filter=tree:2`, from the Ledger's remote alone
-    (ADR-2.2).
+    be in no repository. On a no, the refusal about a released Entry says `not in this clone` and asks for a rewrite by
+    hand. The rule on names compares texts by their ids, so a no hides a title alone, and it takes the one that the
+    number was given under.
 - **Git's log of a ref is read from its file**, `logs/<ref>`, whose path `git rev-parse --git-path` gives. For root,
   that file is named from the git directory that `tessr` opened, with no link followed (ADR-3.2.2). `git log -g` looks
-  the ref up, and a view has none. In the clone, it would fetch what it lacks. A clone of the `reftable` format has no
-  such file. There, `git --no-lazy-fetch reflog show` tells the log in the clone, and fetches nothing. It leaves out
+  the ref up, and a view has none. A clone of the `reftable` format has no
+  such file. There, `git --no-lazy-fetch reflog show` tells the log in the clone. It leaves out
   each entry whose commit git threw away.
-- **What it asks for, each by its id.** For a question, the id where the proof stopped. A command that failed in the
-  view is never run elsewhere. The engine takes, from its failure:
-  - each id that git names and that the store lacks;
-  - where there is none, the first object that the store lacks on the way of what the command reads: each commit that
-    git or the command's arguments name, its tree, and each path that the arguments give, all proved as above. Git can
-    say only `not a tree object`, or name the commit whose tree is lost;
-  - with these, for `blame`, `log` and `rev-list`, each id that `git rev-list --objects --missing=print` calls missing
-    in the view, for the same revisions and paths. Where it names none, the engine asks for the same revisions with no
-    path and `--filter=blob:none`, which gives the trees. This list only saves turns, so its own failure counts for
-    nothing.
-
-  Then the engine runs the command in the view again. It goes on as long as a turn asks for an id that no turn asked
-  for.
-- **It fetches nothing for an object that git finds in a damaged pack.** Before each fetch, the engine asks the view for
-  the ids that the first two points give. Where git names a `.pack` file in what it says of them, or in the command's
-  failure, the request is `E-GIT`. Where git names the `.idx` file alone, it does not find the object in that pack, and
-  the object is fetched.
 - **What the system denies the account is not damaged**, and no line may delete or move it. Where the account may not
   open or write a file or a folder of the git directory that the command needs, such as an object's own file, a pack or
   a folder of refs, the request is `E-GIT`. `found` names the path and its owner, and `next:` is that of ADR-3.2.2: a
@@ -551,18 +520,19 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   What lies under `tessera/`, a Scope's store included, has a rule of its own there.
 - **Git's upkeep is stopped where a fetch could make it delete what is needed, or run on a damaged store**
   (`--no-auto-maintenance`). So it is on each fetch that the engine starts, that of `tessr system fetch` and of its
-  `--plan` included. In a partial clone that holds a damaged pack and more than 50 packs, the `git gc --auto` of 2.34.1
-  starts the chain of fetches that section 3 tells of. A printed fetch is git's ordinary command, with no such option.
+  `--plan` included. In a clone that was partial, with a damaged pack and more than 50 packs, the `git gc --auto` of
+  2.34.1 starts a chain of fetches (section 3). A printed fetch is git's ordinary command, with no such option.
 - **A command that runs in the clone and reads a commit's trees is started once they are proved.** These are
   `diff-index`, `diff`, `status` and `rm`. For each commit that one of them reads, `HEAD` included, the engine first
-  runs `git ls-tree -r` in the view, once per request. What it lacks is fetched as above, and a damaged pack makes the
-  request `E-GIT` before the command starts.
-- **What the store still lacks makes the request `E-GIT`**, as a reader that fails does (section 2.2): that answer
+  runs `git ls-tree -r` in the view, once per request. A tree that is lacking or damaged makes
+  the request `E-GIT` before the command starts.
+- **What the store lacks makes the request `E-GIT`**, as a reader that fails does (section 2.2): that answer
   replaces the request's, and nothing that outlives the request is written. So no record is made from an object that was
   not there. `found` names the first id that git names and that the store lacks: git can also name a commit that is
   there, whose tree is not. Where it names none, `found` quotes what git says.
-- **Tessera says that git's store is damaged, and never repairs it.** `next:` is one line, whether an object is lacking
-  or cannot be read, a pack, its index or a `multi-pack-index` is damaged, or a ref is broken:
+- **Tessera says that git's store is damaged, and never repairs it.** `next:` is one line, whether an object is lacking,
+  in a clone with no filter, or cannot be read, a pack, its index or a `multi-pack-index` is damaged, or a ref is
+  broken:
 
   ```
   next: see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some or the refusal stays, start again in a new clone: <guide>
@@ -570,9 +540,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 
   - `<guide>` is UGD-20.5, written as `tessr explain` writes a page (ADR-32.2.6). The engine does not look for what is
     damaged, and moves, writes or deletes no file of git's for it.
-  - **Two states, told apart by `git fsck`.** It exits 0 where nothing is damaged: a git that was killed, or a partial clone
-    whose remote is out of reach, which lacks objects by design. So the line is one for every clone. A partial clone whose remote has lost the object is
-    refused again, and `git fsck` names nothing there: hence the second way to the new clone.
+  - **Two states, told apart by `git fsck`.** It exits 0 where nothing is damaged: a git that was killed, or a clone
+    that was partial and lacks an object that no branch of its remote reaches. There the command is refused again, and
+    `git fsck` names nothing: hence the second way to the new clone.
   - **A Scope's store is Tessera's own**, and holds only what a fetch brings. Its line says to delete the folder of the
     store, then `tessr system fetch`, which makes it again (ADR-33.2.3).
   - Root, in the clone of another account, is told to have its owner run the line (ADR-3.2.2).
@@ -616,12 +586,17 @@ no part of the index and stays.
   clone, and none does in the view. Git's plumbing obeys settings too: `submodule.<name>.ignore` removes lines from
   `diff-tree`. It also takes two processes where `log` takes one. A digest of the configuration in each key would miss a
   setting changed and put back while git reads. In a clone that holds every object, no command needs one more process.
-- **A proof of each absence, not a test of the clone.** `git clone --reference` from a partial mirror leaves a clone
-  that has a promisor remote and none of its packs. `git clone --shared` from a partial clone leaves one that has
-  neither. A test that looks at the clone's configuration, its packs and its alternates misses the next form, and a
-  damaged clone is none of them. Read as absent, a cited document's blob makes a document with no Citation in it, and a
-  Ledger's blob makes `check` propose `tessr ledger reset`. The proof costs no process: a `check` of this repository
-  proves 113 absences by one tree each, in 25 to 34 ms (2026-12-23, 8 cores under load).
+- **A refusal, not a fetch.** Until 2026-12-30, the engine fetched each object that a partial clone lacked. 11 commits
+  worked on it: in which repository, from which remote, and what if a pack is damaged too. About 0.16 % of the public
+  workflows that use `actions/checkout` ask for a filter, and no guide of ours advises one. **What it costs:** the
+  clone is downloaded twice, and a very large repository pays what its filter saved. With git 2.43.0 and
+  2.56.1, on 64 clones each, by four filters, of one branch or shallow, with work that was never pushed, no object was
+  lacking after it, and no file had changed. With an ordinary first fetch in place of `--refetch`, git 2.56.1 stopped on
+  a clone of one branch made with `tree:0`.
+- **A proof of each absence, beside the refusal.** `git clone --shared` from a partial clone leaves one with no mark at
+  all, and a damaged clone has none. Read as absent, a cited document's blob makes a document with no Citation in it,
+  and a Ledger's blob makes `check` propose `tessr ledger reset`. The proof costs no process: a `check` of this
+  repository proves 113 absences by one tree each, in 25 to 34 ms (2026-12-23, 8 cores under load).
 - **The status of a command is not enough, and not every error line is a failure.** Each object of a small history was
   taken away in turn, then damaged in five ways, under 36 forms of the eight commands, with git 2.34.1 and 2.56.1
   (2026-12-23). `git blame` gave a wrong answer with status 0, when it could not read a commit, and `merge-base` of
@@ -642,29 +617,16 @@ no part of the index and stays.
   - **What it costs:** the download of a clone, and a page to follow.
   - **What breaks if this is wrong:** one whose own unpushed object is lost gets back his files and his last whole
     commit, not each version between.
-- **A fetch apart, not an object command in the clone.** In a partial clone, an object command that finds a damaged
-  object fetches it. Git names a pack that it fetched for one object by what it holds, so the new pack has the damaged
-  one's name, git keeps the old one, and the fetch, which reads that object too, starts the next. Git 2.34.1 goes on
-  until its environment is too long to start one more process: 1,617 fetches for one object, in 5 to 22 s (2026-12-24, 8
-  cores). It does so before it reaches the network, so to refuse it every transport changes nothing, and
-  `GIT_NO_LAZY_FETCH` needs a later git. To run in the clone only a `cat-file` of the lacking id is not enough: the
-  fetch that it starts reads the commits of the clone's refs. With one object lacking and another in a damaged pack,
-  that had not ended after 8 s in 9 of 228 pairs with 2.34.1, and the object did not come in 21 more. With 2.56.1, it
-  did not come in 76 of 480. Apart, it came at the first fetch in all 546 pairs tried with 2.34.1 and all 526 with
-  2.56.1.
-- **The trees proved before `diff-index`, not after its failure.** In the clone these commands start the same chain.
+- **The chain of fetches.** Where the clone has a promisor remote, an object command that finds a damaged object fetches
+  it. Git names a pack that it fetched for one object by what it holds, so the new pack has the damaged one's name, git
+  keeps the old one, and the fetch, which reads that object too, starts the next. Git 2.34.1 goes on until its
+  environment is too long to start one more process: 1,617 fetches for one object, in 5 to 22 s (2026-12-24, 8 cores).
+  A view names no remote, so no object command starts it there.
+- **The trees proved before `diff-index`, not after its failure.** In the clone these commands start that chain.
   With one object damaged, or one damaged and others lacking, none did in 2,470 runs with 2.34.1 once the trees were
   proved. The proof took 0.01 s on this repository, at 1,412 files. A git command that is the clone's to run keeps the
   fault: a `git fetch` or a `git push` of refs reads the commits of the clone's refs, and beside a damaged one it takes
   those 5 to 22 s, then fails and names the pack.
-- **By ids, not by the command.** 28 forms of the seven other commands ran on a history of 42 objects, with each object
-  lacking alone, with half of them, all blobs, all trees and all objects lacking, and with one damaged beside the half
-  that lacked, on both gits (2026-12-24). Each answer was the whole clone's, or the refusal of the damaged pack, in 7
-  fetches at most, save where git 2.56.1 crashed on a damaged object. The ids that git names are not enough: with one
-  object lacking, git named no lacking one in 19 of 1,176 runs. It is faster as well, since git fetches the objects of a
-  command one by one. In a clone of this repository made with `--filter=blob:none`, the blame of its largest file took
-  278 s when run in the clone, and 6.6 s so. In one made with `tree:0`, a `git log` of one file took 67 s, and 0.9 s so
-  (the remote on the same disk).
 - **No commit-graph, not a checked one.** Of 100 changes of one byte in a commit-graph, 21 changed what the commands
   that the engine runs in the clone print with git 2.56.1, `diff-index` first, and 6 with 2.34.1. With the setting, none
   did. The engine could
@@ -749,7 +711,7 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - **`git cat-file --batch-command`.** It needs git 2.36, above the 2.34.1 floor. It would let one process serve both
   modes; with one mode there is nothing left for it to save.
 - **Reading objects in process**, with a library or by parsing packs in Python. The package stays free of
-  dependencies (ADR-3), and a second reader of packs, deltas, alternates, replace refs, partial clones and the SHA-256
+  dependencies (ADR-3), and a second reader of packs, deltas, alternates, replace refs and the SHA-256
   format would have to agree with git on every one; the answers must be git's.
 - **Restarting a reader that failed.** It would hide a fault the request would otherwise report, and a restart within
   one request has no test that can prove it never mixes two readers' views.
@@ -781,7 +743,7 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - AC-307 — A batch read that fails, stops early or answers out of protocol makes the request answer E-GIT, never an answer
 - AC-308 — A question that one line of git cat-file --batch cannot carry is read outside the batch, and the batch's later answers stay aligned
 - AC-639 — No setting and no replace ref changes what tessr remembers of a git object
-- AC-638 — A git object that a clone lacks is fetched or refused, never read as absent
+- AC-638 — A git object that a clone lacks is refused, never read as absent
 - AC-309 — Each request kind starts no more git processes than its bound on the decisions fixture
 - AC-312 — A request whose git object reader failed leaves no record, graph or memo that a later request reads
 - AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
