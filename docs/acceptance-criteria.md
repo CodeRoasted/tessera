@@ -19882,9 +19882,10 @@ number, or a doubtful number with its reason. It reads neither the file nor the 
 
 - **Sure.** Under the prefix `ADR`, `adr002-x.md`, `ADR002.md`, `adr_02.md`, `Adr 2.md`, `0002_x.md`, `2.md`,
   `02-x.rst`, `0002/README.md`, `adr-2-x/index.mdx` and `archive/0002-x.md` give 2.
-- **Doubtful.** `0229a.md` gives 229, `2.0-x.md` gives 2, and `20250131-x.md` gives 20250131, each with its reason.
-- **None.** `0000-template.md`, `2026-08-18-v1.md`, `2026-01-x.md`, `notes.md`, `x-2.md` and `README.md` give none, and
-  so does `0002/annex.md`, whose folder alone bears a number.
+- **Doubtful.** `0229a.md` gives 229, `5A.md` gives 5, `2.0-x.md` gives 2, and `20250131-x.md` gives 20250131, each with
+  its reason.
+- **None.** `0000-template.md`, `2026-08-18-v1.md`, `2026-01-x.md`, `2fa-login.md`, `notes.md`, `x-2.md` and `README.md`
+  give none, and so does `0002/annex.md`, whose folder alone bears a number.
 - **Every short name.** For each name of 1 to 6 characters over `A`, `d`, `0`, `1`, `-`, `_`, `.` and a space, followed
   by `.md`, under the prefix `A`, the function gives the leading number that a reference of ten lines gives. Where it is
   sure, the template that the name gives (ADR-26.2.21) reads the same number from it. That is 299,592 names.
@@ -19958,8 +19959,6 @@ Decided, not built: the adoption.
   rfd, adopt it by its path)`. `tessr adopt rfd/0229a-x.md` gives it the next number.
 - **Another numbering, glued.** In a Registry of prefix `DEC`, `adr001-x.md` is withheld as `adr-1-x.md` is (AC-174),
   and `rfc7231.md` is not.
-- **After the first grant too.** A template that would stop numbering a file that the declared one numbers is never
-  proposed.
 
 ## AC-draft-38e81b-4 — A declaration proposes the naming the files bear, asks once whether dates are numbers, and names what it does not read
 

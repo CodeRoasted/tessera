@@ -313,10 +313,11 @@ Tessera must work on their documents as they are, without guessing.
   - **The form.** The name begins with the Registry's prefix or a Former prefix, in any case, then at most one of `-`,
     `_`, `.` and a space, or with neither. Digits follow, reading a number of 1 or more. `adr002-x.md`,
     `BEP20.md`, `0002_x.md`, `07.md`, `0003-x.rst` and `0001/README.md` each bear a number.
-  - **It is doubtful, and never settled by `tessr`, in three cases.** A letter follows the digits (`0229a.md`). A
-    second number follows a dot (`2.0-x.md`). The digits are a date of eight, `20250131-x.md`. Such a name may
-    state a number, and a person says which.
-  - **It states none** where the number is 0 or where the digits open a date lead, below.
+  - **It is doubtful, and never settled by `tessr`, in three cases.** A letter follows the digits (`0229a.md`, `5A.md`).
+    A second number follows a dot (`2.0-x.md`). The digits are a date of eight, `20250131-x.md`. Such a name may state a
+    number, and a person says which.
+  - **It states none** where the number is 0, where the digits open a date lead, below, or where two letters or more
+    follow digits that neither the prefix nor a 0 opens, as in `2fa-login.md`.
   - **A Registry at the root** reads the names at the root and the folders that directly hold a `README` or an `index`
     file, never a file further down.
   - **Not read.** A heading, a front-matter field, the text of a document, and a likeness between two names.
