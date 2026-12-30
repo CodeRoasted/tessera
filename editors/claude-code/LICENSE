@@ -6,7 +6,8 @@ Licensor:             Emmanuel Prunet (CodeRoast)
 Licensed Work:        Tessera — the tessr engine and command line, its VS Code
                       extension and its Claude Code plugin
                       tessera-citation-links, as the Licensor distributes
-                      them, except the MIT-0 Files and the Unicode Data below.
+                      them, except the MIT-0 Files, the Unicode Data and the
+                      deal Files below.
                       The Licensed Work is (c) 2026 Emmanuel Prunet (CodeRoast).
 
                       MIT-0 Files. The following are not part of the Licensed
@@ -44,6 +45,14 @@ Licensed Work:        Tessera — the tessr engine and command line, its VS Code
                       in the file LICENSES/Unicode-3.0.txt (in a wheel, below
                       its .dist-info/licenses/ directory) and at the head of
                       the module's file.
+
+                      deal Files. The files below src/tessr/foundation/deal/
+                      (tessr/foundation/deal/ in a wheel), except its
+                      `__init__.py`, are copied from a modified version of
+                      deal, (c) 2019 Gram, and are not part of the Licensed
+                      Work. They are licensed under the MIT License (SPDX
+                      identifier MIT), whose text is in the file LICENSE of
+                      that directory.
 
                       Output. What the Licensed Work writes into a repository
                       from that repository's own content (its entries, rows,
