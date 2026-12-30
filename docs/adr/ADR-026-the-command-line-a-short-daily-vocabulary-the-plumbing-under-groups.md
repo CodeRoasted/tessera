@@ -4832,7 +4832,7 @@ which change only where their output is quoted.
 - AC-320 — tessr setup hooks installs four hooks, and a merge git completes on its own is refused when its tree holds a finding
 - AC-341 — A Citation of a Registry that holds no Entry names the Registry's place, never a correction of the id
 - AC-342 — registry move --plan prints the configuration diff it would stage, and nothing to move only when nothing would change
-- AC-344 — setup detect refuses a write that would make the working tree's configuration a change the gate refuses
+- AC-344 — setup detect writes its whole proposal in one run, beside whatever change is in flight
 - AC-348 — A changed configuration names the agent files it leaves stale
 - AC-349 — An Address in a prefix no Registry declares is refused as such, its next line the declaration
 - AC-366 — tessr init asks on a terminal: each drafted line is a default the user confirms or changes, every answer is checked where it is given, and the same answers write the same file

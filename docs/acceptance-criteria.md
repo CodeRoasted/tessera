@@ -1087,8 +1087,6 @@ error result holds one item a line, each written as its tool call.
   <top> && git add docs/specs/a.md "docs/specs/b c.md" && git commit -m "Add the documents" -- docs/specs/a.md
   "docs/specs/b c.md" && …`, and `tessr adopt specs --plan` ends `next: cd <top> && tessr adopt docs/specs`; each, run
   there as printed, exits 0;
-- the refusal of a second change of the configuration reads `see the configuration change in flight: cd <top> && git
-  diff origin/main -- .tessera/registries.toml; …`, which shows the change;
 - `git commit` there, and `git -C docs commit` at the top, refused by the hook, print the same `cd`, and at the top the
   same commit prints none; `git st` there, with `alias.st` set to `!tessr status`, prints it too. Each `rename:` line
   runs there as printed;
@@ -1592,8 +1590,6 @@ entry or item that judged the base and that the change removes, or whose count i
 - a Registry's `prefix` changes, or a Registry is declared whose prefix a file already uses: `E-CITE-STALE`, or
   `E-CITE-UNKNOWN`, at the citing file;
 - a Registry's `storage.path` changes and its files stay: `E-ENTRY-UNBOUND` for each Entry;
-- a Registry's `storage.path` changes to a folder that also holds a file with no number: `E-ENTRY-UNREGISTERED` at that
-  file;
 - a file is added whose name differs from an Entry file's by case alone: `E-FORM-PORTABLE` at the Entry file;
 - a row is added that declares a name a later declaring file already declares: `E-NAME-DUPLICATE` at the later file;
 - a row that declares a name is removed, while another file holds a directive on a line whose one Citation is that name:
@@ -3032,7 +3028,7 @@ and its `--json` carries `configuration`; `<C12>` is C's first 12 hex digits:
 - **Working tree changing a valid tracked `.tessera/ignore.toml` too:** `check`'s line carries `; your working tree
   differs (.tessera/ignore.toml)`, and `status`'s names `.tessera/registries.toml` alone. With only
   `.tessera/ignore.toml` changed, `check`'s line carries the same words,
-  the list-only rule choosing the tree's list, and every other default-form line carries no clause. Adding an
+  and every other default-form line carries no clause. Adding an
   untracked `scratch.txt` outside every Registry's storage does not change `check`'s stamp;
   adding one inside a storage path changes both. A changed `.tessera/moves` is named by no line.
 - **Working tree changing only `registries.notes.title`**, a declaration in every project, as is any change to the
@@ -3288,9 +3284,8 @@ File registry declaring the key, no link of its one file is judged. `tessr setup
 boolean on any Registry of schema 7 and refuses any other type with `E-CONFIG-SCHEMA`. A commit that only declares
 a new Registry with `check_links = false` over a folder holding dead links is judged by its own configuration and
 exits 0 with no `E-LINK-*` finding in that folder; the same key added to an already declared Registry takes effect
-once it lands on the default branch, and `check --tree staged` judges the commit adding it with the old value. The
-reverse, `check_links = false` removed or set `true` on `adr`, is a tightening: `check --tree staged` judges that
-commit with the tree's value and reports the `E-LINK-*` findings of `docs/adr/` it now judges.
+in that commit, and `check --tree staged` tells it (AC-draft-2b4b1f-1). `check_links = false` removed or set `true` on
+`adr` reports, in that commit, the `E-LINK-*` findings of `docs/adr/` it now judges.
 
 With `links.untracked = ["site/**"]` on the default branch and `site/` untracked, `docs/guide.md` linking
 `../site/api/index.html#intro` and `../site/missing.html` gives no `E-LINK-*` finding, prints the line `untracked
@@ -8587,8 +8582,8 @@ On a directory registry `adr` (`file_name = "{n:03}-{title}.md"`) holding `006-a
   `"{id}.{n}.{label}"`, `"{PREFIX}-{id}.{label}"`, `"{id}.{title}"` and `"{id}. "`;
 - after the prefix changes from `ADR` to `DEC`, the heading `## ADR-6.D1 — Keep the index` in the Entry now `DEC-6` is
   labelled `DEC-6.D1`;
-- an earlier schema's configuration holding `{id}` or `unlabelled` is refused as that schema's, and the bump that
-  admits them lands alone;
+- an earlier schema's configuration holding `{id}` or `unlabelled` is refused as that schema's, and the bump may carry
+  them;
 - refused `E-CONFIG-SCHEMA` too: `"{PREFIX}.{label}.{n}"`, a `{label}` between two identity fields;
 - with an Entry shape requiring the section `D1` and the rule `syntax = "{PREFIX}-{n:03}.{label} — "`, `tessr mint adr
   --provisional "C"` writes a skeleton whose heading is `## ADR-draft-<clone6>-<k>.D1 — `, and `check` reports no
@@ -8634,48 +8629,30 @@ On a fixture declaring `adr` at `docs/adr` with no Entry, and holding `technical
 - `tessr registry move adr --path docs/adr --plan` prints `nothing to move`;
 - on a Registry holding entries, the plan prints the diff, then one line per move.
 
-## AC-343 — A refusal that splits a configuration change names an order that passes and says what landing is
+## AC-343 — One commit holds any change of the configuration, and a line that waits for a landing says what landing is
 
 On a fixture with a remote, its default branch checked out and declaring `adr`, whose `scripts/fixture.py` cites
 `NOTE-9999`:
-- a working tree declaring `notes` (directory `docs/notes`, holding `NOTE-1.md`) and adding `"scripts/**"` to
-  `citations.exclude` is not refused: a declaration carries the entries it adds to the outcome lists, and the pattern
-  applies to `scripts/fixture.py`'s `NOTE-9999`, a finding of `notes`; the commit passes the commit hook and lands;
-- a working tree declaring `notes` and adding `"https://example.org/**"` to `links.untracked` is refused
-  `E-CHECK-DECLARE` with `next: commit the declaration of notes alone and push it to origin main, then commit the
-  change to links.untracked and push it`; following it, each commit passes the commit hook and lands;
-- after the first part is committed and not pushed, committing the second is refused with `next: land the declaration
-  of notes, already committed: git push origin main; commit the change to links.untracked and push it`;
-- on another branch, the `next:` reads `land the declaration of notes alone on main (merge or pull request), then the
-  change to links.untracked`; in Local mode, `commit the declaration of notes alone, then the change to
-  links.untracked`;
-- a relocation of `adr` (path changed) together with `registries.adr.storage.exclude`, on a Registry holding entries,
-  is refused `E-CHECK-RELOCATE` with `next: commit the change to registries.adr.storage.exclude alone and push it to
-  origin main, then commit the relocation of adr and push it`; following it, the `exclude` commit passes the commit
-  hook as an ordinary configuration change, then the relocation passes; a relocation together with `file_name` passes
-  as one relocation;
-- `E-CHECK-FORM` names its parts in the same order and the same words; `E-CHECK-BUMP` names the bump first, then the
-  exclusions, then every other key, since no part of the old schema can be judged before the bump lands.
+- one commit declares `notes` (directory `docs/notes`, holding `NOTE-1.md`), adds `"scripts/**"` to `citations.exclude`
+  and `"https://example.org/**"` to `links.untracked`, moves `adr` to another path with its files, and adds a pattern to
+  `registries.adr.storage.exclude`. It passes the commit hook, lands, and `tessr check --tree default` finds nothing once
+  `tessr setup converge` has run;
+- a line that waits for a landing gives it in the words of where the user stands. For the declaration of `notes`, those
+  are `commit the declaration of notes alone and push it to origin main` on the default branch, `land the declaration of
+  notes, already committed: git push origin main` once it is committed there, `land the declaration of notes alone on
+  main (merge or pull request)` on another branch, and `commit the declaration of notes alone` in Local mode.
+  `E-CHECK-BUMP` gives them for the bump, then names what follows it. Each, followed as printed, passes the commit hook.
 
-## AC-344 — setup detect refuses a write that would make the working tree's configuration a change the gate refuses
+## AC-344 — setup detect writes its whole proposal in one run, beside whatever change is in flight
 
-On a fixture whose default branch declares `adr` holding 2 entries:
-- with the working tree relocating `adr` (its `path` changed, not committed), `tessr setup detect adr`, whose proposal
-  adds an `exclude`, exits 1 with `E-DETECT-MIXED` at `.tessera/registries.toml`, writes nothing, and has `next: see
-  the relocation of adr in flight: git diff -- .tessera/registries.toml; then land it, and detect again: tessr setup
-  detect adr`;
-- `tessr setup detect adr --plan` prints the proposal and exits 0;
-- with the relocation landed, `tessr setup detect adr` writes the `exclude`;
-- `tessr setup declare docs/specs`, which writes detect's proposal for the Registry it declares, is never refused
-  `E-DETECT-MIXED`;
-- with no change in flight, `adr` holding `PROP-1` and `PROP-2`, `docs/adr/README.md` tracked and unregistered, and a
-  proposal for `adr` that changes its `file_name`, its `document` table and its `exclude` (adding `README.md`)
-  together, `tessr setup detect adr` writes the `exclude` alone, prints `would also propose
-  registries.adr.storage.file_name: …, after this part lands` and the same for `document`, and its `next:`, run as
-  printed, lands that part through the commit hook and runs `tessr setup detect adr` again, which writes the
-  `file_name`; the third run writes the `document` table, and a fourth prints `no change to the configuration`; no
-  commit of that route is refused, in Local mode and with a remote; for a Registry with no entry, the same proposal is
-  written whole in one run.
+On a fixture whose default branch declares `adr`, holding `PROP-1` and `PROP-2`, with `docs/adr/README.md` tracked and
+unregistered, and a proposal for `adr` that changes its `file_name`, its `document` table and its `exclude`:
+- `tessr setup detect adr` writes the three in one run and prints one diff. Its `next:`, run as printed, passes the
+  commit hook, and a second run prints `no change to the configuration`. So it is with a Registry that holds no Entry,
+  in Local mode and with a remote;
+- with the working tree relocating `adr`, its `path` changed and not committed, it writes the same three beside that
+  change, and leaves the path as it is;
+- `tessr setup detect adr --plan` prints the proposal, writes nothing and exits 0.
 
 ## AC-345 — A Registry that holds no Entry is redeclared in one commit, and adopt waits for the landing
 
@@ -9906,8 +9883,7 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
 - a staged commit that corrects `a.md`'s id, and nothing else, is refused by the commit hook, exit 1, with
   `tessr: error[E-DEBT-STALE]: .tessera/registries.toml:<line>:<col>: a.md is listed in citations.debt and holds no
   finding counted as debt; expected a file that holds debt, found a file with no such finding.` and `  next: tessr
-  fix`; the same commit with that entry removed passes, the removal
-  read from the tree as a tightening;
+  fix`; the same commit with that entry removed passes;
 - with `b.md` deleted, the entry is refused with `found no such file.` and `  next: remove "b.md" from citations.debt in
   .tessera/registries.toml; if the file moved, write its new path in place of the old one in the commit that moves it`;
 - `git mv b.md docs/b.md` with the entry rewritten to `docs/b.md` in the same staged commit, the blob unchanged, passes
@@ -19638,9 +19614,11 @@ Terms: the *base* is the merge base of the judged tree and the Default branch. T
   `citations.exclude += drafts/** (3 files)` and `registries.adr.check_links = false (<n> files)`. The commit hook, the
   working tree and `check --tree <commit>` print it too. `check --tree default` prints none, before and after the
   landing. A branch that does not touch the configuration prints none, whatever landed since it forked.
-- **Every key has a class.** Each key of the configuration's JSON schema is known as silent, told when an item is added,
-  told when an item is removed, told by its files, or told when it changes (ADR-8.2). It fails if a key is added to the
-  schema with no class.
+- **A silent key cannot be read by a verdict.** The arms of `check` take a type of the configuration that has no field
+  for a silent key (ADR-8.2), and the type checker refuses an arm that reads one. Each key of the JSON schema is a field
+  of that type, or in the short list of the silent ones and of those that another gate judges. It fails if a key is in
+  neither or in both. `project.slugs`, `id_width`, `id_separator` and `cite_separator` are told when they change: on a
+  tree where `DEC-0041-é` is `E-CITE-PADDED` under `ascii`, the change to `unicode` is told.
 - **Silent only where nothing is judged less, on every small case.** The universe is each pair of 232 configurations of
   one directory Registry, over `citations.exclude`, `history` and `debt`, and the storage's `path`, `exclude`,
   `candidates` and `include`, with `check_links`; and each tree over five paths where the path moves, the empty and the
@@ -19660,11 +19638,16 @@ Terms: the *base* is the merge base of the judged tree and the Default branch. T
   `.tessera/ignore.toml`. The part is `ignore += E-CITE-UNKNOWN of ADR-41 in docs/old.md, reason: <the reason>`, `at` the
   item's line. An item whose count goes from 1 to 2 gives the same part, ending `(count 1 to 2)`. An item removed, a
   count lowered and a reason rewritten give none.
+- **A directive is told as an item is.** A commit that writes `tessr:ignore a fixture` on line 12 of `docs/old.md` gives
+  the part `tessr:ignore += docs/old.md:12, reason: a fixture`, `at` that line. A second copy of a line that already had
+  one is told. A file moved with its directives, a line moved in its file, and a directive taken out give none.
 - **During a schema bump** whose configuration also adds a pattern to `citations.exclude`, the pattern is told, and the
   key that the bump renames is not.
 - **A repair is read against the last configuration that validated.** Over a Default branch that validation refuses, a
   repair that keeps every other key prints AC-381's notice and no part. One that also adds a pattern, or an item to the
-  ignore list, tells it.
+  ignore list, tells it. Where no earlier configuration validated, each key is read against its default:
+  `check_links = false`, a shape with `enforce = "new"` and each item of a list are told. So it is where the commit that
+  the branch left the Default branch at holds a refused configuration, and the Default branch's tip a good one.
 
 ## AC-draft-2b4b1f-2 — The Action shows on the pull request itself what the change stops judging
 
@@ -19675,7 +19658,7 @@ The Action's `judge` step runs on the merge commit of a pull request whose tree 
 
 - It exits 0 and prints exactly one line that starts with `::warning file=.tessera/registries.toml,line=<l>,title=`, `<l>`
   the line of the added pattern in the merge commit. Its text opens `1 change`, and names the pattern and its three files.
-  It stands before every other workflow command.
+  It stands before every other workflow command, the warning on debt that grows (AC-389) right after it.
 - With an added item of the ignore list and no other part, the line is at the item, in `.tessera/ignore.toml`, and holds
   its code, its Address, its path and its whole reason.
 - With 60 items, each of a reason of 500 characters, it is still one line, whose text is at most 4,096 characters before
@@ -19684,47 +19667,69 @@ The Action's `judge` step runs on the merge commit of a pull request whose tree 
 - With findings beside it, under `on-findings: fail` and under `on-findings: report`, the line is printed all the same.
 - A path or a pattern that holds `%`, a line break, `::` or `,` is escaped as GitHub's workflow commands ask, so it opens
   no second command and changes no field.
+- **A red check says "look".** The Action's output `look` is `stops judging 1 thing: citations.exclude`. With 60 parts
+  it is `stops judging 60 things: ` and the key of the first. It is set where the step fails too. A second cause follows
+  after `; `. It is one line of at most 100 characters that holds a number, a key or a path, and no reason and no
+  pattern. It is empty where neither cause holds, and on every event but a pull request.
+- The workflow that UG-11.1 documents, run on that pull request, ends with `tessera` green and one red job, named by the
+  output. Where the output is empty, the job is skipped. This part is seen on GitHub, once for each change of it.
 - The step reads no token, and the workflow that this repository documents asks for `contents: read` alone.
-- A pull request that stops judging nothing prints no such line, and neither does a push to the Default branch.
+- A pull request that stops judging nothing has no part of this cause, in a warning or in `look`. A push to the Default
+  branch has neither.
 
-## AC-draft-2b4b1f-3 — A file that a change brings into a Registry is told until the change lands, then adopted
+## AC-draft-2b4b1f-3 — A file with no number is refused only in a change that could have numbered it, and told everywhere else
 
 Decided, not built.
 
 On a fixture with a remote, `dec` is declared at `docs/dec`, its Ledger holding `DEC-1`. The Default branch holds
 `docs/dec/DEC-1.md`, `docs/other/guide.md` and `docs/other/plan.md`. On another branch, one commit sets `path = "docs"`,
-moves `docs/dec/DEC-1.md` to `docs/DEC-1.md`, and adds a new `docs/new.md`.
+moves `docs/dec/DEC-1.md` to `docs/DEC-1.md`, and adds a new `docs/new.md`. The *notice* is
+`tessr: notice[unregistered]: 3 files of dec have no number: docs/new.md, docs/other/guide.md, docs/other/plan.md`.
 
-- **It passes, and says so.** The hook and `tessr check --tree staged` exit 0. They print
-  `tessr: notice[config]: this change brings 3 files into dec, which no number holds yet: docs/new.md, docs/other/guide.md, docs/other/plan.md`,
-  then `  next: once it has landed: tessr adopt docs/new.md docs/other/guide.md docs/other/plan.md --plan`. `--json` lists
-  them under `configuration.brings`. `tessr check --tree HEAD` of the merge commit exits 0.
-- **The adoption waits.** `tessr adopt docs/new.md` refuses `E-ADOPT-CONFIG` until the landing. With
-  `policy.adopt_on_commit = true`, the hook prints `withheld` for each of the three, and no Ledger ref moves.
-- **Followed to its end.** Once the change has landed, the command of the `next:`, run without `--plan`, gives each file a
-  number, and `tessr check --tree default` exits 0. Before it, that check exits 1 at the three files.
-- **What else is unregistered is still refused.** A new `docs/dec/late.md` in the same commit, which the former storage
-  holds too, is `E-ENTRY-UNREGISTERED`. So is a file brought in whose name states `DEC-1`. A Citation of a number that a
-  file brought in states is `E-CITE-UNKNOWN`.
-- **Each way a file comes in** gives the same notice: a Registry declared over a folder that holds an unnumbered file,
-  new or not; `exclude` that loses a pattern; `candidates` that goes from `"named"` to `"all"`; the first configuration
-  of a repository. A File registry names its rows, `docs/more.md#RL-2`.
+- **It passes, and says so.** The hook and `tessr check --tree staged` exit 0. They print the notice, then
+  `  next: once it has landed: tessr adopt docs/new.md docs/other/guide.md docs/other/plan.md --plan`. `--json` lists
+  them under `unregistered`. `tessr check --tree HEAD` of the merge commit exits 0.
+- **It stays green once landed**, by a merge, a squash and a rebase that keeps two commits. `tessr check --tree default`
+  exits 0 and prints the notice, its `next:` without `once it has landed: `. So does each branch made from it. The
+  command of the `next:`, run without `--plan`, gives each file a number, and the notice is gone.
+- **Refused where `adopt` can number it.** With no change of `storage`, a commit that adds `docs/dec/late.md` is
+  `E-ENTRY-UNREGISTERED`, and `tessr adopt docs/dec/late.md` clears it. Beside the change of path, `late.md` is told.
+- **Nobody is stuck.** For each of: the file added, moved here or already on the Default branch; its Registry declared
+  there, changed in `storage` or declared in this commit; the policy `adopt_on_commit` on or off: where `check` refuses
+  the file, `tessr adopt` of it exits 0 and the next `check` does. It fails if both refuse in one of the 18.
+- **What else is unregistered is still refused**, landed or not: a file whose name states `DEC-1`, one that takes an
+  Entry's place, one that states a number above the clone's view. A Citation of a number that a file told states is
+  `E-CITE-UNKNOWN`.
+- **The hook's adoption.** With `policy.adopt_on_commit = true`, the hook prints `withheld` for each of the three beside
+  the change of path, and no Ledger ref moves. The first commit on a branch made after the landing adopts them.
+- **More than three** are counted: `52 files of dec have no number: docs/a.md, docs/b.md, docs/c.md and 49 more`, and the
+  `next:` adopts the folder.
 - **Where the number of the initialisation is in doubt, nothing is told.** Two files that state one number in a Registry
   that the commit declares exit 2, `E-CHECK-LEDGER`, as in AC-134.
 
-## AC-draft-2b4b1f-4 — A new storage path never gives the place of an Entry to a file that stood there before
+## AC-draft-2b4b1f-4 — A new storage path moves an Entry's place, and never gives its number to another document
 
 Decided, not built.
 
-`DEC-1` stands at `docs/dec/a.md`, its Ledger row holding `a.md`. The Default branch also holds `docs/a.md`, another
-document. Each clause stages `path = "docs"` in `[registries.dec.storage]`, and runs `tessr check --tree staged` and the
-commit hook.
+`DEC-1` "Alpha" stands at `docs/dec/a.md`, its Ledger row holding `a.md`. `docs/a.md` is another document, "Other". Each
+clause sets `path = "docs"` in `[registries.dec.storage]`, and runs `tessr check --tree staged`, `check --tree HEAD` and
+the commit hook.
 
-- With nothing else, both refuse `E-ENTRY-UNBOUND` at `docs/a.md`, exit 1, with the `next:`
-  `rename docs/dec/a.md, whose place docs/a.md takes, alone, land it and run tessr sync, then make this change again`.
-- With `exclude = ["dec/**"]` added beside it, they refuse the same. It fails if no finding names either file.
-- With `docs/dec/a.md` deleted in the same change, they refuse the same. With `docs/a.md` then holding the exact bytes of
-  the deleted file, both exit 0.
-- With `docs/a.md` replaced by the exact move of `docs/dec/a.md`, `git mv -f`, both exit 0, and `tessr brief DEC-1`
-  answers its own text.
-- Followed, the `next:` lands two commits that pass the hook, and `tessr brief DEC-1` answers its own text after each.
+- **Whenever the other document came.** `docs/a.md` is on the Default branch; or added in the commit that changes the
+  path; or added in the branch's commit before it; or in the one after. Each time all three refuse
+  `E-ENTRY-UNREGISTERED` at `docs/a.md`, `DEC-1 is "Alpha" on origin/main, and the file added at its place is another
+  document`, with `next: git mv docs/a.md docs/<another name>.md`. `tessr resolve DEC-1` answers `docs/dec/a.md`.
+- **Whatever is excluded.** With `exclude = ["dec/**"]` beside the path, in the same commit or in another, they refuse
+  the same. It fails if no finding names either file.
+- **The way out.** That `git mv` done, `check` exits 0 and tells the renamed file. `DEC-1` answers `docs/dec/a.md` on the
+  branch, on the Default branch once landed, and after `tessr sync`, with the exclusion and without it.
+- **With the Entry's document gone.** `docs/dec/a.md` deleted in the same change, they refuse the same, and the `next:`
+  offers `tessr relink DEC-1 docs/a.md` too, only where the Default branch held no file at `docs/a.md`.
+- **An honest move passes.** `git mv -f docs/dec/a.md docs/a.md`, its bytes kept, or edited under the same title: exit 0,
+  and `tessr brief DEC-1` answers its own text.
+- **Every small case.** Four paths, five contents (the Entry's document as granted, edited, retitled; another document;
+  another with the same title), two storage paths, and every Default branch reached from these: 55,240,704 cases of a
+  Default branch and a branch squashed to one step, and those reached in two commits or fewer. It fails if one is green
+  with `DEC-1` at a document that is not its own, under another title and with no notice; if an exact move is refused;
+  or if the `next:` of a refusal leaves one refused. It fails too if the rule is not seen broken when a file that the
+  Default branch holds at the new place counts as the Entry's.

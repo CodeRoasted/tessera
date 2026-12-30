@@ -95,8 +95,9 @@ When the pull request stops judging something (UGD-7.1.11), the first annotation
 ::warning file=.tessera/registries.toml,line=14,title=this pull request stops judging::2 changes: citations.exclude += drafts/** (3 files); ignore += E-CITE-UNKNOWN of DEC-41 in docs/history/2019-notes.md, reason: A quotation of a former project's numbering, kept verbatim.
 ```
 
-GitHub shows it in the pull request's **Files changed** tab. It needs no right to write, so a fork's pull request can
-show it. A runner keeps 4,096 characters
+GitHub shows it in the pull request's **Files changed** tab. The Action also gives an output, `look`, such as `stops
+judging 2 things: citations.exclude`: the name of the red job that UG-11.2.1 explains. It is empty when there is nothing
+to look at. Neither needs a right to write, so a fork's pull request can show both. A runner keeps 4,096 characters
 of it. A longer list stops at a whole part and ends `and <n> more, which tessr check prints`.
 
 A finding's annotation is `::error file=<path>,line=<line>,col=<col>,title=<code>::<message>`.

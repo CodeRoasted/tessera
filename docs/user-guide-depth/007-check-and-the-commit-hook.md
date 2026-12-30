@@ -18,7 +18,7 @@ the configuration your Default branch holds (UG-15.1). Section 1.10 says which o
 |---|---|---|
 | C1 configuration | the configuration (UGD-15) at the Judged tree's `.tessera/` (for `default`, the Desired state), its ignore list included (UGD-7.3) | `E-CONFIG-*`, `E-IGNORE-CODE`, `E-IGNORE-DUPLICATE`; `E-CONVERGE-PREFIX` for a Registry's key renamed (section 1.17) |
 | C2 entries | every Ledger row's state (UGD-9), every file name (UGD-16.1, UGD-9), every form rule (UGD-8.1, UGD-12); the Global registry's entries, names and declaring rows (UGD-12) | `E-ENTRY-UNBOUND`, `E-FORM-NAME`, `E-FORM-PORTABLE`, `E-ENTRY-NAME`, `E-FORM-ANCHOR`, `E-FORM-LABEL`, `E-FORM-ROWS`, `E-NAME-SHAPE`, `E-NAME-DUPLICATE`, `E-NAME-UNBOUND`, `E-NAME-RELEASED`; for a tree that changes the declared registries (section 1.17), `E-CONVERGE-REMOVED` and `E-CONVERGE-PREFIX` |
-| C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12); refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
+| C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12); refused in the commit that adds it, told once landed (section 1.6.2), allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
 | C4 citations | every Citation of the scope (UGD-8.2), exactly one verdict each (sections 1.5 and 1.7) | `E-CITE-UNKNOWN`, `E-CITE-PADDED`, `E-CITE-WIDTH`, `E-CITE-SECTION`, `E-CITE-PENDING`, `E-CITE-PROVISIONAL`, `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-HISTORY`, `E-CITE-DROPPED`, `E-RESOLVE-SHALLOW`; `E-CITE-RELEASED`, `E-CITE-REMOVED`, `E-CITE-FROM`; `E-CITE-NAME-RETIRED`; every unresolved git conflict of a markdown file of the scope, `E-CHECK-CONFLICT`; and every markdown file of the scope nested too deep, `E-CHECK-DEPTH`, or holding a NUL byte, `E-CHECK-BINARY` (UGD-8.2.8) |
 | C5 links | every relative markdown link, image and reference definition in a markdown file of the scope, outside code, not in a history file: its target path, and its `#anchor` | `E-LINK-TARGET`, `E-LINK-ANCHOR` |
 | C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, the cap on each heading's own text, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a text unchanged since the baseline is not refused, and a grandfathered Entry is judged by its caps alone (UGD-14.5) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
@@ -362,20 +362,23 @@ branch lands`. Its `next:` is `land the branch, then record it: tessr sync`, wit
 On the Default branch, with `HEAD` detached, and under `--tree HEAD`, `--tree default` or any commit, each draft
 keeps its error. So a draft never lands: CI, which checks a commit, refuses a pull request that holds one.
 
-#### 1.6.2. Files that a change brings into a Registry
+#### 1.6.2. Files that hold no number yet
 
-A change of the configuration can make a candidate of a file that was none: a Registry declared over a folder, a wider
-path, an `exclude` that loses a pattern. `tessr adopt` reads the Default branch's configuration, so it numbers such a
-file only once the change has landed. Until then `check` and the hook tell the files, and refuse nothing:
+A file in a Registry's folder that no number holds is refused, `E-ENTRY-UNREGISTERED`, in the commit that adds it:
+`tessr adopt` clears it there. Two kinds are told instead, and refuse nothing:
 
-`tessr: notice[config]: this change brings 2 files into decisions, which no number holds yet: docs/notes.md, docs/plan.md`
+- a file that your Default branch already holds, on that branch too;
+- a file whose Registry your change declares, moves or widens. `tessr adopt` reads the Default branch's configuration, so
+  it waits until the change has landed.
 
-The `next:` is `once it has landed: tessr adopt docs/notes.md docs/plan.md --plan`. Run it when the change is on the
-Default branch: `check` refuses the files there until each has its number. If one is no record, add it to the
-Registry's `storage.exclude`.
+`tessr: notice[unregistered]: 2 files of decisions have no number: docs/notes.md, docs/plan.md`
 
-Any other candidate with no number is refused as before. So is a file brought in whose name states the number of an
-Entry.
+The `next:` is `tessr adopt docs/notes.md docs/plan.md --plan`, or `once it has landed: ` and that command. Past three
+files, the line counts the others, and the `next:` adopts the folder. `check` prints it until each file has its number.
+If one is no record, add it to the Registry's `storage.exclude`.
+
+A file is refused wherever it stands when its name states the number of an Entry or one above your clone's view, or when
+it takes an Entry's place (UGD-9.1).
 
 ### 1.7. The verdict of a name Citation
 
@@ -657,12 +660,13 @@ path`), writes nothing, and leaves the view refreshed.
 
 ### 1.10. Which configuration judges your tree
 
-A tree is judged by the configuration that it holds: the index's `.tessera/registries.toml` for a staged tree, a commit's
-own for a commit, your files for the working tree. So a branch gets the verdict that the Default branch will give once it
-has landed. The ignore list is read the same way (section 3.7.3).
+A tree is judged by the configuration that it holds: the index's `.tessera/registries.toml` for a staged tree, a
+commit's own for a commit, your files for the working tree. So a branch gets the verdict that the Default branch will
+give once it has landed. A Registry just declared is the one exception: `check` waits there for `tessr setup converge`.
+The ignore list is read the same way (section 3.7.3).
 
 One commit may change anything in the configuration, together with the documents it governs: declare a Registry, move
-another, give a third a new form, and exclude a folder.
+another, give a third a new form, and exclude a folder. Only a change of the Horizon lands alone (UG-18.5).
 
 #### 1.10.1. What still comes from the Default branch
 
@@ -671,8 +675,8 @@ What guards the numbers does. Your branch cannot change these by itself:
 - where the ledgers and the Default branch are, `allocator.remote` and `project.default_branch`, until the change lands
   (UG-17.4);
 - the address of a Scope: no command fetches one that only your branch declares, and its citations stay unverified;
-- the key of a Registry, which is permanent, a prefix that another Ledger records, and a Registry that still holds
-  numbers (section 1.17);
+- the key of a Registry, which is permanent, a prefix that another Ledger records, and a Registry that still holds an
+  active Entry (section 1.17);
 - the Horizon and the identity baseline, which are verified before they are used (UG-18.5, section 1.15);
 - every command that writes a Ledger: `mint`, `adopt`, `sync`, `retire` and `setup converge` read the Default branch's
   configuration alone.
@@ -680,7 +684,8 @@ What guards the numbers does. Your branch cannot change these by itself:
 #### 1.10.2. What your branch changes
 
 `check` compares your configuration with the one your branch started from: the newest commit it shares with the Default
-branch. So a branch that is behind changes nothing. In CI, the merge commit is compared with the Default branch.
+branch. So a branch that is behind changes nothing. In CI, the merge commit is compared with the Default branch. Where
+the configuration there was refused, the last valid one before it is used, or, with none, the default of each key.
 
 #### 1.10.3. What "land" means in a `next:`
 
@@ -703,8 +708,10 @@ are now refused there:
 
 - **A shape made stricter in one place and looser in another.** `check` used to read it from the Default branch, so the
   branch passed and the Default branch turned red once it landed. Correct the entries in the same commit.
-- **A new storage path that gives an Entry's place to a file that already stood there** (section 1.16.2). The number
-  used to pass to that file in silence.
+- **A new storage path that gives an Entry's place to another document** (section 1.16.2). The number used to pass to
+  that file in silence.
+
+One thing is no longer refused: a file with no number, once it has landed (section 1.6.2).
 
 ### 1.11. What a change stops judging is told
 
@@ -713,7 +720,8 @@ then say so in one line, and refuse nothing for it:
 
 `tessr: notice[config]: this change stops judging: citations.exclude += drafts/** (3 files); registries.decisions.check_links = false (12 files)`
 
-On a pull request, the shipped Action shows the same text to the reviewer, in the files changed (UG-11).
+On a pull request, the shipped Action shows the same text to the reviewer, in the files changed, and a red check whose
+name says it (UG-11.2.1).
 
 These are told:
 
@@ -722,10 +730,11 @@ These are told:
 - an item removed from `names`, `global.files` or `storage.include`;
 - `check_links = false`, `cite_policy` changed to `"relaxed"`, and `candidates = "named"`;
 - a shape that does more than tighten;
-- any change to a prefix, a Document form, a Row form, `lifetime`, `reused`, `project.scope` or a Scope, and a Registry
-  that you remove;
+- any change to a prefix, a Document form, a Row form, `id_width`, `id_separator`, `cite_separator`, `project.slugs`,
+  `lifetime`, `reused`, `counter_start`, `project.scope` or a Scope, and a Registry that you remove;
 - a new storage under which files are judged less;
-- an item added to the ignore list, or whose count rises, with its reason (section 3.7).
+- an item added to the ignore list, or whose count rises, with its reason (section 3.7);
+- a `tessr:ignore` that you write, with its reason (UG-8.7).
 
 A shape only tightens, and is not told, when it adds a requirement: a required section or field, a cap lowered, a place
 taken off `cited_from`, `headings` closed, or `enforce` raised to `"all"` (UGD-14).
@@ -898,16 +907,15 @@ A tree relocates a Registry when it changes its `storage.path`, `storage.kind`, 
 `configuration` gains `"relocates"`. A change of `candidates` moves no file, and `--changed` judges the whole tree for it
 (section 3.2).
 
-#### 1.16.2. An Entry keeps its file
+#### 1.16.2. An Entry keeps its document
 
-The new path can give an Entry's place to a file that already stood there. With `path = "docs"` in place of
-`docs/decisions`, the Locator `a.md` reads as `docs/a.md`. If your Default branch holds another document at `docs/a.md`,
-`check` refuses it `E-ENTRY-UNBOUND`, since the number would pass to it. The `next:` has you rename the Entry's own file
-first, alone, and record the move:
+The new path can give an Entry's place to another document. With `path = "docs"` in place of `docs/decisions`, the
+Locator `a.md` reads as `docs/a.md`. A file there is the Entry's document when it has its text or its title (UGD-9.1).
+Any other is refused `E-ENTRY-UNREGISTERED`, whether it stood there before or came with your change, since the number
+would pass to it. The `next:` renames it: `git mv docs/a.md docs/<another name>.md`.
 
-`rename docs/decisions/a.md, whose place docs/a.md takes, alone, land it and run tessr sync, then make this change again`
-
-An Entry whose file did not move with the relocation reads unbound, and `check` says so.
+An Entry whose file stayed where it was keeps it: `check` follows it there, even in a folder that you exclude, and `tessr
+sync` records it once landed.
 
 #### 1.16.3. A file's path before the relocation
 

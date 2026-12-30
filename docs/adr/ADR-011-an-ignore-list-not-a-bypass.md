@@ -14,7 +14,7 @@ without a switch that silences the gate.
   a finding may accept it, with its reason.
   - **It is told, by name.** An entry that the tree adds, or whose count it raises, is a part of the notice of what a
     change stops judging (ADR-8.2): its code, its Address, its path and its reason. The reviewer of a pull request reads
-    it there (ADR-14.2). An entry removed, a count lowered and a reason rewritten are silent.
+    it there (ADR-14.2). An entry removed, a count lowered and a reason rewritten are silent. A directive is told so too.
   - **An entry is stale** when the tree holds fewer findings of its kind than its count.
   - A list with any defect ignores nothing; it is validated with the configuration.
   - **What breaks if this is wrong.** A pull request can accept its own finding. What stops a bad one is the person who

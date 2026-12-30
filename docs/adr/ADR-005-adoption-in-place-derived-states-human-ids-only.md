@@ -516,8 +516,8 @@ guessing which file a vanished one became.
   - **retired**: a tombstone; citations resolve as retired, with the Entry's successor when the Ledger records
     one. A retired Entry does not follow a move: its file at another path is an unregistered candidate, which `check`
     names as that Entry's file, moved, when git proves the move by the rule above;
-  - **unregistered**: a candidate file no row resolves to; allowed while drafting, refused at
-    commit.
+  - **unregistered**: a candidate file no row resolves to; allowed while drafting, refused
+    in the commit that adds it, told once landed (ADR-8.2).
 - **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id", which keeps every
   Citation through a refactor, and gives a number back to the landed document that states it, ADR-2.2); `retire <id>`
   (the number is never given to another unless the Horizon moves past it, ADR-6.2, the file is not touched, and only
@@ -869,9 +869,16 @@ guessing which file a vanished one became.
     the branch added itself, under the text or the title it has in the judged tree. What the default branch has held is
     read in its first-parent history. At a merge the walk follows the parent whose text the result kept, else the one
     whose title it kept, else each parent that holds the place. A document that the branch deletes and writes again is
-    an edit, which is what its squash shows. The place is read in each commit as the judged tree's configuration gives
-    it, else as the default branch's does, so a change of path, of prefix or of row form takes no document from its
-    number.
+    an edit, which is what its squash shows. A change of prefix or of row form takes no document from its number: the
+    place is read under the judged tree's, else under the default branch's.
+  - **A new storage path moves the place, never the document** (AC-draft-2b4b1f-4). The default branch's document of the
+    Entry is the one that its own configuration binds. Any file that the judged tree holds at the place its new path
+    gives is therefore one that the branch added there, whatever its name and whenever it came, and rule (2) judges it. The Entry is followed from the default branch's document, never from another
+    file at the new place. A second document there is renamed, and keeps no number: `next: git mv docs/a.md
+    docs/<another name>.md`. The relink is offered beside it only where the Entry's document is gone and the default
+    branch held no file there.
+    - **What breaks if this is wrong.** `DEC-1` becomes the text at `docs/a.md`, and `sync` records it for good. With
+      `exclude = ["dec/**"]` beside the path, no finding names either file.
   - **The Entry's state** is the one it has with the place empty: retired; unbound, where the judged tree's history on
     the default branch holds its document, or where that branch deleted it; else pending. The branch's own commits that
     held another document there count for nothing. So a file that follows a second document by an exact move is not the
@@ -895,26 +902,13 @@ guessing which file a vanished one became.
     from the default branch gets no notice, even where the default branch has changed its own since. The notice names
     the title a reader can find: the one that the default branch holds at the place, else the last one it held there,
     each `was "<title>" on <default branch>`. Only where that branch never held the document does it name the first
-    title recorded, `was given to "<title>"`. Where the default branch holds the document, the notice is one line:
-
-    ```
-    tessr: notice[title]: COIN-3 was "Gamma" on origin/main and is "Delta" here; if this is another document, it needs a number of its own
-    ```
-
-    Elsewhere it has two lines, the second a choice between the relink line and a number of its own:
-
-    ```
-    tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here: once a squash or an amend of yours erases the first title, check asks whose document it is
-      next: if it is still that document: tessr relink COIN-3 docs/coins.md#COIN-3; if it is another: move its text into the row that this writes, delete it here, and change each citation of COIN-3 that means it: tessr mint coins Renamed
-    ```
+    title recorded, `was given to "<title>"`. Where the default branch holds the document, the notice is one
+    line. Elsewhere it has two, the second a choice between the relink line and a number of its own (UGD-9.1.3 shows
+    both).
 
     The author may run the first action at once or wait for the question. A squash by the host asks nothing: the default
     branch then holds the document. The line answers the question and hides no title: in a tree that holds it, a title
     that is none of the recorded ones is told in one line, with no `next:`.
-
-    ```
-    tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here; if this is another document, it needs a number of its own
-    ```
 
     A retired Entry's notice is always one line, with no `next:`: `relink` is refused for a retired Entry.
 
@@ -926,11 +920,7 @@ guessing which file a vanished one became.
     Entry's file: a retired page over an active one, a page copied as the start of another, two titles exchanged. An
     honest act leaves each of these trees, so none is refused. The file of an active Entry, under any `file_name`, that
     has on the branch the title of another Entry's document, and had another title on the default branch, gets the one
-    line. It names that Entry, and its `--json` item holds `"of": <id>`:
-
-    ```
-    tessr: notice[title]: DEC-6 was "Night shift" on origin/main and is "Cold store" here, the title of DEC-5; if this is another document, it needs a number of its own
-    ```
+    line. It names that Entry, and its `--json` item holds `"of": <id>`.
   - **What an adoption records.** `tessr adopt`, the hook's adoption and a validated drafted one write, for each number,
     the title of its document in the Ledger commit, as a mint does: one `op` line `title <n> <title>`. A document with
     no title has no line. The creation of a Ledger writes none: the default branch holds its documents.

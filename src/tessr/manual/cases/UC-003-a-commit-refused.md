@@ -100,7 +100,7 @@ See: [explaining an error code](../examples/EX-019-tessr-explain.md#3-explain-an
 
 ## 13. I changed the configuration, and tessr behaves as if I had not
 
-The configuration that counts is the one on your Default branch, not the one in your working tree. Check your edit with `tessr setup validate --worktree`, then land it: it takes effect from there.
+`tessr check` follows your edit at once. The commands that give or record a number read the configuration of your Default branch. Check your edit with `tessr setup validate --worktree`, then land it: they follow it from there.
 
 See: [which version counts: the Default branch](../../../../docs/user-guide/001-start-here.md#4-the-rule-behind-most-surprises), [checking the working tree's configuration](../examples/EX-004-tessr-setup-validate.md#3-check-the-working-trees-configuration-before-committing-it), [the rule behind most surprises](../../../../docs/user-guide/001-start-here.md#4-the-rule-behind-most-surprises).
 

@@ -30,14 +30,24 @@ cannot be skipped runs where the change lands: on the pull request and on the de
 - **It shows the reviewer what the pull request stops judging** (AC-draft-2b4b1f-2). Where `check`'s `--json`
   holds a `configuration.loosens` that is not empty (ADR-8.2), the Action prints one `::warning` at its first line in
   `.tessera/registries.toml`, before every other annotation and under both values of `on-findings`. GitHub shows it on
-  the pull request, under that line in the files that it changes. The conversation tab does not show it.
+  the pull request, under that line in the files that it changes.
+  - **A red check that says "look" stands on the conversation tab**, which does not show the warning. On a pull request,
+    the Action gives one output, `look`: `stops judging 60 things: citations.exclude`, the number of parts and the key of
+    the first. It is empty where there is nothing to look at. The documented workflow has a second job, `look`, that
+    runs where the output is not empty, has it for its name, and fails. Nobody requires that job: its red asks a person
+    to look before he approves, and says of nothing that it is broken.
+    - It has more than one cause: findings added to a debt file (ADR-8.2) are the second, after `; `. A cause is a
+      number, a noun and one key or path. Nothing else that a contributor wrote enters it, and it is one line of 100
+      characters at most.
+    - A repository that keeps the workflow of one job has the warning alone.
   - **One warning holds every part**, an accepted finding with its reason among them. A runner sends ten warnings a step
     and 4,096 characters of each, and drops the rest in silence. So the text opens with the number of its parts, stops at
     the last whole one that fits, and says how many it leaves: `and 3 more, which tessr check prints`. It names keys and
     files, since a line of the merge commit may stand elsewhere in the branch.
   - **It needs no token that writes**, so a pull request from a fork shows it too. Where a forge holds the workflow of a
     first contributor until a person starts it, no verdict of any kind shows before.
-  - **What breaks if this is wrong.** Said in the job's log alone, no reviewer of a green pull request reads it.
+  - **What breaks if this is wrong.** Said in the job's log alone, or in the changed files alone, a reviewer who approves
+    from the conversation tab never reads it. Required, the job would stop each honest change of the configuration.
 - **Full history**: the documented checkout sets `fetch-depth: 0`, and `check` in any shallow
   repository exits 2 `E-CHECK-SHALLOW` before judging (RUL-62).
 - **Severity** (RUL-82, RUL-86): `on-findings: fail` (the default) makes `check`'s exit code the

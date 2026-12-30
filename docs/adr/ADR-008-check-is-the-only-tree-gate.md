@@ -96,24 +96,26 @@ with, including on the commits that change the configuration itself.
   as fields, in a shape the text layout never changes.
 - **Which configuration: the one that the tree holds** (RUL-77). Every arm judges a tree with that tree's own
   `.tessera/registries.toml`, whatever the tree changes in it. The configuration that judges is a function of the tree
-  and of nothing else. So a branch gets the verdict that the Default branch gives once it lands, and one commit may
-  hold any change of the configuration beside any other, with the documents they govern. The ignore list is
-  the tree's own too (ADR-11.2).
+  and of nothing else. So a branch gets the verdict that the Default branch gives once it lands, but for a Registry
+  just declared, which waits for its first Ledger (`E-CHECK-LEDGER`). One commit may hold any change of the configuration
+  beside any other, with the documents they govern, but for a change of the Horizon, which lands alone since it frees
+  numbers (ADR-6.2). The ignore list is the tree's own too (ADR-11.2).
   - **What guards the numbers is still read from the Default branch**, in this closed list:
     - *Where the Ledgers and the Default branch are*, `allocator.remote` and `project.default_branch`: read as the mode
       that the tree leaves reads them (the change of mode, below).
     - *What a fetch may contact*, `scopes.<scope>.url`: no command fetches an address that only a branch declares. A
       Citation of such a scope is unverified (ADR-33.2.9), and the notice below names the scope.
     - *What a number is*: a Registry's key is permanent, a prefix that another Ledger records is refused
-      `E-CONVERGE-PREFIX`, and a Registry that holds numbers is not taken away by its table alone (section 2.6 of
-      ADR-23).
+      `E-CONVERGE-PREFIX`, and a Registry whose Ledger holds an active row is not taken away (section 2.6 of ADR-23).
     - *How far back history is read*, `horizon.start` and `identity.baseline`: verified before the tree is judged with
       them (ADR-6.2).
     - *Every act*: `mint`, `adopt`, `sync`, `retire` and convergence read the Desired state alone (ADR-1.2), its
       storage, first numbers, `reused` and `policy` among it.
   - **What the tree changes** is read against the commit where it left the Default branch: the merge base of the two,
     so a branch that is behind changes nothing. For the merge commit that CI judges, that commit is the Default
-    branch's. The stamp names each change (ADR-26.2.20), and it refuses none.
+    branch's. Where the configuration there is refused, the last one before it that validated stands for it, and where
+    there is none, the same registries with each key at its default. The stamp names each change (ADR-26.2.20), and it
+    refuses none.
   - **What breaks if this is wrong.** Judged by two configurations at once, each kind of change needs a rule of its own
     to say which key is read where, what may stand beside it, and in which order a refused commit is split. A branch
     could then pass and turn the Default branch red at the merge, wherever one of those rules missed a case.
@@ -125,24 +127,27 @@ with, including on the commits that change the configuration itself.
     judged by the new one as much, by every arm, and so is every path where no file stands yet. Where a Registry
     *lives* is no part of it: the stamp says `relocates <key>`. Nor are the two keys that say how far back history is
     read: each has its own gate (above).
-  - **A key is told unless it is known to judge no less.** Every key of the schema has one class, and a key without a
-    class fails the build's own test:
-    - *silent*, since no verdict reads it: `schema`, `project.name`, `project.slugs`, `policy.*`, `mcp.*`, the titles,
-      the descriptions, `counter_start`, `max_age`, and the keys that the list above verifies or reads from the Default
-      branch;
+  - **A key is told unless it is known to judge no less.** Every key of the schema has one class:
+    - *silent*, since no verdict can read it: `schema`, `project.name`, `policy.*`, `mcp.*`, the titles, the
+      descriptions and `max_age`. The arms receive the configuration in a type that does not have these keys, so an arm
+      that reads one does not build. A key that the type has is told when it changes, unless a class below says less;
+    - *judged elsewhere*, by the first and the fourth items of the list above, and silent here;
     - *told when an item is added*: `citations.exclude`, `citations.history`, `citations.debt`, `links.untracked` and a
       Registry's `storage.exclude`. An item that moves to a list which judges more is silent: from `exclude` to
       `history`, or from either to `debt`;
     - *told when an item is removed*: `names`, `global.files` and `storage.include`;
     - *told in one direction*: `check_links` set to `false`, `cite_policy` from `"strict"` to `"relaxed"`,
       `candidates = "named"`;
-    - *told when it changes at all*: a prefix, a Document form, a Row form, `lifetime`, `reused`, `project.scope`, a
-      scope's table, a Registry or `[global]` taken away;
+    - *told when it changes at all*: a prefix, a Document form, a Row form, `id_width`, `id_separator`,
+      `cite_separator`, `project.slugs`, `lifetime`, `reused`, `counter_start`, `project.scope`, a scope's table, a
+      Registry or `[global]` taken away;
     - *a shape*: silent when it only tightens (below), else told;
     - *the rest of `storage`* is told by its files: those of the tree that were judged, at the path they had, and are
       judged less.
   - **An accepted finding is a part too**: each item that the change adds to the ignore list, or whose count it raises,
-    `ignore += E-CITE-UNKNOWN of DEC-41 in docs/old.md, reason: A quotation` (ADR-11.2).
+    `ignore += E-CITE-UNKNOWN of DEC-41 in docs/old.md, reason: A quotation` (ADR-11.2). So is each directive that the
+    change writes (ADR-7.2): `tessr:ignore += docs/old.md:12, reason: A fixture`. Directives are counted by the text of
+    the lines they take out, over the whole tree: a file that moves with its own is silent, and a second copy is told.
   - **It is exact on files, never on patterns alone.** A pattern that a relocation only rewrote is silent while it takes
     out the files that it took out before. A new pattern that matches no file is told all the same, `(0 files)`: a later
     change could else add the file in silence. A Registry whose links are not judged, and whose named candidates grow, is
@@ -160,29 +165,24 @@ with, including on the commits that change the configuration itself.
   - **What breaks if this is wrong.** An agent that is refused could exclude the file in the same commit, and nobody
     would be told that the judge was changed. A refusal instead would cost two landings for each such change, and stop
     nobody who has the right to write.
-- **A file that a change brings into a Registry is told, not refused, until the change lands** (AC-draft-2b4b1f-3). A
-  candidate that no Ledger row holds is `E-ENTRY-UNREGISTERED` in a staged tree and in a commit, and `tessr adopt` clears
-  it. But `adopt` reads the Desired state, so it cannot number a file that only the change makes a candidate. Such a file
-  is one that the configuration before the change does not make a candidate at that path. `check` then prints
-  `tessr: notice[config]: this change brings 2 files into dec, which no number holds yet: docs/a.md, docs/b.md`, and
-  `  next: once it has landed: tessr adopt docs/a.md docs/b.md --plan`.
-  - `--json` lists the files as `configuration.brings`.
-  - It covers every way a file comes in: a Registry declared, one whose storage, template, `exclude` or `candidates`
-    changes, and the first configuration of a repository.
+- **A candidate with no number is refused only where the change could have numbered it** (AC-draft-2b4b1f-3). It is
+  `E-ENTRY-UNREGISTERED` in a staged tree and in a commit where the change adds the file and leaves the `storage` of its
+  Registry as the Default branch has it: `tessr adopt` then clears it. Everywhere else it is told, on every run, until it
+  is adopted: `tessr: notice[unregistered]: 2 files of dec have no number: docs/a.md, docs/b.md`.
+  - So a file is told where the Default branch already holds it, on that branch too, and where the change moves,
+    widens or declares the storage that takes it. `adopt` reads the Desired state, so it waits for such a change to land,
+    `E-ADOPT-CONFIG`.
+  - The `next:` is `tessr adopt docs/a.md docs/b.md --plan`, after `once it has landed: ` where `adopt` waits. Past three
+    files, the line names three and counts the others, and its `next:` adopts the folder. `--json` lists them all, under
+    `unregistered`.
   - **Only a file whose one way out is the adoption is told.** One that states a number an Entry holds, that takes an
     Entry's place, or whose name the template refuses, keeps its finding. So does a Citation of a number that it states.
-  - The commit hook's adoption withholds it, `withheld <path>`, and `tessr adopt` refuses it `E-ADOPT-CONFIG` until the
-    landing. Once landed, `check` refuses it on the Default branch until it is adopted, as after any declaration.
-  - **What breaks if this is wrong.** Refused, the change could never pass whole: its author would land patterns that
-    exclude the files, then the change, then take the patterns out again.
-- **An Entry keeps its file when its storage moves** (AC-draft-2b4b1f-4). The Ledger records an Entry's place below the
-  storage path, so a new path can give that place to another file: `DEC-1`, recorded as `a.md` under `docs/dec`, reads as
-  `docs/a.md` once the path is `docs`. A file that stood at that place before the change is no moved Entry. It is refused
-  `E-ENTRY-UNBOUND` at that file, whatever the change excludes, its `next:` `rename docs/dec/a.md, whose place docs/a.md
-  takes, alone, land it and run tessr sync, then make this change again`.
-  - One case is a move all the same: the former file is gone, and the file at its place holds the bytes it had.
-  - **What breaks if this is wrong.** `DEC-1` becomes another document, and every Citation of it changes its meaning.
-    With the pattern `dec/**` added beside the path, no finding names either file.
+  - The commit hook's adoption takes the files told too, where the policy is on, and withholds those that wait.
+  - **What breaks if this is wrong.** Refused where `adopt` refuses it too, the file leaves its author no way out. Told
+    on the branch and refused once landed, it turns the Default branch red with no warning.
+- **An Entry keeps its document when its storage moves** (AC-draft-2b4b1f-4). The Ledger records its place below the
+  storage path, so `DEC-1`, recorded as `a.md` under `docs/dec`, reads as `docs/a.md` once the path is `docs`. The rule
+  on places says whose document stands there (ADR-5.2).
 - **The schema bump** (RUL-77). While a bump is in flight the Desired state is of an older schema than this tool's. The
   tree is judged with its own configuration, as every tree is, and the Desired state's is read as plain TOML, since this
   tool cannot load it. The stamp says so. The notice above compares the two after the bump's own renames, and where it
