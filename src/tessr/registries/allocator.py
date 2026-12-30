@@ -516,24 +516,26 @@ class Allocator:
             return self.fetched_refs()
         return ledger.incoming(self.git, *self._view_prefixes(), ledger.cleared_ref(self.remote))
 
+    def seen_heads(self) -> dict[str, str]:
+        return {ref.removeprefix(ledger.SEEN_PREFIX): oid for ref, oid in self.git.refs(ledger.SEEN_PREFIX).items()}
+
     def marks(self) -> dict[str, dict[str, Any]]:
-        """What this clone saw of each Ledger: its view."""
-        if self.state.local_mode:
-            return {}
-        if reads_overlaid() and self.before:
-            return ledger.view_marks(self.git, self.before)
-        return ledger.view_marks(self.git, self._ledgers_of(self.git.refs(self._view_prefix())))
+        """What this clone saw of each Ledger."""
+        return ledger.view_marks(self.git, self.seen_heads())
 
     def take(self, listed: dict[str, str], ended: Iterable[str]) -> None:
         """The view made `listed`, in one step of git: each Ledger moved forward, one that is gone kept unless it `ended`."""
-        if self.state.local_mode:
-            return
-        held = self.fetched_refs()
-        ledgers = self._view_prefix()
-        gone = {f"{ledgers}{key}" for key in ended}
-        words = [f"update {ref} {oid} {held.get(ref, '0' * len(oid))}" for ref, oid in listed.items() if held.get(ref) != oid]
-        words += [f"delete {ref} {oid}" for ref, oid in held.items() if ref not in listed
-                  and (not ref.startswith(ledgers) or ref in gone)]
+        seen, heads = self.seen_heads(), self._ledgers_of(listed)
+        words = [f"update {ledger.SEEN_PREFIX}{key} {oid} {seen.get(key, '0' * len(oid))}" for key, oid in heads.items()
+                 if seen.get(key) != oid]
+        words += [f"delete {ledger.SEEN_PREFIX}{key} {seen[key]}" for key in ended if key in seen]
+        if not self.state.local_mode:
+            held = self.fetched_refs()
+            ledgers = self._view_prefix()
+            gone = {f"{ledgers}{key}" for key in ended}
+            words += [f"update {ref} {oid} {held.get(ref, '0' * len(oid))}" for ref, oid in listed.items() if held.get(ref) != oid]
+            words += [f"delete {ref} {oid}" for ref, oid in held.items() if ref not in listed
+                      and (not ref.startswith(ledgers) or ref in gone)]
         if words and self.git.run("update-ref", "--stdin", input_bytes="".join(f"{word}\n" for word in words).encode("utf-8", "surrogateescape")).returncode != 0:
             raise MarkMoved
 
@@ -786,7 +788,17 @@ class Allocator:
     def trusted(self) -> Trusted:
         """The view as a judgement reads it: it is never behind what this clone saw."""
         listed = self._listing = self.fetched_refs()
-        return Trusted(listed, copies=self.copies(listed), heads=self._ledgers_of(listed))
+        heads, copied = self._ledgers_of(listed), self.copies(listed)
+        refs, behind, lost = dict(listed), [], {}
+        for mark in self._uncovered(self.marks(), heads, listed):
+            name = f"{self._view_prefix()}{mark.registry}"
+            if mark.standing == BEHIND:
+                refs[name] = mark.seen
+                behind.append(Behind(mark.registry, mark.head, mark.seen))
+            else:
+                refs.pop(name, None)
+                lost[mark.registry] = self._lost(mark, listed)
+        return Trusted(refs, tuple(behind), lost, copied, heads)
 
     def _lost(self, mark: Marked, listed: dict[str, str]) -> LedgerLost:
         """What a reader of a lost Ledger is refused with (ADR-2.2, rule 1): the fetch as its `next:`, since the Ledger
@@ -1012,8 +1024,8 @@ class Allocator:
 
     def _ends(self, registry: str, commit: str | None) -> None:
         """The view of `registry` after this clone's own reset or purge: the one act that takes it elsewhere than forward."""
-        if not self.state.local_mode:
-            self.git.run("update-ref", *([self.view_ref(registry), commit] if commit else ["-d", self.view_ref(registry)]))
+        for ref in (ledger.SEEN_PREFIX + registry, *(() if self.state.local_mode else (self.view_ref(registry),))):
+            self.git.run("update-ref", *([ref, commit] if commit else ["-d", ref]))
 
     def reset_mark(self, registry: str, commit: str, counter: int, planned: str | None) -> None:
         self._ends(registry, commit)
@@ -1599,7 +1611,10 @@ class Allocator:
         for key in in_key_order(writes):
             commit, expected = writes[key]
             moves.guard_shared(self.git, ledger.ledger_ref(key), self.state)
-            written[key] = self.git.run("update-ref", ledger.ledger_ref(key), commit, expected or "")
+            nothing = "0" * len(commit)
+            written[key] = self.git.run("update-ref", "--stdin", input_bytes=(
+                f"update {ledger.ledger_ref(key)} {commit} {expected or nothing}\n"
+                f"update {ledger.SEEN_PREFIX}{key} {commit} {self.seen_heads().get(key, nothing)}\n").encode("utf-8", "surrogateescape"))
         return written
 
     def _verdicts(self, writes: dict[str, tuple[str, str | None]], heads: dict[str, str],

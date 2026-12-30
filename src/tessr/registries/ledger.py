@@ -151,7 +151,7 @@ def in_ref_order(prefix: str, names: Iterable[str]) -> list[str]:
     return sorted(names, key=key)
 
 
-def fetch_refspecs(remote: str) -> tuple[str, str, str, str]:
+def fetch_refspecs(remote: str) -> tuple[str, ...]:
     """The refspecs of the one fetch of the ledgers from `remote`: every ledger, every reset ref, every
     floor and the clear's witness (ADR-13), each into this clone's view of that remote. The witness's
     refspec is a pattern whose `*` matches the empty tail, so a remote that holds no witness fails no fetch and a
@@ -160,6 +160,10 @@ def fetch_refspecs(remote: str) -> tuple[str, str, str, str]:
     return (f"+{REF_PREFIX}*:{INCOMING}{FETCHED_PREFIX}{remote}/*", f"+{RESET_PREFIX}*:{INCOMING}{FETCHED_RESET_PREFIX}{remote}/*",
             f"+{FLOOR_PREFIX}*:{INCOMING}{FETCHED_FLOOR_PREFIX}{remote}/*", f"+{CLEARED_REF}*:{INCOMING}{cleared_ref(remote)}*")
 
+
+SEEN_PREFIX = "refs/tessera/seen/"
+"""Prototype: the newest head that Tessera read of each Ledger, the one memory of the clone, in both modes and whatever the
+remote's name. Tessera alone moves it, in the step that moves the view or the Local mode Ledger (`Allocator.take`)."""
 
 INCOMING = "refs/tessera/incoming/"
 """Prototype: where a fetch of Tessera's writes what the remote holds, each ref under the name of the view. The view itself
