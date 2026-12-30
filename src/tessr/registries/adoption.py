@@ -72,7 +72,8 @@ class AdoptionPlan:
                titles: Callable[[str], Mapping[int, Collection[str]]] = lambda _: {}) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
         then unnumbered files at those `numbers` gives beside them (`Allocator.numbers`), in ascending locator order (UTF-8 bytes); a file registry's
-        unnumbered rows in file order. A number at or below the prefix's `floor` is refused, and so is a candidate whose
+        unnumbered rows in file order. A number at or below the prefix's `floor` that no row holds is refused as the
+        floor's, whatever document bore it, and so is a candidate whose
         place another Entry holds (`Places`), by `taken`, an adoption's own refusal (`refused_place`) when None, and a number that
         belongs to another document: the one that a head of `held` gave it to, known by its text, or at its place by a title
         that the head at that commit gave it under (`titles`), or the one that was removed with it, known by its text alone
@@ -82,7 +83,10 @@ class AdoptionPlan:
         taken = taken or partial(self.refused_place, head)
         errors = []
         for candidate in self.candidates:
-            holder, gone = places.holder(candidate.locator), None if candidate.number is None else removal(candidate.number)
+            ended = floor is not None and candidate.number is not None and candidate.number <= floor \
+                and candidate.number not in rows_by_number
+            holder = places.holder(candidate.locator)
+            gone = None if candidate.number is None or ended else removal(candidate.number)
             if gone is not None:
                 if gone.blob != candidate.blob:
                     errors.append(removed_number_error(self.registry, candidate.number, candidate.path, gone))
@@ -98,7 +102,7 @@ class AdoptionPlan:
                                      taken_next(self.registry, candidate.number, candidate.path,
                                                 candidate.number in self.unbound and row.state == ACTIVE,
                                                 row.state == RELEASED)))
-            elif candidate.number is not None and floor is not None and candidate.number <= floor:
+            elif ended:
                 errors.append(floor_error(self.registry, candidate.path, candidate.number, floor))
             elif candidate.number is not None and (given := held.row(candidate.number)) is not None \
                     and given[1].blob != candidate.blob and not (given[1].locator == candidate.locator and entry_title(
