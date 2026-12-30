@@ -13,7 +13,8 @@ DAMAGES = {
     "the configuration is gone": (f"rm {CONFIGURATION}", ("check",), "E-CONFIG-SOURCE"),
     "a ref is broken": ("echo broken > .git/refs/remotes/origin/main", ("check",), "E-GIT"),
     "git's message is a folder": ("mkdir .git/SQUASH_MSG", ("system", "pre-commit"), UNREACHABLE),
-    "a folder stands at engine.json": ("mkdir -p .git/tessera/engine.json", ("status",), UNREACHABLE),
+    # an engine killed as it takes the stopped one's place leaves its file there (`Accounts.stop`)
+    "a folder stands at engine.json": ("rm -f .git/tessera/engine.json && mkdir -p .git/tessera/engine.json", ("status",), UNREACHABLE),
     "the storage path is a link": ("mv docs/dec docs/real && ln -s real docs/dec", ("mint", "dec", "Next"), UNREACHABLE),
 }
 
