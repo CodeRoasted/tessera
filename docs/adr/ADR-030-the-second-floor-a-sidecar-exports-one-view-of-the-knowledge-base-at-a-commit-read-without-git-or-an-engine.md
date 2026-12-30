@@ -412,8 +412,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     answer about its part holds `"newer_tessera": true` in `knowledge_base`, and the door's instructions say what that
     means (section 2.6). Refused, every release would stop every consumer until it upgrades. Served with no word, an
     untested pair would pass for a tested one.
-  - A reader and a merge read a stated range of formats. Each raise of the format ships with a file-to-file upgrade
-    where the new field can be derived from the old file, or a statement that it cannot.
+  - Once a file is published, a reader and a merge read a stated range of formats, and each raise of the format ships
+    with a file-to-file upgrade where the new field can be derived from the old file, or a statement that it cannot.
   - **What breaks if this is wrong:** an older reader skips a key it does not understand, and its answer differs from
     the repository's without a word.
 - **The container is checked whole** (AC-580). `tessr kb verify`, `tessr kb merge` and the import refuse, `E-KB-MEMBER`,
@@ -453,9 +453,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     consumer pins it with `tessr kb verify --expect` (section 2.8).
   - **The content identity**, the SHA-256 of `manifest.json`, which names every other member's SHA-256, is the content
     check across platforms. `tessr kb verify <file>` prints both, and refuses a member whose digest differs.
-- **Determinism** (AC-326, AC-567). A file's members are a function of the commit, the configuration commit, the Ledger
-  view, each open scope's fetched tip and Ledger heads (ADR-33.2.4), Tessera's and the exporter's versions, the policy
-  file and the view's name. The stamp names all of them but the policy file. No member reads a clock, a locale, an
+- **Determinism** (AC-326, AC-567). A file's members are a function of four inputs: the graph answer's bytes, the policy
+  file's bytes, the view's name and the exporter's version. The graph answer is a function of the commit, the
+  configuration commit, the Ledger view, Tessera's version, and the fetched tip and Ledger heads of each foreign scope
+  the tree cites (ADR-33.2.4). The stamp names all of them but the policy file. No member reads a clock, a locale, an
   environment variable, an absolute path or a hash table's order. A shallow clone gives no file (section 2.1). So:
   - equal inputs give an equal content identity, on every platform and Python release the package supports;
   - the zip's bytes are equal too where the deflate implementation is the same: members stored in the order above,
