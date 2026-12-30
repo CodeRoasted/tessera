@@ -377,9 +377,9 @@ You may also meet one of these:
   the Registry can be temporary. Your edits stay in the files.
 - **One file was renamed over another,** as `git mv old.md other.md` does. If the text is `DEC-2`'s new version, run the
   `tessr retire DEC-1 --by DEC-2` it prints. If it was a mistake, or if `DEC-1` replaces `DEC-2`, do the rename it
-  names. `check` then refuses `DEC-2`, and its `next:` restores the file, or retires `DEC-2` by `DEC-1`. If the rename
-  is already on main, main has lost `DEC-2`'s text: find the rename with `git log -1 origin/main -- <DEC-2's path>`, and
-  take the text from the commit before it, `git checkout <the rename's commit>^ -- <DEC-2's path>`.
+  names. `check` then refuses `DEC-2`, and its `next:` says to put the file back, or retires `DEC-2` by `DEC-1`. If the
+  rename is already on main, main has lost `DEC-2`'s text: find the rename with `git log -1 origin/main -- <DEC-2's
+  path>`, and take the text from the commit before it, `git checkout <the rename's commit>^ -- <DEC-2's path>`.
 - **The `next:` is `merge origin/main`.** Main already holds the change of names, and your branch is behind. On a
   release branch that never merges main, take the files alone: `git checkout origin/main -- <their paths on main>`, and
   `git rm` the file that a shift left behind. That `git checkout` takes main's files whole: commit your own edits of

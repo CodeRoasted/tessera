@@ -347,11 +347,10 @@ contain`. Keep such a copy until you know whose numbers it holds. `tessr mint` p
 that its clone has fetched: one pushed since is not seen, which matters only where the Ledger was set back by hand. Two
 more acts wait for a copy: the start of a missing Ledger that it names, and the taking of a prefix that it records.
 
-`tessr ledger purge dec-bak --plan` deletes nothing, and prints the way out. Where nothing would be lost, that is
-`delete <ref> from origin while it stands at commit <commit>`: run `git push --force-with-lease=<ref>:<commit> origin
-:<ref>`, which git refuses if the ref moved since. No command brings a deleted ref back. Another repository's Ledger
-under its own key is no copy: under a key that you do not declare, it stops every command that converges while it holds
-an active row, until `tessr ledger purge` ends it (UG-18.3).
+`tessr ledger purge dec-bak --plan` deletes nothing, and prints the way out. Where nothing would be lost, that is `git
+push --force-with-lease=<ref>:<commit> origin :<ref>`, which git refuses if the ref moved since. No command brings a
+deleted ref back. Another repository's Ledger under its own key is no copy: under a key that you do not declare, it
+stops every command that converges while it holds an active row, until `tessr ledger purge` ends it (UG-18.3).
 
 The refusal of an active row is located at the Ledger's ref. Its `found` lists the active ids, and its `next:` names the
 first of them. Here a mint in `wip` stops on `decisions`, which the configuration no longer declares:

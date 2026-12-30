@@ -247,10 +247,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       differ between the two ends at one commit, and the merge would refuse, `E-KB-MERGE`, a Citation nothing
       changed. A document still in the tree keeps its text in the digest, retired or not; a retirement, a release or
       a removal still changes the digest.
-    - **In a shallow clone the read is refused**, `E-CHECK-SHALLOW`, its `next:` `git fetch --unshallow; in CI, check
-      out with fetch-depth 0`, whether the clone was cut at a depth or at the horizon its configuration declares. Past
-      a shallow boundary, an ended Entry's last text is unknown, where a full clone holds it: two clones of one commit
-      would answer two graphs, and two files, under one stamp.
+    - **In a shallow clone the read is refused**, `E-CHECK-SHALLOW`, its `next:` `git fetch --unshallow`, whether the
+      clone was cut at a depth or at the horizon its configuration declares. Past a shallow boundary, an ended Entry's
+      last text is unknown, where a full clone holds it: two clones of one commit would answer two graphs, and two
+      files, under one stamp.
     - **The fingerprint.** `tessr system identity` creates it once per repository and prints it: a commit with no
       parent, whose tree holds one file of 32 random bytes written in hexadecimal, made with the Ledger's own author
       line, and pushed create-only to `refs/tessera/identity` on the remote; in Local mode it is written there in the

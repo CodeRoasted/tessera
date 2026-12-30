@@ -1279,23 +1279,21 @@ make. Its `next:` decides that item.
 
 For a Registry the Default branch declares:
 
-- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file> --plan`, or
-  `tessr adopt <file> --plan` in a tree that drafts;
-- a Citation: `<id> is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr
-  check`, or, in a tree that drafts, to cite a number it adopts;
+- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge`, which ends on the adoption of
+  that file, or `tessr adopt <file> --plan` in a tree that drafts;
+- a Citation of an id that the initialisation does not adopt: `tessr setup converge`, or, in a tree that drafts, to cite
+  a number it adopts;
 - either, where a landed number shows a missing Ledger: the `next:` of `E-ALLOC-ABSENT`.
 
 For a Registry the Judged tree declares:
 
-- a file the Judged tree adds: `land the declaration without <file>, or with a name stating its number; then converge
-  and adopt it: tessr setup converge && tessr adopt <file> --plan` (for rows, `the unnumbered rows of <file>` and `with
-  each row stating its number`).
+- a file the Judged tree adds: `land the declaration without <file>, or with a name stating its number, then: tessr
+  setup converge` (for rows, `the unnumbered rows of <file>` and `with each row stating its number`).
 
 A Citation that names none of its numbers is decided there: the run exits 1 with `E-CITE-UNKNOWN`.
 
-In both cases, a file at or below a floor ref's counter gets `rename <file> to a name stating no number and land it,
-then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file> --plan`, and any other
-refusal gets its own `next:`.
+In both cases, a file at or below a floor ref's counter gets `rename <file> to a name stating no number, land it, then:
+tessr setup converge`, and any other refusal gets its own `next:`.
 
 #### 1.19.5. What a stale fetch can do
 
@@ -2575,8 +2573,8 @@ tessr: notice[config]: the default branch's configuration is refused (E-CONFIG-S
   next: commit it, then push it: git push origin main
 ```
 
-Here `check` judges the staged repair, so its `next:` commits it before the push. The commit hook prints the same notice
-for the commit it is making, and its `next:` is the push alone, which lands that commit.
+Here `check` judges the staged repair, so its `next:` says to commit it before the push. The commit hook prints the same
+notice for the commit it is making, and its `next:` is the push alone, which lands that commit.
 
 The keys that loosen judging, and the ignore list, come from the newest commit of the Default branch's first-parent
 history whose configuration validated. The repair therefore grants itself no leniency.

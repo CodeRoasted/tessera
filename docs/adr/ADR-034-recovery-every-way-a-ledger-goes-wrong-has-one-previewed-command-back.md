@@ -286,8 +286,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   (ADR-13.2). While a clone holds that commit, the Ledger is put back whole: rows, retirements, successors,
   confirmations and epochs.
 - **`tessr ledger reset <key> --plan --include <that head>` and `--floor <counter>`**, with the Registry declared again
-  and no Ledger on the remote, prints the rows of that head and ends on the words that put it back, `next: put
-  refs/tessera/alloc/<key> back on <remote>, at commit <head>, which this clone holds`, a push that no question
+  and no Ledger on the remote, prints the rows of that head and ends on the push that puts it back, `next: git push
+  --force-with-lease=<ref>: <remote> <head>:<ref>`, the ref `refs/tessera/alloc/<key>`, a push that no question
   precedes, since the floor holds every counter the purge deleted and a grant counts from there (ADR-2.2). Git refuses
   that push if a Ledger arrived there meanwhile. The floor stays: it holds the same counter.
 - **Each line that names it is right as printed, and carries the recorded counter**: `--floor <counter>`, the recorded
@@ -300,20 +300,19 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   granted none has nothing to put back: `if <branch> declares adr again: pull <branch> from <remote>, then: tessr ledger
   reset adr --plan --include <head> --floor <counter>`, the counter being the recorded counter of ADR-13.2.
 - **A clear is put back the same way.** Its witness, `refs/tessera/cleared`, lists each ref it deleted and that ref's
-  head (ADR-13.2). The confirmed clear's last lines gain, before its `next:`, `if this clear was a mistake, put <ref>
-  back on <remote>, at commit <head>, …`, after the undo of its files, naming every deleted Ledger, reset ref and floor.
-  A plain push does it, which git refuses for a ref that arrived meanwhile. Each Ledger then holds the rows, the
-  retirements and the names it held, and the witness stays.
-  - *Amended* (built on 2026-11-28; AC-462): once a clear runs in two parts (ADR-13.2), each part names its own way
-    back. After the tree part, nothing on the remote has moved: `if this clear was a mistake, put <path>… back as HEAD
-    holds them, keeping what you changed there since, then: tessr setup hooks` (ADR-26.2.24.2). After the ledger part,
-    the configuration has left the Default branch, so the ledgers are pushed back before it lands again, else a
-    convergence would create a Ledger where the push must put one back: `if this clear was a mistake, on an up-to-date
-    main with nothing uncommitted: put <ref> back on <remote>, at commit <head>, …, then revert commit <K>, then push
-    <branch> to <remote>`, K the commit that removed the configuration, and `main` the Default branch (ADR-26.2.24.2).
+  head (ADR-13.2). One push, before the clear's `next:`, names every deleted Ledger, reset ref and floor, and git
+  refuses it for a ref that arrived meanwhile. Each Ledger then holds the rows, the retirements and the names it held,
+  and the witness stays.
+  - A clear runs in two parts (ADR-13.2; AC-462), and each names its own way back. After the tree part, nothing on the
+    remote has moved: `if this clear was a mistake, put <path>… back as HEAD holds them, keeping what you changed there
+    since, then: tessr setup hooks` (ADR-26.2.24.2). After the ledger part, the configuration has left the Default
+    branch, so the ledgers are pushed back before it lands again, else a convergence would create a Ledger where the
+    push must put one back: `if this clear was a mistake, first: git push --force-with-lease=<ref>: … <remote>
+    <head>:<ref> …`, then the line `after it, on an up-to-date main with nothing uncommitted: revert commit <K>, then
+    push <branch> to <remote>`, K the commit that removed the configuration, and `main` the Default branch
+    (ADR-26.2.24.2).
   - **A Ledger that stands below its recorded counter is in no push of that line**, since a grant would then give a
-    number twice. The line ends instead, once the configuration has landed, on `, then: ` and that Ledger's reset, as
-    above.
+    number twice. The second line ends instead on `, then: ` and that Ledger's reset, as above.
 - **When no clone holds the commit**, the rows are gone, as ADR-13.4 states. The numbers stay taken behind the
   floor, and each document is adopted under a new number, or the Horizon moves past the purge (UG-18.5).
 - **What breaks if this is wrong.** A team that purged the wrong Registry holds every byte of its Ledger, and is

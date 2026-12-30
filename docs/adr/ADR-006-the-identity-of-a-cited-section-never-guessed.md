@@ -1398,10 +1398,9 @@ stopped for editing a section nobody cites.
     number <PREFIX> from 1 again, move the horizon and land it before you declare <PREFIX> again: tessr setup horizon
     <P>; to keep its numbers taken, declare it again: create the folder <path>, then: tessr setup declare <path> --key
     <key> --prefix <PREFIX>`. A Registry whose last declaration is no folder, a File registry or the Global registry, is
-    declared by no command, so each declaration of that route reads `restore the table declaring <key>, which this
-    shows, and land it: git show <C>:.tessera/registries.toml`, C in full the last default-branch commit whose
-    configuration declared `<key>`: the `git show` runs as printed, and the table it prints is the one to restore (built
-    on 2026-11-19). A purge that writes no floor frees nothing a move could restart, and prints no `next:`.
+    declared by no command, so each declaration of that route reads `put the table [registries.<key>] back as commit <C>
+    holds it in .tessera/registries.toml, then land it`, C in full the last default-branch commit whose configuration
+    declared `<key>`. A purge that writes no floor frees nothing a move could restart, and prints no `next:`.
     `--forget-numbers`, `--floor <PREFIX> --forget-numbers`, `--forget` and `E-PURGE-FORGET` left with it (RUL-158.5).
   - **Determinism.** Every read is a function of S, of B or the Judged tree, of the configuration and of the Ledger and
     floor heads the Coordinate stamp names.

@@ -49,9 +49,9 @@ file of tables, and they must work by declaration alone, with no edit to the fil
   title that the default branch gives the Entry's row, else the one its number was given under, the finding stands at
   the other, whichever comes first in the file: `two rows have one key, and COIN-3 is the one of line 8, "Gamma"`. Its
   author alone knows which case it is, so the `next:` is a choice, landed or not: `if it is COIN-3, edited: make the two
-  rows one; if it is a new document: move its text into the row that this writes, delete it here, and change each
-  citation of COIN-3 that means it: tessr mint coins Delta`. Where both have that title, or neither, the message and the
-  `next:` say that two rows have one key, and no more. Adoption gives the same answers.
+  rows one; if it is a new document: tessr mint coins Delta`, its `then:` line that of ADR-26.2.24.7. Where both have
+  that title, or neither, the message and the `next:` say that two rows have one key, and no more. Adoption gives the
+  same answers.
 - **Deferred** (RUL-47): list-item rows and the detection of row forms wait for evidence from public
   repositories; until then `setup detect` proposes no Row form for a File registry, and `registry migrate` refuses
   one (a heading-row Registry's Document form is changed by hand and `check` judges the result). Moving a directory

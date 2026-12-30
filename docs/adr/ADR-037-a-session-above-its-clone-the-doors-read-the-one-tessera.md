@@ -37,10 +37,10 @@ hint hook's, which Claude Code starts in the session's folder.
 
 1. **The folder's own clone, as today.** When the folder lies in a Tessera clone, that clone is read, and nothing below
    the folder is looked at. A clone nested in it stays its own (ADR-25.2.1).
-2. **A clone whose configuration was deleted is not looked past.** When the folder lies in a git working tree whose
-   root holds no `.tessera/registries.toml` while its `HEAD` commit does, the door refuses `E-CONFIG-SOURCE` as today,
-   its `next:` line rewritten: "restore the file: git checkout HEAD -- .tessera/registries.toml", or, where a change of
-   the file is staged, the words of ADR-26.2.24.2. Serving a clone found below would hide the damage.
+2. **A clone whose configuration was deleted is not looked past.** When the folder lies in a git working tree whose root
+   holds no `.tessera/registries.toml` while its `HEAD` commit does, the door refuses `E-CONFIG-SOURCE` as today, its
+   `next:` `put .tessera/registries.toml back as HEAD holds it`, or `as you staged it` where a change of it is staged.
+   Serving a clone found below would hide the damage.
 3. **Otherwise, the Tessera clones below the folder** (section 2.2):
    - **one**: it is read as if the door had started in it, with the three differences of section 2.3;
    - **several**: none is chosen (section 2.4);

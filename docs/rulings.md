@@ -1504,7 +1504,7 @@ section "Two towers".
 **Decision:**
 
 1. **No `next:` creates an error or damages a file.** A rewrite `tessr fix` would plan onto a removed or retired Entry is a choice, never applied by itself, and its finding says the target is removed.
-2. **Every `next:` does what it says**, run as printed, from the state the finding describes.
+2. **Every `next:` does what it says**, followed as printed, from the state the finding describes. It prints `tessr`'s commands, git's that read or fetch, and the install of `tessr`; what git or the shell would change in the user's files, commits, branches or remote is said in words, with their names.
 3. **No finding is hidden behind another**, and a read such as `tessr system hint` names what it cannot resolve rather than dropping it.
 4. **A `--plan` changes nothing and refuses nothing it would not refuse for real.**
 5. **`tessr setup agents` asks before it edits a file the project already holds**, as `tessr init` asks (RUL-164), and every answer has a written form.

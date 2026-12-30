@@ -227,17 +227,17 @@ may filter on and what each filter leaves, with no text.
     unjudged too.
 - **Every refusal before the first landing names step 2's line** (AC-421). A command refused `E-CONFIG-SOURCE` because
   the default branch, as last fetched, holds no configuration while the working tree holds one, `mint` (but a
-  provisional mint), `sync`, `adopt`, `retire`, `status`, `setup converge` and `setup validate` included, keeps its code,
-  location and message, and its `next:` is the line that section 2.24.2 gives for what the clone holds. So is the line of
-  the draft, of `tessr setup declare` and of the commit hook's `notice[config]` (ADR-8.2). Each ends on `tessr init`,
-  never on the refused command: before the first landing no convergence has run, and the chain is what creates the
-  ledgers and validates what landed.
+  provisional mint), `sync`, `adopt`, `retire`, `status`, `setup converge` and `setup validate` included, keeps its
+  code, location and message, and its `next:` is the line that section 2.24.2 gives for what the clone holds. So is the
+  line of the draft, of `tessr setup declare` and of the commit hook's `notice[config]` (ADR-8.2). Each ends on `tessr
+  init`, never on the refused command: before the first landing no convergence has run, and the chain is what creates
+  the ledgers and validates what landed.
 - **`init` names what is left to adopt** (RUL-200). After step 3, the chain reads the Default branch's commit for the
   candidates no Ledger row resolves to, the files `tessr check --tree default` refuses `E-ENTRY-UNREGISTERED`. For each
   Registry that holds one, in key order, it prints `not adopted: <n> files of <path> are not numbered (<first> …); if
   they are not records, declare candidates = "named"`, and `1 file of <path> is not numbered (<file>); if it is not a
-  record, …` for one. Its last line is then `next: tessr adopt <path>… --plan; then, once adopted: tessr init`, the paths
-  in that order. `--json` gives the same `next`, and the answer of the step `converge` lists the files under
+  record, …` for one. Its last line is then `next: tessr adopt <path>… --plan; then, once adopted: tessr init`, the
+  paths in that order. `--json` gives the same `next`, and the answer of the step `converge` lists the files under
   `unregistered`, each `{"registry", "path"}`. `next` is null only when no row of section 2.24.2's table holds.
   - **`init` grants no number to a file that states none.** The first convergence adopts the files whose names state a
     number (ADR-5.2): it grants what the documents already say. A file that states none takes a new number, for good, so
@@ -550,8 +550,10 @@ staged tree never fetches for that, whoever judges it.
   |---|---|---|
   | `E-FORM-LABEL`, a heading lacks a required label, the Judged tree changing the form to one `registry migrate` rewrites | the file's bytes in the Judged tree are those of `HEAD` | `tessr registry migrate <key>` |
   | the same | the file's bytes in the Judged tree differ from those of `HEAD`, or `HEAD` holds no such file | `commit <path> in a commit that leaves out .tessera/registries.toml` |
-  | `E-FORM-LABEL`, a heading lacks a required label, any other tree | | `write the label as "<the label's syntax>" (<shape>) in this heading`, as today, each required rule's syntax named where the form marks several (ADR-4.2) |
-  | `E-REWRITE-DIRTY` of `registry migrate` | | `commit those changes in a commit that leaves out .tessera/registries.toml, then run it again: tessr registry migrate <key>` |
+  | `E-FORM-LABEL`, a heading lacks a required label, any other tree |
+  | `write the label as "<the label's syntax>" (<shape>) in this heading`, as today, each required rule's syntax named where the form marks several (ADR-4.2) |
+  | `E-REWRITE-DIRTY` of `registry migrate` |
+  | `commit those changes in a commit that leaves out .tessera/registries.toml, then run it again` |
   | `E-REWRITE-DIRTY` of `registry move` | the working tree's configuration moves no Registry against `HEAD`'s | `commit those changes, then run it again: <the command as typed>` |
   | the same | it moves one: an earlier move is not committed | `commit the move in flight, then run it again: <the command as typed>` |
 
@@ -1006,8 +1008,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
 - **Only the setup steps write it.** `tessr setup converge` and the converge step of `tessr init` take
   `merge-union`. The convergence other commands run, a mint's included, never writes `.gitattributes`: a file the
   user commits is written by the command run to set up, which names its commit.
-- **The commit, named.** While `.gitattributes` is not committed as written, converge's last line, and `tessr init`'s, is
-  its commit and its landing: `commit .gitattributes, then push main to origin` (section 2.24.2). A merge reads the
+- **The commit, named.** While `.gitattributes` is not committed as written, converge's last line, and `tessr init`'s,
+  is its commit and its landing: `commit .gitattributes, then push main to origin` (section 2.24.2). A merge reads the
   attributes of the checkout it merges in, so a clone merges by union once the block is in its checkout: on the default
   branch, for every teammate who pulls.
 - **`check` refuses a conflict**, `E-CHECK-CONFLICT`, exit 1, in every tree: the working tree, the staged tree and a
@@ -1581,12 +1583,12 @@ a file.
   and writes nothing; it prints no `next:`. `--json` answers `setup detect`'s object for the key, with `declared`,
   `{"key", "prefix", "title", "path"}`, and `next`, that line's text or null.
 - **Its `next:`** is the line that section 2.24.2 gives for what the clone holds. When the proposal prints a `rename:`
-  line, it starts `rename each file as the rename: lines say, then `. `tessr init`, once the declaration has landed, asks
-  for the word that starts the Ledger (ADR-2.2), adopts the numbered files under the numbers they state, then names the
-  plan of the others (UG-2.1).
+  line, it starts `rename each file as the rename: lines say, then `. `tessr init`, once the declaration has landed,
+  asks for the word that starts the Ledger (ADR-2.2), adopts the numbered files under the numbers they state, then names
+  the plan of the others (UG-2.1).
   - **The line names documents, never a folder.** A folder would publish the `.env` it holds, and for a Registry at the
-    root the whole working tree. A declaration **brings** the documents that the default branch, as last fetched, does not
-    hold: the candidates (ADR-5.2) of the registries it adds. The line names each one that git shows as untracked or
+    root the whole working tree. A declaration **brings** the documents that the default branch, as last fetched, does
+    not hold: the candidates (ADR-5.2) of the registries it adds. The line names each one that git shows as untracked or
     changed, by the name that the `rename:` lines give it, and no other file of the folder: neither its `README.md`, nor
     an edit under way in a document that has landed. With `--global`, the names file is such a document, whether the
     command created it or found it untracked.
@@ -2166,18 +2168,18 @@ commit is decided apart; section 2.24.6 lists where these rules meet it.
 
   ```
   tessr: error[E-CITE-PADDED]: docs/dn/DN-002.md:3:5: DN-001 reads as DN-1 but for the zeros of its number, so it cites nothing, and DN-1 was removed by commit b0e0ed8d6882; expected an address without leading zeros, found DN-001.
-    next: if it means the removed DN-1, read it first, then write DN-1: tessr brief DN-1; if it is an example, write it in a code span
+    next: if it means the removed DN-1, write DN-1; if it is an example, write it in a code span; to read it first:
+    tessr brief DN-1
   ```
 
   Where `DN-1` is retired, the message ends `, and DN-1 is retired`, then `, superseded by DN-7` when a successor is
-  recorded, and the `next:` reads `if it means the retired DN-1, write DN-1; if it means its successor, write DN-7;
-  read them first: tessr brief DN-1`, the finding then carrying both rewrites. In text read whole, the example
-  clause is the fixture clause ADR-7.2 gives that text, `if it is a fixture, write tessr:ignore <reason> on its line, or
-  list its file in citations.exclude`.
-  The same clause about the target's state ends the message of every other finding whose rewrite this rule
-  withholds, and its `next:` is the one above without the example clause, which is a lookalike's: `E-CITE-STALE` of
-  `DN-1` written in a former prefix, where `NOTE-1` was removed, reads `if it means the removed NOTE-1, read it first,
-  then write NOTE-1: tessr brief NOTE-1`.
+  recorded, and the `next:` reads `if it means the retired DN-1, write DN-1; if it means its successor, write DN-7; to
+  read them first: tessr brief DN-1`, the finding then carrying both rewrites. In text read whole, the example clause is
+  the fixture clause ADR-7.2 gives that text, `if it is a fixture, write tessr:ignore <reason> on its line, or list its
+  file in citations.exclude`. The same clause about the target's state ends the message of every other finding whose
+  rewrite this rule withholds, and its `next:` is the one above without the example clause, which is a lookalike's:
+  `E-CITE-STALE` of `DN-1` written in a former prefix, where `NOTE-1` was removed, reads `if it means the removed
+  NOTE-1, read it first, then write NOTE-1: tessr brief NOTE-1`.
 - **An Entry's own id is never withheld** (built on 2026-11-18; RUL-167.1). The id an Entry's own title heading, label
   or row states is its declaration, no Citation of another Entry: under a prefix change, the heading `# DN-3 — Note 3`
   of a retired `DN-3` is `E-CITE-STALE` with its one rewrite `NOTE-3`, planned and written by `tessr fix` and `tessr
@@ -2202,15 +2204,18 @@ the `next:` without reading further, and may run it later than it was printed.
 
 - **Tessera prints its own commands and git's reads.** What changes the reader's files, commits, branches or remote is
   said in words, with the files' names: `next: commit .tessera/registries.toml, then push main to origin, then: git
-  fetch origin && tessr init`.
+  fetch origin && tessr init`. One exception: a ref of Tessera's own (below).
   - **Why.** A printed `git commit` must know the folder of its reader, what others staged, a merge begun since, a
     marked file, the shell, and what changed since it was printed. Words leave that to who sees it when he acts.
   - **What it costs.** The reader types the commit. One who commits with `git add -A` takes in what else he changed: no
     line can prevent that.
 - **A line is a value of one type, `Line`**, and a `next:` holds nothing else: a text in its place is refused where the
   value is built. A wrong line cannot be written:
-  - `Line` is words, then at most one command, which ends it. The words are `Say` values, the command a `Run`.
-  - `Ask` is two or three routes, each a condition in words, then a `Line`. Section 2.24.7 says which finding asks.
+  - `Line` is words, then at most one command, which ends it. The words are `Say` values, the command a `Run`. What the
+    words need of the command's own output, such as a number it gives, comes after it, on a second line, `  then: `,
+    which holds words alone; `--json` gives it under `then`. Where the `next:` asks, that line opens with the condition
+    of its route.
+  - `Ask` is two to four routes, each a condition in words, then a `Line`. Section 2.24.7 says which finding asks.
   - `Run` names a move of the closed set below and its operands, each quoted as one word (UG-20.1). No other constructor
     gives a command.
   - `Say` takes a text that the source writes whole, and apart from it the names it shows: files, branches, titles. So
@@ -2228,6 +2233,7 @@ the `next:` without reading further, and may run it later than it was printed.
   | brings what a remote holds, moving no branch | `git fetch`, `git remote set-branches --add <remote> '*'`, `git remote set-head <remote> --auto`, `tessr system fetch` |
   | plans, with `--plan` | `tessr adopt`, `fix renumber`, `fix confirm`, `fix name`, `setup detect`, `ledger reset`, `ledger purge`, `ledger restore`, `setup clear`, `draft stop` |
   | writes, by guards that judge the state when it runs | `tessr init`, `sync`, `fix`, `mint`, `relink`, `retire`, `registry move`, `setup declare`, `setup converge`, `setup agents`, `setup hooks`, `setup horizon`, `draft start`, `system engine stop`, `kb export`, `kb import`, `kb merge` |
+  | writes a ref of Tessera's own, by its lease | `git push --force-with-lease=<ref>:<commit>`, `git update-ref` with the old commit |
   | installs `tessr` | `uv tool install tessr`, in the hook that finds none (section 2.18) |
 
   - **What brings may open a command**, each step joined by ` && `: `git remote set-branches`, `git fetch`, `git remote
@@ -2249,18 +2255,19 @@ the `next:` without reading further, and may run it later than it was printed.
   | publish, on the Default branch | `push main to origin`; after `merge origin/main` where that branch has moved on. In Local mode, nothing |
   | publish, on another branch | `land that commit on main (merge or pull request)`; in Local mode, `(merge or cherry-pick)` |
   | end a git operation | `finish the merge first`, before the other acts; so for `rebase`, `patches`, `cherry-pick`, `revert`, `squash merge` and `conflict` |
-  | restore | `put <file> back as origin/main holds it, keeping what you changed there` |
+  | end a rebase, where a command changed a file that git tracks | `stage <those files>, then finish the rebase`, before the other acts, which commit the new files |
+  | restore | `put <file> back as origin/main holds it, keeping what you changed there since` |
   | rename | `rename <file> to <new name>` |
   | stage | `stage <files>, then finish the merge`, only during a git operation: a resolved conflict, or what `tessr fix` repaired |
-  | undo, before its commit | `put <files> back as HEAD holds them` |
+  | undo, before its commit | `put <files> back as HEAD holds them, keeping what you changed there since` |
 
   Acts are joined by `, then `, and the command follows `, then: `, or words that end on `: `. No act is printed with a
   reason after it.
   - **Files are named one by one up to ten.** Beyond, the line counts them by folder: `commit the 12 files named above
     in docs/adr`. The same output then names each on a line of its own, with or without `--verbose`.
   - **A stranger in the folder is named.** Where such a folder holds another changed or untracked file, the count ends
-    on it: `commit the 12 files named above in docs/adr (not docs/adr/ideas.txt)`, or, beyond ten, `(not the 14 others
-    changed there)`. Without it the words read as `git add docs/adr`, which publishes the file.
+    on it: `commit the 12 files named above in docs/adr, leaving out docs/adr/ideas.txt`, or, beyond ten, `, leaving out
+    the 14 other files changed or new there`. Without it the words read as `git add docs/adr`, which publishes the file.
   - **One commit at most.** Where two must follow each other, the line asks for the first, and its command asks for the
     second. So the documents that a declaration brings with no number land first (section 2.19). A commit refused
     because it holds two changes that must land one after the other is the exception: words alone name both (ADR-8.2).
@@ -2268,10 +2275,14 @@ the `next:` without reading further, and may run it later than it was printed.
     docs/adr/ADR-1-one.md`, where `tessr sync` rewrote Citations of a section he moved. Two moves not committed yet are
     `commit the moves of adr and spec together`.
   - **`registry move` and `setup clear`**, which stage what they write, are refused `E-REWRITE-DIRTY` during a git
-    operation, and where a file they would write holds an uncommitted change or a mark that hides one from git: `take
-    the mark --skip-worktree off CLAUDE.md, then run it again: <the command as typed>`.
-  - **A ref of a Ledger** is written by a `tessr` command where one exists. Else the words give all three names: `put
-    refs/tessera/alloc/adr back on origin, at commit <sha>, which this clone holds`.
+    operation, and where a file they would write holds work, or a mark that hides it from git. Work is what no commit
+    holds: a change, staged or not, a new file, an ignored one. The line for a mark is `take the mark --skip-worktree
+    off CLAUDE.md, then run it again: <the command as typed>`.
+  - **A ref of Tessera's own is not the reader's, and its line is a command**: a Ledger, a reset ref or a floor put
+    back, or a misplaced copy deleted (ADR-1.2). `git push --force-with-lease=<ref>:<commit read> origin <commit>:<ref>`
+    brings back only what the clone holds; nothing stands after the `:` where the remote holds no such ref. A ref that
+    moved since makes git refuse it, so run late or twice it destroys nothing. In Local mode it is `git update-ref <ref>
+    <commit> <commit read>`. An owner's act asks first, by the words of ADR-2.2.
 - **A route's line is made from the state, never from the command that ran.** One function reads what the clone holds
   and gives the first row that is true. `tessr init`, `setup declare`, `setup converge`, `setup agents`, `sync`, the
   commit hook's notices and each refusal that waits for a landing print its answer, so the same state has the same line,
@@ -2280,18 +2291,24 @@ the `next:` without reading further, and may run it later than it was printed.
   | What the clone holds | Acts | Command |
   |---|---|---|
   | a configuration on the Default branch, and an agents' file that names another than the working tree's | none | `tessr setup agents` |
-  | documents of a declared folder, not landed, one with no number | commit them, publish | `tessr init` |
-  | a configuration that the Default branch does not hold | commit it with the documents it brings and the agents' files, publish | `tessr init` |
+  | a configuration not committed, and documents of the folder it declares, not landed, one with no number | commit the documents, publish | `tessr init` |
+  | a configuration that the Default branch does not hold | commit it, where it is not, with the numbered documents it brings and the agents' files, publish | `tessr init` |
   | a declared Registry with no Ledger | none | the question of `E-ALLOC-ABSENT` |
-  | landed documents with no number | none | `tessr adopt <path>… --plan` |
+  | documents with no number, landed or not, of a folder that the Default branch declares | none | `tessr adopt <path>… --plan` |
   | Provisional numbers that may become final here | none | `tessr sync` |
-  | files that a command wrote, not landed | commit them, publish | `tessr sync` where `.tessera/moves` is one of them, else none |
+  | files that a command wrote, not landed | commit them, with the documents that wait, publish | `tessr sync` where `.tessera/moves` is one of them, else none |
   | no agents' file | none | `tessr setup agents` |
 
   - **A git operation under way comes first** in the acts of any row. It is told by `rebase-merge`, `rebase-apply`,
     `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD` or `sequencer` in the git directory; by something staged beside a
-    `SQUASH_MSG`, or a `MERGE_MSG` that opens `Squashed commit of the following:`; else by a path in conflict. A refusal
-    of the commit hook that splits a change says first how to leave the operation (ADR-8.2).
+    `SQUASH_MSG`, or a `MERGE_MSG` that opens `Squashed commit of the following:`; else by a path in conflict. A
+    `SQUASH_MSG` with nothing staged is a squash that was undone, and says nothing.
+  - **A rebase does not go on over a changed file.** `git rebase --continue` refuses while a file that git tracks holds
+    a change not staged; every other operation goes on. Hence the words of the table above. Our change then lands in the
+    commit being replayed. Rejected: `finish the rebase first`, which git refuses, and a stash, which takes the resolved
+    conflict with it.
+  - **A split said during an operation.** A refusal of the commit hook that splits a change says first how to leave the
+    operation (ADR-8.2).
   - **A command that follows a publication reads what was published.** `tessr sync` and `tessr ledger restore` fetch the
     Default branch first. Any other opens with `git fetch <remote> && `, after a push too: where the remote had moved on
     and git refused the push, the next line then says to merge. An empty remote takes `git remote set-head <remote>
@@ -2302,8 +2319,8 @@ the `next:` without reading further, and may run it later than it was printed.
 - **What guarantees that a line gets on, and up to where.**
   1. **The routes: proven.** `models/printed-lines/PrintedLines.tla` holds the table above for a declaration and for a
      numbering, on the Default branch and on another, with a remote and in Local mode, while others stage a file, begin
-     a merge or push, three times at most. No line whose acts are done comes back after its command, and who follows the
-     lines arrives. Each of its `broken-` runs leaves one rule out and shows the dead end.
+     a merge or a rebase, or push, three times at most. No line whose acts are done comes back after its command, and
+     who follows the lines arrives. Each of its `broken-` runs leaves one rule out and shows the dead end.
   2. **A move: run once.** One test for each move runs it from a state its line describes, first with the words skipped,
      then with them done: skipped, no byte changes that the reader had; done, the finding is gone.
   3. **The choice of a finding's action: judged, not proven.** That `correct the id` is the right word for this id is
@@ -2311,8 +2328,9 @@ the `next:` without reading further, and may run it later than it was printed.
      the same line is a defect.
   - **The limits, in words.** Words done otherwise than said, such as a commit of more files than named. A merge or a
     push that ends in a conflict. A file that the line names is committed whole, with the edits its reader made there,
-    and a push publishes his earlier commits too. `tessr setup agents` writes again the files that Tessera writes whole,
-    and an edit of one that no commit holds is lost (UG-6).
+    and a push publishes his earlier commits too. git replaces an ignored file that stands where a merge, a switch or a
+    pull brings one: no line can tell before. `tessr setup agents` writes again the files that Tessera writes whole, and
+    an edit of one that no commit holds is lost (UG-6).
 - **A printed command runs from the folder where its reader stands.** Every path is written from the top of the working
   tree. Run anywhere else, `tessr` opens each command it prints with `cd <top> && `, the top an absolute path. The
   client writes it, in one place, on each `Run` of a text answer; `GIT_PREFIX` tells it the folder under a hook or an
@@ -2324,12 +2342,12 @@ the `next:` without reading further, and may run it later than it was printed.
   and `git log`.
 - **Lines and refusals of single commands.**
   - **A second `setup declare` before the configuration's first landing adds to the draft.** `E-DECLARE-MIXED` is
-    refused only against a configuration that the Default branch holds, and its line shows the diff: `land or undo the
-    configuration change in flight, which this shows, then declare again: git diff origin/main --
-    .tessera/registries.toml`.
+    refused only against a configuration that the Default branch holds, and its line is `land or undo the change of
+    .tessera/registries.toml, then: <the command as typed>`.
   - **`retire` of an Entry that the Moves file relinks** is refused `E-RETIRE-STATE`, after every refusal that decides
     the retirement: `to retire it now, delete that line of .tessera/moves: tessr retire ADR-3 --reason obsolete --force;
-    to keep the move, land the line on main: tessr sync`.
+    to keep the move, land that line on main, then: tessr sync`. The second route ends there: the sync done, the same
+    `retire` passes.
   - **`E-INIT-ASK` carries the options given.** At a terminal, an end of input before the last answer refuses it with
     `the input ended before every question was answered, and nothing was written`. `init` gives every refusal it can
     read before its first question.
@@ -2578,7 +2596,7 @@ A `next:` is the one action that fixes a finding (UG-7.1). It is a `Line`, or, f
   | states a released number | rename it to a name that states no number, then its adoption there |
   | is a retired Entry's file, moved byte for byte | `rename <path> to <its recorded path>` |
   | states a pending Entry's id, in its name or its first line, under the title that its number was given under | `tessr relink <id> <path>` |
-  | states a pending Entry's id under another title than its document has on the Default branch | take the id out of its name and its first line, change each Citation of the id that means it, then its adoption |
+  | states a pending Entry's id under another title than its document has on the Default branch | take the id out of its name and its first line, then its adoption; `then:` change each Citation of the id that means it |
   | is of a case of the table below | that question |
   | states a number above the view that no commit of this clone states | the adoption, which reads the remote's Ledger first |
   | states another number above the view | the fetch, as `E-CITE-UNKNOWN`; after one, the adoption |
@@ -2586,9 +2604,10 @@ A `next:` is the one action that fixes a finding (UG-7.1). It is a `Line`, or, f
 
   - **Another document at an Entry's place** (ADR-5.2). The message says whose place it is, `COIN-3 is "Gamma" on
     origin/main, and the row added at its place is another document`, with `was`, `was given to` or `is retired` for the
-    other cases. A file takes the sixth row's words. A row's way out is `move its text into the row that this writes,
-    delete it here, and change each citation of COIN-3 that means it: tessr mint coins Delta`. `E-CITE-PENDING`,
-    `E-RESOLVE-PENDING`, the `E-ENTRY-UNBOUND` of `resolve` and `E-ADOPT-NUMBER-TAKEN` give the same line there.
+    other cases. A file takes the sixth row's words. A row's way out is `tessr mint coins Delta`, and its `then:` line
+    `move the text of this row into the new one, delete this row, and change each citation of COIN-3 that means it`.
+    `E-CITE-PENDING`, `E-RESOLVE-PENDING`, the `E-ENTRY-UNBOUND` of `resolve` and `E-ADOPT-NUMBER-TAKEN` give the same
+    line there.
   - **A relink stands alone only for a candidate that has the Entry's last title**: the one its document has on the
     Default branch, else the one its number was given under. A row whose key states no number is outside this condition
     (AC-28).
@@ -2602,8 +2621,9 @@ A `next:` is the one action that fixes a finding (UG-7.1). It is a `Line`, or, f
     a thought, a finished record has no number and no finding. A number given to a note is one row, which a retirement
     ends.
 - **A question.** A finding asks only where both hold: nothing that the engine reads says what the writer means, and
-  neither action is the one that the order above selects. Each route is `if <condition>: ` or `to <end>: `, then its
-  line, and `tessr fix` plans nothing for it (UG-8.4). A code enters here.
+  neither action is the one that the order above selects. Each route opens on `if <condition>` or `to <end>`, then gives
+  its line, and `tessr fix` plans nothing for it (UG-8.4). A code asks only if this table or a section of its own says
+  its routes.
 
   | Finding | Its routes | What only the reader knows |
   |---|---|---|
@@ -2620,6 +2640,8 @@ A `next:` is the one action that fixes a finding (UG-7.1). It is a `Line`, or, f
   | `E-ENTRY-UNBOUND` | put its file back, relink it, or retire it; where names changed hands, the two of ADR-5.2 | whether the document moved, ended or was rewritten |
   | `E-RETIRE-STATE` of an Entry the Moves file relinks | section 2.24.2 | which of his two commands stands |
   | `E-RETIRE-BY`, a successor that a `retire` line ends | the Entry that replaced it; the deletion of that line | whether the successor stays |
+  | `E-MINT-EXISTS` | its adoption; the file moved away, then the mint again | whether the file in the way is a record |
+  | `E-INIT-EMPTY` | `tessr setup declare` of its folder; the folder created first | whether documents exist |
   | `E-INIT-ASK`, `E-AGENTS-ASK` | the answer at a terminal; the plan, to answer in writing | who answers |
   | `E-ALLOC-ABSENT`, `E-ALLOC-LANDED` | `tessr explain <code>`; the owner's own act | whether a Ledger ever gave these numbers (ADR-2.2) |
   | `E-ALLOC-REGRESSION`, `E-RESET-HISTORY` | the routes of ADR-2.2 and ADR-1.2 | whether the Ledger lost a head, or its owner took it back |
@@ -2629,8 +2651,13 @@ A `next:` is the one action that fixes a finding (UG-7.1). It is a `Line`, or, f
   A refused command that can mean two things asks in the same form: `if this clone should reach the remote: git
   ls-remote origin; if you work offline: run it again with --provisional`. A code's own section says its words.
 - **No line offers what a person decided or what grants for good.** `E-MCP-CLOSED` says that a human opens the door, and
-  names no command. `E-BRIEF-TERM` never names a mint: `tessr brief Cache`, `run the did you mean line that names what
-  you meant`, or `list the declared names: tessr status lexicon`.
+  names no command. `retire`, `ledger reset` and `ledger purge` end or rewrite what others rely on (ADR-13.2), so no
+  line names one alone: it is one route of a question, or stands with `--plan`. Three lines name a `retire`: a refusal
+  of `retire` itself, which repeats it corrected; the refusal of a rename in the editor, `retire --name "<old>" --by
+  "<new>"`, the act its author asked for; and `retire <id> --by <successor>` of an Entry already retired, which ends
+  nothing. `E-CONVERGE-REMOVED` asks: the declaration restored, or each Entry ended first. `E-BRIEF-TERM` never names a
+  mint: `tessr brief Cache`, `run the did you mean line that names what you meant`, or `list the declared names: tessr
+  status lexicon`.
 - **A retired name that nothing replaces** has no proven rewrite. `E-CITE-NAME-RETIRED` then says `with no successor`,
   expects `no retired name`, and its line is `write it as a common word, in lower case or in other words`; `write it in
   other words` where the name has no upper-case letter, or where the Ledger binds its lower-case form. For a name of

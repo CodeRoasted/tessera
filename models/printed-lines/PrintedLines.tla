@@ -56,6 +56,8 @@ Files == 1
 Here == 2
 Away == 3
 Known == 4
+\* Staged during a rebase, for the commit that it makes again.
+Staged == 5
 \* The agents' files may not exist.
 None == 0
 Places == {"docs", "conf", "agents", "entry"}
@@ -65,10 +67,19 @@ Say(act, on) == [act |-> act, on |-> on]
 Line(said, fetch, run) == [said |-> said, fetch |-> fetch /\ Remote /\ Broken # "no fetch", run |-> run]
 Nothing == Line(<<>>, FALSE, "nothing")
 
-Finish(r) == IF r.merging /\ Broken # "the merge is not told" THEN <<Say("finish", "the merge")>> ELSE <<>>
+\* A rebase goes on only once no file that git tracks holds a change that is not staged. A new file stops nothing.
+Tracked(r) == {"entry"} \cup (IF r.further THEN {"conf"} ELSE {}) \cup (IF r.old THEN {"agents"} ELSE {})
+Stops(r) == {f \in Tracked(r) : r[f] = Files}
+Finish(r) ==
+  CASE r.op = "none" -> <<>>
+    [] r.op = "merge" -> IF Broken = "the merge is not told" THEN <<>> ELSE <<Say("finish", "the merge")>>
+    [] r.op = "rebase" -> (IF Stops(r) # {} /\ Broken # "the rebase is not told" THEN <<Say("stage", "ours")>> ELSE <<>>)
+                          \o <<Say("finish", "the rebase")>>
 \* The acts that bring one change to main: its commit, then its landing.
-\* The agents' files go with the configuration that they name.
-Waits(r, what) == r[what] = Files \/ (what = "conf" /\ r.agents = Files)
+\* The agents' files go with the configuration that they name, and what is left goes in one commit.
+With(what) == CASE what = "conf" -> {"conf", "agents"} [] what = "the rest" -> {"docs", "agents"} [] OTHER -> {what}
+Unstaged(r, f) == r[f] = Files /\ (r.op # "rebase" \/ f \notin Tracked(r))
+Waits(r, what) == \E f \in With(what) : Unstaged(r, f)
 Commit(r, what) == IF Waits(r, what) THEN <<Say("commit", what)>> ELSE <<>>
 Landing(r) ==
   IF Branch = "topic" THEN <<Say("land", "main")>>
@@ -79,12 +90,12 @@ Acts(r, what) == Finish(r) \o Commit(r, what) \o Landing(r)
 OnMain(r) == r.further \/ r.conf = Known \/ Broken = "the agents before a landing"
 Declared(r) ==
   IF r.agents # None /\ ~r.fresh /\ OnMain(r) THEN Line(<<>>, FALSE, "setup agents")
-  ELSE IF r.docs # Known /\ Broken # "one commit for both" THEN Line(Acts(r, "docs"), TRUE, "init")
+  ELSE IF r.docs # Known /\ r.conf = Files /\ Broken # "one commit for both" THEN Line(Acts(r, "docs"), TRUE, "init")
   ELSE IF r.conf # Known THEN Line(Acts(r, "conf"), TRUE, "init")
   ELSE IF ~r.ledger THEN Line(<<>>, FALSE, "converge")
   ELSE IF ~r.numbered THEN Line(<<>>, FALSE, "adopt --plan")
   ELSE IF r.agents = None THEN Line(<<>>, FALSE, "setup agents")
-  ELSE IF r.agents # Known THEN Line(Acts(r, "agents"), FALSE, "nothing")
+  ELSE IF r.docs # Known \/ r.agents # Known THEN Line(Acts(r, "the rest"), FALSE, "nothing")
   ELSE Nothing
 Numbered(r) ==
   IF ~r.final THEN Line(<<>>, FALSE, "sync")
@@ -94,23 +105,23 @@ Next1(r) == IF Route = "declare" THEN Declared(r) ELSE Numbered(r)
 
 Start ==
   IF Route = "declare"
-  THEN [docs : {Files, Known}, conf : {Files}, entry : {Known}, ledger : {FALSE}, numbered : {FALSE}, final : {TRUE},
-        further : BOOLEAN, agents : {None, Known}, fresh : {FALSE},
-        merging : BOOLEAN, behind : {FALSE}, seen : {FALSE}, other : {"clean", "staged"}]
+  THEN [docs : {Files, Known}, conf : {Files, Here}, entry : {Known}, ledger : {FALSE}, numbered : {FALSE}, final : {TRUE},
+        further : BOOLEAN, agents : {None, Known}, old : BOOLEAN, fresh : {FALSE},
+        op : {"none", "merge", "rebase"}, behind : {FALSE}, seen : {FALSE}, other : {"clean", "staged"}]
   ELSE [docs : {Known}, conf : {Known}, entry : {Files, Known}, ledger : {TRUE}, numbered : {TRUE}, final : {FALSE},
-        further : {FALSE}, agents : {Known}, fresh : {TRUE},
-        merging : BOOLEAN, behind : {FALSE}, seen : {FALSE}, other : {"clean", "staged"}]
+        further : {FALSE}, agents : {Known}, old : {TRUE}, fresh : {TRUE},
+        op : {"none", "merge", "rebase"}, behind : {FALSE}, seen : {FALSE}, other : {"clean", "staged"}]
 Init ==
-  /\ s \in {r \in Start : Remote \/ r.behind = FALSE}
+  /\ s \in {r \in Start : r.old = (r.agents = Known) /\ (r.op = "rebase" => Stops(r) = {}) /\ (~Remote /\ Branch = "main" => r.conf # Here)}
   /\ line = Next1(s) /\ asked = line
   /\ left = Meddling /\ wrong = {}
 
 (* THE READER *)
 \* Where a commit made here stands at once.
 Made == IF Branch = "main" /\ ~Remote THEN Known ELSE Here
-\* The commit hook refuses a declaration beside a document that has no number and has not landed.
-HookPasses(what) == ~(what = "conf" /\ s.docs # Known)
-With(what) == IF what = "conf" THEN {"conf", "agents"} ELSE {what}
+\* The commit hook refuses a document that has no number in a tree that declares its folder.
+HookPasses(what) == "docs" \in With(what) => s.conf = Files \/ s.numbered
+Together(what) == what = "conf" /\ s.docs # Known /\ Broken = "one commit for both"
 Holds(what) == [r \in DOMAIN s |-> IF r \in With(what) /\ s[r] = Files THEN Made ELSE s[r]]
 Moved(to) == [r \in DOMAIN s |-> IF r \in Places /\ s[r] = Here THEN to ELSE s[r]]
 
@@ -122,12 +133,15 @@ Done(new, harm) ==
 Do ==
   /\ line.said # <<>>
   /\ LET a == Head(line.said) IN
-     \/ a.act = "finish" /\ Done([s EXCEPT !.merging = FALSE], {})
-     \/ a.act = "commit" /\ Broken # "no file is named" /\ ~s.merging /\ HookPasses(a.on) /\ Done(Holds(a.on), {})
+     \/ a.act = "stage" /\ Done([r \in DOMAIN s |-> IF r \in Stops(s) THEN Staged ELSE s[r]], {})
+     \/ a.act = "finish" /\ (s.op = "rebase" => Stops(s) = {})
+        /\ Done([r \in DOMAIN s |-> IF r = "op" THEN "none" ELSE IF r \in Places /\ s[r] = Staged THEN Made ELSE s[r]], {})
+     \/ a.act = "commit" /\ Broken # "no file is named" /\ s.op = "none" /\ HookPasses(a.on) /\ ~Together(a.on)
+        /\ Done(Holds(a.on), {})
      \/ a.act = "commit" /\ Broken = "no file is named" /\ HookPasses(a.on)
-        /\ Done([Holds(a.on) EXCEPT !.merging = FALSE, !.other = "clean"],
-                IF s.other = "staged" \/ s.merging THEN {"Harmless"} ELSE {})
-     \/ a.act = "merge" /\ ~s.merging /\ Done([s EXCEPT !.behind = FALSE, !.seen = FALSE], {})
+        /\ Done([Holds(a.on) EXCEPT !.op = "none", !.other = "clean"],
+                IF s.other = "staged" \/ s.op # "none" THEN {"Harmless"} ELSE {})
+     \/ a.act = "merge" /\ s.op = "none" /\ Done([s EXCEPT !.behind = FALSE, !.seen = FALSE], {})
      \/ a.act = "push" /\ ~s.behind /\ Done(Moved(Known), {})
      \/ a.act = "land" /\ Done(Moved(IF Remote THEN Away ELSE Known), {})
 
@@ -141,7 +155,7 @@ Fetched(r) ==
   ELSE r
 Ran(r) ==
   CASE Command = "converge" /\ r.conf = Known -> [r EXCEPT !.ledger = TRUE]
-    [] Command = "adopt" /\ r.ledger /\ r.docs = Known -> [r EXCEPT !.numbered = TRUE]
+    [] Command = "adopt" /\ r.ledger -> [r EXCEPT !.numbered = TRUE]
     [] Command = "sync" /\ ~r.final -> [r EXCEPT !.final = TRUE, !.entry = Files]
     [] Command = "setup agents" /\ (r.further \/ r.conf = Known) -> [r EXCEPT !.agents = Files, !.fresh = TRUE]
     [] OTHER -> r
@@ -161,13 +175,14 @@ Run ==
 Meddle ==
   /\ left > 0 /\ left' = left - 1
   /\ \/ s.other = "clean" /\ s' = [s EXCEPT !.other = "staged"]
-     \/ ~s.merging /\ s' = [s EXCEPT !.merging = TRUE]
+     \/ s.op = "none" /\ s' = [s EXCEPT !.op = "merge"]
+     \/ s.op = "none" /\ Stops(s) = {} /\ s' = [s EXCEPT !.op = "rebase"]
      \/ Remote /\ ~s.behind /\ s' = [s EXCEPT !.behind = TRUE]
   /\ UNCHANGED <<line, asked, wrong>>
 
 \* A last landing that no command follows is known here at the next fetch, whoever makes it.
 Landed == {Away, Known}
-Arrived == /\ s.docs = Known /\ s.conf = Known /\ s.ledger /\ s.numbered /\ s.final
+Arrived == /\ s.docs \in Landed /\ s.conf = Known /\ s.ledger /\ s.numbered /\ s.final
            /\ s.agents \in Landed /\ s.fresh /\ s.entry \in Landed
 Over == line.said = <<>> /\ line.run = "nothing" /\ UNCHANGED vars
 Next == Do \/ Run \/ Meddle \/ Over

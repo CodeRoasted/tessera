@@ -349,15 +349,15 @@ with, including on the commits that change the configuration itself.
     commit changes registries.<key>.storage; adopt it once the change lands`, and writes no Ledger for it.
   - **An unregistered candidate of a storage in flight names the order that passes.** In a staged tree or a commit,
     `E-ENTRY-UNREGISTERED` of a candidate of a Registry whose `storage` table the Judged tree's configuration changes
-    against the Desired state cannot be cleared by `tessr adopt`, which refuses `E-ADOPT-CONFIG` until that change lands.
-    Its `next:` lands the configuration alone, then plans the adoption of every such candidate that the changed storage
-    keeps: `commit .tessera/registries.toml alone, then push main to origin, then: git fetch origin && tessr adopt
-    <path>… --plan`, in the words of ADR-26.2.24.2 for another branch and for Local mode; with no candidate left, it ends
-    at the landing. `alone` holds whatever else is staged, so nothing is said of taking a file out. A candidate that a
-    commit of the branch holds and the Default branch does not cannot stay behind: the landing then reads `land the
-    change to registries.<key>.storage without <path> first`. So it does in a commit, as CI judges one, and in a merge
-    whose commit the hook refuses for this finding, which cannot be finished first. Any other `E-ENTRY-UNREGISTERED`
-    keeps its `next:`.
+    against the Desired state cannot be cleared by `tessr adopt`, which refuses `E-ADOPT-CONFIG` until that change
+    lands. Its `next:` lands the configuration alone, then plans the adoption of every such candidate that the changed
+    storage keeps: `commit .tessera/registries.toml alone, then push main to origin, then: git fetch origin && tessr
+    adopt <path>… --plan`, in the words of ADR-26.2.24.2 for another branch and for Local mode; with no candidate left,
+    it ends at the landing. `alone` holds whatever else is staged, so nothing is said of taking a file out. A candidate
+    that a commit of the branch holds and the Default branch does not cannot stay behind: the landing then reads `land
+    the change to registries.<key>.storage without <path> first`. So it does in a commit, as CI judges one, and in a
+    merge whose commit the hook refuses for this finding, which cannot be finished first. Any other
+    `E-ENTRY-UNREGISTERED` keeps its `next:`.
     - **A file that the change alone makes a candidate is kept out of the Registry first.** `HEAD` holds the file, and
       its own configuration does not make it one: the new path, template or `candidates` does. No restore can leave it
       out, `tessr adopt` waits for the landing, and a protected default branch refuses the tree that would land. So the

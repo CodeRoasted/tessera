@@ -233,7 +233,7 @@ plan alone says what unblocks the clone:
 
 | Case | `next:` |
 |---|---|
-| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear, `put refs/tessera/alloc/<registry> back on <remote>, at commit <head>, which this clone holds` |
+| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear, `git push --force-with-lease=<ref>: <remote> <head>:<ref>`, the ref `refs/tessera/alloc/<registry>` |
 | the remote holds no Ledger, and the `--floor` you gave is not above every other witness | `raise --floor above n, the greatest number this plan reads: tessr ledger reset <registry> --floor <a number above n> --plan`, with the options you typed |
 | no Ledger exists anywhere, or the remote's head is the one parent | `nothing to do` |
 
@@ -492,7 +492,7 @@ After a publish that landed in part:
 | What landed | What to do |
 |---|---|
 | a reset ref, not the Ledger | run `tessr setup converge` again. It pushes the Ledger again. The reset ref that landed grants nothing |
-| the Ledger, not a reset ref | the Registry is published, and you can mint. `next:` names each reset ref missing on the remote, and its commit: `git push <remote> <commit>:refs/tessera/reset/<registry>/<k>` puts one there. `tessr setup converge` never pushes it on its own |
+| the Ledger, not a reset ref | the Registry is published, and you can mint. `next:` gives the exact `git push` of each reset ref missing on the remote. `tessr setup converge` never pushes it on its own |
 
 ### 12.2. A reset ref of another history on the remote
 
@@ -583,22 +583,21 @@ Git's words are not quoted.
 
 Its `next:` is built from these parts, in order, each only when it has an item:
 
-1. `the registry is published`;
-2. `; to publish its reset refs too, ` followed by `put <ref> on <remote>, at commit <commit>` for each one missing;
-3. `; ` followed by one item per name of another history, joined by `; `, then `; read whether the plan releases a
-   number as granted twice before this reset: tessr ledger reset <registry> --plan --include <commit>`, one
-   `--include` per distinct commit the items name. An item reads:
-   - `<ref> on the remote stays at <commit>, not this clone's reset`, for a reset ref of this clone that reads back
-     at another commit, and for a name only the remote holds;
-   - `<ref> on the remote was at <commit> before this publish, not this clone's reset, and reads back as no ref`, for a
-     name left out that the remote deleted during the push. Part 2 names it too.
+1. `to publish its reset refs too: ` and one `git push` of those that are missing;
+2. `to read whether <items> release a number as granted twice: tessr ledger reset <registry> --plan --include <commit>`,
+   one item per name of another history, joined by `, `, and one `--include` per distinct commit the items name. An item
+   reads:
+   - `<ref>, which stays at <commit> on the remote`, for a reset ref of this clone that reads back at another commit,
+     and for a name only the remote holds;
+   - `<ref>, at <commit> on the remote before this publish and now no ref`, for a name left out that the remote deleted
+     during the push. Part 1 names it too.
 
 The order of the items:
 
 - Reset refs are listed by epoch, as a number: `/2` before `/10`. A name whose last part is no number comes after
   every epoch, in byte order.
 - In `found`, the Ledger ref comes first.
-- Part 3's `--include` commits come in reverse ref order: each distinct commit once, at the place of the greatest ref
+- Part 2's `--include` commits come in reverse ref order: each distinct commit once, at the place of the greatest ref
   that names it, the greatest first.
 
 ## 13. Edge cases of a reset
@@ -626,8 +625,9 @@ command that the line ends on, which writes the hooks again:
   take back the clear's change alone, and keep yours.
 - Where a folder stands at the place of a file that the clear deleted, move that folder aside first.
 
-The second run's line names each ref that the clear deleted from your remote, with its commit, then the commit to revert
-on your Default branch. Do it there, up to date and with nothing uncommitted:
+The second run prints two lines. Take them in order:
 
-- `git push origin <commit>:<ref>` puts one ref back. Put them all back before the revert lands.
-- Where the revert stops on a conflict, resolve it, then run `git revert --continue` and push that branch.
+1. Run the `git push` of the first. It puts back on your remote each ref that the clear deleted, and git refuses it for
+   a ref that arrived since.
+2. On your Default branch, up to date and with nothing uncommitted, revert the commit that the second names, then push.
+   Where the revert stops on a conflict, resolve it, then run `git revert --continue` and push that branch.

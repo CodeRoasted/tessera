@@ -540,14 +540,15 @@ discover it at merge.
          the mark, and the reset that joins both histories, leave a head at or after that clone's mark, and its next
          fetch ends the refusal.
        - **A head taken back on purpose is the owner's to say.** A forced push leaves nothing that tells a lost head
-         from one that its owner took back, such as the adoption of a mistaken `9000-x.md`. A person or an agent who
-         runs the push, or the reset, would then bring the mistake back for the whole team. So where the remote holds a
-         Ledger, the `next:` is a choice (ADR-26.2.24.7). Behind the mark: `if the ledger lost this head, its owner puts
-         refs/tessera/alloc/adr back on origin, at commit <S>, which this clone holds, and an agent stops and asks its
-         user; if its owner took it back on purpose: run nothing, and take a fresh clone`. On another history, or where
-         git pruned `S`: `if the ledger lost these numbers, its owner joins them, and an agent stops and asks its user:
-         tessr ledger reset adr --plan; if its owner took them back on purpose: run nothing, and take a fresh clone`. In
-         Local mode, no fresh clone holds another Ledger, and each `next:` is its first command alone.
+         from one that its owner took back, such as the adoption of a mistaken `9000-x.md`. Whoever runs the push, or
+         the reset, would bring the mistake back for the team. So where the remote holds a Ledger, the `next:` is a
+         choice (ADR-26.2.24.7). Behind the mark: `if the ledger lost this head, its owner puts it back, and an agent
+         stops and asks its user: git push --force-with-lease=refs/tessera/alloc/adr:<head read> origin
+         <S>:refs/tessera/alloc/adr; if its owner took it back on purpose: run nothing, and take a fresh clone`. On
+         another history, or where git pruned `S`: `if the ledger lost these numbers, its owner joins them, and an agent
+         stops and asks its user: tessr ledger reset adr --plan; if its owner took them back on purpose: run nothing,
+         and take a fresh clone`. In Local mode, no fresh clone holds another Ledger, and each `next:` is its first
+         command alone.
        - **A clone whose grants the repair dropped stays refused.** `tessr ledger reset` in that clone joins what is
          missing. Who may not push has one way out, and each refusal of a mark that a fetch gives says it, a purge's
          (ADR-13.2) included, right after `or a descendant of it`: `; if you may not push, ask the repository's owner to
@@ -556,9 +557,9 @@ discover it at merge.
        - **Reading at the mark is said.** `tessr check`, in every tree, and `tessr status` print, once per Ledger read
          so, `tessr: notice[ledger]: adr: this clone's view of the ledger, at <12 hex>, is behind the newest head this
          clone saw, <12 hex>, which this answer reads`, then `  next: tessr system fetch`, which levels a view that a
-         late fetch left behind, and refuses a Ledger rewound on the remote. In Local mode, that `next:` says to put the
-         ref back at the mark. `--json`, and `check` through the MCP door, hold `"behind"`, a list of `{"registry",
-         "view", "mark"}`, a key absent when no notice is printed.
+         late fetch left behind, and refuses a Ledger rewound on the remote. In Local mode, that `next:` is the `git
+         update-ref` that puts the mark back. `--json`, and `check` through the MCP door, hold `"behind"`, a list of
+         `{"registry", "view", "mark"}`, a key absent when no notice is printed.
        - **A clone of a remote switched to Local mode** reads its own refs in place of the view. It holds the marks of
          the remote's ledgers and no Ledger, so its reads are refused as for a deleted one. Its own marks may be behind
          the remote. So where the clone's view of a remote still holds the Ledger,
@@ -1124,12 +1125,12 @@ discover it at merge.
       were`. **It names the greater numbers that the head records too**, since `--include` joins them all: `records it
       and DEC-9000, and origin's ledger does not`. Numbers that follow each other are one run, and a comma parts the
       runs: `records it and DEC-9000 to DEC-9001, DEC-9003, and origin's ledger does not`. Its `next:` is then `if the
-      ledger lost them all, its owner joins them: tessr ledger reset adr --include <sha> --plan; if some were taken
-      back on purpose, its owner joins the last commit before those, which this lists: git log --oneline <sha>; if all
-      were, nothing is left to do`. The subject of a Ledger's commit tells a mint by its number, and an adoption by its
-      count of files. `--json` holds `"passed_over"`, one `{"registry", "remote", "first", "last", "head"}` for each
-      notice: `first` and `last` are ids, and `head` is the whole commit id. Where the head records greater numbers,
-      `"beyond"` lists their runs, each `{"first", "last"}`. The command line writes the notice from it.
+      ledger lost them all, its owner joins them: tessr ledger reset adr --include <sha> --plan; if some were taken back
+      on purpose, its owner joins the last commit of <sha> before those: tessr ledger reset adr --include <that commit>
+      --plan; if all were, nothing is left to do`. The subject of a Ledger's commit tells a mint by its number, and an
+      adoption by its count of files. `--json` holds `"passed_over"`, one `{"registry", "remote", "first", "last",
+      "head"}` for each notice: `first` and `last` are ids, and `head` is the whole commit id. Where the head records
+      greater numbers, `"beyond"` lists their runs, each `{"first", "last"}`.
     - **A draft that such a head granted keeps its number** (AC-625): its line in that head's `map` is obeyed, below the
       Ledger's counter too. Where the Ledger gave that number to another document since, or a floor covers it, the draft
       takes a new one.

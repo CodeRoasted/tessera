@@ -903,7 +903,8 @@ guessing which file a vanished one became.
 
     ```
     tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here: once a squash or an amend of yours erases the first title, check asks whose document it is
-      next: if it is still that document: tessr relink COIN-3 docs/coins.md#COIN-3; if it is another: move its text into the row that this writes, delete it here, and change each citation of COIN-3 that means it: tessr mint coins Renamed
+      next: if it is still that document: tessr relink COIN-3 docs/coins.md#COIN-3; if it is another: tessr mint coins Renamed
+      then: if it is another: move the text of this row into the new one, delete this row, and change each citation of COIN-3 that means it
     ```
 
     The author may run the first action at once or wait for the question. A squash by the host asks nothing: the default
