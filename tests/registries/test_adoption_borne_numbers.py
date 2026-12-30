@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.ledgerlanded import ADR, REGISTRIES, configured, intact, land, mint, write_lf
+from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, intact, land, mint, write_lf
 from support.racing import raced
 from support.view import ok
 from support.world import Result, local_repo_with
@@ -133,6 +133,19 @@ def test_an_entry_moved_to_another_number_is_refused_and_to_none_stays(world):
     world.git(repo, "mv", "docs/doc009-y.md", "docs/queue.md")
     ok(world.tessr(repo, "check"), "check")
     assert "docs/queue.md" in ok(world.tessr(repo, "brief", "DOC-3"), "brief").out
+
+
+@pytest.mark.parametrize("name", ["DOC-3.md", "doc003-y.md"], ids=["read by the template", "read by the declaration"])
+def test_a_number_read_in_a_name_is_still_read_once_the_registry_is_one_file(world, name):
+    repo = local_repo_with(world, {f"docs/adr/{name}": "# Y\n"}, DECLARED % ("DOC", "docs/adr") + NUMBERED)
+    assert bound(world, repo, "refs/tessera/alloc/d") == {3: name}, "the premise"
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('"directory"', '"file"').replace(
+        '"docs/adr"', '"docs/all.md"').replace(NUMBERED, "") + '\n[registries.d.rows]\non = "heading"\nlevel = 2\n'
+        'syntax = "{id} \u2014 {title}"\n')
+    write_lf(repo / "docs/all.md", "# All\n\n## DOC-3 \u2014 Y\n\nIts text.\n")
+    world.git(repo, "rm", "-q", f"docs/adr/{name}")
+    world.commit_all(repo, "one file for all")
+    ok(world.tessr(repo, "check"), "check")
 
 
 @pytest.mark.parametrize(("held", "stored"), [

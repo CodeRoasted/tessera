@@ -122,15 +122,14 @@ def test_each_way_out_of_a_removed_number_runs_as_printed(world, way):
     new, same = choice(refused(world.tessr(a, "adopt", OLD), "E-ADOPT-NUMBER-TAKEN"),
                        "if it is a new record", "if it is that document, edited")
     another = "docs/adr/another.md"
-    assert (new, same) == (f"git mv {OLD} {another} && tessr adopt {another} --plan",
-                           f"mkdir edited-DOC-5 && mv {OLD} edited-DOC-5/ && git restore --source={commit}^ -- {OLD} && "
-                           f"tessr adopt {OLD} --plan, then edit it again")
+    assert (new, same) == (f"mv -n {OLD} {another} && tessr adopt {another} --plan",
+                           f"adopt it as it was, then edit it again: mkdir edited-DOC-5 && mv {OLD} edited-DOC-5/ && git restore --source={commit}^ -- {OLD} && "
+                           f"tessr adopt {OLD} --plan")
     if way == "a new record":
-        world.git(a, "add", OLD)
         typed(world, a, new)
         assert rows(world, remote)[8] == ("active", "another.md") and rows(world, remote)[5][0] == "removed"
     else:
-        typed(world, a, same.removesuffix(", then edit it again"))
+        typed(world, a, same.removeprefix("adopt it as it was, then edit it again: "))
         assert rows(world, remote)[5] == ("active", "005-old.md")
         assert (a / "edited-DOC-5/005-old.md").read_text("utf-8") == edited
         write_lf(a / OLD, edited)
@@ -210,8 +209,8 @@ def test_a_removed_row_goes_back_to_its_own_text_alone(world, brought):
         assert "TK-5" in ok(said, "the same row").out
         return
     assert refused(said, "E-ADOPT-NUMBER-TAKEN") == (
-        "if it is a new row: change its key, then adopt it; if it is that row, edited: write it as git show "
-        f"{commit}^:docs/tasks.md prints it, adopt it, then edit it again")
+        "if it is a new row: change its key, then adopt it; if it is that row, edited: write it as this prints it, "
+        f"adopt it, then edit it again: git show {commit}^:docs/tasks.md")
 
 
 @pytest.mark.parametrize(("place", "what", "same"), [

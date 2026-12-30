@@ -289,8 +289,8 @@ def test_ac26_state_matrix_committed(world):
     pending = pending_on_other_branch(world, repo)
     write_lf(repo / "docs/dec/a.md", "# a\n\nedited in place\n")
     world.git(repo, "mv", "docs/dec/b.md", "docs/dec/b2.md")
-    world.git(repo, "mv", "docs/dec/c.md", "docs/dec/c2.md")
-    write_lf(repo / "docs/dec/c2.md", "# c\n\nmoved and edited\n")
+    world.git(repo, "mv", "docs/dec/c.md", "docs/dec/c-moved.md")
+    write_lf(repo / "docs/dec/c-moved.md", "# c\n\nmoved and edited\n")
     world.git(repo, "mv", "docs/dec/d.md", "docs/dec/d2.md")
     world.git(repo, "rm", "-q", "docs/dec/e.md")
     world.commit_all(repo, "edit, move, move and edit, move, delete")
@@ -300,7 +300,7 @@ def test_ac26_state_matrix_committed(world):
         found = {entry_id: state(world, repo, entry_id, tree) for entry_id in EXPECTED}
         assert found == EXPECTED, (tree, found)
         assert state(world, repo, pending, tree) == ("E-RESOLVE-PENDING", None)
-    assert unregistered(world, repo) == ["docs/dec/c2.md"]
+    assert unregistered(world, repo) == ["docs/dec/c-moved.md"]
 
 
 def test_ac26_state_matrix_staged(world):
@@ -310,8 +310,8 @@ def test_ac26_state_matrix_staged(world):
     world.git(repo, "mv", "docs/dec/d.md", "docs/dec/d2.md")
     world.commit_all(repo, "a committed move, edited below in the index")
     world.git(repo, "mv", "docs/dec/b.md", "docs/dec/b2.md")
-    world.git(repo, "mv", "docs/dec/c.md", "docs/dec/c2.md")
-    write_lf(repo / "docs/dec/c2.md", "# c\n\nmoved and edited\n")
+    world.git(repo, "mv", "docs/dec/c.md", "docs/dec/c-moved.md")
+    write_lf(repo / "docs/dec/c-moved.md", "# c\n\nmoved and edited\n")
     write_lf(repo / "docs/dec/d2.md", "# d\n\nedited after the move\n")
     world.git(repo, "add", "docs/dec")
     world.git(repo, "rm", "-q", "--cached", "docs/dec/e.md")
@@ -327,8 +327,8 @@ def test_ac26_state_matrix_worktree(world):
     dec = repo / "docs/dec"
     write_lf(dec / "a.md", "# a\n\nedited in place\n")
     (dec / "b.md").rename(dec / "b2.md")
-    (dec / "c.md").rename(dec / "c2.md")
-    write_lf(dec / "c2.md", "# c\n\nmoved and edited\n")
+    (dec / "c.md").rename(dec / "c-moved.md")
+    write_lf(dec / "c-moved.md", "# c\n\nmoved and edited\n")
     world.git(repo, "mv", "docs/dec/d.md", "docs/dec/d2.md")
     world.commit_all(repo, "d moved")
     write_lf(dec / "d2.md", "# d\n\nedited after the move\n")
@@ -336,7 +336,7 @@ def test_ac26_state_matrix_worktree(world):
     found = {entry_id: state(world, repo, entry_id, "worktree") for entry_id in EXPECTED}
     assert found == EXPECTED, found
     assert state(world, repo, pending, "worktree") == ("E-RESOLVE-PENDING", None)
-    assert unregistered(world, repo) == ["docs/dec/c2.md"]
+    assert unregistered(world, repo) == ["docs/dec/c-moved.md"]
 
 
 def test_move_following_sees_the_root_commit_under_log_showroot_false(world):
@@ -985,24 +985,16 @@ PADDED_NAME = "docs/spec/SPEC-006.md"
 PADDED_TWIN = "{PREFIX}-{n:03}.md"
 
 
-def test_ac215_adopt_refuses_a_padded_name_its_twin_numbers(world):
+def test_ac215_a_padded_name_its_twin_numbers_is_taken_at_the_next_number_and_says_the_one_it_holds(world):
     repo = local_repo_with(world, {"docs/spec/SPEC-1-intro.md": "# Intro\n", "docs/spec/SPEC-2-scope.md": "# Scope\n"},
                            SPEC_TITLED, "padded")
-    assert state(world, repo, "SPEC-2", "HEAD") == ("bound", "docs/spec/SPEC-2-scope.md")
     write(repo, {PADDED_NAME: "# Six\n"})
-    before = ledger_heads(world, repo)
-    for plan in ((), ("--plan",)):
-        result = world.tessr(repo, "adopt", PADDED_NAME, *plan, "--json")
-        error = result.error()
-        assert (result.code, error["code"], error["location"]) == (1, "E-ADOPT-NAME-NUMBER", PADDED_NAME), result.out
-        assert PADDED_TWIN in error["message"] and "SPEC-6" in error["message"] and error["found"] == "6", error
-        assert (PADDED_TWIN in error["next"] and "rename" in error["next"]
-                and "registries.spec.storage.exclude" in error["next"]), error
-        assert ledger_heads(world, repo) == before, f"adopt {plan}: a refused adoption moved a ledger ref"
     detected = world.tessr(repo, "setup", "detect", "spec", "--plan", "--verbose")
     assert detected.code == 0 and detected.out.splitlines()[0] == "no change to the configuration", detected.out
-    label = f"  {PADDED_NAME}\tnumbered 6 by {PADDED_TWIN}, not by the proposed {{PREFIX}}-{{n}}-{{title}}.md"
+    label = f"  {PADDED_NAME} (holds 6)\tnumbered 6 by {PADDED_TWIN}, not by the proposed {{PREFIX}}-{{n}}-{{title}}.md"
     assert label in detected.out.splitlines(), detected.out
+    adopted = world.tessr(repo, "adopt", PADDED_NAME)
+    assert adopted.code == 0 and f"adopted SPEC-3\t{PADDED_NAME}\t(not numbered: the name holds 6)" in adopted.out, adopted.out
 
 
 def test_ac215_detect_proposes_the_padded_twin(world):
