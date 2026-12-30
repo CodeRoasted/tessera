@@ -1167,8 +1167,9 @@ environment changes, brings back a gate that passes because of who asked first.
 - **The scale budget is a target**: the times at 5 000 documents are inferred, so a gate there would rest on an
   inference. A measurement turns the target into a gate or restates it.
 - **The scale rows, measured** on rust-lang/rust (2026-12-09, Linux under WSL2, 8-CPU AMD Ryzen 7 7800X3D): at the 95th
-  percentile W, V and P take at most 1 425 ms and D 1 673 ms, within the target. The cold full check C takes 52.7 s,
-  four fifths of it reading and parsing text, and the editor's hover 93.0 ms at the 95th percentile.
+  percentile W, V and P take at most 1 425 ms, with or without a commit-graph, and D takes 1 673 ms without one, within
+  the target; D with one was not measured again after the change that brought it there. The cold full check C takes
+  52.7 s, four fifths of it reading and parsing text, and the editor's hover 93.0 ms at the 95th percentile.
 - **Not `icacls`**: it runs after the file exists, so the key is readable for a moment, it is one process per engine
   start, and its output is in the machine's language.
 
