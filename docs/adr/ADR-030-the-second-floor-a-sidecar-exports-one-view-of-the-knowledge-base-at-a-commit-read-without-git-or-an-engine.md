@@ -339,178 +339,135 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 
 ### 2.3. The Knowledge base file
 
-- **A zip archive of four members, in this order** (AC-326, AC-327):
+- **A zip archive of five members, in this order** (AC-326, AC-327, AC-579):
 
   | Member | Holds |
   |---|---|
-  | `manifest.json` | `{"format": 3, "stamp", "registries", "counts", "members"}` |
+  | `manifest.json` | `{"format": 3, "stamp", "registries", "counts", "members", "requires"}` |
+  | `README.md` | the file's reading instructions and its index (below) |
   | `nodes.jsonl` | one line per node the view shows, and one per card `allow` keeps (section 2.5), in the graph's order: the graph's node fields, `text` replaced by `text_bytes`, its length in `text.md`; a section's `within` recomputed in the view's text; `equal_titles` cut to the entries the view shows |
-  | `citations.jsonl` | one line per Citation the view keeps, an open one included (section 2.5), the graph's fields, `within` recomputed in the view's text, `range` the source's, `null` while the view withholds anything (AC-326) |
-  | `text.md` | every shown root's text as the view serves it, concatenated in node order, each root starting at the sum of the earlier roots' `text_bytes` |
+  | `citations.jsonl` | one line per Citation the view keeps, an open one included (section 2.5), the graph's fields, `within` recomputed in the view's text, `range` the source's, `null` while the view withholds anything |
+  | `text.md` | every shown root's text as the view serves it, in node order, each after one line of its own, `<!-- tessera: <Address> · <title> · <state> -->`, and followed by a line ending when it has none |
 
-  - `stamp`: `commit` (40 hex), `configuration` and `ledger_digest` as the graph gives them, `tessera_version`,
-    `exporter_version`, `scope`, `project`, `slugs`, `scopes`, the graph's item for each foreign scope a kept
-    Citation names, and `view`: its `name`, `dangling`, `history` and `open` (sections 2.4 and
-    2.5). Neither the view's `include` and `exclude` nor any digest of the policy file is written: an exclusion
-    names what the view withholds, and a digest of the policy file confirms a guessed exclusion in a few hundred
-    tries. The policy file's digest is in the export's printed record (section 2.8).
-    *Amended* (decided on 2026-12-13; built on 2026-12-13, AC-327): `view` also holds `withholds`. It is `false` when the file's lines
-    and text are the graph's own: every node of the graph has its line, with the graph's text and no card, and every
-    Citation its line. It is `true` otherwise, whatever withheld it: a node left out, a section cut, a Citation
-    removed, redacted or carded, a retired text left out under `history = false`. It is the one bit the file says
-    of what its view leaves out, and every answer of the reader carries it (section 2.6).
-    *Amended* on 2026-12-13, second (decided; built on 2026-12-13, AC-326, AC-567, AC-568 and AC-569): `stamp` also
-    holds `committed`, the graph's (section 2.1),
-    which says how old the file's knowledge is, `identity`: `{"repository", "fingerprint"}`, the view's declared
-    `repository` URL or `null` (section 2.4) and the graph's `identity`.
-    Each item of `scopes` holds the graph's `identity` and `committed` for that scope, so an answer can say how old a
-    foreign verdict is. While `withholds` is `true`, `ledger_digest` is the digest of the Ledger heads of the
-    registries the view shows, computed from `kinds[].ledger` as the engine computes a Ledger digest: a mint in a
-    withheld Registry changes no byte of the file. No member holds the time of the export.
-    *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-569): while `withholds` is `true`, each item of
-    `registries` holds `ledger` `null`,
-    as it holds `counter`. A Ledger head moves with every act on its Ledger, a withheld Entry's mint or retirement in
-    a shown Registry included, so two exports of one commit whose heads differ in Registry X tell that something
-    happened in X that the file does not show. `ledger_digest` stays, a coordinate as the commit's id is: it names
-    the Ledger view the file's states were read under, and tells that a shown Registry's Ledger moved, never which.
-    No reader reads the heads: the import answers `kinds` without them, and a digest recomputed from heads its own
-    writer wrote proves nothing. **What breaks if this is wrong:** excluded from the comparison instead, the heads
-    would publish, per Registry, when withheld work happens, and the test that should catch it would be told to
-    look away.
-  - `registries`: each Registry the view shows a node of, as `kinds` answers it, with `counter` `null` and `counts`
-    over the shown nodes. A Registry the view shows nothing of is absent.
-    *Amended* on 2026-12-06 (RUL-198; decided; built on 2026-12-14, tests `test_adr30_2_3_*`): each carries its
-    `declared` as `kinds` gives it
-    (section 2.1), and each shown root's line of `nodes.jsonl` its `fields`, `within` recomputed in the view's text.
-    The exporter cuts from every `cites` list a Registry key the view shows nothing of, and lists no item for a
-    field whose bytes the view withholds or rewrites.
-    *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-333 and tests `test_adr30_2_3_*`): **what an import
-    needs to answer as the clone does.** A Global entry's line of
-    `nodes.jsonl` holds `names`, its primary name first, then its aliases in the order its row writes them, as the
-    graph's `names` gives them (section 2.1), and `ended`, as the graph gives it: a name goes with its Entry's line,
-    ended or not, so a withheld Entry's names are in no line. While `withholds` is `true`, `ended` is empty unless the
-    view's `history` is `true` (AC-569): a name a shown Entry no longer has is its history, as its
-    last text is. The Global registry's `path` then names only its files that hold a shown Entry (same clause).
-    Each item of `registries` holds `counter` as `kinds` gives
-    it while `withholds` is `false` (section 2.6), and `null` otherwise, and the stamp holds `excluded_files` under the
-    same rule, since both count what the repository holds and not what the view shows, and while `withholds` is `false`
-    the items are the graph's `kinds` whole, a declared Registry with no node included; a Registry the view shows
-    nothing of is absent only while `withholds` is `true`. These keys only add, so the format stays 3 and `requires`
-    gains no name. **What breaks without them:** an import refuses `brief <name>` and the hint's names, `find` has no
-    field to filter on, and `kinds` differs from the clone's on a view that withholds nothing.
-    *Amended* (decided on 2026-12-17; built on 2026-12-17, AC-333): **a name the configuration declares keeps its
-    passage.** A Global
-    entry that the configuration declares, a Registry's own names (ADR-23.2.6), has no text: its brief's `text` is
-    empty. A clone's `find` still reads one passage for it: the configuration's lines that declare its names, at the
-    line `resolve` gives. Its line of `nodes.jsonl` therefore holds `declaration`, `{"lines": [<first>, <last>],
-    "text": "<bytes>"}`: the line range and the text of that passage as the clone's `find` serves them, read from the
-    configuration the export reads, a comment on those lines included. Over an import, `find` reads that passage from
-    it, so both count and serve the same passages. The key goes with the Entry's line, so a withheld Entry's
-    declaration is in no line. It only adds: the format stays 3 and `requires` gains no name. An older engine reads
-    past it and serves no passage for the Entry, as every engine did before. A file exported without it gives none
-    to a newer engine either, until the next export. **What breaks if this is wrong:** set aside instead, `find`
-    over a knowledge base never finds a Registry's Entry in the Global registry by its own name, where the clone
-    does, and every `find` of that Registry counts fewer passages than the clone's. A run that compares the two, as
-    AC-576's step 4 does, could then never print `0 differences` on a repository whose registries declare names.
-  - `members`: `[{"name", "bytes", "sha256"}]` for the three other members.
-  - Every JSON byte is canonical: keys sorted, no space, UTF-8 unescaped, one LF after each line.
-  - *Amended* (decided on 2026-12-13; built on 2026-12-14, AC-570): **what a reader must understand, the file
-    says.** `manifest.json`
-    holds `requires`, the sorted names of the features a reader must implement to answer from the file truthfully. A
-    reader refuses a file that requires a name it does not know, `E-KB-REQUIRES`, naming it, and reads past a key it
-    does not know that no required name covers. A field that only adds stays out of the list; one that changes how
-    another field must be read enters it: `withholds`, a Citation's `judged`, the reading keys of `declared`,
-    `outside_citers` and the foreign `cited` are each a name. This is the split git's repository format extensions
-    make: the number stays, and an older reader refuses a newer file whenever it would misread it. The exporter writes
-    only the keys it reads and drops any other key of the graph's answer, since a key it does not know is one it cannot
-    cut under a view. The first member says what the file is: `manifest.json` for one repository's file, `merge.json`
-    for a merge (ADR-38); a reader refuses a first member it does not read, `E-KB-FORMAT`.
-    **A file from a newer Tessera is served and said to be newer.** Given a file whose `tessera_version` is newer than
-    its own, and whose `requires` it understands, the engine imports it: every answer about its part holds
-    `"newer_tessera": true` in `knowledge_base`, and the door's instructions say what a part whose `newer_tessera` is
-    true means (amended on 2026-12-16, section 2.6). Refusing would make every Tessera release a flag day for every consumer; serving with no
-    word would present an untested pair as tested.
-    Once a file is published, a reader and a merge read a stated range of formats, and each raise of the format ships
+- **`stamp`** holds:
+  - `commit` (40 hex), `committed` (the graph's, section 2.1), `configuration` and `ledger_digest` as the graph gives
+    them, `tessera_version`, `exporter_version`, `scope`, `project`, `slugs`;
+  - `identity`: `{"repository", "fingerprint"}`, the view's declared `repository` URL or `null` (section 2.4) and the
+    graph's `identity`;
+  - `scopes`: the graph's item for each foreign scope a kept Citation names, with the graph's `identity` and
+    `committed` for that scope, so an answer can say how old a foreign verdict is;
+  - `view`: its `name`, `dangling`, `history`, `open` (sections 2.4 and 2.5) and `withholds`;
+  - `excluded_files`, how many tracked files the Citation scope leaves out, `null` while `withholds` is `true`.
+- **`withholds`** is `false` when the file's lines and text are the graph's own: every node has its line, with the
+  graph's text and no card, and every Citation its line. It is `true` otherwise, whatever withheld it: a node left out,
+  a section cut, a Citation removed, redacted or carded, a retired text left out under `history = false`. It is the one
+  bit the file says of what its view leaves out, and every answer of the reader carries it (section 2.6).
+- **`registries`** holds one item for each Registry, as `kinds` answers it, its `declared` included (section 2.1), with
+  `counts` over the shown nodes. The exporter cuts from every `cites` list a Registry key the view shows nothing of.
+- **What `withholds` changes** (AC-333, AC-569):
+
+  | | `false` | `true` |
+  |---|---|---|
+  | a Registry the view shows nothing of | its item is there | absent |
+  | `counter` | as `kinds` gives it | `null` |
+  | `ledger` | as `kinds` gives it | `null` |
+  | `ledger_digest` | the graph's | the digest of the Ledger heads of the registries the view shows, computed as the engine computes one |
+  | the Global registry's `path` | as `kinds` gives it | only its files that hold a shown Entry |
+  | `ended` of a Global entry | as the graph gives it | empty, unless the view's `history` is `true` |
+
+  So a mint in a withheld Registry changes no byte of the file. `ledger_digest` tells that a shown Registry's Ledger
+  moved, never which. **What breaks if the heads are written:** two exports whose heads differ in Registry X tell that
+  something happened in X that the file does not show. No reader needs them: an import answers `kinds` without the
+  heads.
+- **`members`**: `[{"name", "bytes", "sha256"}]` for the other members.
+- **A root's line of `nodes.jsonl`** also holds:
+  - `text_at`, the byte where its text starts in `text.md`, and `line_at`, the line;
+  - `fields`, `within` recomputed in the view's text, with no item for a field whose bytes the view withholds or
+    rewrites;
+  - for a Global entry, `names`, its primary name first, then its aliases in its row's order, and `ended`: a withheld
+    Entry's names are in no line;
+  - for a Global entry that the configuration declares (ADR-23.2.6), `declaration`, `{"lines": [<first>, <last>],
+    "text": "<bytes>"}`: the passage that the clone's `find` serves for it, read from the configuration the export
+    reads, a comment on those lines included (AC-333). It goes with the Entry's line. A reader that does not know it, or
+    a file without it, serves no passage for the Entry.
+
+  **What breaks without them:** an import refuses `brief <name>` and the hint's names, `find` has no field to filter on
+  and counts fewer passages than the clone's.
+- **What the file never says**: the view's `include` and `exclude`, a digest of the policy file, which confirms a
+  guessed exclusion in a few hundred tries (the export's printed record has it, section 2.8), and the time of the
+  export.
+- **Every JSON byte is canonical**: keys sorted, no space, UTF-8 unescaped, one LF after each line.
+- **What a reader must understand, the file says** (AC-570). `requires` holds the sorted names of the features a reader
+  must implement to answer from the file truthfully.
+  - A reader refuses a file that requires a name it does not know, `E-KB-REQUIRES`, naming it, and reads past a key it
+    does not know that no required name covers.
+  - A field that only adds stays out of the list. One that changes how another field must be read enters it:
+    `withholds`, a Citation's `judged`, the reading keys of `declared`, `outside_citers` and the foreign `cited` are
+    each a name.
+  - The exporter writes only the keys it reads, and drops any other key of the graph's answer: one it does not know is
+    one it cannot cut under a view.
+  - The first member says what the file is: `manifest.json` for one repository's file, `merge.json` for a merge
+    (ADR-38). A reader refuses a first member it does not read, `E-KB-FORMAT`.
+  - **A file from a newer Tessera is served and said to be newer.** Where the engine understands its `requires`, every
+    answer about its part holds `"newer_tessera": true` in `knowledge_base`, and the door's instructions say what that
+    means (section 2.6). Refused, every release would stop every consumer until it upgrades. Served with no word, an
+    untested pair would pass for a tested one.
+  - Once a file is published, a reader and a merge read a stated range of formats, and each raise of the format ships
     with a file-to-file upgrade where the new field can be derived from the old file, or a statement that it cannot.
-    **What breaks if this is wrong:** an older reader that skips a key it does not understand serves a newer file as if
-    the key were absent. When that key is `withholds`, a link's `judged` or a reading key, the agent never learns it,
-    and the answer differs from the repository's without a word.
-  - *Amended* (decided on 2026-12-13; built on 2026-12-14, AC-580): **the container is checked whole.** `tessr kb verify`, `tessr kb merge`
-    and the import refuse, `E-KB-MEMBER`, a zip that is not exactly its stated members in order, contiguous from byte 0: bytes before
-    the first member, a member not named, two members of one name, an archive comment. Each member's declared size is
-    checked against the load bound, `--max-load-bytes` on a command and `max_load_bytes` in the trust file, 256 MiB
-    by default, before it is inflated, and inflating stops at the declared size. `unzip` and
-    Python's reader resolve such files differently, so a person reading `text.md` and an agent reading the reader
-    would read two texts.
-  - *Amended* (decided on 2026-12-13; built on 2026-12-13, AC-579, but for the session with an agent AC-579 marks
-    not built): **an agent with no tool but a file reader answers from the file as the engine would** (AC-579). The file is what moves (section 2.7), and an agent without Tessera, a
-    claude.ai chat among them, is handed it with "read this". So the file reads without Tessera:
-    - **Five members**: `manifest.json`, then `README.md`, then `nodes.jsonl`, `citations.jsonl` and `text.md`.
-    - **`text.md` names what it holds.** Each root's text stands after one line of its own, `<!-- tessera: <Address> ·
-      <title> · <state> -->`, and is followed by a line ending when its text has none. Each root's line of
-      `nodes.jsonl` gains `text_at`, the byte where its text starts in `text.md`, and `line_at`, the line, in place of
-      the rule that each root starts at the sum of the earlier roots' `text_bytes`. The bytes of each text are those
-      the view serves.
-    - **`README.md` is the file's reading instructions and its index**, written for an agent, fixed text with tables the
-      exporter fills, in this order: what the file is (the project, the scope, the commit, its date, the view, and
-      whether it withholds); what an Address is (`<PREFIX>-<n>`, `.n` for a section, `<scope>::` for another
-      repository's, the prefixes the file declares with their Registry titles and the reading keys of section 2.1);
-      how to find an Entry (the index below, then the lines of `text.md` it names); how to answer: read the lines, cite
-      only an Address the index lists, and answer an Address the index does not list "not in this knowledge base: its
-      repository never allocated it, or this file's view does not show it", never that it does not exist; what
-      `[withheld]` means (something was withheld here, never what) and what a card means (an Entry known by its
-      Address, title and state, whose text is not in this file); what a foreign Citation's verdict means and where each
-      is listed; and, when `withholds` is `true`, the sentence of section 2.6. *Amended* (decided on 2026-12-14; built on
-      2026-12-14, AC-579): the paragraphs claim nothing the file does not hold. `text.md` holds the text of each Entry the view shows whole,
-      as the view wrote it at the commit, which under `remove`, `allow` or `redact` differs from the repository's
-      where a link or a Citation left the view. An Address written in that text that the index does not list is
-      answered as one the index does not list: the view left it out, or the repository never allocated it. What the
-      view left out, an Entry, a section or a Citation, is absent from the index, and its absence says nothing of the
-      repository. A foreign Citation's text is not in the file. An answer holds as of the commit and its date. Then
-      the index: one row per node the file holds, `| Address | Title | State | Lines of text.md | Cites |`, a
-      section's lines inside its root's, a card's lines empty; then one row per foreign Citation, its root, the
-      Address as written, its verdict and the commit it was judged at. Of the text a view cut, the paragraphs say, true
-      of each policy (AC-579): `where the view withholds something, a link may be its words alone,
-      an Address may be plain words, and [withheld] may stand for either`, the marker in backticks.
-    - **The single-file form**, `tessr kb text <file>`, prints `README.md` then `text.md` as one Markdown text, for an
-      agent that takes pasted text alone; for a merged file, the merge's `README.md` then each part's
-      (ADR-38). It is whole only within the agent's context. On 2026-12-13, on this repository's default
-      branch, the root texts of a full view held 3 038 822 bytes and its 5 463 nodes an index of about 716 000 bytes;
-      on Tessera's private half the same day, 1 423 550 and about 139 000. At about 4 bytes a token, a merged single-file form of
-      the two is over a million tokens. `tessr kb text` therefore prints a notice to standard error when its form passes
-      400 000 bytes, about 100 000 tokens, naming the size: past it, an agent reads the zip's members by the index with
-      a file reader, which every agent that reads files has.
-    - **What breaks if this is wrong.** Instructions that leave a rule out, the "not in this knowledge base" answer, the
-      marker, the card, or a foreign verdict, let a toolless agent say that a withheld policy does not exist, read
-      `[withheld]` as text, or cite a foreign Address as verified: the same differences the reader is built to refuse.
+  - **What breaks if this is wrong:** an older reader skips a key it does not understand, and its answer differs from
+    the repository's without a word.
+- **The container is checked whole** (AC-580). `tessr kb verify`, `tessr kb merge` and the import refuse, `E-KB-MEMBER`,
+  a zip that is not exactly its stated members in order, contiguous from byte 0: bytes before the first member, a member
+  not named, two members of one name, an archive comment. Each member's declared size is checked against the load bound
+  before it is inflated, and inflating stops at the declared size. The bound is `--max-load-bytes` on a command and
+  `max_load_bytes` in the trust file, 256 MiB by default. Otherwise `unzip` and Python's reader resolve such a file
+  differently, and a person and an agent read two texts.
+- **An agent with no tool but a file reader answers from the file as the engine would** (AC-579).
+  - **`README.md`** is written for an agent, fixed text with tables the exporter fills, in this order:
+    1. what the file is: the project, the scope, the commit, its date, the view, and whether it withholds;
+    2. what an Address is: `<PREFIX>-<n>`, `.n` for a section, `<scope>::` for another repository's, the prefixes the
+       file declares with their Registry titles, and the reading keys of section 2.1;
+    3. how to find an Entry: the index, then the lines of `text.md` it names;
+    4. how to answer: read the lines, cite only an Address the index lists, and answer any other, one written in the
+       text included, "not in this knowledge base: its repository never allocated it, or this file's view does not show
+       it", never that it does not exist;
+    5. what `[withheld]` means (something was withheld here, never what), and a card (an Entry known by its Address,
+       title and state, whose text is not in this file);
+    6. what a foreign Citation's verdict means and where each is listed;
+    7. when `withholds` is `true`, the sentence of section 2.6;
+    8. the index: one row per node, `| Address | Title | State | Lines of text.md | Cites |`, a section's lines inside
+       its root's, a card's lines empty; then one row per foreign Citation: its root, the Address as written, its
+       verdict and the commit it was judged at.
+  - **Its paragraphs claim nothing the file does not hold.** They say that `text.md` holds each shown Entry's text as
+    the view wrote it at the commit; that what the view left out is absent from the index, which says nothing of the
+    repository; that a foreign Citation's text is not in the file; that an answer holds as of the commit and its date;
+    and, of a cut text, `where the view withholds something, a link may be its words alone, an Address may be plain
+    words, and [withheld] may stand for either`, the marker in backticks.
+  - **The single-file form**, `tessr kb text <file>`, prints `README.md` then `text.md` as one Markdown text; for a
+    merged file, the merge's `README.md` then each part's (ADR-38). Past 400 000 bytes, about 100 000 tokens, it prints
+    a notice to standard error naming the size: an agent then reads the zip's members by the index.
+  - **What breaks if this is wrong.** Instructions that leave a rule out let a toolless agent say that a withheld policy
+    does not exist, read `[withheld]` as text, or cite a foreign Address as verified.
 - **Two identities, each with its use.**
-  - **The file's digest**, the SHA-256 of the zip's bytes, is the deploy identity of the one canonical build: CI
-    exports the file once, and its storage's checksum names these bytes. A consumer pins it with `tessr kb verify
-    --expect` (section 2.8).
-  - **The content identity**, the SHA-256 of `manifest.json`, which names every other member's SHA-256, is the
-    content check across platforms: two builds of equal inputs on two deflate implementations have two file digests
-    and one content identity. `tessr kb verify <file>` prints both, and refuses a member whose digest differs.
-- *Amended* (decided on 2026-12-13; built on 2026-12-13, AC-326 and AC-567): the inputs below, stated exactly: the commit, the Ledger view, each
-  open scope's fetched tip, Tessera's and the exporter's versions, the policy file and the view's name. Equal inputs
-  give an equal content identity; a shallow clone gives no file (section 2.1).
-- **Determinism.** A Knowledge base file's members are a function of four inputs: the graph answer's bytes, the
-  policy file's bytes, the view's name and the exporter's version. The graph answer is a function of the commit,
-  the configuration commit, the Ledger heads and Tessera's version, as a brief is (UG-4.3), and of the fetched tip
-  and Ledger heads of each foreign scope the tree cites (ADR-33.2.4); the stamp names all of them but the policy
-  file. No member reads a clock, a locale, an environment variable, an absolute path or a
-  hash table's order. So:
+  - **The file's digest**, the SHA-256 of the zip's bytes, names the one canonical build: CI exports the file once. A
+    consumer pins it with `tessr kb verify --expect` (section 2.8).
+  - **The content identity**, the SHA-256 of `manifest.json`, which names every other member's SHA-256, is the content
+    check across platforms. `tessr kb verify <file>` prints both, and refuses a member whose digest differs.
+- **Determinism** (AC-326, AC-567). A file's members are a function of four inputs: the graph answer's bytes, the policy
+  file's bytes, the view's name and the exporter's version. The graph answer is a function of the commit, the
+  configuration commit, the Ledger view, Tessera's version, and the fetched tip and Ledger heads of each foreign scope
+  the tree cites (ADR-33.2.4). The stamp names all of them but the policy file. No member reads a clock, a locale, an
+  environment variable, an absolute path or a hash table's order. A shallow clone gives no file (section 2.1). So:
   - equal inputs give an equal content identity, on every platform and Python release the package supports;
-  - the zip's bytes, so the file's digest, are equal too where the deflate implementation is the same: members
-    stored in the order above, deflated at level 9, dated 1980-01-01 00:00, external attributes a regular file of
-    mode 0644, created on Unix, no extra field, no data descriptor, no comment. Python 3.14's `zlib` may be built on
-    zlib-ng, whose bytes are not promised equal to zlib's, so a deploy pins the canonical build's digest and never
-    expects a rebuild elsewhere to reproduce it. No deflate of the package's own is written.
+  - the zip's bytes are equal too where the deflate implementation is the same: members stored in the order above,
+    deflated at level 9, dated 1980-01-01 00:00, external attributes a regular file of mode 0644, created on Unix, no
+    extra field, no data descriptor, no comment. No deflate of the package's own is written, and Python 3.14's `zlib`
+    may be built on zlib-ng, so a deploy pins the canonical build's digest and never expects a rebuild to reproduce it.
 - **Readable without git, an engine or this package**: `unzip -p <file> text.md` prints the text, and each other
-  member is JSON. The file is read whole: the engine imports it into memory when it starts.
-- **What breaks if this is wrong.** A member that iterates a set or reads the clock gives two files for one commit,
-  so a deploy republishes unchanged knowledge and no one can prove which commit a published file shows. A consumer
-  that pinned the content identity alone would accept a file rewritten with its manifest; one that pinned the file's
-  digest of a rebuild would refuse the canonical file.
+  member is JSON or Markdown. The file is read whole: the engine imports it into memory when it starts.
+- **What breaks if this is wrong.** A member that iterates a set or reads the clock gives two files for one commit, so
+  no one can prove which commit a published file shows. A consumer that pinned the content identity alone would accept a
+  file rewritten with its manifest; one that pinned the digest of a rebuild would refuse the canonical file.
 
 ### 2.4. The view policy file
 
@@ -1163,50 +1120,38 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 ### 2.7. The knowledge folder: where it is, what it trusts, how it is imported, how old it is
 
 - **No serving and no authentication.** The file is what moves. Tessera runs no listener, fetches no URL and holds no
-  credential. A team's CI exports, signs and publishes its file wherever its company stores artifacts, under that
-  storage's access control, and an agent's deployment downloads the files it may read into its knowledge folder.
-- **Where the engine finds its source.** Inside a clone it serves the clone, as today, and a knowledge folder named by
-  `--kb` there is refused `E-KB-IN-CLONE`, its `next:` to run outside the clone or to cite the other repository through
-  a scope (ADR-33). Outside a clone it serves, in this order: the folder `--kb <dir>` names on the command; else the
-  folder `TESSR_KB_DIR` names; else the clone ADR-37.2.3 finds below the working directory; else `.tessera/kb/` in the
-  working directory or its nearest ancestor that holds one. With none of them, a command is refused as it is today, its
-  `next:` naming the knowledge folder too. Inside a clone `TESSR_KB_DIR` is not read.
+  credential. A team's CI exports, signs and publishes its file under its storage's access control, and an agent's
+  deployment downloads the files it may read into its knowledge folder.
+- **Where the engine finds its source** (AC-581). An engine serves one source, chosen when it starts:
+  1. the folder that `--kb <dir>` names, inside a clone too: the clone's own engine is neither started nor read;
+  2. inside a clone, the clone. `TESSR_KB_DIR` is not read there: a variable set for every command would change a
+     clone's source with no word on the line that starts it. `tessr status` prints the clone's mode;
+  3. outside a clone, the folder `TESSR_KB_DIR` names; else the clone ADR-37.2.3 finds below the working directory;
+     else `.tessera/kb/` in the working directory or its nearest ancestor that holds one. With none, a command is
+     refused, its `next:` naming the knowledge folder too.
+
   Whose folder is read so, whose cache folder, and where no link is followed: ADR-40.2.9; for root, ADR-3.2.2.
-  *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-581): **`--kb` is an option of two commands**, `tessr system mcp` serving, so an MCP
-  client's configuration names its folder on the line it starts, and `tessr kb import`, which names the engine it
-  sends a file to. Every other command reads `TESSR_KB_DIR` or the folder found: an option on each read would add a
-  line to the help and a row to ADR-31.2.5 for each command, for what one variable already says.
-  *Amended* on 2026-12-15 (built on 2026-12-15, AC-581): **an explicit `--kb` wins over the clone.** `tessr system
-  mcp --kb <dir>` serves the folder it names, and `tessr kb import --kb <dir>` sends its file to that folder's engine,
-  wherever they start, inside a clone too: the clone's own engine is neither started nor read. An engine still serves
-  one source, chosen when it starts: the `--kb` of the line that starts it first, then the place it starts in.
-  `TESSR_KB_DIR` stays unread inside a clone: a variable set for every command would change a clone's source with no
-  word on the line that starts it. No notice names the variable there, as none was built: `tessr status` prints the
-  clone's mode, which says what is served. `E-KB-IN-CLONE` stays for what names no folder: `import` sent to a clone's
-  engine, by the door or by `tessr kb import` with no `--kb`; and `tessr kb merge` run with no folder inside a clone.
-  The import's `next:` is one action, chosen by the door that sent it (ADR-26.2.24.7; amended again on 2026-12-15,
-  built on 2026-12-15, AC-581), its command after a clause of prose since the engine cannot name the folder (AC-39): `start a
-  door on the knowledge folder: tessr system mcp --kb <folder>` for the MCP door, and `send the file to the knowledge
-  folder: tessr kb import <path> --kb <folder>` for the command, `<path>` the path it sent, quoted as a shell operand. Where ADR-12.2 says that `import` is refused in a clone, it means a door
-  that serves a clone.
-  - **Why.** An MCP client starts a door in the session's working directory, which is a clone whenever an agent works
-    in a repository of its own. With the refusal, such a session reads no knowledge base at all: the door exits
-    before its handshake, and the client reports only a closed connection. Two doors, one per source, each named in
-    the client's configuration, give the session both.
-  - **Not chosen: one door serving the clone, and the folder's parts as foreign scopes.** One engine would answer
-    from a clone's judgement and from a view judged at its export, which section 2.6 keeps apart, and resolving a
-    Scope against an exported file is a design of its own (ADR-33). **Nor the refusal, with a launch line that
-    changes directory first**: that line has no form every platform runs, and its failure reaches the session with
-    no code.
+  - **Four commands take `--kb`**: `tessr system mcp` when it serves, `tessr kb import`, which names the engine it sends
+    a file to, `tessr system engine status` and `tessr system engine stop`. Every other command reads `TESSR_KB_DIR` or
+    the folder found: the option on each read would say again what one variable says.
+  - **`E-KB-IN-CLONE`** refuses what names no folder: `import` sent to a clone's engine, by the door or by `tessr kb
+    import` with no `--kb`, and `tessr kb merge` run with no folder inside a clone. The import's `next:` is one action,
+    chosen by the door that sent it (ADR-26.2.24.7): `start a door on the knowledge folder: tessr system mcp --kb
+    <folder>` for the MCP door, and `send the file to the knowledge folder: tessr kb import <path> --kb <folder>` for
+    the command, `<path>` the path it sent, quoted as a shell operand. A door that serves a folder takes `import`,
+    inside a clone too (ADR-12.2).
+  - **Why `--kb` wins over the clone.** An MCP client starts a door in the session's working directory, a clone whenever
+    an agent works in a repository of its own. Two doors, one per source, each named in the client's configuration, give
+    the session both. Refused, the door exits before its handshake, and the client reports only a closed connection.
+  - **Not chosen: one door serving the clone, and the folder's parts as foreign scopes**, which would mix a clone's
+    judgement with a view judged at its export (section 2.6). **Nor a launch line that changes directory first**: it
+    has no form every platform runs, and its failure reaches the session with no code.
   - **What breaks if this is wrong.** A door given a wrong `--kb` inside a clone answers from that folder while the
-    agent works in the clone, and an Address the clone holds may read as one the folder does not. Every answer over
-    an import carries `knowledge_base`, the door's `instructions` name the parts, and `check` is refused
-    `E-KB-READONLY`, so no answer passes for the clone's. Kept, the refusal shuts every agent that works in a
-    repository of its own out of every knowledge base.
-- **The folder is never written.** It may be a read-only mount. The engine of a knowledge folder keeps its
-  `engine.json` and its import cache under the user's cache directory (`$XDG_CACHE_HOME`, else `~/.cache`;
-  `%LOCALAPPDATA%` on Windows), in `tessera/kb/<id>/`, `<id>` the first 16 hex digits of the SHA-256 of the folder's
-  resolved path.
+    agent works in the clone. Every answer over an import carries `knowledge_base`, the door's `instructions` name the
+    parts, and `check` is refused `E-KB-READONLY`, so none passes for the clone's.
+- **The folder is never written.** It may be a read-only mount. Its engine keeps `engine.json` and its import cache
+  under the user's cache directory (`$XDG_CACHE_HOME`, else `~/.cache`; `%LOCALAPPDATA%` on Windows), in
+  `tessera/kb/<id>/`, `<id>` the first 16 hex digits of the SHA-256 of the folder's resolved path.
 - **The trust file**, `trust.toml` in the folder, written by whoever deploys the agent:
 
   ```toml
@@ -1217,9 +1162,6 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   [teams.platform]
   key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI… platform-ci"
   scopes = ["platform", "billing"]
-
-  [teams.docs]
-  key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI… docs-ci"
 
   [files."legacy.kb.zip"]
   trusted = true
@@ -1233,118 +1175,82 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   ```
 
   - `[teams.<team>]` pins one team's OpenSSH Ed25519 public key. `scopes`, optional, names the scopes, as exported,
-    whose parts that key may sign; a part signed by a key whose `scopes` leave out its scope is refused
-    `E-KB-SIGNATURE`.
+    whose parts that key may sign; a part it signs outside them is refused `E-KB-SIGNATURE`.
   - A part is imported when one pinned key verifies its signature (ADR-38, section 2.2), and that key's
     team is its publisher. A file none of whose parts is signed is refused `E-KB-SIGNATURE`, unless `[files."<name>"]`
     marks it `trusted = true`, which applies to files of the folder alone, never to a file imported by hand.
   - `[files."<name>"]` renames the file's part with `scope`, and `[files."<name>".parts.<scope>]` a part of a merged
     file, keyed by the scope it was exported as; `same_repository = true` keeps two parts of one identity, as the
-    merge's record states. `home` is that record's home scope.
-    *Amended* (decided on 2026-12-14; built on 2026-12-15, AC-583): `<name>` is a file's whole name, ending
-    `.kb.zip`. A key
-    that does not end so is refused `E-KB-TRUST`, naming the line, its `next:` the name of the folder's file it begins,
-    if one does: a key that matched nothing was ignored, and the file it meant was refused later for a reason the key
-    had answered. A key of the right form that names no file of the folder does nothing, so a file left out by taking it
-    from the folder needs no edit of the trust file (ADR-38.2.6).
+    merge's record states. `home` is that record's home scope. `<name>` is a file's whole name, ending `.kb.zip`:
+    another is refused `E-KB-TRUST`, naming the line, its `next:` the name of the folder's file it begins, if one does.
+    A name of the right form that is no file of the folder does nothing (ADR-38.2.6).
   - `[mcp]` sets the door's bounds as `.tessera/registries.toml`'s table of that name does for a clone (UGD-6), with
     the same keys and ranges; without it the door's defaults hold.
-  - `max_load_bytes`, optional, bounds what one member may inflate to, as `--max-load-bytes` does on the commands
-    (section 2.3).
-  - `not_before`, optional, refuses a part whose commit's date is older, `E-KB-STALE`, naming both dates. A signature
-    proves who built a file, not that it is the newest; the date is compared with the file's, never with a clock.
+  - `max_load_bytes`, optional, bounds what one member may inflate to (section 2.3).
+  - `not_before`, optional, refuses a part whose commit's date is older, `E-KB-STALE`, naming both dates: a signature
+    proves who built a file, not that it is the newest. The date is never compared with a clock.
   - A key the schema does not declare, a team with no key, and a key line that is not Ed25519 are refused
     `E-KB-TRUST`, naming the line, and nothing is served.
-  - *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-583): **a folder that holds no `trust.toml` is refused
-    `E-KB-TRUST`**, its location
-    the trust file's path, its `next:` to place the deployment's trust file there, and nothing is served. Without
-    it no key is pinned and no file is trusted, so no file could ever be served; refusing each file
-    `E-KB-SIGNATURE` would send the deployer to N signatures for the one file missing.
-  - *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-578 and AC-583): **a folder that serves no part is
-    refused `E-KB-EMPTY`**, at every row that
-    reads a part, `status` and the door's `import` excepted: its location the folder, its `found` each refused file
-    with its code in name order, or `no *.kb.zip file` when it holds none, its `next:` `tessr kb verify <file>
-    --trust <folder>/trust.toml` for a refused file, else to place a file and its `.sig` in the folder. `status`
-    answers, its `parts` `[]` and its `refused` the files. A code says one thing: `E-KB-ABSENT` says that a file
-    does not hold an argument, which is false when no file is served, and a refused file's own code would make the
-    code of the folder depend on which name sorts first.
+- **A folder that serves nothing says why** (AC-578, AC-583).
+  - **With no `trust.toml`**, it is refused `E-KB-TRUST`, its location the trust file's path, its `next:` to place the
+    deployment's trust file there: no file could ever be served without it.
+  - **With no part served**, it is refused `E-KB-EMPTY` at every row that reads a part, `status` and the door's `import`
+    excepted: its location the folder, its `found` each refused file with its code in name order, or `no *.kb.zip file`,
+    its `next:` `tessr kb verify <file> --trust <folder>/trust.toml` for a refused file, else to place a file and its
+    `.sig` in the folder. `status` answers, its `parts` `[]` and its `refused` the files. `E-KB-ABSENT` says another
+    thing: that a file does not hold an argument.
 - **The engine imports its folder when it starts**, for any MCP client: every `*.kb.zip` there, not below, in the order
   of their names' bytes, each part checked whole (section 2.3), verified as above, and merged by the merge's own code
   (ADR-38). A file's signature stands beside it, named with `.manifest.json.sig` in place of `.zip`, or, for
   a merged file, inside it with each part. A file refused is left out, and every answer's `knowledge_base` names it in
-  `refused`, with its code, so no answer looks whole when a file was left out.
-  *Amended* (decided on 2026-12-17; built on 2026-12-17, AC-581): **the folder is read once, when the engine
-  starts.** A change to the
-  folder takes effect at the engine's next start: a trust file placed or edited, a file added, replaced or removed.
-  The engine starts again once it has stopped itself, idle, or been stopped. It never watches the folder: a read in
-  the middle of a session would change what a running agent was already told, and no answer would say so.
-  - **Every refusal of the import names the restart.** The folder's `E-KB-TRUST`, at the trust file or at one of its
-    lines, its `[mcp]` values included, and `E-KB-EMPTY` end their `next:` with one clause after the fix:
-    `<the fix>, then stop the folder's engine: tessr system engine stop --kb <folder>`, `<folder>` the folder's
-    absolute path quoted as a shell operand (AC-39). `tessr kb merge` reads the folder on each run, so the same
-    refusals from it name no restart.
-  - **`tessr system engine status` and `stop` take `--kb <folder>`**, and name that folder's engine wherever they
-    run, inside a clone too, as `tessr kb import --kb` names the engine it sends a file to. Without it the restart
-    could not be named for a door `--kb` started inside a clone, where `TESSR_KB_DIR` is not read.
+  `refused`, with its code.
+  - **The folder is read once** (AC-581). A change to it, a trust file or a file added, edited or removed, takes effect
+    at the engine's next start. The engine never watches it: a read in the middle of a session would change what a
+    running agent was already told, and no answer would say so.
+  - **Every refusal of the import names the restart.** The folder's `E-KB-TRUST`, its `[mcp]` values included, and
+    `E-KB-EMPTY` end their `next:` with `<the fix>, then stop the folder's engine: tessr system engine stop --kb
+    <folder>`, `<folder>` the folder's absolute path quoted as a shell operand (AC-39). Without it, the engine that
+    refused answers the same until it stops itself. `tessr kb merge` reads the folder on each run, so the same refusals
+    from it name no restart. `tessr system engine status` and `stop` with `--kb` name that folder's engine wherever they
+    run.
   - **Revoking is redeploying.** A key removed from the trust file, or a later `not_before`, takes effect at the next
     start too: replace the trust file, then stop the engine. An agent started anew reaches the running engine and its
-    old trust. A revocation that reaches a running engine needs a server its owner runs, which reads its
-    trust on each request; none is scheduled.
-  - **What breaks if this is wrong.** A refusal whose `next:` names the fix alone sends its reader to place the trust
-    file and ask again, and the engine that refused answers the same refusal until it stops itself, 10 minutes idle
-    by default: the fix looks wrong. A watched folder would change a session's knowledge under it, with no answer
-    telling it apart, and would make a revoked key's last answers depend on when the watcher woke.
+    old trust.
 - **The import cache.** The engine keeps what the import built under one key: the SHA-256 over the engine's build, the
-  trust file's bytes, and each file's name and SHA-256 in name order. With the key unchanged, a start loads the cache
-  instead of verifying, merging and indexing again. It is a cache: it holds no state, and deleting it changes no
-  answer.
-- **The start budget** (built on 2026-12-16, AC-581: 0.706 s with no cache and 0.183 s from the cache, the median of 5 starts). On the desk (WSL2, 8 CPUs, Python 3.12.3), the import of the merged file of Tessera's two
-  halves, a full view of each, takes at most 2 s from its cache missing, and at most 0.5 s from its cache, measured from
-  the engine's start to its first answer, outside the interpreter's start. The door answers `initialize` and
-  `tools/list` without waiting for the import; a tool call waits for it. On 2026-12-13 a prototype of the import's
-  reading over the two halves' graph answers, deflated into one zip of 2 807 811 bytes (7 037 nodes, 21 392
-  citations), inflated, parsed and indexed them by Address and by cited Address in 0.166 s, and with the token sets of
-  every root text in 0.378 s (median of 5); signature checks, the merge's bindings and `find`'s tables are not in that
-  number, which the budget leaves five times over.
+  trust file's bytes, and each file's name and SHA-256 in name order. With the key unchanged, a start loads the cache.
+  Deleting it changes no answer.
+- **The start budget** (AC-581). On the desk (WSL2, 8 CPUs, Python 3.12.3), the import of the merged file of Tessera's
+  two halves, a full view of each, takes at most 2 s from its cache missing, and at most 0.5 s from its cache, from the
+  engine's start to its first answer, outside the interpreter's start. The door answers `initialize` and `tools/list`
+  without waiting for the import; a tool call waits for it.
 - **One file by hand.** `tessr kb import <file>`, and the door's `import` tool, `POST /v1/kb/import` with `{"path"}`,
   add a file to what the engine serves, under the folder's trust file, as if it stood in the folder, until the engine
-  stops. The folder is not written. It is a read row: it writes no file of a tree, no index, no Ledger and no ref, and
-  fills only the import cache. Its answer names the parts it added and says that the file lasts until the engine
-  stops, its `next:` to put the file in the folder to keep it.
+  stops. It is a read row: it writes no file of a tree, no index, no Ledger and no ref, and fills only the import cache.
+  Its answer names the parts it added and says that the file lasts until the engine stops, its `next:` to put the file
+  in the folder to keep it.
 - **How old the knowledge is.** A part's knowledge is as old as its commit's date, which every answer names. Nothing
-  refreshes a folder: the deployment downloads newer files, and the engine imports them at its next start.
+  refreshes a folder: the deployment downloads newer files.
 - **Origin is an SSH signature with a key the folder pins**: the publisher runs `ssh-keygen -Y sign -n tessera-kb -f
   <key>` on `<view>.kb.manifest.json`, the bytes of the file's `manifest.json`, which the export writes beside the file,
   and publishes the `.sig` with it. The signature covers the content identity, so it survives a rebuild of the zip and
   a merge. No public transparency log is written: keyless signing would publish the repository's and the workflow's
   names, which a private source must not. The engine verifies with the standard library alone.
-- **Two workflow templates ship with the knowledge base's User guide** (AC-584; built on 2026-12-16):
+- **Two workflow templates ship with the knowledge base's User guide** (AC-584):
   - **Publish**, a team's CI job: a checkout with its full history, `tessr system fetch`, `tessr kb export <view>`, the
     signature with a key the job reads from its secrets, and the upload of the file and its `.sig` to a destination the
     team names, a step it fills in for its own storage. Each repository exports on every push to its default branch,
-    and by hand; nothing another repository runs starts its job. *Amended* on 2026-12-16 (decided; the template
-    already runs so, AC-584): the citing repository's job no longer triggers the cited repository's job at the tip its
-    stamp names, `stamp.scopes.<scope>.tip`.
-    - **Why.** The trigger needs a token that starts another repository's workflow, a credential across repositories
-      that a template whose steps hold none cannot carry. It would export the cited repository at a commit the citer
-      chooses into the one file per view the cited repository's storage holds, so the citer that ran last would decide
-      which commit every reader of that repository reads. Two citers at two tips would still leave one of them
-      inexact. The merge already binds a Citation judged at another commit without a guess (ADR-38.2.3).
-    - **What a merge then says.** A Citation its export verified at tip T, merged beside the cited repository's latest
-      part at another commit U, is `verified-identical` when the cited node is whole at U and its digest unchanged;
-      `foreign-changed`, naming both commits and no target, when that digest differs; `absent`, no target, when U
-      holds no node of that Address, removed or moved after T, or allocated after U; `unverified` `not-comparable`
-      when U's view cut or rewrote it. None says `verified` of a node cited at T.
-    - **What breaks if this is wrong.** A citer whose tip the cited repository's latest export no longer covers reads
-      no text for what it cited: an entry removed after T answers `absent`, where an export at T would have answered
-      with its text then. A team that needs that text exports the cited repository at T into a file of its own
-      (ADR-38.4), never into the file the cited repository publishes.
+    and by hand; nothing another repository runs starts its job.
+    - **Not chosen: the citing repository's job triggers the cited one's.** It needs a credential across repositories,
+      and the citer that ran last would decide which commit every reader of the cited repository reads.
+    - **A merge judges a Citation verified at one commit beside a part exported at another** (ADR-38.2.3), and never
+      says `verified` of it. An Entry removed between the two answers `absent`. A team that needs its text exports the
+      cited repository at the first commit into a file of its own (ADR-38.4), never into the file that repository
+      publishes.
   - **Deploy**, an agent's start: it downloads the files the agent may read into the knowledge folder, with the
     storage's own credentials, which Tessera never reads; places a `trust.toml` the deployment holds, never one
     downloaded beside the files, since whoever writes the storage would then choose the keys; installs `tessr`; and
-    starts the agent with Tessera's MCP server, `tessr system mcp --kb <folder>`, and for Claude Code its plugin.
-    *Amended* on 2026-12-14 (decided; built on 2026-12-16, AC-584): the agent starts with `TESSR_KB_DIR` naming the folder, so the plugin's hook
-    and any `tessr` the agent runs read the folder the door serves.
+    starts the agent with `tessr system mcp --kb <folder>`, for Claude Code its plugin, and `TESSR_KB_DIR` naming the
+    folder, so the plugin's hook and any `tessr` the agent runs read the folder the door serves.
 - **What breaks if this is wrong.** A trust file downloaded with the files trusts whatever the storage holds. A cache
   keyed by file names serves yesterday's knowledge under today's file. An import that stops at its first refused file
   takes every team's knowledge down for one team's expired key; one that drops it without a word answers as if the

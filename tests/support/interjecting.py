@@ -1,9 +1,9 @@
 """A proxy in front of the clone's real engine, named by `engine.json` in the engine's place, that relays every
 connection to the engine byte for byte, its `Host` header naming the engine's port as the engine requires, and, with `interjected`, writes before each status line the engine sends
 interim answers it never sent: `102 Processing`, each carrying the engine's proof for the request's nonce, as the engine
-writes its own (ADR-3.4, ADR-33.2.3). It proves that a door takes an interim answer it did not ask for, wherever it comes,
-as the engine may send one. Without `interjected` it relays alone, and records when each interim answer the engine sent
-came through (`interims`) and when each final status line did (`finals`).
+writes its own (ADR-3.3.4, ADR-33.2.3). It proves that a door takes an interim answer it did not ask for, wherever it
+comes, as the engine may send one. Without `interjected` it relays alone, and records when each interim answer the
+engine sent came through (`interims`) and when each final status line did (`finals`).
 
 `close` restores `engine.json` as the engine wrote it and ends every connection; an error the proxy met fails the test
 there, with its traceback. No thread of the proxy waits on the kernel to end it: each read and each accept looks every

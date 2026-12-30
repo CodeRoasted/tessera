@@ -785,8 +785,9 @@ class Client:
         the door's headers;
         the build handshake's `shutdown` is the client's engine lifecycle and goes without them (UGD-6, item 8). Each
         socket operation waits at most `timeout` seconds when given, else the answer bound `engine.json` names
-        (`answer_seconds`), or that of a larger mint retry budget that this client's own environment names (ADR-3.4), and with `deadline`, a `time.monotonic()` instant, no longer than the time left to
-        it when the operation begins (`_Instant`, ADR-31.2.7).
+        (`answer_seconds`), or that of a larger mint retry budget that this client's own environment names (ADR-3.3.4), and
+        with `deadline`, a `time.monotonic()` instant, no longer than the time left to it when the operation begins
+        (`_Instant`, ADR-31.2.7).
 
         The request names this clone's `$GIT_DIR` in `X-Tessera-Git-Dir`, which the engine judges by device and inode,
         and carries the client's proof of the key for a nonce drawn for its connection, this clone's id and that
@@ -797,7 +798,7 @@ class Client:
         effect's body waits for the engine's go-ahead): its request line and headers with `Expect: 100-continue`, then
         its body once the engine answers `100 Continue` with its proof; a final status instead is the answer, and no
         body is sent. A request without a body and a `shutdown` are sent in one step. An interim answer (`1xx`) other
-        than the go-ahead, the engine's `102 Processing` while a fetch receives bytes (ADR-3.4, ADR-33.2.3), is read,
+        than the go-ahead, the engine's `102 Processing` while a fetch receives bytes (ADR-3.3.4, ADR-33.2.3), is read,
         its proof checked as a final status's, and skipped, whatever the request: each is a socket operation, so the
         wait at the bound starts again after it. A request whose body was not sent
         was not served: a connection that cannot be opened, and a two-step request's that fails before the go-ahead,
@@ -1451,7 +1452,7 @@ def _final(conn: http.client.HTTPConnection, method: str, proof: str, port: int,
            interims: list[int]) -> http.client.HTTPResponse:
     """The final answer to a request whose body is sent, its status line and headers read, its body still to
     read: every interim answer before it read and skipped, each counted in `interims` and each carrying `proof`, the
-    engine's proof of the key, the request's wait at the answer bound starting again with each (ADR-3.4, ADR-33.2.3).
+    engine's proof of the key, the request's wait at the answer bound starting again with each (ADR-3.3.4, ADR-33.2.3).
     An interim answer without the proof is a peer that is not that file's engine (`Unproven`), or, after a go-ahead
     that proved the key, a lost answer (`Lost`)."""
     with conn.sock.makefile("rb", buffering=0) as raw:
@@ -1479,7 +1480,7 @@ def _code(status_line: bytes) -> bytes:
 
 def _interim(status_line: bytes) -> bool:
     """Whether a status line opens an interim answer (`1xx`), which a client reads whole and skips whether it asked
-    for it or not, the go-ahead aside (RFC 9110, section 15.2): the engine's `102 Processing` (ADR-3.4)."""
+    for it or not, the go-ahead aside (RFC 9110, section 15.2): the engine's `102 Processing` (ADR-3.3.4)."""
     code = _code(status_line.rstrip(b"\r\n"))
     return len(code) == 3 and code.isdigit() and code[:1] == b"1"
 

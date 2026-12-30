@@ -294,33 +294,26 @@ Tessera must work on their documents as they are, without guessing.
     `status` name nothing, the Prompt hint matches no title, and `registry move` to a template with `{title}`
     refuses every Entry `E-MOVE-TITLE`. With a guessed multi-line value, a title would differ from what the
     site that renders the document shows.
-- **A date lead is never a number** (from the build of ADR-26.2.21; built on 2026-11-17). Where a
-  template's number field would read a **date lead**, four digits from 1900 to 2099, then `-` and two digits from 01
-  to 12, optionally `-` and two digits from 01 to 31, as in `2026-08-18-v1.md` or `2026-01-standup.md`, that template
-  does not number the name: the name states no number. One reader decides it for every template, declared or a
-  candidate, so `setup detect`, `adopt`, convergence and `check` read a dated name alike: not numbered, adopted under
-  the counter's next number like any unnumbered file, and never `E-ADOPT-NAME-NUMBER`. Each surface says it in its
-  own column's grammar (RUL-167.2; built so): `setup detect`'s outcome column, whose labels stand bare
-  (`excluded`, `refused (E-FORM-NAME)`), reads `not numbered (a date)`, and `adopt`'s note column, whose notes are
-  parenthesised whole (`(at ledger creation)`), reads `(not numbered: a date)`, as the build prints them. A bare year,
-  `2024-roadmap.md`, is no date lead and keeps the year rule above. An Entry already bound at a dated name stays bound
-  by its recorded locator; its name states no number, so nothing contradicts it. **What breaks if this is wrong:**
-  read as numbers, five dated audits are five files stating 2026, and every route that numbers them, a proposal or a
-  `next:`, ends in `E-CONVERGE-DUPLICATE` or grants a date as an id for good.
+- **A date lead is never a number** (from the build of ADR-26.2.21; built on 2026-11-17). Where a template's number
+  field would read a **date lead**, four digits from 1900 to 2099, then `-` and two digits from 01 to 12, optionally `-`
+  and two digits from 01 to 31, as in `2026-08-18-v1.md`, that template does not number the name. One reader decides it
+  for every template, declared or a candidate, so `setup detect`, `adopt`, convergence and `check` read a dated name
+  alike: not numbered, adopted under the counter's next number like any unnumbered file. Each surface says it in its own
+  column's grammar (RUL-167.2): `setup detect` reads `not numbered (a date)`, and `adopt` `(not numbered: a date)`. A
+  bare year, `2024-roadmap.md`, is no date lead and keeps the year rule above. An Entry already bound at a dated name
+  stays bound by its recorded locator; its name states no number, so nothing contradicts it. **What breaks if this is
+  wrong:** read as numbers, five dated audits are five files stating 2026, and every route that numbers them, a proposal
+  or a `next:`, ends in `E-CONVERGE-DUPLICATE` or grants a date as an id for good.
 - **The number a document bears** (AC-draft-38e81b-1; decided, not built) is the one that its Registry's declaration reads in its
-  name. The declared form decides alone, and nobody is asked about a name that it reads.
+  name.
   - **The file-name template reads first**, and names every new document.
-  - **`candidates = "numbered"`** (ADR-5.2) then reads any other name that holds a number. It takes the number after the
-    Registry's prefix or a Former prefix, in any case, with at most one of `-`, `_`, `.` and a space between them. Where
-    the name holds no such number, it takes the first one, unless a date written `2024-01-12` or `2024-01` opens the
-    name. The text around it may be anything, and its digits may be of any length: `adr002-x.md` bears 2,
-    `d7-b-report.md` 7, `0229a.md` 229, `2024-01-12-adr-7.md` 7 and `20250131-x.md` 20250131.
-  - **What that reading leaves out.** The ending of the name, a date so written, a number of 0 and a provisional id. For
-    a `README` or an `index` file it reads the name of the folder that holds it. It reads no heading, no front-matter
-    field and no text.
-  - **A name that holds a number the declaration does not read** bears none. The same function finds that number, for
-    three uses: a grant passes over it (ADR-2.2), the adoption of a folder leaves the file aside (ADR-5.2), and a
-    declaration asks about it (ADR-26.2.21).
+  - **`candidates = "numbered"`** (ADR-5.2) then reads any other name that holds a number: the one after the Registry's
+    prefix or a Former prefix, in any case, where the prefix starts a word, with at most one of `-`, `_`, `.` and a
+    space before the digits; else the first one, unless a date written `2024-01-12` or `2024-01` opens the name. So
+    `0229a.md` bears 229. Where the number so found is 0, the name bears none.
+  - **It leaves out** the ending of the name and a provisional id. For a `README` or an `index` file it reads the name
+    of the folder that holds it. It reads no text.
+  - **A name that holds a number the declaration does not read** bears none (ADR-2.2, ADR-5.2, ADR-26.2.21).
 - **Label shapes**: `number` (`4`, `4.1`), `section` (`7a`, `14a.1`, RUL-49), `code` (`D4`), and
   `token` (for delimited syntaxes such as `{#d4}`). An anchored or labelled node has exactly one
   Address; its slug path stops resolving (RUL-30). Anchors may stand on list items (RUL-31).
@@ -468,12 +461,8 @@ Tessera must work on their documents as they are, without guessing.
   is visible on the plan and costs a rename, while a title served by `brief` with a guessed lead removed is
   a fact about the document nobody reviews. A heading naming another number than the file's keeps its
   text, so the contradiction stays visible in the proposed name.
-- **Why a year is never proposed**: a rename line run as printed grants the number its new name states, for
-  good, at the adoption after it; `notes/2026-01-standup.md -> notes/NOTE-2026.md` would make a standup
-  `NOTE-2026`. A withheld line costs one hand rename; a false one costs an id.
-- **Why a declaration, and no list of doubtful names** (AC-draft-38e81b-1): `0229a.md` may be 229 or no record, and no rule on
-  names tells which. The person who declares the form knows. A list of doubtful forms would have to be read by every
-  command, for ever. Asked once, at the declaration, the doubt has one place.
+- **Why a declaration, and no list of doubtful names** (AC-draft-38e81b-1): `0229a.md` may be 229 or no record. The person who
+  declares the form knows, and no rule on names does. Asked once, the doubt has one place.
 
 - **Portable names**: a Registry valid on Linux must not break a Windows checkout or collide on a
   case-insensitive filesystem (NTFS, and APFS by default), and validity must be a function of the
@@ -502,8 +491,6 @@ Tessera must work on their documents as they are, without guessing.
   such an Entry reds with `E-FORM-PORTABLE` until it is renamed (an exact move, followed). Path
   length is not ruled: it depends on where a clone lives, not on the repository.
 - **Repetition**: a team with five registries in one convention writes the label rules five times.
-- **The year rule withholds real ids**: entries numbered 1900 to 2099 named under another template get no
-  rename line, each withheld `date`, and are renamed by hand.
 - **The id lead is a fixed set**: a project writing `ADR-18 |` or `[ADR-18] ` before its titles keeps the id
   in proposed names, visible on the plan.
 

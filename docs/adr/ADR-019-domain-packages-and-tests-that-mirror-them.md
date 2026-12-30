@@ -24,7 +24,7 @@ tests, and the rule for arranging code and tests is stated in a decision record.
   holds modules and the resources they read; its `__init__.py` is empty, so importing a domain imports
   nothing, and every import names its module. A module's file name is unique across the package. A domain
   exists only while it holds a module.
-- **Nine domains, in one import order.** A domain imports only the domains listed below it:
+- **Ten domains, in one import order.** A domain imports only the domains listed below it:
 
   | Domain | Subject | Modules |
   |---|---|---|
@@ -34,26 +34,21 @@ tests, and the rule for arranging code and tests is stated in a decision record.
   | `citations` | the Citation definition and everything judged from it | `citations`, `identity`, `rollout`, `resolution`, `brief`, `navigation`, `check` |
   | `registries` | a Registry's state: judged trees, the Ledger, Entry states, convergence | `trees`, `history`, `index`, `ledger`, `granted`, `allocator`, `entries`, `adoption`, `converge`, `agents` |
   | `config` | the declaration: parse, validate, name files, propose; its schema and presets | `config`, `wildmatch`, `template`, `detect` |
+  | `kb` | the Knowledge base file read and written as bytes (ADR-30.2.8): its members, the view policy, the cut, the README and the archive | `archive`, `cited`, `container`, `edits`, `export`, `gate`, `kbfolder`, `merge`, `policy`, `readme`, `records`, `refusal`, `residue`, `signature`, `text`, `title`, `trust`, `verify`, `view`, `withheld` |
   | `documents` | a document's bytes read into addressable text | `markdown`, `address`, `forms`, `rows`, `shapes` |
   | `foundation` | what every process shares: errors, git, per-clone state, the wire, and the pinned text functions every reader of a word applies | `errors`, `gitio`, `runtime`, `wire`, `unicode15`, `slug`, `spelling`, `properties`, and `deal`, a copy of the library of contracts |
   | `doors` | the thin clients (ADR-3) | `cli`, `client`, `lsp`, `mcp` |
 
-  `doors` imports `foundation` only, whatever its position in the table: a door is a fresh process per call
-  and must not pay for the engine (ADR-3). `documents` imports `foundation` only, and `foundation` imports no other
-  domain.
-  *Amended* on 2026-12-14 (ADR-30.2.8; decided): **`kb`, a tenth domain, between `documents` and `foundation`**, the
-  Knowledge base file read and written as bytes: its members, the view policy, the cut, the README and the archive.
-  It imports `foundation` only. `doors` imports `foundation` and `kb`: `tessr kb text` and `tessr kb verify` run
-  where no clone is, so no engine can serve them, and `tessr kb export` writes the file in the client's process from
-  the graph the engine answers. The engine imports `kb` to serve an import; code that needs a judged tree to serve
-  one lives in `engine`, never in `kb`. **What breaks if this is wrong:** a `kb` placed just below `engine` could
-  import `citations` and `registries`, and every `tessr kb` command would load them in a door's fresh process.
-  *Amended* again on 2026-12-14 (ADR-30.2.5; decided): **`kb` sits between `config` and `documents`, and imports
-  `documents` and `foundation`.** The cut of `allow` asks what file a link names, by `documents`' one resolver; a second
-  one in `kb` could disagree with it. The residue gate reads words, and needs no parser. `documents` imports
-  `foundation` only, so no `tessr kb` command loads `citations` or `registries`. Only `tessr kb export`, which imports
-  the resolver when it runs, pays for that domain: about 50 ms on the measuring machine, and none on the CLI's own
-  import.
+  `doors` imports `foundation` and `kb` only, whatever its position in the table: a door is a fresh process per call and
+  must not pay for the engine (ADR-3). `documents` imports `foundation` only, and `foundation` imports no other domain.
+  - **Why `doors` imports `kb`.** `tessr kb text` and `tessr kb verify` run where no clone is, so no engine can serve
+    them, and `tessr kb export` writes the file in the client's process from the graph the engine answers.
+  - **Why `kb` imports `documents`** (ADR-30.2.5). The cut of `allow` asks what file a link names, by `documents`' one
+    resolver; a second one in `kb` could disagree with it. Only `tessr kb export` pays for that domain, importing the
+    resolver when it runs: about 50 ms on the measuring machine. The residue gate reads words, and needs no parser.
+  - **`kb` never judges a tree.** The engine imports it to serve an import; code that needs a judged tree to serve one
+    lives in `engine`. **What breaks if this is wrong:** a `kb` that imported `citations` or `registries` would load
+    them in a door's fresh process at every `tessr kb` command.
 - **One slug, in `foundation`** (ADR-32.2.7). The slug and case folding over the pinned Unicode
   15.0 tables (UG-8.2) are read by `documents`, `config`, `registries`, `citations`, the engine and, for `tessr
   explain`, the command line, a door. They live in `foundation`, as the edit distance does (`spelling`), so a door

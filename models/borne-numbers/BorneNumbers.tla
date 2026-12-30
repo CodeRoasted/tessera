@@ -33,6 +33,7 @@
 (* - The numbers that registries.<key>.reused names, and those of excluded  *)
 (*   files: the enumeration has them. Here the Horizon waits for a row.     *)
 (* - Those that other heads of the Ledger record.                           *)
+(* - A file of the working tree that the Default branch lacks.              *)
 (* - A cut clone: each clone here holds the history down to the Horizon.    *)
 (*   The enumeration of decide has one.                                     *)
 (* - What the history held before the first Ledger (RUL-199.1).             *)
@@ -62,9 +63,8 @@ Borne(m) == IF Broken = "the declared naming alone" THEN {m[d][2] : d \in {e \in
 Rows(l) == {n \in 1..N : l.row[n] # 0}
 Zero == [n \in 1..N |-> 0]
 Holds(l, d) == \E n \in 1..N : l.row[n] = d
-\* A number read by the declared naming, above the counter and in no row, stops a grant (AC-621).
-Stopped(m, l, x, T) == \/ \E d \in Docs \ T : m[d][1] = "t" /\ m[d][2] > l.cnt /\ l.row[m[d][2]] = 0
-                       \/ \E n \in 1..N : x[n] # 0 /\ n > l.cnt /\ l.row[n] = 0 /\ ~\E d \in T : m[d] = <<"t", n>>
+\* The numbers above the counter, in no row, that a document bears or that one alone left (AC-621).
+Above(m, l, x) == {n \in (l.cnt + 1)..N : l.row[n] = 0 /\ (x[n] # 0 \/ \E d \in Docs : m[d] = <<"t", n>>)}
 \* The document that a number was: the Ledger's record, else the history's.
 Had(l, x, n) == IF l.end[n] # 0 THEN l.end[n] ELSE x[n]
 
@@ -80,6 +80,10 @@ Refused(m, l, x, T) ==
   \E d \in Claims(m, T) : \/ l.row[m[d][2]] # 0
                           \/ Had(l, x, m[d][2]) \notin {0, d}
                           \/ \E e \in Docs \ {d} : m[e] = m[d]
+\* The greatest of them stops the act, but for the adoption of that very number.
+Stopped(m, l, x, T, P) == LET A == Above(m, l, x) IN A # {} /\ LET top == Max(A) IN
+  /\ ~\E d \in Claims(m, T) : m[d][2] = top
+  /\ Counted(m, T, P) # {} \/ \E d \in Claims(m, T) : m[d][2] \in (l.cnt + 1)..top
 Given(m, l, T, P) ==
   LET top == Max({l.cnt} \cup {m[d][2] : d \in Claims(m, T)})
       new == Counted(m, T, P)
@@ -107,7 +111,7 @@ Act(c, T, P) ==
   /\ LET m == at[c].view.m  l == at[c].view.l  x == at[c].view.x IN
      /\ ~Refused(m, l, x, T)
      /\ Given(m, l, T, P) # {}
-     /\ Counted(m, T, P) # {} => ~Stopped(m, l, x, T)
+     /\ ~Stopped(m, l, x, T, P)
      /\ at' = [at EXCEPT ![c].op = Given(m, l, T, P)]
      /\ said' = said \cup {d \in P : m[d][1] = "h"}
   /\ UNCHANGED <<main, led, told, late, was, hands, lost, first>>
@@ -131,14 +135,20 @@ Push(c) ==   \* the lease: the Ledger is the one the act was decided on, else th
      ELSE /\ at' = [at EXCEPT ![c] = Quiet] /\ UNCHANGED <<led, was>>
   /\ UNCHANGED <<main, told, said, late, hands, lost, first>>
 
-Bore(g) == \E w \in was : w[1] = g[1] /\ w[3] = g[2] /\ w[2][2] = g[2]
-Alone(g) == Bore(g) \/ g[2] \notin Borne([main EXCEPT ![g[1]] = gone])
+\* What the Default branch holds now: g's own document under its number, else no other document that bears the
+\* number, nor, where g claimed no number by its name, one that holds it.
+Bears(g) == main[g[1]] = <<"t", g[2]>>
+Claimed(g) == <<g[1], <<"t", g[2]>>, g[2]>> \in was
+Alone(g) == Bears(g) \/ ~\E d \in Docs \ {g[1]} : \/ main[d] = <<"t", g[2]>>
+                                                 \/ (main[d] = <<"h", g[2]>> /\ ~Claimed(g) /\ Broken # "the declared naming alone")
 ReadBack(c) ==   \* the Default branch comes with the Ledger, and the act reports or is refused. The run keeps the
                  \* Horizon that it began with (AC-621), so it still sees what a later move of it hides.
   /\ at[c].sent
-  /\ told' = IF \/ Broken = "no read-back"
-                \/ \A g \in at[c].op : Alone(g) /\
-                     (at[c].view.h[g[2]] \/ first[g[2]] \in {0, g[1]} \/ Broken = "not seen is not removed") THEN told \cup at[c].op ELSE told
+  /\ LET seen == [n \in 1..N |-> IF at[c].view.h[n] THEN 0 ELSE first[n]] IN
+     told' = IF \/ Broken = "no read-back"
+                \/ /\ \A g \in at[c].op : Alone(g) /\ (seen[g[2]] \in {0, g[1]} \/ Broken = "not seen is not removed")
+                   /\ Above(main, led, IF Broken = "not seen is not removed" THEN Zero ELSE seen) = {}
+             THEN told \cup at[c].op ELSE told
   /\ at' = [at EXCEPT ![c] = Quiet]
   /\ UNCHANGED <<main, led, said, late, was, hands, lost, first>>
 
@@ -171,7 +181,8 @@ Next == \/ \E c \in Clones : Fetch(c) \/ Folder(c) \/ Path(c) \/ Mint(c) \/ Push
 Spec == Init /\ [][Next]_vars
 
 Kept == \A w \in was : w[2][2] \in {0, w[3]} \/ w[1] \in said
-First == \A g \in told : \A d \in Docs \ {g[1]} : main[d][2] = g[2] => <<d, g[2]>> \in late \/ Bore(g)
+First == \A g \in told : \A d \in Docs \ {g[1]} :
+  main[d][2] = g[2] => <<d, g[2]>> \in late \/ Bears(g) \/ (main[d][1] = "h" /\ Claimed(g))
 Once == /\ \A g \in told : led.row[g[2]] = g[1]
         /\ \A g, h \in told : g[2] = h[2] => g[1] = h[1]
 ForEver == \A g \in told : first[g[2]] \in {0, g[1]}
