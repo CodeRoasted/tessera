@@ -39,8 +39,7 @@ guessing which file a vanished one became.
     owner of a `README.md` does so, and the adoption is refused again, by the rule: a `next:` that leads to a
     second refusal is no action that fixes the finding.
   - **Why a candidate rule, and no `next:` that excludes the file.** A pattern the drafts wrote would reach only the
-    registries drafted after it. The rule reaches every Registry, changes no configuration, and leaves no `next:` to
-    follow.
+    registries drafted after it. The rule reaches every Registry and changes no configuration.
   - **Why these four.** They are the names the drafts already leave out. No name is added without a case.
   - **A path the storage's `include` lists is a candidate, whatever its name** (ADR-26.2.26.4). The drafts list a file
     of the four names there only when it holds labelled sections under its Registry's Document form and another file
