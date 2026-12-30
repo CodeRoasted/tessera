@@ -2081,12 +2081,14 @@ marked decided, not built.
   - A proposal is validated before it is written or printed, and a part `setup validate --worktree` would refuse is
     not proposed: an Entry shape with two sections of one title is dropped, its coverage line `shape: not proposed:
     two sections share the title "<title>"`, and `declare` never refuses what it proposed.
-- **A doubt about a name is settled at the declaration, by one question for the folder** (AC-draft-38e81b-4; decided, not
-  built). `init`, `setup declare` and `setup detect` ask it, and no other command does.
+- **A doubt about a name is settled at the declaration, by one question for the folder** (AC-draft-38e81b-4). `init`, `setup
+  declare` and `setup detect` ask it, and no other command does.
   - **What is asked.** Two files or more hold a number that the proposed template does not read, or the template reads
-    dates of eight digits as numbers. The question shows what was read and the next document's number. A yes writes
-    `candidates = "numbered"`, or, for the dates, the template. Enter, `--defaults` and a run with no terminal write
-    neither, and print one line with the facts and the key.
+    dates of eight digits as numbers. The question shows what was read, the dates first, and the next document's number.
+    A yes writes `candidates = "numbered"`, or, for the dates, the template. Enter, `--defaults` and a run with no
+    terminal write neither, and print one line with the facts and the key. One date holds back the whole template, since
+    a template that reads the other files reads that one too. Once the date is excluded, the template is proposed with
+    no question.
   - **It is not asked** where the reading would give one number to two files, or at the root. One line says which.
   - **An agent asks its human** before it writes that key, a `reused` line, or a `tessr relink`, even one that a `next:`
     prints: each says for good whose a number is.

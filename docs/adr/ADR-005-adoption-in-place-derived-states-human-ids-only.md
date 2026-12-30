@@ -193,7 +193,7 @@ guessing which file a vanished one became.
     candidates name the key and the root, UGD-15's S3 and S14 read candidates, UGD-16.1's step 3 says that a file the
     template does not number is a candidate under `"all"` alone, UG-2.1 names the refusal, and UGD-2 the proposal.
     AC-465 holds the test.
-- **A name never contradicts its id, and an adoption renames no file** (AC-draft-38e81b-3; decided, not built). A file whose
+- **A name never contradicts its id, and an adoption renames no file** (AC-draft-38e81b-3). A file whose
   name bears a number (ADR-4.2) is adopted where it is, at that number, whatever stands around it.
   - **`candidates = "numbered"`**, the third value of the key, says that every markdown file under the path whose
     name holds a number is a record. The files that the template names are records too, and no other file is one. An
@@ -209,6 +209,9 @@ guessing which file a vanished one became.
     keeps that word: where `"numbered"` is declared later, by an answer or by hand, the file is still that Entry, and no
     name read by `"numbered"` contradicts an Entry at a place whose name held the same number when it was recorded. The
     number in its name goes to nobody, another file that bears it included.
+  - **A file whose number is another document's** is made a new record by a rename to `another.md`, a name with no
+    number, then its adoption. Under `"named"` and `"numbered"`, which take no such name, the `next:` leaves the new
+    path to its author, in the words of `E-ADOPT-OUTSIDE`.
   - **A dated name states no number** (ADR-4.2): it is adopted under the counter's next number, and its plan line reads
     `would adopt <id> <path> (not numbered: a date)`.
   - **Why aside, and not refused.** `part-2.md` holds a number as `eip-1.md` does, and may be a record. Refused, it
@@ -303,8 +306,8 @@ guessing which file a vanished one became.
       N's history starts after D, as every number's does after the Horizon. The document that states N after D is N's
       one document, adopted when B's tree holds it and recorded removed when it does not. Where no document states N
       after D, no row records it, and a grant by the counter passes over N all the same (ADR-2.2): one document at least
-      had it. Only that document, brought back with the text that D removed, is adopted at N (ADR-2.2, AC-draft-38e81b-7;
-      decided, not built). Every other number is read as before, and the Horizon does not move.
+      had it. Only that document, brought back with the text that D removed, is adopted at N (ADR-2.2, AC-draft-38e81b-7). Every
+      other number is read as before, and the Horizon does not move.
       - **D is the commit that deleted the number's earlier document**: a first-parent commit of the Default branch
         whose diff against its first parent deletes a path stating N, the removing commit of the rule above. An entry
         whose commit deletes no such path, or is no first-parent commit, is refused `E-HISTORY-REUSED` (exit 1; exit 2
@@ -387,7 +390,7 @@ guessing which file a vanished one became.
     its last text. Removal by deletion stays a Temporary registry's alone: in a durable Registry, an Entry's file
     deleted after its Ledger exists is unbound, as before, until a person retires it. A file written by hand, landed,
     deleted and never adopted leaves a removed number (ADR-2.2). In a durable Registry, the adoption of the same
-    document brought back returns its row to `active` (AC-draft-38e81b-7; decided, not built), by a `Grant` and an act `return
+    document brought back returns its row to `active` (AC-draft-38e81b-7), by a `Grant` and an act `return
     <n>`. A row returns at most once, since an Entry's deletion leaves it unbound. So a reset that joins two histories
     keeps it active where either holds the return (AC-draft-38e81b-8).
   - **The projection decides it.** `check` judges a declaring commit's absent Ledger by the same function (ADR-8.2),
@@ -811,7 +814,7 @@ guessing which file a vanished one became.
   rows and typed it. Whichever lands second must not take the number. The rule judges the places that say only the
   number: a file that a `file_name` with no `{title}` names, and a row keyed by its id. Any other name says the title
   too, so a second document does not land on it by accident. Where the default branch holds no file at the place, the
-  rule judges it whatever its name (AC-draft-38e81b-7; decided, not built): a text written there after a deletion is the Entry's by
+  rule judges it whatever its name (AC-draft-38e81b-7): a text written there after a deletion is the Entry's by
   its text or its title alone.
   - **The rule.** (1) A document that the branch has from the default branch, from its fork or by a merge, is the
     Entry's: left as it was, whatever the default branch made of it since, or edited in any way. (2) A document that the

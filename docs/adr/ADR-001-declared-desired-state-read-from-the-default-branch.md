@@ -342,7 +342,7 @@ about which registries exist, and so about which numbers they own.
   configuration of 15 at its `schema` key and never misreads it. `"new"` keeps its spelling, so the guide's text on it
   changes once, after the bump lands, as Tessera's own bump carries no document (RUL-213). Schema 15 also absorbs a new
   meaning of `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-215).
-  It takes the value `"numbered"` of `storage.candidates` (ADR-5.2, AC-draft-38e81b-1; decided, not built), after
+  It takes the value `"numbered"` of `storage.candidates` (ADR-5.2, AC-draft-38e81b-1), after
   0.1.0.dev7, which reads schema 15 and refuses that value.
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
     RUL-205 amends it). A released build of the same number would read the file without a refusal and
