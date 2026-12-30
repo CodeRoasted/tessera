@@ -84,10 +84,10 @@ def beyond(commit: str, head: ledger.LedgerHead, recorded: Collection[int]) -> H
 
 @dataclass(frozen=True)
 class Named:
-    """A number that a grant steps over because the name of the file at `path`, no Entry of that number, holds it."""
+    """A number that a grant steps over because the names of the files at `paths`, no Entry of that number, hold it."""
 
     number: int
-    path: str
+    paths: tuple[str, ...]
 
     @property
     def first(self) -> int:
@@ -211,7 +211,7 @@ def passed_over(remote: str, stepped: Iterable[tuple[Registry | GlobalRegistry, 
     def told(registry: Registry | GlobalRegistry, first: int, last: int) -> dict[str, Any]:
         return {"first": registry.entry_id(first), "last": registry.entry_id(last)}
 
-    listed = [{"registry": registry.key, **told(registry, run.first, run.last), "path": run.path} if isinstance(run, Named) else
+    listed = [{"registry": registry.key, **told(registry, run.first, run.last), "paths": list(run.paths)} if isinstance(run, Named) else
               {"registry": registry.key, "remote": remote or None, **told(registry, run.first, run.last), "head": run.head,
                **({"beyond": [told(registry, *span) for span in run.beyond]} if run.beyond else {})}
               for registry, runs in stepped for run in runs]

@@ -9,6 +9,7 @@ One mint cycle grants every number of a group in one ledger commit per Registry.
 
 from __future__ import annotations
 
+import os
 import random
 import secrets
 import time
@@ -634,11 +635,11 @@ class Allocator:
             return ()
         held = self.held(registry, head)
         recorded = [number for number in passed if number in held.by_number]
-        places: dict[int, str] = {}
+        places: dict[int, list[str]] = {}
         for place, name in self._names(registry.key).items():
             if name is not None and name[1] in passed and name[1] not in held.by_number:
-                places.setdefault(name[1], registry.repo_path(place))
-        return tuple(sorted((*held.runs(recorded), *(Named(*item) for item in places.items())), key=lambda run: run.first))
+                places.setdefault(name[1], []).append(registry.repo_path(place))
+        return tuple(sorted((*held.runs(recorded), *(Named(number, tuple(sorted(paths, key=os.fsencode))) for number, paths in places.items())), key=lambda run: run.first))
 
     def _ledgers_of(self, refs: dict[str, str]) -> dict[str, str]:
         """The Ledger heads of `refs`, by key: no copy is among them (ADR-1.2)."""

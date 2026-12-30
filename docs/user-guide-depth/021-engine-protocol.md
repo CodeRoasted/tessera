@@ -893,7 +893,7 @@ An answer that gives a number, or its plan, here, in `/v1/adopt` and in `/v1/syn
 over a number that a Ledger head this clone holds records (UGD-17.11): one `{"registry", "remote", "first", "last",
 "head"}` for each run of numbers, `first` and `last` ids, `head` that head's commit id. Where that head records greater
 numbers too, `"beyond"` lists them, one `{"first", "last"}` for each run. A number that a file's name holds is passed
-over too: `{"registry", "first", "last", "path"}`, `path` that file.
+over too: `{"registry", "first", "last", "paths"}`, `paths` each such file, in byte order.
 
 For the Global registry's key (UG-12.1), the answer is `{"plan": false, "id", "number", "address", "path",
 "provisional": false, "ledger", "names"}`. Each of `names` is `{"name", "citations", "files", "lines": [{"path", "line",

@@ -4653,8 +4653,9 @@ def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | 
 
 def held_by_name_lines(payload: dict[str, Any]) -> list[str]:
     """What a grant, or its plan, says of each number that it stepped over because the name of a file holds it (ADR-2.2)."""
-    return [f"{item['first']} is not given: {visible(item['path'])} holds it in its name"
-            for item in payload.get("sync", payload).get("passed_over", ()) if "path" in item]
+    return [f"{item['first']} is not given: {_in_words([visible(path) for path in item['paths']])} "
+            f"{'holds it in its name' if len(item['paths']) == 1 else 'hold it in their names'}"
+            for item in payload.get("sync", payload).get("passed_over", ()) if "paths" in item]
 
 
 def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
@@ -4662,7 +4663,7 @@ def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
     holds records them (ADR-2.2); a validation's are its sync's."""
     lines = []
     for item in payload.get("sync", payload).get("passed_over", ()):
-        if "path" in item:
+        if "paths" in item:
             continue
         key, first, last, head = item["registry"], item["first"], item["last"], item["head"]
         several = first != last
