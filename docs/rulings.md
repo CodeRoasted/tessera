@@ -2092,7 +2092,7 @@ are decided and not built.
    changes by a measurement.
 3. **A write that retries tells its clients.** Each request it serves, and each request waiting behind it on the
    engine's queue, receives an interim answer once an attempt has ended lost, at most every 10 s. The answer bound
-   keeps its value and its formula, and no longer has to cover a whole write that retries. This amends ADR-3.4.
+   keeps its value and its formula, and no longer has to cover a whole write that retries. This amends ADR-3.3.4.
 4. **The winner's wait is not changed,** and is not sized on the slower clone. The question reopens on a
    measurement of two clones of unequal speed in which the slower one loses retries.
 5. **AC-8 is not eased.** Its two series keep 500 mints each, the default budget and no retry by the harness, on
@@ -2102,7 +2102,7 @@ The decisions rest on AC-8's refusal on a hosted Windows runner, 3 lost attempts
 measured on a Windows desk under load, both on 2026-12-07. Points 1 and 3, and the check of point 5, are decided and
 not built.
 
-**Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-520.
+**Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.3.4; AC-8; AC-473; AC-474; AC-520.
 
 ## RUL-202 — An inline directive takes one line out of the Citation scope and states its reason, an unused one being refused; a scope declared without a source is never judged, and an undeclared one stays refused
 
@@ -2753,41 +2753,9 @@ of its own schema under its own gates.
      repository, and the Action at the commit (`uses: ./`) would refuse the Default branch.
    - **The pins in a later pull request:** a window with no validation (point 7).
 
-On 2026-12-13, on a copy of the repository (a bare remote holding `main` at `51fa912` and its eight ledger refs,
-never the real remote), with the build of `51fa912` and the same build reading schema 15 (its constant, its schema
-file renamed, 159 test files rewritten to the new number):
-
-- **The build as it is.** On a Default branch declaring the identity baseline at its tip, a bump carrying its build
-  and tests and no document was refused `E-CHECK-BUMP` "a commit since it changes a judged path", its `next:`
-  naming the tip the Desired state already advanced to; the same with the guide rewritten to 15 was refused the same
-  way. The guide's replay of `004-brief.md` with the new build and the old guide failed at its first step,
-  `E-CONFIG-SCHEMA`.
-- **Point 2 alone (10 lines in `baseline.py`).** The bump carrying its build and tests passed with 0 findings; the
-  bump carrying the guide too was still refused.
-- **The silent miss.** With `README.md` citing `ADR-14.1` in a commit the identity baseline advanced to, and a bump
-  that also retitled and rewrote `## 1. Context`: the refusal relaxed alone passed it with the two shape findings
-  and no `E-CITE-IDENTITY`; the same edit as an ordinary change under the old build gave `E-CITE-IDENTITY`. Landed
-  past its refusal, and again with the rewrite in a later ordinary commit, `check --tree default` gave no
-  `E-CITE-IDENTITY`, its effective identity baseline the commit of schema 14. After a bump of the configuration
-  alone, the same later commit gave `E-CITE-IDENTITY`, the effective identity baseline the bump's merge.
-- **The order, rehearsed** with point 2 and the guide's placeholder prototyped: the identity baseline declared at the
-  tip passed the commit hook and the Action, 0 findings; the bump of point 1 with the pins of point 5 passed the
-  commit hook and the Action at its merge commit, 0 findings, read at the merge commit itself. The old pin's plan of
-  the bump's head refused, `E-DRAFT-FINDINGS` over `E-CONFIG-SCHEMA`. The guide's and the manual's replays then
-  failed on the commit ids and tree digests their outputs show, which every bump changes, as the configuration's
-  bytes change: AC-586 holds those to their shape too.
-- **The suite on the bump's merge commit,** every test not marked slow, 8 workers. Without the shape of
-  AC-586: 55 failed, 6929 passed, 57 skipped, 1 error, 49 of the failures the guide's and the manual's
-  replays. With it prototyped (each commit id the run holds, and the digest in both `<n> paths differ (<digest>)` and
-  `(digest <digest>)`), and with three files the rehearsal's bump had missed carrying the new number,
-  `tools/measure/perf_corpus.py`, `tools/readme_demo.py` and a test's expected value, each a file point 1 carries:
-  1 failed, 6984 passed, 57 skipped, in 27 min 25 s. The one failure is the cut's test refusing the `[identity]`
-  table of step 1, which AC-422's amendment settles (point 6, step 0).
-- **Declaring a Registry,** on a clone of `51fa912`: `tessr setup declare` wrote the Registry's tables and left the
-  `schema` line as it was, and `tessr setup agents` rewrote the three agent files; `check --tree staged` and `check
-  --tree HEAD` of the commit gave 0 findings with the commit's own build. On a small repository that drafts every act,
-  `tessr mint` into the Registry was refused `E-MINT-REGISTRY` until the declaration landed, `tessr setup converge`
-  was refused `E-DRAFT-SHARED`, and the validation's plan of the first draft read `would create ledger` for it.
+Rehearsed on 2026-12-13 on a copy of the repository. A bump with a document in it, landed past its refusal, hid an
+`E-CITE-IDENTITY`; the refusal relaxed alone passed a bump that also rewrote a cited section, with no
+`E-CITE-IDENTITY`.
 
 **Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-585; AC-586.
 

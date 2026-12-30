@@ -148,7 +148,7 @@ class Connection:
             two_steps: bool = False, until: threading.Event | None = None,
             replaced: dict[str, str] | None = None) -> Answer:
         """`method` `path` asked with `body`, whose bytes are sent `hold` seconds after the request's head, or, in
-        `two_steps`, after the go-ahead that the client of every door waits for (ADR-3.4); given `until`, once it is
+        `two_steps`, after the go-ahead that the client of every door waits for (ADR-3.3.1); given `until`, once it is
         set. `replaced` names the headers sent with another value than a client's."""
         sent = json.dumps(asked_of(self.engine, method, path, body)).encode("utf-8")
         headers = {**credential(self.engine.key, self.engine.clone, method, path), "X-Tessera-API": str(API_VERSION),

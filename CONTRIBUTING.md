@@ -337,24 +337,27 @@ native binary at the version `tests/fixtures/validated-claude-code-version.json`
 before it runs. That fixture records the version `claude plugin validate --strict` last passed at, and the suite fails
 when the workflow installs another one.
 
-**The scheduled legs tell.** No pull request waits for Windows or macOS, so `.github/workflows/nightly.yml` says when
-one is red on the Default branch: it keeps one open issue for each system, edited after each run, with the first red
-commit, the count and the tests that are new since the run before, and closes it on a green run. To judge a repair on
-the Default branch before the next schedule, `gh workflow run tests-macos --ref main` or `tests-windows`, with its
-default inputs: a dispatch counts as a scheduled run does. A part that has run for 75 minutes fails the test it is on, by
-its name, and stops.
+**The scheduled legs tell.** No pull request waits for Windows or macOS, nor for Linux's nightly run, the only one that
+starts every process of the tests for real. So `.github/workflows/nightly.yml` says when one is red on the Default
+branch: it keeps one open issue for each system, edited after each run, with the first red commit, the count and the
+tests that are new since the run before, and closes it on a green run. To judge a repair on the Default branch before
+the next schedule, `gh workflow run tests-macos --ref main` or `tests-windows`, with its default inputs, or
+`gh workflow run tests --ref main -f starts=real`: a dispatch counts as a scheduled run does. A part that has run for 75
+minutes fails the test it is on, by its name, and stops.
 
-**A release waits for Windows and macOS on its own code.** The release workflow publishes nothing unless the newest
-whole run of each system on the head of the release pull request is green: that head is the tagged commit but for the
-line that states the version, and what `main` says is of other code. They take up to two hours, so start both before
-you ask for the tag, and push nothing to that branch after:
+**A release waits for Linux with real starts, Windows and macOS on its own code.** The release workflow publishes nothing
+unless the newest whole run of each system on the head of the release pull request is green: that head is the tagged
+commit but for the line that states the version, and what `main` says is of other code. The pull request's own Linux run
+does not count, since it forks the processes of its tests. macOS has taken 5 h, so start the three before you ask for the
+tag, and push nothing to that branch after:
 
 ```
+gh workflow run tests --ref <release branch> -f starts=real
 gh workflow run tests-macos --ref <release branch>
 gh workflow run tests-windows --ref <release branch>
 ```
 
-Once both have ended, ask what the release workflow will ask:
+Once all three have ended, ask what the release workflow will ask:
 
 ```
 GH_TOKEN="$(gh auth token)" REPOSITORY=CodeRoasted/tessera DEFAULT_BRANCH=main \

@@ -1,4 +1,4 @@
-"""ADR-3.4's exception, ADR-33.2.3 (AC-428): every door takes an interim answer it did not ask for, `102 Processing`
+"""ADR-3.3.4's exception, ADR-33.2.3 (AC-428): every door takes an interim answer it did not ask for, `102 Processing`
 before the go-ahead or before a final status, and reads the final answer after it, as the engine sends one while a
 foreign scope fetch receives bytes. The doors: the CLI, the commit hook, the LSP door, the MCP door and the Prompt hint,
 each reaching the clone's real engine through a proxy that writes an interim answer, carrying the engine's proof, before
