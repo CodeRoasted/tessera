@@ -29,7 +29,7 @@ from tessr.engine.service import MintRequest, Service
 BOUND = 30.0
 """The answer bound of an engine started at a retry budget of 0 s: twice the sum of 0 s and 15 s."""
 INTERIM_SECONDS = 10.0
-"""At most how often the engine sends a request an interim answer (ADR-3.4)."""
+"""At most how often the engine sends a request an interim answer (ADR-3.3.4)."""
 JITTER = 0.25
 """What the delivery of two status lines through 127.0.0.1 may move their gap by, in seconds."""
 HOLD = 5.0

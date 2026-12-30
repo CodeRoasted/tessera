@@ -271,10 +271,10 @@ public repository exists.
   scope unverified for good. A lazy fetch stopped at 60 s is recorded as a failure, so the next command-line read of the
   same environment waits the ten minutes above rather than another minute.
   - **How a client waits for a fetch with no total bound**. A client waits at most the engine's
-    answer bound for each operation of its socket (ADR-3.4), 90 s by default, so a fetch longer than that would end
+    answer bound for each operation of its socket (ADR-3.3.4), 90 s by default, so a fetch longer than that would end
     in `E-ENGINE-LOST`. While a request's scope fetch receives bytes, the engine sends the client an interim answer,
     `102 Processing`, at most every 10 s and only when the fetch received bytes since the last one; each resets the
-    client's wait. An interim answer commits no final status, so ADR-3.4's reason against a heartbeat holds: the
+    client's wait. An interim answer commits no final status, so ADR-3.3.4's reason against a heartbeat holds: the
     status still says, once sent, whether the request was served. It is progress, not liveness: an engine or a
     remote that hangs sends none, and the bound fires as before. The CLI client honours it on `tessr system fetch`
     and `tessr sync`; a lazy fetch, bounded at 60 s inside its request, needs none.

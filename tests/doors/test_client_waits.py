@@ -131,7 +131,7 @@ def _socket_timeouts(monkeypatch) -> list[float | None]:
 @pytest.mark.parametrize("budget, named, waited", [(None, 7, 7), ("1", 100, 100), ("500", 7, 1030)])
 def test_ac238_the_client_waits_the_larger_of_its_engine_s_bound_and_its_own_budget_s(world, monkeypatch, budget, named, waited):
     """The engine names its bound, and a client whose own environment names a larger budget waits by that one: twice the sum
-    of the budget and 15 s (ADR-3.4). A client that names none waits the engine's, however short."""
+    of the budget and 15 s (ADR-3.3.4). A client that names none waits the engine's, however short."""
     monkeypatch.delenv(RETRY_ENV, raising=False)
     if budget is not None:
         monkeypatch.setenv(RETRY_ENV, budget)

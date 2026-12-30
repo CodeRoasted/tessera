@@ -70,7 +70,7 @@ LAZY_SECONDS = 60.0
 """How long the lazy fetch of a command-line `check`, `brief` or `resolve` fetches scopes in all (ADR-33.2.3); `tessr
 system fetch` and `tessr sync` have no total bound."""
 INTERIM_SECONDS = 10.0
-"""How often at most a request is sent an interim answer while the engine progresses on it (`Pulse`, ADR-3.4): a scope
+"""How often at most a request is sent an interim answer while the engine progresses on it (`Pulse`, ADR-3.3.4): a scope
 fetch with no total bound, `tessr system fetch` and `tessr sync`, receiving bytes (ADR-33.2.3), a Ledger write that
 retries (ADR-2.2), or a judgement that writes Derived-index records the index did not hold."""
 LOCK_LOOK_SECONDS = 1.0
@@ -154,7 +154,7 @@ class Fetch:
 
 
 class Pulse:
-    """What a request tells its client while the engine progresses on it (ADR-3.4): `send`, the request's interim
+    """What a request tells its client while the engine progresses on it (ADR-3.3.4): `send`, the request's interim
     answer, at most every `INTERIM_SECONDS` and only once progress was made since the last one, asked at each look
     (`tick`). The first is due `INTERIM_SECONDS` after the pulse is made, when the request's go-ahead was written.
     Progress is the bytes a scope fetch with no total bound receives, `tessr system fetch` or `tessr sync` (ADR-33.2.3),

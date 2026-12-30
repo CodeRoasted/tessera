@@ -120,7 +120,7 @@ See: [writing the Knowledge graph as JSON](../examples/EX-031-tessr-system-graph
 
 ## 17. My agent works on my repository: how do I make sure it breaks nothing?
 
-If you let an agent handle Tessera, you should probably draft. Before it starts, give it a branch, start drafting there and commit the line. Its instructions, from `tessr setup agents`, tell it to draft and never to validate. Nothing it runs then writes what others share until you review `tessr draft stop --plan` and run `tessr draft stop`. Your agent host's permissions can forbid it `tessr draft stop`. To make every branch draft, land `policy.draft = "all"`.
+If you let an agent handle Tessera, you should probably draft. Before it starts, give it a branch, start drafting there and commit the line. Its instructions, from `tessr setup agents`, tell it to draft and never to validate. Nothing it runs then writes what others share until you review `tessr draft stop --plan` and run `tessr draft stop`. This is a safeguard, not a permission. Your agent host's permissions can forbid it `tessr draft stop`.
 
 ```sh
 git switch -c agent-work && tessr draft start && git add .tessera && git commit -m "Draft every act"

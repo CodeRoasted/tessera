@@ -259,18 +259,11 @@ may filter on and what each filter leaves, with no text.
   landing no convergence has run, and the chain is what creates the ledgers and validates what landed. **What breaks
   if this is wrong:** `land .tessera/registries.toml on the default branch`, the line these commands printed, names
   no command to run, and a line per command would give one state as many routes as there are commands.
-- *Amended* on 2026-12-07 (RUL-200): **the two rows off the Default branch are lines of
-  section 2.24.7's grammar, and their words name what `tessr init` does.** The rows read as the table above writes
-  them. After a command line, `, then ` reads `; then `, and the command the landing leads to follows `: `, as row 1
-  of section 2.24.7's table of 2026-11-27 rules every landing line. The words before that `: ` are `set up this
-  clone`, which say what `tessr init` does there, whichever command printed the line. The line built says `and run it
-  again`, true of `tessr init` alone: `tessr setup declare`, the commit hook, and every command refused
-  `E-CONFIG-SOURCE` print the same line, and none of them is the command it names.
-  - **What breaks if this is wrong.** Written with `, then git fetch …`, the line is refused by AC-467's judge as a
-    command in its prose: its one clause opens with a command word and goes on in words, so it is no command line,
-    and nothing pastes. Written `run it again`, the words a reader refused `tessr mint` reads name the mint, and the
-    command after them is `tessr init`: an agent that trusts the words re-runs the mint, refused again until the
-    chain has run.
+- **The two rows off the Default branch are lines of section 2.24.7's grammar** (RUL-200). The words that introduce
+  their last command are `set up this clone`, which say what `tessr init` does there whichever command printed the line:
+  `tessr setup declare`, the commit hook and every command refused `E-CONFIG-SOURCE` print it, and none of them is the
+  command it names. **What breaks if this is wrong:** told `run it again`, an agent refused `tessr mint` re-runs the
+  mint, refused again until the chain has run.
 - *Amended* on 2026-12-06 (RUL-200): **a declaration's line is that line too, and `init`
   names what is left to adopt.**
   - **One order before the first landing.** While the Default branch, as last fetched, holds no configuration, the
@@ -1569,17 +1562,16 @@ a file.
   commit hooks, as `init`'s draft does before the landing, a hook Tessera did not write kept as section 2.18 keeps
   it, so that the first configuration's commit is judged on this route too.
 - **`<path>`** is a folder of the working tree, relative to the working directory, written as `tessr adopt` takes
-  a path. It is refused `E-DECLARE-PATH` when it is no folder, when it is the repository root or lies under `.git`
-  or `.tessera`, or when it holds a tab or a line break. Any defect of the configuration the write would give, a
+  a path. It is refused `E-DECLARE-PATH` when it is no folder, when it lies under `.git` or
+  `.tessera`, or when it holds a tab or a line break. Any defect of the configuration the write would give, a
   folder inside another Registry's storage among them (UGD-15, S3), is refused as `tessr setup validate --worktree` refuses
   it, with its code and its `next:`, and nothing is written.
-- *Amended* (built on 2026-11-29; RUL-182.1): **`.` is a path.** `tessr setup declare .` declares a Registry at the
+- **`.` is a path** (RUL-182.1). `tessr setup declare .` declares a Registry at the
   repository root with `candidates = "named"` (ADR-5.2) and the template `setup detect` proposes over the markdown
   files directly at the root, or `{PREFIX}-{n}.md` with no numbered file there. Its key is `--key`, else the key
   section 2.14's list gives the prefix the names state, else that prefix in lowercase; with no prefix stated and no
   `--key`, it is refused `E-DECLARE-PREFIX`, its `next:` naming both `--key` and `--prefix`, since the root has no
-  last component to take a key from. `E-DECLARE-PATH` is no longer raised for the root, and stays for a file, a
-  missing folder, `.git`, `.tessera`, a tab and a line break.
+  last component to take a key from.
 - *Amended* on 2026-12-06 (RUL-199): **`--candidates`, and the folder that holds
   another numbering.** `tessr setup declare <path> --candidates named` writes `candidates = "named"` in the storage
   table (ADR-5.2), and `--candidates all` writes no line, whatever the draft would propose. A value other than the
@@ -1947,41 +1939,29 @@ marked decided, not built.
       numbered folder.
 
     A preset still declares its registries at their folders, since the user named it.
-  - **Numbered records at the repository root are moved into a folder, never numbered a second time beside it**
-    (decided and built on 2026-11-29, from the second quickstart run, where 17 decision records at the root,
-    `adr-001-use-adrs.md` to `adr-017-…`, were left out and `adr` was drafted at `docs/adr` beside them). A Registry
-    cannot live at the root, so the route is a move. When two or more markdown files directly at the root are numbered,
-    `init` drafts no default Registry and prints `not declared: the repository root holds <n> numbered documents
-    (<PREFIX>), which no registry can hold there; move them into a folder and declare it: mkdir -p docs/<key> && git mv
-    <file>… docs/<key>/ && tessr setup declare docs/<key>`. The files are each numbered file by name, `mv` in place of
-    `git mv` when the index does not hold them. `<key>` is the key section 2.14's list gives the prefix, else the
-    prefix in lowercase, with `--key` and `--prefix`. With no prefix stated, it is `<folder>` and `--prefix <PREFIX>`.
-    That command is `E-INIT-EMPTY`'s `next:` when no folder of documents is found, the `next:` of an `init` whose
-    answers declared nothing, a comment of `--plan`'s draft, and `E-DECLARE-PATH`'s `next:` for `tessr setup declare .`.
-    A name led by a prefix in lowercase states that prefix in capitals (`adr-001-use-adrs.md` states `ADR`), and `tessr
-    setup detect`'s candidates 7 to 10 (UGD-2) write it as a literal of the template, so the declaration proposes
-    `adr-{n:03}-{title}.md` and the adoption gives each file the number its name states. Not chosen: declaring the root
-    with a template, which would make every markdown file of the repository a candidate; and an `init` that moves the
-    files itself, since `init` never renames a file.
-    - *Amended* (built on 2026-11-29; RUL-182.1): **the records at the root are adopted where they stand.** A Registry
-      may live at the root (ADR-5.2), so the route is no longer a move. When two or more markdown files directly at
-      the root are numbered and their names state one prefix, `init` drafts that prefix's Registry, its key the one
-      section 2.14's list gives the prefix, else the prefix in lowercase, at `path = "."` with `candidates = "named"`,
-      the template `setup detect` proposes over the root's markdown files (`adr-{n:03}-{title}.md`) and `check_links =
-      false`, and no default `adr` at `docs/adr`. Its line reads `drafted: <key> at the repository root: <n> numbered
-      documents named by <template>; the root's other markdown files are not candidates`, and the first convergence
-      adopts each file under the number its name states. A folder recognised as the same key meets the existing rule:
-      the first in byte order, the root, is drafted, and the other reported. Where the names state no prefix, the `not
-      declared:` line names `tessr setup declare . --key <key> --prefix <PREFIX>`; where they state several, one
-      folder holding one Registry (S3), nothing is drafted at the root and each prefix keeps the move line above, the
-      fallback. On the second quickstart run's shape, 17 `adr-0NN-*.md` and a `README.md` citing `ADR-005`, `tessr
-      init --defaults` drafts `adr` at `.`, and once the configuration lands the convergence adopts `ADR-1` to
-      `ADR-17` with no file moved, `ADR-005` citing `ADR-5` under the default cite policy (ADR-7.2). **What breaks if
-      this is wrong:** with the move kept, every link into the records from outside the repository, and every relative
-      link between them and the root's other files, breaks at adoption; with the root drafted under `"all"`, the
-      `README.md` becomes `ADR-18`. A Registry drafted at the root is a drafted Registry: `E-INIT-EMPTY` is raised
-      only when nothing is drafted, so a root of one prefix no longer meets it. **When built:** AC-299's root bullet
-      and AC-318's are restated to this route; AC-465 holds the test.
+  - **Numbered records at the repository root are adopted where they stand** (RUL-182.1; AC-299, AC-318, AC-465). A
+    Registry may live at the root (ADR-5.2). `init` acts when two or more markdown files directly at the root are
+    numbered, and then drafts no default `adr` at `docs/adr`.
+    - **Their names state one prefix.** `init` drafts that prefix's Registry at `path = "."` with `candidates =
+      "named"`, the template `setup detect` proposes over the root's markdown files, and `check_links = false`. Its key
+      is the one section 2.14's list gives the prefix, else the prefix in lowercase. Its line reads `drafted: <key> at
+      the repository root: <n> numbered documents named by <template>; the root's other markdown files are not
+      candidates`, and the first convergence adopts each file under the number its name states: `adr-005-use-x.md`
+      becomes `ADR-5`. A folder recognised as the same key meets the existing rule: the first in byte order, the root,
+      is drafted, and the other reported.
+    - **They state no prefix.** The `not declared:` line names `tessr setup declare . --key <key> --prefix <PREFIX>`.
+    - **They state several.** One folder holds one Registry (S3), so nothing is drafted at the root, and the `not
+      declared:` line of each prefix gives its move into a folder: `mkdir -p docs/<key> && git mv <file>… docs/<key>/ &&
+      tessr setup declare docs/<key>`, `mv` in place of `git mv` when the index does not hold the files. `<key>` is the
+      key section 2.14's list gives the prefix, else the prefix in lowercase, with `--key` and `--prefix`. `init` never
+      moves a file itself.
+    - **A name led by a prefix in lowercase states that prefix in capitals** (`adr-001-use-adrs.md` states `ADR`), and
+      `tessr setup detect`'s candidates 7 to 10 (UGD-2) write it as a literal of the template: `adr-{n:03}-{title}.md`.
+    - **`E-INIT-EMPTY`** is raised only when nothing is drafted, so a root of one prefix never meets it. The commands of
+      the `not declared:` lines are then its `next:`, and a comment of `--plan`'s draft.
+    - **What breaks if this is wrong:** were the files moved, every link into the records from outside the repository,
+      and every relative link between them and the root's other files, would break at adoption. Were the root drafted
+      under `"all"`, `README.md` would become a record.
     - *Amended* (RUL-183): **what `init` prints of a second numbering and of a name off the template.**
       - **A second numbering drafts a strict cite policy** (RUL-183.1; ADR-7.2). The tree holds another numbering of a
         drafted Registry's prefix when a folder holds a second numbering of it (the `excluded:`, `would exclude:`,
@@ -2103,34 +2083,24 @@ marked decided, not built.
     two sections share the title "<title>"`, and `declare` never refuses what it proposed.
 - **A doubt about a name is settled at the declaration, by one question for the folder** (AC-draft-38e81b-4; decided, not
   built). `init`, `setup declare` and `setup detect` ask it, and no other command does.
-  - **Six more fixed candidates**, after the others: `{n:0W}.md`, `{PREFIX}-{n:0W}/README.md` and `{n:0W}/README.md`,
-    each with its unpadded twin.
   - **What is asked.** Two files or more hold a number that the proposed template does not read, or the template reads
-    dates of eight digits as numbers. The question shows what was read: `docs/adr: 3 files hold a number that
-    {PREFIX}-{n}.md does not read: adr002-x.md as 2, adr003-y.md as 3, adr005-z.md as 5. Take each number from its name?
-    The next document would be ADR-6. [y/N]`. A yes writes `candidates = "numbered"`, or, for the dates, the template.
-  - **With no answer, nothing is taken.** Enter, `--defaults` and a run with no terminal write neither, and print one
-    line with the facts of the question and the key to write. An agent asks its human before it writes that key, a
-    `reused` line, or a `tessr relink`, one that a `next:` prints too: each says for good whose a number is. The
-    instructions of `tessr setup agents` say so.
-  - **It is not asked** where the reading would give one number to two files, or at the root. One line says which. A
-    file that is an Entry already is not counted, whatever its number.
-  - **One numbered document makes no Registry.** A folder that `init` does not know by name and that holds one is told
-    on one line, all such folders together, and never asked about. A folder that it knows, `docs/adr`, is drafted
-    with one record or none, as before: `adr-tools init` leaves exactly one, `0001-record-architecture-decisions.md`.
-  - **What gets no entry is told once**, on one line for a folder: its files that hold a number no Entry has, by their
-    other ending, their subfolder or an exclusion.
+    dates of eight digits as numbers. The question shows what was read and the next document's number. A yes writes
+    `candidates = "numbered"`, or, for the dates, the template. Enter, `--defaults` and a run with no terminal write
+    neither, and print one line with the facts and the key.
+  - **It is not asked** where the reading would give one number to two files, or at the root. One line says which.
+  - **An agent asks its human** before it writes that key, a `reused` line, or a `tessr relink`, even one that a `next:`
+    prints: each says for good whose a number is.
+  - **One numbered document makes no Registry**: a folder that `init` does not know by name and that holds one is told
+    on one line, never asked about. `docs/adr` is drafted with one record or none, as before.
+  - **What gets no entry is told once**, on one line for a folder: its files that hold a number no Entry has.
   - **What breaks if this is wrong.** Fifteen records named `adr001-…` to `adr016-…` were adopted under other numbers,
     and `tessr check` was green.
-- *Amended* (decided on 2026-12-01, built on 2026-12-02; AC-347, AC-366): **a number two files state bars no template: the
-  template is proposed, and the two files are asked about.** On rust-lang/rfcs, 656 markdown files under `text`, `init`,
-  `setup declare` and `setup detect` kept `{PREFIX}-{n}.md`, which numbers none of them, proposed 647 renames to it, and
-  wrote a `next:` that runs them. `{n:04}-{title}.md` numbers 645 and was barred, with no line saying so, by one pair,
-  `2071-impl-trait-existential-types.md` and `2071-impl-trait-type-alias.md`, which it refused as one number stated
-  twice. Established on 2026-12-01 by removing one file of the pair, after which the template is proposed; the nine
-  files under `text/3392-leadership-council/`, whose names state no number, bar nothing. The pair then surfaced at the
-  first commit, as `E-CHECK-LEDGER` quoting `E-CONVERGE-DUPLICATE`, beside a `notice[config]` whose `next:` pushed the
-  tree just refused.
+- *Amended* (decided on 2026-12-01, built on 2026-12-02; AC-347, AC-366): **a number two files state bars no template:
+  the template is proposed, and the two files are asked about.** On rust-lang/rfcs, 656 markdown files under `text`,
+  `init`, `setup declare` and `setup detect` kept `{PREFIX}-{n}.md`, which numbers none of them. `{n:04}-{title}.md`
+  numbers 645 and was barred, with no line saying so, by one pair, `2071-impl-trait-existential-types.md` and
+  `2071-impl-trait-type-alias.md`, which it refused as one number stated twice. The pair then surfaced at the first
+  commit, as a refusal.
   - **A candidate template numbers neither file of a duplicate, and no longer refuses them.** The files a candidate
     would give one number are its duplicates: `<D>` files, counted apart from the `<N>` it numbers and the `<R>` it
     refuses. A challenger is eligible when `<R>` is 0, it beats the incumbent as before, and `<N>` is greater than
@@ -2216,11 +2186,10 @@ marked decided, not built.
     no number: git mv <second path> <new path>; if one is not: exclude it in registries.<key>.storage.exclude`. A run
     that refuses a tree prints no `notice[config]` that tells its reader to land that tree.
   - **What breaks if this is wrong.** With a duplicate counted as refused, one anomaly in 647 files decides the
-    template, and the `next:` has an adopter rename every record. With one file of the pair chosen for the user, a
-    number is given for good on a guess. With both left as candidates, the question waits for the first commit, where
-    answering it costs a configuration change after the draft was read. A proposed `exclude` hides a record until its
-    owner reads the `duplicate:` line: so that line is printed in every mode, never behind `--verbose` (section
-    2.24.12).
+    template. With one file of the pair chosen for the user, a number is given for good on a guess. With both left as
+    candidates, the question waits for the first commit, where answering it costs a configuration change after the draft
+    was read. A proposed `exclude` hides a record until its owner reads the `duplicate:` line: so that line is printed
+    in every mode, never behind `--verbose` (section 2.24.12).
   - **The User guide, once built.** UGD-2's choice counts `<D>`, and UGD-2's table gains the `duplicate:` and `not
     proposed:` lines.
 - **A prefix nobody declared is named as such.** Built on 2026-11-16. `resolve`, `brief` and the doors refuse an
@@ -2304,87 +2273,70 @@ Built on 2026-11-18 (RUL-158, RUL-159, the names `horizon` and `setup horizon` R
 
 ### 2.23. `init` asks: the draft's decisions are the user's
 
-Decided (RUL-164, RUL-165); built on 2026-11-18. The draft holds decisions: which folders become registries, under
-which keys and prefixes, and what Tessera does not read. RUL-164.3 makes an unknown folder the user's to decide, and
-RUL-164.1 asks that an adoption end safe and true: on the third dry run on a private documentation repository, a history read as advice left
-`next: tessr fix` rewriting 22 frozen history files. `init`'s other steps, validate, converge and hooks, and `tessr setup agents`, stay
-mechanics anyone may run.
+The draft holds decisions (RUL-164, RUL-165): which folders become registries, under which keys and prefixes, and what
+Tessera does not read. `init`'s other steps, validate, converge and hooks, and `tessr setup agents`, stay mechanics
+anyone may run.
 
 - **The command:** `tessr init [--preset <name>] [--plan] [--defaults] [--json]`.
-- *Amended* (built on 2026-11-18; RUL-167.2): `E-INIT-ASK` carries the options given and tells an end of input from no
-  terminal, `init` checks what would refuse before it asks, `--plan` prints an unrecognised folder as a commented
-  table rather than refuse `E-INIT-EMPTY`, and a session whose answers declare nothing ends `nothing declared`
-  (section 2.24.2).
 - **When it asks.** `tessr init` with no `.tessera/registries.toml` in the working tree asks when its standard input and
-  standard output are both terminals and `--json` is not given. Once a draft exists, `init` asks none of the questions
-  below: it runs the mechanics, whose one question is a missing Ledger's (ADR-2.2). `--plan` never asks.
-- **Where nobody can answer, it refuses** (RUL-165.1). With no terminal and no draft,
-  `init` writes nothing and refuses **`E-INIT-ASK`**, exit 1: `tessr: error[E-INIT-ASK]: .tessera/registries.toml: the
-  draft holds decisions its owner makes, and no terminal is here to ask them; expected a terminal, or the answers
-  written, found neither.`, its `next:` `to take every default, when the repository's owner
-  chose them: tessr init --defaults; to answer in writing, print the proposal for the repository's owner and save the
-  answers as .tessera/registries.toml: tessr init --plan`, each command ending its clause (AC-39).
-  `tessr init --defaults` accepts every default without asking, for a script or CI whose owner chose them; this
-  `next:` alone names it, with that condition, and the agents' skill says to use it only when the user asked.
-  *Amended* on 2026-11-28: the `next:` named the terminal and the written answers, and no `--defaults`, so a
-  newcomer's script with no terminal found the option only in UC-1, which no command opened. A named choice holds two
-  clauses (section 2.24.7), and the terminal is the one a reader with no terminal cannot take. Every criterion whose fixture drafts with `tessr init` outside a terminal runs it as
-  `tessr init --defaults`. The alternative, defaults applied in silence where nobody can answer, is
-  the behaviour this section replaces.
-- **`tessr init --plan` is the proposal, written.** It asks nothing and writes nothing. It prints the `not declared:`
-  lines, each a question with its default, then `would write .tessera/registries.toml:`, then the exact bytes
-  `--defaults` would write; it prints no `drafted` line, which the bytes hold, and no `next:`, since it writes nothing. `--json` carries them as `"draft"`. An agent shows the proposal, the user answers, and the agent writes the
-  answers into that text and saves it as `.tessera/registries.toml`: the written form of RUL-164.4.
-  - **It lists every question it took the default of first** (decided and built on 2026-11-29, from the second
-    quickstart run: an agent showing the plan to its owner never showed the project's name, its scope, nor where the
-    Registry would live, `Create docs/adr?`). Its first line is `init would ask, and this plan takes each default in
-    brackets:`, then each question of the list below the terminal would ask, in its order and words, its default in
-    brackets, indented by two spaces: `  Project name [acme]`, `  Scope [acme] (from origin's URL)` (the source named since 2026-12-04), `  docs/adr: 2 files. Declare it as a
-    registry? [Y/n]`, then that folder's key, prefix and title. The debt line and its questions follow, after the `not
-    declared:` lines, as section 2.25.4 says. `--json` carries the questions as `"questions"`, each its words.
+  standard output are both terminals and `--json` is not given. Once a draft exists, it asks none of the questions
+  below: it runs the mechanics, whose one question is a missing Ledger's (ADR-2.2). `--plan` never asks. `init` checks
+  what would refuse before it asks (section 2.24.2).
+- **Where nobody can answer, it refuses `E-INIT-ASK`** (RUL-165.1), exit 1, and writes nothing. AC-367 holds its text;
+  it carries the options given, and tells an end of input from no terminal (section 2.24.2). Its `next:` names
+  `tessr init --defaults`, under the condition that the repository's owner chose the defaults, then `tessr init --plan`.
+  - `tessr init --defaults` accepts every default without asking, for a script or CI whose owner chose them. This
+    `next:` alone names it, and the agents' skill says to use it only when the user asked.
+  - A criterion whose fixture drafts outside a terminal runs `tessr init --defaults`.
+  - **Not chosen: defaults applied in silence where nobody can answer.**
+- **`tessr init --plan` is the proposal, written.** It asks nothing and writes nothing. It prints, in this order:
+  1. `init would ask, and this plan takes each default in brackets:`, then each question below that the terminal would
+     ask, in its order and words, its default in brackets, indented by two spaces: `  Project name [acme]`, `  Scope
+     [acme] (from origin's URL)`, `  docs/adr: 2 files. Declare it as a registry? [Y/n]`, then that folder's key, prefix
+     and title;
+  2. the `not declared:` lines, each a question with its default, then the debt line and its questions (section 2.25.4);
+  3. `would write .tessera/registries.toml:`, then the exact bytes `--defaults` would write, an unrecognised folder as a
+     commented table. It prints no `drafted` line and no `next:`.
+
+  `--json` carries the bytes as `"draft"` and the questions as `"questions"`, each its words. An agent shows the
+  proposal, the user answers, and the agent writes the answers into that text and saves it as `.tessera/registries.toml`
+  (RUL-164.4).
 - **The questions, in this order, each showing its default in brackets; Enter keeps it.**
-  1. The project's name, `[<derived name>]`, and, only when the clone has two remotes or more, the remote that holds
-     the ledgers, `[origin]` or the first `git remote` lists.
+  1. The project's name, `[<derived name>]`; then, only when the clone has two remotes or more, the remote that holds
+     the ledgers, `[origin]` or the first `git remote` lists; then, when that remote's URL gives one, the Scope, its
+     question naming that remote as the source of its default.
   2. Each recognised folder, in byte order: `<folder>: <n> files. Declare it as a registry? [Y/n]`, `<n>` counting the
-     files its `drafted` line counts, those the proposed `exclude` leaves (built on 2026-11-18), or `[y/N]` when an
-     earlier folder or a Ledger already holds its key or its prefix, so Enter keeps the draft's old outcome; then, when
-     declared, its key `[<key>]`, its prefix `[<PREFIX>]` and its title `[<title>]`, each editable: `ROAD` in place of
-     `RM` is an answer.
+     files the proposed `exclude` leaves, or `[y/N]` when an earlier folder or a Ledger already holds its key or its
+     prefix; then, when declared, its key `[<key>]`, its prefix `[<PREFIX>]` and its title `[<title>]`, each editable.
   3. Each numbered folder `init` does not recognise, in byte order, the second numbering of ADR-26.2.21 included:
      `<folder>: <the not declared: line's facts>. Declare it, exclude it, or judge it as it stands? [<default>]`.
      Declaring asks a key `[<derived key>]` and a prefix, `[<PREFIX>]` when the names state one, with no default
-     otherwise. Excluding asks the pattern, `[<folder>/**]`, editable, so `technical_docs/history/**` may widen
-     `technical_docs/history/adr-v1/**`. The default is `exclude` for a second numbering, whose titles state a drafted
-     prefix, and `judge` otherwise (RUL-165.2), the outcome a folder had before this section: declaring makes a prefix permanent,
-     and excluding hides real findings, so neither is taken without the user.
+     otherwise. Excluding asks the pattern, `[<folder>/**]`, editable, so it may be widened. The default is `exclude`
+     for a second numbering, whose titles state a drafted prefix, and `judge` otherwise (RUL-165.2): declaring makes a
+     prefix permanent, and excluding hides real findings, so neither is taken without the user.
   4. Only when the repository holds no folder of documents: `No folder of documents. Create docs/adr as a registry
      of decision records? [Y/n]`. When it holds folders of documents, none numbered and none recognised: `<n> folders of
      documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]`, whose no
      refuses `E-INIT-EMPTY` (section 2.21).
-  The detected template, `exclude` list and Document form of each declared folder are shown as `detect` proposes
-  them, and not asked: `tessr setup detect` changes them later.
-- *Amended* (RUL-168): a fifth question follows the fourth, once the declarations are answered:
-  for each folder the declared registries leave with findings, whether it is debt, history, excluded, or fixed
-  (section 2.25).
+  5. For each folder the declared registries leave with findings, whether it is debt, history, excluded, or fixed
+     (RUL-168; section 2.25).
+
+  The detected template, `exclude` list and Document form of each declared folder, and `[horizon] start` (ADR-6.2), are
+  shown and not asked: `tessr setup detect` changes the first three later.
 - **Each answer is checked where it is given,** and a refused answer is asked again, the reason on its own line:
   a key outside `[a-z][a-z0-9-]{0,31}`, a key or a prefix that an earlier answer, a Ledger or a floor already holds,
   a prefix outside the configuration's grammar, an empty title, a pattern that is no valid wildmatch or matches no
   tracked file, and an answer to a choice that is none of its words. An end of input writes nothing and refuses
-  `E-INIT-ASK` as above; an interrupt writes nothing.
+  `E-INIT-ASK`; an interrupt writes nothing.
 - **The answers are the draft, written one way.** A declared folder is its `[registries.<key>]` table; an excluded
-  folder is its pattern in `[citations] exclude`, in answer order; a declined folder, a folder judged as it stands and
-  a declined default Registry write nothing. One writer renders the answers, so the same answers, given at a terminal,
-  by `--defaults` or by Enter on every question, give byte-identical files, and a `--plan` text edited by hand to the
-  same decisions gives the same configuration. When every answer declines, `init` writes no file, prints `nothing
-  declared`, and exits 0 with `next: to run it again: tessr init; to declare a folder: tessr setup declare <folder>
-  --prefix <PREFIX>`.
-- **The route after it is unchanged in kind.** The draft's `next:` commits, lands and runs `tessr init` again, which
-  converges and installs the hooks; every later step is a `next:`. AC-351's replay writes its answers: it saves `tessr
-  init --plan --json`'s `"draft"` with the second numbering's pattern widened to `technical_docs/history/**`, the one
-  written answer a user of that repository gives, then runs only `next:` lines; its end state holds no finding under
-  `technical_docs/history`, and `tessr fix --plan`'s diff touches no file there.
-- **The horizon is shown, not asked** (built on 2026-11-18; ADR-6.2): the
-  draft also holds `[horizon] start` as ADR-6.2 writes it, shown with the detected templates and not asked.
+  folder is its pattern in `[citations] exclude`, in answer order; a declined folder, a folder judged as it stands and a
+  declined default Registry write nothing. One writer renders the answers, so the same answers, given at a terminal, by
+  `--defaults` or by Enter on every question, give byte-identical files, and a `--plan` text edited by hand to the same
+  decisions gives the same configuration. When every answer declines, `init` writes no file, prints `nothing declared`,
+  and exits 0 with `next: to run it again: tessr init; to declare a folder: tessr setup declare <folder> --prefix
+  <PREFIX>`.
+- **The route after it.** The draft's `next:` commits, lands and runs `tessr init` again, which converges and installs
+  the hooks; every later step is a `next:` (AC-351).
 - **What breaks if this is wrong.** A draft decided for the user declares a prefix he did not want, for good, or
   judges a frozen history, and the first `next: tessr fix` on the route rewrites it.
 
@@ -3665,7 +3617,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 - *Amended* (decided on 2026-12-01, built on 2026-12-01): **an alternative that ends on a command is a conditional
   choice, and no clause offers one.** A reader runs the command a clause ends on, so a clause whose words offer an
   alternative, `A, or B: <command>`, runs branch B for every reader. The package held 23 such texts on 2026-12-01,
-  `E-ADOPT-NAME-NUMBER`'s among them, whose clauses opened with `or `, six of them printed by the guide. Each is a
+  whose clauses opened with `or `, six of them printed by the guide. Each is a
   choice: one clause per route, each opening with its condition, `if <condition>: `
   or `to <end>: `, then the route's command or its words. A route that two steps make keeps its command last, the
   steps before it in its words. The conditions are the writer's knowledge, which no input the engine reads holds;
@@ -3685,7 +3637,6 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | 7 | `E-ENTRY-UNBOUND`, a global Entry, registries/names.py | `restore its row in a declaring file, or retire the entry: tessr retire {id}` | `to keep it: restore its row in a declaring file; to end it, drafted: tessr retire {id}`; for a Registry's table, `restore its registry in .tessera/registries.toml` |
     | 8 | `E-LINK-TARGET`, a target `.gitignore` excludes, citations/links.py | `if every clone holds it beside the repository, list its pattern in links.untracked; else link a tracked file, or track it: git add -f sibling/README.md` | `if it belongs in the repository: git add -f sibling/README.md; if every clone holds it beside the repository: list its pattern in links.untracked; if neither: link a tracked file` |
     | 9 | `E-ENTRY-UNREGISTERED`, a removed Entry's file or row, citations/check.py | `TK-1 was removed by commit 8c329f8a8354: delete this row, or reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"` | `if its work is done: delete this row; if it goes on, reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"`; the removing commit stays in the finding's `found` |
-    | 10 | `E-ADOPT-NAME-NUMBER`, registries/adoption.py | `to adopt it as DEC-9, the number its name states: mv … && tessr adopt … --plan; or declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect once .tessera/registries.toml lands on the default branch; or exclude it (registries.decisions.storage.exclude)` | `to adopt it as DEC-9, the number its name states: mv … && tessr adopt … --plan; to number every such file by its name: declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect once .tessera/registries.toml lands on the default branch; if it is no record: exclude it in registries.decisions.storage.exclude`, the middle clause only where the template is offered today |
     | 11 | `E-NAME-RELEASED`, registries/names.py | `a released name is never bound again: remove "{name}" from the row, or merge the branch whose rows no longer declare it: git merge {merged}` | `if this branch has not merged the release yet: git merge {merged}; if you declared it since: remove "{name}" from the row, since a released name is never bound again` |
     | 12 | `E-DECLARE-PATH`, the Global registry's file, engine/service.py | `add a table whose header row is \| Name \| Aliases \| Meaning \| to {path}, or name the column that holds the names: tessr setup declare {path} --global --column <header>` | `if a table there names its rows in another column: tessr setup declare {path} --global --column <header>; if it holds none: add a table whose header row is \| Name \| Aliases \| Meaning \| to {path}` |
     | 13 | `E-INIT-EXISTS`, engine/service.py | `edit .tessera/registries.toml by hand, or set up the configuration already there: tessr init` | `to set up the configuration already there: tessr init; to change it: edit .tessera/registries.toml by hand` |
