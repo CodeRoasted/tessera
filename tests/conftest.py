@@ -3,7 +3,8 @@ configuration the test's own process reads while it runs; the session's sandbox 
 so no git the suite runs reads its launcher's git configuration, outside the one fetch that needs its credentials
 (`launcher_environment`); the session's refusal, before its first test, when a process of it would import another
 tree's `tessr` (`pytest_sessionstart`); the session's check that no engine of a test clone outlives it
-(`no_engine_left`), and that none of its tests left a thread alive or a descriptor open (`nothing_left_open`); the hook
+(`no_engine_left`), and that none of its tests left a thread alive or a descriptor open (`nothing_left_open`); the
+processes that fork the tests' commands (`processes_forked`), and the tests that have none (`started_for_real`); the hook
 that cuts the selection's slice under `--shard` (`support.shards`) and spreads the longest tests across pytest-xdist's
 workers; and `support.stacks`'s hooks, which write every thread's stack when a test runs past a bound or fails."""
 
