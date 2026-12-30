@@ -1,70 +1,59 @@
-"""The derived local index: `$GIT_DIR/tessera/index/<build>/`, per clone, never committed,
-never pushed, never the source of truth. `<build>` is the build digest (`build_digest`), so a record is read
-only by the build that wrote it (ADR-6.2), and within the build every record is keyed by everything else its value
-depends on (judged commit, locators, form and declaration), so a changed input reads as a miss and is recomputed,
-never patched; deleting the directory changes no answer, only latency. The digest of each object view that a
-record was read through is in every key but those of the kinds made from texts alone (`FROM_TEXTS`).
+"""The derived local index: `$GIT_DIR/tessera/index/<build>/`, per clone, never committed, never pushed, never the
+source of truth. `<build>` is `build_digest`, so a record is read only by the build that wrote it (ADR-6.2). Within the
+build, a record's key names everything else its value depends on, the digest of each object view it was read through
+included, but for the kinds made from texts alone (`FROM_TEXTS`). A changed input reads as a miss and is recomputed,
+never patched. Deleting the directory changes no answer, only latency.
 
-Record kinds:
-- `walks`: per registry storage path, locator set and judged-tree slot, the move-following tracks at
-  the last walked tip, from which the next walk continues when that tip is on the new tip's
-  first-parent chain (`history.walk`);
-- `nodes`: per (document bytes, entry id, form key), the address table of the document, each node
-  with its title (UGD-8.3; the root's, its root title heading);
-- `rows`: per (file bytes, row form, prefix, peer prefixes, slug policy), a file registry's row table; `row-history`:
-per (tip, file path, the same keys), every row key the file held on the
-  tip's first-parent chain (an absent row is pending until its key has existed); `row-removals`: per (tip,
-  file path, the same keys), every row key the file held on the tip's first-parent chain, whether the tip holds it,
-  and the commits after which it was last absent (`entries._row_removals`, ADR-10.2);
-- `declarations`: per (document object, entry id, form key), the line of an entry document's root title heading,
-  where it declares its own id (UGD-8.2; `citations.py`), keyed by the git blob id (for working-tree bytes, the id git
-  would give them) so an unchanged document is never read again to find it;
-- `evidence`: per (path, file bytes), what a draft reads of one file of the
-  Citation scope, its tokens, its links and its root title (ADR-26.2.26; `service._Readings`), so a repeated draft
-  parses no file it read;
-- `sizes`: per (document blob, or heading row bytes, and form key), an entry's sizes as its shape's caps count them,
-  read for the ratchet from the baseline's tree (`held.Held.sizes`, ADR-21.2);
-- `baseline-texts`: per (commit, storage path), the digests each markdown file of the storage is compared by
-  (`held.Text`, ADR-21.2);
-- `ledger-records`: per registry, every locator and blob its Ledger recorded for each number, oldest first, up to the
-  head it names, from which the next read continues when that head stands on the new head's line
-  (`recorded_documents.recorded`);
-- `recorded-titles`: per registry, the title of each text its Ledger recorded, by blob; `titles`: per blob, the title of
-  one other document (`recorded_documents.RecordedDocuments`);
-- the citation table's `citations` and the identity judge's records (`identity.py`, `citations.py`).
+Record kinds, each with its key, then what it holds:
+- `walks`: storage path, locator set, judged-tree slot. The move-following tracks at the last walked tip, from which the
+  next walk continues when that tip is on the new one's first-parent chain (`history.walk`).
+- `nodes`: document bytes, entry id, form key. The document's address table, each node with its title (UGD-8.3; the
+  root's, its root title heading).
+- `rows`: file bytes, row form, prefix, peer prefixes, slug policy. A file registry's row table.
+- `row-history`: tip, file path, the keys of `rows`. Every row key the file held on the tip's first-parent chain (an
+  absent row is pending until its key has existed).
+- `row-removals`: the same key. Those row keys, whether the tip holds each, and the commits after which it was last
+  absent (`entries._row_removals`, ADR-10.2).
+- `declarations`: document object (for working-tree bytes, the id git would give them), entry id, form key. The line of
+  the root title heading, where a document declares its own id (UGD-8.2; `citations.py`).
+- `evidence`: path, file bytes. What a draft reads of one file of the Citation scope: tokens, links, root title
+  (ADR-26.2.26; `service._Readings`).
+- `sizes`: document blob or heading row bytes, form key. An entry's sizes as its shape's caps count them, for the
+  ratchet (`held.Held.sizes`, ADR-21.2).
+- `baseline-texts`: commit, storage path. The digests each markdown file is compared by (`held.Text`, ADR-21.2).
+- `ledger-records`: registry. Every locator and blob its Ledger recorded for each number, oldest first, up to the head
+  it names, from which the next read continues when that head stands on the new head's line
+  (`recorded_documents.recorded`).
+- `recorded-titles`: registry. The title of each text its Ledger recorded, by blob. `titles`: blob. The title of one
+  other document (`recorded_documents.RecordedDocuments`).
+- the citation table's `citations` and the identity judge's records (`citations.py`, `identity.py`).
 
-Serialisation is canonical JSON (sorted keys, no insignificant whitespace) and one newline, so two clones
-holding the same inputs hold byte-identical files.
+Serialisation is canonical JSON (sorted keys, no insignificant whitespace) and one newline, so two clones holding the
+same inputs hold byte-identical files.
 
 Durability (AC-194): a record is written to a temporary file in its own directory and renamed into place, with no
-`fsync`. A record is derived and rebuildable, so losing one costs only its recomputation; what a record must never
-be is wrong. The rename keeps a killed process from leaving a partial record under the final name, and a power loss
-that still leaves one there (an empty file, a truncated one, zero blocks) is caught by the reader, which accepts a
-record only when its bytes end with one newline and hold no other, parse as JSON and carry the requested key:
-anything else is a miss, recomputed by the request that needed it and written in its place. Temporary files a killed
-writer left are deleted by `sweep_temporaries`, which the engine runs at start once it holds its lock.
+`fsync`: losing one costs only its recomputation, and what it must never be is wrong. The rename keeps a killed process
+from leaving a partial record under the final name. After a power loss the reader decides: it accepts a record only
+when its bytes end with one newline and hold no other, parse as JSON and carry the requested key; anything else is a
+miss, recomputed and written in its place. The engine runs `sweep_temporaries` at start, once it holds its lock, to
+delete the temporary files a killed writer left.
 
-Pruning (ADR-6.2, `prune`): the engine, at its start and holding its lock, renames every entry of `index/` other
-than its build's directory to `index/.prune-<random hex>`, and a background thread deletes every `.prune-*` entry;
-at most once in 24 hours, timed by its build's `PRUNED` file, which the pass writes when it ends, the same thread
-deletes every record of the build whose modification time is more than 30 days before the engine started. A record's
-modification time is when it was last written or last read from disk: a read that misses the record cache and
-accepts the record sets it (a view that writes nothing sets none), so a record in use is never pruned. A deleted
-record is a miss, recomputed by the request that needs it: no answer depends on pruning.
+Pruning (ADR-6.2, `prune`): at its start, holding its lock, the engine renames every entry of `index/` but its build's
+directory to `index/.prune-<random hex>`, and a background thread deletes every `.prune-*`. At most once in 24 hours,
+timed by its build's `PRUNED` file, which the pass writes when it ends, that thread deletes the build's records whose
+modification time is more than 30 days before the engine started. That time is when a record was last written, or last
+read from disk and accepted (a view that writes nothing sets none).
 
-The record cache (AC-197): the engine's index keeps the records it reads and writes, decoded, in one cache keyed by
-kind and canonical key, bounded by a byte budget counted in the records' encoded size (`RECORD_CACHE_BYTES`, set by
-`TESSR_RECORD_CACHE_BYTES`; 0 caches nothing), the least recently requested record that no request in flight holds
-evicted first, shared by the request threads under one lock. A key names everything its value depends on, so no
-entry is ever stale; a cached value is immutable (`FrozenDict`, `FrozenList`, a frozen `RowTable`), so nothing a
-request does to an answer reaches a later request. A file registry's row table is cached as its objects. `clear` empties the cache with the directory, and
-so does the first request after the directory was deleted or replaced under the engine (`begin_request`), so a
-deleted index reads as cold, as it does with no engine running.
+The record cache (AC-197): decoded records in one cache keyed by kind and canonical key, bounded by their encoded size
+(`RECORD_CACHE_BYTES`, set by `TESSR_RECORD_CACHE_BYTES`; 0 caches nothing), the least recently requested record that
+no request in flight holds evicted first, shared by the request threads under one lock. A cached value is immutable
+(`FrozenDict`, `FrozenList`, a frozen `RowTable`), so nothing a request does to an answer reaches a later one. `clear`
+empties the cache with the directory, and so does the first request after the directory was deleted or replaced under
+the engine (`begin_request`).
 
-Progress (ADR-3.3.4): each record a request writes that the index
-did not hold, no file standing at its path before the write, is told to what `deriving` set for the request, on every
-thread its context is copied to. A put that finds its record held, a value a request only memoises, and a view that
-writes nothing tell nothing."""
+Progress (ADR-3.3.4): each record a request writes that the index did not hold is told to what `deriving` set for the
+request, on every thread its context is copied to. A record already held, a value a request only memoises and a view
+that writes nothing tell nothing."""
 
 from __future__ import annotations
 
