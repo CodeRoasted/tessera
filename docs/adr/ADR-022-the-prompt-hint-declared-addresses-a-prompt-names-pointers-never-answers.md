@@ -208,9 +208,9 @@ are indicative only, taken under load; the budget below is judged by its own mea
     running longer is not chosen: it would hold a process and its memory for every idle clone to save one prompt's
     line.
 - **Session start.** The plugin also declares a `SessionStart` hook, `tessr system hint --hook claude-code --session`,
-  which requests an engine start without waiting and prints nothing, so a session's first prompt meets a warm
-  engine. *Amended* on 2026-12-13: it waits for the start within its deadline and asks for the
-  session's fetch, which it reports when one is queued (section 2.5).
+  which starts the engine, so a session's first prompt meets a warm one. It waits for the start within its deadline
+  and asks for the session's fetch. It prints the note of a fetch it queued (section 2.5) and the note of a folder
+  above its clones (ADR-37.2.5), nothing else.
 - **A session above its clone** (decided on 2026-12-11, built on 2026-12-12). Started in a folder that is no Tessera clone, the
   door reads the one Tessera clone 1 or 2 levels below it, its note's header naming that clone, and prints nothing
   where there are several, as it prints nothing today at such a folder (ADR-37.2.3, ADR-37.2.4). At such a folder
