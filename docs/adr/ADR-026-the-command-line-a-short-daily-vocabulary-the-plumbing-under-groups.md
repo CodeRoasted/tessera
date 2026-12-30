@@ -1946,41 +1946,29 @@ marked decided, not built.
       numbered folder.
 
     A preset still declares its registries at their folders, since the user named it.
-  - **Numbered records at the repository root are moved into a folder, never numbered a second time beside it**
-    (decided and built on 2026-11-29, from the second quickstart run, where 17 decision records at the root,
-    `adr-001-use-adrs.md` to `adr-017-…`, were left out and `adr` was drafted at `docs/adr` beside them). A Registry
-    cannot live at the root, so the route is a move. When two or more markdown files directly at the root are numbered,
-    `init` drafts no default Registry and prints `not declared: the repository root holds <n> numbered documents
-    (<PREFIX>), which no registry can hold there; move them into a folder and declare it: mkdir -p docs/<key> && git mv
-    <file>… docs/<key>/ && tessr setup declare docs/<key>`. The files are each numbered file by name, `mv` in place of
-    `git mv` when the index does not hold them. `<key>` is the key section 2.14's list gives the prefix, else the
-    prefix in lowercase, with `--key` and `--prefix`. With no prefix stated, it is `<folder>` and `--prefix <PREFIX>`.
-    That command is `E-INIT-EMPTY`'s `next:` when no folder of documents is found, the `next:` of an `init` whose
-    answers declared nothing, a comment of `--plan`'s draft, and `E-DECLARE-PATH`'s `next:` for `tessr setup declare .`.
-    A name led by a prefix in lowercase states that prefix in capitals (`adr-001-use-adrs.md` states `ADR`), and `tessr
-    setup detect`'s candidates 7 to 10 (UGD-2) write it as a literal of the template, so the declaration proposes
-    `adr-{n:03}-{title}.md` and the adoption gives each file the number its name states. Not chosen: declaring the root
-    with a template, which would make every markdown file of the repository a candidate; and an `init` that moves the
-    files itself, since `init` never renames a file.
-    - *Amended* (built on 2026-11-29; RUL-182.1): **the records at the root are adopted where they stand.** A Registry
-      may live at the root (ADR-5.2), so the route is no longer a move. When two or more markdown files directly at
-      the root are numbered and their names state one prefix, `init` drafts that prefix's Registry, its key the one
-      section 2.14's list gives the prefix, else the prefix in lowercase, at `path = "."` with `candidates = "named"`,
-      the template `setup detect` proposes over the root's markdown files (`adr-{n:03}-{title}.md`) and `check_links =
-      false`, and no default `adr` at `docs/adr`. Its line reads `drafted: <key> at the repository root: <n> numbered
-      documents named by <template>; the root's other markdown files are not candidates`, and the first convergence
-      adopts each file under the number its name states. A folder recognised as the same key meets the existing rule:
-      the first in byte order, the root, is drafted, and the other reported. Where the names state no prefix, the `not
-      declared:` line names `tessr setup declare . --key <key> --prefix <PREFIX>`; where they state several, one
-      folder holding one Registry (S3), nothing is drafted at the root and each prefix keeps the move line above, the
-      fallback. On the second quickstart run's shape, 17 `adr-0NN-*.md` and a `README.md` citing `ADR-005`, `tessr
-      init --defaults` drafts `adr` at `.`, and once the configuration lands the convergence adopts `ADR-1` to
-      `ADR-17` with no file moved, `ADR-005` citing `ADR-5` under the default cite policy (ADR-7.2). **What breaks if
-      this is wrong:** with the move kept, every link into the records from outside the repository, and every relative
-      link between them and the root's other files, breaks at adoption; with the root drafted under `"all"`, the
-      `README.md` becomes `ADR-18`. A Registry drafted at the root is a drafted Registry: `E-INIT-EMPTY` is raised
-      only when nothing is drafted, so a root of one prefix no longer meets it. **When built:** AC-299's root bullet
-      and AC-318's are restated to this route; AC-465 holds the test.
+  - **Numbered records at the repository root are adopted where they stand** (RUL-182.1; AC-299, AC-318, AC-465). A
+    Registry may live at the root (ADR-5.2). `init` acts when two or more markdown files directly at the root are
+    numbered, and then drafts no default `adr` at `docs/adr`.
+    - **Their names state one prefix.** `init` drafts that prefix's Registry at `path = "."` with `candidates =
+      "named"`, the template `setup detect` proposes over the root's markdown files, and `check_links = false`. Its key
+      is the one section 2.14's list gives the prefix, else the prefix in lowercase. Its line reads `drafted: <key> at
+      the repository root: <n> numbered documents named by <template>; the root's other markdown files are not
+      candidates`, and the first convergence adopts each file under the number its name states: `adr-005-use-x.md`
+      becomes `ADR-5`. A folder recognised as the same key meets the existing rule: the first in byte order, the root,
+      is drafted, and the other reported.
+    - **They state no prefix.** The `not declared:` line names `tessr setup declare . --key <key> --prefix <PREFIX>`.
+    - **They state several.** One folder holds one Registry (S3), so nothing is drafted at the root, and the `not
+      declared:` line of each prefix gives its move into a folder: `mkdir -p docs/<key> && git mv <file>… docs/<key>/ &&
+      tessr setup declare docs/<key>`, `mv` in place of `git mv` when the index does not hold the files. `<key>` is the
+      key section 2.14's list gives the prefix, else the prefix in lowercase, with `--key` and `--prefix`. `init` never
+      moves a file itself.
+    - **A name led by a prefix in lowercase states that prefix in capitals** (`adr-001-use-adrs.md` states `ADR`), and
+      `tessr setup detect`'s candidates 7 to 10 (UGD-2) write it as a literal of the template: `adr-{n:03}-{title}.md`.
+    - **`E-INIT-EMPTY`** is raised only when nothing is drafted, so a root of one prefix never meets it. The commands of
+      the `not declared:` lines are then its `next:`, and a comment of `--plan`'s draft.
+    - **What breaks if this is wrong:** were the files moved, every link into the records from outside the repository,
+      and every relative link between them and the root's other files, would break at adoption. Were the root drafted
+      under `"all"`, `README.md` would become a record.
     - *Amended* (RUL-183): **what `init` prints of a second numbering and of a name off the template.**
       - **A second numbering drafts a strict cite policy** (RUL-183.1; ADR-7.2). The tree holds another numbering of a
         drafted Registry's prefix when a folder holds a second numbering of it (the `excluded:`, `would exclude:`,
