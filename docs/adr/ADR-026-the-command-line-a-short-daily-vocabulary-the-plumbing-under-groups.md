@@ -1569,17 +1569,16 @@ a file.
   commit hooks, as `init`'s draft does before the landing, a hook Tessera did not write kept as section 2.18 keeps
   it, so that the first configuration's commit is judged on this route too.
 - **`<path>`** is a folder of the working tree, relative to the working directory, written as `tessr adopt` takes
-  a path. It is refused `E-DECLARE-PATH` when it is no folder, when it is the repository root or lies under `.git`
-  or `.tessera`, or when it holds a tab or a line break. Any defect of the configuration the write would give, a
+  a path. It is refused `E-DECLARE-PATH` when it is no folder, when it lies under `.git` or
+  `.tessera`, or when it holds a tab or a line break. Any defect of the configuration the write would give, a
   folder inside another Registry's storage among them (UGD-15, S3), is refused as `tessr setup validate --worktree` refuses
   it, with its code and its `next:`, and nothing is written.
-- *Amended* (built on 2026-11-29; RUL-182.1): **`.` is a path.** `tessr setup declare .` declares a Registry at the
+- **`.` is a path** (RUL-182.1). `tessr setup declare .` declares a Registry at the
   repository root with `candidates = "named"` (ADR-5.2) and the template `setup detect` proposes over the markdown
   files directly at the root, or `{PREFIX}-{n}.md` with no numbered file there. Its key is `--key`, else the key
   section 2.14's list gives the prefix the names state, else that prefix in lowercase; with no prefix stated and no
   `--key`, it is refused `E-DECLARE-PREFIX`, its `next:` naming both `--key` and `--prefix`, since the root has no
-  last component to take a key from. `E-DECLARE-PATH` is no longer raised for the root, and stays for a file, a
-  missing folder, `.git`, `.tessera`, a tab and a line break.
+  last component to take a key from.
 - *Amended* on 2026-12-06 (RUL-199): **`--candidates`, and the folder that holds
   another numbering.** `tessr setup declare <path> --candidates named` writes `candidates = "named"` in the storage
   table (ADR-5.2), and `--candidates all` writes no line, whatever the draft would propose. A value other than the
