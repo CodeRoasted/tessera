@@ -12,6 +12,7 @@ import pytest
 
 from support.drafted import cache
 from support.ledgerlanded import intact, land, write_lf
+from support.restore import HEADER, LEXICON, NAMES_REGISTRIES
 from support.view import ok
 from support.world import write_sitecustomize
 from tessr.foundation import deal
@@ -143,16 +144,25 @@ def refused_as_a_defect(world, remote, repo, sentence: str, *command: str) -> No
 
 
 FAULTS = [(COUNTER, "lambda *_: 0"), (FOLLOWING, "lambda counter, passed=(): iter([counter])"),
-          (TAKEN, "lambda self, rows: _importlib.import_module('tessr.registries.granting').Taken(rows[0], rows[0], False)"),
+          (TAKEN, "lambda self, rows: rows and _importlib.import_module('tessr.registries.granting').Taken(rows[0], rows[0], False) or None"),
           (PASSED, "lambda self, start, given: frozenset(given)"), (ENTRIES, "lambda rows: b''")]
 
 
-@pytest.mark.parametrize("command", [("mint", "adr", "Five"), ("adopt", "docs/adr/notes.md")], ids=["mint", "adoption"])
+@pytest.mark.parametrize("command", [("mint", "adr", "Five"), ("adopt", "docs/adr/notes.md"), ("draft", "stop")],
+                         ids=["mint", "adoption", "validation"])
 def test_a_fault_under_each_contract_stops_the_act_before_its_push(world, command):
     # refs: AC-draft-ba1fe3-3
     remote, a = intact(world)
-    write_lf(a / "docs/adr/notes.md", "# Notes\n")
-    world.git(a, "add", "-A")
+    if command == ("draft", "stop"):
+        world.git(a, "checkout", "-q", "-b", "drafting")
+        ok(world.tessr(a, "draft", "start"), "draft start")
+        ok(world.tessr(a, "mint", "adr", "Drafted"), "a drafted mint")
+        world.commit_all(a, "a draft")
+        plan = ok(world.tessr(a, *command, "--plan", "--json"), "the plan").json()
+        command = (*command, "--digest", plan["sync"]["digest"])
+    elif command[0] == "adopt":
+        write_lf(a / command[1], "# Notes\n")
+        world.git(a, "add", "-A")
     for name, fault in FAULTS:
         planted(world, a, under(name, fault))
         refused_as_a_defect(world, remote, a, SENTENCES[name], *command)
@@ -160,6 +170,35 @@ def test_a_fault_under_each_contract_stops_the_act_before_its_push(world, comman
     refused_as_a_defect(world, remote, a, CHILD, *command)
     planted(world, a, "")
     ok(world.tessr(a, *command), "with no fault")
+
+
+START = """
+import tessr.registries.ledger as _ledger
+_built = _ledger.build_initial
+_ledger.build_initial = lambda git, registry, prefix, counter, *rest, **named: _built(git, registry, prefix, 0, *rest, **named)
+"""
+RESET = """
+import tessr.registries.ledger as _ledger
+_built = _ledger.build_reset
+_ledger.build_reset = lambda git, registry, parents, counter, *rest, **named: _built(git, registry, parents, 0, *rest, **named)
+"""
+
+
+def test_a_ledger_whose_rows_pass_its_counter_is_neither_started_nor_reset(world):
+    # refs: AC-draft-ba1fe3-3
+    remote = world.seeded_remote(NAMES_REGISTRIES, {LEXICON: HEADER, "docs/decisions/DEC-1.md": "# DEC-1 — One\n"})
+    a = world.clone(remote, "a")
+    planted(world, a, START)
+    refused_as_a_defect(world, remote, a, "a Ledger starts with each number once, and none above its counter", "setup", "converge")
+    planted(world, a, "")
+    ok(world.tessr(a, "setup", "converge"), "with no fault")
+    land(world, a, "a number that the reset counts from", {"docs/decisions/DEC-9.md": "# DEC-9 — By hand\n"})
+    digest = ok(world.tessr(a, "ledger", "reset", "decisions", "--plan", "--json"), "the plan").json()["digest"]
+    reset = ("ledger", "reset", "decisions", "--confirm", "decisions", "--digest", digest)
+    planted(world, a, RESET)
+    refused_as_a_defect(world, remote, a, "a reset gives each number once, and none above its counter", *reset)
+    planted(world, a, "")
+    ok(world.tessr(a, *reset), "with no fault")
 
 
 def test_a_number_that_landed_is_given_to_nobody_by_a_broken_judge(world):

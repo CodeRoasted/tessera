@@ -4,11 +4,14 @@ tessr, and gives the Prompt hint nothing to say. One broken under `foundation` o
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 
 import pytest
 
+from support import question
+from support.drafted import drafted_fixture
 from support.view import ok
 from support.world import local_repo_with, write_lf, write_sitecustomize
 from tessr.foundation import deal
@@ -99,6 +102,7 @@ def test_a_contract_broken_in_the_engine_is_a_defect_of_tessr(world):
     clone = repo(world)
     planted(world, clone, SHOWN, engine=True)
     refused_once(world.tessr(clone, "brief", "DEC-9"), SENTENCE)
+    ok(world.tessr(clone, "system", "engine", "stop"), "its last line of the log breaks the contract too")
 
 
 def test_a_citation_that_the_judge_follows_nowhere_breaks_its_contract(world):
@@ -124,3 +128,39 @@ def test_an_act_that_was_done_before_the_contract_broke_is_told_with_its_numbers
     after = world.tessr(clone, "mint", "dec", "Four")
     refused_once(after, "planted")
     assert "a failure after mint completed (its effect happened" in after.err, after.err
+
+
+def test_after_each_kind_of_act_the_command_tells_whether_it_was_done_and_for_which_numbers(world):
+    # refs: AC-draft-ba1fe3-3
+    remote, a = drafted_fixture(world)
+    write_lf(a / "docs/decisions/later.md", "# Later\n")
+    planted(world, a, SHOWN, engine=False)
+    refused_once(world.tessr(a, "adopt", "docs/decisions/later.md", "--plan"), "the engine had answered no act")
+    refused_once(world.tessr(a, "adopt", "docs/decisions/none.md"), "the engine refused adopt, E-ADOPT-MISSING")
+    refused_once(world.tessr(a, "adopt", "docs/decisions/later.md"), "adopt was done, for DEC-6")
+    planted(world, a, "pass", engine=False)
+    world.commit_all(a, "adopted")
+    world.git(a, "checkout", "-q", "-b", "drafting")
+    ok(world.tessr(a, "draft", "start"), "draft start")
+    for act in (("mint", "decisions", "One"), ("mint", "decisions", "Two"), ("mint", "lexicon", "Hedge")):
+        ok(world.tessr(a, *act), " ".join(act))
+    world.commit_all(a, "drafts")
+    digest = ok(world.tessr(a, "draft", "stop", "--plan", "--json"), "the plan").json()["sync"]["digest"]
+    planted(world, a, SHOWN, engine=False)
+    told = world.tessr(a, "draft", "stop", "--digest", digest)
+    refused_once(told, "stop was done, for ")
+    assert set(re.findall(r"\b(?:DEC|LEX)-\d+", told.err)) == {"DEC-7", "DEC-8", "LEX-3"}, told.err
+
+
+@pytest.mark.xfail(strict=True, reason="`_act_done` takes an answer that only asks (`ask`, with no `error`) for an act done")
+def test_a_question_of_init_is_not_told_as_an_init_that_was_done(world, monkeypatch):
+    # refs: AC-draft-ba1fe3-3
+    clone = world.repo("fresh")
+    (clone / "docs/adr").mkdir(parents=True)
+    write_lf(clone / "docs/adr/001-a.md", "# One\n")
+    world.commit_all(clone, "a document")
+    monkeypatch.setattr(question, "CONSOLE", question.CONSOLE + "    " + SHOWN + "\n")
+    told = question.at_a_console(world, clone, "init")
+    refused_once(told, SENTENCE)
+    assert not (clone / ".tessera/registries.toml").exists()
+    assert "init was done" not in told.err, told.err
