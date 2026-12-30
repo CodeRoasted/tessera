@@ -125,5 +125,10 @@ def test_the_wheel_holds_the_copy_and_its_licence_and_needs_nothing(deal_copy, t
         names = set(wheel.namelist())
         metadata = wheel.read(next(name for name in names if name.endswith(".dist-info/METADATA"))).decode("utf-8")
         assert {f"tessr/foundation/deal/{name}" for name in deal_copy.FILES} <= names
-        assert wheel.read("tessr/foundation/deal/LICENSE") == (deal_copy.COPY / "LICENSE").read_bytes()
+        notice = (deal_copy.COPY / "LICENSE").read_bytes()
+        assert wheel.read("tessr/foundation/deal/LICENSE") == notice
+        [listed] = [name for name in names if name.endswith(".dist-info/licenses/src/tessr/foundation/deal/LICENSE")]
+        assert wheel.read(listed) == notice
+    assert "License-Expression: BUSL-1.1 AND MIT-0 AND Unicode-3.0 AND MIT\n" in metadata
+    assert "License-File: src/tessr/foundation/deal/LICENSE\n" in metadata
     assert "Requires-Dist" not in metadata

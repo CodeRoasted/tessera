@@ -29,5 +29,5 @@ version's text.
 
 ## Licence
 
-The wheel is under BUSL-1.1, with parts under MIT-0 and Unicode-3.0; see
+The wheel is under BUSL-1.1, with parts under MIT-0, Unicode-3.0 and MIT; see
 [LICENSE](https://github.com/CodeRoasted/tessera/blob/main/LICENSE).
