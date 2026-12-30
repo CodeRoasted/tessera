@@ -264,6 +264,9 @@ class RecordedDocuments:
         """Whether an entry was given under the title, or a text of that title is recorded for one."""
         return bool(self._with_title(title))
 
+    def with_text(self, blob: str) -> set[int]:
+        return set(self._with_text(blob))
+
     def of_text(self, blob: str) -> int | None:
         """The one entry that the text is recorded for; None for none, or for two."""
         return _alone(self._with_text(blob))

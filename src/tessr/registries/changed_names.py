@@ -65,6 +65,22 @@ class Reading:
                     out[title] |= numbers
         return out
 
+    def allows(self, path: str, number: int) -> bool:
+        """Whether the file at `path` can be the document of `number`: nothing says that it is another one's, nor that it
+        is one of several others'."""
+        owner, blob = self.of(path), self.blobs.get(path)
+        if owner is not None or blob is None:
+            return owner in (None, number)
+        if among := self._among(path):
+            return number in among
+        return not any(number in others and not any(self.names.get(each) == at for each in others)
+                       for at in self.blobs if at != path and len(others := self._among(at)) > 1)
+
+    def _among(self, path: str) -> set[int]:
+        """The Entries whose text the file at `path` holds."""
+        blob = self.blobs.get(path)
+        return self._texts.get(blob, set()) | self.judgement.recorded.with_text(blob) if blob else set()
+
     def of(self, path: str) -> int | None:
         """The one Entry whose document the file at `path` is, None where nothing says one."""
         blob, recorded = self.blobs.get(path), self.judgement.recorded
@@ -208,7 +224,7 @@ class ChangedNames:
 
     def accepts(self, number: int, path: str) -> bool:
         if number in self.strayed:
-            return self.stands.get(number) == [path] and path in self.judgement.unregistered
+            return self.stands.get(number) == [path] and (path in self.judgement.unregistered or path in self.astray)
         entry = self.judgement.entries.get(number)
         return entry is not None and entry.state == FOLLOWED \
             and (entry.path == path or path in self.questioned.get(number, ()))
@@ -217,7 +233,7 @@ class ChangedNames:
         if self.reading is None:
             return True
         own = self.stands.get(number, [])
-        return path not in self.inherited and self.reading.of(path) in (None, number) and (not own or path in own)
+        return path not in self.inherited and self.reading.allows(path, number) and (not own or path in own)
 
     def offers_alone(self, number: int, path: str) -> bool:
         return self.offers(number, path)
@@ -229,7 +245,7 @@ class ChangedNames:
             return []
         owner = self.reading.of(path)
         return [entry for number, entry in unbound.items()
-                if (number == owner if owner is not None else not self.stands.get(number))]
+                if (number == owner if owner is not None else not self.stands.get(number) and self.reading.allows(path, number))]
 
     @cached_property
     def inherited(self) -> frozenset[str]:
@@ -397,12 +413,14 @@ class ChangedNames:
     def _next(self, number: int) -> str:
         if number not in self.taken:  # git followed it to another's document
             own = self.stands.get(number, [])
-            if len(own) == 1 and own[0] in self.judgement.unregistered:
+            if len(own) == 1 and (own[0] in self.judgement.unregistered or own[0] in self.astray):
                 return command("tessr relink", [self._id(number), own[0]])
             return f"put {self._id(number)}'s file back at {in_next(self.left(number), 'its name')}, or end it: tessr retire {self._id(number)}"
-        path, _ = self.taken[number]
+        path, other = self.taken[number]
         if self.reading.behind(path):
             return self.merge_next
+        if any(each != path for each in self.stands.get(other, [])):  # the name's own document moved too: nothing was rewritten
+            return self.renamed(path)
         move = self.renamed(path, chosen=True)
         named = in_next(path, "the file")
         return f"if {named} was renamed: {move}; if its text was written there: give {named} a title of its own"
