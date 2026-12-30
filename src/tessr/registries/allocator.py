@@ -509,7 +509,7 @@ class Allocator:
         words = [f"update {ref} {oid} {held.get(ref, '0' * len(oid))}" for ref, oid in listed.items() if held.get(ref) != oid]
         words += [f"delete {ref} {oid}" for ref, oid in held.items() if ref not in listed
                   and (not ref.startswith(ledgers) or ref in gone)]
-        if words and self.git.run("update-ref", "--stdin", input_bytes="".join(f"{word}\n" for word in words).encode()).returncode != 0:
+        if words and self.git.run("update-ref", "--stdin", input_bytes="".join(f"{word}\n" for word in words).encode("utf-8", "surrogateescape")).returncode != 0:
             raise MarkMoved
 
     def _elsewhere(self) -> tuple[str, ...]:
@@ -1225,6 +1225,8 @@ class Allocator:
         of its own while it waited to be published, and the remote now holds, is deleted: `own`, those refs (`own_refs`),
         where the caller has read them."""
         marks, heads = self.marks(), self._ledgers_of(listed)
+        if refused := self.refusals(listed, marks):  # each Ledger moves alone: one that went back holds no other
+            self.take({ref: oid for ref, oid in listed.items() if ref.removeprefix(self._view_prefix()) not in refused}, ())
         self.verify(listed, marks)
         refs = {} if self.state.local_mode else self.own_refs() if own is None else own
         waiting = self.own_ledgers(refs)[0]
