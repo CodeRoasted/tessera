@@ -2667,18 +2667,19 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   command of that position whose name is within an edit distance of 2 (an insertion, a deletion, a substitution or a
   swap of two adjacent letters each counting 1), at most three, nearest first, then by name. With none, no line.
 - **A blank gives nothing** (AC-draft-48361a-1). A line writes in angle brackets what only its reader knows, `<path>` or
-  `"<title>"`. An operand, or an option's value, that is still one such blank is refused `E-CLI-USAGE`, by every
-  command, `--plan` and `--json` included, before an engine starts or a file is read.
+  `"<title>"`. An operand, or an option's value, that is still one is refused `E-CLI-USAGE` by every command that writes,
+  `--plan` included, before an engine starts or a file is read. A command that only reads finds nothing by itself.
   - **A blank is the whole argument**: `<`, one character or more, `>`, with no other `<` or `>` between, spaces at its
-    two ends apart. So `Use <T> in types` is a title, and `docs/<name>.md` is judged as the path it is.
-  - **Two commands take one**, since they search a text and write nothing: `tessr find` and `tessr system hint`. So
-    does `tessr system complete`, whose words are being typed.
-  - **The limit:** a title that is one tag alone, `<podName>`, is refused at `mint`: write a word beside it. In 127
-    public repositories, one title of 140,784 reads so.
-  - **One door, the command line.** Only a pasted line leaves a blank: the protocol and the editor take the text sent.
-  - **What breaks if this is wrong.** `tessr mint adr "<title>"`, pasted as printed, gave ADR-1 for good, and `tessr
-    retire ADR-1 --force --reason "<why>"` recorded `<why>`. **Rejected:** the list of the blanks that Tessera prints,
-    since an agent also writes its own, `<your title>`.
+    two ends apart. So `Use <T> in types` is a title.
+  - **These only read**: `check`, `brief`, `find`, `status`, `explain`, `resolve`, `setup validate`, `kb verify`, `kb
+    text` and `system`. Every other command writes.
+  - **No name is lost**: a declared name begins and ends with a word character (`E-NAME-SHAPE`), so no Ledger holds
+    `<br>`. A document so titled ends by its id.
+  - **The limit:** a title or a reason that is `<T>`, `<podName>` or `<=>`, whole, is refused: write a word beside it.
+    In 127 public repositories, one title of 140,784 reads so.
+  - **One door, the command line.** The protocol and editor take the text sent.
+  - **What breaks if this is wrong.** `tessr mint adr "<title>"`, pasted as printed, gave ADR-1 for good. **Rejected:**
+    the list of the blanks that Tessera prints, since an agent also writes its own.
 - **What breaks if this is wrong.** A `next:` is the one line an agent obeys without reading further. False, it
   sends the agent to `git diff` on an untracked file, to "land it first" with no command, to a `--plan` that refuses,
   or to declare a Global registry for a padded id, and the agent either stops or invents the step.
