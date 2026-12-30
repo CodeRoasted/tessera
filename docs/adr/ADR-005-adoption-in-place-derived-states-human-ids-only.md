@@ -193,7 +193,7 @@ guessing which file a vanished one became.
     candidates name the key and the root, UGD-15's S3 and S14 read candidates, UGD-16.1's step 3 says that a file the
     template does not number is a candidate under `"all"` alone, UG-2.1 names the refusal, and UGD-2 the proposal.
     AC-465 holds the test.
-- **A name never contradicts its id, and no file is renamed for its number** (AC-draft-38e81b-3; decided, not built). A file whose
+- **A name never contradicts its id, and an adoption renames no file** (AC-draft-38e81b-3; decided, not built). A file whose
   name bears a number (ADR-4.2) is adopted where it is, at that number, whatever stands around it.
   - **`candidates = "numbered"`**, the third value of the key, says that every markdown file under the path whose
     name holds a number is a record. The files that the template names are records too, and no other file is one. An
@@ -201,11 +201,14 @@ guessing which file a vanished one became.
     folder, as `"all"` is. Two files of one number are asked about as under one template, whatever their styles.
   - **A number that the declaration does not read is said, and never taken away in silence.** The adoption of a folder,
     and the commit hook's, adopt the other files and print one line for these. It counts them, names the first with the
-    number that its name holds, and names the ways out: declare `"numbered"`, exclude the file, or adopt it by its
-    path. `check`, `init` and `setup detect` name the same ways out.
+    number that its name holds, and names the ways out: declare `"numbered"`, exclude the file, or adopt it by its path.
+    Whoever runs `check`, `init`, `setup detect` or a commit that brings the file is told the same.
   - **The file's own path is the person's word.** `tessr adopt <path>` gives such a file the next number, and its line
     says `(not numbered: the name holds 4)`. So it is for `eip-1.md` in a Registry of prefix `ERC`, and for
-    `oauth2-flow.md`. The refusal `E-ADOPT-NAME-NUMBER` goes, and so do the rename lines of `setup detect`.
+    `oauth2-flow.md`. The refusal `E-ADOPT-NAME-NUMBER` goes, and so do the rename lines of `setup detect`. The Ledger
+    keeps that word: where `"numbered"` is declared later, by an answer or by hand, the file is still that Entry, and no
+    name read by `"numbered"` contradicts an Entry at a place whose name held the same number when it was recorded. The
+    number in its name goes to nobody.
   - **A dated name states no number** (ADR-4.2): it is adopted under the counter's next number, and its plan line reads
     `would adopt <id> <path> (not numbered: a date)`.
   - **Why aside, and not refused.** `part-2.md` holds a number as `eip-1.md` does, and may be a record. Refused, it
@@ -300,7 +303,7 @@ guessing which file a vanished one became.
       N's history starts after D, as every number's does after the Horizon. The document that states N after D is N's
       one document, adopted when B's tree holds it and recorded removed when it does not. Where no document states N
       after D, no row records it, and a grant by the counter passes over N all the same (ADR-2.2): one document at least
-      had it. Only that document, brought back with the content that D removed, is adopted at N (ADR-2.2, AC-draft-38e81b-2;
+      had it. Only that document, brought back with the text that D removed, is adopted at N (ADR-2.2, AC-draft-38e81b-2;
       decided, not built). Every other number is read as before, and the Horizon does not move.
       - **D is the commit that deleted the number's earlier document**: a first-parent commit of the Default branch
         whose diff against its first parent deletes a path stating N, the removing commit of the rule above. An entry
@@ -381,10 +384,12 @@ guessing which file a vanished one became.
     difference for a durable Registry: absent a declared Cite-from policy, no place admits it. A Citation of it resolves
     from a place the Registry's declared `shape.cited_from` admits, is listed in history (ADR-7.2), and is refused
     `E-CITE-REMOVED` everywhere else, naming the removing commit; `resolve` refuses `E-RESOLVE-REMOVED`; `brief` prints
-    its last text. Removal by deletion stays a Temporary registry's alone: in a durable Registry, a file deleted after
-    its Ledger exists is unbound, as before, until a person retires it. In a durable Registry, the adoption of the same
-    document brought back returns its row to `active` (AC-draft-38e81b-2; decided, not built), and a reset that joins two histories
-    keeps the later of the two acts.
+    its last text. Removal by deletion stays a Temporary registry's alone: in a durable Registry, an Entry's file
+    deleted after its Ledger exists is unbound, as before, until a person retires it. A file written by hand, landed,
+    deleted and never adopted leaves a removed number (ADR-2.2). In a durable Registry, the adoption of the same
+    document brought back returns its row to `active` (AC-draft-38e81b-2; decided, not built), by a `Grant` and an act `return
+    <n>`. A row returns at most once, since an Entry's deletion leaves it unbound. So a reset that joins two histories
+    keeps it active where either holds the return.
   - **The projection decides it.** `check` judges a declaring commit's absent Ledger by the same function (ADR-8.2),
     with B the newest commit of the default branch's first-parent chain that the Judged tree contains (the Judged
     tree's own commit when it is on that chain) and the Judged tree's files in place of B's. A Citation of a removed
@@ -471,7 +476,7 @@ guessing which file a vanished one became.
     commit.
 - **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id", which keeps every
   Citation through a refactor, and gives a number back to the landed document that states it, ADR-2.2); `retire <id>`
-  (the number is never given to another unless the Horizon moves past it, ADR-6.2, the file is not touched, and only
+  (the number is never given to another while its Ledger stands, ADR-2.2, the file is not touched, and only
   `tessr ledger restore` returns the Entry, to the same number: RUL-180, ADR-34.2.3); and the exact move, which git
   proves. A document that a branch adds at a number's place is the Entry's when it has the text or the title recorded
   for that number (RUL-13; *A place keeps its Entry's document*, below). Nothing else is inferred: no similarity
@@ -805,7 +810,9 @@ guessing which file a vanished one became.
 - **A place keeps its Entry's document.** Two branches can each write `COIN-3`: one minted it, the other counted the
   rows and typed it. Whichever lands second must not take the number. The rule judges the places that say only the
   number: a file that a `file_name` with no `{title}` names, and a row keyed by its id. Any other name says the title
-  too, so a second document does not land on it by accident.
+  too, so a second document does not land on it by accident. Where the default branch holds no file at the place, the
+  rule judges it whatever its name (AC-draft-38e81b-2; decided, not built): a text written there after a deletion is the Entry's by
+  its text or its title alone.
   - **The rule.** (1) A document that the branch has from the default branch, from its fork or by a merge, is the
     Entry's: left as it was, whatever the default branch made of it since, or edited in any way. (2) A document that the
     branch added there itself is the Entry's when it has the text or the title recorded for the number, or had one of
@@ -813,7 +820,8 @@ guessing which file a vanished one became.
     branch holds, or has held, at the place. (3) Any other is another document, and binds nothing.
   - **The title** is the one every read gives the document, and the texts are compared as bytes. Titles are compared
     with each run of blanks, control characters and line separators written as one space. Where one side has no title,
-    the rule cannot know, and nothing is judged.
+    the rule cannot know, and nothing is judged. At a place that the default branch emptied, what the rule cannot know
+    binds nothing, and the author says it with `tessr relink`.
   - **The branch's history** is read back from the judged tree to the default branch's commit. This is the one point
     where the rule reads a branch's commits, so it is where a judge is told the commits that a rebase, an amend or a
     squash replaced. Told those commits, the walk reads them too, and rule (1) does not cover a document that they show

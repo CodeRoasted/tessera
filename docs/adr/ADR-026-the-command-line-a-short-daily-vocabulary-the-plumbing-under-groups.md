@@ -2110,9 +2110,10 @@ marked decided, not built.
     {PREFIX}-{n}.md does not read: adr002-x.md as 2, adr003-y.md as 3, adr005-z.md as 5. Take each number from its name?
     The next document would be ADR-6. [y/N]`. A yes writes `candidates = "numbered"`, or, for the dates, the template.
   - **With no answer, nothing is taken.** Enter, `--defaults` and a run with no terminal write neither, and print one
-    line with the facts of the question and the key to write.
-  - **It is not asked** where the reading would give one number to two files, where an Entry has another number, or at
-    the root. One line says which.
+    line with the facts of the question and the key to write. An agent asks its human before it writes that key, and the
+    instructions of `tessr setup agents` say so.
+  - **It is not asked** where the reading would give one number to two files, or at the root. One line says which. A
+    file that is an Entry already is not counted, whatever its number.
   - **One numbered document makes no Registry.** A folder that `init` does not know by name and that holds one is told
     on one line, all such folders together, and never asked about. A folder that it knows, `docs/adr`, is drafted
     with one record or none, as before: `adr-tools init` leaves exactly one, `0001-record-architecture-decisions.md`.

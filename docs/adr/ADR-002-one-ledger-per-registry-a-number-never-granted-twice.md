@@ -1074,10 +1074,13 @@ discover it at merge.
 
   - **Two causes, one act each.** Nothing in the clone tells a number written by hand from a lost grant, so the `next:`
     puts the condition first. The claim is ADR-26.2.21's. Where the greatest number's file is gone, there is nothing to
-    adopt, and the second clause reads `if it was written by hand, land it as reused: [registries.adr.reused] 7 =
-    "<the commit that removed it>" in .tessera/registries.toml`. `tessr explain E-ALLOC-LANDED` says how to know: whoever
-    landed the number runs `tessr system fetch` in the clone that did it. Refused `E-ALLOC-REGRESSION` there, the Ledger
-    lost grants, and that refusal's `next:` repairs it. It also says that a draft waits for neither.
+    adopt, and the second clause reads `if it was written by hand, land it as reused: [registries.adr.reused] 7 = "<the
+    commit that removed it>" in .tessera/registries.toml`. The line gives 7 to nobody, so the clause is to read `if it
+    was written by hand and is gone for good, land the line that keeps 7 from every document: …`, then `; if you want it
+    back: git restore --source=<that commit>^ -- <its path> && tessr adopt <its path> --plan` (AC-draft-38e81b-2; decided, not
+    built). `tessr explain E-ALLOC-LANDED` says how to know: whoever landed the number runs `tessr system fetch` in the
+    clone that did it. Refused `E-ALLOC-REGRESSION` there, the Ledger lost grants, and that refusal's `next:` repairs
+    it. It also says that a draft waits for neither.
   - **A mistake is not claimed**, since a claim is for good: a `9000-…md`, or a bare year, `2024-roadmap.md`. The same
     `tessr explain` names the ways out. The file is listed in `registries.<key>.storage.exclude`, which one landing
     settles whether the file stays or goes: neither C's tree nor its history is then read there. Or it is deleted, then
@@ -1103,39 +1106,53 @@ discover it at merge.
     validation, and the `--plan` of each, take the next number that no document of C bears or holds in its name, in the
     Registry's storage, C being the Default branch's commit above. So a number that the declaration does not read is
     passed over too, and so is that of a `.mdx`, `.markdown`, `.rst`, `.adoc`, `.txt` or `.mediawiki` file, or of an
-    excluded one. An image's is not. The counter never moves to such a number, nothing is refused, and the act says once
-    which numbers it stepped over and why. A name read wrongly here costs one number that nobody gets.
+    excluded one while it stands. An image's is not. An exclusion says that the file is no document of the Registry, so
+    once the file is gone its number is free. The counter never moves to such a number, nothing is refused, and the act
+    says once which numbers it stepped over and why. A name read wrongly here costs one number that nobody gets.
   - **A number that the declaration reads, landed above the counter, still refuses the act** (`E-ALLOC-LANDED`). An act
     that steps over a number is judged by the one it would have had without that step.
   - **The read-back compares these numbers too.** Where a file landed between the fetch and the push, and its name holds
     a number just given to another document, the act is refused as for a number that landed. A file that lands after the
     act has reported comes second, and its adoption is refused.
   - **A removed number is never given again, not by an adoption either** (RUL-draft-38e81b-6, AC-draft-38e81b-2; decided, not
-    built). One document has it, for ever, whether the Ledger recorded its removal or the Default branch's history alone
-    shows it, and whether it stands above the counter or below. An act that claims it for another file is refused
-    `E-ADOPT-NUMBER-TAKEN`, even where the same act claims the greatest number that landed. The history read of ADR-5.2
-    already knows the file and its content.
-    - **The same document keeps its number**, and no likeness decides that it is the same. An Entry whose file is gone
-      is known by the Ledger's record of its place: a file back at that path is the Entry, edited or not. At another
-      path, a person says so (`tessr relink`). A removed number is known by the bytes: a file whose name bears it, and
-      whose git blob is the last one that the Ledger or the history holds for it, is adopted at it.
-    - **A document brought back with an edit** is another text, and nothing proves that it is the same document. The
-      refusal gives the way: bring it back as it was, adopt it, then edit it. No declaration is needed.
-    - **What an honest user loses.** A successor can no longer be written under the number of a file that was deleted,
-      adopted or not. It takes the next number.
-    - **`reused` gives no removed number** once the Ledger exists. It says what the history did before the first Ledger
-      (RUL-199.1), and which number a mint passes over.
+    built). One document has it, for ever, above the counter or below. An act that claims it for another file is
+    refused `E-ADOPT-NUMBER-TAKEN`, even where the same act claims the greatest number that landed.
+    - **The same document** is told by what is recorded for the number, its texts and its titles, as ADR-5.2 defines
+      them (*A place keeps its Entry's document*). No other definition exists, and a place alone proves nothing. An
+      Entry whose file is gone is that file again when it is back at its place with the text or the title. Any other
+      file there binds nothing, and a person says otherwise with `tessr relink`. A removed number returns with the text
+      alone, unchanged: its document had ended.
+    - **The Ledger holds what was removed.** A number that a document of C's history bore after the Ledger began, which
+      no file of C bears and no row holds, is the first such document's. Each commit of the Ledger, and `tessr setup
+      converge`, records it as removed, with its text and the commit that removed it, up to the counter. Above the
+      counter it stops the grant (AC-621), or a `reused` line holds it.
+    - **Neither the Horizon nor a clone's depth frees it.** The rows are read whatever the Horizon. A move of the
+      Horizon past a removal that no row and no `reused` line holds is refused, until the Ledger has recorded it. A
+      clone cut above the start in force does not hold what may have been removed. There each act that would give a
+      number, or claim one with no row, is refused `E-RESOLVE-SHALLOW`, with the fetch that brings the history. That
+      costs such a clone its mint, though the hook already refuses the commit there (`E-CHECK-SHALLOW`). A draft needs
+      none of it. The numbers of a Ledger that was purged stay as RUL-158.4 has them.
+    - **A document brought back with an edit** is another text. The refusal gives the way: bring it back as it was,
+      adopt it, then edit it. No declaration is needed.
+    - **What an honest user loses.** A successor can no longer be written under the number of a removed document. It
+      takes the next number.
+    - **After the first Ledger, `reused` gives a number to nobody** (RUL-199.1). A line of it says that a number above
+      the counter was written by hand and is gone, so that a mint passes over it.
     - **A Temporary registry is unchanged**: a removal is final there, and a task that comes back is a new one
       (ADR-16.2).
-    - **Not seen.** In a shallow clone, a removal before its oldest commit, where the Ledger has no row for it.
-  - **One pure function gives numbers.** `decide` takes what each name states, the Ledger's rows and counter, the
-    numbers that the history removed, and the act. It returns what is given, refused, asked and passed over, and it
-    reads neither git nor the disk. It alone can make a `Grant`. The two functions that write a new row in a Ledger,
-    `build_child` and `build_initial`, take grants and no number, so an act that goes round the rule has nothing to
-    write. `build_child` keeps every row of the head it is given, so no caller can drop one.
-  - **What is checked, and how far.** Every case of three files, three numbers and every act is enumerated.
-    The model `models/borne-numbers/BorneNumbers.tla` adds time: two clones, and a file that lands or is renamed by hand
-    between any two steps. Assumed: that git lists C's names as they are, and that the push honours its lease.
+  - **One pure function gives numbers.** `decide` takes the act, what each name states, the Ledger's rows and counter,
+    the numbers that the history shows removed, whether the clone holds that history, and, for each removed or unbound
+    number, its place and which file has its recorded text or title. It returns what is given, returned, refused, left
+    aside and passed over, and it reads neither git nor the disk. It alone can make a `Grant`. The two functions that
+    write a row in a Ledger, `build_child` and `build_initial`, refuse a new row, and a removed row that becomes active,
+    that no `Grant` names. So an act that goes round the rule has nothing to write. `build_child` keeps every row of the
+    head it is given, so no caller can drop one.
+  - **What is checked, and how far.** Three files, three numbers, every act, every state of a row and every recorded
+    text or title are enumerated. The model `models/borne-numbers/BorneNumbers.tla` adds time: files that land, are
+    renamed or are removed by hand between any two steps, and a Horizon that moves. Both leave out the numbers that
+    `reused` names and those that another head of the Ledger records, which are two more sets of taken numbers. The
+    model also leaves out a held Entry's own file, `retire`, `relink`, `restore`, a reset and a purge, as its heading
+    says. Assumed: that git lists C's names as they are, and that the push honours its lease.
   - **What it costs.** The numbers that C's names hold are read with the landed ones, in one listing, and kept by tree,
     so a second mint reads nothing again. A folder whose files all follow the declared naming prints nothing more.
   - **What breaks if this is wrong.** In a folder with `0001-a.md`, `0002-b.md`, `0003-c.md` and `ADR-004-queue.md`, a
@@ -1428,10 +1445,10 @@ discover it at merge.
   - **A Ledger rewound or replaced on the remote, whose lost numbers left nothing on the Default branch**, in a clone
     that never saw them: never landed, landed as a name of the Global registry, or as a row since removed. The remote is
     the one record of what it granted, and a file that states no number, or is gone with no history read (ADR-5.2),
-    shows none. Nor does a shallow clone show a file removed before its boundary, nor a moved Registry one removed from
-    its former folder. A clone that saw a lost grant refuses, and a number that landed stops the grant (section 2). A
-    copy of the whole remote put back from an older day takes the Default branch back too, and then a number that had
-    landed shows nowhere either.
+    shows none. Nor does a shallow clone show a file removed before its boundary (it will give no number: AC-draft-38e81b-2;
+    decided, not built), nor a moved Registry one removed from its former folder. A clone that saw a lost grant refuses,
+    and a number that landed stops the grant (section 2). A copy of the whole remote put back from an older day takes
+    the Default branch back too, and then a number that had landed shows nowhere either.
   - **A rewound Ledger put back by the printed push, from a clone that was behind.** The push puts back the newest head
     that clone saw, and asks nothing: a fresh clone already grants on the rewound Ledger. What a third clone saw above
     that head is given again, unless it landed.
