@@ -1308,80 +1308,83 @@ chain (a rebase); (f) under `--tree staged` and under `--tree staged --changed`,
 `HEAD`'s record holds every line of `HEAD` (after `check --tree HEAD`, rule 2 answers) or the index was deleted (the
 fallback answers, `HEAD`'s attributions restricted to the judged files).
 
-## AC-54 — Renamed in place, Address kept
+## AC-54 — A citation means a title, and a new title is asked
 
-Changing only the title of cited `### 4.1 Registry form`
-to `### 4.1 Naming`, body byte-identical, exits 0, and the index records "Naming" as the
-Citation's effective meaning; a second such rename in a later commit exits 0. Under the default
-form, an anchored cited heading `## Decision {#d4}` retitled with its body unchanged exits 0.
+Decided, not built: `check` still says nothing of a retitle that keeps the text.
 
-A Citation of `ADR-3.decision`, written while the heading read `## Decision`, survives an anchor added later: one
-commit makes the heading `## Decision {#decision}`, body unchanged, and a later commit retitles it `## The decision
-{#decision}`, body unchanged; `check` exits 0 at every commit, `tessr resolve ADR-3.decision` answers the anchored
-node, and no message of any commit says the body changed.
+`SPEC-2` holds `### 4.1 Registry form` and other sections of other titles, and a committed line cites `SPEC-2.4.1`. Each
+change is one commit, and is judged staged and committed alike:
+
+- the text of `4.1` changes, its title kept: `check` exits 0;
+- the title alone becomes `Naming`, or the title and the text change: `E-CITE-IDENTITY`, its message holding `cites
+  "Registry form"` and `"Naming"`, with the choice between `tessr fix renumber`, `tessr fix confirm` and taking the
+  Citation out;
+- `4.1` and `4.2` hold the text `To be written.`, and `4.1` is taken out, so that `4.2` takes its number: `E-CITE-IDENTITY`;
+- a cited one-line item `- D4. …` is reworded: `E-CITE-IDENTITY`;
+- the destination of a link in the title changes, and nothing else: `check` exits 0;
+- the heading gets an Anchor, `### 4.1 Registry form {#form}`, and nothing else: `check` exits 0 for a Citation of an
+  Address that it keeps.
+
+A Citation added in the commit of the change, naming the new `4.1`, is not refused.
 
 ## AC-55 — Followed to a new Address
 
-(a) Under the default form, renaming cited `## Decision` to
-`## Outcome`, body identical, refuses with `E-CITE-STALE` at the Citation, expected
-`ADR-3.outcome`; (b) under `SPEC`, renumbering cited `4.1` to `5.1` unchanged while another
-section takes `4.1` refuses with `E-CITE-STALE`, expected `SPEC-2.5.1`. In both, `fix
---plan` prints exactly that rewrite and leaves the tree, index and refs unchanged; `fix`
-writes it; `check` then exits 0; a second `--plan` is empty.
+Decided, not built: a label left in a title, and a section edited in the commit that moves it.
 
-## AC-56 — Unprovable change, named choice
+A committed line cites a section whose title stands once in its page. Each change is one commit. The Citation is
+`E-CITE-STALE`, expecting the Address where that title stands:
 
-Changing title and body of cited `4.1` in one commit,
-rewriting a cited one-line item `- D4. …` (its whole content is its title line, so its body is
-empty), and swapping two cited sections
-while editing both, each refuse with `E-CITE-IDENTITY` at every Citation of the changed node, naming
-the old and new titles and both commands. In the swap, only the two
-swapped sections refuse `E-CITE-IDENTITY`; a cited `D4` slot left byte-unchanged under a swapped
-parent is moved by the exact-match rule (the one node with its unchanged title and body, found at a
-new Address) and refused `E-CITE-STALE` with its new Address. `fix confirm SPEC-2.4.1` appends exactly the line
-`confirm\tSPEC-2.4.1\tRegistry form\tNaming\t<body>` to `.tessera/moves`, moves no Ledger ref, leaves the git index
-byte-unchanged, and `check` of the working tree then exits 0; in a copy of the fixture, `fix renumber SPEC-2.4.1=SPEC-2.7` rewrites
-every refused Citation and `check` exits 0. `fix confirm --plan` writes nothing. A Citation added
-in the same commit as the change, naming the new `4.1`, is not refused.
+- under `SPEC`, `4.1` becomes `5.1`, and another section takes `4.1`, the text of the cited one edited or not;
+- two cited sections exchange their numbers, and both texts change: each Citation follows its title;
+- under the default form, a section is inserted above `## 2. Errors`, which becomes `## 3. Errors`;
+- the page goes from the default form to numbered labels, `## 2. Errors` as written: `SPEC-1.2-errors` is expected to be
+  `SPEC-1.2`.
 
-## AC-57 — Confirmations outlive history rewrites
+`fix --plan` prints exactly that rewrite and leaves the tree, index and refs unchanged; `fix` writes it; `check` then
+exits 0; a second `--plan` is empty. `## 3 ways to fail` that becomes `## 4 ways to fail` is a new title: `E-CITE-IDENTITY`.
 
-A confirmation made on a feature branch for its
-re-pointed `4.1` keeps `check --tree default` at exit 0 after the branch is squash-merged, and
-after it is rebased then merged. `tessr fix confirm` appends exactly one line `confirm\t<address>\t<from-title>\t<to-title>\t<body>`
-to `.tessera/moves`, `<body>` the body hash of the node before the breaking step, and moves no Ledger ref,
-with the remote unreachable too; committed with the change, it covers the break in every tree that holds both;
-reverted with its commit, the break is `E-CITE-IDENTITY` again. With the working tree relocating a Registry, `fix confirm` judges with that configuration and writes its line, as
-`fix renumber` does. Its text is `would append to .tessera/moves: <line>` under `--plan`, and `appended to .tessera/moves:
-<line>` then `wrote .tessera/moves (not committed)` when applied; its JSON is `{"plan", "registry", "address",
-"lines"}`, with `"configuration"` on a plan. A confirmation whose line would share an Address, title and body with a `section` or `confirm` line of the file and name another target Address exits 1 with `E-MOVES-CONFLICT` before any write. One section retitled twice within its Entry, `One` to `Uno` then `Uno` to `Ein`, may hold two lines from `One` with one body, one to each title: no conflict, and each covers only the step that gives its title. Two `section` lines that move one section to one Address of another Entry under two titles, read through the Ledger's `map`, are still `E-MOVES-CONFLICT` at both. A `confirm` or `section` line whose `<body>` field is empty is `E-MOVES-LINE`:
-an empty body has a hash too.
+## AC-56 — A title that the page holds several times
 
-**A branch writes the lines its landing needs.** On `main`, `DEC-2` cites
-`DEC-1.keep`, titled `Retention`. Branch `edit-then-rename` edits that section's body in one commit and renames it
-`Expiry` with another body edit in the next; branch `rename-then-edit` renames it in place, body unchanged, in one
-commit and edits its body in the next:
-- on `edit-then-rename`, `tessr fix confirm DEC-1.keep` appends two lines, the one its own walk needs and the one
-  whose `<body>` is the section's body on `main`, and prints both; after a third commit that edits the section's
-  body again, as a validation's rewrite of Provisional ids does, `check` exits 0 on the branch, on the commit
-  `git merge --no-ff` makes on `main` and on the commit `git merge --squash` makes there, with no other command;
-- on `rename-then-edit`, `check --tree staged` exits 0 and prints the notice `tessr: notice[move]: branch
-  rename-then-edit renames DEC-1.keep, which docs/decisions/DEC-002-queue.md:3 cites: a merge or a squash will not
-  follow it until tessr sync writes its confirm line` then `  next: tessr sync`; the commit `git merge --no-ff` makes
-  on `main` is refused `E-CITE-IDENTITY`; after `tessr sync` on the branch, which appends one `confirm` line whose
-  `<body>` is the section's body on `main`, the notice is gone, and that merge commit and the squash each exit 0;
-- on a third branch, drafting, that renames the section in place, then edits its body to cite a Provisional id
-  `DEC-draft-<clone>-1` it minted, the validation of the draft (`tessr draft stop --digest`) grants the id, rewrites it
-  in that body and appends the one `confirm` line whose `<body>` is the section's body on `main`; the commit
-  `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere; when the
-  new title cites that id too, the line's `<to-title>` holds the Provisional id, never the final one, whatever number
-  the grant gives, and the same merge commit exits 0;
-- a branch that renames a cited section, writes its line with `tessr sync` or
-  `tessr fix confirm`, then moves the section to another Address: `tessr sync` exits 0, rewrites the Citation, writes no
-  `section` line, and the merge commit is clean; a Citation of the old Address that `main` added meanwhile is refused
-  `E-CITE-IDENTITY` there;
-- a branch that renames no cited section, or edits one without renaming it, gets no notice and no line from `sync`;
-  `sync --plan` prints the lines and writes none.
+Decided, not built.
+
+`DEC-1` holds two sections titled `Overview`, and a committed line cites the first. Each change is one commit:
+
+- another section of the page changes, and neither `Overview` does: `check` exits 0;
+- the text of the first changes: `E-CITE-IDENTITY`, whose `next:` also offers to give the section a title of its own;
+- the first is taken out, so that the second takes its Address: `E-CITE-IDENTITY`;
+- the second gets the text of the first: `E-CITE-IDENTITY`, and `tessr fix confirm` of that Address is `E-CONFIRM-STATE`,
+  its `next:` asking for a title of its own;
+- the first gets the title `Scope`, and `tessr fix confirm` answers: a later edit of its text is silent.
+
+After `tessr fix confirm` answers for the second case, `check` exits 0. The next change of that text is asked again.
+A second `Overview` added under a cited one whose text does not change in that commit asks nothing.
+
+## AC-57 — One answer is enough, and outlives a history rewritten
+
+Decided, not built: the line without a body, one line for each step, and the answers read one after the other.
+
+- **The line.** `tessr fix confirm SPEC-2.4.1` after a retitle appends exactly `confirm\tSPEC-2.4.1\tRegistry form\tNaming`
+  to `.tessera/moves`, moves no Ledger ref, with the remote unreachable too, and leaves the git index byte-unchanged.
+  `check` then exits 0. Where the page holds the title twice, the line ends with `\t<body>`, the body hash of the section
+  after the step. Its text is `would append to .tessera/moves: <line>` under `--plan`, which writes nothing, and
+  `appended to .tessera/moves: <line>` then `wrote .tessera/moves (not committed)` when applied; its JSON is `{"plan",
+  "addresses", "lines"}`, with `"configuration"` on a plan.
+- **One command.** Two commits retitle one cited section, `One` to `Two`, then `Two` to `Three`, and a third retitles
+  another: `tessr fix confirm` of the two addresses appends three lines, and `check` exits 0.
+- **It answers for everybody.** Another branch, older than the retitle, cites the section. Once it merges the change and
+  its line, `check` exits 0 there. The line reverted with its commit, the Citation is `E-CITE-IDENTITY` again.
+- **It outlives the landing.** On a branch, a cited section is edited, retitled and confirmed, then edited again, in one
+  commit each; on another, it is retitled and confirmed twice. `check` exits 0 on the commit that `git merge --no-ff` makes
+  on `main`, on the one that `git merge --squash` makes, and after a rebase, with no other command. No notice is printed on
+  the branch, and `tessr sync` appends no `confirm` line. So it is where the new title cites a draft that the validation
+  grants: the line holds the Provisional id.
+- **Old lines.** A line that 0.1.0.dev7 wrote, with the body before the step, answers as one without a body.
+- **Conflicts.** Two `section` lines, or a `section` and a `confirm` line, with one Address and title, the same body or
+  none, and different targets are `E-MOVES-CONFLICT` at both; so is, before any write, the command whose line would make
+  one. Two `confirm` lines are never in conflict. A `section` or `confirm` line whose `<body>` field is there and empty is
+  `E-MOVES-LINE`.
+- **`fix renumber`** of the refused Address rewrites every refused Citation, and `check` exits 0. With the working tree
+  relocating a Registry, `fix confirm` judges with that configuration, as `fix renumber` does.
 
 ## AC-58 — Refusals of the new verbs
 
@@ -2581,19 +2584,14 @@ tree declaring it as a File registry `docs/acceptance-criteria.md` with level-2 
 - so does each other document whose text would fall into another Entry's row or lose its title, and nothing is written:
   one that does not open with a level-1 ATX heading, one with content before it, one with a second level-1 heading or a
   setext heading at its top level, and one whose title heading holds nothing after its id;
-- **a section renamed in the step that changes the kind** (bytes compared counted from the Entry's root). With the
-  Entry `AC-14` holding `## Beta` over `### Beta detail`, and `NOTES.md` citing `AC-14.beta` before the change:
-  - one commit, made without the hook, that changes the kind and retitles that heading `### Gamma` in the file
-    makes the Citation `E-CITE-STALE`, renamed in place, expecting `AC-14.gamma`, its message naming that commit,
-    and `tessr fix` rewrites it; `resolve AC-14.gamma` names the section `### Gamma` inside row `AC-14`; the same
-    change staged is `E-CITE-STALE` too, naming `your change`;
-  - with the rename and the change of kind in two commits of the first-parent chain, a Citation of `AC-14.beta`
-    written on a branch forked before both, and merged after them, gets the verdict and the rewrite of the Citation
-    in `NOTES.md`: `E-CITE-STALE`, expecting `AC-14.gamma`;
-  - with `Beta body.` also rewritten in that one commit, the Citation is `E-CITE-IDENTITY`, as in a commit that
-    changes no kind: the Address leaves with the title, so the choice named is `tessr fix renumber`, and `tessr fix
-    confirm AC-14.beta` is refused `E-CONFIRM-STATE`; `tessr fix renumber AC-14.beta=AC-14.gamma` then records the
-    line `section`, `AC-14.beta`, `Beta`, `AC-14.gamma`, `Gamma` and, as its `<body>`, the body hash of `## Beta` as
+- **a section in the step that changes the kind** (decided on 2026-12-30, not built). With the Entry `AC-14` holding `##
+  Beta` over `### Beta detail`, and `NOTES.md` citing `AC-14.beta` before the change:
+  - one commit, made without the hook, that changes the kind and rewrites `Beta body.` leaves the Citation resolving, the
+    heading being `### Beta` in the file;
+  - one that changes the kind and retitles that heading `### Gamma` makes it `E-CITE-IDENTITY`, naming that commit, as a
+    commit that changes no kind does: the Address leaves with the title, so the choice named is `tessr fix renumber`, and
+    `tessr fix confirm AC-14.beta` is refused `E-CONFIRM-STATE`; `tessr fix renumber AC-14.beta=AC-14.gamma` then records
+    the line `section`, `AC-14.beta`, `Beta`, `AC-14.gamma`, `Gamma` and, as its `<body>`, the body hash of `## Beta` as
     written in `AC-14.md` before the commit;
 - **a prefix change and the change of kind**:
   - with the working tree also declaring `acceptance` under the prefix `REQ`, `registry migrate acceptance`, with
@@ -3621,10 +3619,10 @@ this path`, `found` is `a directory`. No door starts an engine, and `engine.log`
 
 In a repository whose `.git/info/attributes` holds `*.md text eol=crlf` (CR LF working-tree bytes over LF
 blobs, the shape of Windows' `core.autocrlf=true`), where `docs/plan.md` cites `DEC-3.decision` and a later
-commit renames that heading to `## Verdict` with its body unchanged, every file then checked out again:
+commit puts that section, unchanged, under a new heading `## Outcome`, every file then checked out again:
 `check --tree HEAD` in a fresh clone, in a clone that ran `check --tree worktree` first and in one that ran it
 with an editor buffer of `docs/plan.md` overlaid, prints byte-identical findings, exactly one `E-CITE-STALE`
-naming `DEC-3.verdict`, and exits 1; `check --tree worktree` on that clean checkout prints the same finding. The
+naming `DEC-3.outcome.decision`, and exits 1; `check --tree worktree` on that clean checkout prints the same finding. The
 same holds with `.git/info/attributes` holding `*.md filter=strip`, `filter.strip.clean` stripping trailing
 spaces, and the working-tree copy of the cited body carrying trailing spaces. After every judgement of the
 working tree, every derived-index record whose key holds a git blob id holds the value recomputed from `git
@@ -3635,16 +3633,12 @@ excluded from the working-tree judgement as from HEAD's. `tessr fix` under `filt
 refused `E-REWRITE-FILTER` naming `docs/plan.md`, with no byte of any file written; under `eol=crlf` alone it
 rewrites the Citation and every other line of the file keeps its CR LF.
 
-## AC-185 — A line-ending flip keeps a proof exact
+## AC-185 — A line-ending flip changes no text
 
-With `core.autocrlf=false` and no attributes, an Entry cited at `DEC-3.decision`, and one commit that renames
-`## Decision` to `## Verdict` and rewrites the whole Entry from LF to CR LF line endings, its text otherwise
-unchanged: `check --tree HEAD` exits 1 with exactly one `E-CITE-STALE` naming `DEC-3.verdict`, the finding the
-same rename gives without the flip; the same holds for a flip to bare CR, and for a flip in the commit that moves
-the cited section unchanged to another slot (R1, followed); a commit that only flips line endings leaves the
-Citation resolving silently; a commit that flips them, renames the heading and adds one character to the body
-gives `E-CITE-IDENTITY`. A node-facts record holds the same body hash for the LF, CR LF and bare-CR copies of one
-body.
+With `core.autocrlf=false` and no attributes, `DEC-3` holds two sections titled `Overview`, the first cited. A commit that
+rewrites the whole Entry from LF to CR LF, or to bare CR, leaves the Citation resolving silently. One that also adds a
+character to the text of the first gives `E-CITE-IDENTITY`. A node-facts record holds the same body hash for the LF, CR LF
+and bare-CR copies of one body.
 
 ## AC-186 — A checkout holds its commit's bytes
 
@@ -6681,11 +6675,7 @@ tracked `NOTES.md` cites `SPEC-1.1-frames`:
   `next:` opening `on each of these 2 lines, write the address you mean`, and `tessr fix` changes no file. With both
   addresses and a word written on each line, the change passes `check --tree staged`.
 - A branch `other` forked before it, holding a Citation of `SPEC-1.2-errors` introduced there, resolves before it
-  merges the change; after the merge, that Citation is `E-CITE-STALE`, expecting `SPEC-1.2`, its message `SPEC-1.2-errors
-  cites "2. Errors", which the form declared by commit <sha12> (<author>) gives the address SPEC-1.2, brought by merge
-  <sha12>`, the first <sha12> the form-change commit on `main` and never the merge commit of `other`, and `tessr
-  sync` rewrites it. A merge whose resolution writes the new form itself, neither parent declaring it, names that
-  merge as `the form declared by commit <sha12> (<author>)`, with no `brought by`.
+  merges the change; after the merge, that Citation is `E-CITE-STALE`, expecting `SPEC-1.2`, and `tessr sync` rewrites it.
 - The commit hook judges the form-change commit as a full check, `--changed` notwithstanding: with `NOTES.md` not
   among the staged paths, its `E-CITE-STALE` is still reported.
 - Over the same entries with a `{#<label>}` anchor on every non-root heading, and the working tree declaring one
@@ -6705,12 +6695,9 @@ tracked `NOTES.md` cites `SPEC-1.1-frames`:
   `ADR-1.D4` in an earlier commit, the working tree changing the syntax to `"{label}: "`: `tessr registry migrate adr`
   rewrites the heading `## D4: Decision` and appends `section\tADR-1.D4\tDecision\tADR-1.D4\tDecision\t<body>`,
   `<body>` the body hash of `Decision`, to `.tessera/moves`, and the commit passes `check --tree staged`. After it
-  lands, a commit that writes the heading `## D4: Choice` and a new body makes that Citation `E-CITE-IDENTITY`, its
-  message naming that commit; the same history with the line deleted gives the same verdict, the form step proven
-  without it, since `## D4. Decision` and `## D4: Decision`, each with the span its own form reads as the label
-  removed, are both `## Decision`, and the body is unchanged. A commit that writes `## D4: Choice` with the body
-  unchanged resolves it, with the line or without.
-- **A label written by hand is proven.** On a fixture whose default branch declares `specs` in the default form,
+  lands, a commit that writes the heading `## D4: Choice` makes that Citation `E-CITE-IDENTITY`, its message naming that
+  commit, with the line or without.
+- **A label written by hand is no part of a title.** On a fixture whose default branch declares `specs` in the default form,
   `docs/specs/SPEC-1.md` holding `## Frames` and `## Errors`, and `NOTES.md` citing `SPEC-1.frames`: the working tree
   declaring one heading rule `number` `"{label}. "`, the headings written `## 1. Frames` and `## 2. Errors` by hand,
   both staged, `check --tree staged` exits 1 with exactly one `E-CITE-STALE`, at that Citation, expecting `SPEC-1.1`,
@@ -6720,23 +6707,17 @@ tracked `NOTES.md` cites `SPEC-1.1-frames`:
   `E-CITE-IDENTITY`, with the named choice, unless a `section` line of the moves file covers it.
 - An `E-CITE-SECTION` names a code span in its `next:` only when a tracked path's file name equals the Citation's
   text, as `ADR-3.md` beside a file `docs/ADR-3.md`; no finding of this criterion's fixtures names one.
-- **A form step that cannot be proved.** In a repository whose history, after its readable boundary, holds a commit
-  that changed the form of `specs` and rewrote the heading `## 2. Errors` with no `section` line, a Citation of
-  `SPEC-1.2` written before that commit is `E-CITE-IDENTITY` with the named choice, unless a confirmation or a section
-  move covers the step; no older reading of the commits before the step is made.
 - **A form change that also relocated, in history.** In a repository whose history, after its readable boundary, holds
   one commit, made without the hook, that both moves `specs` from `docs/specs` to `docs/spec` and declares the heading
   rule `number` `"{label}. "`, the headings kept byte for byte, `check --tree HEAD` exits 1 with exactly one finding:
-  the Citation of `SPEC-1.2-errors` written before it is `E-CITE-STALE`, expecting `SPEC-1.2`, its message naming that
-  commit as `the form declared by commit <sha12> (<author>)`, the verdict the same history gives with the move and the
-  form change in two commits, and `tessr fix` rewrites it. The same commit also rewording `## 2. Errors` makes that
+  the Citation of `SPEC-1.2-errors` written before it is `E-CITE-STALE`, expecting `SPEC-1.2`, the verdict the same
+  history gives with the move and the form change in two commits, and `tessr fix` rewrites it. The same commit also rewording `## 2. Errors` makes that
   Citation `E-CITE-IDENTITY`, naming that commit, with the named choice. A change of storage kind that keeps the
   Document form keeps every verdict AC-126 pins. The same commit changing `specs` from a directory to a File registry
   with heading rows of level 2, in place of its move, its documents written as `registry migrate` writes them, gives the
-  same finding, naming that commit as the form commit (bytes compared counted from the Entry's root).
-- A heading row of a File registry whose Row form changes its key, its heading line and body unchanged and stating
-  its number, stays bound by that number, and a Citation of one of its sections is `E-CITE-STALE` with the rewrite
-  to the section's new Address.
+  same finding.
+- A heading row of a File registry whose Row form changes its key, stating its number, stays bound by that number, and a
+  Citation of one of its sections is `E-CITE-STALE` with the rewrite to the section's new Address.
 
 ## AC-281 — a count of 1 takes its noun in the singular, in every output
 
@@ -9767,7 +9748,7 @@ On a fixture registry `adr` whose Document form labels headings by number with `
 - the finding count with the form refused is the count without it plus one per Citation this criterion names;
 - with the heading of section `1` written `## 1. Context [x](http://a.example)`, every clause above gives the same
   findings, whether a label is missing or held twice, and none is `E-ENGINE-INTERNAL`. Once that refused form has
-  landed, the commit that repairs it and retitles the cited section, its body unchanged, passes: the history read across
+  landed, the commit that repairs it and edits the cited section, its title unchanged, passes: the history read across
   the refused form keeps the nodes the form still reads.
 
 ## AC-379 — The marker lines of a merge conflict are read as blank lines, so a conflict gives E-CHECK-CONFLICT and no finding made of git's markers
@@ -19788,3 +19769,47 @@ Decided, not built: the native command.
   none. It sends no variable, and writes no file.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
+
+## AC-draft-5e7241-1 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
+
+Decided, not built: the search of the page.
+
+`DEC-3`, adopted at a file whose name states no number, holds sections `1`, titled `One`, and `2`. A committed line of
+`notes.md` cites `DEC-3.1`. A section titled `New` is then put above the first one. In each case, the Citation is
+`E-CITE-STALE`, expecting `DEC-3.2`:
+
+- the line was written on a branch that forked before the file was renamed on `main`, and that merges `main` after;
+- the same, where the file had been renamed once before the branch forked, and again after;
+- the file was moved, edited and tied back by `tessr relink` in one commit after the line, whether `tessr sync` ran or not;
+- the file was moved and edited in one commit, and the `relink` line is in the working tree, not committed;
+- the document was a draft, one of its own commits put the section above, and `tessr sync` then gave it its number. A list
+  item cited by its position, and shifted before the validation, is followed in the same way.
+
+- **Nothing tells.** `DEC-3` was adopted, then retitled as a page, with no `tessr sync`. A line written after that cites
+  `DEC-3.1`. The document is then renamed, edited and tied back in one commit. `check` gives `E-CITE-HISTORY`, whose message
+  holds `where nothing tells which file was DEC-3`, whether the title of `3.1` changed or not. The `tessr fix confirm
+  DEC-3.1` that its `next:` names makes `check` exit 0. A later section above it is `E-CITE-STALE`.
+- **A name is no proof.** The same history, where another file that no Ledger knows stood at a name that `DEC-3` had, its
+  first section titled as the present `3.1`: the answer is the same.
+- **It cannot be written.** Building the verdict `OUTSIDE` without an `Absent` raises an error, and so does the truth value
+  of a page absent or not told.
+
+## AC-draft-5e7241-2 — The rule of a cited section is one pure function, checked on every small page, and its model is run
+
+Decided, not built: the function, its test, and the job that runs the model.
+
+- **One function.** What `check`, `tessr fix` and the hook say of a cited section comes from one function of values: the
+  versions of the page, the lines of the Moves file, and the Ledger's `map`. It reads no git, no disk and no clock.
+- **Every small step.** For each two pages of up to 3 sections, of 3 titles or none and 2 texts, and each cited section of
+  the first, its answer is that of a statement of the rule written apart from the code.
+- **Every small set of answers.** So it is for each of these steps with each set of up to 2 `confirm` lines of that Address
+  over those titles and texts, old lines included.
+- **Every small folder.** So it is of the search of the page, for each 4 files, each this Entry's, another's or nobody's.
+- **It fails on a broken code.** Each of these, put in the code, turns it red: the title counted in one of the two pages
+  alone; a retitle followed by its text; a title held twice followed though its text changed, or though another section is
+  the same; an answer that names no text where one is needed, or that is taken for one of two copies; two answers not read
+  one after the other; a page not told read as absent; nobody's file taken by its name.
+- **The model.** The folder `models/one-title` states the rule, and the first line of each configuration file says what its
+  run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states it states; each `broken-*.cfg` and
+  `found-*.cfg` ends with the violation it states.
+- It starts no process, and takes less than 60 s without the model.

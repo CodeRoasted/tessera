@@ -187,7 +187,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** Only cited sections are judged. A Citation means the title its Address held at the commit that introduced the citing line (plain blame); exact proofs (renamed in place, moved) are followed; any other change of a cited section is refused with a named choice between `tessr renumber` and `tessr confirm`, whose record lives in the Registry's Ledger; messages speak at commit time to the commit's author.
+**Decision:** Only cited sections are judged. A Citation means the title its Address held at the commit that introduced the citing line (plain blame). Where that title stands once elsewhere in the page, it is followed; any other change of a cited section, a new title included, is asked. Messages speak at commit time to the commit's author.
 
 **Informs:** ADR-6 (identity of cited sections; the git floor).
 

@@ -1179,7 +1179,7 @@ guessing which file a vanished one became.
   adopted by the next commit, once the bump is the Desired state.
 - **A line-ending flip is not an edit for a move**: a file moved and flipped from LF to CR LF (or bare
   CR) in one step is followed, as the identity of its cited sections already is (ADR-6.2); two new
-  copies equal under that form end the chain, as two exact copies do.
+  copies equal under that form end the chain.
 - **A move rewrites links inside its own entries** and its commit passes C5 (RUL-125). The links a move
   leaves listed and unrewritten are in history and in excluded files, neither of which C5 judges.
 - **The masked form costs a parse, never a read**: only on a step where a `.md` Entry's blob is deleted and no
