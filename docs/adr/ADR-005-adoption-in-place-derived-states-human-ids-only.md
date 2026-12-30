@@ -193,12 +193,19 @@ guessing which file a vanished one became.
     candidates name the key and the root, UGD-15's S3 and S14 read candidates, UGD-16.1's step 3 says that a file the
     template does not number is a candidate under `"all"` alone, UG-2.1 names the refusal, and UGD-2 the proposal.
     AC-465 holds the test.
-- **A name never contradicts its id.** An unnumbered file whose name a
-  template `setup detect` would propose numbers (`ADR-5-retry-budget.md` under the default `{PREFIX}-{n}.md`)
-  is refused by `adopt`, `E-ADOPT-NAME-NUMBER`, naming the number the name states, before any write; the
-  remedy is to declare that template, rename the file or exclude it, and `setup detect` labels such a file in its
-  coverage. Adopting it under the counter's next number would record, for good, an id its own name
-  denies: the rot `E-ENTRY-NAME` refuses for a bound file, created at adoption.
+- **A name never contradicts its id.** A file that the declared template does not number and whose name bears a number
+  (ADR-4.2; `ADR-5-retry-budget.md` or `adr005.md` under the default `{PREFIX}-{n}.md`) is refused by `adopt`,
+  `E-ADOPT-NAME-NUMBER`, naming the number the name states, before any write; the remedy is to declare that template,
+  rename the file or exclude it, and `setup detect` labels such a file in its coverage. Adopting it under the counter's
+  next number would record, for good, an id its own name denies: the rot `E-ENTRY-NAME` refuses for a bound file,
+  created at adoption.
+  - **One refusal for a folder** (AC-draft-38e81b-3; decided, not built). Where the adoption of a folder meets two such files or
+    more, it prints one refusal with their count and the first of them. Its `next:` is `tessr setup detect <key>
+    --plan`, which prints one rename for each. A rename keeps the number, and its title is the heading's where the name
+    has none.
+  - **A doubtful name is withheld** (AC-draft-38e81b-3; decided, not built), as a name of another numbering is, below. The line
+    says `the name may state RFD-229: a letter follows its digits`. The adoption of the file's own path is the person's
+    word: it gives the next number.
   - **A dated name states no number** (ADR-4.2; built on 2026-11-17): it is adopted under the counter's next number,
     and its plan line reads `would adopt <id> <path> (not numbered: a date)`.
   - **The `next:` offers a template only where declaring it grants what the name means** (built on 2026-11-17). It
@@ -230,7 +237,8 @@ guessing which file a vanished one became.
       another numbering when its name begins with 1 to 8 ASCII letters and digits, the first a letter, written all in
       uppercase or all in lowercase, then `-`, `_` or a space, then digits reading a number of 1 or more, then `.md`,
       or `-`, `_` or a space and a title, and when those letters, uppercased, are neither the Registry's prefix nor
-      a Former prefix of it. `eip-1.md` states `EIP-1`, `RFC_7231-notes.md` states `RFC-7231`; `v2-plan.md`,
+      a Former prefix of it. The separator may be missing where the digits open with 0, as in `adr001-x.md` in a
+      Registry of prefix `DEC`. `eip-1.md` states `EIP-1`, `RFC_7231-notes.md` states `RFC-7231`; `v2-plan.md`,
       `rfc7231.md` and `notes.md` state nothing. A name stating the Registry's own prefix keeps the rules above.
       Under `"named"` the file is no candidate, and nothing here applies.
     - **No adoption of a folder takes it.** `tessr adopt <folder>`, with `--plan` or without, and the commit hook's
@@ -1324,6 +1332,7 @@ guessing which file a vanished one became.
 - AC-140 — The first Ledger is read from the default branch
 - AC-172 — Discovered registries are drafted with links unjudged
 - AC-174 — Adopting under a number the name contradicts is refused
+- AC-draft-38e81b-3 — An adoption never gives another number to a document that bears one, and says so once for a folder
 - AC-200 — A move with a line-ending flip is followed
 - AC-212 — A move that rewrites its entries' links keeps every id
 - AC-213 — Detect's rename lines run as printed and withhold what could be false

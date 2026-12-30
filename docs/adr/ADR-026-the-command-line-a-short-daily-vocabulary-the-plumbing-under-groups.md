@@ -2101,6 +2101,21 @@ marked decided, not built.
   - A proposal is validated before it is written or printed, and a part `setup validate --worktree` would refuse is
     not proposed: an Entry shape with two sections of one title is dropped, its coverage line `shape: not proposed:
     two sections share the title "<title>"`, and `declare` never refuses what it proposed.
+- **A folder's own naming is a candidate** (AC-draft-38e81b-4; decided, not built). After the fixed candidates come the templates
+  that the names themselves give (ADR-4.2): the text before the number, the separator, the padding and the ending of
+  each name that bears one for sure, the eight most frequent. `adr002-x.md` gives `adr{n:03}-{title}.md`, and
+  `0001/README.md` gives `{n:04}/README.md`. The choice between candidates is unchanged, so a folder that a fixed one
+  numbers keeps it on a tie. No candidate holds the name of a subfolder, since it would number that subfolder alone.
+  - **What gets no entry is told once** (AC-draft-38e81b-4), on one line for a folder: its files that bear a number no
+    Entry has, by their other ending, their subfolder or an exclusion. `tessr` reads markdown alone, and a `.rst` or
+    `.mediawiki` file stays a file that bears its number.
+  - **Dates of eight digits are one question** (AC-draft-38e81b-4), whose default is no: `docs/adr: 3 files are named by a date, as
+    20241001-t.md. Is the date their number? The next document would be ADR-20250132. [y/N]`. With no terminal they are
+    not numbered, and a line says which `file_name` numbers them. A template already declared reads them as before.
+  - **`init` names the act that works.** Its last line leads to `tessr setup detect --plan` where a file bears a number
+    for sure, never to an adoption that is refused.
+  - **What breaks if this is wrong.** Fifteen records named `adr002-…` to `adr016-…` were adopted as 1 to 15, and `tessr
+    check` was green.
 - *Amended* (decided on 2026-12-01, built on 2026-12-02; AC-347, AC-366): **a number two files state bars no template: the
   template is proposed, and the two files are asked about.** On rust-lang/rfcs, 656 markdown files under `text`, `init`,
   `setup declare` and `setup detect` kept `{PREFIX}-{n}.md`, which numbers none of them, proposed 647 renames to it, and
@@ -2120,8 +2135,9 @@ marked decided, not built.
   - **The proposal leaves both files out, and says so.** For each duplicated number the coverage prints, whatever the
     options, `duplicate: <id> is stated by <k> files, none numbered: <path>, <path>`, in the order of the ids; and the
     proposed `exclude` holds each of those files, so the first convergence adopts neither and refuses nothing. No file
-    is chosen for the user: a grant is for good (ADR-2.2), and byte order is no reason to give a number. The number
-    stays free, and the file later taken out of `exclude` is adopted at the number it states (ADR-5.2). Once the
+    is chosen for the user: a grant is for good (ADR-2.2), and byte order is no reason to give a number. No mint
+    gives the number while a file bears it (ADR-2.2), and the file later taken out of `exclude` is adopted at the
+    number it states (ADR-5.2). Once the
     owner names a number's record, by the answer at a terminal or by `--record`, its line reads `only <path> numbered`
     in place of `none numbered` (amended on 2026-12-08, as built): the proposed template then numbers that file alone,
     and the line still lists every file that states the number.
@@ -4902,6 +4918,8 @@ which change only where their output is quoted.
 - AC-344 — setup detect refuses a write that would make the working tree's configuration a change the gate refuses
 - AC-348 — A changed configuration names the agent files it leaves stale
 - AC-349 — An Address in a prefix no Registry declares is refused as such, its next line the declaration
+- AC-draft-38e81b-4 — A declaration proposes the naming the files bear, asks once whether dates are numbers, and names what it does not read
+- AC-draft-38e81b-5 — Before the first numbers are started, a number that only the history bears is named
 - AC-366 — tessr init asks on a terminal: each drafted line is a default the user confirms or changes, every answer is checked where it is given, and the same answers write the same file
 - AC-367 — tessr init with no terminal refuses to decide for the user, --plan prints the proposal and the bytes it would write, and --defaults accepts every default
 - AC-368 — tessr fix and fix --plan print what they rewrite and a count of what they leave, never the findings

@@ -1096,6 +1096,30 @@ discover it at merge.
   - **What breaks if this is wrong.** On a throwaway repository, its Ledger rewound past `ADR-3`, landed in
     `003-two.md`, a mint in a fresh clone gave `ADR-3` to `003-another.md` with exit 0, and so did one in a clone idle
     since before.
+- **A number that a document bears is given to no other** (AC-draft-38e81b-2; decided, not built). A document bears the number its
+  own name states (ADR-4.2), whatever the naming its Registry declares and whatever its ending. That number is given
+  only to a document that bears it, and a document that bears one is given no other, until a person says so.
+  - **A grant passes over it.** A mint, an adoption of a file that states no number, the commit hook's adoption, a
+    validation, and the `--plan` of each, take the next number that no document of C bears in the Registry's storage,
+    C being the Default branch's commit above. A number that is only doubtful is passed over too. The counter never
+    moves to a borne number, nothing is refused, and the act says once which numbers it stepped over and why.
+  - **A number of the declared naming that landed above the counter still refuses the act** (`E-ALLOC-LANDED`). An act
+    that steps over a borne number is judged by the number it would have had without it.
+  - **The read-back compares borne numbers too.** Where a file landed between the fetch and the push, and bears a number
+    just given to another document, the act is refused as for a number that landed. A file that lands after the act
+    has reported comes second, and its adoption is refused.
+  - **One pure function gives numbers.** `decide` takes what each name states, the Ledger's rows and counter, and the
+    act. It returns what is given, refused, asked and passed over, and it reads neither git nor the disk. It alone can
+    make a `Grant`. The two functions that write a new row in a Ledger, `build_child` and `build_initial`, take grants
+    and no number, so an act that goes round the rule has nothing to write.
+  - **What is checked, and how far.** Every case of three files, three numbers and every act is enumerated.
+    The model `models/borne-numbers/BorneNumbers.tla` adds time: two clones, and a file that lands or is renamed by hand
+    between any two steps. Assumed: that git lists C's names as they are, and that the push honours its lease.
+  - **What it costs.** The borne numbers of C are read with the landed ones, in one listing, and kept by tree, so a
+    second mint reads nothing again. A folder whose files all follow the declared naming prints nothing more.
+  - **What breaks if this is wrong.** In a folder with `0001-a.md`, `0002-b.md`, `0003-c.md` and `ADR-004-queue.md`, a
+    mint gave `ADR-4` to a new document. A line that cited the queue then meant that document, and `tessr check` was
+    green.
 - **A grant counts from the greatest counter on record** (AC-621): the Ledger's own, the floor of its prefix
   and the one the clear's witness records for it, each read where the start in force reads it (ADR-13.2). A purge or a
   clear made by mistake is undone by a push of the head it deleted, and a reset can join one, so a Ledger may stand
@@ -1580,6 +1604,9 @@ discover it at merge.
 - **A grant that passes over a landed number instead of refusing.** It would refuse nobody. After a rewind, though, it
   would go on above the greatest number that landed, over grants that never did, and nobody would learn that the Ledger
   is damaged. After a hand-written 9000, it would number from 9001 for good.
+- **A refusal of every grant while a document bears a number of another naming.** One old `.rst` file would stop each
+  mint of a repository until somebody converted it.
+- **A counter raised above the greatest borne number.** One image named `9000-map.png` would number from 9001 for good.
 - **A mark in the configuration that says the ledgers were started.** Every repository would land one more commit, and a
   copy made before it would still show nothing.
 - **No question in the clone that declared the registries.** An adoption proposed from a fork is declared in a clone
@@ -1632,6 +1659,7 @@ discover it at merge.
 - AC-460 — A clone that finds no Ledger for a Registry whose history shows it granted numbers refuses before it grants, and names the draft
 - AC-627 — No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
 - AC-621 — No number is given below one that landed above the Ledger's counter
+- AC-draft-38e81b-2 — No grant gives a number that a document of the folder bears
 - AC-628 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
 - AC-625 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
 - AC-626 — A place holds one Entry: no number is given for a path or a row key that the Ledger already holds
