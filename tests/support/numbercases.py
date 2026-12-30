@@ -56,6 +56,7 @@ def expected(case: Case) -> tuple[dict[str, tuple[str, int]], dict[str, set[str]
     files, rows, counter, act, hist, kept, rec, seen = case
     free = {place: held for place, held in files.items() if place not in rows.values()}
     bears = {place: held[1] for place, held in free.items() if held and held[0] == READ}
+    bearers = [held[1] for held in files.values() if held and held[0] == READ]
     candidates = sorted(place for place, held in free.items() if not (held and held[0] == OUT))
     named = {"mint": act[1:], "folder": candidates, "path": [place for place in act[1:] if place in candidates]}[act[0]]
     aside = [place for place in named if act[0] == "folder" and files[place] and files[place][0] == HELD]
@@ -73,7 +74,7 @@ def expected(case: Case) -> tuple[dict[str, tuple[str, int]], dict[str, set[str]
             said[place], owner = (BACK if row == ENDED else GIVEN, number), same.get(place) == "text"
         else:
             said[place], owner = (GIVEN, number), row is None
-        if not owner or list(bears.values()).count(number) > 1:
+        if not owner or (list(bears.values()) if row == GONE else bearers).count(number) > 1:
             refused.setdefault(place, set()).add(REFUSED)
     if not seen:
         for place in (*counted, *(place for place, number in claims.items() if number not in rows)):

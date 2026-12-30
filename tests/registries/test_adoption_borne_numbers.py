@@ -180,6 +180,35 @@ def test_a_number_held_hides_no_landed_one(world, stored, greatest):
     assert max(bound(world, remote, ADR)) == 3
 
 
+@pytest.mark.parametrize("committed", [True, False], ids=["committed", "not committed"])
+def test_a_file_of_the_branch_holds_its_number_and_stops_no_mint(world, committed):
+    _, a = three(world)
+    world.git(a, "switch", "-qc", "work")
+    for name in ("004-mine.md", "009-mine.md"):
+        write_lf(a / "docs/adr" / name, "# Mine\n")
+    if committed:
+        world.git(a, "add", "docs/adr")
+        world.git(a, "commit", "-q", "--no-verify", "-m", "two files of the branch")
+    said = ok(world.tessr(a, "mint", "adr", "Search"), "mint")
+    assert said.out.startswith("DOC-5\t") and "DOC-4 is not given: docs/adr/004-mine.md holds it in its name" in words(said)
+
+
+@pytest.mark.parametrize("moved", [True, False], ids=["its file lost its name", "it is where it was"])
+def test_a_claim_stands_while_its_file_bears_the_number(world, moved):
+    """Before the push of the adoption of `005-a.md`, `005-b.md` lands beside it."""
+    remote, a = intact(world)
+    claimed = "docs/adr/005-a.md"
+    land(world, a, "DOC-5 by hand", {claimed: "# A\n\nIts text.\n"})
+    fresh = world.clone(remote, "fresh")
+    if moved:
+        world.git(a, "mv", claimed, "docs/adr/a.md")
+    write_lf(a / "docs/adr/005-b.md", "# B\n\nAnother text.\n")
+    late = world.commit_all(a, "another file states 5")
+    world.git(a, "push", "-q", "origin", "HEAD:refs/heads/late")
+    ran = raced(world, fresh, remote, "adopt", claimed, at="push", steps=[["update-ref", "refs/heads/main", late]])
+    assert ran.acted and (ran.result.code, "error[E-ALLOC-LANDED]" in ran.result.err) == (int(moved), moved), words(ran.result)
+
+
 def test_a_file_that_lands_between_the_fetch_and_the_push_holds_its_number(world):
     remote, a = intact(world)
     fresh = world.clone(remote, "fresh")

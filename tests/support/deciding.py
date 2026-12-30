@@ -5,8 +5,8 @@ name of the read-back: what is chosen here is chosen in this one file, and no te
 - `decide(files, rows, counter, act, hist, kept, rec, seen)`, the values of `Case`, returns an object of three:
   `verdicts`, each place it judged with a pair, a word of `WORDS` and a number; `grants`, one `Grant` for each number
   given or returned, with `number` and `place`; `passed`, the numbers it stepped over.
-- `stands(grants, before, files, counter, hist, rec)`, beside it, tells whether `grants` stand on what the read-back
-  brings, `before` the files that they were decided on: a document that bore its number then keeps it.
+- `stands(grants, before, files, rows, counter, hist, kept, rec)`, beside it, tells whether `grants` stand on what the
+  read-back brings, `before` the files that they were decided on.
 - `build_child` and `build_initial` take the grants as `grants`.
 - `Registry.bears(locator)` is the reading of a name (ADR-4.2, *The number a document bears*)."""
 
@@ -62,7 +62,7 @@ def decided(case: Case) -> Any:
 
 
 def stands(grants: tuple[Any, ...], before: Case, case: Case) -> bool:
-    return core().stands(grants, before.files, case.files, case.counter, case.hist, case.rec)
+    return core().stands(grants, before.files, case.files, case.rows, case.counter, case.hist, case.kept, case.rec)
 
 
 class Objects:

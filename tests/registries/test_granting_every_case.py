@@ -12,7 +12,7 @@ import os
 
 import pytest
 
-from support.deciding import HELD, READ, Case, Objects, core, decided
+from support.deciding import HELD, READ, Case, Objects, core, decided, stands
 from support.numbercases import cases, differs, readings
 from support.world import SRC
 from tessr.registries import ledger
@@ -40,6 +40,18 @@ def test_every_case_gives_a_number_to_the_one_document_it_belongs_to(files, numb
 def test_every_case_of_three_files_and_three_numbers(first):
     counts = {(READ, 1): 3_078_900, (READ, 2): 3_019_700, (READ, 3): 2_883_780}
     assert judged(cases(3, 3, first)) == counts.get(first, 1_202_440), "17,399,460 in all"
+
+
+@pytest.mark.parametrize(("since", "holds"), [
+    pytest.param(Case({"b": (READ, 3)}, {}, 1, ("mint", "new")), False, id="another landed above it"),
+    pytest.param(Case({"b": (READ, 3)}, {3: "b"}, 3, ("mint", "new")), True, id="an Entry has that one"),
+    pytest.param(Case({}, {}, 1, ("mint", "new"), (3,)), False, id="it landed and was removed"),
+    pytest.param(Case({}, {}, 1, ("mint", "new"), (3,), (3,)), True, id="it was removed and is kept")])
+def test_a_number_that_landed_above_the_counter_since_stops_the_read_back(since, holds):
+    """The steps of the model have no name that states a number above the next one."""
+    before = Case({}, {}, 0, ("mint", "new"))
+    grants = decided(before).grants
+    assert [grant.number for grant in grants] == [1] and stands(grants, before, since) is holds
 
 
 def rows(*states: str) -> list[ledger.Row]:
