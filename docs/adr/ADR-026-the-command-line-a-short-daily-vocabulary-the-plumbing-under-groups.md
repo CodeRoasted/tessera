@@ -2106,6 +2106,8 @@ marked decided, not built.
   each name that bears one for sure, the eight most frequent. `adr002-x.md` gives `adr{n:03}-{title}.md`, and
   `0001/README.md` gives `{n:04}/README.md`. The choice between candidates is unchanged, so a folder that a fixed one
   numbers keeps it on a tie. No candidate holds the name of a subfolder, since it would number that subfolder alone.
+  Where the template names one folder for each Entry, that folder is the Entry's own, and the rule below on annexes
+  holds.
   - **What gets no entry is told once** (AC-draft-38e81b-4), on one line for a folder: its files that bear a number no
     Entry has, by their other ending, their subfolder or an exclusion. `tessr` reads markdown alone, and a `.rst` or
     `.mediawiki` file stays a file that bears its number.

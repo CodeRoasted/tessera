@@ -19963,6 +19963,8 @@ Decided, not built: the declaration.
 
 - **What a fixed candidate numbers is unchanged.** A folder of `0001-x.md` files, and one that mixes 69 `BEP-3.md` and
   52 `BEP3.md`, keep today's template. No template holds a subfolder's name.
+- **Annexes.** With `0002/annex.md` beside `0001/README.md` and `0002/README.md`, the proposal declares `candidates =
+  "named"`, and the annex gets no number.
 - **What gets no entry, once.** A folder that also holds `0003-c.rst`, `0004-d.mediawiki` and, under `candidates =
   "named"`, `archive/0005-e.md` prints one line: `borne: 3 files bear a number and get no entry: proposals/0003-c.rst,
   proposals/0004-d.mediawiki, proposals/archive/0005-e.md (2 are not markdown, 1 lies outside the naming); no new
