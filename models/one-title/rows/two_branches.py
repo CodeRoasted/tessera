@@ -48,7 +48,8 @@ def side(start,depth,letters):
         layer=nxt
     return seen
 base=(tuple("ABC"),(("0",1,"A"),("1",2,"B")))
-L,R=side(base,D1,"NOP"),side(base,D2,"XYZ"); n=Counter(); bad=[]
+L=side(base,D1,"NOP"); after.clear(); R=side(base,D2,"XYZ")  # each branch its own moves: a number given to a row is of one branch
+n=Counter(); bad=[]
 addr=lambda r: tuple(str(a) for _,a,_ in r)
 def paths(depth):
     """every path of the second branch, not the shortest alone"""

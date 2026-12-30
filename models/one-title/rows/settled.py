@@ -9,24 +9,30 @@ A row is (address, title). `to(title)`: its address now, None where it is gone."
 from collections import Counter
 SETTLED,STALE,REFUSED="settled","stale","refused"
 def expected(bases,fork):
-    if len(bases)==1: return list(bases[0])
-    n=Counter(fork)
-    for b in bases: n.update(Counter(b)); n.subtract(Counter(fork))
-    return None if min(n.values(),default=0)<0 else list(n.elements())
+    """The rows of one base; of several, each side's changes since the fork added up, a change that they all made alike counted
+    for each of them, or once: the file shows which."""
+    if len(bases)==1: return [list(bases[0])]
+    f=Counter(fork); sides=[Counter(b) for b in bases]; out=[]
+    for alike in (sum,lambda d: d[0]):
+        n={}
+        for row in {row for c in (f,*sides) for row in c}:
+            d=[c[row]-f[row] for c in sides if c[row]!=f[row]]
+            n[row]=f[row]+((alike if len(d)==len(sides) and len(set(d))==1 else sum)(d) if d else 0)
+        if min(n.values(),default=0)>=0 and (rows:=[row for row in sorted(n) for _ in range(n[row])]) not in out: out.append(rows)
+    return out
 def judge(bases,fork,now,to,before=SETTLED):
     """`bases`: rows (address, title) of each settled base; `now`: the addresses of the list; `before`: the verdict of the version just before
     -> (verdict, {address: title} where it is stale)"""
     if before==REFUSED: return REFUSED,None                                          # a question lasts until its answer
     if before==SETTLED and all(to(t)==a for b in bases for a,t in b): return SETTLED,None
-    rows=expected(bases,fork)
-    if rows is None or any(to(t) is None for _,t in rows): return REFUSED,None
+    ways=[rows for rows in expected(bases,fork) if all(to(t) is not None for _,t in rows)]
     one=len(bases)==1; now=list(now)
     def read(rows,ordered):
         """What the addresses `now` mean if they are those of `rows`: {address: title}; None where they are not, {} where they say two things."""
         if [a for a,_ in rows]!=now if ordered else sorted(a for a,_ in rows)!=sorted(now): return None
         out={}
         return out if all(out.setdefault(a,t)==t for a,t in rows) else {}
-    was,new=read(rows,one),read([(to(t),t) for _,t in rows],one)
-    found=[x for x in (was,new,*(() if one else (read(b,True) for b in bases))) if x is not None]
-    if was is None and new is None or not all(found) or any(x!=found[0] for x in found): return REFUSED,None    # neither, or two ways to read it
+    held=[x for rows in ways for x in (read(rows,one),read([(to(t),t) for _,t in rows],one)) if x is not None]
+    found=held+[x for b in bases if not one and (x:=read(b,True)) is not None]
+    if not held or not all(found) or any(x!=found[0] for x in found): return REFUSED,None    # neither, or two ways to read it
     return (SETTLED,None) if all(to(t)==a for a,t in found[0].items()) else (STALE,found[0])
