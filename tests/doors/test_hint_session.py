@@ -203,6 +203,15 @@ def whole(world, clone: Path) -> dict:
     return found
 
 
+def served(world, clone: Path) -> None:
+    """An engine serving `clone` before the session's hook runs, started by a prompt's hint, which fetches nothing: the
+    hook's request then queues the fetch, and its note is certain. The fetch of an engine that the hook starts may end
+    before the hook's request, which then has nothing to say (AC-560)."""
+    answer(world, clone)
+    assert Client(clone).engine_running(), "no engine serves the clone: the hook would start one"
+    assert ledger_refs(world, clone) == "", "the clone holds ledger refs before its session starts"
+
+
 def untouched(world, clone: Path) -> dict:
     """Every ref of `clone` but its view of the ledgers, its index, git configuration and working tree."""
     refs = [line for line in world.git(clone, "for-each-ref", "--format=%(refname) %(objectname)").splitlines()
@@ -258,6 +267,7 @@ def test_ac560_only_the_ledgers_only_from_the_clones_own_remote(world):
     """The fetch brings the ledgers alone: no ref of `other`, no tag `t1`, and the clone's other refs, index, git
     configuration and working tree byte-unchanged."""
     clone, _ = fresh(world, session_remote(world), mode=None)
+    served(world, clone)
     before = untouched(world, clone)
     assert printed(session(world, clone)[0], "a fresh clone") == notes.fetching_output("origin")
     fetched(world, clone)
@@ -292,6 +302,7 @@ def test_ac560_a_scopes_url_is_never_reached(world):
     world.commit_all(seed, "declare the scope lib")
     world.git(seed, "push", "-q", "origin", "HEAD:main")
     clone, _ = fresh(world, remote, mode=None)
+    served(world, clone)
     assert printed(session(world, clone)[0], "a clone declaring a scope") == notes.fetching_output("origin")
     fetched(world, clone)
     assert not (clone / ".git/tessera/scopes").exists(), "a scope's store was made"
@@ -319,6 +330,7 @@ def test_ac560_a_failure_is_silent_and_said_by_the_hint(world):
     is `unfetched`, its line naming `tessr system fetch`. Within the pause, on the same engine, a session's start
     queues nothing and prints nothing, and `tessr check` runs no fetch."""
     clone, log = fresh(world, session_remote(world), mode="fail")
+    served(world, clone)
     assert printed(session(world, clone)[0], "a failing remote") == notes.fetching_output("origin")
     start = time.monotonic()
     while fetches(log) == 0:
@@ -362,6 +374,7 @@ def test_ac560_nothing_interactive(world):
         world.git(clone, "config", "remote.origin.url", f"http://127.0.0.1:{server.server_address[1]}/repo.git")
         world.git(clone, "config", "core.askpass", f'"{python}" "{(world.root / "askpass.py").as_posix()}"')
         world.git(clone, "config", "credential.helper", f'!"{python}" "{(world.root / "helper.py").as_posix()}"')
+        served(world, clone)
         assert printed(session(world, clone)[0], "a remote asking a credential") == notes.fetching_output("origin")
         start = time.monotonic()
         while not asked["helper"].exists():
@@ -424,6 +437,7 @@ def test_ac560_a_remote_serving_no_ledger_is_asked_once_per_engine(world):
     for ref in world.git(mirror, "for-each-ref", "--format=%(refname)", "refs/tessera/").splitlines():
         world.git(mirror, "update-ref", "-d", ref)
     clone, log = fresh(world, mirror)
+    served(world, clone)
     assert printed(session(world, clone)[0], "a remote with no ledger") == notes.fetching_output("origin")
     door = HintDoor(world, clone)
     start = time.monotonic()
@@ -433,6 +447,7 @@ def test_ac560_a_remote_serving_no_ledger_is_asked_once_per_engine(world):
     assert (fetches(log), ledger_refs(world, clone)) == (1, "")
     assert printed(session(world, clone)[0], "the same engine") is None
     assert world.tessr(clone, "system", "engine", "stop").code == 0
+    served(world, clone)
     assert printed(session(world, clone)[0], "a new engine") == notes.fetching_output("origin")
 
 
@@ -531,6 +546,7 @@ def test_ac560_above_the_clone(world, tmp_path):
     past the deadline leaves the folder's note and notice alone."""
     remote = session_remote(world)
     clone, _ = fresh(world, remote, "ws/widget", mode=None)
+    served(world, clone)
     output = printed(session(world, world.root / "ws")[0], "above the clone")
     folder = notes.session_output(["widget"])
     notice = "tessr: reading the Tessera clone widget, below this folder; fetching its ledgers from origin"
@@ -541,6 +557,7 @@ def test_ac560_above_the_clone(world, tmp_path):
     fetched(world, clone)
     long_name = "w" * 64
     world.clones.append(world.clone(remote, f"ws64/{long_name}"))
+    served(world, world.clones[-1])
     cut = printed(session(world, world.root / "ws64")[0], "a clone named by 64 bytes")["systemMessage"]
     assert len(cut.encode("utf-8")) <= 96 and cut.endswith("from …") and ", below this folder" in cut, cut
     assert cut.split(" below this folder")[0].removesuffix(",").endswith("…"), cut

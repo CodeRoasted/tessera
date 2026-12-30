@@ -6,7 +6,6 @@ never take one away. Every value that looks like a secret is made up."""
 
 from __future__ import annotations
 
-import http.client
 import json
 import os
 import shutil
@@ -18,6 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from support.appending import APPEND
+from support.finals import FinalAnswers
 from support.hint import HINT_DEADLINE_SHIM, unhurried_hint
 from support.lsp import Session
 from support.mcp import Mcp
@@ -305,7 +305,7 @@ def sent(clone: Path, method: str, path: str, body: dict) -> tuple[int, str]:
     """One request that proves the key, its body as given; the status and the text of its answer."""
     endpoint = json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))
     data = json.dumps(body).encode()
-    conn = http.client.HTTPConnection("127.0.0.1", endpoint["port"], timeout=WAIT_SECONDS)
+    conn = FinalAnswers("127.0.0.1", endpoint["port"], timeout=WAIT_SECONDS)
     try:
         conn.request(method, path, data, {**credential(endpoint["key"], clone_of(clone), method, path),
                                           "X-Tessera-API": str(API_VERSION),
