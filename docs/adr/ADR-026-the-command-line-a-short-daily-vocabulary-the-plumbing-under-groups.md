@@ -2319,10 +2319,11 @@ anyone may run.
   `E-INIT-ASK`; an interrupt writes nothing.
 - **The answers are the draft, written one way.** A declared folder is its `[registries.<key>]` table; an excluded
   folder is its pattern in `[citations] exclude`, in answer order; a declined folder, a folder judged as it stands and a
-  declined default Registry write nothing. The same answers, given at a terminal, by `--defaults` or by Enter on every
-  question, give byte-identical files, and a `--plan` text edited by hand to the same decisions gives the same
-  configuration. When every answer declines, `init` writes no file, prints `nothing declared`, and exits 0 with `next:
-  to run it again: tessr init; to declare a folder: tessr setup declare <folder> --prefix <PREFIX>`.
+  declined default Registry write nothing. One writer renders the answers, so the same answers, given at a terminal, by
+  `--defaults` or by Enter on every question, give byte-identical files, and a `--plan` text edited by hand to the same
+  decisions gives the same configuration. When every answer declines, `init` writes no file, prints `nothing declared`,
+  and exits 0 with `next: to run it again: tessr init; to declare a folder: tessr setup declare <folder> --prefix
+  <PREFIX>`.
 - **The route after it.** The draft's `next:` commits, lands and runs `tessr init` again, which converges and installs
   the hooks; every later step is a `next:` (AC-351).
 - **What breaks if this is wrong.** A draft decided for the user declares a prefix he did not want, for good, or
