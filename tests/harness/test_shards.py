@@ -122,6 +122,7 @@ def test_the_nightly_run_starts_every_process_for_real_and_a_pull_request_does_n
     text says no."""
     workflow = loaded((REPO / ".github/workflows/tests.yml").read_text("utf-8"))
     inputs = {} if starts is None else {"starts": starts}
-    said = filled(workflow["env"]["TESSERA_TESTS_REAL_STARTS"], {"github": {"event_name": event}, "inputs": inputs})
-    assert said == ("1" if real else "")
-    assert not any("TESSERA_TESTS_REAL_STARTS" in str(job) for job in workflow["jobs"].values()), "a job sets it anew"
+    for name in ("TESSERA_TESTS_REAL_STARTS", "TESSERA_TESTS_EVERY_CASE"):
+        said = filled(workflow["env"][name], {"github": {"event_name": event}, "inputs": inputs})
+        assert said == ("1" if real else ""), name
+        assert not any(name in str(job) for job in workflow["jobs"].values()), f"a job sets {name} anew"
