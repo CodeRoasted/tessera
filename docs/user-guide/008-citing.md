@@ -113,8 +113,9 @@ a row added with a repair. `tessr check` then asks, and `tessr fix` leaves the l
 answer all the rows it counts in one edit. Anchored items avoid the question.
 
 `tessr check` compares your files with your last commit, and sees nothing of what you did in between. So make one
-change, run `tessr fix`, and commit before the next one: two changes in one commit can read as another one, with nothing
-said.
+change, run `tessr fix`, and commit before the next one. If another section takes the title of the cited one in the same
+commit, or in the same merge, of a branch into `main` or of `main` into your branch, the Citation goes with the title, and
+nothing is said.
 
 When Tessera cannot follow the change, because you changed the heading and the text in one go, or deleted the section,
 you say what happened. Here the heading is reworded and its first item rewritten in the same change:

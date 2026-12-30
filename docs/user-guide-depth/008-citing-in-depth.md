@@ -91,8 +91,8 @@ Addresses are case-sensitive. `DEC-1.Decision` does not resolve, and `E-RESOLVE-
 
 ### 1.4. What a reworded heading does
 
-A reworded heading changes the Address. `tessr check` refuses each Citation of the former Address with
-`E-CITE-STALE` and names the new one, and `tessr fix` rewrites them (UG-8.4). `tessr resolve` of the former Address
+A reworded heading changes the Address, and is a new title: `tessr check` refuses each Citation of the former Address with
+`E-CITE-IDENTITY`, and you say where the section is, with `tessr fix renumber` (UG-8.4). `tessr resolve` of the former Address
 refuses `E-RESOLVE-SECTION`.
 
 A heading or a list item inserted earlier shifts duplicate suffixes and positions the same way. An Anchor keeps an
@@ -1380,12 +1380,14 @@ introduction" and outside this judgement.
 
 Where your history does not lead to the document in that commit, because a commit moved it and edited it, say, Tessera
 looks for it in what the Ledger recorded: the texts and the titles of each Entry, and the grants of drafts. A file's name
-is no proof, and neither is the number in it.
+alone is no proof, and neither is the number in it.
 
 - One file is recorded for this Entry: the Citation means the section that file held.
 - Every file is recorded for another Entry: the document did not exist there.
+- The record names no one file, and the commit came with a merged branch: the document is the file that the merge brought
+  in, of the same name, or whole under another one, unless it is recorded for another Entry.
 - Anything else: nothing tells, and the Citation is refused `E-CITE-HISTORY`. Its message says that nothing tells which
-  file the document was. If it meant the section that the message names, `tessr fix confirm <address>` records it.
+  file the document was. If it meant the section that stands at the Address now, `tessr fix confirm <address>` records it.
 
 A document that was a draft in that commit is read under the number it has now.
 
@@ -1555,29 +1557,29 @@ Take a Citation of Address A with meaning m, a title, in a Judged tree T.
 | the page not told | nothing tells which file was the document where the line was written (section 3.2.3) | red, `E-CITE-HISTORY` |
 | not placed | the line is one of `HEAD`'s in which Addresses alone changed, and it reads neither as it did nor as repaired, or its list reads as neither or both (section 3.2.8) | red, `E-CITE-STALE`, asking which section you mean; `tessr fix` leaves the line |
 
-**An answer** is a `confirm` line of the Moves file of T, `.tessera/moves`: (A, title before the step, title after it). It
-says that the section titled so at A before the step is the one titled so at A after it. `tessr fix confirm <addresses>`
-writes one for each step that asks, for all the addresses you give.
+**An answer** says that the section which stood at A with one title is the one that stands here now. `tessr fix confirm
+<addresses>` writes a `confirm` line in the Moves file, `.tessera/moves`, for all the addresses you give: A, the title
+before the step, the title now, and the body hash before the step.
 
+- **It speaks of two versions**: the one that asks, and the first one after it that holds the answer. The Citation goes on
+  from there.
+- **It says nothing of a later step.** If another section takes the same title at A years later, you are asked again.
+  The same line is then written once more. Do not take out a line that stands twice.
 - It holds for every Citation of A, in every tree that holds the line, whoever wrote the Citation. It names no commit,
   so it outlives a rebase, a squash and a later edit of the section.
-- The answers of one Address are read one after the other: `Two` to `Three`, then `Three` to `Four`, cover one step from
-  `Two` to `Four`.
-- Where the title is the same before and after, or the page then holds the new title several times, the line ends with
-  the body hash of the section after the step. When its text changes again, you are asked again.
-- `tessr fix confirm` refuses to answer for a section when another one has the same title and the same text. Give one of
-  them a title of its own first.
-- A line that 0.1.0.dev7 wrote ends with a body hash in every case. It is still read. A build of dev7 refuses a line
-  without one, `E-MOVES-LINE`, so upgrade together.
+- The answers that one version brings are read one after the other: `Two` to `Three`, then `Three` to `Four`, cover one
+  step from `Two` to `Four`.
+- **Two sections with the same title and the same text**: nothing tells one from the other, so each change of the page
+  asks. An answer holds until the next change; a title of its own for the cited section ends it.
+- 0.1.0.dev7 reads these lines. It can ask again where one line answers several steps: upgrade that clone, or that CI.
 
 **A section move** covers a break at a step when the Moves file of T holds the line `section` (A, title before the step,
 A′, t′, body before the step) for the Address A that held the node before the step. The section is then the node of A′
 whose title is t′. When A′ is the Entry, it ends at the Entry. When A′ is `-`, it ends dropped.
 
 - An answer is tried first.
-- A move is keyed by its addresses, titles and body, never by a commit. It covers every step at which the node at A,
-  titled as recorded, breaks while A′ holds t′ after it, whichever commit makes that step. It changes nothing in a
-  tree that holds no such step.
+- A move is keyed by its addresses and titles, never by a commit, and is read as an answer is: from the step that breaks
+  to the first version that holds the line. It changes nothing in a tree that holds no such step.
 - Only T's own Moves file counts. A move on another branch covers nothing here until T merges it.
 - Titles chain. A Citation's meaning advances through every answer and every section move from its introduction to T.
 - Only the first refusal of a Citation is reported. The judgement never guesses a successor.
@@ -1590,7 +1592,11 @@ Tessera says nothing in these cases, and the Citation can be wrong:
 
 - **Another section takes the cited title in the same step**, and the cited one has it no more. The title is the meaning,
   so the Citation goes with the title. Where the page holds the title twice, that is a section which takes the title
-  and the text. A merged branch is one step: swap two titles in two commits of a branch, and the merge sees one swap.
+  and the text. One step is a commit, a branch merged into `main`, and `main` merged into your branch: swap two titles in
+  two commits, and whoever merges them sees one swap.
+- **The page changes after your answer, before you commit it.** Commit the answer with the change that it answers for.
+- **A branch is merged while its own check still asks**, and it holds an older answer for the same section. Merge a branch
+  whose check passes.
 - **The page changes before the line has its first commit.** Nothing records what stood at the Address when you typed it.
   Commit the line, then change the page.
 - **A rebase, a squash or a reset that nobody tells to `check`.** A line then means what its Address holds in the new

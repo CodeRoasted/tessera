@@ -1352,8 +1352,8 @@ Decided on 2026-12-30, not built.
 - another section of the page changes, and neither `Overview` does: `check` exits 0;
 - the text of the first changes: `E-CITE-IDENTITY`, whose `next:` also offers to give the section a title of its own;
 - the first is taken out, so that the second takes its Address: `E-CITE-IDENTITY`;
-- the second gets the text of the first: `E-CITE-IDENTITY`, and `tessr fix confirm` of that Address is `E-CONFIRM-STATE`,
-  its `next:` asking for a title of its own;
+- the second gets the text of the first: `E-CITE-IDENTITY`; `tessr fix confirm` answers, and the next change of the page asks
+  again, whether the answer was given in the commit of the step or in a later one;
 - the first gets the title `Scope`, and `tessr fix confirm` answers: a later edit of its text is silent.
 
 After `tessr fix confirm` answers for the second case, `check` exits 0. The next change of that text is asked again.
@@ -1361,16 +1361,20 @@ A second `Overview` added under a cited one whose text does not change in that c
 
 ## AC-57 — One answer is enough, and outlives a history rewritten
 
-Decided on 2026-12-30, not built: the line without a body, one line for each step, and the answers read one after the other.
+Decided on 2026-12-30, not built: an answer goes from the step that asks to the first version that holds it.
 
-- **The line.** `tessr fix confirm SPEC-2.4.1` after a retitle appends exactly `confirm\tSPEC-2.4.1\tRegistry form\tNaming`
-  to `.tessera/moves`, moves no Ledger ref, with the remote unreachable too, and leaves the git index byte-unchanged.
-  `check` then exits 0. Where the page holds the title twice, the line ends with `\t<body>`, the body hash of the section
-  after the step. Its text is `would append to .tessera/moves: <line>` under `--plan`, which writes nothing, and
-  `appended to .tessera/moves: <line>` then `wrote .tessera/moves (not committed)` when applied; its JSON is `{"plan",
-  "addresses", "lines"}`, with `"configuration"` on a plan.
-- **One command.** Two commits retitle one cited section, `One` to `Two`, then `Two` to `Three`, and a third retitles
-  another: `tessr fix confirm` of the two addresses appends three lines, and `check` exits 0.
+- **The line.** `tessr fix confirm SPEC-2.4.1` after a retitle appends exactly
+  `confirm\tSPEC-2.4.1\tRegistry form\tNaming\t<body>` to `.tessera/moves`, `<body>` being the body hash of the section before
+  the step. It moves no Ledger ref, with the remote unreachable too, and leaves the git index byte-unchanged. `check` then
+  exits 0. Its text is `would append to .tessera/moves: <line>` under `--plan`, which writes nothing, and `appended to
+  .tessera/moves: <line>` then `wrote .tessera/moves (not committed)` when applied; its JSON is `{"plan", "addresses",
+  "lines"}`, with `"configuration"` on a plan.
+- **One line.** Two commits retitle a cited section, `One` to `Two`, then `Two` to `Three`: `tessr fix confirm` appends one
+  line, `One` to `Three`, and `check` exits 0. So it does where a commit takes the section out and the next puts it back.
+- **An old answer says nothing later.** `Context` becomes `Background`, answered, at an Address that an Anchor keeps. A
+  commit gives that Address to another section titled `Context`, and a new line cites it. A commit replaces it by an
+  unrelated `Background`: `E-CITE-IDENTITY`, the texts being alike or not. `tessr fix confirm` appends a line, the same
+  one where the texts are alike, and `check` exits 0.
 - **It answers for everybody.** Another branch, older than the retitle, cites the section. Once it merges the change and
   its line, `check` exits 0 there. The line reverted with its commit, the Citation is `E-CITE-IDENTITY` again.
 - **It outlives the landing.** On a branch, a cited section is edited, retitled and confirmed, then edited again, in one
@@ -1378,7 +1382,7 @@ Decided on 2026-12-30, not built: the line without a body, one line for each ste
   on `main`, on the one that `git merge --squash` makes, and after a rebase, with no other command. No notice is printed on
   the branch, and `tessr sync` appends no `confirm` line. So it is where the new title cites a draft that the validation
   grants: the line holds the Provisional id.
-- **Old lines.** A line that 0.1.0.dev7 wrote, with the body before the step, answers as one without a body.
+- **Old lines.** The lines that 0.1.0.dev7 wrote for a retitle, and for a line older than the readable history, answer.
 - **Conflicts.** Two `section` lines, or a `section` and a `confirm` line, with one Address and title, the same body or
   none, and different targets are `E-MOVES-CONFLICT` at both; so is, before any write, the command whose line would make
   one. Two `confirm` lines are never in conflict. A `section` or `confirm` line whose `<body>` field is there and empty is
@@ -3316,7 +3320,7 @@ writes anything.
 ## AC-170 — renumber and confirm judge with check's configuration
 
 On a fixture whose working tree relocates registry `notes` (its `registries.notes.storage.path` changed and its files
-moved, nothing else) and holds a Citation of `NOTE-1.old` whose section was renamed in place to `new` with a
+moved, nothing else) and holds a Citation of `NOTE-1.old` whose section was retitled `new` with a
 changed body: `tessr fix --plan` judges with the working tree's configuration, prints `configuration:
 worktree (relocates notes)`, and proposes exactly the rewrites `check --tree worktree` reports as
 `E-CITE-STALE`; `tessr fix confirm NOTE-1.old --plan` judges with the working tree's configuration too, prints the
@@ -8958,11 +8962,11 @@ working tree:
   (1 untracked file checked)`;
 - `✓ 0 findings` with no clause is printed only when a commit of those bytes passes;
 - with a directory registry `notes` declaring `shape.cited_from = ["notes"]`, a ruling line citing `NOTE-1.old`,
-  committed while `NOTE-1` held `## Old`, after a commit retitling that heading `## New`: the Citation's one verdict is
+  committed while `NOTE-1` held `## Old`, after a commit putting it under `## New`: the Citation's one verdict is
   `E-CITE-FROM`, an unfinished notice in the working tree and refused when staged, and `tessr fix` rewrites it to
-  `NOTE-1.new` all the same; `E-CITE-FROM` remains its verdict; with an ignore entry accepting that `E-CITE-FROM` at
+  `NOTE-1.new.old` all the same; `E-CITE-FROM` remains its verdict; with an ignore entry accepting that `E-CITE-FROM` at
   `NOTE-1.old`, the Citation shows `E-CITE-STALE` with `next: tessr fix`, and after the fix the entry is `E-IGNORE-STALE`
-  and `NOTE-1.new`'s `E-CITE-FROM` is reported, the ignore list byte-unchanged.
+  and `NOTE-1.new.old`'s `E-CITE-FROM` is reported, the ignore list byte-unchanged.
 
 ## AC-351 — On a repository shaped as a real documentation repository, the next lines from tessr init adopt its decision records and design notes in place, with no document modified
 
@@ -17804,9 +17808,7 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   the merge give the same codes and expected values; `found` can differ. The author of the branch repairs his own rows
   too, and the told check refuses no row that names what he meant, but in two cases: it can ask about the row, and then
   `tessr fix --was <O>` leaves it; or the line is not judged, which a notice names.
-  - A branch that edits a section in one commit and renames it in a later one is the exception: the rebase follows it,
-    and the merge is refused until `tessr sync` has written its line.
-  - So is a row that one of the two asks about (AC-646), as where `main` and the branch each add a row for
+  - A row that one of the two asks about is the exception (AC-646), as where `main` and the branch each add a row for
     one item that `main` moved: `main` holds `- DEC-1.2`, O holds `- DEC-1.1`, and the tree both. The merge asks about
     the row `- DEC-1.1`. The told check gives its finding, expected `DEC-1.2`; `tessr fix --was <O>` writes `DEC-1.2`,
     and a second run changes no file.
@@ -17913,8 +17915,8 @@ On the fixture of AC-640, the four hooks installed:
 - with `main` rewording `- Alpha.` to `- Alpha, at last.` in place of the insertion, the finding is `E-CITE-IDENTITY`,
   its `next:` `if you meant "Alpha.": tessr fix renumber --was <O sha12> --plan DEC-1.1=<its new address>; if you meant
   "Alpha, at last.": nothing to do`;
-- with `main` renaming a heading that `topic` cites by its slug, the rebase prints `E-CITE-STALE` with `next: tessr fix
-  --was <O sha12>`, and its last line is `tessr: the rebase is made: settle this before you push`;
+- with `main` putting under a new heading a section that `topic` cites by its slug, the rebase prints `E-CITE-STALE` with
+  `next: tessr fix --was <O sha12>`, and its last line is `tessr: the rebase is made: settle this before you push`;
 - with a row dropped from the second fixture's `notes.md` by the solution of a conflict, the rebase prints the
   `notice[rewrite]` of AC-640 for the row left and the Anchor's line, no finding and no last line, and the
   hook exits 0;
@@ -19799,16 +19801,16 @@ Decided, not built: the search of the page.
 Decided, not built: the function, its test, and the job that runs the model.
 
 - **One function.** What `check`, `tessr fix` and the hook say of a cited section comes from one function of values: the
-  versions of the page, the lines of the Moves file, and the Ledger's `map`. It reads no git, no disk and no clock.
+  versions of the page, the lines of the Moves file that each version holds, and the Ledger's `map`. It reads no git, no
+  disk and no clock.
 - **Every small step.** For each two pages of up to 3 sections, of 3 titles or none and 2 texts, and each cited section of
   the first, its answer is that of a statement of the rule written apart from the code.
-- **Every small set of answers.** So it is for each two pages of up to 2 sections, of 2 titles and 2 texts, with each set
-  of up to 2 `confirm` lines of that Address, over 3 titles, with either text or none.
+- **Every small set of answers.** So it is for each three versions of a page of up to 2 sections, of 2 titles and 1 text, where
+  each version adds one answer at most, over 2 Addresses and those titles; and of two versions, the second adding two.
 - **Every small folder.** So it is of the search of the page, for each 4 files, each this Entry's, another's or nobody's.
 - **It fails on a broken code.** Each of these, put in the code, turns it red: the title counted in one of the two pages
   alone; a retitle followed by its text; a title held twice followed though its text changed, or though another section is
-  the same; an answer that names no text where one is needed, or that is taken for one of two copies; two answers not read
-  one after the other; a page not told read as absent; nobody's file taken by its name.
+  the same; an answer that speaks of a later step, or of two copies as one line; two answers not read one after the other; a page not told read as absent; nobody's file taken by its name.
 - **The model.** The folder `models/one-title` states the rule, and the first line of each configuration file says what its
   run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states it states; each `broken-*.cfg` and
   `found-*.cfg` ends with the violation it states.
