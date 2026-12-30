@@ -1576,24 +1576,12 @@ class Granted:
         return all(self._read.get(self._declared(token)) == final for token, final in seen.items())
 
 
-def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[NodeFacts], bool]],
+def follow(start: NodeFacts, first: list[NodeFacts], steps: list[tuple[str, dict[str, NodeFacts], list[NodeFacts], bool]],
            sections: tuple[SectionMove, ...], entry_id: str,
            confirmations: tuple[Confirmation, ...], granted: Callable[[str], str]) -> Lineage:
-    """R1 exact, R2 body edit, R3 renamed in place, else a break unless a confirmation covers it, a `confirm` line of
-    the judged tree's moves file (`confirmations`, the entry's), else a
-    section move
-    of the judged tree's moves file (`sections`, the entry's, UGD-8.3, RUL-153), R1 and R2 comparing titles with their
-    link destinations masked (`NodeFacts.identity`, ADR-6.2), a title rewritten in its destinations alone becoming the
-    node's effective title; a node unchanged at its address continues as that step's node, its slot included. `steps`
-    are (step label, the node table after the step by address, the same table in order, whether the step's two sides
-    are read in two Document forms, `_is_form_step`). Every body and heading line is compared in its rooted form
-    (`rooted`, ADR-6.2). A form step (ADR-6.2, ADR-8.2) follows the one node whose heading line and body are
-    byte-identical, in their rooted forms, to the node's (kind `REFORMED`), and applies no other rule: any other node
-    breaks there unless a confirmation or a section move covers it. A move `(A, t, b) -> (A', t')` covers a break of the node at A titled t whose body has the hash b (any body
-    for a line without one): the lineage continues at the node of A' titled t', or ends followed at A' when A' is the
-    entry `entry_id` or an address outside it, or ends dropped (kind `DROPPED`) when A' is `-`; a move whose node is not
-    found covers nothing. Past R1, every title is compared as `granted` reads it (`Granted`), the lines' titles too: a
-    title a grant rewrote is R2's edit of no title, never a break."""
+    """A citation means a title. `first` is the page as the citing line's commit held it, `steps` each version after it.
+    From one version to the next the node is where its title stands, if both hold that title once (`_followed`); else a
+    `confirm` line, or a `section` line, of the judged tree's moves file says where it is; else the citation is asked."""
     confirmed = {(line.address, granted(line.source_title), granted(line.target_title), line.source_body)
                  for line in confirmations}
     sections = tuple(replace(line, source_title=granted(line.source_title), target_title=granted(line.target_title))
@@ -1602,12 +1590,11 @@ def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[N
     last_step: str | None = None
     last_kind: str | None = None
     moved: tuple[str, str, str] | None = None
-    for label, by_address, ordered, reform in steps:
+    before = first
+    for label, by_address, ordered, _ in steps:
         at = by_address.get(node.address)
-        if not reform and at is not None and at.identity == node.identity and at.rooted_body == node.rooted_body:
-            node = at
-            continue
-        found = _reformed(node, ordered) if reform else _followed(node, ordered, granted)
+        found = _followed(node, before, ordered, granted)
+        before = ordered
         if found is not None:
             successor, kind = found
         elif at is not None and (node.address, granted(node.title), granted(at.title), node.body) in confirmed:
@@ -1630,19 +1617,21 @@ def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[N
     return Lineage(True, node.address, node.title, last_step, last_kind, moved=moved)
 
 
-def _followed(node: NodeFacts, ordered: list[NodeFacts], granted: Callable[[str], str]) -> tuple[NodeFacts, str] | None:
-    """R1 to R3 on one step read in one form (UGD-8.3): the one exact copy elsewhere (moved), else the node of its slot
-    with its title (edited) or with its body (renamed); None when none holds. Titles compare as `granted` reads them."""
-    identity = granted(node.identity)
-    copies = [other for other in ordered
-              if granted(other.identity) == identity and other.rooted_body == node.rooted_body]
-    if len(copies) == 1 and not (node.title == "" and node.empty):
-        return copies[0], "moved"
-    slot = next((other for other in ordered if other.slot == node.slot), None)
-    if slot is not None and granted(slot.identity) == identity:
-        return slot, "edited"
-    if slot is not None and slot.rooted_body == node.rooted_body and not node.empty:
-        return slot, "renamed"
+def _followed(node: NodeFacts, before: list[NodeFacts], after: list[NodeFacts],
+              granted: Callable[[str], str]) -> tuple[NodeFacts, str] | None:
+    """Where the node is in the next version: where its title stands, if each version holds it once; where it was, if it
+    holds it several times, nothing changed in it and no other node is the same; None when nothing tells. The label that
+    some forms leave in a title is no part of it."""
+    def name(one: NodeFacts) -> str:
+        return re.sub(r"^\d+(\.\d+)*[.)]?\s+", "", granted(one.identity))
+    title = name(node)
+    old = [other for other in before if name(other) == title]
+    new = [other for other in after if name(other) == title]
+    if title and len(old) == 1 and len(new) == 1:
+        return new[0], "edited" if new[0].address == node.address else "moved"
+    same = [other for other in new if other.rooted_body == node.rooted_body]
+    if len(same) == 1 and same[0].address == node.address and sum(o.rooted_body == node.rooted_body for o in old) == 1:
+        return same[0], "edited"
     return None
 
 
@@ -3162,10 +3151,8 @@ class CitationJudge:
         start = self._node_at(state[1], entry, reader, address)
         if start is None:
             return Verdict(citation, OUTSIDE)
-        if now is not None and now.title == start.title:
-            return Verdict(citation, RESOLVES, start.title, start.title)
         whole = leftout.whole()
-        lineage = self._lineage(entry, start, (attribution, reader), labelled, sections)
+        lineage = self._lineage(entry, start, (attribution, state[1], reader), labelled, sections)
         if lineage.followed and lineage.address == address:
             return Verdict(citation, RESOLVES, start.title, lineage.title)
         step = self._step_name(lineage.step, origin) if lineage.step else ""
@@ -3341,20 +3328,20 @@ class CitationJudge:
             self._by_address[id(facts)] = (facts, {fact.address: fact for fact in reversed(facts)})
         return self._by_address[id(facts)][1].get(address)
 
-    def _lineage(self, entry: _Entry, start: NodeFacts, origin: tuple[str, Registry],
+    def _lineage(self, entry: _Entry, start: NodeFacts, origin: tuple[str, str, Registry],
                  labelled: list[tuple[str, str, Registry]], moved: tuple[SectionMove | Confirmation, ...]) -> Lineage:
         """`origin`: the introducing commit and the declaration its document is read under; `labelled`, the steps
         from there each with the declaration it is read under (`_read_steps`); `moved`, the judged tree's section
         moves and confirmations. `follow` reads every title, the lines' too, through the Ledgers' `map` (`Granted`), and
         a cached lineage is used only while each Provisional id it read still reads as it did."""
-        introduced, reader = origin
+        introduced, document, reader = origin
         granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
         sections = tuple(move for move in moved
                          if isinstance(move, SectionMove) and move.source.split(".", 1)[0] == entry.entry_id)
         confirmations = tuple(move for move in moved
                               if isinstance(move, Confirmation) and move.address.split(".", 1)[0] == entry.entry_id)
         key = {"entry": entry.entry_id, "address": start.address,
-               "introduced": introduced, "start": [start.title, start.body, start.line], "form": _form_tag(reader),
+               "introduced": introduced, "first": document, "start": [start.title, start.body, start.line], "form": _form_tag(reader),
                "steps": [[label, blob, _form_tag(step_reader)] for label, blob, step_reader in labelled],
                "sections": [move.line() for move in sections], "confirmed": [move.line() for move in confirmations]}
         cached = self.index.get("lineage", key)
@@ -3374,7 +3361,8 @@ class CitationJudge:
                 reform = _is_form_step(before, step_reader)
                 tables.append((label, {fact.address: fact for fact in ordered}, ordered, reform))
                 before = step_reader
-        lineage = follow(start, tables, sections, entry.entry_id, confirmations, granted)
+        first = self.read_facts(document, entry.entry_id, reader) or []
+        lineage = follow(start, first, tables, sections, entry.entry_id, confirmations, granted)
         if not whole():
             return lineage
         self.index.put("lineage", key, {"followed": lineage.followed, "address": lineage.address, "title": lineage.title,
@@ -3736,7 +3724,7 @@ class _Sections:
         if (now := entry.nodes.get(address)) is not None and now.title == start.title:
             return address
         labelled = self.judge._read_steps(entry, (commit, state[1], owner, reader), steps)
-        lineage = self.judge._lineage(entry, start, (commit, reader), labelled, self.moved)
+        lineage = self.judge._lineage(entry, start, (commit, state[1], reader), labelled, self.moved)
         return lineage.address if lineage.followed else _Gone(lineage.step or credit, lineage.address)
 
     # -- neighbours
