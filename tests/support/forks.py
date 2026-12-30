@@ -312,7 +312,9 @@ def _become(asked: dict, given: list[int], module: str) -> None:
         SERVERS[:] = asked["servers"]
         subprocess.Popen = Popen
     bare = type(sys)("__main__")
-    vars(bare).update(__annotations__={}, __builtins__=sys.modules["builtins"], __loader__=sys.__spec__.loader)
+    vars(bare).update(__builtins__=sys.modules["builtins"], __loader__=sys.__spec__.loader)
+    if sys.version_info < (3, 14):
+        bare.__annotations__ = {}
     sys.modules["__main__"] = bare
     if "__mp_main__" in sys.modules:  # the name `multiprocessing` gives it, as it is imported
         sys.modules["__mp_main__"] = bare
