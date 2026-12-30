@@ -1339,7 +1339,7 @@ renumbered with its `tessr renumber`); AC-12; AC-58; AC-170; AC-274; AC-275; AC-
    private). Deploying that file by GitOps, per the policies it states, is the direction, not a decision.
 5. **Not now:** nothing of the second floor is designed or built until the Founder opens it.
 6. **A Citation that crosses a view's boundary**, a public Entry citing a private one, is decided by a policy the
-   user chooses per view: block, remove, allow or redact. The writing policies of the third floor make it rarer,
+   user chooses per view: block or allow. The writing policies of the third floor make it rarer,
    since they can state which registry may cite which, but they are not a prerequisite of the second floor.
 
 **Informs:** RUL-147; ADR-3 (one engine per clone, thin doors), whose protocol is the sidecar's boundary; the README's

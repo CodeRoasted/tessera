@@ -13,7 +13,7 @@ git remote add origin ../remote.git
 git push -q -u origin main
 git remote set-head origin --auto > /dev/null
 tessr init --defaults > /dev/null
-printf 'schema = 1\n\n[views.public]\ninclude = ["decisions"]\nexclude = ["DEC-2"]\ndangling = "remove"\n' > views.toml
+printf 'schema = 1\n\n[views.public]\ninclude = ["decisions"]\nexclude = ["DEC-2"]\ndangling = "allow"\n' > views.toml
 git add . && git commit -q -m "Declare Tessera registries and a public view"
 git push -q origin main
 tessr init > /dev/null
@@ -35,7 +35,7 @@ text.
 
 | Project | Scope | Commit | Date | View | Withholds |
 |---|---|---|---|---|---|
-| acme | remote | bf15a22f48d716c201e1cd2c0a32764bbb2f40ed | 2026-01-01T00:00:00Z | public | yes |
+| acme | remote | dbcb6bb028bd392ab71debfff4e38d60efd001e6 | 2026-01-01T00:00:00Z | public | yes |
 
 ## Addresses
 
@@ -79,7 +79,8 @@ This knowledge base is a view: it answers only what its owner chose to show, so 
 
 | Address | Title | State | Lines of text.md | Cites |
 |---|---|---|---|---|
-| DEC-1 | Use git | bound | 2-4 |  |
+| DEC-1 | Use git | bound | 2-4 | DEC-2 |
+| DEC-2 | Keep secrets out of the repository | bound |  |  |
 <!-- tessera: DEC-1 · Use git · bound -->
 # DEC-1 — Use git
 

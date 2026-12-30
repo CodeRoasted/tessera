@@ -144,10 +144,10 @@ folder's trust file, and the engine's import runs it.
   older than the trust file's `not_before` (`E-KB-STALE`); a rename naming a part a merged file does not hold, and a
   `home` naming no part's scope (`E-KB-MERGE`). A file always has a fingerprint, since
   an export refuses a repository without one (ADR-30.2.8).
-- **Two limits, stated.** Two views of one repository are one identity, and a Citation between them was removed or
-  redacted at their export, so partial views cannot be recombined into a wider one: export the wider view. A local
-  row that redeclares a foreign name to use it bare (ADR-33.2.11) holds the same name as the foreign part, so the
-  bare name is refused with both candidates in a merge of the two.
+- **Two limits, stated.** Two views of one repository are one identity, and a Citation between them left each view at
+  its export, so partial views cannot be recombined into a wider one: export the wider view. A local row that redeclares
+  a foreign name to use it bare (ADR-33.2.11) holds the same name as the foreign part, so the bare name is refused with
+  both candidates in a merge of the two.
 
 ### 2.3. A foreign Citation, judged again at the merge
 
@@ -190,10 +190,9 @@ it keeps its export's verdict.
     another commit, for one removed or moved since: the merge tells no reader which, and its sentence is true of all.
 - **Never a guess.** No verdict is reached by a name, a title, a nearest commit or a similar text: two equal digests,
   or the commit itself, or no target.
-- **What breaks if this is wrong.** Bound by name, a template's `ADR-1` answers green for another repository's. Bound
-  at another commit without the digest, an agent quotes as cited a text that was rewritten after it was cited.
-  Compared on a cut node, a redaction reads as a change. Unbound with no word of why, a Citation that would resolve
-  reads as broken.
+- **What breaks if this is wrong.** Bound by name, a template's `ADR-1` answers green for another repository's. Bound at
+  another commit without the digest, an agent quotes as cited a text that was rewritten after it was cited. Compared on
+  a cut node, a cut reads as a change. Unbound with no word of why, a Citation that would resolve reads as broken.
 
 ### 2.4. Collisions, told apart by scope
 

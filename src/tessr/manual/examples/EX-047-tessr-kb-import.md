@@ -14,7 +14,7 @@ mkdir ../source
 (cd ../source && git push -q -u origin main)
 (cd ../source && git remote set-head origin --auto > /dev/null)
 (cd ../source && tessr init --defaults > /dev/null)
-(cd ../source && printf 'schema = 1\n\n[views.public]\ninclude = ["decisions"]\nexclude = ["DEC-2"]\ndangling = "remove"\n' > views.toml)
+(cd ../source && printf 'schema = 1\n\n[views.public]\ninclude = ["decisions"]\nexclude = ["DEC-2"]\ndangling = "allow"\n' > views.toml)
 (cd ../source && git add . && git commit -q -m "Declare Tessera registries and a public view")
 (cd ../source && git push -q origin main)
 (cd ../source && tessr init > /dev/null)
