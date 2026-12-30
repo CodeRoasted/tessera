@@ -236,8 +236,7 @@ class Row:
     locator: str
     blob: str
     removed_by: str | None = field(default=None, compare=False)
-    """For a row a directory registry's initial commit records removed (ADR-5.2), the commit that removed it, which
-    that commit's `op` line `remove <n> <commit>` records (`recorded_removals`); no column of `entries`. None for any
+    """For a row a commit records removed (ADR-5.2, ADR-2.2), the commit that removed it, which that commit's `op` line `remove <n> <commit>` records (`recorded_removals`); no column of `entries`. None for any
     other row, and for a removal the judged tree makes that no commit holds yet."""
 
     def line(self) -> str:
@@ -740,23 +739,31 @@ def title_line(title: str) -> str:
     return _BLANKS.sub(" ", title).strip()
 
 
-def adopt_op(numbers: list[int], titles: dict[int, str | None] | None = None) -> str:
-    """The `op` lines of an adoption: its numbers, then the title of each document that has one, by number (ADR-5.2)."""
+def adopt_op(numbers: list[int], titles: dict[int, str | None] | None = None, head: LedgerHead | None = None) -> str:
+    """The `op` lines of an adoption on `head`: its numbers, those whose removed row returns apart (`return_op`), then the
+    title of each document that has one, by number (ADR-5.2)."""
     lines = {number: title_line(title or "") for number, title in sorted((titles or {}).items())}
-    return "adopt " + " ".join(str(number) for number in sorted(numbers)) + "\n" + "".join(
+    back = {number for number in numbers if head is not None and head.row(number) is not None}
+    new = sorted(set(numbers) - back)
+    return (f"adopt {' '.join(map(str, new))}\n" if new else "") + "".join(map(return_op, sorted(back))) + "".join(
         f"title {number} {title}\n" for number, title in lines.items() if title)
 
 
 def remove_op(row: Row) -> str:
-    """The `op` line of a number an initial commit records removed (ADR-5.2): `remove <n> <commit>`, the commit that
+    """The `op` line of a number a commit records removed (ADR-5.2, ADR-2.2): `remove <n> <commit>`, the commit that
     removed it; `remove <n>` for a removal no commit holds yet, which only a projection of a tree that deletes the
     number's file computes and convergence never writes."""
     return f"remove {row.number}" + (f" {row.removed_by}" if row.removed_by is not None else "") + "\n"
 
 
+def return_op(number: int) -> str:
+    """The `op` line of a removed number whose document came back (ADR-5.2)."""
+    return f"return {number}\n"
+
+
 def parse_removals(data: bytes) -> dict[int, str]:
-    """The removing commit of each number an initial commit's `op` records removed, by its `remove <n> <commit>`
-    lines; any other line is not one."""
+    """The removing commit of each number a commit's `op` records removed, by its `remove <n> <commit>` lines; any other
+    line is not one."""
     out: dict[int, str] = {}
     for line in data.decode("utf-8", "replace").splitlines():
         fields = line.split(" ")
@@ -767,15 +774,23 @@ def parse_removals(data: bytes) -> dict[int, str]:
 
 
 def recorded_removals(git: Git, head: str) -> dict[int, str]:
-    """The removing commit of each number the initial commit of the ledger at `head` records removed (ADR-5.2), read
-    from the `op` of every root of its history: two processes, the roots' listing and one batch read."""
-    roots = [line for line in git.check("rev-list", "--max-parents=0", head).text.splitlines() if line]
-    found = git.read_objects([f"{root}:op" for root in roots])
+    """The removing commit of each number that the ledger at `head` records removed (ADR-5.2, ADR-2.2), read from the `op` of
+    every commit of its history: two processes, their listing and one batch read."""
+    commits = git.check("rev-list", head).text.split()
+    found = git.read_paths([f"{commit}:op" for commit in commits])
     out: dict[int, str] = {}
-    for root in roots:
-        if found[f"{root}:op"] is not None:
-            out.update(parse_removals(found[f"{root}:op"][1]))
+    for commit in reversed(commits):
+        out.update(parse_removals(found[f"{commit}:op"] or b""))
     return out
+
+
+def recorded_returns(git: Git, head: str) -> frozenset[int]:
+    """The removed numbers whose document came back in the history of the ledger at `head` (`return_op`)."""
+    commits = git.check("rev-list", head).text.split()
+    ops = git.read_paths([f"{commit}:op" for commit in commits])
+    lines = (line.split(" ") for op in ops.values() for line in (op or b"").decode("utf-8", "replace").splitlines())
+    return frozenset(number for fields in lines if len(fields) == 2 and fields[0] == "return"
+                     and (number := number_of(fields[1])) is not None)
 
 
 def _once_within(rows: Collection[Row], counter: int) -> bool:

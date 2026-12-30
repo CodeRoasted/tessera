@@ -25,7 +25,7 @@ from itertools import islice
 from datetime import date
 from importlib import resources
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Mapping, NamedTuple, Sequence, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Collection, Iterable, Iterator, Mapping, NamedTuple, Sequence, TypeVar
 
 from .. import product_version, quantity
 from ..citations import check as checking, identity, released, scanpool
@@ -84,7 +84,7 @@ from . import limits
 from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries.converge import NO_WORD
 from ..registries.deciding import OUT, Files, following
-from ..registries.granting import Given, LandedAbove, LandedNumbers, Taken
+from ..registries.granting import Given, LandedAbove, LandedNumbers, Removal, Taken
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           mapped, names as naming_rows)
 from ..registries.held_head import Held, Known, Said, Stepped, passed_over
@@ -96,12 +96,13 @@ from ..registries.returning import ASKS as CONVERGE, ASKS_DRAFTING as STOP_PLAN,
 from ..registries.changed_names import changed_names
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
                                   declared_place, final_removals, judge, judge_all, keys_seen, old_lines, relink_path, removing_commit, shallow_error,
-                                  stated_numbers, worktree_names)
+                                  recorded_removals, stated_numbers, worktree_names)
 from ..registries.history import first_parent_of
 from ..registries.index import IN_FLIGHT, DerivedIndex, nodes_key
+from ..registries.kept_places import given_titles
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES, mint_retry_seconds
 from ..registries.trees import (DEFAULT, MODIFIED, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree,
-                                head_commit, open_tree)
+                                head_commit, history_cut, open_tree)
 from .connections import capacity
 
 if TYPE_CHECKING:
@@ -1861,6 +1862,32 @@ class _Landings:
                                                                       self._tip)
         return found
 
+    def cut(self) -> str | None:
+        return None if self._tip is None else history_cut(self.git, self._tip, self.state.horizon)
+
+    def removals(self, key: str, numbers: Collection[int]) -> dict[int, Removal]:
+        registry, landed = self.state.registries.get(key), self.of(key)
+        if registry is None or landed is None:
+            return {}
+        if registry.is_file:
+            return converge.removed_rows_of(self.git, self.index, registry, landed.tip, landed.gone.intersection(numbers))
+        found = {number: landed.documents[number] for number in numbers if number in landed.documents}
+        reused = {number: commit for number, commit in registry.reused if number in numbers and number not in found}
+        read = {number: converge.reused_document(self.git, registry, number, commit) for number, commit in reused.items()}
+        return {**found, **{number: document for number, document in read.items() if document is not None}}
+
+    def removal(self, key: str, head: ledger.LedgerHead | None, number: int) -> Removal | None:
+        registry, landed = self.state.registries.get(key), self.of(key)
+        row = head.row(number) if head is not None else None
+        if registry is None or row is not None and (row.state != ledger.REMOVED or registry.is_temporary):
+            return None
+        if row is not None:
+            removals = recorded_removals(self.git, head.commit, self.index) if head.commit else {}
+            return Removal(removals.get(number) or row.removed_by or "", row.locator, row.blob)
+        if landed is not None and number in landed.stated:
+            return None
+        return self.removals(key, (number,)).get(number)
+
     def files(self, key: str) -> Files:
         registry, landed = self.state.registries.get(key), self.of(key)
         if registry is None or registry.is_file:
@@ -1881,8 +1908,7 @@ class _Landings:
             return self._held_since(registry, found, number)
         added = converge.added_by(self.git, self.index, self.state, registry, number, found.tip)
         if number in found.removed:
-            written = (f"if it was written by hand, land it as reused: [registries.{key}.reused] {number} = "
-                       f"\"{found.removed[number]}\" in {REGISTRIES_FILE}")
+            written = adoption.removed_ways(registry, number, found.removed[number], found.documents[number])
         elif granted is not None:
             written = self._given_back(registry, found, number, granted)
         else:
@@ -2585,6 +2611,9 @@ class Service:
             waiting = _waiting(refused)
             if waiting is not None and (not every or asks and waiting.question is not None):
                 raise waiting
+            if every:
+                actions += converge.removed_actions(self.git, state, allocator, {
+                    key: head for key, head in heads.items() if key not in refused})
             return actions, refused
 
         returned: list[converge.Action] = []
@@ -8067,7 +8096,8 @@ class Service:
                 adoption.AdoptionPlan(registry, candidates).assign(
                     heads[key], partial(allocator.numbers, registry, heads[key]),
                     floors[registry.prefix].counter if registry.prefix in floors else None,
-                    _draft_taken(layout, items, finals[key]), _stating(allocator, registry, candidates, heads[key]))
+                    _draft_taken(layout, items, finals[key]), _stating(allocator, registry, candidates, heads[key]),
+                    **self._whose(allocator, registry, heads[key]))
         today = allocator.today()
         days = {grant.name: day for key, items in grants.items()
                 for grant, (_, number, fresh) in zip(items, finals[key])
@@ -8319,7 +8349,8 @@ class Service:
                 adoption.AdoptionPlan(registry, candidates).assign(head, partial(allocator.numbers, registry, head),
                                                                    held.counter if held is not None else None,
                                                                    _draft_taken(layout, items, numbered),
-                                                                   _stating(allocator, registry, candidates, head))
+                                                                   _stating(allocator, registry, candidates, head),
+                                                                   **self._whose(allocator, registry, head))
             for grant, (final, number, granted) in zip(items, numbered):
                 if grant.kind == movesfile.DRAFT and not registry.is_file:
                     if granted:
@@ -8335,7 +8366,7 @@ class Service:
             rows = [ledger.Row(number, ledger.ACTIVE, *self._granted_row(layout, grant, final, number, day))
                     for grant, final, number in fresh]
             op = "".join(f"mint {number} {ledger.title_line(grant.title)}\n" if grant.kind == movesfile.DRAFT else
-                         ledger.adopt_op([number], {number: entry_title(registry, grant.candidate.title)})
+                         ledger.adopt_op([number], {number: entry_title(registry, grant.candidate.title)}, head)
                          for grant, _, number in fresh)
             first, last = fresh[0][1], fresh[-1][1]
             verb = "Mint" if all(grant.kind == movesfile.DRAFT for grant, _, _ in fresh) else "Sync"
@@ -9312,7 +9343,8 @@ class Service:
             if plan_only:
                 held = allocator.floors(allocator.listed()).get(registry.prefix)
                 counted, heads_held = allocator.counter(registry, heads[key]), _stating(allocator, registry, plan.candidates, heads[key])
-                rows = plan.assign(heads[key], partial(allocator.numbers, registry, heads[key]), held.counter if held is not None else None, held=heads_held)
+                rows = plan.assign(heads[key], partial(allocator.numbers, registry, heads[key]), held.counter if held is not None else None, held=heads_held,
+                                   **self._whose(allocator, registry, heads[key]))
                 passed = allocator.passed(registry, heads[key], [row.number for row in rows if row.number not in plan.claimed],
                                           plan.start(counted))
                 stepped = allocator.runs(registry, heads[key], passed)
@@ -9343,8 +9375,15 @@ class Service:
                                 *(number for run in stepped for number in range(run.first, run.last + 1))]))})
         return reports
 
-    @staticmethod
-    def _adoption_commit(allocator: Allocator, registry: Registry, plan: adoption.AdoptionPlan, day: str,
+    def _whose(self, allocator: Allocator, registry: Registry, head: ledger.LedgerHead | None) -> dict[str, Any]:
+        """What says whose number a document states, for `AdoptionPlan.assign` on `head`: the removed document that each number
+        belongs to, and the titles that a held head gave its numbers under. Refused in a clone that lacks a part of the
+        history that tells the first (`Allocator.whole`)."""
+        allocator.whole(registry.key)
+        return {"removal": partial(allocator.landings.removal, registry.key, head),
+                "titles": lambda commit: given_titles(self.git, self.index, registry, commit)}
+
+    def _adoption_commit(self, allocator: Allocator, registry: Registry, plan: adoption.AdoptionPlan, day: str,
                          drafted: dict[str, str], head: ledger.LedgerHead
                          ) -> tuple[ledger.BuiltCommit | None, tuple[list[ledger.Row], str, int, tuple[Stepped, ...]]]:
         """The commit adopting `plan`'s candidates of `registry` on `head` (`_record_adoption`): their rows, assigned
@@ -9353,7 +9392,8 @@ class Service:
         held, kept = allocator.floors(allocator.listed()).get(registry.prefix), allocator.kept(head)
         plan = replace(plan, candidates=[candidate for candidate in plan.candidates if candidate.locator not in kept])
         counted, heads_held = allocator.counter(registry, head), _stating(allocator, registry, plan.candidates, head)
-        rows = plan.assign(head, partial(allocator.numbers, registry, head), held.counter if held is not None else None, held=heads_held)
+        rows = plan.assign(head, partial(allocator.numbers, registry, head), held.counter if held is not None else None, held=heads_held,
+                           **self._whose(allocator, registry, head))
         passed = allocator.passed(registry, head, [row.number for row in rows if row.number not in plan.claimed],
                                   plan.start(counted))
         given = sorted([*rows, *(row for row in head.rows if row.number in kept.values())], key=lambda row: row.number)
@@ -9362,7 +9402,7 @@ class Service:
         numbers = [row.number for row in rows]
         granted = tuple((drafted[row.locator], registry.entry_id(row.number)) for row in rows if row.locator in drafted)
         built = allocator.child(head, max([head.counter, *numbers]), ledger.with_rows(head, rows),
-                                ledger.adopt_op(numbers, plan.titles(rows)), f"Adopt {len(rows)} in {registry.key}\n",
+                                ledger.adopt_op(numbers, plan.titles(rows), head), f"Adopt {len(rows)} in {registry.key}\n",
                                 dates={number: day for number in numbers}, drafts=(*head.drafts, *granted) if granted else None,
                                 claimed=plan.claimed, taken=partial(plan.refused_place, head))
         return built, (given, head.commit, counted, allocator.runs(registry, head, passed))
@@ -12998,10 +13038,10 @@ class Service:
             raise TesseraError(horizons.back_error(commit, start, None, state))
         refused = horizons.start_refusal(
             self.git, self.index, state, heads, judged, commit,
-            lambda at: checking.lineage_at(self.git, self.index, at, self._cache, self._ledgers_read)) \
-            if not first and commit != start else None
-        if refused is not None:
-            raise TesseraError(refused)
+            lambda at: checking.lineage_at(self.git, self.index, at, self._cache, self._ledgers_read), start) \
+            if not first and commit != start else []
+        if refused:
+            raise TesseraError(refused if len(refused) > 1 else refused[0])
         floors = horizons.floors_in_view(self.git, state, view)
         frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, floors.held, start,
                                                                  commit)]

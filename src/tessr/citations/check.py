@@ -86,10 +86,10 @@ from ..foundation.runtime import held_clone_id
 from ..foundation.wire import FETCH_NEXT, build_digest, count_next, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
-from ..registries.adoption import (adoptable_unregistered, moved_documents, name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
+from ..registries.adoption import (adoptable_unregistered, moved_documents, name_notice, numbered_off_template, off_template, off_template_error, portability_error, removed_number_error, renamed,
                                   renaming_next, foreign_next, states_foreign, storage_changes)
 from ..registries.allocator import LedgerLost
-from ..registries.granting import Given, Places, following
+from ..registries.granting import Given, Places, Removal, following
 from ..registries.converge import (Evidence, Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
                                    absent_refusal, grantless_projection, landed_instead, never_granted)
@@ -1736,8 +1736,8 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                         lambda: None, lambda _: split_next(bumping(), HORIZON_AFTER_BUMP, documents), lambda _: None)
                 except TesseraError as exc:
                     return tree, None, exc.diagnostics, False, None
-                if refused is not None:
-                    return tree, None, [refused], False, None
+                if refused:
+                    return tree, None, refused, False, None
                 start = start if start is not None else horizon.declared(desired)
                 if start is not None:
                     bumped = with_horizon(bumped, start, None)
@@ -1763,8 +1763,8 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                 lambda commit: lineage_at(git, index, commit, cache, view))
         except TesseraError as exc:
             return tree, None, exc.diagnostics, False, None
-        if refused is not None:
-            return tree, None, [refused], False, None
+        if refused:
+            return tree, None, refused, False, None
         if start is not None:
             state = with_horizon(state, start, (move.start, move.to) if move is not None else None)
         if move is None:
@@ -3289,8 +3289,10 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     then the plan under the new name (`adoption.renamed`). A candidate `relinking` names, the path of a line of a
     standing relink conflict
     (`relink_conflict_nexts`), gives that conflict's `next:` whatever else holds, never another relink (ADR-5.2). A
-    row or file stating the number of a removed entry names it and the commit `removal` gives, and its
-    `next:` is to delete it or reopen it under a new number, never `tessr adopt`, which refuses a taken number.
+    row or file stating the number of a removed entry of a temporary registry names it and the commit `removal` gives, and its
+    `next:` is to delete it or reopen it under a new number, never `tessr adopt`, which refuses a taken number; in a
+    durable registry it is adopted when it is that very document, and any other gets the choice that the adoption prints
+    (`removed_number_error`, ADR-2.2).
     While `names`, the registry's change of names, leaves an entry refused, every candidate that no line drafts and
     that states no pending entry's id has the `next:` of its own entry's finding, else of the first one
     (`ChangedNames.next_of`), and no choice between entries. A file the branch did not create gets the merge of the
@@ -3382,6 +3384,13 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         holder = places.holder(registry.locator(member)) if registry.is_file else None
         return judgement.entries[holder.number] if holder is not None else None
 
+    def text_of(member: str) -> str | None:
+        """The blob of the candidate's text."""
+        if not registry.is_file:
+            return judgement.tree.blobs([member])[member]
+        row = judgement.rows.find(registry.locator(member)[1:])
+        return judgement.tree.git.object_oid("blob", judgement.data[row.start:row.end])
+
     def offered(member: str, stated: int | None) -> str:
         """`unasked`, save for a candidate whose `next:` would be the adoption's plan alone and whose name states an id
         of another numbering (`states_foreign`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
@@ -3403,7 +3412,13 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                                         registry.path if registry.is_file else member),
                            about=("E-ENTRY-UNREGISTERED", registry.key, second.number))
         removed = judgement.entries.get(stated) if stated is not None else removed_there(member)
-        if removed is not None and removed.state == REMOVED:
+        if removed is not None and removed.state == REMOVED and stated is not None and not registry.is_temporary:
+            gone = Removal(removal(removed) or "", removed.row.locator, removed.row.blob)
+            if gone.blob != text_of(member):
+                other = removed_number_error(registry, stated, member, gone)
+                return replace(other, code="E-ENTRY-UNREGISTERED", location=location,
+                               path=registry.path if registry.is_file else member)
+        elif removed is not None and removed.state == REMOVED:
             return _revived(location, registry.path if registry.is_file else member, message, expected, registry,
                             removed, removal(removed))
         counter = above_view(state, judgement.head, stated)

@@ -4304,6 +4304,7 @@ CONVERGED = {"create-directory": ("created directory", "would create directory")
              "publish-floors": ("published", "would publish"),
              "record-prefix": ("recorded prefix", "would record prefix"),
              "record-start": ("recorded start", "would record start"),
+             "record-removed": ("recorded removed numbers", "would record removed numbers"),
              "merge-union": ("wrote union merge", "would write union merge")}
 """What `init` and `setup converge` print for each action of a convergence, by its kind (ADR-26.2.24.9): a verb in the
 past tense and what it acted on after the write, and the same under `would` for a plan, as every other write of the

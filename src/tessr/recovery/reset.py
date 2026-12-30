@@ -757,7 +757,7 @@ class Reset:
     def _rows(self, registry: Registry, heads: list[LedgerHead], history: dict[str, tuple[int, int, tuple[Row, ...]]],
               numbers: set[int], whole: bool = False):
         """Every number of H gets exactly one row of E, judged on each history's latest record (ADR-13.2, *The rows rule*):
-        an ending in any history stands, and an active number is released where two documents hold it, or where its own
+        an ending in any history stands, but a removal that another history records the return of (ADR-5.2), and an active number is released where two documents hold it, or where its own
         states another or none; with `whole` (`_only_deleted`), it is kept whatever its document states. Answered with each
         number kept by its path alone, with that path's locator."""
         tree = None if self.state.coordinate is None else CommitTree(self.git, "default", self.state.coordinate)
@@ -770,8 +770,11 @@ class Reset:
         removed: list[int] = []
         released: list[tuple[int, str]] = []
         carried: list[int] = []
+        returned = {number for head in heads for number in ledger.recorded_returns(self.git, head.commit)}
         for number in sorted(numbers):
             records = self._records_of(number, heads, history)
+            if number in returned:
+                records = [record for record in records if record[1].state != REMOVED] or records
             ended = {row.state: row for _, row in reversed(records)}
             if RETIRED in ended and RELEASED not in ended:
                 rows[number] = replace(ended[RETIRED], locator=standing.place_since(records) or ended[RETIRED].locator)

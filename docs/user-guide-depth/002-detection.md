@@ -484,7 +484,7 @@ Commit your documents before `.tessera/`, or with it. Once the declaring commit 
 commit, or a file the template does not number, is not adopted. Once the Ledger exists, it is an unregistered candidate,
 for `tessr adopt` (UG-2.1).
 
-The numbers the folder's history removed are recorded too, as `removed`. Such a number is never granted again, the
+The numbers the folder's history removed are recorded too, as `removed`. Such a number is never given to another document (UGD-17.8), the
 counter counts it, and `tessr status <registry>` lists it. A Citation of it, or `tessr resolve`, is refused with the
 commit that removed it.
 

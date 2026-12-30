@@ -913,7 +913,7 @@ def _vacated(git: Git, registry: Registry, head: LedgerHead | None, judgement: J
              index: DerivedIndex) -> None:
     """A released row or a recorded removed row (ADR-5.2) resolves to nothing and holds no file: its
     former file or row is a candidate no row resolves to. A durable registry's removed row carries the commit that
-    removed it, which its ledger's initial commit records (`recorded_removals`), so no history is walked for it."""
+    removed it, which its ledger records (`recorded_removals`), so no history is walked for it."""
     removals: dict[int, str] | None = None
     for row in head.rows if head is not None else ():
         if row.state not in VACATED:
@@ -925,13 +925,13 @@ def _vacated(git: Git, registry: Registry, head: LedgerHead | None, judgement: J
         judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), row.state, None)
 
 
-RECORDED_REMOVALS = "recorded-removals"
-"""The derived index's record of the removing commits a ledger head's initial commit records (`recorded_removals`),
+RECORDED_REMOVALS = "removals-recorded"
+"""The derived index's record of the removing commits a ledger head's history records (`recorded_removals`),
 keyed by the head: what a commit holds never changes."""
 
 
 def recorded_removals(git: Git, head: str, index: DerivedIndex) -> dict[int, str]:
-    """The removing commit of each number the initial commit of the ledger at `head` records removed (ADR-5.2,
+    """The removing commit of each number the ledger at `head` records removed (ADR-5.2,
     `ledger.recorded_removals`), read once per head and kept in the derived index."""
     key = {"head": head}
     stored = index.get(RECORDED_REMOVALS, key)

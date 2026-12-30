@@ -12,7 +12,7 @@ from ..config.template import fold_key
 from ..foundation import deal
 from ..foundation.errors import TesseraError
 from .deciding import Files, following as following
-from .ledger import RELEASED, Row
+from .ledger import RELEASED, LedgerHead, Row
 
 
 @dataclass(frozen=True)
@@ -29,16 +29,31 @@ class Given:
 
 
 @dataclass(frozen=True)
+class Removal:
+    """The document that bore a number and that `commit` took out of the default branch, or the act that the Ledger records it
+    by (ADR-2.2, *A removed number stays with its document, for ever*): where it stood, and its text; `commit`, empty where
+    nothing tells it."""
+
+    commit: str
+    locator: str
+    blob: str
+
+
+@dataclass(frozen=True)
 class LandedNumbers:
     """The numbers the default branch's commit `tip` shows of one Registry: `stated`, those its tree states in the
     storage, each with the locators that state it, and `removed`, those its history down to the start in force stated and
     no file of `tip` does, each with the commit that removed it (`converge.landed`); none for a File registry; `names`, what
-    each file name of its storage holds (`deciding.Files`)."""
+    each file name of its storage holds (`deciding.Files`); `gone`, those removed that stop no grant: an exclusion covers
+    them, or a row bore them, which no `reused` line can name; `documents`, the first document that bore each number that the
+    history of a directory shows removed."""
 
     tip: str
     stated: Mapping[int, tuple[str, ...]]
     removed: Mapping[int, str] = field(default_factory=dict)
     names: Files = field(default_factory=dict)
+    gone: frozenset[int] = frozenset()
+    documents: Mapping[int, Removal] = field(default_factory=dict)
 
     def beside(self, places: Iterable[str]) -> LandedNumbers:
         """These numbers but those that the files at `places`, the Entries', alone state: an Entry has its own number."""
@@ -58,11 +73,15 @@ class LandedNumbers:
                     if number in self.stated and number not in given.gone
                     and not (number in given.claimed and place in self.stated[number])), default=None)
 
+    def _claims(self, given: Given, number: int) -> bool:
+        """Whether an act claims `number` where it landed, or for a document brought back, whose text its caller compares."""
+        return number in given.claimed and (number in self.removed or given.places.get(number) in self.stated.get(number, ()))
+
     def _leaves(self, given: Given, counter: int) -> bool:
         """What ADR-2.2 asks of an act that may give `given`: no number is one that another document of the default branch
         states, and none is given below the last that landed unless the act accounts for that one."""
         def accounted(number: int) -> bool:
-            return number in given.gone or number in given.claimed and given.places.get(number) in self.stated.get(number, ())
+            return number in given.gone or self._claims(given, number)
 
         numbers = {*given.places, *given.passed}
         if not all(accounted(number) for number in numbers & self.stated.keys()):
@@ -78,7 +97,7 @@ class LandedNumbers:
         one given elsewhere than it landed."""
         greatest = self.above(counter)
         if greatest is not None and any(counter < number <= greatest for number in (*given.places, *given.passed)) and not (
-                greatest in given.gone or greatest in given.claimed and given.places.get(greatest) in self.stated.get(greatest, ())):
+                greatest in given.gone or self._claims(given, greatest)):
             return greatest
         return self.elsewhere(given)
 
@@ -93,6 +112,17 @@ class Landings(Protocol):
     def files(self, key: str) -> Files:
         """What the names hold in the storage of the Registry `key`, on the default branch and in the working tree, whose
         files that the default branch lacks stop no act; none for the Global registry."""
+
+    def removals(self, key: str, numbers: Collection[int]) -> Mapping[int, Removal]:
+        """The document that bore each of `numbers` first, of those that the history of the default branch shows removed
+        from the Registry `key`, or that a `reused` line names; one that this clone cannot tell is left out."""
+
+    def removal(self, key: str, head: LedgerHead | None, number: int) -> Removal | None:
+        """The removed document that `number` belongs to, as the Ledger `head` records it, else as the history shows it;
+        None for a number that no document lost."""
+
+    def cut(self) -> str | None:
+        """Why this clone may not hold the history of the default branch down to the Horizon, None where it does."""
 
     def moved(self, tip: str | None = None) -> None:
         """A fetch ran: the default branch is at `tip`, read again when None."""

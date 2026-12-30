@@ -8,9 +8,9 @@ from __future__ import annotations
 import posixpath
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Any, Callable, Collection, Iterable, Iterator
+from typing import Any, Callable, Collection, Iterable, Iterator, Mapping
 
-from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
+from ..config.config import NEVER_ENTRIES, REGISTRIES_FILE, ROOT, DesiredState, Registry, states_foreign
 from ..config.declare import declaring_next, undeclarable
 from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
@@ -18,14 +18,14 @@ from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, O
 from ..documents.forms import document_title
 from ..documents.rows import LOCATOR_MARK
 from ..foundation import clonefiles, leftout
-from ..foundation.errors import (Blank, Diagnostic, TesseraError, adoption, command, fail, file_in_next, in_next, is_utf8, literal, operand,
+from ..foundation.errors import (Blank, Diagnostic, TesseraError, adoption, fail, file_in_next, in_next, is_utf8, literal, operand,
                                  pattern_in_next, renaming)
 from ..foundation.numbers import number_of
 from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
-from .granting import Places, Taken
+from .granting import Places, Removal, Taken
 from .held_head import Head, Held
-from .kept_places import entry_title
+from .kept_places import entry_title, new_record, rewritten_or_new
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
 
@@ -68,19 +68,26 @@ class AdoptionPlan:
         return {row.number: entry_title(self.registry, titles[row.locator]) for row in rows}
 
     def assign(self, head: LedgerHead | None, numbers: Callable[[Collection[int]], Iterator[int]], floor: int | None = None,
-               taken: Callable[[Taken], TesseraError] | None = None, held: Held = Held()) -> list[Row]:
+               taken: Callable[[Taken], TesseraError] | None = None, held: Held = Held(),
+               removal: Callable[[int], Removal | None] = lambda _: None,
+               titles: Callable[[str], Mapping[int, Collection[str]]] = lambda _: {}) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
         then unnumbered files at those `numbers` gives beside them (`Allocator.numbers`), in ascending locator order (UTF-8 bytes); a file registry's
         unnumbered rows in file order. A number at or below the prefix's `floor` is refused, and so is a candidate whose
         place another Entry holds (`Places`), by `taken`, an adoption's own refusal (`refused_place`) when None, and a number that
-        a head of `held` gave to another document, at another place and of another content (ADR-2.2)."""
+        belongs to another document: the one that a head of `held` gave it to, known by its text, or at its place by a title
+        that the head at that commit gave it under (`titles`), or the one that was removed with it, known by its text alone
+        (`removal`; ADR-5.2)."""
         rows_by_number = head.by_number() if head is not None else {}
         places = Places(rows_by_number.values())
         taken = taken or partial(self.refused_place, head)
         errors = []
         for candidate in self.candidates:
-            holder = places.holder(candidate.locator)
-            if holder is not None:
+            holder, gone = places.holder(candidate.locator), None if candidate.number is None else removal(candidate.number)
+            if gone is not None:
+                if gone.blob != candidate.blob:
+                    errors.append(removed_number_error(self.registry, candidate.number, candidate.path, gone))
+            elif holder is not None:
                 errors += taken(Taken(Row(candidate.number or 0, ACTIVE, candidate.locator, candidate.blob), holder,
                                       False)).diagnostics
             elif candidate.number is not None and candidate.number in rows_by_number:
@@ -95,7 +102,8 @@ class AdoptionPlan:
             elif candidate.number is not None and floor is not None and candidate.number <= floor:
                 errors.append(floor_error(self.registry, candidate.path, candidate.number, floor))
             elif candidate.number is not None and (given := held.row(candidate.number)) is not None \
-                    and given[1].locator != candidate.locator and given[1].blob != candidate.blob:
+                    and given[1].blob != candidate.blob and not (given[1].locator == candidate.locator and entry_title(
+                        self.registry, candidate.title) in titles(given[0].commit).get(candidate.number, ())):
                 errors.append(self._given_elsewhere(candidate, *given))
         if errors:
             raise TesseraError(errors if len(errors) > 1 else errors[0])
@@ -144,6 +152,35 @@ class AdoptionPlan:
                     + adoption(Blank(f"{operand(registry.path)}#<its new key>")) if registry.is_file else
                     f"rename it and adopt it there: {renaming(tracked, [path, NEW_NAME])} && tessr adopt "
                     "<new name> --plan")
+
+
+def removed_number_error(registry: Registry, number: int, path: str, gone: Removal) -> Diagnostic:
+    """`E-ADOPT-NUMBER-TAKEN` of another document that states a removed number (ADR-2.2, *A removed number stays with its
+    document, for ever*), its `next:` a choice (ADR-26.2.24.7): a new record, or that document, edited, brought back as it
+    was and edited again."""
+    entry_id, place = registry.entry_id(number), registry.repo_path(gone.locator)
+    by = f"{gone.commit[:12]} removed" if gone.commit else "was removed"
+    if registry.is_file:
+        steps = "if it is a new row: change its key, then adopt it" + (
+            f"; if it is that row, edited: write it as git show {gone.commit}^:{operand(registry.path)} prints it, adopt it, "
+            "then edit it again" if gone.commit else "")
+    else:
+        aside = f"edited-{entry_id}"
+        steps = f"if it is a new record: {new_record(path)}" + (
+            f"; if it is that document, edited: mkdir {aside} && mv {operand(path)} {aside}/ && git restore "
+            f"--source={gone.commit}^ -- {operand(place)} && {adoption(place)}, then edit it again" if gone.commit else "")
+    return _error("E-ADOPT-NUMBER-TAKEN", path,
+                  f"{entry_id} is {place}, which {by}; a removed number is never given again",
+                  "that document as it was", "another text", steps)
+
+
+def removed_ways(registry: Registry, number: int, commit: str, gone: Removal) -> str:
+    """What becomes of a number above the counter whose document was removed, `commit` its last removal: kept from every
+    document by a `reused` line, or given back to the document `gone` (ADR-2.2, *Two causes, one act each*)."""
+    place = registry.repo_path(gone.locator)
+    return (f"if it was written by hand and is gone for good, land the line that keeps {number} from every document: "
+            f"[registries.{registry.key}.reused] {number} = \"{commit}\" in {REGISTRIES_FILE}; if you want it back: "
+            f"git restore --source={gone.commit}^ -- {operand(place)} && {adoption(place)}")
 
 
 def place_twice(registry: Registry, path: str, other: str) -> TesseraError:
@@ -206,11 +243,11 @@ def known_next(registry: Registry, path: str, number: int, retired: bool, tracke
 
 
 def taken_next(registry: Registry, number: int, member: str, unbound: bool, released: bool = False) -> str:
-    """The `next:` of `E-ADOPT-NUMBER-TAKEN` (AC-25): `relink` when the number's entry is unbound in the judged tree,
-    since the candidate may be its file moved and edited in one step; the rename that drops a `released` number from
+    """The `next:` of `E-ADOPT-NUMBER-TAKEN` (AC-25): a choice when the number's entry is unbound in the judged tree, `relink`,
+    since the candidate may be its file moved and edited in one step, or a record of its own; the rename that drops a `released` number from
     a file's name, then the adoption (`renaming_next`); otherwise another number, or none."""
     if unbound:
-        return command("tessr relink", [registry.entry_id(number), member])
+        return rewritten_or_new(registry, number, member)
     if registry.is_file:
         return "change the row's id, or adopt it without one"
     if released:
@@ -659,7 +696,7 @@ def _row_plan(tree: Tree, registry: Registry, judgement: Judgement, members: lis
     candidates = []
     for member in sorted(members, key=lambda name: order[name]):
         row = table.find(registry.locator(member)[len(LOCATOR_MARK):])
-        taken = head.row(row.number) if head is not None and row.number is not None else None
+        taken = _standing_row(registry, head, row.number)
         second = judgement.seconds.get(member)
         if second is not None:
             errors.append(second.error("E-ADOPT-NUMBER-TAKEN", located(row.key_line, row.key_column), default_ref))
@@ -990,6 +1027,13 @@ def _declarable(registry: Registry, stated: Stated, candidates: list[str], head:
     return True
 
 
+def _standing_row(registry: Registry, head: LedgerHead | None, number: int | None) -> Row | None:
+    """The row of `number`, None for none and for a removed one of a durable registry, whose document may come back: `assign`
+    says whose it is."""
+    row = head.row(number) if head is not None and number is not None else None
+    return None if row is not None and row.state == REMOVED and not registry.is_temporary else row
+
+
 def _check_names(registry: Registry, judgement: Judgement, paths: list[str], default_ref: str) -> list[Diagnostic]:
     errors: list[Diagnostic] = []
     numbers: dict[int, list[str]] = {}
@@ -1004,7 +1048,7 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str], def
                 errors.append(_name_number_error(registry, judgement, path, stated))
         elif outcome.kind == NUMBERED:
             numbers.setdefault(outcome.number, []).append(path)
-            row = head.row(outcome.number) if head is not None else None
+            row = _standing_row(registry, head, outcome.number)
             if path in judgement.seconds:
                 errors.append(judgement.seconds[path].error("E-ADOPT-NUMBER-TAKEN", path, default_ref))
             elif row is not None:
