@@ -1197,114 +1197,61 @@ order:
 
 ### 2.8. Cost
 
-- **The name scan never parses markdown.** The Address scan already parses every markdown blob in the Citation
-  scope, once, to find its code and its link destinations. That one parse also yields the name scope, and the name
-  scan reads it from the Derived index. A scan that parsed the blob a second time spent 48.6 to 48.8 % of its time in
-  that parse and missed both budgets of section 4.3 (measured 2026-11-06).
-  - **The scope record.** Whenever a markdown blob is parsed, the parse writes the blob's **scope record** to the
-    Derived index, under the build's directory (ADR-6.2). Its key is the blob, nothing else, because its value is a
-    function of the blob's bytes alone. It holds:
+- **The name scan never parses markdown.** The Address scan parses every markdown blob in the Citation scope once. That
+  one parse also yields the name scope, which the name scan reads from the Derived index. No request parses a blob
+  twice.
+  - **The scope record.** The parse writes it under the build's directory (ADR-6.2). Its key is the blob, nothing else,
+    because its value is a function of the blob's bytes alone. It holds:
     - the runs of lines outside the name scope: code blocks, HTML blocks and block quotes;
-    - per line, the character ranges outside it: code spans and link destinations, the ranges the Address scan
-      already leaves out;
+    - per line, the character ranges outside it: code spans and link destinations;
     - the runs of lines that one paragraph or one heading holds, whose line endings N6 crosses (a table cell never
       spans a line);
     - the first body line, after the front matter.
   - **The claimed spans** of N1 come from the Address scan's record of the same blob and prefixes: its citations, its
-    reported zero-padded lookalikes, and its exempt ones (E1, E2). The Address record holds the exempt lookalikes
-    for this, beside the reported ones. The name scan never runs the Address lexer.
-  - **Whoever parses writes it.** The Address scan writes the scope record each time it parses a markdown blob. A
-    name scan that finds no scope record parses the blob once and writes it. That happens when the scope's form
-    version changed or the record was lost. No request parses a blob twice. A blob whose scope is recorded is never
-    parsed for names.
-  - **A record of its own, not fields of the Address record.** The Address record is keyed by the prefixes and the
-    slug policy, and the scope depends on neither. Every check reads the Address record, and only a names miss reads
-    the scope. Stored inside the Address records, the scope would make them 3.4 times larger on this repository
-    (102 723 bytes of canonical JSON growing by 243 205, rough, on 2026-11-06). It would also tie the name scope's form
-    to the Address scan's version, so a change to either would invalidate both.
-- **The names record** holds one markdown blob's name citations. Its key is the blob, the prefixes and the name
-  set's digest, under the build's directory (ADR-6.2).
-  The prefixes are in it because N1's claims depend on them, and a prefix is no name unless `names` lists it, so
-  the digest does not carry them. A declaration change misses the names records alone, never an Address or scope
-  record. One scan keyed by the name set for both kinds would re-parse and re-lex every file on each declaration
-  change.
+    reported zero-padded lookalikes, and its exempt ones (E1, E2). The name scan never runs the Address lexer.
+  - **Whoever parses writes it.** A name scan that finds no scope record, since the scope's form version changed or the
+    record was lost, parses the blob once and writes it.
+  - **A record of its own, not fields of the Address record**, which is keyed by the prefixes and the slug policy, and
+    which every check reads. Inside it, the scope would make it 3.4 times larger, and a change to either form would
+    invalidate both.
+- **The names record** holds one markdown blob's name citations, under the build's directory. Its key is the blob, the
+  prefixes and the name set's digest. The prefixes are in it because N1's claims depend on them, and a prefix is no name
+  unless `names` lists it. A declaration change misses the names records alone, never an Address or scope record.
 - **Matching.** One pass per file, over its in-scope text. The scope's out-of-scope lines read as empty, and only its
-  paragraph and heading line endings can be crossed (N6). The names are compiled into one pattern, a **prefix tree**:
-  each name's code points, with a space standing for N6's gap. At each node, the longer continuation is tried
-  first, and N2, N3 and N4 are read at the match's two ends, so a match is N7's longest name. The code point before
-  a match is read once per match the search finds, never as a lookbehind tried at every position of the text: it
-  refuses every name at that position alike, so the next match the search finds after it is the one a lookbehind
-  would have found. A match that overlaps a
-  claimed span (N1) or an excluded range is refused as N2 to N4 refuse one. The next shorter name at that position is
-  then tried, and it can only be one of the names that are prefixes of the refused match. The work at a position is
-  bounded by the longest name that starts there, never by the number of names. The pattern is compiled by Python's
-  standard `re` module, once per name set.
-  - **Why a prefix tree.** A flat alternation of the names tries every name that shares a first code point, at each
-    position, so its cost grows with the name set. On `docs/acceptance-criteria.md` (269 220 bytes) on 2026-11-06, the
-    pattern's pass took 18.4 ms with this repository's 76 names, 144.2 ms with 500 synthetic names added and
-    443.3 ms with 2 000. The prefix tree took 9.3, 11.9 and 12.1 ms. (Rough: a throwaway script in one process, best
-    of 9, one-minute load 1.45.)
-  - **Rough cost, with the scope given.** The throwaway matcher read the scope as the record holds it and covered the
-    split into lines, the pass and the drops. Over that same file it took 17.1 ms, against 63.5 ms for that measured
-    prototype's matcher on the same scope. Over the 91 in-scope markdown files (2 029 074 bytes) it took 0.112 s, or
-    18.2 MB/s. Both are best of 9, in one process, on 2026-11-06, CPython 3.12.3, 8 CPUs available, one-minute load 1.19 to
-    1.45. The two matchers' citations differ in three ways, and in no other: 31 matches across a line ending, which the
-    prototype does not follow; 50 matches of names that hold a non-word character, such as "cite-from policy", which its
-    word-run lookup cannot reach; and 8 shorter matches that a longer match across a line ending replaces (N7).
-- **Judging.** One dictionary lookup per name Citation, and **no blame** (section 2.4). Blame dominates the commit
-  hook's cold cost (UG-19.2); names add none.
-- **Per commit (the hook, `--changed`).** `--changed` gives the full check's errors less the old ones
-  (ADR-8.2), so it judges each Citation of a node the change edits. A Global entry's node is its declaring row, so for
-  names the rule reads:
-  - **No declaring row changed.** A name Citation's verdict depends on its name's state in the Ledger, on whether
-    the Judged tree declares the name, and on where the Citation stands. A commit that changes no declaring row
-    changes none of these outside the files it changes, so the hook matches names in the markdown files it judges
-    whole, the changed ones and those that ADR-8.2 adds to them, and reads no other file's names record. Their scope
-    records come from the Address scan's parse of the same blobs in the same request.
-  - **A declaring row changed.** A row added, removed or edited changes its Global entry's node, as an edited section
-    is a changed node of its Registry. The hook then judges, beside the changed files' name citations, every Citation of
-    that Entry in any file, by name and by Address. It reads every in-scope markdown file's names record: a hit
-    when the name set is unchanged (a meaning edited), the declaration change's rescan below when it changed.
-    The citations of that Entry suffice, and the other files' citations of other entries need no judging: a row's
-    edit moves another Entry's Citation only through rule N7, when a longer name of the edited Entry leaves the
-    name set. Between two trees `check` accepts, a bound name leaves it only as an active name the tree stops
-    declaring, which is refused `E-NAME-UNBOUND` at the row, in the changed file; a release removes one too, but
-    that is a Ledger act, not a change of the tree. A retired name stays in the name set (section 2.4), so the
-    rename this case exists for keeps its spans.
-  - **What breaks without the second case.** The commit that completes a rename removes the retired name from its
-    row and carries the `fix name` that fixes the prose (section 2.4). If that `fix name` missed one unchanged
-    file, the full check refuses `E-CITE-NAME-RETIRED` there and the hook does not: the commit passes the hook and
-    the default branch is red at the merge.
-  - **The cost.** The hook pays a fixed part (the Global registry judged in the tree, and its name set) and a part
-    linear in the bytes of in-scope markdown the commit changes. Several files changed in one commit pay the fixed
-    part once. A commit that changes a declaring row also reads every file's names record, and pays the rescan
-    when its name set changed.
-  - **Why the budget is per changed byte.** In the 300 non-merge commits ending on 2026-11-06, 244 changed
-    in-scope markdown. The bytes they changed had a median of 31 269, a 75th percentile of 244 479, a 90th of
-    368 772 and a maximum of 1 122 422 (rough).
-  - **No single file decides the cost.** The file changed most often is this repository's file of tasks (21 435 bytes, in 152 of
-    the 200 first-parent commits ending on 2026-11-06). The largest is `docs/acceptance-criteria.md` (269 220 bytes, in 60
-    of them).
-  - **What a flat ceiling would cost.** It would hold either for a file chosen small enough, which hides the
-    commits that cost most, or for every commit, which a scan linear in the bytes cannot promise. So the budget of
-    section 4.3 is a fixed part plus a part per changed byte. It is judged on the median-size file and on the
-    largest file.
-  - **The expected cost** is inferred, not measured end to end. Take the prototype's hook series (2026-11-06): its fixed part is about 13.4 ms, and the engine's cost per byte is 1.23 times the in-process scan's.
-    Apply both to the matcher above: about 13.4 ms plus 0.08 ms per 1 000 changed bytes. That is about 14 ms for a 7
-    215-byte file and about 35 ms for a 269 220-byte one, before the changed file's scope record is written. The scan as
-    built measured 14.5 ms and 38.3 ms on 2026-11-06, each within the budget of section 4.3.
-- **A declaration change** misses every names record and scans every in-scope markdown file once. It reads their
-  bytes in one batch and their scopes from the scope records, and parses nothing. Inferred from the rough cost above
-  and the prototype's read time of 0.017 s, this repository's rescan runs at about 15 MB/s. That figure leaves out the
-  records' reads and writes; the built rescan measured 9.61 MB/s on this repository on 2026-11-06.
-- **`brief` and the doors.** *Cited by* grows: on 2026-11-09, `tessr brief --short Tessera` lists 415
-  citers. Citers are deduplicated per citing node, and the MCP door's bounds (UG-6.4) cap the answer and state what
-  they cut. `--short` counts.
-- **What breaks if the cost is wrong.** A hook that grows with the name set, or that re-parses what the Address scan
-  parsed, taxes every commit that touches a large document. On this repository, that is most of the commits that
-  change a criterion or the User guide. A rescan that misses its rate turns a declaration, the act this record wants
-  cheap, into a wait proportional to the corpus: at the prototype's 1.9 MB/s, a 190 MB corpus waits 100 s. The gate of
-  section 4.3 measured both before the scan landed, on 2026-11-06: within budget.
+  paragraph and heading line endings can be crossed (N6). The names are compiled once per name set, by Python's `re`,
+  into one pattern, a **prefix tree**: each name's code points, with a space standing for N6's gap. At each node the
+  longer continuation is tried first, and N2, N3 and N4 are read at the match's two ends, so a match is N7's longest
+  name. The code point before a match is read once per match found, never as a lookbehind tried at every position. A
+  match that overlaps a claimed span (N1) or an excluded range is refused as N2 to N4 refuse one, and the next shorter
+  name at that position is then tried.
+  - **Why a prefix tree.** Its cost at a position is bounded by the longest name that starts there, never by the number
+    of names. On a file of 269 220 bytes, a flat alternation took 18.4 ms with 76 names and 443.3 ms with 2 000 more;
+    the tree took 9.3 and 12.1 ms (rough, 2026-11-06).
+- **Judging.** One dictionary lookup per name Citation, and **no blame** (section 2.4), which dominates the commit
+  hook's cold cost (UG-19.2).
+- **Per commit (the hook, `--changed`).** `--changed` judges each Citation of a node the change edits (ADR-8.2). A
+  Global entry's node is its declaring row, so:
+  - **No declaring row changed.** The hook matches names in the markdown files it judges whole, the changed ones and
+    those that ADR-8.2 adds to them, and reads no other file's names record: a name Citation's verdict depends on its
+    name's state in the Ledger, on whether the Judged tree declares the name, and on where the Citation stands.
+  - **A declaring row changed**, added, removed or edited. The hook then judges, beside the changed files' name
+    citations, every Citation of that Entry in any file, by name and by Address, from every in-scope markdown file's
+    names record. Other entries' citations need no judging: a row's edit moves one only through N7, when a longer name
+    leaves the name set, and no name leaves it between two trees that `check` accepts. A name the tree stops declaring
+    is refused `E-NAME-UNBOUND`, a release is a Ledger act, and a retired name stays in the set (section 2.4).
+  - **What breaks without the second case.** A commit completes a rename and its `fix name` misses one unchanged file.
+    It passes the hook, and the default branch is red at the merge, `E-CITE-NAME-RETIRED`.
+  - **The budget is a fixed part plus a part per changed byte** (section 4.3), judged on the median-size file and on the
+    largest. Several files changed in one commit pay the fixed part once, and a commit that changes the name set pays
+    the rescan below. A flat ceiling would hold for a file chosen small enough, which hides the commits that cost most,
+    or for every commit, which a scan linear in the bytes cannot promise.
+- **A declaration change** misses every names record and scans every in-scope markdown file once. It reads their bytes
+  in one batch and their scopes from the scope records, and parses nothing.
+- **`brief` and the doors.** *Cited by* grows with names. Citers are deduplicated per citing node, the MCP door's bounds
+  (UG-6.4) cap the answer and state what they cut, and `--short` counts.
+- **What breaks if the cost is wrong.** A hook that grows with the name set, or that parses again what the Address scan
+  parsed, taxes every commit that touches a large document. A rescan that misses its rate turns a declaration, the act
+  this record wants cheap, into a wait proportional to the corpus.
 
 ### 2.9. No pass threshold: the declaration is the control
 
