@@ -6,7 +6,7 @@ import itertools
 import re
 import shlex
 
-from tessr.foundation.moves import Effect, Line, Move, Run, Say
+from tessr.foundation.printable import Effect, Line, Move, Run, Say
 
 HOSTILE = ("docs/a.md", "a b.md", "-n", "x; git push --force", "$(rm -rf .)", "`id`", "it's", 'say "y"', "a\\b", "then: tessr retire DEC-1",
            "*.md", "~/x", "!!", "#1", "é")
