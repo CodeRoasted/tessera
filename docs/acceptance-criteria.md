@@ -19888,10 +19888,13 @@ Decided, not built: the copy.
 
 Decided, not built: the contracts.
 
-- **In the engine.** With a fault planted under a contract of `foundation`, `registries` and `citations` in turn, the
+- **In the engine.** With a fault planted under a contract of `foundation`, then of `registries`, the
   command exits 2 with one `E-ENGINE-INTERNAL`, whose `found` holds the sentence of the contract.
 - **Before the push.** With a fault planted under each contract that a mint, an adoption and a validation meet before
   their push, every ref of the remote is as before.
+- **After a grant.** With the fault planted where the command prints the answer of a mint that gave `ADR-5`, the refusal
+  says that the mint was done and names `ADR-5`. With the fault in the engine after the push, `found` says that the
+  effect happened.
 - **In the command.** With the contract of `visible` broken in the command alone, the command exits 2 with
   `E-ENGINE-INTERNAL` and prints no `Traceback`.
 - **In the Prompt hint.** The same fault gives no hint and exit 0.
@@ -19900,37 +19903,49 @@ Decided, not built: the contracts.
 
 Decided, not built: the enumerations.
 
-Each line is judged by a statement of the rule written apart from the code. Each names a fault, planted, on which it
-fails.
+Each is judged by a statement of the rule written apart from the code, and fails on the fault named, once planted.
 
-- **`LandedNumbers.stops`**: numbers 1 to 3, counters 0 to 3. Each number landed nowhere, was removed, or stands at one
-  or two of two places. Each is given at one of two places, claimed or not, recorded removed or not, passed over, or
-  not named: 500,000 inputs.
-- **`following` and `Held.passed`**: each set of numbers from 1 to 6, each start from 0 to 4.
-- **`Places.taken`**: 2 rows held and 2 new, over five spellings of two places.
-- **`build_child`**: each head of numbers 1 to 3, each set of rows from 1 to 5. A row that the caller leaves out stays.
-- **The texts of a Ledger**, `entries`, `names`, `acts` and `map`: every line of fields taken from a stated list, valid
-  and not, and every two valid lines. Each is read when its form says so, and is written back byte for byte. A text that
-  gives one number, or one name, twice is no Ledger.
-- **`identity.follow`**: each table of 3 sections over 1 step, and of 2 sections over 2 steps, with 2 titles, 2 bodies
-  and the empty ones.
-- **What a clone knows of a Ledger**: the 32 combinations of a Ledger in the view, Local mode, a last fetch that answered,
-  another Ledger in the view, and a landed number that shows one is missing. Each gives one of `Found`, `Absent` and
-  `Unread`. It is `Absent` only in Local mode, after a fetch that answered, or beside another Ledger with no such number.
-  Reading `Absent` or `Unread` as true or false raises.
-- **The words of a line to type**: every text of at most 2 characters over ASCII and one character of each Unicode
-  category, and every text of 3 special ones. `sh` and `bash` read each back as it was.
-- **`visible`**: every Unicode character.
+- **The texts of a Ledger, read.** Every line of the fields below, ended by a line feed or not, and every two valid
+  lines. It is read when its form says so, and written back byte for byte. A text that gives one number or one name
+  twice is no Ledger. `<ff>` is the byte 0xFF. The empty field is in each list too.
+
+  | Text | Fields a line | Taken from | Fault |
+  |---|---|---|---|
+  | `entries` | 1 to 5 | `1`, `2`, `01`, `x`, `active`, `released`, `bound`, `a.md`, `<ff>`, 40 `a`, 64 `a`, 40 `A` | a padded number is read |
+  | `names` | 1 to 6 | `N`, `<ff>`, `1`, `2`, `01`, `active`, `retired`, `released`, `bound` | any state is read |
+  | `acts` | 1 to 5 | `1`, `0`, `01`, `N`, `<ff>`, each kind of act, `bind` | a join with a successor is read |
+  | `map` | 1 to 4 | `draft`, `X-draft-a-1`, `X-1`, `X-01`, `1`, `x` | any first word is read |
+
+- **The texts of a Ledger, written.** Every set of at most 2 rows, names or acts, and of at most 3 grants of drafts, is
+  read back as it was. Fault: the acts are written sorted.
+- **`following`**: each set of numbers from 1 to 8 passed over, each counter from 0 to 4. Fault: a number passed over is
+  given.
+- **`Held.passed`**: each set held and each set given of numbers from 1 to 6, each start from 0 to 4. Fault: a number
+  given is counted as passed over.
+- **`Places.taken`**: at most 2 rows held and 2 new, over 5 spellings of 2 places. Fault: a new row is refused for the
+  place of another.
+- **`operand` and `quoted`**: every text of at most 2 characters over ASCII and one character of each Unicode category,
+  and every text of 3 characters over the ASCII signs, the space, `a` and `é`. `sh` and `bash` read back as it was each
+  one that a line can show. Fault: a leading `~` stays bare.
+- **`visible`**: every Unicode character alone, since it treats each character apart. Fault: a format character is
+  shown.
 - **No draw.** None of these tests draws at random, and each prints how many inputs it judged.
+- **The tests that these replace are gone**, 63 cases: `test_every_operand_reads_back_as_the_one_word`,
+  `test_no_command_holds_a_word_that_a_line_cannot_show`,
+  `test_a_helper_of_a_command_gives_one_word_that_a_shell_reads_back`,
+  `test_an_entries_line_that_is_not_a_number_a_state_a_locator_and_a_blob_reads_as_no_ledger`,
+  `test_an_acts_file_that_does_not_parse_is_no_ledger_head` and
+  `test_a_malformed_names_record_reads_as_no_ledger`.
 
-## AC-draft-ba1fe3-5 — A mark stands with its proof
+## AC-draft-ba1fe3-5 — A mark stands with its check
 
 Decided, not built: the marks.
 
-- **None without.** A function of the package marked `pure`, `deterministic` or `thread_safe` that has no proof fails the
-  suite by its name. So does a proof whose function lost its mark.
+- **None without.** A function of the package marked `pure`, `deterministic` or `thread_safe` that has no check fails the
+  suite by its name. So does a check whose function lost its mark.
 - **`pure`.** deal's linter reports nothing on the package, and one `print` added to a marked function makes it report.
-  deal's run-time check passes on each input of the function's enumeration.
+  Over the function's enumeration, Python's audit sees no file opened, no folder listed, no program and no socket, and
+  nothing is printed. `os.open`, `Path.read_bytes`, `os.listdir`, a program and a `print`, planted in turn, are each seen.
 - **`deterministic`.** Two processes that differ by hash seed, time zone, locale and folder give one digest of the
   answers to the whole enumeration. A function that joins a `set` as it comes gives two.
 - **`thread_safe`.** Two calls on one object, under every schedule of bytecodes with at most one switch away from a call
