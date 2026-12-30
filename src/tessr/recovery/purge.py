@@ -154,7 +154,7 @@ class Purge:
                        f"registry {key} no longer declared on the default branch", f"registry {key} declared",
                        f"remove [registries.{key}] from the configuration on the default branch first, or reset it "
                        "and keep it declared")
-        marks = ledger.ledger_marks(self.git, self.runtime.high_water())
+        marks = ledger.ledger_marks(self.git, Allocator(self.git, self.runtime, self.state).marks())
         if KEY_SHAPE.fullmatch(key) is None and not self._stands(ledger.ledger_ref(key)):
             raise _no_key(key)
         refs = self._remote(request)

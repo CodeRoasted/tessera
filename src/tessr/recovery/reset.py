@@ -426,9 +426,8 @@ class Reset:
 
     def plan(self, request: Request, registry: Registry) -> Plan:
         key = registry.key
-        self.runtime.high_water()  # a file that does not read is refused before any fetch (AC-451)
         remote_head, remote_resets = self._remote(key)
-        mark = ledger.ledger_marks(self.git, self.runtime.high_water()).get(key)
+        mark = ledger.ledger_marks(self.git, Allocator(self.git, self.runtime, self.state).marks()).get(key)
         copied = ledger.copies(self.git, {key: remote_head}).get(key) if remote_head is not None else None
         if copied is not None:
             raise Allocator(self.git, self.runtime, self.state).copy_refusal(copied)

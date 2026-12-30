@@ -71,9 +71,9 @@ import re
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from functools import wraps
-from typing import ParamSpec, TypeVar
+from typing import Any, ParamSpec, TypeVar
 
 from ..config.declare import PREFIX as _PREFIX
 from ..documents.address import parse as parse_address
@@ -155,8 +155,24 @@ def fetch_refspecs(remote: str) -> tuple[str, str, str, str]:
     refspec is a pattern whose `*` matches the empty tail, so a remote that holds no witness fails no fetch and a
     pruning fetch drops the view of one deleted. `Allocator.fetch` runs them, and `tessr system fetch` runs them with
     the default branch (`fetch_argv`)."""
-    return (f"+{REF_PREFIX}*:{FETCHED_PREFIX}{remote}/*", f"+{RESET_PREFIX}*:{FETCHED_RESET_PREFIX}{remote}/*",
-            f"+{FLOOR_PREFIX}*:{FETCHED_FLOOR_PREFIX}{remote}/*", f"+{CLEARED_REF}*:{cleared_ref(remote)}*")
+    return (f"+{REF_PREFIX}*:{INCOMING}{FETCHED_PREFIX}{remote}/*", f"+{RESET_PREFIX}*:{INCOMING}{FETCHED_RESET_PREFIX}{remote}/*",
+            f"+{FLOOR_PREFIX}*:{INCOMING}{FETCHED_FLOOR_PREFIX}{remote}/*", f"+{CLEARED_REF}*:{INCOMING}{cleared_ref(remote)}*")
+
+
+INCOMING = "refs/tessera/incoming/"
+"""Prototype: where a fetch of Tessera's writes what the remote holds, each ref under the name of the view. The view itself
+is this clone's memory: Tessera alone moves it, and a Ledger of it forward only (`Allocator.take`)."""
+
+
+def incoming(git: Git, *names: str) -> dict[str, str]:
+    """What the last fetch brought of `names`, prefixes of the view, by the name that the view gives each ref."""
+    return {name[len(INCOMING):]: oid for name, oid in git.refs(*(f"{INCOMING}{name}" for name in names)).items()}
+
+
+def view_marks(git: Git, view: Mapping[str, str]) -> dict[str, dict[str, Any]]:
+    """The head and the counter of each Ledger of `view`, by key."""
+    read = read_heads(git, list(view.values())) if view else {}
+    return {key: {"ledger": head, "counter": read[head].counter} for key, head in view.items() if read.get(head) is not None}
 
 
 def cleared_ref(remote: str) -> str:

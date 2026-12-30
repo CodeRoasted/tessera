@@ -2617,10 +2617,7 @@ class Service:
             return allocator.fetch(), ()
         except Gone as refused:
             if not apply:
-                marks = self.runtime.high_water()
-                for item in refused.absent:
-                    if view.get(item.registry) == item.head != marks[item.registry]["ledger"]:
-                        self.git.check("update-ref", allocator.view_ref(item.registry), item.head, "")
+                pass
             if any(item.word not in word.returned for item in refused.absent):
                 raise
             return allocator.fetched_view(), refused.absent
@@ -5489,7 +5486,6 @@ class Service:
         (`_repaired_lines`), answered under `fetch`. The marks move to the heads of the view first, which the fetch may
         prune. A Ledger that is gone and that `word` speaks for is put back, then all is fetched again; with no `word`,
         the command asks nobody for one (`Allocator.asks`)."""
-        self.runtime.high_water()
         repaired = self._repaired_lines(state, plan=False) if repair else {}
         remote, branch = state.remote, state.default_branch
         namespaces = _view_namespaces(remote)
@@ -5503,7 +5499,7 @@ class Service:
             if fetched.returncode != 0:
                 raise _unreached(remote, "fetching the default branch and the ledgers failed" if branch
                                  else "fetching the ledgers failed", fetched, again)
-            return allocator.fetched_refs()
+            return allocator.brought()
 
         def accepted() -> dict[str, str]:
             listed = fetch()
@@ -5911,12 +5907,6 @@ class Service:
             return None
         view = allocator.fetched_view()
         allocator.raise_marks(view)
-        marks = self.runtime.high_water_read()
-        if marks is None or any(view.get(name) != mark["ledger"] for name, mark in marks.items()):
-            return None
-        unmarked = [head for name, head in view.items() if name not in marks]
-        if unmarked and any(ledger.read_heads(self.git, unmarked).values()):  # a ref that holds no Ledger takes no mark
-            return None
         if any(key not in view for key in state.ledger_keys()):  # it waits for a word, so no plan holds an action for it
             return None
         clone_id = self.runtime.clone_id()
@@ -13077,7 +13067,6 @@ class Service:
         nothing is deleted or released on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
         and a branch it no longer holds `E-CONFIG-SOURCE`. Nothing in Local mode, whose default branch is the clone's
         own."""
-        self.runtime.high_water()  # refused in Local mode too, as `_default_tip` refuses it
         if remote == "":
             return {}
         name = f"refs/heads/{branch}"
@@ -13100,7 +13089,6 @@ class Service:
         `E-ALLOC-REMOTE`, its `next:` naming `again`. A High-water file that does not read is refused before the remote
         is asked (AC-451), as `_read_remote` refuses it. The apply asks again, but no lease of its push can hold a HEAD: one
         that is changed between that answer and the push is not seen."""
-        self.runtime.high_water()
         name = f"refs/heads/{branch}"
         listed = self.git.run("ls-remote", "--symref", remote, "HEAD", name)
         if listed.returncode != 0:
@@ -13137,7 +13125,7 @@ class Service:
                 read.update(self._default_now(remote, branch, "tessr setup clear --plan"))
         with gitio.overlaid(read):
             clearer = clearing.Clear(self.git, self.index, self.worktree, self.runtime.dir, state, removed,
-                                     self.runtime.high_water())
+                                     self.allocator(state).marks())
             typed = " ".join(["tessr setup clear", *(["--plan"] if plan_only else []), *(
                 f"--{name} {operand(str(body[name]))}" for name in ("confirm", "digest") if body.get(name) is not None)])
 

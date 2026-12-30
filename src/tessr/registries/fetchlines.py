@@ -121,7 +121,7 @@ def plan(git: Git, remote: str) -> Repair:
     (`kept`). `remote` is a remote of the clone."""
     held = lines(git)
     own = [line.value for line in held if line.remote == remote]
-    wanted = ledger.fetch_refspecs(remote)
+    wanted: tuple[str, ...] = ()  # prototype: git's own fetch brings no Ledger; setup takes the old lines out
     removed = tuple(line for line in held if is_tesseras(line.value)
                     and (line.remote != remote or line.value not in wanted))
     standing = {value for value in own if value in wanted}
