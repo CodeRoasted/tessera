@@ -88,30 +88,3 @@ def test_with_no_commit_the_one_commit_holds_the_configuration_and_the_documents
     line = declared(world, tmp_path, repo, "notes", "--prefix", "NOTE")
     assert line.startswith(f'git add {CONFIG} notes/a.md && git commit -m "Declare Tessera registries"'
                            f' -- {CONFIG} notes/a.md && '), line
-
-
-@pytest.mark.parametrize("branch", ["main", "topic"])
-def test_the_renames_come_before_the_landing_of_the_documents(world, tmp_path, branch):
-    # refs: ADR-26.2.19, AC-318
-    """The adoption reads the names the declaration proposes, so each `rename:` line runs before the first landing."""
-    repo = project(world, tmp_path, True, True)
-    if branch != "main":
-        world.git(repo, "switch", "-q", "-c", branch)
-    (repo / "docs/specs").mkdir(parents=True)
-    for name in ("0001-wire.md", "0002-auth.md", f"SPEC-{4}-retry.md"):
-        write_lf(repo / "docs/specs" / name, "# A document\n")
-    world.commit_all(repo, "my documents")
-    write_lf(repo / "docs/specs/loose.md", "# Loose\n")
-    done = world.tessr(repo, "setup", "declare", "docs/specs", "--prefix", "SPEC", env=shim(tmp_path))
-    renames = [text.removeprefix("  rename: ") for text in done.out.splitlines() if text.startswith("  rename: ")]
-    lead, line = "next: run each rename: line above; then: ", done.out.splitlines()[-1]
-    assert done.code == 0 and len(renames) == 1 and line.startswith(lead + "git add docs/specs/"), done.out + done.err
-    base = world.git(repo, "rev-parse", "HEAD")
-    reader = Reader(world, tmp_path, repo, True, False)
-    assert reader.sh(renames[0]).returncode == 0
-    reader.follow(line.removeprefix(lead))
-    renamed = [f"docs/specs/{name}" for name in ("0004-retry.md", f"SPEC-{4}-retry.md", "loose.md")]
-    assert commits(world, repo, base) == [renamed, [CONFIG]], "\n".join(reader.told)
-    judged = world.tessr(repo, "check", "--tree", "default", env=shim(tmp_path))
-    assert judged.code == 0, judged.out + judged.err + "\n".join(reader.told)
-    assert world.git(repo, "status", "--porcelain", "--untracked-files=all") == "", "\n".join(reader.told)

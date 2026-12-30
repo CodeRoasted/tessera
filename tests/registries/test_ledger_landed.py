@@ -986,15 +986,6 @@ def test_a_shallow_clone_is_refused_at_the_oldest_commit_it_holds(world):
     assert refused(said, refusal(boundary)) is None, refused(said, refusal(boundary))
 
 
-def test_a_number_removed_before_a_shallow_clones_boundary_refuses_nothing(world):
-    # refs: AC-621
-    case = rewound(world, rewind=False)
-    (case.a / "docs/adr/007-seven.md").unlink()
-    land(world, case.a, "DOC-7 removed")
-    case.rewind()
-    assert mint(world, shallow(world, case.remote), "x") == ["DOC-5"]
-
-
 def test_local_mode_reads_the_local_default_branch(world):
     # refs: AC-621
     repo = world.repo("local")

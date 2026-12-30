@@ -16,7 +16,7 @@ import pytest
 from support.drafts import DRAFTS_REGISTRIES, FILES, NOTES
 from support.names import NAMES, names_fixture
 from support.serving import run_engine, stop_engine
-from support.world import EXAMPLE_REGISTRIES, clone_of, write_lf
+from support.world import EXAMPLE_REGISTRIES, clone_of
 from tessr.doors.client import Client
 from tessr.engine.engine import Engine, Progress
 from tessr.engine.service import MintRequest, Service
