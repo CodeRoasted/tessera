@@ -594,12 +594,12 @@ no part of the index and stays.
   `diff-tree`. It also takes two processes where `log` takes one. A digest of the configuration in each key would miss a
   setting changed and put back while git reads. In a clone that holds every object, no command needs one more process.
 - **A refusal, not a fetch.** Until 2026-12-30, the engine fetched each object that a partial clone lacked. 11 commits
-  worked on it: in which repository, from which remote, and what if a pack is damaged too. About 0.16 % of the public
-  workflows that use `actions/checkout` ask for a filter, and no guide of ours advises one. **What it costs:** the
-  clone is downloaded twice, and a very large repository pays what its filter saved. With git 2.43.0 and
-  2.56.1, on 64 clones each, by four filters, of one branch or shallow, with work that was never pushed, no object was
-  lacking after it, and no file had changed. With an ordinary first fetch in place of `--refetch`, git 2.56.1 stopped on
-  a clone of one branch made with `tree:0`.
+  worked on it: in which repository, from which remote, and what if a pack is damaged too. Of the public workflow files
+  that use `actions/checkout`, 1 % at most name a filter or `sparse-checkout`, and 2.4 % at most of those that ask for
+  the full history (2026-12-30). No guide of ours advises either. **What it costs:** the clone is downloaded twice, and
+  a very large repository pays what its filter saved. With git 2.43.0 and 2.56.1, on 64 clones each, by four filters, of
+  one branch or shallow, with work that was never pushed, no object was lacking after it, and no file had changed. With
+  an ordinary first fetch in place of `--refetch`, git 2.56.1 stopped on a clone of one branch made with `tree:0`.
 - **A proof of each absence, beside the refusal.** `git clone --shared` from a partial clone leaves one with no mark at
   all, and a damaged clone has none. Read as absent, a cited document's blob makes a document with no Citation in it,
   and a Ledger's blob makes `check` propose `tessr ledger reset`. The proof costs no process: a `check` of this
