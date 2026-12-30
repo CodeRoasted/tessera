@@ -425,9 +425,9 @@ class Allocator:
                  landings: Landings | None = None, known: Known | None = None):
         """`seen`, where the heads the current command read are recorded (`trusted`), None when no command records what
         it reads. `lost`, called once each attempt of a write has lost and
-        the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `landings`, what landed on the default
-        branch, which every grant is judged against (`child`). `known`, what the engine knows of the Ledger commits of
-        its clone."""
+        the write goes on, so the engine tells the clients waiting on it (ADR-3.3.4). `landings`, what landed on the
+        default branch, which every grant is judged against (`child`). `known`, what the engine knows of the Ledger
+        commits of its clone."""
         self.asks = False
         """Whether the command asks a person before it puts a Ledger back, and so looks for the newest head of it that git
         holds (`_absent`)."""

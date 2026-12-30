@@ -1,4 +1,4 @@
-"""The citation table writes one `citations` record per key (ADR-3.4): a record's key names the file's content, never
+"""The citation table writes one `citations` record per key (ADR-3.3.4): a record's key names the file's content, never
 its path, so files of identical bytes share one record. Committed and unchanged, those files are read in one batch
 after the index was asked for each; the first scanned writes the record, and every other one reads it."""
 

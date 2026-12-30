@@ -345,11 +345,10 @@ working tree), and each read must answer the same question the same way whicheve
     by forkserver on Linux and by spawn on macOS and Windows, never by fork of the threaded engine. The engine
     alone writes the records and assembles the table in the order the table defines, so the bytes do not depend on
     which worker scanned which file or in what order they finished. Each record received counts as the judgement's
-    progress (ADR-3.4, a judgement that derives records is progress too). A file whose parsed reading the request
-    already holds, an editor's buffer, stays on the request's thread. At w = 1 the pool still runs one process, so
-    one worker is a pool, as the criterion's comparison needs. A worker the OS refuses to start is answered
-    `E-ENGINE-EXHAUSTED`, as a refused git process is (AC-244), never scanned on the thread instead: a path taken
-    only when the machine is short would be tested by nothing.
+    progress (ADR-3.3.4). A file whose parsed reading the request already holds, an editor's buffer, stays on the
+    request's thread. At w = 1 the pool still runs one process, so one worker is a pool, as the criterion's comparison
+    needs. A worker the OS refuses to start is answered `E-ENGINE-EXHAUSTED`, as a refused git process is (AC-244),
+    never scanned on the thread instead: a path taken only when the machine is short would be tested by nothing.
   - **A lost worker fails the request.** A worker that dies fails the request `E-ENGINE-INTERNAL`, which says which
     files were scanned; the request never answers from a table missing a file. The records already written stand,
     and the next request scans the rest.

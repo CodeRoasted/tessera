@@ -322,7 +322,7 @@ discover it at merge.
         one.
       - **What it costs.** Where an attempt takes more than 3.75 s, a write that loses every race lasts eight
         attempts and no longer 30 s: 58 s at the desk's median, 102 s at 12.8 s each. Its clients are told while it
-        lasts (ADR-3.4), so the answer bound no longer has to cover it.
+        lasts (ADR-3.3.4), so the answer bound no longer has to cover it.
       - **No setting.** The budget is the user's, since a contended remote is theirs to judge; the count has no
         variable, and a budget of 0 refuses at the eighth lost attempt.
       - **What it does not cure.** A clone that loses every race because another clone is several times faster and
@@ -614,7 +614,7 @@ discover it at merge.
          wrong:** no mark is left, and a number that a read told is given again.
        - **No count ends these fetches**, since each needs a mark that moved during the one before. The command's own
          deadline does. Past the 5 s of a lazy fetch or of a session's, a read answers as after any fetch that ran out
-         of time (ADR-26.2.8, ADR-22.2.5). Any other command waits as long as its client does (ADR-3.4), and a fetch
+         of time (ADR-26.2.8, ADR-22.2.5). Any other command waits as long as its client does (ADR-3.3.4), and a fetch
          that begins again is no progress to that client: the user reads `E-ENGINE-LOST`, whose `next` stops the engine,
          then names the state to read before the command is run again.
        - **What it leaves: a push on a remote rewound meanwhile.** Git's own fetch can bring the clone a newer head

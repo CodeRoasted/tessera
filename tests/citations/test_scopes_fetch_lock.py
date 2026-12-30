@@ -1,8 +1,8 @@
-"""ADR-33.2.3, ADR-3.4 (AC-426, AC-428): a scope's fetch runs beside the serial queue, under its store's lock, one fetch
-of a scope at a time; a lazy fetch that finds the lock held does not wait and leaves the store as it stands; a fetch with
-no total bound tells its request of the bytes it receives, and the request's interim answer is sent at most every
-`INTERIM_SECONDS` and only when bytes arrived since the last (`Pulse`). Each rule read on a clock the test moves, or on a
-lock the test holds."""
+"""ADR-33.2.3, ADR-3.3.4 (AC-426, AC-428): a scope's fetch runs beside the serial queue, under its store's lock, one
+fetch of a scope at a time; a lazy fetch that finds the lock held does not wait and leaves the store as it stands; a
+fetch with no total bound tells its request of the bytes it receives, and the request's interim answer is sent at most
+every `INTERIM_SECONDS` and only when bytes arrived since the last (`Pulse`). Each rule read on a clock the test moves,
+or on a lock the test holds."""
 
 from __future__ import annotations
 

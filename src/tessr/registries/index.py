@@ -61,7 +61,7 @@ request does to an answer reaches a later request. A file registry's row table i
 so does the first request after the directory was deleted or replaced under the engine (`begin_request`), so a
 deleted index reads as cold, as it does with no engine running.
 
-Progress (ADR-3.4, *A judgement that derives records is progress too*): each record a request writes that the index
+Progress (ADR-3.3.4): each record a request writes that the index
 did not hold, no file standing at its path before the write, is told to what `deriving` set for the request, on every
 thread its context is copied to. A put that finds its record held, a value a request only memoises, and a view that
 writes nothing tell nothing."""
@@ -142,7 +142,7 @@ _DERIVED: contextvars.ContextVar[Callable[[], None] | None] = contextvars.Contex
 
 @contextlib.contextmanager
 def deriving(told: Callable[[], None]) -> Iterator[None]:
-    """Within it, each record this context writes that the index did not hold is told to `told` (ADR-3.4), on every
+    """Within it, each record this context writes that the index did not hold is told to `told` (ADR-3.3.4), on every
     thread the context is copied to."""
     token = _DERIVED.set(told)
     try:
@@ -361,7 +361,7 @@ class DerivedIndex:
         """Write the record, and cache `decoded` (an immutable object of `value`), or `value` frozen; neither once the
         request's reader has failed (ADR-29.2.2), so no later request reads a record a failed one computed. A record
         that cannot be written, for any reason, is left out, and the read answers as it would have (ADR-3.2). A record
-        the index did not hold is then told to what `deriving` set (ADR-3.4)."""
+        the index did not hold is then told to what `deriving` set (ADR-3.3.4)."""
         if not self.persist or failed():
             return
         key = self._keyed(kind, key)
