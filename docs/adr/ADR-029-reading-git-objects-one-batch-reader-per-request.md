@@ -565,13 +565,13 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   or cannot be read, a pack, its index or a `multi-pack-index` is damaged, or a ref is broken:
 
   ```
-  next: see what git cannot read: git fsck; then start again in a new clone, and bring there what this one alone holds: <guide>
+  next: see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it does, start again in a new clone: <guide>
   ```
 
   - `<guide>` is UGD-20.5, written as `tessr explain` writes a page (ADR-32.2.6). The engine does not look for what is
     damaged, and moves, writes or deletes no file of git's for it.
-  - **In a clone that has a promisor remote**, the line starts with `if your remote was out of reach, run the command
-    again once it answers; if not, `. Such a clone lacks objects by design, so the network is the ordinary cause.
+  - **Two states, told apart by `git fsck`.** It exits 0 where nothing is damaged: a git that was killed, or a partial clone
+    whose remote is out of reach, which lacks objects by design. So the line is one for every clone.
   - **A Scope's store is Tessera's own**, and holds only what a fetch brings. Its line says to delete the folder of the
     store, then `tessr system fetch`, which makes it again (ADR-33.2.3).
   - Root, in the clone of another account, is told to have its owner run the line (ADR-3.2.2).
@@ -635,8 +635,9 @@ no part of the index and stays.
 - **A new clone, not a repair.** Until 2026-12-30, `next:` was a repair to paste, of up to seven commands. 17 commits
   worked on it: it could lose an object, never end, or write in another clone, and each correction met the next case. No
   damaged clone was ever reported but those of our tests. `git fsck` fails on each damage of AC-638, with git 2.34.1 and
-  2.56.1. The new clone lends the damaged one each object that the remote holds, and a `git fetch` then brings from the
-  damaged one what was never pushed.
+  2.56.1. The new clone lends the damaged one each object that the remote holds, and `git fetch`
+  brings what was never pushed. What is Tessera's comes with the files of `.git/tessera/`: without the High-water marks, a
+  mint on a rewound Ledger could give a number twice (ADR-2.2). Nothing is deleted: the old folder is kept aside.
   - **What it costs:** the download of a clone, and a page to follow.
   - **What breaks if this is wrong:** one whose own unpushed object is lost gets back his files and his last whole
     commit, not each version between.
@@ -655,12 +656,6 @@ no part of the index and stays.
   proved. The proof took 0.01 s on this repository, at 1,412 files. A git command that is the clone's to run keeps the
   fault: a `git fetch` or a `git push` of refs reads the commits of the clone's refs, and beside a damaged one it takes
   those 5 to 22 s, then fails and names the pack.
-- **Upkeep is left to the ordinary lines.** Each printed form ran in clones whose packs were ten years old and too many,
-  on both gits (2026-12-24). The clones held a branch that was never pushed, a stash, a Ledger, a staged file and a
-  linked worktree, with and without reflogs, some with a broken ref. Upkeep deleted one object that a user needs: the
-  commit of a merge in progress that `MERGE_HEAD` alone names. The user's own next fetch or pull deletes it too, so an
-  option on our line would only put it off. With 2.34.1, a linked worktree whose `HEAD` file is empty lost its commit in
-  the same way.
 - **By ids, not by the command.** 28 forms of the seven other commands ran on a history of 42 objects, with each object
   lacking alone, with half of them, all blobs, all trees and all objects lacking, and with one damaged beside the half
   that lacked, on both gits (2026-12-24). Each answer was the whole clone's, or the refusal of the damaged pack, in 7

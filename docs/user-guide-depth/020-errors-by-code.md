@@ -447,10 +447,22 @@ already granted is `E-SYNC-CONFLICT` or `E-MINT-WRITE`.
 
 A crash or a failing disk can leave a file of `.git` damaged: an object, a pack of objects, or a ref, the file that says
 where a branch stands. `tessr` then says `E-GIT`, names what git cannot read, and gives no other answer. It repairs
-nothing there. `git fsck` lists all that is damaged, and changes nothing.
+nothing there. `git fsck` lists all that is damaged, and changes nothing. If it lists nothing, no file is damaged: run
+the command again, with your remote in reach.
 
-Do not delete the old folder before the end, and run no `git gc` in it. Below, `../old` is that folder. For a linked
-worktree, it is the main working tree.
+**Keep the old folder aside, and delete nothing in it.** Below, `../old` is that folder. For a linked worktree, it is the
+main working tree. Run no `git gc` there.
+
+What only the old folder holds:
+
+| What | Step |
+|---|---|
+| The newest Ledger head that `tessr` saw, so that no number is given twice | 2 |
+| Branches, tags, notes and stashes that you never pushed, a detached `HEAD`, with your drafted numbers | 3 |
+| Files that you had not committed, there and in each linked worktree, and what was staged | 5 |
+| With no remote, the ledgers | 6 |
+| Your settings in `.git/config`, your own hooks and `.git/info/exclude` | 7 |
+| The reflogs, and the commits that no branch holds | none: they stay in the old folder |
 
 1. **Clone again beside the old folder**, from your remote or from a colleague's clone:
 
@@ -461,41 +473,64 @@ worktree, it is the main working tree.
    ```
 
    If no other repository holds your history, start an empty one: `git init new && cd new`.
-2. **Bring each branch that you had not pushed**, one at a time, and your last stash if you have one. The first line lets
-   git read in the new clone what is damaged in the old folder:
+2. **Bring what `tessr` keeps for a clone, before you run it there.** The last line lets git read in the new clone what is
+   damaged in the old folder, so damage in what you had pushed does not matter:
 
    <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
 
    ```sh
+   mkdir -p .git/tessera && cp ../old/.git/tessera/*.json .git/tessera/
    echo "$PWD/.git/objects" >> ../old/.git/objects/info/alternates
-   git fetch ../old <branch>:refs/heads/old/<branch>
-   git checkout -B <branch> old/<branch>
-   git fetch ../old refs/stash:refs/heads/old/stash
    ```
 
-   So damage in what you had pushed does not matter. The numbers that you drafted come with their branch. `git stash apply
-   old/stash` applies the stash.
-3. **Where such a fetch stops**, look for what `git fsck` said in `../old`, do what the table says, and fetch again:
+3. **Bring every ref, then each stash and each `HEAD`:**
+
+   <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
+
+   ```sh
+   git -C ../old for-each-ref --format='%(refname)' | while read r; do
+     git fetch -q ../old "$r:refs/old/${r#refs/}" || echo "not brought: $r"
+   done
+   (git -C ../old stash list --format=%H
+    git -C ../old worktree list --porcelain | sed -n 's/^HEAD //p') | while read id; do
+     git fetch -q ../old "$id:refs/old/by-id/$id" || echo "not brought: $id"
+   done
+   ```
+
+   Each is now under `refs/old/`. Take back those you want: `git checkout -B <branch> refs/old/heads/<branch>`, `git tag
+   <tag> refs/old/tags/<tag>`, `git stash apply refs/old/by-id/<id>`. `git -C ../old stash list --format='%H %s'` says
+   which stash has which id.
+4. **For each `not brought`, each `ignoring broken ref`, and where git stops**, look for what `git fsck` says in `../old`, do what the table
+   says, and run step 3 again:
 
    | `git fsck` says | Do this |
    |---|---|
-   | `refs/heads/<branch>: invalid sha1 pointer 0000…` | fetch the commit by its id, `git fetch ../old <id>:refs/heads/old/<branch>`. The last line of `../old/.git/logs/refs/heads/<branch>` gives it, the second id |
+   | `refs/heads/<branch>: invalid sha1 pointer 0000…` | fetch the commit by its id, `git fetch ../old <id>:refs/old/heads/<branch>`. The last line of `../old/.git/logs/refs/heads/<branch>` gives it, the second id |
    | `multi-pack-index`, or `invalid sha1 pointer` with a true id for many branches at once | move the file `multi-pack-index`, if there is one, out of `../old/.git/objects/pack`: git does not need it. Then do the next row for a `.pack` that has no `.idx` |
    | `Packfile index for … hash mismatch`, or a `.pack` stands there with no `.idx` | move the `.idx` out of that folder, if there is one, then write it again: `git -C ../old index-pack <full path of the .pack>`. If git refuses, the pack is damaged too: put the `.idx` back, and go to the last row |
-   | `not a git repository`, though `../old/.git` is there | write `ref: refs/heads/main` in `../old/.git/HEAD` |
+   | `not a git repository`, though `../old/.git` is there | write `ref: refs/heads/main` in `../old/.git/HEAD`. If no branch was checked out, the last line of `../old/.git/logs/HEAD` gives its commit, the second id: fetch it by that id |
    | anything else: a commit or a file that you never pushed is lost | fetch the last commit before it, by its id: `git -C ../old log <branch>` lists them. If that one stops too, take the one before |
 
-4. **Copy your files** from the old folder: those that you had not committed, and those of a lost commit. For a file as a
-   lost commit or stash held it, try `git -C ../old show <id>:<path>`. Then commit them.
-5. **With no remote**, bring the ledgers too, since they are nowhere else:
+5. **Copy your files** from the old folder and from each linked worktree: those that you had not committed, and those of a
+   lost commit. This writes each file as it was staged in a folder beside, `staged`:
+
+   <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
+
+   ```sh
+   git -C ../old checkout-index -a --prefix="$PWD/../staged/"
+   ```
+
+   For a file as a lost commit or stash held it, try `git -C ../old show <id>:<path>`.
+6. **With no remote**, bring the ledgers too, since they are nowhere else. The last line has the old clone give no more
+   numbers:
 
    <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
 
    ```sh
    git fetch ../old 'refs/tessera/*:refs/tessera/*'
+   echo "$PWD" > ../old/.git/tessera/left
    ```
 
-   If it stops at a damaged one, fetch it by its id as above, to `refs/tessera/alloc/<registry>`: `ledger` in
-   `../old/.git/tessera/high-water.json` is that id. Then mint in the new clone alone, never in both.
-6. **Run `tessr setup hooks` and `tessr check`.** Your settings in `../old/.git/config` and your own hooks did not come:
-   copy what you need. Once all is there, delete the old folder.
+   If the first line stops at a damaged ledger, fetch it by its id as above, to `refs/tessera/alloc/<registry>`: `ledger`
+   in `.git/tessera/high-water.json` is that id.
+7. **Copy your settings and your own hooks, then run `tessr setup hooks` and `tessr check`.**
