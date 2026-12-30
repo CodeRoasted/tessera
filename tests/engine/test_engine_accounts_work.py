@@ -233,7 +233,7 @@ def test_root_has_the_owner_repair_the_user_s_clone(two, damage):
         two.ok(two.user, "rm", "-rf", str(runtime))
         said = two.tessr(ROOT, made.tree, *asked)
         assert refused(said, code="E-GIT") == have + usual
-        two.ok(two.user, "rm", str(file))  # the line says to delete it first, then names the fetch, tested on its own
+        two.ok(two.user, "rm", str(file))
         two.ok(two.user, two.git_program, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags",
                "--no-write-fetch-head", "origin", blob, cwd=made.tree)
     elif damage == "a link in the place of a folder":
