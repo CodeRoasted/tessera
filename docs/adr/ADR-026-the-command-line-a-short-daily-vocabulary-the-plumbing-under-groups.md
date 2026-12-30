@@ -4150,13 +4150,13 @@ rest is built.
   notice's form (ADR-8.2). An entry that the declaration pays leaves the list in the same diff, and the run prints
   `dropped debt: <path> (no finding left)`, as `setup detect` does (ADR-8.2, *a declaration drops the entries it pays*).
 - **Another outcome is an edit of the configuration**, by hand: a pattern in `citations.history` or `citations.exclude`,
-  in the declaration's own commit or as an outcome-only change later (ADR-8.2). The entries that it covers may stay: they
+  in the declaration's own commit or later (ADR-8.2). The entries that it covers may stay: they
   count nothing and refuse nothing. To have a file block again, its line is taken out of `citations.debt`.
 - **A file that `check` cannot read whole is no debt** (ADR-7.2): `E-CHECK-BINARY`, `E-CHECK-DEPTH`, `E-CHECK-CONFLICT`. It is
   not listed, and the run names it (section 2.25.3), since `check` refuses it.
 - **When it cannot be computed**, because that check cannot judge (exit 2) or its configuration is refused, the run
   prints `debt: not computed: <CODE>: <the finding's message>`, and writes no list for it. The owner lists the files later,
-  by an outcome-only change (ADR-8.2).
+  by an edit of the lists (ADR-8.2).
   - *Amended* (proposed on 2026-12-08, to sign): **the line names the stop's cause, not only its code.** It is
     `debt: not computed: <CODE>: <message>; found <found>`, the stop's three fields. When the stop wraps a
     finding, it starts with that one: an absent Ledger whose initialisation convergence would refuse
