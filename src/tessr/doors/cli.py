@@ -12,12 +12,12 @@ import sys
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
-from ..foundation import clonefiles, wire
+from ..foundation import clonefiles, deal, wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, plain, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
@@ -5591,6 +5591,51 @@ def _refused_early(refused: TesseraError, words: list[str]) -> int:
     return refused.exit_code
 
 
+GIVES = frozenset({"adopted", "also", "bound", "mappings", "names"})
+"""The lists of an answer whose items each hold, as `id`, a number that the act gave or bound."""
+
+
+def _ids_given(answer: dict[str, Any]) -> list[str]:
+    """The ids that the answer of an act names as given, in its order, each once."""
+    def within(value: Any, gives: bool) -> Iterator[str]:
+        if isinstance(value, dict):
+            if gives and isinstance(value.get("id"), str):
+                yield value["id"]
+            for key, held in value.items():
+                yield from within(held, key in GIVES)
+        elif isinstance(value, list):
+            for item in value:
+                yield from within(item, gives)
+
+    return list(dict.fromkeys(within(answer, True)))
+
+
+def _act_done(act: str, answer: dict[str, Any]) -> str:
+    """What the engine had answered of `act`, for the refusal that takes the place of its answer."""
+    if "error" in answer:
+        errors = answer["error"] if isinstance(answer["error"], list) else [answer["error"]]
+        return f"the engine refused {act}, {', '.join(dict.fromkeys(error['code'] for error in errors))}"
+    if "question" in answer:
+        return f"the engine asked a question before {act}"
+    ids = _ids_given(answer)
+    return f"{act} was done" + (f", for {', '.join(ids)}" if ids else "")
+
+
+def _broken(broken: deal.ContractError, words: list[str], acts: list[tuple[str, dict[str, Any]]]) -> int:
+    """A contract that broke in this process: a defect of tessr, refused as the engine refuses one of its own. It says what the
+    engine had answered of `acts`, so that nobody runs one twice."""
+    called = broken.__traceback__
+    while called.tb_next is not None and not called.tb_next.tb_frame.f_globals["__name__"].startswith(deal.__name__):
+        called = called.tb_next
+    where = f"{called.tb_frame.f_globals['__name__']}, line {called.tb_lineno}"
+    return _refused_early(fail(
+        "E-ENGINE-INTERNAL", "tessr", "the command failed unexpectedly", "a completed operation",
+        f"a contract broken in {where}: {broken.message}; " + (
+            "; ".join(_act_done(*act) for act in acts) or "the engine had answered no act"),
+        "report this defect; do not run again an act that was done: tessr status && git status" if acts
+        else "report this defect"), words[:words.index("--")] if "--" in words else words)
+
+
 def _version(words: list[str]) -> int:
     """`tessr --version` (ADR-26.2.16): `tessr <version>, build <12 hex>`, the version and the build `tessr system
     engine status` prints, read from this process's package alone: no repository, no engine, no git."""
@@ -5840,7 +5885,12 @@ def main(argv: list[str] | None = None) -> int:
     closed standard output at its end (`tessr system mcp`) has nothing left to flush."""
     if argv is None:
         environments.in_utf8()
-    code = _run(argv)
+    reached: list[Client] = []
+    try:
+        code = _run(argv, reached)
+    except deal.ContractError as broken:
+        with deal.unjudged():
+            code = _broken(broken, sys.argv[1:] if argv is None else argv, [act for client in reached for act in client.acts])
     if not sys.stdout.closed:
         sys.stdout.flush()
     return code
@@ -5874,7 +5924,8 @@ def _graph_read(client: Any) -> Callable[[str], dict[str, Any]]:
     return read
 
 
-def _run(argv: list[str] | None) -> int:
+def _run(argv: list[str] | None, clients: list[Client]) -> int:
+    """`main`'s run; `clients` gets each client it reaches the engine by."""
     started = time.monotonic()
     _utf8_streams()
     words = list(argv if argv is not None else sys.argv[1:])
@@ -5948,8 +5999,9 @@ def _run(argv: list[str] | None) -> int:
         located = _located(command, typed, args.kb if command in KB_NAMED else None)
 
         def reached() -> Client:
-            return Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
-                                             **clone_header(located.clone)}, located.kb, git_dir=located.git_dir)
+            clients.append(Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
+                                                     **clone_header(located.clone)}, located.kb, git_dir=located.git_dir))
+            return clients[-1]
 
         top = _elsewhere(located.worktree) if located.kb is None else None
         colour = colour.read_from(top)

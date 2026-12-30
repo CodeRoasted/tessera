@@ -130,7 +130,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-CLIENT-STALE` | the client's package changed on disk after the client started, so no engine it can start is of its build; it stopped and started none (UG-19.1); `next`: start the command again | 2 |
 | `E-INSTALL` | a copy of the tessr package with no version metadata: never installed, and not in a source tree whose `pyproject.toml` names tessr; every door refuses it, the command line, the language server and the MCP door alike, located at the package directory, `expected` `an installed package`, `found` `a copy of the package with no metadata`, `next` `install it: pip install <the project directory>; for a checkout you edit: pip install -e <the project directory>` | 2 |
 | `E-ENGINE-EXHAUSTED` | the engine admitted the request, then could not get a descriptor, a thread, a process or the disk space to serve it; `found` the OS error, the phase and the limits, or the file the disk had no room for; `next` how to raise the limits or free them, then to send the request again, or, for a side effect whose operation had begun, to read the state first; never sent again by the client on its own (section 4) | 2 |
-| `E-ENGINE-INTERNAL` | the engine hit an unexpected internal failure, a defect; `found` names the phase, below. When it failed while it read one file of the Judged tree's Citation scope, `check` gives it at that file, `<path>:1:1`, with its other findings, and every other read leaves the file out and names it in `notice[unread]`, with the reason. A command that would rewrite files, or grant a number, after reading the scope is refused with it. An older version of a file that fails so refuses nothing: `notice[unread]` names it `<path> at <commit>`, and says that what it would have shown is not checked; no rewrite that it could change is offered | 2 |
+| `E-ENGINE-INTERNAL` | the engine, or the command itself, hit an unexpected internal failure, a defect; `found` names the phase, below. When it failed while it read one file of the Judged tree's Citation scope, `check` gives it at that file, `<path>:1:1`, with its other findings, and every other read leaves the file out and names it in `notice[unread]`, with the reason. A command that would rewrite files, or grant a number, after reading the scope is refused with it. An older version of a file that fails so refuses nothing: `notice[unread]` names it `<path> at <commit>`, and says that what it would have shown is not checked; no rewrite that it could change is offered | 2 |
 
 `E-ENGINE-INTERNAL` is located at `engine`, its message `the engine failed unexpectedly`, `expected` `a completed
 operation`. Its `found` names the phase that failed, then the trace:
@@ -140,6 +140,12 @@ operation`. Its `found` names the phase that failed, then the trace:
 | A read, or before a side effect began | `a failure in a read, which changed nothing: <trace>` | `report this defect with the engine log` |
 | While a side effect ran | `a failure while <verb> ran (its effect may be partial): <trace>` | `report this defect with the engine log; <verb> is not idempotent, so read the state before retrying: tessr status && git status` |
 | After a side effect completed | `a failure after <verb> completed (its effect happened; the response could not be built): <trace>` | the same |
+
+Where a check of `tessr` on itself fails in the command and not in its engine, the code is located at `tessr`, its message
+`the command failed unexpectedly`. Its `found` is `a contract broken in <module>, line <n>: <what it says>; `, then what
+the engine had answered: `mint was done, for ADR-5`, or `the engine had answered no act`. Where an act was answered, its
+`next` is `report this defect; do not run again an act that was done: tessr status && git status`, else `report this
+defect`.
 
 A read's Derived index records are a cache, not state, so a failed read changed nothing. Before it answers this code for
 a read, or leaves a file out of one, the engine has deleted the Derived index and run the read a second time, once in

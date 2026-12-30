@@ -35,7 +35,7 @@ from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import environment as environments
-from ..foundation import acted, denied, gitio, leftout
+from ..foundation import acted, deal, denied, gitio, leftout
 from ..foundation import runtime as places
 from ..foundation.environment import Caller, Environment, caller, serve_callers
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, recorded, sent, toml_in_next, visible
@@ -408,7 +408,8 @@ class Engine:
             with self.activity_lock:
                 self.stopping = True
             self.connections.stop()
-            print(f"tessr engine {os.getpid()}: stopping, {visible(job.cause)}", file=sys.stderr, flush=True)
+            with deal.unjudged():  # a broken line of the log leaves no engine that cannot be stopped
+                print(f"tessr engine {os.getpid()}: stopping, {visible(job.cause)}", file=sys.stderr, flush=True)
             future.set_result({})
             for _, queued, _ in self.queue.close():
                 queued.set_exception(_stopping_error())

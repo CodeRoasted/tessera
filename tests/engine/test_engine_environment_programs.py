@@ -152,6 +152,7 @@ READS_ITS_PROCESS = {
     ("engine/engine.py", "os.environ"): "the settings that change a time or a size (UG-19.1)",
     ("engine/kbservice.py", "os.environ"): "the cache folder that a knowledge folder's engine was started for: another "
                                            "one is another engine (ADR-30.2.7)",
+    ("foundation/deal/_state.py", "os.environ"): "the copy of deal: its colour and its state, which our `__init__` sets",
     ("foundation/gitio.py", "os.environ"): "a client's git, and the first one of an engine, which finds its clone",
     ("kb/kbfolder.py", "os.path.expanduser"): "the cache folder, where no variable names one, which names the engine "
                                               "(ADR-30.2.7)",
