@@ -36,7 +36,7 @@ tests, and the rule for arranging code and tests is stated in a decision record.
   | `config` | the declaration: parse, validate, name files, propose; its schema and presets | `config`, `wildmatch`, `template`, `detect` |
   | `kb` | the Knowledge base file read and written as bytes (ADR-30.2.8): its members, the view policy, the cut, the README and the archive | `archive`, `cited`, `container`, `edits`, `export`, `gate`, `kbfolder`, `merge`, `policy`, `readme`, `records`, `refusal`, `residue`, `signature`, `text`, `title`, `trust`, `verify`, `view`, `withheld` |
   | `documents` | a document's bytes read into addressable text | `markdown`, `address`, `forms`, `rows`, `shapes` |
-  | `foundation` | what every process shares: errors, git, per-clone state, the wire, and the pinned text functions every reader of a word applies | `errors`, `gitio`, `runtime`, `wire`, `unicode15`, `slug`, `spelling`, `properties`, and `deal`, a copy of the library of contracts |
+  | `foundation` | what every process shares: errors, git, per-clone state, the wire, and the pinned text functions every reader of a word applies | `errors`, `gitio`, `runtime`, `wire`, `unicode15`, `slug`, `spelling`, and `deal`, a copy of the library of contracts |
   | `doors` | the thin clients (ADR-3) | `cli`, `client`, `lsp`, `mcp` |
 
   `doors` imports `foundation` and `kb` only, whatever its position in the table: a door is a fresh process per call and
