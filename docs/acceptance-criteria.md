@@ -17593,8 +17593,8 @@ an older commit. The wanted ones come from a clone that holds every object.
   `.tessera` tree, was taken away or left as an empty file. A repository with no commit yet, a detached `HEAD` and a
   remote's `HEAD` that names a pruned branch answer as before.
 - **`next:` leads to a new clone, and Tessera repairs nothing.** Each `E-GIT` above has one `next:`, `see what git
-  cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some, or if the
-  command is refused again, start again in a new clone: <guide>`, the guide's page being its section on a damaged store. In a Scope's store, it is `delete the folder <store>,
+  cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some or the
+  refusal stays, start again in a new clone: <guide>`, the guide's page being its section on a damaged store. In a Scope's store, it is `delete the folder <store>,
   then run: tessr system fetch`: run so, the wanted answers follow. After each request, every file of the git directory
   outside `tessera/` holds the same bytes, and only a fetched pack is new.
 - **`git fsck` exits with another status than 0** on each of these damages, and with 0 in a partial clone whose remote is

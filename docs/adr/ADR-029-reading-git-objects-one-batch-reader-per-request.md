@@ -565,7 +565,7 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   or cannot be read, a pack, its index or a `multi-pack-index` is damaged, or a ref is broken:
 
   ```
-  next: see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some, or if the command is refused again, start again in a new clone: <guide>
+  next: see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some or the refusal stays, start again in a new clone: <guide>
   ```
 
   - `<guide>` is UGD-20.5, written as `tessr explain` writes a page (ADR-32.2.6). The engine does not look for what is
