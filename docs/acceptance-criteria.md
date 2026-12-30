@@ -9132,9 +9132,11 @@ and `CLAUDE.md` holds a line of the user's outside Tessera's block.
 - **An installation starts from the last configuration.** Once the clear has landed, `tessr init`, with `--defaults` and
   without, and `tessr setup declare docs/notes --key notes --prefix NOTE`, in either clone and in a new one, are refused
   `E-INIT-EXISTS`, exit 1, and write nothing: `main held a configuration until <12 hex>, and its ledgers go on from it`,
-  `next: read it: git show <C>:.tessera/registries.toml; put it back: git restore --source=<C> -- :/.tessera`, C the
-  last commit that held it. Each command runs as printed, from a subfolder too. Once it is put back and landed, `tessr
-  setup converge` has no action on a Ledger. Then `ADR-3` is retired, `ADR-4` removed and each name bound, as before;
+  `next: read it: git show <C>:.tessera/registries.toml; then put the files of .tessera back as that commit held them`,
+  C the last commit that held it. The `git show` runs as printed, from a subfolder too. Once they are put back and
+  landed, `tessr setup converge` has no action on a Ledger. Where that configuration is of an older schema, each command
+  then gives the `E-CONFIG-SCHEMA` that it gives in any repository not yet upgraded, and after the bump that this
+  refusal names, the rest of this clause holds. Then `ADR-3` is retired, `ADR-4` removed and each name bound, as before;
   `tessr mint adr "Six"` gives `ADR-6`; and `tessr mint plan "Four"` gives `PLN-4`. In a clone of depth 1, both are
   refused `E-RESOLVE-SHALLOW`, `next: git fetch --unshallow`. In a repository that never held a configuration, both
   answer as before.

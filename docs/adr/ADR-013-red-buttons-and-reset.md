@@ -189,10 +189,14 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **An installation starts from the last configuration, if there was one.** Where neither the working tree nor the
     Default branch has a configuration, and that branch's first-parent history held one, `tessr init` and `tessr setup
     declare` are refused `E-INIT-EXISTS`, exit 1: `main held a configuration until <12 hex>, and its ledgers go on from
-    it`, `next: read it: git show <C>:.tessera/registries.toml; put it back: git restore --source=<C> -- :/.tessera`, C
-    the last commit that held it, in full. Put back, or written by hand, it is changed as any configuration is. Where
-    the clone's history is cut, nothing tells, and the two are refused `E-RESOLVE-SHALLOW`, `next: git fetch
-    --unshallow`.
+    it`, `next: read it: git show <C>:.tessera/registries.toml; then put the files of .tessera back as that commit held
+    them`, C the last commit that held it, in full. Putting them back writes in the user's files, so it is said in words
+    (RUL-167.2). Put back, or written by hand, it is changed as any configuration is. Where the clone's history is cut,
+    nothing tells, and the two are refused `E-RESOLVE-SHALLOW`, `next: git fetch --unshallow`.
+    - **A configuration of an older schema**, put back, is refused `E-CONFIG-SCHEMA` by each command, as in any
+      repository that an upgrade reaches (ADR-1.2). The user makes the bump that this refusal names, by hand, in the
+      same commit. The Ledgers have no schema of their own to bring up: each registry's key and prefix alone tie it to
+      them.
     - **What breaks if this is wrong.** `plan` gave `PLN-1` to `PLN-3`, and its folder is empty now. A draft made from
       the folders misses it, lands, and every command that writes is then refused `E-CONVERGE-REMOVED`.
   - **What breaks if this is wrong.** A clear that deletes the Ledgers loses each retirement and each name, and needs a
@@ -214,9 +218,10 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     since the purge forgot who had it. The witness refuses none: the documents of a cleared Registry are adopted under
     the numbers they state.
     - **Stated limit: a number that a clear forgot can go to another document.** A number given before an old clear, and
-      never landed, or whose file was removed behind the Horizon, has no row and no history that Tessera reads. No mint
-      gives it, but a file that states it is adopted, whoever's it is, as in `0.15.0.dev7`. While a clone holds the head
-      that the witness lists, the way back of ADR-34.2.6 brings each row back.
+      never landed, or whose file was removed behind the Horizon, has no row and no history that Tessera reads. That
+      Registry had no Ledger any more once it was cleared, and RUL-158.4 speaks of one that has. No mint gives it, but
+      a file that states it is adopted, whoever's it is, as in `0.15.0.dev7`. While a clone holds the head that the
+      witness lists, the way back of ADR-34.2.6 brings each row back.
   - **An old mark is dropped where a record covers it**, so a clone that slept through a purge or a clear is not
     refused. A record covers a mark of a Registry at counter C where a `purged` line of that Registry holds C or more, or
     where the witness lists its Ledger deleted at the mark's head or after it, or lists it deleted and holds C or more

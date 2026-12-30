@@ -1098,7 +1098,7 @@ discover it at merge.
   one that a clear's witness records for it, as an earlier build left them (ADR-13.2). A purge made by mistake is undone
   by a push of the head it deleted, and a reset can join one, so a Ledger may stand below either. A mint, an adoption of
   a file that states no number and a validation then take the number after the greatest. A new Ledger
-  starts at that counter too, so that a clone of an earlier build counts from it. The numbers between are passed over:
+  starts at that counter, so that a clone of an earlier build counts from it too. The numbers between are passed over:
   nothing is refused, and nobody has a Ledger to repair. The counter also passes over each number that
   `registries.<key>.reused` names (ADR-5.2), since a document had it already.
   - **A Ledger head that git holds is on record too** (AC-636), though no command read it and the remote

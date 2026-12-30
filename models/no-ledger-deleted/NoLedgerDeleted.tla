@@ -70,9 +70,9 @@ Write(c, k, head, n) ==
     /\ bad' = (bad \/ (new /\ n # 0 /\ n \in saw[c] \cup OnRemote \cup gone))
     /\ t' = t + 1 /\ UNCHANGED <<new, declared, line, wit, ended, behind, gone>>
 
-\* The new build starts a Ledger at 0: each grant counts from the old records by itself, so the start need not.
+\* A Ledger starts at the greatest counter that its build reads on record (ADR-2.2), and each grant compares again.
 Start(c) == /\ t < MaxT /\ declared # "none" /\ led[declared] = None /\ Reads(c) /\ Free(declared)
-            /\ Write(c, declared, <<[n |-> IF new THEN 0 ELSE Records, t |-> t]>>, 0)
+            /\ Write(c, declared, <<[n |-> Records, t |-> t]>>, 0)
 Grant(c) == /\ t < MaxT /\ declared # "none" /\ led[declared] # None /\ Reads(c) /\ Free(declared)
             /\ LET from == IF CountsLedger /\ new THEN Count(led[declared]) ELSE Max({Count(led[declared]), Records})
                IN  from < MaxN /\ Write(c, declared, Append(led[declared], [n |-> from + 1, t |-> t]), from + 1)
