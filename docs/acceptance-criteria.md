@@ -10060,7 +10060,7 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
   nothing; `tessr fix` writes it, changes no other byte of the file, and counts it in `fixed:`; `tessr check` then exits
   0;
 - the same holds for an entry found `a file citations.exclude matches` and for one found `a file citations.history
-  matches`;
+  matches`, whose `next:` is `tessr fix` too;
 - an entry found `no such file`, and one found `a folder`, keep their `next:`; `tessr fix` leaves both, and counts each
   among those it left;
 - `tessr setup detect`, on a change of template that leaves a listed file with no finding debt takes, removes that entry
