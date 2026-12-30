@@ -43,7 +43,8 @@ if _os.environ.get("TESSR_TEST_STATE"):
             "locale": [locale.setlocale(locale.LC_ALL), locale.getencoding(), _sys.getfilesystemencoding()],
             "streams": [[type(one).__name__, one.name, getattr(one, "mode", None), one.encoding, one.errors, one.line_buffering,
                          one.seekable()] for one in (_sys.stdin, _sys.stdout, _sys.stderr)],
-            "main": sorted(vars(_sys.modules["__main__"])), "threads": [one.name for one in threading.enumerate()],
+            "main": [sorted(vars(_sys.modules["__main__"])), _sys.modules.get("__mp_main__") in (None, _sys.modules["__main__"])],
+            "threads": [one.name for one in threading.enumerate()],
             "hooks": [_sys.excepthook is _sys.__excepthook__, _sys.getswitchinterval(), _sys.getrecursionlimit()],
             "modules": sorted(_sys.modules)}
         with open(_os.environ["TESSR_TEST_STATE"] + when, "w") as file:
@@ -84,9 +85,9 @@ def both(monkeypatch, start):
         return forked, start("real")
 
 
-def command(served: dict[str, str], cwd: Path, *argv: str, **more: str) -> forks.Popen:
+def command(served: dict[str, str], cwd: Path, *argv: str, stdout=subprocess.PIPE, **more: str) -> forks.Popen:
     pipe = subprocess.PIPE
-    return forks.Popen([*COMMAND, *argv], cwd=cwd, env={**served, **more}, stdin=pipe, stdout=pipe, stderr=pipe)
+    return forks.Popen([*COMMAND, *argv], cwd=cwd, env={**served, **more}, stdin=pipe, stdout=stdout, stderr=pipe)
 
 
 def ended(proc: subprocess.Popen) -> tuple[int, bytes, bytes]:
@@ -116,9 +117,13 @@ def compared(forked: dict, real: dict) -> None:
 
 
 def test_a_forked_command_begins_and_ends_in_the_state_of_a_started_one(served, tmp_path, monkeypatch):
+    write_sitecustomize(tmp_path / "another", STATE)
+    usual = {**served, "PYTHONPATH": path_first(tmp_path / "another", str(SRC))}
+    del usual["PATH"]  # which the server has
+
     def start(how: str) -> dict:
         at = tmp_path / how
-        proc = command(served, tmp_path, "help", "check", **{ASKED: str(at) + "-"}, MARK="one")
+        proc = command(usual, tmp_path, "help", "check", **{ASKED: str(at) + "-"}, MARK="one")
         assert (proc._forked is not None) is (how == "forked")
         said = ended(proc)
         assert said[0] == 0 and not said[2], said
@@ -196,7 +201,8 @@ def test_a_forked_command_ends_as_a_started_one(served, tmp_path, monkeypatch, d
 
 @pytest.mark.parametrize("start", ["usual", "a variable Python reads", "a zone", "another build", "a shim of its own",
                                    "a package in the folder", "a module in the folder", "a limit", "an ignored signal",
-                                   "a folder that is not there"])
+                                   "an output to a file", "a folder that is not there",
+                                   "a folder that cannot be entered"])
 def test_a_start_that_a_fork_would_change_is_real(served, tmp_path, monkeypatch, start):
     """Each of these changes what Python or the system reads as a process starts, and the usual start changes none."""
     env, limits, handler = dict(served), resource.getrlimit(resource.RLIMIT_NOFILE), signal.getsignal(signal.SIGUSR1)
@@ -222,12 +228,20 @@ def test_a_start_that_a_fork_would_change_is_real(served, tmp_path, monkeypatch,
         with pytest.raises(FileNotFoundError):
             command(env, cwd, "--version")
         return
+    elif start == "a folder that cannot be entered":
+        if os.geteuid() == 0:
+            pytest.skip("root enters every folder")
+        cwd.chmod(0o600)
+        with pytest.raises(PermissionError):
+            command(env, cwd, "--version")
+        return
     try:
         if start == "a limit":
             resource.setrlimit(resource.RLIMIT_NOFILE, (limits[0] - 1, limits[1]))
         if start == "an ignored signal":
             signal.signal(signal.SIGUSR1, signal.SIG_IGN)
-        proc = command(env, cwd, "--version")
+        with open(tmp_path / "out", "wb") as file:
+            proc = command(env, cwd, "--version", stdout=file if start == "an output to a file" else subprocess.PIPE)
     finally:
         resource.setrlimit(resource.RLIMIT_NOFILE, limits)
         signal.signal(signal.SIGUSR1, handler)
@@ -245,6 +259,20 @@ def test_a_module_whose_import_leaves_what_no_fork_hands_on_is_refused(tmp_path,
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "PYTHONPATH": path_first(tmp_path / "shim", str(tmp_path / "src"))}
     with pytest.raises(RuntimeError, match="left threads or open files"), forks.serving([COMMAND, ENGINE], env):
         pass
+
+
+def test_a_forked_start_is_told_to_an_audit_as_a_real_one_is(served, tmp_path, monkeypatch):
+    """What `support.reads` judges a test by: a command that runs in the repository reads it."""
+    def start(how: str) -> list:
+        told: list = []
+        with monkeypatch.context() as patch:
+            patch.setattr(sys, "audit", lambda *event: told.append(event))
+            proc = command(served, tmp_path, "--version")
+        ended(proc)
+        return [event for event in told if event[0] == "subprocess.Popen"]
+
+    forked, real = both(monkeypatch, start)
+    assert forked == real and len(real) == 1
 
 
 def test_a_process_whose_server_ends_first_is_an_error(served, tmp_path, monkeypatch):
