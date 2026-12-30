@@ -1,6 +1,5 @@
-"""AC-587 (ADR-3.4, *A judgement that derives records is progress too*): a request whose judgement writes Derived-index
-records the index did not hold receives `102 Processing` at most every 10 s, and a judgement that writes none sends
-nothing and is lost at the answer bound.
+"""AC-587 (ADR-3.3.4): a request whose judgement writes Derived-index records the index did not hold receives
+`102 Processing` at most every 10 s, and a judgement that writes none sends nothing and is lost at the answer bound.
 
 What is told is read first in the test's process: the index tells a record it did not hold, and nothing else
 (`index.deriving`); the pulse sends at most every `INTERIM_SECONDS`, a record written before then when it falls due, and
@@ -47,7 +46,7 @@ from tessr.registries.index import DerivedIndex, deriving
 BOUND = 30.0
 """The answer bound of an engine started at a retry budget of 0 s: twice the sum of 0 s and 15 s (AC-238)."""
 INTERIM_SECONDS = 10.0
-"""At most how often the engine sends a request an interim answer (ADR-3.4)."""
+"""At most how often the engine sends a request an interim answer (ADR-3.3.4)."""
 HOLD = 0.5
 """How long each write of a new record is held in the held cases (the criterion's 0.5 s): the fixture's check writes
 160 new records, so it lasts past the bound."""

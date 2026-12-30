@@ -430,8 +430,8 @@ class Engine:
         return True
 
     def _ended(self) -> None:
-        """An operation ended: every request that waits behind it on the queue is told (ADR-3.4), so a client waits for
-        one operation ahead and its own, however many environments mint before it. Run on the worker's thread."""
+        """An operation ended: every request that waits behind it on the queue is told (ADR-3.3.4), so a client waits
+        for one operation ahead and its own, however many environments mint before it. Run on the worker's thread."""
         for progress in self.queue.waiting():
             if progress.pulse is not None:
                 progress.pulse.ended()
@@ -439,7 +439,7 @@ class Engine:
     def lost(self) -> None:
         """Once an attempt of a Ledger write has lost and the write goes on (ADR-2.2, *The bound*): each request the
         write serves and each request waiting behind it on the queue told that it progresses, and sent its interim
-        answer when one is due, at most every `scopes.INTERIM_SECONDS` (`scopes.Pulse`, ADR-3.4). Run on the worker's
+        answer when one is due, at most every `scopes.INTERIM_SECONDS` (`scopes.Pulse`, ADR-3.3.4). Run on the worker's
         thread, which alone answers a queued request's future; a request whose operation has returned has closed its
         pulse, so no interim answer is written to a connection whose final answer is being written; a request with no
         client to answer has no pulse."""
@@ -450,8 +450,8 @@ class Engine:
 
     def _derived(self, serving: list["Progress"]) -> Callable[[], None]:
         """What a side effect tells of each record it writes that the Derived index did not hold (`index.deriving`,
-        ADR-3.4): every request it serves, a group of mints each of its requests, then each request waiting behind it on
-        the queue, as a Ledger write that retries tells them (`lost`); a request with no client to answer has no
+        ADR-3.3.4): every request it serves, a group of mints each of its requests, then each request waiting behind it
+        on the queue, as a Ledger write that retries tells them (`lost`); a request with no client to answer has no
         pulse. Run on whichever thread writes the record, the worker's or an attribution worker's: each pulse writes
         under its own lock, and a request whose operation has returned has closed its pulse."""
         def told() -> None:
@@ -597,7 +597,7 @@ class Engine:
 
     def submit_then(self, then: Then, progress: "Progress") -> Any:
         """Run `then.job` on the serial queue, then `then.beside` on the request's thread, as one request of the
-        service (`_side_effect`), its interim answers sent by `progress.pulse` (ADR-33.2.3, ADR-3.4)."""
+        service (`_side_effect`), its interim answers sent by `progress.pulse` (ADR-33.2.3, ADR-3.3.4)."""
         result = self.submit(then.job, progress)
         return {**result, **self._effect(lambda: then.beside(progress.pulse), progress)}
 
@@ -1347,7 +1347,7 @@ class Progress:
     retried blind. `pulse`: what sends the request's interim answers while a foreign scope fetch it runs receives
     bytes (`Then`, ADR-33.2.3), while a Ledger write it is served by or waits behind retries (`Engine.lost`), or
     while its judgement, or the side effect it waits behind on the queue, writes Derived-index records the index did
-    not hold (`Engine._derived`, ADR-3.4). `memory`: what the request remembers on every thread that serves it
+    not hold (`Engine._derived`, ADR-3.3.4). `memory`: what the request remembers on every thread that serves it
     (`gitio.remembering`), so a remote it asks is asked once (ADR-26.2.3)."""
 
     def __init__(self, verb: str, pulse: scopes.Pulse | None = None, request: str | None = None):
@@ -1596,7 +1596,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             self.writing = None
 
         def _processing(self) -> None:
-            """An interim answer, `102 Processing` with the engine's proof (ADR-3.4, ADR-33.2.3): it commits no final
+            """An interim answer, `102 Processing` with the engine's proof (ADR-3.3.4, ADR-33.2.3): it commits no final
             status, and resets the client's wait at its answer bound. Written within `PEER_WAIT_SECONDS`; a client gone
             meanwhile is written nothing more until the final answer, whose write then fails as any other does."""
             if self.gone:
@@ -1759,7 +1759,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
         def _answer(self, method: str, raw: bytes) -> tuple[int, dict[str, Any]]:
             """One status and one complete payload, whatever the dispatch or the payload building raised;
             a failure while building an error payload is itself answered E-ENGINE-INTERNAL. Each record its judgement
-            writes on this thread that the Derived index did not hold is told to its pulse (ADR-3.4), which sends
+            writes on this thread that the Derived index did not hold is told to its pulse (ADR-3.3.4), which sends
             nothing once the operation has returned."""
             pulse = scopes.Pulse(self._processing)
             progress = Progress(self.path.rsplit("/", 1)[-1], pulse)

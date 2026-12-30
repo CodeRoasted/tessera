@@ -1,4 +1,4 @@
-"""A restarted engine over a warm Derived index writes no record on its first check (ADR-3.4): every record its check
+"""A restarted engine over a warm Derived index writes no record on its first check (ADR-3.3.4): every record its check
 reads is held, and a `walks` record, whose key holds no tip, is written only when the walk advanced past the tip it
 records. The tree walks: its remote moved `DEC-1`'s file by a commit before the clone, so a check follows that row
 through history."""

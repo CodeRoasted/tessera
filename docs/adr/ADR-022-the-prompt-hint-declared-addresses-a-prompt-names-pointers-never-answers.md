@@ -208,9 +208,9 @@ are indicative only, taken under load; the budget below is judged by its own mea
     running longer is not chosen: it would hold a process and its memory for every idle clone to save one prompt's
     line.
 - **Session start.** The plugin also declares a `SessionStart` hook, `tessr system hint --hook claude-code --session`,
-  which requests an engine start without waiting and prints nothing, so a session's first prompt meets a warm
-  engine. *Amended* on 2026-12-13: it waits for the start within its deadline and asks for the
-  session's fetch, which it reports when one is queued (section 2.5).
+  which starts the engine, so a session's first prompt meets a warm one. It waits for the start within its deadline
+  and asks for the session's fetch. It prints the note of a fetch it queued (section 2.5) and the note of a folder
+  above its clones (ADR-37.2.5), nothing else.
 - **A session above its clone** (decided on 2026-12-11, built on 2026-12-12). Started in a folder that is no Tessera clone, the
   door reads the one Tessera clone 1 or 2 levels below it, its note's header naming that clone, and prints nothing
   where there are several, as it prints nothing today at such a folder (ADR-37.2.3, ADR-37.2.4). At such a folder
@@ -337,24 +337,21 @@ window. Four rules close it:
   is the complete one. Past the bound the answer is partial. The build pauses before each document while a hint is
   answered, and parses the titles before it records the token sets, so the prompt that finds the build complete pays for
   neither (measured 2026-11-04).
-- **A partial answer is the prefix of the complete one.** *Amended* on 2026-12-13: it is a
-  subsequence of the whole answer, and its note says it is partial and why (section 2.4). It holds the address and name
-  classes only, neither
-  the title class nor the near class. Near is left out because it reads the spans the title class matched. The
-  four classes come in the order address, name, title, near, and items are added in that order, so a partial
-  answer's items are the first items of the complete answer. It never names what the complete answer would not.
+- **A partial answer is a subsequence of the complete one**, and its note says that it is partial and why (section
+  2.4). It holds the address and name classes only, neither the title class nor the near class. Near is left out because
+  it reads the spans the title class matched. It never names what the complete answer would not.
   The note and the notice keep their form (AC-202), with fewer items, and end with section 2.4's `reading` line.
   `--json` carries `"partial": true`, so a test tells a partial answer from a
   complete one. A last complete table is never used for a newer tree: any edit changes the counts, so it can
   change an anchor, and a stale anchor can name what the current tree would not (decided on 2026-11-04).
 
 The complete answer is the function ADR-22.2 names (*Deterministic*). Whether a prompt gets the complete answer or
-its prefix depends on the index and the clock, as whether it gets any answer depends on the deadline. Deleting
-the index changes answers into their prefix for a time, and never into a different answer.
+a partial one depends on the index and the clock, as whether it gets any answer depends on the deadline. Deleting
+the index makes answers partial for a time, and never different.
 
 Decided, not built: the complete table is part of the kept state of ADR-15, and a refresh brings it up to date after an
 edit. The counts are whole-number sums over documents, so replacing one document's tokens gives the full table's
-counts. A prompt that finds no complete table still gets the prefix, and waits for no build of it.
+counts. A prompt that finds no complete table still gets the partial answer, and waits for no build of it.
 
 **The first-ever start of a large repository** tokenises its whole corpus once, in the background, from its first
 prompt. Measured on 2026-11-04, on AC-225's reference machine, that window took 3 307 ms on this
@@ -454,9 +451,8 @@ of it. A plural
   why `name "<span>"`. Plurals need no table, so a partial answer holds them.
 - **Misspellings, in the near class, after its spans.** A prompt word is read for a misspelling when it lies outside
   markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class
-  already read, has at least 6 code points, and no resolving Entry's document holds it: its use's first count
-  (section 2.1) is 0. *Amended* on 2026-12-13: no resolving Entry's document writes it in prose, as **The guard
-  reads prose** below reads it. A declared name or alias matches by misspelling when its tokens occur contiguous in
+  already read, has at least 6 code points, and no resolving Entry's document writes it in prose, as **The
+  guard reads prose** below says. A declared name or alias matches by misspelling when its tokens occur contiguous in
   the prompt, each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string
   alignment: one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token,
   which has at least 6 code points and the same first code point. Distances are over the code points of the pinned

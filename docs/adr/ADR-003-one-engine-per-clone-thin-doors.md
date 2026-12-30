@@ -345,11 +345,10 @@ working tree), and each read must answer the same question the same way whicheve
     by forkserver on Linux and by spawn on macOS and Windows, never by fork of the threaded engine. The engine
     alone writes the records and assembles the table in the order the table defines, so the bytes do not depend on
     which worker scanned which file or in what order they finished. Each record received counts as the judgement's
-    progress (ADR-3.4, a judgement that derives records is progress too). A file whose parsed reading the request
-    already holds, an editor's buffer, stays on the request's thread. At w = 1 the pool still runs one process, so
-    one worker is a pool, as the criterion's comparison needs. A worker the OS refuses to start is answered
-    `E-ENGINE-EXHAUSTED`, as a refused git process is (AC-244), never scanned on the thread instead: a path taken
-    only when the machine is short would be tested by nothing.
+    progress (ADR-3.3.4). A file whose parsed reading the request already holds, an editor's buffer, stays on the
+    request's thread. At w = 1 the pool still runs one process, so one worker is a pool, as the criterion's comparison
+    needs. A worker the OS refuses to start is answered `E-ENGINE-EXHAUSTED`, as a refused git process is (AC-244),
+    never scanned on the thread instead: a path taken only when the machine is short would be tested by nothing.
   - **A lost worker fails the request.** A worker that dies fails the request `E-ENGINE-INTERNAL`, which says which
     files were scanned; the request never answers from a table missing a file. The records already written stand,
     and the next request scans the rest.
@@ -1108,135 +1107,71 @@ environment changes, brings back a gate that passes because of who asked first.
 
 ## 3. Why
 
-- Serialising side effects in one process is what makes concurrent agents in one clone safe
-  without locks in every client, and what gives group commit a queue to batch.
-- A thin client cannot disagree with another: the same question reaches the same code, so a
-  verdict in the editor is the verdict at commit time and in CI.
-- Localhost HTTP works the same on Linux, macOS and Windows, and the MCP door can speak it
-  directly; a Unix domain socket has no uniform Windows story in Python's asyncio.
-- Comparing only a version number let an engine started before an upgrade serve the new code's
-  clients for up to the idle period, and the old refusal's own advice (`tessr engine stop`) could
-  not work, since the client refused the endpoint before sending the shutdown. A digest of the
-  package's bytes covers every version number it contains.
-
-- **One deadline**: an engine that dies at start was otherwise restarted forever, each restart
-  moving the deadline 2 s on, so `E-ENGINE-UNREACHABLE` never fired. Measured on 2026-10-28 on Linux:
-  `TESSR_ENGINE_IDLE_SECONDS=bogus tessr status` was still waiting when killed at 30 s, after 15
-  engine starts; on Windows 11 on the same day, more than 5 minutes and 99 starts. Any
-  start failure became a hang, the worst failure a CI step or a hook can have.
-- **The checkout's bytes**: without `.gitattributes` a Windows checkout under the installer's
-  default `core.autocrlf=true` holds CR LF, so one commit had two build digests (measured on
-  Windows, and on Linux with `git -c core.autocrlf=true clone`: `8c490b50b7a5…` against
-  `a11d43ef12c3…` on 2026-10-28, equal once the attributes apply). A recorded artifact under `text=auto`
-  would have its CR LF rewritten on `git add`, altering evidence silently, hence `-text` there.
-
-- **The account as the boundary**: an account that can read the clone but not write it must
-  not gain the engine's verbs through the key, while one that can write the clone already holds
-  everything the key gives, through `.git/hooks`, unless the engine is root's
-  (section 2.2). Measured on Windows 11 on 2026-10-28: the 0600
-  mode reads back as 0666 and enforces nothing; `engine.json` inherits its directory's ACL, which in
-  a clone under the user's profile names only SYSTEM, the Administrators and the user, but in a
-  clone below `C:\` grants `BUILTIN\Users` read and Authenticated Users modify, so every account of
-  the machine read the file. A protected one-ACE DACL given at creation read back as the user
-  alone, and stayed so through `os.replace`. Linux at the same date: `engine.json` 0600 and
-  `engine.lock` 0600 under a 022 umask, the socket on `127.0.0.1` only.
-- **The socket**: Windows lets a second socket that sets `SO_REUSEADDR` bind the exact address and
-  port of a listening socket that did not set `SO_EXCLUSIVEADDRUSE` (measured on the same host,
-  as `http.server` ships: the bind succeeded, and it drew 0 of 200 connections while the engine
-  listened, which leaves it waiting for the engine's socket to close). With the option set, that
-  bind is refused `WSAEACCES`; a wildcard bind of the port still succeeds and draws no connection
-  to `127.0.0.1`. Linux refuses every such bind `EADDRINUSE`, with the option or without it;
-  macOS is BSD, where a second bind of the same address and port needs `SO_REUSEPORT` on both
-  sockets and the engine never sets it (read, not run: no macOS host).
-- **The engine proves itself** (measured 2026-11-05, Linux under WSL2, one account):
-  with a killed engine's `engine.json` left behind, the lock held and a foreign listener on the dead
-  port, `tessr check --tree HEAD` exited 0 on a forged answer for a tree the real engine refused with
-  exit 2; in the natural race, 6 of 50 trials sent the check to the listener, and each exited 0. The
-  listener read the check's body and, past an unauthenticated `100 Continue`, a mint's. A bearer
-  credential could not stop it: it proves the client to the engine, never the engine to the client, and a
-  client that sends it hands it to whoever listens. Another account can bind a free port of
-  `127.0.0.1` above 1023 and read every listening port's owner in `/proc/net/tcp` (inferred, not
-  reproduced: one account).
-- **A key no one sends, not a bearer credential**: a client sends a bearer credential in clear, so a squatter that
-  received a dead engine's credential from one client could prove it to every later client reading the same stale
-  file. The key is sent by no one, so a squatter never holds it.
-- **A proof bound to the nonce, once per connection, not a MAC over each answer**: a nonce fresh per
-  connection makes a proof given on another connection worthless, and the engine proves nothing to a
-  request it did not admit, so it is no oracle. Once a go-ahead or an answer's headers prove the key,
-  every byte of that connection comes from the process that proved it: on `127.0.0.1` no other
-  unprivileged account can write into a connection or read it, the premise the account boundary
-  rests on. A MAC over the answer's bytes would hash every answer, up to hundreds of kilobytes,
-  against a writer that premise excludes.
-- **The go-ahead for reads, and no Nagle**: a read carries the LSP door's open buffers, unsaved text
-  included, so a read's body waits for the proof as a side effect's does. Measured on 2026-11-05,
-  Linux under WSL2, through the client against a real engine, 200 timed requests per row
-  (load average 4.4 to 9.9): the same read, `POST /v1/list`, took 220.1 and 224.0 ms at the median
-  in two steps against 177.5 and 177.8 ms in one, the 42 to 46 ms of the client's delayed
-  acknowledgement that Nagle's algorithm makes the engine wait for, after a go-ahead, before its
-  answer's body; every side effect pays it today (inferred for a mint: the same path). With
-  `TCP_NODELAY` on the engine's connections, 178.5 and 179.5 ms against 179.6 and 178.4 ms: no
-  difference within the noise. A loopback pair standing in for the client and the engine, 500 timed
-  requests with a 199 KB body (the overlay of `docs/acceptance-criteria.md`): 0.91 ms at the median
-  in two steps with both proofs against 0.63 ms in one step, so about 0.3 ms per read against
-  AC-225's 25 ms median.
-- **Not sent, rather than failed**: the squatter is met while a new engine holds the lock and has not
-  yet written its file (the client polls every 50 ms), and reading the file again finds the
-  new engine's within that start; failing at once would fail every client in that instant.
-- **A stop's wait ends on another engine's file** (2026-11-05, found building AC-241): a client whose
-  stop reached no engine of the file's waited 15 s for a lock that a new engine held, an engine that had
-  written its own file meanwhile, and failed `E-ENGINE-VERSION` with `next: kill <pid>`, the pid of the
-  dead engine, which the OS may since have given to an unrelated process of the user. The file is the
-  evidence: an engine writes `engine.json` only once it holds the lock, so a file whose bytes differ
-  from those the stop was sent to names the engine that holds the lock now, and the stop was not that
-  engine's. For a stop the proof admitted the condition never fires, the proven engine holding the
-  lock until it exits; a file removed is not another engine (an engine removes its own at its exit,
-  before it releases the lock), so the wait for an engine that stops in order is unchanged.
-  What stays: a lock held 15 s by a process that writes no `engine.json` (a process of the user's own
-  account, an account that can write the clone, an engine stuck before its file) still fails
-  `E-ENGINE-VERSION`, the classes this record leaves undefended (section 4).
-- **The mod's own SHA-256** (2026-11-05, found building AC-241, Claude Code 2.1.318): the kit that
-  runs a mod's tests (`claude plugin test`) settles the mod's asynchronous work by its mock clock,
-  and `crypto.subtle.digest` completes outside it, on a pool the clock does not track (a chain of 2
-  digests finished within one `settle` in 4 of 5 runs, of 4 digests in 0 of 5), while the kit makes
-  `crypto.subtle.digest` read-only, so no test can replace it. The mod hashing by its runtime: 7 of
-  10 runs of its kit tests failed (answers out of order, late work reaching a closed environment);
-  the same mod over a synchronous SHA-256 of its own, FIPS 180-4 in TypeScript held to RFC 4231's
-  vectors: 0 of 10. A test whose verdict the clock does not decide proves nothing about the mod, and
-  AC-229's gate would be red at random. A SHA-256 written by hand is a risk of correctness, not of
-  secrecy: the key is in the mod's memory either way, and a wrong hash fails closed, every request
-  refused 403 and no link drawn, never a link drawn from an unproven peer. Its cost: four SHA-256
-  digests of at most three 64-byte blocks each per request (inferred, not measured).
-- **Python, measured** (2026-10-28, Linux under WSL2): on the commit hook's row the Python-bound share of
-  the engine's time is 35 % on this repository and 12 % at 5 000 documents, and 1 % to 20 % on cold rows; the rest is
-  git processes spawned per Entry (0.55 to 1.2 ms each, 5 010 of them on the 5 000-document staged row), history logs
-  run once per cited Entry, `fsync` per record and the network. A Rust engine would cut the hook's row by 11 % to 32 %
-  where batching the reads cuts it by 39 % to 90 %; what only a native binary buys, a one-shot call without an
-  interpreter (about 40 ms instead of 100 for `resolve`), the MCP and LSP doors already avoid by keeping one process (19
-  to 30 ms per `resolve`). Python keeps the package dependency-free and the code one implementation that every door,
-  test and measurement reads.
-- **Native, where Python cannot reach the time** (2026-12-22, a trial on the same processor, under load). An interpreter
-  that loads only what the key's proof needs starts in 21.7 ms at the median, twice the whole command's 10 ms; the
-  trial's native command took 1.8 to 3.6 ms for a `find`. Over the kept state, the search for ten words took 8.4 ms in
-  Python and 0.93 ms in C.
-- **The scale budget as a target**: after the four fixes the audit infers the 5 000-document staged row at
-  about 2 s and the row after a commit at about 2.5 s, so a gate there would be set on an inference; the
-  measurement each fix publishes is what turns a target into a gate or restates it.
-- **The scale rows, measured** (2026-12-09, Linux under WSL2 on an 8-CPU AMD Ryzen 7 7800X3D, git 2.56.1, at heads
-  adopted one to three commits earlier): on rust-lang/rust, W, V and P stay at or under 1 425 ms at the 95th
-  percentile with or without a commit-graph; D takes 1 783 ms with one, and took 2 170 ms without, over its target,
-  while a full check of a tree nothing changed read the default branch's first-parent history whole. Pull request
-  114 bounded that read by the distance to the tip; measured the same day after it, on the same clone without a
-  commit-graph, D takes 1 589 ms at the median and 1 673 ms at the 95th percentile, within its target. D with a
-  commit-graph was not measured again. The cold full check C takes 52.7 s there, 7.9 s on ethereum/EIPs (1 474
-  tracked files) and 12.4 s on ethereum/ERCs (3 120), and a missing commit-graph moves it by 1 % to 5 %. On
-  rust-lang/rust, reading and parsing text is about four fifths of it and record writes 13 %; history logs take
-  0.1 % and no blame runs, where the audit's figures above, before its fixes, put the cold rows' Python-bound share
-  at 1 % to 20 %. The editor's hover there took 184 ms at the median, 180 ms of it the key's one listing of the
-  working tree, which takes 14 ms on this repository. Pull request 115 split that listing in two, started together;
-  measured the same day after it, the hover there takes 88.0 ms at the median and 93.0 ms at the 95th percentile.
-- **Not `icacls`**: it runs after the file exists, so the key is readable for a moment, it is one
-  process per engine start, and its output is in the machine's language (French on the host
-  measured).
+- **One process for side effects** makes concurrent agents in one clone safe without locks in every client, and gives
+  group commit a queue to batch.
+- **A thin client cannot disagree with another**: the same question reaches the same code, so a verdict in the editor
+  is the verdict at commit time and in CI.
+- **Localhost HTTP** works the same on Linux, macOS and Windows, and the MCP door can speak it directly; a Unix domain
+  socket has no uniform Windows story in Python's asyncio.
+- **A digest of the package's bytes, not a version number.** With the number alone, an engine started before an upgrade
+  serves the new code's clients for up to the idle period. The digest covers every version number the package holds.
+- **One deadline.** An engine that dies at start is otherwise restarted for ever, each restart moving the deadline, and
+  any start failure becomes a hang, the worst failure a CI step or a hook can have.
+- **The checkout's bytes.** Without `.gitattributes`, a Windows checkout under `core.autocrlf=true` holds CR LF, so one
+  commit has two build digests. A recorded artifact under `text=auto` would have its CR LF rewritten on `git add`,
+  altering evidence silently, hence `-text` there.
+- **The account as the boundary.** An account that can read the clone but not write it must not gain the engine's verbs
+  through the key, while one that can write the clone already holds everything the key gives, through `.git/hooks`,
+  unless the engine is root's (section 2.2). On Windows, mode 0600 enforces nothing, and `engine.json` inherits its
+  directory's ACL: in a clone below `C:\`, every account of the machine can read it. A protected one-ACE DACL given
+  at creation leaves the user alone, and survives `os.replace`.
+- **The socket.** Windows lets a second socket that sets `SO_REUSEADDR` bind the exact address and port of a listening
+  one that did not set `SO_EXCLUSIVEADDRUSE`. With the option set, that bind is refused; a wildcard bind still succeeds
+  and draws no connection to `127.0.0.1`. Linux refuses every such bind. macOS needs `SO_REUSEPORT` on both sockets,
+  and the engine never sets it (read, not run).
+- **The engine proves itself.** After an engine is killed, another process can listen on its port. An unproven listener
+  gets a check to exit 0 on a forged answer, and reads the body of a check or a mint. Another account can bind a free
+  port of `127.0.0.1` above 1023 and read every listening port's owner in `/proc/net/tcp` (inferred).
+- **A key no one sends, not a bearer credential.** A client sends a bearer credential in clear: it proves the client to
+  the engine, never the engine to the client, and a squatter that received a dead engine's could prove it to every later
+  client that reads the same stale file.
+- **A proof bound to the nonce, once per connection, not a MAC over each answer.** A fresh nonce makes a proof given on
+  another connection worthless, and the engine proves nothing to a request it did not admit, so it is no oracle. Once
+  the key is proved, every byte of that connection comes from the process that proved it: on `127.0.0.1` no other
+  unprivileged account can write into a connection or read it. A MAC would hash every answer, up to hundreds of
+  kilobytes, against a writer that this premise excludes.
+- **The go-ahead for reads, and no Nagle.** A read carries the LSP door's open buffers, unsaved text included, so its
+  body waits for the proof as a side effect's does. Without `TCP_NODELAY` on the engine's connections, the client's
+  delayed acknowledgement adds 42 to 46 ms to each request in two steps (2026-11-05, Linux under WSL2). With it, the
+  two steps cost about 0.3 ms per read, against AC-225's 25 ms median.
+- **Not sent, rather than failed.** A client meets the squatter while a new engine holds the lock and has not yet
+  written its file. Reading the file again finds the new engine's within that start; failing at once would fail every
+  client in that instant.
+- **A stop's wait ends on another engine's file.** An engine writes `engine.json` only once it holds the lock, so a file
+  whose bytes differ from those the stop was sent to names the engine that holds the lock now. Otherwise the client
+  waits 15 s, then names the pid of the dead engine, which the OS may have given to another process of the user. A file
+  removed is not another engine: an engine removes its own at its exit, before it releases the lock. A lock held 15 s
+  by a process that writes no `engine.json` still fails `E-ENGINE-VERSION` (section 4).
+- **The mod's own SHA-256.** The kit that runs a mod's tests (`claude plugin test`) settles asynchronous work by its
+  mock clock, and `crypto.subtle.digest` completes outside it and cannot be replaced there, so with the runtime's hash
+  AC-229's gate is red at random. A SHA-256 written by hand, held to RFC 4231's vectors, is a risk of correctness, not
+  of secrecy: the key is in the mod's memory either way, and a wrong hash fails closed, with no link drawn.
+- **Python.** The Python-bound share of the engine's time on the commit hook's row is 35 % on this repository and 12 %
+  at 5 000 documents (2026-10-28, Linux under WSL2); the rest is git processes, `fsync` and the network. A Rust engine
+  would cut that row by 11 % to 32 %, and batching the reads cuts it by 39 % to 90 %. The MCP and LSP doors keep one
+  process, so they do not pay the interpreter's start. Python keeps the package dependency-free, and one implementation
+  for every door, test and measurement.
+- **Native, where Python cannot reach the time.** An interpreter that loads only what the key's proof needs starts in
+  21.7 ms at the median, twice the whole command's 10 ms; a trial's native `find` took 1.8 to 3.6 ms (2026-12-22). Over
+  the kept state, the search for ten words took 8.4 ms in Python and 0.93 ms in C.
+- **The scale budget is a target**: the times at 5 000 documents are inferred, so a gate there would rest on an
+  inference. A measurement turns the target into a gate or restates it.
+- **The scale rows, measured** on rust-lang/rust (2026-12-09, Linux under WSL2, 8-CPU AMD Ryzen 7 7800X3D): at the 95th
+  percentile W, V and P take at most 1 425 ms, with or without a commit-graph, and D takes 1 673 ms without one, within
+  the target; D with one was not measured again after the change that brought it there. The cold full check C takes
+  52.7 s, four fifths of it reading and parsing text, and the editor's hover 93.0 ms at the 95th percentile.
+- **Not `icacls`**: it runs after the file exists, so the key is readable for a moment, it is one process per engine
+  start, and its output is in the machine's language.
 
 The reasons below stand behind the engine protocol and limits UG-20.1 states; each section names the rule, why, what
 was not chosen, and what breaks if it is wrong.
@@ -1292,96 +1227,47 @@ request is a read, as the endpoint table declares it.
 Once connected, a client waits at most the engine's **answer bound** for each operation of its socket: twice the sum
 of the mint retry budget the engine was started with and 15 s, 90 s at the default budget, written to `engine.json`. A
 client whose own environment names a larger budget waits by that one.
-- **Why twice.** Where one environment mints, a side effect waits on the serial queue for at most the operation running
-  ahead of it, the mints that arrive meanwhile being served together by the next one (UG-10.2), then for its own. Where
-  several do, it can wait for more, and progress keeps its client waiting (*An operation that ends is progress too*,
-  below). Each operation is counted as one Ledger write that waits out the budget, plus 15 s for what the budget does
-  not count: the cycle that crosses it, the yield wait of at most one cycle, and the Entry's write, about four cycles of
-  the 3.3 s one takes on GitHub (ADR-2.4).
-- **Why the larger of two.** Each mint retries by the budget of its own command (section 2.2). A client that waits behind
-  another's mint needs no longer bound: each lost attempt sends it an interim answer, which starts its wait again.
+- **Why twice.** A side effect waits on the serial queue for the operation running ahead of it, then for its own;
+  several environments can make it wait for more, and progress then keeps its client waiting (below). Each operation is
+  counted as one Ledger write that waits out the budget, plus 15 s for what the budget does not count: the cycle that
+  crosses it, the yield wait of at most one cycle, and the Entry's write, about four cycles of the 3.3 s one takes on
+  GitHub (ADR-2.4).
+- **Why the larger of two.** Each mint retries by the budget of its own command (section 2.2). A client that waits
+  behind another's mint needs no longer bound: each lost attempt sends it an interim answer.
 - **Why a bound and not a liveness signal.** An engine whose `git push` hangs and one whose push is slow send the same
-  nothing, and a heartbeat sent before the outcome would commit the answer's status before it is known, so a `200`
-  cut off would no longer say the request was served.
-- **One exception, progress rather than liveness** (ADR-33.2.3). A request whose foreign scope
-  fetch has no total bound, `tessr system fetch` and `tessr sync`, receives an interim answer, `102 Processing`, each
-  time the fetch has received bytes since the last one, at most every 10 s, and each resets the client's wait. It
-  commits no final status, and a hang sends none.
-- **A Ledger write that retries is progress too** (decided on 2026-12-07; built on 2026-12-07; AC-520). A write
-  that goes on after a lost attempt has no total bound in seconds: it is refused at its eighth lost attempt at the
-  earliest, whatever each attempt took (ADR-2.2, *The bound*). Every request that write serves, and every request
-  waiting behind it on the serial queue, receives `102 Processing` each time an attempt has ended lost since the
-  last one, at most every 10 s, and each resets the client's wait. An attempt that ended lost is an outcome, read
-  back from the remote: it commits no final status, a push that hangs ends no attempt and sends none, and a write
-  that wins its first attempt sends none.
-  - **What the bound then covers.** Its value and its formula stand. It no longer has to hold a whole write that
-    retries, only the longest silence of an engine that is not hung: the 10 s after an interim answer, the attempt
-    in flight when they end, then, for a request queued behind that write, the wait and the first attempt of its
-    own. That is 10 s and three attempts, so the default 90 s leaves an attempt 26 s. The slowest measured took
-    12.8 s (a hosted Windows runner, 2026-12-07).
-  - **Why not a longer margin.** The 15 s stand for two cycles of the machine and the Entry's write. At 12.8 s an
-    attempt, a write that retries until the budget is crossed lasts 51 s where one operation is given 45 s, and
-    eight attempts after a wait last 115 s. A margin sized for that would be a constant of 85 s, measured on one
-    runner and wrong on the next slower one, and every client would wait almost four minutes for an engine that
-    hangs, instead of 90 s. Seconds that stand for a count of attempts are the defect this replaces.
-  - **What it leaves.** An attempt that alone lasts longer than the bound leaves it reads as a hang: its client
-    fails `E-ENGINE-LOST` while the engine serves it, the false alarm below. No signal tells a slow push from a
-    hung one before either ends.
-  - **What breaks if this is wrong.** With no interim answer, the count of ADR-2.2 moves a clean refusal, which
-    wrote nothing, to `E-ENGINE-LOST` on a mint that may have been granted, on the machines the count was meant
-    for. With an interim answer sent before an attempt's outcome, a hung push keeps every client waiting for ever.
-- **A judgement that derives records is progress too** (decided on 2026-12-14; built on 2026-12-14; AC-587). A
-  request that writes Derived-index records it did not hold receives `102 Processing` each time it has written at
-  least one since the last, at most every 10 s, and each resets the client's wait. A record is an outcome: its key is
-  the content it was derived from, and only the first write of a key counts. A record written again under a key the
-  index holds, as a history walk's is, counts no more (amended on 2026-12-14). A cold judgement grows with the tracked
-  text it reads and
-  parses, and section 2 gives it no budget, so a silence bound alone would have made 90 s a ceiling on a
-  repository's size. Every job of a host is a fresh clone, and a repository's first command after a clone is cold.
-  - **Why it ends.** A repository at one coordinate yields a finite number of distinct records, so no engine keeps a
-    client waiting without end on this signal. A deadlock, an I/O that blocks, or a loop that derives again what it
-    already holds writes no new record and sends nothing, so the bound fires as before. A view that writes no record
-    sends none.
-  - **A request waiting behind it receives it too** (amended on 2026-12-14). A request waiting
-    behind such an operation on the serial queue receives that operation's interim answers, at most every 10 s, as a
-    request behind a Ledger write that retries does. Otherwise a mint queued behind a cold validation fails
-    `E-ENGINE-LOST` while the operation ahead of it progresses. A read waits behind no operation: it runs on its own
-    thread and derives its own records. Its one wait is for a worker of the attribution pool, which serves the
-    batches waiting in turn (AC-250), so that wait lasts at most one blame task, not one operation (amended again on
-    2026-12-14).
-  - **What the bound then covers.** Its value and its formula stand. It bounds the longest silence of a judgement
-    that is not hung: the derivation of one record, or a stretch of the judgement that derives none. It also bounds
-    the wait behind it, as above.
-  - **Why not a budget of files or bytes.** A budget computed before the request would turn the work into seconds
-    by a constant. That constant cannot hold:
-    - The cost is not linear in files: a Markdown file goes through the block parser, a Python file is read by
-      lines, and a cited document costs its history again, each version that changes a cited node.
-    - It is not linear in bytes: on this repository, 21.2 MB of tracked text are scanned and 27.1 MB of versions
-      of cited documents are derived.
-    - Measured on one machine, it is wrong on a slower runner, whose time runs 3 to 3.7 times as long. That is
-      the defect the paragraph above removes from the retry budget.
-  - **What it leaves.** One record whose derivation alone outlasts the bound, or a stretch of the judgement that
-    derives none and outlasts it, reads as a hang. Its client fails `E-ENGINE-LOST` while the engine serves it, the
-    false alarm below. A file so large that its derivation alone outlasts the bound is such a case.
-  - **Reviewed when the engine's protocol is frozen.** The exception widens what the bound waits for while that
-    protocol still changes, so the freeze reviews it with the rest of this section.
-  - **What breaks if this is wrong.** If a hung engine could send it, a client would wait for ever: the criterion
-    holds a stalled judgement that writes no record to the bound. Without it, every cold judgement longer than the
-    bound fails `E-ENGINE-LOST`. On `tessr draft stop`, that error comes on a request that grants numbers, so its
-    owner cannot tell whether the validation was served.
-- **An operation that ends is progress too.** Mints of several environments wait for several pushes (section 2.2). A
-  request on the serial queue receives `102 Processing` each time an operation ahead of it has ended since the last one,
-  at most every 10 s, and each resets the client's wait. One that ends sooner is told when the 10 s are over, as a
-  record is. So the bound covers one operation ahead and its own, however many wait. It ends: the queue takes first the
-  environment whose request waits first, so a request that comes later adds nothing ahead of it but a mint to a push
-  that was due. An operation that hangs ends nothing and sends nothing.
-- **What it does not bound.** A side effect whose own operation holds several Ledger writes that each wait out the
-  budget (a group of mints to several registries, a `sync` of several drafts) can outlast the bound; its client then
-  fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and the state read clear. Once a write that
-  retries sends its interim answers, it does not outlast the bound by losing races: what stays unbounded is an operation
-  that is long without losing an attempt.
-- **What breaks if this is wrong.** Unbounded, a client waits for ever on an engine that hangs; bounded below the
-  queue's worst case, a client reports lost a side effect the engine is about to serve.
+  nothing, and a heartbeat sent before the outcome would commit the answer's status before it is known.
+- **Progress starts the wait again.** An interim answer, `102 Processing`, is sent when one of these happened since the
+  last one, at most every 10 s, and each resets the client's wait. It commits no final status, and a hang sends none.
+
+  | What happened | Who receives it |
+  |---|---|
+  | A foreign scope fetch, which has no total bound, received bytes (ADR-33.2.3) | the `tessr system fetch` or `tessr sync` that made it |
+  | An attempt of a Ledger write ended lost (AC-520). A write that wins its first attempt sends none | every request that write serves, and every one behind it on the serial queue |
+  | The request wrote a Derived-index record that the index did not hold (AC-587). A record written again under a key it holds, as a history walk's is, counts no more, and a view that writes none sends none | that request, and every one behind it on the queue |
+  | An operation ahead on the serial queue ended | every request behind it |
+
+  - **Each of them ends.** A write is refused at its eighth lost attempt at the earliest (ADR-2.2, *The bound*). A
+    repository at one coordinate yields a finite number of distinct records. The queue takes first the environment whose
+    request waits first, so a later request adds nothing ahead but a mint to a push that was due.
+  - **What the bound then covers** is the longest silence of an engine that is not hung:
+    - for a write that retries, the 10 s after an interim answer, the attempt in flight, then, for a request queued
+      behind it, the wait and the first attempt of its own. The default leaves each of the three attempts 26 s, and the
+      slowest measured took 12.8 s (a hosted Windows runner, 2026-12-07);
+    - for a judgement, the derivation of one record, or a stretch that derives none;
+    - for a request on the queue, one operation ahead and its own, however many wait.
+  - **A read waits behind no operation**: it runs on its own thread and derives its own records. Its one wait is for a
+    worker of the attribution pool, at most one blame task (AC-250).
+  - **Not chosen: a longer margin, or a budget of files or bytes.** Either turns work into seconds by a constant
+    measured on one machine and wrong on the next slower one, and makes every client wait longer for an engine that
+    hangs. A judgement's cost is linear neither in files nor in bytes.
+  - **Reviewed when the engine's protocol is frozen**: records as progress widen what the bound waits for.
+- **What it leaves.** An attempt, a record or a stretch without either that alone outlasts the bound reads as a hang:
+  the client fails `E-ENGINE-LOST` while the engine serves it. So can a side effect whose own operation holds several
+  Ledger writes that each wait out the budget without losing an attempt (a group of mints to several registries, a
+  `sync` of several drafts). It is a false alarm that the stop and the state read clear.
+- **What breaks if this is wrong.** Unbounded, or with an interim answer sent before an outcome, a client waits for ever
+  on an engine that hangs. Bounded below the queue's worst case, or with no interim answer, a client reports lost a side
+  effect that may have been granted: a mint, or `tessr draft stop`, whose owner cannot tell whether it was served.
 
 ### 3.5. A stale client fails, and its shutdown is not refused
 
