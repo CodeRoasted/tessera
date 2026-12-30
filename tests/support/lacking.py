@@ -77,8 +77,8 @@ def wrong(found: Answers, wanted: Answers, oid: str = "") -> list[str]:
 
 
 WAY_OUT = re.compile(
-    r"see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some, "
-    r"or if the command is refused again, start again in a new clone: (?:https://\S+/)?docs/user-guide-depth/"
+    r"see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some "
+    r"or the refusal stays, start again in a new clone: (?:https://\S+/)?docs/user-guide-depth/"
     r"020-errors-by-code\.md#5-gits-store-is-damaged-start-again-in-a-new-clone(?: in Tessera's source repository)?")
 """The one `next:` of a clone whose store git cannot read: Tessera repairs none of it (ADR-29.2.5)."""
 

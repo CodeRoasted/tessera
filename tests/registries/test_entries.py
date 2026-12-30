@@ -17,6 +17,7 @@ import pytest
 from support.granting import mint_in
 from support.check import shim
 from support.identity import SPEC_DOC, commit, fixture
+from support.lacking import WAY_OUT
 from support.paste import paste_defects
 from support.routes import run_route
 from support.world import EXAMPLE_REGISTRIES, FORMS_REGISTRIES, index_root, local_repo_with, run_bounded, write_lf
@@ -623,7 +624,7 @@ def test_ac40_a_blob_the_clone_lacks_is_named_never_read_as_no_move(world):
     for argv in (("resolve", "DEC-1"), ("check",)):
         told = world.tessr(twin, *argv)
         assert told.code == 2 and "error[E-GIT]" in told.err and blob in told.err, f"{argv}: {told.out}{told.err}"
-        assert re.search(rf"next: fetch the object: git .*\bfetch .* origin {blob}(;|$)", told.err, re.M), told.err
+        assert WAY_OUT.search(told.err), told.err
         assert "unbound" not in told.out + told.err, f"{argv}: {told.out}{told.err}"
 
 

@@ -19,7 +19,7 @@ from support.objectview import OBJECT_COMMANDS
 from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
 from support.workflow import JOB_CREDENTIAL, PrivateRepository
-from support.world import World, command_shim, path_first, removed, run_bounded, write_lf, deletable
+from support.world import World, command_shim, path_first, remove_tree, removed, run_bounded, write_lf, deletable
 
 SHARDS = 8
 DEFAULT = ("check", "--tree", "default")
@@ -440,6 +440,10 @@ def test_a_whole_clone_that_git_complains_of_answers_as_before(world, what):
     complained += run_bounded(["git", "cat-file", "-e", "0" * 39 + "1"], cwd=repo, env=world.env, capture_output=True).stderr
     assert re.search(rb"^(error|warning):", complained, re.MULTILINE), f"git complains of nothing: {complained!r}"
     assert ask(world, repo) == wanted
+    if "alternate" in what:
+        forgotten(world, repo)
+        deletable(loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]).unlink()
+        assert egit(ask(world, repo, (DEFAULT,))[DEFAULT]), "an object that is lost beside it"
 
 
 # -- the `next:` repairs ---------------------------------------------------------------------------------------------
@@ -634,4 +638,8 @@ def test_the_next_line_repairs_a_scope_s_store(world):
     forgotten(world, repo)
     cited = world.git(store, "ls-tree", "-r", "refs/tessera/tip", "docs/adr").splitlines()[0].split()[2]
     deletable(loose(world, store)[cited]).unlink()
-    assert repairs(world, repo, wanted, asked) == ["tessr system fetch"]
+    error = egit(ask(world, repo, asked)[asked[0]])
+    assert error and error["next"] == f"delete the folder {store}, then run: tessr system fetch", error
+    remove_tree(store)
+    ok(world.tessr(repo, "system", "fetch"), "fetch")
+    assert ask(world, repo, asked) == wanted

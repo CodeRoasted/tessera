@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from support.damage import alone, asked, spoilt_end, spoilt_start
+from support.damage import alone, asked, rewritten, spoilt_end, spoilt_start
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import CHECKS, ask, commands, egit, emptied, ended, forgotten, loose, repaired
 from support.view import ok
@@ -169,12 +169,13 @@ def test_no_fetch_is_started_for_a_document_of_the_default_branch_in_a_damaged_p
     wanted = ask(world, repo, CHECKS[2:])
     forgotten(world, repo)
     lost = world.git(repo, "rev-parse", f"HEAD:{path}")
+    whole = packs[lost].read_bytes()
     spoil(packs[lost])
     answer, fetched = asked(world, repo, *CHECKS[2])
     assert fetched == 0, f"{fetched} fetches: {answer}"
     error = egit(answer)
     assert error is not None and lost in error["found"], answer
-    repaired(world, repo, error["next"])
+    rewritten(packs[lost], whole)
     assert ask(world, repo, CHECKS[2:]) == wanted
 
 
@@ -183,6 +184,7 @@ def test_no_fetch_is_started_for_an_object_in_a_damaged_pack(world, beside):
     # refs: AC-638
     """Git 2.34.1 begins such a fetch again without end. One lacking object is fetched, the damaged one never."""
     repo, wanted, middle, oldest, packs = of_three_versions(world)
+    whole = packs[oldest].read_bytes()
     spoilt_end(packs[oldest])
     if beside != "alone":
         for path in packs[middle].parent.glob(f"{packs[middle].stem}.*"):
@@ -191,7 +193,7 @@ def test_no_fetch_is_started_for_an_object_in_a_damaged_pack(world, beside):
     assert fetched == (0 if beside == "alone" else 1), f"{fetched} fetches: {answer}"
     error = egit(answer)
     assert error is not None and oldest in error["found"], answer
-    repaired(world, repo, error["next"])
+    rewritten(packs[oldest], whole)
     assert ask(world, repo, CHECKS) == wanted
 
 
@@ -207,7 +209,7 @@ def test_the_client_s_question_fetches_nothing_that_lies_in_a_damaged_pack(world
     answer, fetched = asked(world, repo, *CHECKS[0])
     assert fetched == 0, f"{fetched} fetches: {answer}"
     error = egit(answer)
-    assert error is not None and lost in error["found"] and commands(error["next"]), answer
+    assert error is not None and lost in error["found"], answer
 
 
 # -- which remote, which line --------------------------------------------------------------------------------------
@@ -265,13 +267,13 @@ def test_the_line_of_a_damaged_pack_first_moves_the_multi_pack_index_that_names_
 def test_an_object_whose_pack_has_a_damaged_index_is_fetched_again(world):
     # refs: AC-638
     """Git names the index alone and does not find the object there, so its fetch ends: the answer is the wanted one, or
-    the line of `next:` repairs the clone."""
+    `E-GIT`."""
     repo, wanted, _, oldest, packs = of_three_versions(world)
     index = packs[oldest].with_suffix(".idx")
-    deletable(index).unlink()
-    index.write_bytes(b"")
+    whole = index.read_bytes()
+    rewritten(index, b"")
     answer, fetched = asked(world, repo, *CHECKS[0])
     assert 1 <= fetched < 20, f"{fetched} fetches: {answer}"
-    if (error := egit(answer)) is not None:
-        repaired(world, repo, error["next"])
+    assert answer == wanted[CHECKS[0]] or egit(answer), answer
+    rewritten(index, whole)
     assert ask(world, repo, CHECKS) == wanted
