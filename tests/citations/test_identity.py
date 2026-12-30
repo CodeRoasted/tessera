@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from support.finals import FinalAnswers
 from support.fixing import offered
 from support.tense import assert_plan_then_write
 from support.identity import DEC_DOC, PLAN, RETITLED, SPEC_DOC, commit, fixture, write
@@ -789,14 +790,12 @@ def _objects(repo: Path) -> list[str]:
 
 def _post(world, repo: Path, path: str, body: dict, env: dict[str, str]) -> dict:
     """One engine request with editor buffers, the engine started by the CLI under the sandbox environment."""
-    import http.client
-
     from tessr import API_VERSION, product_version
     from tessr.foundation.wire import build_digest
 
     assert world.tessr(repo, "status", env=env).code == 0
     info = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
-    conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=120)
+    conn = FinalAnswers("127.0.0.1", info["port"], timeout=120)
     conn.request("POST", path, body=json.dumps(bringing(repo, body, world.variables(env))).encode("utf-8"), headers={
         **credential(info["key"], clone_of(repo), "POST", path), "X-Tessera-API": str(API_VERSION),
         "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(), "Content-Type": "application/json"})

@@ -1,4 +1,4 @@
-# ADR-draft-ba1fe3-1 — Contracts in the code: a type or one door first, then a pure core held on every input up to a stated size
+# ADR-41 — Contracts in the code: a type or one door first, then a pure core held on every input up to a stated size
 
 ## 1. Context
 
@@ -51,8 +51,8 @@ input, unless the function treats each part of its input apart from the others.
 | `has`, `raises`, `safe` | not used | not used |
 | the linter of deal | on, in CI | absent |
 
-- **A contract that stays on is cheap.** It costs a few microseconds a call, starts no process and reads no file. One
-  that costs more is a property of the enumeration alone.
+- **A contract that stays on starts no process and reads no file**, and takes about the time of its own function. Those
+  of a Ledger's texts read the whole text back, once for each commit written: what is recorded there is for good.
 - **An effect is never judged at run time.** A wrong claim would fail a command that is right. deal's own `pure` turns a
   lack of memory into a violation, and its audit hook stays until the process ends.
 
@@ -72,6 +72,9 @@ A violation is a defect of Tessera. It is never the user's error.
   door, and the door comes first.
 - **A sentence of a docstring moves into a contract when it relates one call's arguments to its result**, and a program
   can judge it. The docstring keeps one sentence, what the function is for. A reason or a limit of git stays prose.
+- **A contract may hold one side of its rule**, the one whose breach is for good. Those of `following`, `Held.passed` and
+  `stops` stop a number given wrongly. They let the first skip a number, the second name none, and the third refuse too
+  much. The enumeration holds the other side of the first two. For `stops`, ADR-2.2 says what is refused, and holds it.
 - **A contract says more than its own code.** It is written from the rule. One that copies the function's expression is
   not written.
 - **Each contract is seen to fail**, on a fault planted for it.
@@ -115,8 +118,9 @@ nothing. It comes from our fork's release, pinned by its hash.
   violation pass: on four threads, 76,120 of 80,000. The engine's build is the digest of the package, so a dependency
   outside it could change under a running engine.
 - **Why contracts stay on for a user.** A number given wrongly is given for good, so a stopped command is the smaller
-  harm. A contract costs 0.4 microseconds a call. A whole `tessr check` of this repository spends 38 ms in them, of
-  about two minutes on a loaded machine. Each command pays 5 ms of processor time at its start, and 0.6 MB.
+  harm. Most contracts cost 0.4 microseconds a call. Those of a Ledger's texts cost 2 ms a commit at 1,000 rows and
+  20 ms at 10,000, where a mint takes over a second. A whole `tessr check` of this repository spends 38 ms in contracts,
+  of about two minutes on a loaded machine. Each command pays 5 ms of processor time at its start, and 0.6 MB.
 - **Why enumeration first.** CrossHair confirmed none of the functions tried in 30 s each.
 - **Why the type comes first.** A contract on `build_child` refused a lost row. Taking the changed rows alone needs no
   contract, and no caller changed.
@@ -127,7 +131,7 @@ nothing. It comes from our fork's release, pinned by its hash.
 
 - 2,568 lines of deal are read by an audit of the package, and the licence of the package names MIT. The scans of the
   source that refuse `repr` and `os.environ` list the copy.
-- ADR-19.2 lists `deal` and `properties` in `foundation`.
+- ADR-19.2 lists `deal` in `foundation`, and `properties` once the marks stand there.
 - A bound is part of a criterion. Whoever raises it changes the criterion.
 
 ## 5. Alternatives rejected
@@ -141,7 +145,7 @@ nothing. It comes from our fork's release, pinned by its hash.
 
 ## 6. Acceptance criteria
 
-- AC-draft-ba1fe3-2 — The package holds a copy of deal, equal to its fork's
-- AC-draft-ba1fe3-3 — A contract that breaks is refused as a defect, and no number is given past it
-- AC-draft-ba1fe3-4 — The pure core holds on every input up to a stated size
-- AC-draft-ba1fe3-5 — A mark stands with its check
+- AC-666 — The package holds a copy of deal, equal to its fork's
+- AC-667 — A contract that breaks is refused as a defect, and no number is given past it
+- AC-668 — The pure core holds on every input up to a stated size
+- AC-669 — A mark stands with its check

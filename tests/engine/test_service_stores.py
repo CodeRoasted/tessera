@@ -428,7 +428,7 @@ NOT_STORES = {
 
 GLOBAL_WRITES = {
     "tessr.foundation.deal._runtime._has_patcher": "whether the audit hook of `deal.has` is set, which no contract here "
-                                                   "uses (ADR-draft-ba1fe3-1.2.3)",
+                                                   "uses (ADR-41.2.3)",
 }
 """The modules whose functions rebind a module's name (`global`), with the reason it is no store."""
 

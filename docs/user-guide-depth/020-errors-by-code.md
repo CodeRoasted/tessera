@@ -143,9 +143,9 @@ operation`. Its `found` names the phase that failed, then the trace:
 
 Where a check of `tessr` on itself fails in the command and not in its engine, the code is located at `tessr`, its message
 `the command failed unexpectedly`. Its `found` is `a contract broken in <module>, line <n>: <what it says>; `, then what
-the engine had answered: `mint was done, for ADR-5`, or `the engine had answered no act`. Where an act was answered, its
-`next` is `report this defect; do not run again an act that was done: tessr status && git status`, else `report this
-defect`.
+the engine had answered to the command you typed: `draft stop was done, for ADR-5`, or `the engine had answered no act`.
+A commit's adoption is told as `adopt`. Where an act was answered, its `next` is `report this defect; do not run again an
+act that was done: tessr status && git status`, else `report this defect`.
 
 A read's Derived index records are a cache, not state, so a failed read changed nothing. Before it answers this code for
 a read, or leaves a file out of one, the engine has deleted the Derived index and run the read a second time, once in

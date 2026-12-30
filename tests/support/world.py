@@ -41,8 +41,9 @@ the interpreter's site directories hold, on a desk the editable install of anoth
 engines `test_ac238_a_replacement_during_a_long_mint_waits_for_it_and_is_answered_by_its_own_build` started ran the main
 tree's build), and on a runner that installs none, no `tessr` at all. `foreign_tessr` proves it holds."""
 
+from support import forks
 from support.appending import APPEND
-from tessr.doors.client import LOCK_WAIT_SECONDS, START_TIMEOUT_SECONDS, Client, Lost, NotSent
+from tessr.doors.client import ENGINE_FLAGS, LOCK_WAIT_SECONDS, START_TIMEOUT_SECONDS, Client, Lost, NotSent
 from tessr.foundation.lock import held
 from tessr.foundation.gitio import Git
 from tessr.foundation import runtime
@@ -52,20 +53,24 @@ from tessr.foundation.wire import STOPPING_MESSAGE, build_digest
 TREE_UNDER_TEST = (SRC / "tessr" / "__init__.py").resolve()
 T = TypeVar("T")
 
+COMMAND = [sys.executable, "-m", "tessr"]
+ENGINE = [sys.executable, *ENGINE_FLAGS, "-m", "tessr.engine.engine"]
+"""The lines that start a command and the engine it starts, and so the lines that `support.forks` serves."""
 COMMAND_SECONDS = 300
 """How long the harness waits for a process it runs to exit: above a `tessr` command's own longest wait, the client's
 start deadline, lock wait and answer wait end to end (15 s, 15 s and 90 s); past it the process is killed and
 the test fails, naming the command (`run_bounded`)."""
 
 
-def run_bounded(argv: list[str], seconds: float | None = None, **options) -> subprocess.CompletedProcess:
-    """`subprocess.run(argv, **options)`, bounded: a process that has not exited `seconds`, by default `COMMAND_SECONDS`, after it started
+def run_bounded(argv: list[str], seconds: float | None = None, run: Callable[..., subprocess.CompletedProcess] | None = None,
+                **options) -> subprocess.CompletedProcess:
+    """`subprocess.run(argv, **options)`, or `run` in its place, bounded: a process that has not exited `seconds`, by default `COMMAND_SECONDS`, after it started
     is killed, and the test fails with a message naming the command, where it ran, and what it wrote to its error
     stream. A program named bare is the one the PATH of the environment it is given names, on Windows as on POSIX
     (`on_its_path`)."""
     seconds = COMMAND_SECONDS if seconds is None else seconds
     try:
-        return subprocess.run(on_its_path(argv, options.get("env")), timeout=seconds, **options)
+        return (run or subprocess.run)(on_its_path(argv, options.get("env")), timeout=seconds, **options)
     except subprocess.TimeoutExpired as expired:
         told = expired.stderr.decode("utf-8", "replace") if isinstance(expired.stderr, bytes) else expired.stderr
         raise AssertionError(f"{' '.join(map(str, argv))} in {options.get('cwd') or os.getcwd()} had not exited "
@@ -1257,9 +1262,8 @@ class World:
         return answer
 
     def _ran(self, cwd: Path, argv: tuple[str, ...], env: dict[str, str] | None, stdin: bytes | None) -> Result:
-        proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd,
-                           env=self.variables(env),
-                           capture_output=True, input=stdin if stdin is not None else b"")
+        proc = run_bounded([*COMMAND, *argv], run=forks.run, cwd=cwd, env=self.variables(env),
+                           input=stdin if stdin is not None else b"")
         result = Result(proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"))
         check_only_errors(result, argv)
         if cwd not in self.clones:

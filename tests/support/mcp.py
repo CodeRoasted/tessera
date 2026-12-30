@@ -3,7 +3,6 @@ the MCP, LSP, purge and reset tests share them."""
 
 from __future__ import annotations
 
-import http.client
 import json
 import queue
 import subprocess
@@ -11,6 +10,7 @@ import threading
 import time
 from pathlib import Path
 
+from support.finals import FinalAnswers
 from support.serving import RUNS_NO_GIT, bringing, credential, serving_endpoint
 from support.world import INTERPRETER, INTERPRETER_ENV, Drained, clone_of, write_lf
 
@@ -170,7 +170,7 @@ def engine_post(world, repo: Path, method: str, path: str, body: dict | None, do
                "Content-Type": "application/json"}
     if door:
         headers.update({"X-Tessera-Door": "mcp", "X-Tessera-Client": client})
-    conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=120)
+    conn = FinalAnswers("127.0.0.1", info["port"], timeout=120)
     sent = body if (method, path) in RUNS_NO_GIT else bringing(repo, body, world.variables())
     conn.request(method, path, body=json.dumps(sent).encode("utf-8") if sent is not None else None, headers=headers)
     response = conn.getresponse()

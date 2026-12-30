@@ -3,7 +3,8 @@ configuration the test's own process reads while it runs; the session's sandbox 
 so no git the suite runs reads its launcher's git configuration, outside the one fetch that needs its credentials
 (`launcher_environment`); the session's refusal, before its first test, when a process of it would import another
 tree's `tessr` (`pytest_sessionstart`); the session's check that no engine of a test clone outlives it
-(`no_engine_left`), and that none of its tests left a thread alive or a descriptor open (`nothing_left_open`); the hook
+(`no_engine_left`), and that none of its tests left a thread alive or a descriptor open (`nothing_left_open`); the
+processes that fork the tests' commands (`processes_forked`), and the tests that have none (`started_for_real`); the hook
 that cuts the selection's slice under `--shard` (`support.shards`) and spreads the longest tests across pytest-xdist's
 workers; and `support.stacks`'s hooks, which write every thread's stack when a test runs past a bound or fails."""
 
@@ -17,14 +18,17 @@ from pathlib import Path
 
 import pytest
 
+from support import forks
 from support.order import dealt
 from support.stacks import (pytest_addoption, pytest_configure, pytest_runtest_makereport,  # noqa: F401 -- pytest finds a hook by its name in conftest
                             pytest_runtest_protocol, pytest_unconfigure)
 from support.leaks import descriptors_under, threads_started_since
-from support.world import (SRC, WAIT_SECONDS, World, end_knowledge_engine, engines_left, foreign_tessr,
+from support.world import (COMMAND, ENGINE, SRC, WAIT_SECONDS, World, end_knowledge_engine, engines_left, foreign_tessr,
                            knowledge_engines_left, run_bounded)
 from tessr.citations import identity, scanpool
 
+REAL_STARTS_ENV = "TESSERA_TESTS_REAL_STARTS"
+"""Set to anything, every process is started for real: the nightly run, and a failure that a fork may have caused."""
 pytest_plugins = ["support.reads", "support.shards", "support.unprinted", "support.preflight", "support.limit"]
 """The audit of what a test reads of this repository (`support.reads`): a test that reads it unmarked fails. The
 `--shard` option (`support.shards`), `--preflight`, the selection that runs first (`support.preflight`), and `--limit`,
@@ -98,6 +102,32 @@ def nothing_left_open(sandboxed_process, tmp_path_factory: pytest.TempPathFactor
     assert not threads and not descriptors, (
         f"the session's tests left {len(threads)} threads alive: {threads}; and {len(descriptors)} descriptors open "
         f"under {tmp_path_factory.getbasetemp()}: {descriptors}")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def processes_forked(no_engine_left, tmp_path_factory: pytest.TempPathFactory):
+    """The commands that a world runs, and the engines they start, are forked where a real start would begin alike
+    (`support.forks`): on Linux alone, since Windows has no fork, and on macOS a process that forks and does not start
+    another program may crash in the system's libraries. `TESSERA_TESTS_REAL_STARTS=1` starts each for real."""
+    if not sys.platform.startswith("linux") or os.environ.get(REAL_STARTS_ENV):
+        yield
+        return
+    env = World(tmp_path_factory.mktemp("forks")).env
+    usual = {name: env[name] for name in ("PATH", "HOME", "PYTHONPATH", "LANG", "PYTHONUTF8")}
+    with forks.serving([COMMAND, ENGINE], usual) as servers, pytest.MonkeyPatch.context() as patch:
+        patch.setattr(forks, "SERVERS", servers)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def started_for_real(request: pytest.FixtureRequest):
+    """Every process of a test marked `real_start` or `slow` is started for real: its verdict reads the start."""
+    if not any(request.node.get_closest_marker(mark) for mark in ("real_start", "slow")):
+        yield
+        return
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(forks, "SERVERS", [])
+        yield
 
 
 @pytest.fixture(scope="session")

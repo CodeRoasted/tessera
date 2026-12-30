@@ -1,4 +1,4 @@
-"""AC-draft-ba1fe3-3: a contract on the choice or the record of a number breaks on the fault planted under it, and the
+"""AC-667: a contract on the choice or the record of a number breaks on the fault planted under it, and the
 command that meets it is refused as a defect before anything is pushed. The contracts of `foundation` and `citations` are
 in `tests/foundation/test_errors_contracts.py`."""
 
@@ -12,6 +12,7 @@ import pytest
 
 from support.drafted import cache
 from support.ledgerlanded import intact, land, write_lf
+from support.restore import HEADER, LEXICON, NAMES_REGISTRIES
 from support.view import ok
 from support.world import write_sitecustomize
 from tessr.foundation import deal
@@ -65,17 +66,30 @@ def contracts(name: str):
     (ENTRIES, lambda rows: b"", (ROWS,)),
     (ENTRIES, lambda rows: "".join(row.line() for row in reversed(rows)).encode(), (ROWS,)),
     (MAP, lambda drafts: b"", ((("ADR-draft-a-1", "ADR-1"),),)),
+    (MAP, lambda drafts: b"\n", ((),)),
+    (NAMES, lambda names: b"\n", ((),)),
     (NAMES, lambda names: b"", ((ledger.NameBinding("N", 1, ledger.ACTIVE),),)),
     (ACTS, lambda acts: b"", ((ledger.Recorded(ledger.RETIRE_ACT, "1"),),)),
 ])
 def test_each_contract_breaks_on_its_fault(monkeypatch, name, fault, arguments):
-    # refs: AC-draft-ba1fe3-3
+    # refs: AC-667
     function, held = contracts(name)
     monkeypatch.setattr(held, "func", fault)
     with pytest.raises(deal.ContractError) as broken:
         for _ in function(*arguments) if name == FOLLOWING else [function(*arguments)]:
             pass
     assert broken.value.message == SENTENCES[name]
+
+
+def test_a_place_that_is_held_is_refused_to_the_row_that_asks_for_it(monkeypatch):
+    # refs: AC-667
+    taken, held = contracts(TAKEN)
+    new = [ROWS[1], ledger.Row(4, ledger.ACTIVE, "001-X.md", "")]
+    assert taken(granting.Places(ROWS[:1]), new) == granting.Taken(new[1], ROWS[0], False)
+    monkeypatch.setattr(held, "func", lambda self, rows: granting.Taken(rows[0], ROWS[0], False))
+    with pytest.raises(deal.ContractError) as broken:
+        taken(granting.Places(ROWS[:1]), new)
+    assert broken.value.message == "what is refused is a new row, with the row that holds its place"
 
 
 def child(counter: int, rows) -> ledger.BuiltCommit:
@@ -92,7 +106,7 @@ def test_a_row_that_the_caller_leaves_out_stays():
 @pytest.mark.parametrize("counter, rows", [(1, []), (2, [ROWS[2]]), (3, [ROWS[2], ROWS[2]])],
                          ids=["lower", "above", "twice"])
 def test_a_commit_that_no_ledger_may_hold_is_not_built(counter, rows):
-    # refs: AC-draft-ba1fe3-3
+    # refs: AC-667
     with pytest.raises(deal.PreContractError) as broken:
         child(counter, rows)
     assert broken.value.message == CHILD
@@ -100,7 +114,7 @@ def test_a_commit_that_no_ledger_may_hold_is_not_built(counter, rows):
 
 @pytest.mark.parametrize("counter, rows", [(2, ROWS), (3, [*ROWS, ROWS[0]])], ids=["above", "twice"])
 def test_no_ledger_starts_nor_is_reset_so(counter, rows):
-    # refs: AC-draft-ba1fe3-3
+    # refs: AC-667
     with pytest.raises(deal.PreContractError):
         ledger.build_initial(GIT, "adr", "ADR", counter, rows[:1], "2026-01-01", removed=rows[1:])
     with pytest.raises(deal.PreContractError):
@@ -123,8 +137,8 @@ _ledger.build_child = lambda git, head, counter, *rest: _built(git, head, 0, *re
 
 
 def planted(world, repo, source: str) -> None:
-    """The engine of `repo` started again with the fault `source`."""
-    ok(world.tessr(repo, "system", "engine", "stop"), "engine stop")
+    """The engine of `repo` started again with the fault `source`; one whose start was in flight would serve without it."""
+    world.stop_all()
     write_sitecustomize(world.root / "engine-starts-shim", source)
 
 
@@ -143,16 +157,25 @@ def refused_as_a_defect(world, remote, repo, sentence: str, *command: str) -> No
 
 
 FAULTS = [(COUNTER, "lambda *_: 0"), (FOLLOWING, "lambda counter, passed=(): iter([counter])"),
-          (TAKEN, "lambda self, rows: _importlib.import_module('tessr.registries.granting').Taken(rows[0], rows[0], False)"),
+          (TAKEN, "lambda self, rows: rows and _importlib.import_module('tessr.registries.granting').Taken(rows[0], rows[0], False) or None"),
           (PASSED, "lambda self, start, given: frozenset(given)"), (ENTRIES, "lambda rows: b''")]
 
 
-@pytest.mark.parametrize("command", [("mint", "adr", "Five"), ("adopt", "docs/adr/notes.md")], ids=["mint", "adoption"])
+@pytest.mark.parametrize("command", [("mint", "adr", "Five"), ("adopt", "docs/adr/notes.md"), ("draft", "stop")],
+                         ids=["mint", "adoption", "validation"])
 def test_a_fault_under_each_contract_stops_the_act_before_its_push(world, command):
-    # refs: AC-draft-ba1fe3-3
+    # refs: AC-667
     remote, a = intact(world)
-    write_lf(a / "docs/adr/notes.md", "# Notes\n")
-    world.git(a, "add", "-A")
+    if command == ("draft", "stop"):
+        world.git(a, "checkout", "-q", "-b", "drafting")
+        ok(world.tessr(a, "draft", "start"), "draft start")
+        ok(world.tessr(a, "mint", "adr", "Drafted"), "a drafted mint")
+        world.commit_all(a, "a draft")
+        plan = ok(world.tessr(a, *command, "--plan", "--json"), "the plan").json()
+        command = (*command, "--digest", plan["sync"]["digest"])
+    elif command[0] == "adopt":
+        write_lf(a / command[1], "# Notes\n")
+        world.git(a, "add", "-A")
     for name, fault in FAULTS:
         planted(world, a, under(name, fault))
         refused_as_a_defect(world, remote, a, SENTENCES[name], *command)
@@ -162,8 +185,37 @@ def test_a_fault_under_each_contract_stops_the_act_before_its_push(world, comman
     ok(world.tessr(a, *command), "with no fault")
 
 
+START = """
+import tessr.registries.ledger as _ledger
+_built = _ledger.build_initial
+_ledger.build_initial = lambda git, registry, prefix, counter, *rest, **named: _built(git, registry, prefix, 0, *rest, **named)
+"""
+RESET = """
+import tessr.registries.ledger as _ledger
+_built = _ledger.build_reset
+_ledger.build_reset = lambda git, registry, parents, counter, *rest, **named: _built(git, registry, parents, 0, *rest, **named)
+"""
+
+
+def test_a_ledger_whose_rows_pass_its_counter_is_neither_started_nor_reset(world):
+    # refs: AC-667
+    remote = world.seeded_remote(NAMES_REGISTRIES, {LEXICON: HEADER, "docs/decisions/DEC-1.md": "# DEC-1 — One\n"})
+    a = world.clone(remote, "a")
+    planted(world, a, START)
+    refused_as_a_defect(world, remote, a, "a Ledger starts with each number once, and none above its counter", "setup", "converge")
+    planted(world, a, "")
+    ok(world.tessr(a, "setup", "converge"), "with no fault")
+    land(world, a, "a number that the reset counts from", {"docs/decisions/DEC-9.md": "# DEC-9 — By hand\n"})
+    digest = ok(world.tessr(a, "ledger", "reset", "decisions", "--plan", "--json"), "the plan").json()["digest"]
+    reset = ("ledger", "reset", "decisions", "--confirm", "decisions", "--digest", digest)
+    planted(world, a, RESET)
+    refused_as_a_defect(world, remote, a, "a reset gives each number once, and none above its counter", *reset)
+    planted(world, a, "")
+    ok(world.tessr(a, *reset), "with no fault")
+
+
 def test_a_number_that_landed_is_given_to_nobody_by_a_broken_judge(world):
-    # refs: AC-draft-ba1fe3-3
+    # refs: AC-667
     remote, a = intact(world)
     land(world, a, "DOC-5 by hand", {"docs/adr/005-hand.md": "# By hand\n"})
     assert "E-ALLOC-LANDED" in world.tessr(a, "mint", "adr", "Another").err
@@ -172,7 +224,7 @@ def test_a_number_that_landed_is_given_to_nobody_by_a_broken_judge(world):
 
 
 def test_a_broken_map_stops_a_validation_and_a_broken_record_a_name_and_an_ending(world):
-    # refs: AC-draft-ba1fe3-3
+    # refs: AC-667
     remote, a = cache(world)
     ok(world.tessr(a, "mint", "decisions", "Drafted"), "a drafted mint")
     world.commit_all(a, "a draft")
