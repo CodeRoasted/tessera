@@ -826,15 +826,14 @@ with, including on the commits that change the configuration itself.
     first.
   - **A stale debt entry is a finding**, **`E-DEBT-STALE`**, exit 1: an entry of the Judged tree's `citations.debt`
     naming a file that holds no debt finding. It is located at the entry's string in `.tessera/registries.toml`
-    (`:<line>:<col>`), judged on the full check and under `--changed` alike (above).
-    Its message is `<path> is listed in citations.debt and holds no finding counted as debt; expected a file that
-    holds debt, found <reason>.`, `<reason>` one of `a file with no such finding`, `no such file`, `a file
-    citations.exclude matches` and `a file citations.history matches`. Its `next:` is `remove "<path>" from
-    citations.debt in .tessera/registries.toml`, and, for no such file, `remove "<path>" from citations.debt in
-    .tessera/registries.toml; if the file moved, write its new path in place of the old one in the commit that moves
-    it`. It is never ignorable. `tessr fix` never writes the configuration: it leaves the entry, and counts it among
-    the findings it leaves. **What breaks if this is wrong:** a paid file stays listed, and the next regression in it
-    never blocks, new debt in a file that holds none, which RUL-168.2 refuses.
+    (`:<line>:<col>`), judged on the full check and under `--changed` alike (above). Its message is `<path> is listed in
+    citations.debt and holds no finding counted as debt; expected a file that holds debt, found <reason>.`, `<reason>`
+    one of `a file with no such finding`, `no such file`, `a file citations.exclude matches`, `a file citations.history
+    matches` and `a folder`. Its `next:` is `tessr fix`, which deletes the entry; for a folder, the line below; for no
+    such file, `remove "<path>" from citations.debt in .tessera/registries.toml; if the file moved, write its new path
+    in place of the old one in the commit that moves it`. It is never ignorable. **What breaks if this is wrong:** a
+    paid file stays listed, and the next regression in it never blocks, new debt in a file that holds none, which
+    RUL-168.2 refuses.
     - **No entry is stale for a file that was not read**, nor is an ignore item: ADR-40.2.5 and
       ADR-40.2.8 say which files.
     - *Amended* (built on 2026-11-30): **an entry is stale when its file holds no finding debt takes, counted or
