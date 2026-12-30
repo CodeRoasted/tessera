@@ -1393,7 +1393,9 @@ stopped for editing a section nobody cites.
     - **A Ledger that stands loses no number to a move** (AC-draft-38e81b-2; decided, not built), but for those of a floor, as the
       second notice says. Where a deletion behind the new start left a number that no row and no `reused` line holds,
       the move is refused `E-HORIZON-REMOVED` by `tessr setup horizon`, `check` and the hook, its `next:` `tessr setup
-      converge`, which records it.
+      converge`, which records it. The Ledger records none above its counter. For such a number the `next:` is that of
+      `E-ALLOC-LANDED` where the file is gone (ADR-2.2): the `reused` line, which may land with the move, or the
+      document brought back and adopted.
 
     Each notice is its own line, in byte order of its label, then of its prefix: a floor whose key a declared
     Registry of another prefix holds prints its own line under that key, beside the Registry's, never in its place

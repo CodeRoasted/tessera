@@ -1083,11 +1083,12 @@ discover it at merge.
     it. It also says that a draft waits for neither.
   - **A mistake is not claimed**, since a claim is for good: a `9000-…md`, or a bare year, `2024-roadmap.md`. The same
     `tessr explain` names the ways out. The file is listed in `registries.<key>.storage.exclude`, which one landing
-    settles whether the file stays or goes: neither C's tree nor its history is then read there. Or it is deleted, then
-    its number declared `reused`, two landings; a mint passes over that number (below). An Entry's own file, renamed to
-    state another number, is renamed back: `tessr check` names it, `E-ENTRY-NAME`. In a Registry kept in one file, the
-    row is corrected or removed. A date lead states no number (ADR-4.2), nor does a row of the Global registry, so
-    neither refuses anybody. A file that `citations.debt` lists is a candidate like any other.
+    settles whether the file stays or goes: a file that it covers stops no grant. Its number is given to nobody, and a
+    mint passes over it. Or it is deleted, then its number declared `reused`, two landings; a mint passes over that
+    number (below). An Entry's own file, renamed to state another number, is renamed back: `tessr check` names it,
+    `E-ENTRY-NAME`. In a Registry kept in one file, the row is corrected or removed. A date lead states no number
+    (ADR-4.2), nor does a row of the Global registry, so neither refuses anybody. A file that `citations.debt` lists is
+    a candidate like any other.
   - **Who is refused though nothing was lost.** Everyone who asks for a number after a hand-written one landed above the
     counter, past the gate that refuses it (`E-ENTRY-UNREGISTERED`), until one person claims it or takes it out. A
     number adopted by hand moved the counter. A gap, and a number that a floor or a clear's witness covers, are below
@@ -1106,9 +1107,10 @@ discover it at merge.
     validation, and the `--plan` of each, take the next number that no document of C bears or holds in its name, in the
     Registry's storage, C being the Default branch's commit above. So a number that the declaration does not read is
     passed over too, and so is that of a `.mdx`, `.markdown`, `.rst`, `.adoc`, `.txt` or `.mediawiki` file, or of an
-    excluded one while it stands. An image's is not. An exclusion says that the file is no document of the Registry, so
-    once the file is gone its number is free. The counter never moves to such a number, nothing is refused, and the act
-    says once which numbers it stepped over and why. A name read wrongly here costs one number that nobody gets.
+    excluded one. An image's is not. Where the declaration reads the number of an excluded file, that number stays taken
+    once the file is gone (RUL-158.1), as any removed number does: `exclude` decides what is a candidate, never what was
+    held. The counter never moves to such a number, nothing is refused, and the act says once which numbers it stepped
+    over and why. A name read wrongly here costs one number that nobody gets.
   - **A number that the declaration reads, landed above the counter, still refuses the act** (`E-ALLOC-LANDED`). An act
     that steps over a number is judged by the one it would have had without that step.
   - **The read-back compares these numbers too.** Where a file landed between the fetch and the push, and its name holds
@@ -1125,13 +1127,16 @@ discover it at merge.
     - **The Ledger holds what was removed.** A number that a document of C's history bore after the Ledger began, which
       no file of C bears and no row holds, is the first such document's. Each commit of the Ledger, and `tessr setup
       converge`, records it as removed, with its text and the commit that removed it, up to the counter. Above the
-      counter it stops the grant (AC-621), or a `reused` line holds it.
+      counter it stops the grant (AC-621), unless a `reused` line names it or `exclude` covers its file: a mint then
+      passes over it.
     - **Neither the Horizon nor a clone's depth frees it.** The rows are read whatever the Horizon. A move of the
-      Horizon past a removal that no row and no `reused` line holds is refused, until the Ledger has recorded it. A
-      clone cut above the start in force does not hold what may have been removed. There each act that would give a
-      number, or claim one with no row, is refused `E-RESOLVE-SHALLOW`, with the fetch that brings the history. That
-      costs such a clone its mint, though the hook already refuses the commit there (`E-CHECK-SHALLOW`). A draft needs
-      none of it. The numbers of a Ledger that was purged stay as RUL-158.4 has them.
+      Horizon past a removal that no row and no `reused` line holds is refused. `tessr setup converge` records the
+      removal up to the counter, and above it a `reused` line holds it (ADR-6.2). That line stays for as long as no row
+      holds the number: taken out after such a move, it leaves nothing that shows the number. A clone cut above the
+      start in force does not hold what may have been removed. There each act that would give a number, or claim one
+      with no row, is refused `E-RESOLVE-SHALLOW`, with the fetch that brings the history. That costs such a clone its
+      mint, though the hook already refuses the commit there (`E-CHECK-SHALLOW`). A draft needs none of it. The numbers
+      of a Ledger that was purged stay as RUL-158.4 has them.
     - **A document brought back with an edit** is another text. The refusal gives the way: bring it back as it was,
       adopt it, then edit it. No declaration is needed.
     - **What an honest user loses.** A successor can no longer be written under the number of a removed document. It
@@ -1150,9 +1155,9 @@ discover it at merge.
   - **What is checked, and how far.** Three files, three numbers, every act, every state of a row and every recorded
     text or title are enumerated. The model `models/borne-numbers/BorneNumbers.tla` adds time: files that land, are
     renamed or are removed by hand between any two steps, and a Horizon that moves. Both leave out the numbers that
-    `reused` names and those that another head of the Ledger records, which are two more sets of taken numbers. The
-    model also leaves out a held Entry's own file, `retire`, `relink`, `restore`, a reset and a purge, as its heading
-    says. Assumed: that git lists C's names as they are, and that the push honours its lease.
+    another head of the Ledger records, one more set of taken numbers. The model also leaves out a cut clone, the
+    numbers that `reused` names, a held Entry's own file, `retire`, `relink`, `restore`, a reset and a purge, as its
+    heading says. Assumed: that git lists C's names as they are, and that the push honours its lease.
   - **What it costs.** The numbers that C's names hold are read with the landed ones, in one listing, and kept by tree,
     so a second mint reads nothing again. A folder whose files all follow the declared naming prints nothing more.
   - **What breaks if this is wrong.** In a folder with `0001-a.md`, `0002-b.md`, `0003-c.md` and `ADR-004-queue.md`, a
@@ -1194,9 +1199,11 @@ discover it at merge.
     - **A draft that such a head granted keeps its number** (AC-625): its line in that head's `map` is obeyed, below the
       Ledger's counter too. Where the Ledger gave that number to another document since, or a floor covers it, the draft
       takes a new one.
-    - **A number that a document states** is refused where such a head gave it to another document, at another path and
-      of another content: `E-ADOPT-NUMBER-TAKEN`. The document that had it is adopted under it. A clone that does not
-      hold that head adopts the other one.
+    - **A number that a document states** is refused where such a head gave it to another document:
+      `E-ADOPT-NUMBER-TAKEN`. The document that had it is adopted under it. Which one that is, that head's record says,
+      as ADR-5.2 defines it: the file with a text recorded there, or the one at its place with a title recorded there.
+      Today the same path is enough (AC-draft-38e81b-2; decided, not built). A clone that does not hold that head adopts the other
+      one.
     - **A lost Ledger is not put back below such a head.** Where no one head that the clone holds records every number,
       nothing is asked, since another clone would give again what the head put back does not record. The command is
       refused `E-ALLOC-REGRESSION`: `the ledger is gone, and no one head of it that this clone holds records every

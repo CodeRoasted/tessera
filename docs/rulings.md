@@ -75,7 +75,13 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** Adoption records a path and a blob hash in the Ledger and never changes the working tree. A numbered file takes its number from the Registry's file-name template; unnumbered files receive ids in a deterministic first-adoption order (sorted path), recorded and never recomputed. Minted entries are named by the template (by default by id); adopted files keep their names. Symlinks and front-matter ids are rejected as mapping mechanisms.
+**Decision:** Adoption records a path and a blob hash in the Ledger and never changes the working tree. A numbered file
+takes the number that its Registry's declaration reads in its name: by the file-name template or, where it is declared
+so, in a name of any form; unnumbered files receive ids in a deterministic first-adoption order (sorted path), recorded
+and never recomputed. Minted entries are named by the template (by default by id); adopted files keep their names.
+Symlinks and front-matter ids are rejected as mapping mechanisms.
+
+The words on a numbered file are of 2026-12-30.
 
 **Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
 
