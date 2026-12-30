@@ -256,8 +256,10 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
     on the default branch's tip: the release commit, stating `V` with no local segment, with the cloud plugin's
     `version` and its server's `--from tessr==V` moved to `V` with it; then its child, the same tree stating
     `V+unreleased`. The release commit is tagged `v<V>`; the release workflow checks it (`ci/release_version.py
-    --release v<V>`) and publishes it; only then does the pull request merge, by a merge commit, so the tagged commit
-    stays on the default branch's history and the plugin on the default branch never pins a version PyPI lacks. In
+    --release v<V>`) and publishes it, once a whole run of the tests is green on Linux with every process started for
+    real, on Windows and on macOS, each on the child, whose code is the tagged commit's; only then does the pull request
+    merge, by a merge commit, so the tagged commit stays on the default branch's history and the plugin on the default
+    branch never pins a version PyPI lacks. In
     the development series, `V` is `0.1.0.devN` with `N` one more than `B`'s; a number is never used twice, since PyPI
     takes a version once.
   - **The cloud plugin pins the last release.** Its `version` and its `--from tessr==<version>` are the stated version

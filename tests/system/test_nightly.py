@@ -1,4 +1,4 @@
-"""What the scheduled Windows and macOS legs tell (.github/workflows/nightly.yml, ci/nightly.py) and the release that
+"""What the scheduled Linux, Windows and macOS runs tell (.github/workflows/nightly.yml, ci/nightly.py) and the release that
 waits for them: the workflows' own steps, run under bash against a stand-in of `gh` that holds the runs, their artifacts
 and the issues of one repository, and keeps what a person would read there."""
 
@@ -79,6 +79,7 @@ print(json.dumps(answer))
 NAME = "tests.system.test_a"
 COMMIT = "c0" * 20
 """The head of the release pull request."""
+LEGS = {"linux": "tests", "macos": "tests-macos", "windows": "tests-windows"}
 GATES = {"gates": {"outputs": {"head": COMMIT, "ref": "release-7"}}}
 
 
@@ -87,6 +88,14 @@ def step_of(workflow: str, job: str, script: str) -> tuple[dict, dict]:
     [step] = [step for step in found["steps"] if "ci/nightly.py" in step.get("run", "")]
     assert script in step["run"], step
     return found, step
+
+
+def title_of(leg: str, event: str = "schedule", **inputs: str) -> str:
+    """What GitHub calls a run of `leg`: the workflow's own `run-name`, in the title and in `workflow_run.name` alike."""
+    workflow = loaded((REPO / f".github/workflows/{LEGS[leg]}.yml").read_text("utf-8"))
+    asked = {name: each["default"] for name, each in workflow["on"]["workflow_dispatch"]["inputs"].items()} | inputs
+    return filled(workflow["run-name"], {"inputs": asked if event == "workflow_dispatch" else {},
+                                         "github": {"event_name": event}})
 
 
 class Repository:
@@ -105,16 +114,17 @@ class Repository:
             silent: bool = False, event: str = "schedule", title: str = "", sha: str = "",
             attempt: int = 1, fork: str = "") -> dict:
         """A run of `leg` that ended, or goes when `conclusion` is None, `hours` ago, its part 1 with the `failed` cases of `NAME`, or with no list."""
-        found = self.state["runs"].setdefault(f"tests-{leg}", [])
+        found = self.state["runs"].setdefault(LEGS[leg], [])
         number = 100 + sum(map(len, self.state["runs"].values()))
+        part = "part" if leg == "linux" else f"{leg} part"
         rows = [f"{NAME}\ttest_fine\tpassed\t0.1\n", *(f"{NAME}\t{name}\tfailure\t0.1\n" for name in failed)]
         run = {"id": number, "event": event, "conclusion": conclusion, "head_branch": branch,
-               "display_title": title or f"tests-{leg}", "head_sha": sha or f"{number:040x}", "run_attempt": attempt,
+               "display_title": title or title_of(leg), "head_sha": sha or f"{number:040x}", "run_attempt": attempt,
                "status": "completed" if conclusion else "in_progress", "head_repository": {"full_name": fork or "o/r"},
                "created_at": f"{datetime.now(timezone.utc) - timedelta(hours=hours):%Y-%m-%dT%H:%M:%SZ}",
                "html_url": f"https://github.com/o/r/actions/runs/{number}",
-               "jobs": [{"name": f"{leg} part 1", "conclusion": conclusion}, {"name": leg, "conclusion": conclusion}],
-               "artifacts": {} if silent else {f"ran-{leg}-part-1": "".join(rows)}}
+               "jobs": [{"name": f"{part} 1", "conclusion": conclusion}, {"name": leg, "conclusion": conclusion}],
+               "artifacts": {} if silent else {f"ran-{part.replace(' ', '-')}-1": "".join(rows)}}
         found.insert(0, run)
         self.write()
         return run
@@ -130,9 +140,13 @@ class Repository:
         self.state = json.loads((self.root / "state.json").read_text("utf-8"))
         return done.returncode, done.stdout + done.stderr
 
-    def tell(self, run: dict, leg: str = "macos") -> str:
-        """`nightly` started by the completion of `run`; "" when its job does not start."""
-        event = {"workflow_run": {"name": f"tests-{leg}", "head_branch": run["head_branch"]}}
+    def tell(self, run: dict) -> str:
+        """`nightly` started by the completion of `run`, the systems with no run yet long green; "" when its job does not
+        start."""
+        for leg in LEGS:
+            if not self.state["runs"].get(LEGS[leg]):
+                self.ran("success", leg=leg, hours=1000)
+        event = {"workflow_run": {"name": run["display_title"], "head_branch": run["head_branch"], "event": run["event"]}}
         job, step = step_of("nightly", "tell", "tell")
         contexts = {"github": {"ref": "refs/heads/main", "event": {**event, "repository": {"default_branch": "main"}}}}
         if not condition(job["if"], contexts, {"success": lambda: True}):
@@ -197,10 +211,44 @@ def test_a_run_red_by_the_hundred_names_the_files_of_its_tests(repository):
 
 def test_each_system_has_its_issue(repository):
     repository.tell(repository.ran("failure", "test_one"))
-    repository.tell(repository.ran("failure", "test_one", leg="windows"), leg="windows")
-    assert [issue["title"].split()[0] for issue in repository.open()] == ["macOS", "Windows"]
-    repository.tell(repository.ran("success", hours=0), leg="macos")
+    repository.tell(repository.ran("failure", "test_one", leg="windows"))
+    repository.tell(repository.ran("failure", "test_one", leg="linux"))
+    assert [issue["title"].split()[0] for issue in repository.open()] == ["macOS", "Windows", "Linux"]
+    repository.tell(repository.ran("success", hours=0))
+    assert [issue["title"].split()[0] for issue in repository.open()] == ["Windows", "Linux"]
+
+
+def test_any_run_that_ends_tells_what_an_earlier_one_did_not(repository):
+    """A `tell` that was lost, or refused, as each was from 2026-12-25 to 30."""
+    repository.tell(repository.ran("failure", "test_one", hours=9))
+    repository.ran("success", hours=6)
+    repository.ran("failure", "test_two", leg="windows", hours=5)
+    repository.tell(repository.ran("success", leg="linux"))
     assert [issue["title"].split()[0] for issue in repository.open()] == ["Windows"]
+
+
+def test_only_a_run_whose_processes_all_start_for_real_judges_the_night_of_linux(repository):
+    """A pull request and a push to the Default branch fork them, and so does a dispatch by default."""
+    red = repository.ran("failure", "test_one", leg="linux", hours=5)
+    assert "gh workflow run tests --ref main -f starts=real\n" in (repository.tell(red), repository.open())[1][0]["body"]
+    forked = title_of("linux", "workflow_dispatch")
+    repository.tell(repository.ran("success", leg="linux", event="workflow_dispatch", title=forked, hours=4))
+    assert len(repository.open()) == 1
+    for event in ("push", "pull_request"):
+        assert title_of("linux", event) == "", "the title stays the commit's or the pull request's"
+        assert repository.tell(repository.ran("success", leg="linux", event=event, hours=3)) == "", "the job does not start"
+    real = title_of("linux", "workflow_dispatch", starts="real")
+    repository.tell(repository.ran("success", leg="linux", event="workflow_dispatch", title=real))
+    assert not repository.open()
+
+
+def test_a_night_stopped_by_its_preflight_names_it(repository):
+    red = repository.ran("failure", leg="linux", silent=True)
+    red["jobs"] = [{"name": "preflight 1/2", "conclusion": "failure"}, {"name": "part 1", "conclusion": "skipped"},
+                   {"name": "linux", "conclusion": "failure"}]
+    repository.write()
+    repository.tell(red)
+    assert "Red with no list of tests: `preflight 1/2`. Read the run." in repository.open()[0]["body"]
 
 
 def test_nothing_a_test_is_named_can_mention_or_command_in_the_issue(repository):
@@ -244,26 +292,51 @@ def test_only_a_whole_run_of_the_default_branch_counts(repository):
 OTHER = "0d" * 20
 
 
-def both(repository, conclusion: str | None = "success", **more) -> dict:
-    """Windows green on the tagged commit, and macOS as told."""
+def others(repository, conclusion: str | None = "success", **more) -> dict:
+    """Linux and Windows green on the tagged commit, and macOS as told."""
+    repository.ran("success", leg="linux", sha=COMMIT, event="workflow_dispatch",
+                   title=title_of("linux", "workflow_dispatch", starts="real"))
     repository.ran("success", leg="windows", sha=COMMIT)
     return repository.ran(conclusion, **{"sha": COMMIT, **more})
 
 
 def refused(repository, *words: str) -> None:
     code, said = repository.release()
-    assert code == 1 and "Windows is green on c0c0c0c0" in said and "nothing is published\n  next: " in said, said
+    assert code == 1 and all(f"{system} is green on c0c0c0c0" in said for system in ("Linux", "Windows")), said
+    assert "nothing is published\n  next: " in said, said
     assert all(word in said for word in words), said
 
 
 def test_a_release_passes_on_a_green_whole_run_of_each_system_on_its_own_commit_however_old(repository):
-    both(repository, hours=900)
+    others(repository, hours=900)
     code, said = repository.release()
     assert code == 0 and "macOS is green on c0c0c0c0" in said and "::error" not in said, said
 
 
+@pytest.mark.parametrize("event, inputs, fork", [("pull_request", {}, ""), ("push", {}, ""), ("workflow_dispatch", {}, ""),
+                                                 ("workflow_dispatch", {"starts": "real", "marks": "slow"}, ""),
+                                                 ("workflow_dispatch", {"starts": "real", "python": "3.13"}, ""),
+                                                 ("workflow_dispatch", {"starts": "real"}, "f/r")])
+def test_no_run_of_linux_but_a_whole_one_with_real_starts_releases_a_commit(repository, event, inputs, fork):
+    """The release pull request's own run is green on the same commit, and its processes were forked."""
+    for leg in ("windows", "macos"):
+        repository.ran("success", leg=leg, sha=COMMIT)
+    title = title_of("linux", event, **inputs) or "Release 0.1.0.dev7"
+    repository.ran("success", leg="linux", sha=COMMIT, event=event, title=title, fork=fork)
+    code, said = repository.release()
+    assert code == 1 and "Linux has no whole run on c0c0c0c0" in said, said
+    assert "next: start it with `gh workflow run tests --ref release-7 -f starts=real`" in said, said
+    red = repository.ran("failure", "test_one", leg="linux", sha=COMMIT, event="workflow_dispatch", hours=0.5,
+                         title=title_of("linux", "workflow_dispatch", starts="real"))
+    code, said = repository.release()
+    assert code == 1 and f"Linux is red on c0c0c0c0, the head of the release: {red['html_url']}" in said, said
+    repository.ran("success", leg="linux", sha=COMMIT, event="workflow_dispatch", hours=0,
+                   title=title_of("linux", "workflow_dispatch", starts="real"))
+    assert repository.release()[0] == 0
+
+
 def test_a_repair_that_landed_after_the_tagged_commit_does_not_release_it(repository):
-    red = both(repository, "failure", hours=3)
+    red = others(repository, "failure", hours=3)
     repository.ran("success", sha=OTHER)
     refused(repository, "macOS is red on c0c0c0c0", red["html_url"], "cut a new release")
     repository.state["runs"]["tests-macos"].pop()
@@ -274,7 +347,7 @@ def test_a_repair_that_landed_after_the_tagged_commit_does_not_release_it(reposi
 @pytest.mark.parametrize("attempt", [1, 2])
 def test_a_run_that_still_goes_or_goes_again_hides_nothing_behind_an_older_green_one(repository, attempt):
     repository.ran("success", sha=COMMIT, hours=9)
-    both(repository, None, attempt=attempt)
+    others(repository, None, attempt=attempt)
     refused(repository, "macOS still runs on c0c0c0c0", "next: wait")
 
 
@@ -282,25 +355,25 @@ def test_a_run_that_still_goes_or_goes_again_hides_nothing_behind_an_older_green
     ("cancelled", "was cancelled"), ("timed_out", "is red"), ("skipped", "is red"), ("startup_failure", "is red")])
 def test_a_newest_run_that_is_no_success_refuses_over_an_older_green_one(repository, conclusion, words):
     repository.ran("success", sha=COMMIT, hours=9)
-    both(repository, conclusion)
+    others(repository, conclusion)
     refused(repository, words)
 
 
 def test_a_partial_run_of_the_commit_neither_releases_it_nor_hides_the_whole_one(repository):
     slow = {"event": "workflow_dispatch", "title": "tests-macos: slow, Python 3.12"}
-    both(repository, **slow)
+    others(repository, **slow)
     refused(repository, "has no whole run")
     repository.ran("success", sha=COMMIT, event="workflow_dispatch", title="tests-macos: all, Python 3.12", hours=5)
     assert repository.release()[0] == 0
 
 
 def test_a_ref_named_as_the_default_branch_stands_for_no_commit(repository):
-    both(repository, sha=OTHER, event="workflow_dispatch", title="tests-macos: all, Python 3.12")
+    others(repository, sha=OTHER, event="workflow_dispatch", title="tests-macos: all, Python 3.12")
     refused(repository, "has no whole run")
 
 
 def test_a_forks_runs_neither_release_a_commit_nor_hide_its_run_nor_a_red_night(repository):
-    red = both(repository, "failure", hours=3)
+    red = others(repository, "failure", hours=3)
     for n in range(100):
         repository.ran("success", sha=COMMIT, event="pull_request", title="tests-macos: all, Python 3.12", hours=n / 100,
                        fork="f/r")
@@ -320,7 +393,7 @@ def test_a_red_night_that_runs_again_is_not_told_green(repository):
 
 
 def test_a_release_refuses_when_github_does_not_answer(repository):
-    both(repository)
+    others(repository)
     repository.state["down"] = True
     repository.write()
     code, said = repository.release()
@@ -329,8 +402,10 @@ def test_a_release_refuses_when_github_does_not_answer(repository):
 
 def test_telling_of_no_run_fails(repository):
     job, step = step_of("nightly", "tell", "tell")
-    code, said = repository.step(step, {"workflow_run": {"name": "tests-macos", "head_branch": "main"}})
-    assert code == 1 and "no whole run on main" in said, said
+    repository.ran("failure", "test_one", leg="windows")
+    code, said = repository.step(step, {"workflow_run": {"head_branch": "main", "event": "schedule"}})
+    assert code == 1 and "tests-macos has no whole run on main" in said, said
+    assert [issue["title"].split()[0] for issue in repository.open()] == ["Windows"], "the others are told"
 
 
 def test_the_release_asks_of_the_very_head_that_its_step_before_compared_with_the_tagged_commit():
@@ -348,19 +423,21 @@ def test_the_legs_give_what_the_issue_reads_and_hold_no_right_to_write():
     gives itself its limit, in words (which parts, and the limit's length: tests/harness/test_shards.py)."""
     nightly = loaded((REPO / ".github/workflows/nightly.yml").read_text("utf-8"))
     assert set(nightly["on"]) == {"workflow_run"} and nightly["permissions"] == {}, nightly
-    assert sorted(nightly["on"]["workflow_run"]["workflows"]) == ["tests-macos", "tests-windows"]
+    assert sorted(nightly["on"]["workflow_run"]["workflows"]) == sorted(LEGS.values())
     assert nightly["jobs"]["tell"]["permissions"] == {"actions": "read", "contents": "read", "issues": "write"}
-    for leg in ("macos", "windows"):
-        workflow = loaded((REPO / f".github/workflows/tests-{leg}.yml").read_text("utf-8"))
-        assert workflow["name"] == f"tests-{leg}" and workflow["permissions"] == {"contents": "read"}
-        assert filled(workflow["run-name"], {"inputs": {}}) == f"tests-{leg}: all, Python 3.12"
-        assert filled(workflow["run-name"], {"inputs": {"marks": "slow", "python": "3.13"}}).endswith("slow, Python 3.13")
-        job = workflow["jobs"][f"{leg}-part"]
-        assert job["name"].startswith(f"{leg} part "), job["name"]
+    for leg, name in LEGS.items():
+        workflow = loaded((REPO / f".github/workflows/{name}.yml").read_text("utf-8"))
+        assert workflow["name"] == name and workflow["permissions"] == {"contents": "read"}
+        starts = ", real starts" if leg == "linux" else ""
+        assert title_of(leg) == f"{name}: all, Python 3.12{starts}"
+        assert f"{name}: slow, Python 3.13" in title_of(leg, "workflow_dispatch", marks="slow", python="3.13")
+        part = "part" if leg == "linux" else f"{leg}-part"
+        job = workflow["jobs"][part]
+        assert job["name"] == f"{part.replace('-', ' ')} ${{{{ matrix.part }}}}", job["name"]
         [pytest_step] = [step for step in job["steps"] if step.get("id") == "pytest"]
         assert pytest_step["run"].count('--limit "$PART_SECONDS"') == 2, "the slices and the slow parts"
         record, upload = job["steps"][-2:]
-        assert "tests_ran.py record" in record["run"] and upload["with"]["name"] == f"ran-{leg}-part-${{{{ matrix.part }}}}"
+        assert "tests_ran.py record" in record["run"] and upload["with"]["name"] == f"ran-{part}-${{{{ matrix.part }}}}"
         assert upload["with"]["retention-days"] == 7
         for step in (record, upload):
             assert step["if"] == "${{ !cancelled() && steps.pytest.outcome != 'skipped' }}", step
