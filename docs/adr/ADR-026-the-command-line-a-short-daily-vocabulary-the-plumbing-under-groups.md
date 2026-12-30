@@ -1184,8 +1184,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     will record, which during the merge holds its result, with `--changed` against `HEAD`, the merge's first parent,
     so every path the merge changes is judged; under `policy.adopt_on_commit` it adopts as for a commit. It gives a
     conflict marker, a row union keeping a number twice, an Address never allocated, and every finding that reads no
-    line's commit. It runs neither the judge of a cited section's identity (ADR-6.2) nor the landing step (ADR-5.2), since every
-    verdict of either reads the commit that wrote a line. That holds for a Citation that names no node of the merged
+    line's commit. It runs neither the judge of a cited section's identity (ADR-6.2) nor the landing step (ADR-5.2), since
+    both read the commit that wrote a line. That holds for a Citation that names no node of the merged
     tree too: it is refused in every history, but its code and its fix (`E-CITE-SECTION`, `E-CITE-STALE`,
     `E-CITE-IDENTITY`, `E-CITE-DROPPED`) depend on when its line was written, and a code the hook guessed would hand
     the user a `next:` that CI's own verdict contradicts. So the hook refuses no merge on a verdict that reads

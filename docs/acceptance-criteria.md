@@ -1310,7 +1310,7 @@ fallback answers, `HEAD`'s attributions restricted to the judged files).
 
 ## AC-54 — A citation means a title, and a new title is asked
 
-Decided, not built: `check` still says nothing of a retitle that keeps the text.
+`check` still says nothing of a retitle that keeps the text (decided on 2026-12-30, not built).
 
 `SPEC-2` holds `### 4.1 Registry form` and other sections of other titles, and a committed line cites `SPEC-2.4.1`. Each
 change is one commit, and is judged staged and committed alike:
@@ -1329,7 +1329,7 @@ A Citation added in the commit of the change, naming the new `4.1`, is not refus
 
 ## AC-55 — Followed to a new Address
 
-Decided, not built: a label left in a title, and a section edited in the commit that moves it.
+Decided on 2026-12-30, not built: a label left in a title, and a section edited in the commit that moves it.
 
 A committed line cites a section whose title stands once in its page. Each change is one commit. The Citation is
 `E-CITE-STALE`, expecting the Address where that title stands:
@@ -1345,7 +1345,7 @@ exits 0; a second `--plan` is empty. `## 3 ways to fail` that becomes `## 4 ways
 
 ## AC-56 — A title that the page holds several times
 
-Decided, not built.
+Decided on 2026-12-30, not built.
 
 `DEC-1` holds two sections titled `Overview`, and a committed line cites the first. Each change is one commit:
 
@@ -1361,7 +1361,7 @@ A second `Overview` added under a cited one whose text does not change in that c
 
 ## AC-57 — One answer is enough, and outlives a history rewritten
 
-Decided, not built: the line without a body, one line for each step, and the answers read one after the other.
+Decided on 2026-12-30, not built: the line without a body, one line for each step, and the answers read one after the other.
 
 - **The line.** `tessr fix confirm SPEC-2.4.1` after a retitle appends exactly `confirm\tSPEC-2.4.1\tRegistry form\tNaming`
   to `.tessera/moves`, moves no Ledger ref, with the remote unreachable too, and leaves the git index byte-unchanged.
@@ -19802,8 +19802,8 @@ Decided, not built: the function, its test, and the job that runs the model.
   versions of the page, the lines of the Moves file, and the Ledger's `map`. It reads no git, no disk and no clock.
 - **Every small step.** For each two pages of up to 3 sections, of 3 titles or none and 2 texts, and each cited section of
   the first, its answer is that of a statement of the rule written apart from the code.
-- **Every small set of answers.** So it is for each of these steps with each set of up to 2 `confirm` lines of that Address
-  over those titles and texts, old lines included.
+- **Every small set of answers.** So it is for each two pages of up to 2 sections, of 2 titles and 2 texts, with each set
+  of up to 2 `confirm` lines of that Address, over 3 titles, with either text or none.
 - **Every small folder.** So it is of the search of the page, for each 4 files, each this Entry's, another's or nobody's.
 - **It fails on a broken code.** Each of these, put in the code, turns it red: the title counted in one of the two pages
   alone; a retitle followed by its text; a title held twice followed though its text changed, or though another section is
