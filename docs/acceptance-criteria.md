@@ -19791,7 +19791,7 @@ Decided, not built: the native command.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
 
-## AC-draft-ba1fe3-2 — The package holds a copy of deal, equal to its fork's
+## AC-666 — The package holds a copy of deal, equal to its fork's
 
 - **Equal.** Each file of `src/tessr/foundation/deal/` but `__init__.py` has the digest that the fork's release gives it.
   One byte changed in one of them fails the test, and so does a file added.
@@ -19800,7 +19800,7 @@ Decided, not built: the native command.
 - **Always on.** Under `python -O`, and with `NO_COLOR` set, a broken contract still raises.
 - **Threads.** Of 80,000 calls that break a contract, made on 4 threads at once, each raises.
 
-## AC-draft-ba1fe3-3 — A contract that breaks is refused as a defect, and no number is given past it
+## AC-667 — A contract that breaks is refused as a defect, and no number is given past it
 
 - **In the engine.** With a fault planted under a contract of `foundation`, then of `registries`, the
   command exits 2 with one `E-ENGINE-INTERNAL`, whose `found` holds the sentence of the contract.
@@ -19813,7 +19813,7 @@ Decided, not built: the native command.
   `E-ENGINE-INTERNAL` and prints no `Traceback`.
 - **In the Prompt hint.** The same fault gives no hint and exit 0.
 
-## AC-draft-ba1fe3-4 — The pure core holds on every input up to a stated size
+## AC-668 — The pure core holds on every input up to a stated size
 
 Decided, not built: the enumerations.
 
@@ -19852,7 +19852,7 @@ Each is judged by a statement of the rule written apart from the code, and fails
   `test_an_acts_file_that_does_not_parse_is_no_ledger_head` and
   `test_a_malformed_names_record_reads_as_no_ledger`.
 
-## AC-draft-ba1fe3-5 — A mark stands with its check
+## AC-669 — A mark stands with its check
 
 Decided, not built: the marks.
 

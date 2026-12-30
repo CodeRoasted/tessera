@@ -1,4 +1,4 @@
-# ADR-draft-ba1fe3-1 — Contracts in the code: a type or one door first, then a pure core held on every input up to a stated size
+# ADR-41 — Contracts in the code: a type or one door first, then a pure core held on every input up to a stated size
 
 ## 1. Context
 
@@ -145,7 +145,7 @@ nothing. It comes from our fork's release, pinned by its hash.
 
 ## 6. Acceptance criteria
 
-- AC-draft-ba1fe3-2 — The package holds a copy of deal, equal to its fork's
-- AC-draft-ba1fe3-3 — A contract that breaks is refused as a defect, and no number is given past it
-- AC-draft-ba1fe3-4 — The pure core holds on every input up to a stated size
-- AC-draft-ba1fe3-5 — A mark stands with its check
+- AC-666 — The package holds a copy of deal, equal to its fork's
+- AC-667 — A contract that breaks is refused as a defect, and no number is given past it
+- AC-668 — The pure core holds on every input up to a stated size
+- AC-669 — A mark stands with its check
