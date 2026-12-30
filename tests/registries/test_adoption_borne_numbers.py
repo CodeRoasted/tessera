@@ -96,6 +96,20 @@ def test_a_number_not_read_is_left_aside_and_said_once(world):
     assert many.count("withheld") == 1 and "withheld 52 files of docs/adr" in many, many
 
 
+def test_a_drafted_adoption_leaves_the_file_aside_over_the_folder_and_drafts_it_by_its_own_path(world):
+    remote, a = three(world)
+    write_lf(a / "docs/adr/plain.md", "# Plain\n")
+    write_lf(a / QUEUE, "# Queue\n")
+    before, moves = world.git(remote, "rev-parse", ADR), a / ".tessera/moves"
+    folder = words(ok(world.tessr(a, "adopt", "--provisional", "docs/adr"), "the folder"))
+    assert folder.count("withheld") == 1 and (f"withheld 1 file of docs/adr whose name holds a number that "
+                                              f"{{n:03}}-{{title}}.md does not read: {QUEUE} holds 4") in folder, folder
+    assert "plain.md" in moves.read_text("utf-8") and "queue" not in moves.read_text("utf-8")
+    named = words(ok(world.tessr(a, "adopt", "--provisional", QUEUE), "by its own path"))
+    assert "(not numbered: the name holds 4)" in named and "queue" in moves.read_text("utf-8"), named
+    assert world.git(remote, "rev-parse", ADR) == before, "a draft gives no number"
+
+
 def test_a_file_adopted_by_its_own_path_keeps_that_number_when_the_declaration_comes_after(world):
     """The four words of the name's number, 4, are nobody's then: DOC-5 is the file's."""
     remote, a = three(world)
@@ -128,8 +142,9 @@ def test_an_entry_moved_to_another_number_is_refused_and_to_none_stays(world):
 
 @pytest.mark.parametrize(("held", "stored"), [
     (("DOC-004-queue.md",), ""), (("0004-queue.rst",), ""), (("archive/004-queue.md",), 'candidates = "named"\n'),
-    (("004-x.md", "004-y.md"), 'exclude = ["004-*.md"]\n'), (("img-4.png",), None)],
-    ids=["a style not read", "not markdown", "outside the naming", "two excluded", "an image"])
+    (("004-x.md", "004-y.md"), 'exclude = ["004-*.md"]\n'), (("img-4.png",), None),
+    (("DOC-004-queue.md", "0004-queue.rst"), "")],
+    ids=["a style not read", "not markdown", "outside the naming", "two excluded", "an image", "two files"])
 def test_a_mint_passes_over_a_number_that_a_file_of_the_folder_holds(world, held, stored):
     remote, a = three(world)
     config = configured(a, STORED, STORED + (stored or ""))
@@ -137,8 +152,10 @@ def test_a_mint_passes_over_a_number_that_a_file_of_the_folder_holds(world, held
     said = ok(world.tessr(a, "mint", "adr", "Search"), "mint")
     assert said.out.startswith("DOC-4\t" if stored is None else "DOC-5\t"), words(said)
     assert words(said).count("DOC-4 is not given: ") == (stored is not None), words(said)
-    if len(held) == 1 and stored is not None:
-        assert f"DOC-4 is not given: docs/adr/{held[0]} holds it in its name" in words(said), words(said)
+    if stored is not None:
+        holders = " and ".join(f"docs/adr/{name}" for name in sorted(held))
+        holding = "holds it in its name" if len(held) == 1 else "hold it in their names"
+        assert f"DOC-4 is not given: {holders} {holding}" in words(said), words(said)
 
 
 @pytest.mark.parametrize("act", ["adoption", "commit hook", "validation", "Local mode"])
