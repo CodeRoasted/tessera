@@ -147,7 +147,10 @@ def store_line(git: Git, said: str, lacked: list[str]) -> str:
     the store lacks."""
     promisors = git.promisors()
     if promisors and lacked and NAMED_PACK.search(said) is None:
-        return f"this clone is partial: bring once what it left out: git fetch --refetch --no-filter {operand(promisors[0])}"
+        remote = promisors[0]
+        return ("this clone is partial: bring what it left out, and leave nothing out again: "
+                f"git fetch --refetch --no-filter {operand(remote)} && "
+                f"git config --unset {operand(f'remote.{remote}.partialclonefilter')}")
     places = Places(git)
     stopped = places.half_moved()
     if stopped is not None:
