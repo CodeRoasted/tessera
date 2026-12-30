@@ -1130,8 +1130,10 @@ class Git:
 
     def _fetch_apart(self, wanted: list[str], listed: Callable[[], list[str]]) -> str:
         """`wanted` fetched from each promisor remote until one gives them (`fetch_apart`): "", or what git said of the last
-        failure."""
-        remotes, said = self.promisors() if clonefiles.is_folder(self.store().objects / "pack") else None, ""
+        failure. Root's command, which writes there, is refused a link in the place of the folder of packs (ADR-3.2.2)."""
+        packs = self.store().objects / "pack"
+        clonefiles.refuse_link(packs, "folder")
+        remotes, said = self.promisors() if clonefiles.is_folder(packs) else None, ""
         if not remotes:
             return ""
         more = list(dict.fromkeys([*wanted, *listed()]))
