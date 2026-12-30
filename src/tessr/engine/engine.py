@@ -2041,7 +2041,8 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
             service.index.sweep_temporaries()
             service.index.prune(started)
         except TesseraError as refusal:  # a link in root's way: the command that writes there is refused, and says it
-            print(f"tessr engine {os.getpid()}: index not pruned: {visible(refusal.diagnostics[0].found)}", file=sys.stderr, flush=True)
+            with deal.unjudged():  # as `_ServingLog.serving`
+                print(f"tessr engine {os.getpid()}: index not pruned: {visible(refusal.diagnostics[0].found)}", file=sys.stderr, flush=True)
         service.renew_views()
 
     return _serve(service, settings, "clone", prepared, ready, serving, session=session)
@@ -2191,8 +2192,9 @@ class _ServingLog:
     def serving(self) -> None:
         with self._lock:
             held, self._held = self._held or [], None
-        for line in held:
-            print(f"tessr engine {os.getpid()}: {visible(line)}", file=sys.stderr, flush=True)
+        with deal.unjudged():  # a broken line of the log leaves no engine that cannot start
+            for line in held:
+                print(f"tessr engine {os.getpid()}: {visible(line)}", file=sys.stderr, flush=True)
 
 
 class LateReaders:

@@ -5610,13 +5610,15 @@ def _ids_given(answer: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(within(answer, True)))
 
 
+HOOKS_THAT_ADOPT = frozenset({"system pre-commit", "system pre-merge-commit"})
+"""The commands that git runs, and nobody types, whose one act is `tessr adopt`'s."""
+
+
 def _act_done(act: str, answer: dict[str, Any]) -> str:
     """What the engine had answered of `act`, for the refusal that takes the place of its answer."""
     if "error" in answer:
         errors = answer["error"] if isinstance(answer["error"], list) else [answer["error"]]
         return f"the engine refused {act}, {', '.join(dict.fromkeys(error['code'] for error in errors))}"
-    if "question" in answer:
-        return f"the engine asked a question before {act}"
     ids = _ids_given(answer)
     return f"{act} was done" + (f", for {', '.join(ids)}" if ids else "")
 
@@ -5631,7 +5633,7 @@ def _broken(broken: deal.ContractError, words: list[str], acts: list[tuple[str, 
     return _refused_early(fail(
         "E-ENGINE-INTERNAL", "tessr", "the command failed unexpectedly", "a completed operation",
         f"a contract broken in {where}: {broken.message}; " + (
-            "; ".join(_act_done(*act) for act in acts) or "the engine had answered no act"),
+            "; ".join(dict.fromkeys(_act_done(*act) for act in acts)) or "the engine had answered no act"),
         "report this defect; do not run again an act that was done: tessr status && git status" if acts
         else "report this defect"), words[:words.index("--")] if "--" in words else words)
 
@@ -5885,12 +5887,13 @@ def main(argv: list[str] | None = None) -> int:
     closed standard output at its end (`tessr system mcp`) has nothing left to flush."""
     if argv is None:
         environments.in_utf8()
-    reached: list[Client] = []
+    reached: list[tuple[str, Client]] = []
     try:
         code = _run(argv, reached)
     except deal.ContractError as broken:
         with deal.unjudged():
-            code = _broken(broken, sys.argv[1:] if argv is None else argv, [act for client in reached for act in client.acts])
+            code = _broken(broken, sys.argv[1:] if argv is None else argv,
+                           [(act, answer) for act, client in reached for answer in client.acts])
     if not sys.stdout.closed:
         sys.stdout.flush()
     return code
@@ -5924,8 +5927,8 @@ def _graph_read(client: Any) -> Callable[[str], dict[str, Any]]:
     return read
 
 
-def _run(argv: list[str] | None, clients: list[Client]) -> int:
-    """`main`'s run; `clients` gets each client it reaches the engine by."""
+def _run(argv: list[str] | None, clients: list[tuple[str, Client]]) -> int:
+    """`main`'s run; `clients` gets each client it reaches the engine by, with the command whose acts it sends."""
     started = time.monotonic()
     _utf8_streams()
     words = list(argv if argv is not None else sys.argv[1:])
@@ -5999,9 +6002,10 @@ def _run(argv: list[str] | None, clients: list[Client]) -> int:
         located = _located(command, typed, args.kb if command in KB_NAMED else None)
 
         def reached() -> Client:
-            clients.append(Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
-                                                     **clone_header(located.clone)}, located.kb, git_dir=located.git_dir))
-            return clients[-1]
+            client = Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
+                                               **clone_header(located.clone)}, located.kb, git_dir=located.git_dir)
+            clients.append(("adopt" if command in HOOKS_THAT_ADOPT else command, client))
+            return client
 
         top = _elsewhere(located.worktree) if located.kb is None else None
         colour = colour.read_from(top)

@@ -12,6 +12,7 @@ import pytest
 
 from support import question
 from support.drafted import drafted_fixture
+from support.exchanged import ADOPTING
 from support.view import ok
 from support.world import local_repo_with, write_lf, write_sitecustomize
 from tessr.foundation import deal
@@ -40,6 +41,8 @@ if ("tessr.engine.engine" in _sys.orig_argv) is {engine}:
 SHOWN = "import tessr.foundation.errors as _e; _e.visible.__deal_contract.func = lambda text, lines=False: '\\x1b' + text"
 ANSWERED = SHOWN + " if 'starts git' not in text else text"
 """`SHOWN`, but for the line that an engine on Windows logs as it starts: the engine then serves, and stops."""
+PRINTED = ("import tessr.doors.cli as _c; from tessr.foundation import deal as _d; "
+           "_c._text = _d.post(lambda result: False, message='planted')(_c._text)")
 FOLLOWED = ("import tessr.citations.identity as _i; _i.follow.__deal_contract.func = "
             "lambda *_: _i.Lineage(True, 'DEC-1.9', 'Nowhere')")
 
@@ -118,8 +121,7 @@ def test_a_citation_that_the_judge_follows_nowhere_breaks_its_contract(world):
 def test_an_act_that_was_done_before_the_contract_broke_is_told_with_its_numbers(world):
     # refs: AC-draft-ba1fe3-3
     clone = repo(world)
-    planted(world, clone, "import tessr.doors.cli as _c; from tessr.foundation import deal as _d; "
-                          "_c._text = _d.post(lambda result: False, message='planted')(_c._text)", engine=False)
+    planted(world, clone, PRINTED, engine=False)
     told = world.tessr(clone, "mint", "dec", "Two", "--also", "Three")
     refused_once(told, "planted; mint was done, for DEC-2, DEC-3")
     assert "do not run again an act that was done" in told.err
@@ -154,7 +156,6 @@ def test_after_each_kind_of_act_the_command_tells_whether_it_was_done_and_for_wh
     assert set(re.findall(r"\b(?:DEC|LEX)-\d+", told.err)) == {"DEC-7", "DEC-8", "LEX-3"}, told.err
 
 
-@pytest.mark.xfail(strict=True, reason="`_act_done` takes an answer that only asks (`ask`, with no `error`) for an act done")
 def test_a_question_of_init_is_not_told_as_an_init_that_was_done(world, monkeypatch):
     # refs: AC-draft-ba1fe3-3
     clone = world.repo("fresh")
@@ -166,3 +167,37 @@ def test_a_question_of_init_is_not_told_as_an_init_that_was_done(world, monkeypa
     refused_once(told, SENTENCE)
     assert not (clone / ".tessera/registries.toml").exists()
     assert "init was done" not in told.err, told.err
+
+
+def test_an_act_is_told_by_the_command_that_was_typed_and_the_hook_s_as_an_adoption(world):
+    # refs: AC-draft-ba1fe3-3
+    clone = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — One\n"}, registries=REGISTRIES + ADOPTING, adopt=("docs/dec",))
+    planted(world, clone, PRINTED, engine=False)
+    refused_once(world.tessr(clone, "setup", "agents"), "; setup agents was done")
+    write_lf(clone / "docs/dec/later.md", "# Later\n")
+    world.git(clone, "add", "docs/dec/later.md")
+    refused_once(world.tessr(clone, "system", "pre-commit"), "; adopt was done, for DEC-2")
+
+
+def test_a_ledger_s_question_is_told_as_the_refusal_it_comes_with(world, monkeypatch):
+    # refs: AC-draft-ba1fe3-3
+    clone = world.repo("waiting", started=False)
+    world.write_config(clone, REGISTRIES, remote="")
+    (clone / "docs/dec").mkdir(parents=True)
+    write_lf(clone / "docs/dec/DEC-1.md", "# DEC-1 — One\n")
+    world.commit_all(clone, "configuration")
+    monkeypatch.setattr(question, "CONSOLE", question.CONSOLE + "    " + SHOWN + "\n")
+    for command in (("setup", "converge"), ("init",)):
+        told = question.at_a_console(world, clone, *command)
+        refused_once(told, f"; the engine refused {' '.join(command)}, E-ALLOC-ABSENT")
+    assert world.remote_refs(clone) == {}
+
+
+def test_an_engine_whose_first_line_of_the_log_breaks_the_contract_starts(world):
+    # refs: AC-draft-ba1fe3-3
+    clone = repo(world)
+    planted(world, clone, SHOWN + "; import tessr.foundation.gitio as _g; _g.look_behind_launcher = lambda report: report('first')",
+            engine=True)
+    refused_once(world.tessr(clone, "brief", "DEC-9"), SENTENCE)
+    ok(world.tessr(clone, "system", "engine", "stop"), "engine stop")
+    assert ": \x1bfirst" in (clone / ".git/tessera/engine.log").read_text("utf-8")
