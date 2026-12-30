@@ -85,7 +85,7 @@ from .history import Track
 
 INDEX_DIR = "index"
 TEMPORARY_SUFFIX = ".tmp"
-FROM_TEXTS = frozenset({"nodes", "rows", "node-facts", "row-facts", "lineage", "citations", "scope", "names",
+FROM_TEXTS = frozenset({"nodes", "rows", "node-facts", "row-facts", "lineage", "still", "citations", "scope", "names",
                         "declarations", "sizes", "anchors", "heading-anchors", "words", "prose", "evidence"})
 """The kinds of record made from texts alone, each with its id or its digest in the key. Every other kind's key also
 holds the digest of each object view it was read through (ADR-29.2.5), so a kind missing here is computed again, and never wrong."""

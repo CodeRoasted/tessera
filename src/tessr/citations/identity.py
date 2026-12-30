@@ -1617,6 +1617,9 @@ def follow(start: NodeFacts, first: list[NodeFacts], steps: list[tuple[str, dict
     return Lineage(True, node.address, node.title, last_step, last_kind, moved=moved)
 
 
+_LABEL = re.compile(r"^\d+(\.\d+)*[.)]?\s+")
+
+
 def _followed(node: NodeFacts, before: list[NodeFacts], after: list[NodeFacts],
               granted: Callable[[str], str]) -> tuple[NodeFacts, str] | None:
     """Where the node is in the next version: where its title stands, if each version holds it once; where it was, if it
@@ -1843,6 +1846,7 @@ class _Entry:
     """The declaration `index_state` is read under: the index's own."""
     relinked: RelinkedEntry = field(kw_only=True)
     walked: dict[tuple[str, str, str], list[tuple[str, str, Registry]]] = field(default_factory=dict)
+    still: dict[str, int] | None = None
     """The steps to the judged tree from each commit and document id already read, by the first of them: a commit of an
     old tip enters by each rewritten commit that brought a line of its (`CitationJudge._read_steps`)."""
 
@@ -1924,6 +1928,8 @@ class CitationJudge:
         self.history = History(git, index, self.shallow)
         self.prefixes = {registry.prefix: registry for registry in state.registries.values()}
         self._bytes: dict[str, bytes] = {}
+        self._onces: dict[int, tuple[object, dict[str, str]]] = {}
+        self._formed: dict[str, set[str]] = {}
         self._by_address: dict[int, tuple[list[NodeFacts], dict[str, NodeFacts]]] = {}
         """The nodes of each list `read_facts` keeps, by Address."""
         self._written: dict[str, tuple[Tree, str]] = {}
@@ -3174,10 +3180,12 @@ class CitationJudge:
         if state is None:
             return self._unreached(citation, attribution, entry, now, sections)
         reader = self._reader(owner, self._declared_by(entry, attribution))
-        labelled = self._read_steps(entry, (attribution, state[1], owner, reader), steps)
         start = self._node_at(state[1], entry, reader, address)
         if start is None:
             return Verdict(citation, OUTSIDE)
+        if now is not None and now.title == start.title and self._still(entry, state[1], reader, steps, address, sections):
+            return Verdict(citation, RESOLVES, start.title, now.title)
+        labelled = self._read_steps(entry, (attribution, state[1], owner, reader), steps)
         whole = leftout.whole()
         lineage = self._lineage(entry, start, (attribution, state[1], reader), labelled, sections)
         if lineage.followed and lineage.address == address:
@@ -3354,6 +3362,56 @@ class CitationJudge:
         if id(facts) not in self._by_address:
             self._by_address[id(facts)] = (facts, {fact.address: fact for fact in reversed(facts)})
         return self._by_address[id(facts)][1].get(address)
+
+    def _still(self, entry: _Entry, document: str, reader: Registry, steps: list[tuple[str, tuple[str, str], Registry]],
+               address: str, moved: tuple[SectionMove | Confirmation, ...]) -> bool:
+        """Whether the title at `address` of the version `document` stands there, once, in every version since: what one
+        record tells of the whole Entry, each Address with how many of its last versions held its title so."""
+        if entry.still is None:
+            entry.still = {}
+            versions = [state[1] for _, state, _ in entry.timeline.extra_steps()]
+            versions = [change.after[1] for change in reversed(entry.timeline.changes)] + versions
+            registry = entry.registry
+            forms = self._forms(entry.timeline.tip, registry)
+            if len(forms) == 1 and forms == {_form_tag(registry)} and not any(
+                    (move.source if isinstance(move, SectionMove) else move.address).split(".", 1)[0] == entry.entry_id for move in moved):
+                key = {"entry": entry.entry_id, "versions": versions, "form": _form_tag(registry)}
+                cached = self.index.get("still", key)
+                if cached is not None:
+                    entry.still = cached["held"]
+                else:
+                    whole, titles, held = leftout.whole(), {}, {}
+                    for far, blob in enumerate(reversed(versions), 1):
+                        once = self._once(blob, entry.entry_id, registry)
+                        titles = dict(once) if far == 1 else {at: title for at, title in titles.items() if once.get(at) == title}
+                        held.update(dict.fromkeys(titles, far))
+                    entry.still = held
+                    if whole():
+                        self.index.put("still", key, {"held": held})
+        return _form_tag(reader) == _form_tag(entry.registry) and entry.still.get(address, 0) >= max(len(steps), 1) \
+            and address in self._once(document, entry.entry_id, reader)
+
+    def _once(self, document: str, entry_id: str, reader: Registry) -> dict[str, str]:
+        """The title of each Address, where the version holds it once."""
+        facts = self.read_facts(document, entry_id, reader) or []
+        if id(facts) not in self._onces:
+            names = [_LABEL.sub("", fact.identity) for fact in facts]
+            count = Counter(names)
+            self._onces[id(facts)] = (facts, {fact.address: name for fact, name in zip(facts, names)
+                                              if name and count[name] == 1 and "-draft-" not in name})
+        return self._onces[id(facts)][1]
+
+    def _forms(self, tip: str | None, registry: Registry) -> set[str]:
+        """Every form that the history declares for `registry`."""
+        if registry.key not in self._formed:
+            found = {_form_tag(registry)}
+            chain = self.history.first_parent(tip) if tip is not None else []
+            for position in self.history.configured(tip) if tip is not None else []:
+                declared = (self.history.declared_at(tip, chain[position]) or {}).get(registry.key)
+                if declared is not None:
+                    found.add(_form_tag(declared))
+            self._formed[registry.key] = found
+        return self._formed[registry.key]
 
     def _lineage(self, entry: _Entry, start: NodeFacts, origin: tuple[str, str, Registry],
                  labelled: list[tuple[str, str, Registry]], moved: tuple[SectionMove | Confirmation, ...]) -> Lineage:
