@@ -480,7 +480,7 @@ stopped for editing a section nobody cites.
     says that the line came first, and a Citation can change its meaning with no word. The owner accepts it.
     `tessr check --was <the commit you left>` asks, before the commit with `--tree staged`, or after it.
     - **Not chosen: the notice.** The commit hook read the reflog, found the commits left, and told what each line had
-      meant. It never stopped a commit, no later check repeated it, and it cost seven repairs in two days.
+      meant. It never stopped a commit, no later check repeated it, and it took seven commits in two days.
   - **No trace is kept.** O is not pushed, no ref names it, and no Ledger, Moves file or clone state records it. Git
     keeps it for as long as the clone's reflog does.
   - **The step has a name.** It is `your rebase of <O sha12>`, `your amend of`, `your squash of`, or `your rewrite of`
