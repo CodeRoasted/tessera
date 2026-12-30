@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 from collections import Counter
 from pathlib import Path
@@ -457,7 +458,7 @@ def test_the_next_line_repairs_a_scope_s_store(world):
     cited = world.git(store, "ls-tree", "-r", "refs/tessera/tip", "docs/adr").splitlines()[0].split()[2]
     deletable(loose(world, store)[cited]).unlink()
     error = egit(ask(world, repo, asked)[asked[0]])
-    assert error and error["next"] == f"delete the folder {store}, then run: tessr system fetch", error
+    assert error and error["next"] == f"delete the folder {shlex.quote(str(store))}, then run: tessr system fetch", error
     remove_tree(store)
     ok(world.tessr(repo, "system", "fetch"), "fetch")
     assert ask(world, repo, asked) == wanted

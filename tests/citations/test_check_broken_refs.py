@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -67,7 +68,7 @@ def test_a_ref_that_git_cannot_read_is_refused_never_taken_for_absent(world, whi
     assert passed == [], f"answered with {ref} unreadable: {[found[argv] for argv in readers if not egit(found[argv])]}"
     assert wrong(found, wanted) == []
     if which == "a Scope's tip":
-        assert egit(found[FETCHED])["next"] == f"delete the folder {git_dir}, then run: tessr system fetch"
+        assert egit(found[FETCHED])["next"] == f"delete the folder {shlex.quote(str(git_dir))}, then run: tessr system fetch"
     else:
         assert not_way_out(found) == []
     write_lf(file, f"{oid}\n")
