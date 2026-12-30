@@ -1,5 +1,6 @@
 """Two branches, each a few settled commits of one change each with its repair, joined by git's own merge of lines; the rows are bare
-addresses, the worst case. `merge`: one merge, or a squash, which gives the judge the same three versions. `rebase`: every path of the
+addresses, the worst case. `merge`: one merge, or a squash, which gives the judge the same three versions. `dropped`: the second branch merged the
+first in, with the repairs in the merge, and a rebase drops that merge. `rebase`: every path of the
 second branch is replayed commit by commit on the first, and the last commit alone is judged, told the tip the work had."""
 import sys,subprocess,tempfile,os
 from collections import Counter
@@ -18,9 +19,9 @@ def join(o,a,b):
 def tgt(t,page):
     at=[i+1 for i,x in enumerate(page) if x==t]; return at[0] if len(at)==1 else None
 from settled import *
-def rule(base,p1,p2,page,M):
+def rule(base,p1,p2,page,M,earlier=()):
     def rows(s): return [(a,s[0][a-1]) for a in s[1]]
-    v,m=judge([rows(p1),rows(p2)],rows(base),M,lambda t: tgt(t,page))
+    v,m=judge([rows(p1),rows(p2)],rows(base),M,lambda t: tgt(t,page),earlier=earlier)
     return "now" if v==SETTLED else "ask" if v==REFUSED else m
 after={}
 def side(start,depth,letters):
@@ -65,6 +66,36 @@ def replay(pa,ra,path):
     return page,rows
 if HOW=="rebase": work=[(p[-1],tuple(after[a][b] for a,b in zip(p,p[1:])),p) for p in paths(D2)]
 else: work=[(s,l,(base,s)) for s,l in R.items()]
+def dropped():
+    """The work merged main in and repaired its rows in the merge, then made one more commit or none; the rebase drops the merge."""
+    n,bad=Counter(),[]
+    for (pa,ra),la in L.items():
+        for path in [(base,)]+paths(D2):
+            pb,rb=path[-1]; page=join(base[0],pa,pb)
+            if page is None or len(set(page))<len(page): continue
+            ub={r[0]:r for r in base[1]}; mine={r[0] for r in rb}; both={r[0]:r for r in ra+rb}
+            kept=[u for u in dict.fromkeys(r[0] for r in rb+ra) if u not in ub or u in mine and u in {r[0] for r in ra}]
+            merged=(page,tuple((u,page.index(both[u][2])+1,both[u][2]) for u in kept if both[u][2] in page))   # every row repaired
+            for more in [None]+[k for k in range(len(merged[1])) if len(merged[1])>1]+["add"]:
+                tip=merged if more is None else (page,merged[1][:more]+merged[1][more+1:]) if more!="add" else (page,merged[1]+(("last",1,page[0]),))
+                p,got=replay(pa,ra,path)
+                if p is not None: p=join(merged[0],p,tip[0])
+                if got is not None: got=join(addr(merged[1]),got,addr(tip[1]))
+                if p is None or got is None: n["git stops: a person writes it"]+=1; continue
+                if len(set(p))<len(p): continue
+                now=[int(x) for x in got]; early=[(a,t) for s in (*path,merged,tip) for _,a,t in s[1]]
+                v=rule((pa,[a for _,a,_ in ra]),(pa,[a for _,a,_ in ra]),(tip[0],[a for _,a,_ in tip[1]]),p,now,early if "earlier" in sys.argv else ())
+                means=Counter(t for _,_,t in tip[1]); stands=Counter(p[a-1] if a<=len(p) else None for a in now)
+                n["rebases"]+=1
+                if v=="ask": n["asked, "+("all right" if stands==means else "some wrong")]+=1; continue
+                put=stands if v=="now" else Counter(v[a] for a in now)
+                once={(a,t) for a,t in early}|{(a,t) for _,a,t in ra}
+                w=[a for a in now if (a,(p[a-1] if a<=len(p) else None) if v=="now" else v[a]) not in once]   # a row on a section that no version meant by it
+                miss=put!=means
+                n["WRONG" if w else "a row lost or doubled, each on a section that a version meant by it" if miss else "right"]+=1
+                if w: bad.append((la,path,more,p,now,dict(means),v))
+    print("dropped",D1,D2,dict(n)); [print("  ",*b) for b in bad[:SHOW]]
+if HOW=="dropped": dropped(); sys.exit()
 for (pa,ra),la in L.items():
     for (pb,rb),lb,path in work:
         page,got=replay(pa,ra,path)

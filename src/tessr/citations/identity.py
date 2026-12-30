@@ -2299,7 +2299,7 @@ class CitationJudge:
                     origins[meeting] = self._origin(entry, introducing(attribution), merging)
                 attributed.append((citation, attribution, entry))
         rewriting = self.rewriting
-        old = self._old_lines(tree, cited, rewriting) if rewriting is not None else OldLines()
+        old = OldLines()
         if any(len(line.versions) > 1 for line in old.lines.values()):
             self._settle(old, tree, table, judgements, entries, rewriting, moved)
         entered: dict[tuple[str, OldLine], _Origin] = {}
@@ -2318,21 +2318,8 @@ class CitationJudge:
             with leftout.passing():
                 read.append((one, self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)), moved)))
         attributed = [one for one, _ in read]
-        attributed, verdicts, readings = self._placed(sections, table, floors, attributed, [verdict for _, verdict in read])
-        for at, (citation, _, entry) in enumerate(attributed):
-            line = old.lines.get((citation.path, citation.line))
-            origin = entered.get((entry.entry_id, line)) if line is not None else None
-            if origin is not None:
-                plain, verdicts[at] = verdicts[at], _unsure(verdicts[at], entry)
-                with leftout.passing():
-                    verdicts[at] = self._chosen(plain, self._verdict(citation, line.wrote, entry, origin, moved), entry,
-                                                line, rewriting)
-            elif not missed.isdisjoint(old.names.get(citation.path, {citation.path})):
-                verdicts[at] = _unsure(verdicts[at], entry)
-        if rewriting is not None and rewriting.told.squash:
-            self._ask_repaired(verdicts, entries, tree, judgements, rewriting, old, moved)
-        if old.alike:
-            self._say_alike(old.alike, judgements, entries, rewriting)
+        verdicts, readings = self._settled(sections, table, floors, attributed, [verdict for _, verdict in read],
+                                            rewriting.told.tips if rewriting is not None and not rewriting.told.left else ()), {}
         return Report(self._mergeable(verdicts, [entry for *_, entry in attributed], judgements), [], readings)
 
     def _mergeable(self, verdicts: list[Verdict], entries: list[_Entry], judgements: dict[str, Judgement]) -> list[Verdict]:
@@ -2353,6 +2340,46 @@ class CitationJudge:
                 "E-CITE-STALE", citation.location, f"{citation.address} cannot be read in this branch: {ref} gave the document "
                 f"of {entry.entry_id} another name since the branch forked", f"the document of {entry.entry_id}",
                 f"another document at {judgements[key].entries[number].path}", names[key].merge_next, path=citation.path)))
+        return out
+
+    def _settled(self, sections: "_Sections", table: CitationTable, floors: dict[Citation, str | None],
+                 attributed: list[tuple[Citation, str, _Entry]], verdicts: list[Verdict],
+                 told: tuple[str, ...] = ()) -> list[Verdict]:
+        """A trial: every verdict on an Entry of a directory Registry by the one rule of `settled`."""
+        from . import settled
+        tree = sections.tree
+        if tree.commit is None or tree.label == LANDING:
+            return verdicts
+        granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
+        versions = settled.Versions(sections, lambda fact: settled._bare(granted(fact.identity)))
+        found: dict[tuple[str, str], dict[tuple[int, int], tuple[str, str | None, str | None]]] = {}
+        out = []
+        for (citation, _, entry), verdict in zip(attributed, verdicts, strict=True):
+            if entry.registry.is_file or floors[citation] == TREE or verdict.kind == SHALLOW:
+                out.append(verdict)
+                continue
+            slot = (citation.path, entry.entry_id)
+            if slot not in found:
+                data = tree.read_many([citation.path])[citation.path] or b""
+                tokens = sections.tokens(citation.path, table.blobs[citation.path], lambda data=data: data)[0]
+                found[slot] = versions.judged(entry, citation.path, entry.nodes.values(), tokens, data, told)
+            kind, title, to = found[slot][(citation.line, citation.start)]
+            address, now = citation.address, entry.nodes.get(sections.judge.state.as_declared(citation.address))
+            if kind == settled.SETTLED or kind == settled.STALE and to == address:
+                out.append(Verdict(citation, RESOLVES if now is not None else OUTSIDE, title, title, uncommitted=now is None))
+            elif kind == settled.STALE:
+                out.append(Verdict(citation, STALE, title, title, to, Diagnostic(
+                    "E-CITE-STALE", citation.location, f"{address} cites {_quote(title or '')}, which is at {to} now", to, address, STALE_NEXT,
+                    rewrites=(citation.rewritten(to, _follows(entry, Lineage(True, to, title or "", CHANGE))),), path=citation.path)))
+            elif to == "gone":
+                out.append(Verdict(citation, IDENTITY, title, None, None, Diagnostic(
+                    "E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(title or '')}, and nothing tells where it is",
+                    _quote(title or ""), "no such section", "if the section was renamed: tessr fix confirm " + address, path=citation.path),
+                    broken_at=address, broken_from=title, broken_to=now.title if now is not None else None, broken_body=verdict.broken_body))
+            else:
+                out.append(Verdict(citation, ASKED, title, None, None, Diagnostic(
+                    "E-CITE-STALE", citation.location, f"a section that this list cites moved, and the list was changed too",
+                    "a line that tells", address, "write each of these lines with the address you mean, and a word changed", path=citation.path)))
         return out
 
     def _placed(self, sections: "_Sections", table: CitationTable, floors: dict[Citation, str | None],

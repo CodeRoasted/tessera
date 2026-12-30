@@ -20,11 +20,16 @@ def expected(bases,fork):
             n[row]=f[row]+((alike if len(d)==len(sides) and len(set(d))==1 else sum)(d) if d else 0)
         if min(n.values(),default=0)>=0 and (rows:=[row for row in sorted(n) for _ in range(n[row])]) not in out: out.append(rows)
     return out
-def judge(bases,fork,now,to,before=SETTLED):
-    """`bases`: rows (address, title) of each settled base; `now`: the addresses of the list; `before`: the verdict of the version just before
+def judge(bases,fork,now,to,before=SETTLED,earlier=()):
+    """`bases`: rows (address, title) of each settled base; `now`: the addresses of the list; `before`: the verdict of the version just before;
+    `earlier`: in a work that git wrote again, the rows of every version that it had
     -> (verdict, {address: title} where it is stale)"""
     if before==REFUSED: return REFUSED,None                                          # a question lasts until its answer
-    if before==SETTLED and all(to(t)==a for b in bases for a,t in b): return SETTLED,None
+    if before==SETTLED and all(to(t)==a for b in bases for a,t in b):
+        # nobody wrote what git takes out: a row that an earlier version of the work held, with another meaning, came back
+        back={a for a,t in earlier if to(t)!=a}
+        came=[Counter(now)-Counter(a for a,_ in rows) for rows in expected(bases,fork) or [()]]
+        return (REFUSED if back and all(back&set(c) for c in came) else SETTLED),None
     ways=[rows for rows in expected(bases,fork) if all(to(t) is not None for _,t in rows)]
     one=len(bases)==1; now=list(now)
     def read(rows,ordered):
