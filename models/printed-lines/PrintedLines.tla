@@ -9,9 +9,11 @@
 (*                                                                          *)
 (* Two routes are followed here from start to end: a folder is declared     *)
 (* (its documents land, then the configuration, then the numbers start),    *)
-(* and provisional numbers become final. A reader does each act that the    *)
-(* line says, or skips them and runs its command at once. Meanwhile, others *)
-(* stage a file of theirs, begin a merge, or push to the remote.            *)
+(* and provisional numbers become final. The declaration is the first one   *)
+(* or a further one, beside agents' files that name what stood before, or   *)
+(* none. A reader does each act that the line says, or skips them and runs  *)
+(* its command at once. Meanwhile, others stage a file of theirs, begin a   *)
+(* merge, or push to the remote.                                            *)
 (*                                                                          *)
 (* WHAT IT PROVES, in every order, within the bounds of each run:           *)
 (* - Harmless. No line takes a file that it does not name into a commit,    *)
@@ -54,6 +56,9 @@ Files == 1
 Here == 2
 Away == 3
 Known == 4
+\* The agents' files may not exist.
+None == 0
+Places == {"docs", "conf", "agents", "entry"}
 
 (* THE LINE, FROM THE STATE ALONE *)
 Say(act, on) == [act |-> act, on |-> on]
@@ -62,18 +67,24 @@ Nothing == Line(<<>>, FALSE, "nothing")
 
 Finish(r) == IF r.merging /\ Broken # "the merge is not told" THEN <<Say("finish", "the merge")>> ELSE <<>>
 \* The acts that bring one change to main: its commit, then its landing.
-Commit(r, what) == IF r[what] = Files THEN <<Say("commit", what)>> ELSE <<>>
+\* The agents' files go with the configuration that they name.
+Waits(r, what) == r[what] = Files \/ (what = "conf" /\ r.agents = Files)
+Commit(r, what) == IF Waits(r, what) THEN <<Say("commit", what)>> ELSE <<>>
 Landing(r) ==
   IF Branch = "topic" THEN <<Say("land", "main")>>
   ELSE IF ~Remote THEN <<>>
   ELSE (IF r.seen THEN <<Say("merge", "origin/main")>> ELSE <<>>) \o <<Say("push", "main")>>
 Acts(r, what) == Finish(r) \o Commit(r, what) \o Landing(r)
 
+OnMain(r) == r.further \/ r.conf = Known \/ Broken = "the agents before a landing"
 Declared(r) ==
-  IF r.docs # Known /\ Broken # "one commit for both" THEN Line(Acts(r, "docs"), TRUE, "init")
+  IF r.agents # None /\ ~r.fresh /\ OnMain(r) THEN Line(<<>>, FALSE, "setup agents")
+  ELSE IF r.docs # Known /\ Broken # "one commit for both" THEN Line(Acts(r, "docs"), TRUE, "init")
   ELSE IF r.conf # Known THEN Line(Acts(r, "conf"), TRUE, "init")
   ELSE IF ~r.ledger THEN Line(<<>>, FALSE, "converge")
   ELSE IF ~r.numbered THEN Line(<<>>, FALSE, "adopt --plan")
+  ELSE IF r.agents = None THEN Line(<<>>, FALSE, "setup agents")
+  ELSE IF r.agents # Known THEN Line(Acts(r, "agents"), FALSE, "nothing")
   ELSE Nothing
 Numbered(r) ==
   IF ~r.final THEN Line(<<>>, FALSE, "sync")
@@ -84,8 +95,10 @@ Next1(r) == IF Route = "declare" THEN Declared(r) ELSE Numbered(r)
 Start ==
   IF Route = "declare"
   THEN [docs : {Files, Known}, conf : {Files}, entry : {Known}, ledger : {FALSE}, numbered : {FALSE}, final : {TRUE},
+        further : BOOLEAN, agents : {None, Known}, fresh : {FALSE},
         merging : BOOLEAN, behind : {FALSE}, seen : {FALSE}, other : {"clean", "staged"}]
   ELSE [docs : {Known}, conf : {Known}, entry : {Files, Known}, ledger : {TRUE}, numbered : {TRUE}, final : {FALSE},
+        further : {FALSE}, agents : {Known}, fresh : {TRUE},
         merging : BOOLEAN, behind : {FALSE}, seen : {FALSE}, other : {"clean", "staged"}]
 Init ==
   /\ s \in {r \in Start : Remote \/ r.behind = FALSE}
@@ -97,8 +110,9 @@ Init ==
 Made == IF Branch = "main" /\ ~Remote THEN Known ELSE Here
 \* The commit hook refuses a declaration beside a document that has no number and has not landed.
 HookPasses(what) == ~(what = "conf" /\ s.docs # Known)
-Holds(what) == [r \in DOMAIN s |-> IF r = what THEN Made ELSE s[r]]
-Moved(to) == [r \in DOMAIN s |-> IF r \in {"docs", "conf", "entry"} /\ s[r] = Here THEN to ELSE s[r]]
+With(what) == IF what = "conf" THEN {"conf", "agents"} ELSE {what}
+Holds(what) == [r \in DOMAIN s |-> IF r \in With(what) /\ s[r] = Files THEN Made ELSE s[r]]
+Moved(to) == [r \in DOMAIN s |-> IF r \in Places /\ s[r] = Here THEN to ELSE s[r]]
 
 Done(new, harm) ==
   /\ s' = new /\ wrong' = wrong \cup harm
@@ -122,13 +136,14 @@ Do ==
 Command == IF line.run # "nothing" THEN line.run ELSE "sync"
 Fetched(r) ==
   IF line.fetch \/ (Remote /\ Command = "sync")
-  THEN [q \in DOMAIN r |-> IF q \in {"docs", "conf", "entry"} /\ r[q] = Away THEN Known
+  THEN [q \in DOMAIN r |-> IF q \in Places /\ r[q] = Away THEN Known
                            ELSE IF q = "seen" THEN r.behind ELSE r[q]]
   ELSE r
 Ran(r) ==
   CASE Command = "converge" /\ r.conf = Known -> [r EXCEPT !.ledger = TRUE]
     [] Command = "adopt" /\ r.ledger /\ r.docs = Known -> [r EXCEPT !.numbered = TRUE]
     [] Command = "sync" /\ ~r.final -> [r EXCEPT !.final = TRUE, !.entry = Files]
+    [] Command = "setup agents" /\ (r.further \/ r.conf = Known) -> [r EXCEPT !.agents = Files, !.fresh = TRUE]
     [] OTHER -> r
 Printed(r) ==
   IF Command = "adopt --plan" /\ r.ledger /\ ~r.numbered THEN Line(<<>>, FALSE, "adopt")
@@ -150,7 +165,10 @@ Meddle ==
      \/ Remote /\ ~s.behind /\ s' = [s EXCEPT !.behind = TRUE]
   /\ UNCHANGED <<line, asked, wrong>>
 
-Arrived == /\ s.docs = Known /\ s.conf = Known /\ s.entry = Known /\ s.ledger /\ s.numbered /\ s.final
+\* A last landing that no command follows is known here at the next fetch, whoever makes it.
+Landed == {Away, Known}
+Arrived == /\ s.docs = Known /\ s.conf = Known /\ s.ledger /\ s.numbered /\ s.final
+           /\ s.agents \in Landed /\ s.fresh /\ s.entry \in Landed
 Over == line.said = <<>> /\ line.run = "nothing" /\ UNCHANGED vars
 Next == Do \/ Run \/ Meddle \/ Over
 Spec == Init /\ [][Next]_vars /\ WF_vars(Do) /\ WF_vars(Run)
