@@ -1130,7 +1130,7 @@ class Allocator:
             registry = self.state.registries.get(key) or self.state.names
             for commit, parent in self._unsettled[key]:
                 taken = self._taken(key, commit, parent)
-                for number in sorted(self._given[commit].places):
+                for number in sorted(self._given[commit].given.places):
                     (held if number in taken else stands).append(registry.entry_id(number))
         return stands, held
 
