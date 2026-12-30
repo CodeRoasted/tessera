@@ -741,8 +741,8 @@ stopped for editing a section nobody cites.
     one step from `Two` to `Four` that a squash makes of a branch.
   - **`<body>` is not compared.** It is the body hash before the step, as 0.1.0.dev7 wrote it. So the lines of dev7 stay
     read, and dev7 reads the new ones. It can still ask, where one line answers several steps.
-  - **Two silences come with it**, both in the guide: the page changes after the answer and before its commit; a branch
-    is merged while its own check still asks, with an answer that it held before.
+  - **Two silences come with it**, both in the guide: the page changes after the answer and before its commit; two
+    branches are merged while the check of one still asks, and an answer that either holds ends the question.
   - **What breaks if this is wrong.** Three other keys fail in the model. The two titles alone answer for ever. An answer taken where
     the title stands twice, merged with a branch that put a namesake above, gives the Citation to the namesake. With
     the text before the step, a stub's `To be written.` comes back and is answered by an old line; and a branch that edits a

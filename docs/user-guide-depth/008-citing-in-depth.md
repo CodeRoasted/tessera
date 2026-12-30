@@ -1578,7 +1578,7 @@ before the step, the title now, and the body hash before the step.
 A′, t′, body before the step) for the Address A that held the node before the step. The section is then the node of A′
 whose title is t′. When A′ is the Entry, it ends at the Entry. When A′ is `-`, it ends dropped.
 
-- An answer is tried first.
+- Where the answers and the moves that one version brings lead to two sections, you are asked.
 - A move is keyed by its addresses and titles, never by a commit, and is read as an answer is: from the step that breaks
   to the first version that holds the line. It changes nothing in a tree that holds no such step.
 - Only T's own Moves file counts. A move on another branch covers nothing here until T merges it.
@@ -1596,8 +1596,8 @@ Tessera says nothing in these cases, and the Citation can be wrong:
   and the text. One step is a commit, a branch merged into `main`, and `main` merged into your branch: swap two titles in
   two commits, and whoever merges them sees one swap.
 - **The page changes after your answer, before you commit it.** Commit the answer with the change that it answers for.
-- **A branch is merged while its own check still asks**, and it holds an older answer for the same section. Merge a branch
-  whose check passes.
+- **Two branches are merged while the check of one still asks.** An answer that either holds for the same section can end
+  the question, though it was given for another change. Merge what `check` passes.
 - **The page changes before the line has its first commit.** Nothing records what stood at the Address when you typed it.
   Commit the line, then change the page.
 - **A rebase, a squash or a reset that nobody tells to `check`.** A line then means what its Address holds in the new

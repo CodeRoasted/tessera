@@ -35,8 +35,8 @@
 (*   before any commit: nothing records what stood between.                 *)
 (* - "an answer not committed first". The page changes after the answer and *)
 (*   before its commit: the same.                                           *)
-(* - "a branch that asks is merged". It holds an answer for the section,    *)
-(*   given before, and the merge sees one step.                             *)
+(* - "a branch that asks is merged". An answer that either branch holds     *)
+(*   can end its question, for another change than the one it was given for.*)
 (* - A line that cites a draft is not judged until the draft has a number.  *)
 (*                                                                          *)
 (* WHAT IT TAKES FOR GRANTED.                                               *)
@@ -74,7 +74,8 @@
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 
 CONSTANTS
-  Starts,     \* the pages a history can begin with, two sections with one text, "stubs", each its own, "own", or none, "items"; or "one" section
+  Starts,     \* the pages a history can begin with: two sections with one text, "stubs", each its own, "own", or none, "items";
+              \* "one" section, one retitled and not committed yet, "away", or one that a line cites already, "cited"
   Drafted,    \* TRUE: the page begins as a draft, with no number
   MaxActs,    \* how many acts
   MaxCommits, \* how many commits
@@ -110,7 +111,7 @@ Texts(id) == {1, 10 + id}   \* what a new section holds: a stub's text, or one o
 Page(s) == [head |-> 1, secs |-> CASE s = "stubs" -> <<Sec(1, 1), Sec(2, 1)>>
                                    [] s = "own"   -> <<Sec(1, 11), Sec(2, 12)>>
                                    [] s = "items" -> <<Sec(1, 0), Sec(2, 0)>>
-                                   [] s = "one"   -> <<Sec(1, 11)>>]
+                                   [] s \in {"one", "away", "cited"} -> <<Sec(1, 11)>>]
 Strange == [head |-> 9, secs |-> <<Sec(8, 18), [id |-> 9, title |-> 1, text |-> 19]>>]   \* its second section has a title of ours
 
 Tip  == heads[on]
@@ -128,13 +129,14 @@ Past(to) == [addr |-> 1, from |-> 1, at |-> 1, to |-> to, text |-> 1, n |-> 1]
 Init ==
   \E s \in Starts, past \in {{}} \cup IF Old THEN {{Past(1), Past(2)}} ELSE {} :
     LET at == IF Drafted THEN Draft ELSE "a"
-        t  == [files |-> [n \in Places |-> IF n = at THEN Page(s) ELSE Nil], at |-> at, relinks |-> {}, line |-> NoLine,
-               answers |-> past]
+        t  == [files |-> [n \in Places |-> IF n = at THEN Page(s) ELSE Nil], at |-> at, relinks |-> {},
+               line |-> IF s = "cited" THEN [addr |-> 1, by |-> 1] ELSE NoLine, answers |-> past]
     IN /\ commits = <<[tree |-> t, first |-> 0, second |-> 0]>>
-       /\ heads = [main |-> 1, work |-> 1] /\ on = "main" /\ tree = t
+       /\ heads = [main |-> 1, work |-> 1] /\ on = "main"
+       /\ tree = IF s = "away" THEN [t EXCEPT !.files[at].secs[1].title = 2] ELSE t
        /\ record = IF Drafted THEN [last |-> "", docs |-> {}, heads |-> {}]
                    ELSE [last |-> "a", docs |-> {Page(s)}, heads |-> {1}]
-       /\ meant = 0 /\ acts = 0
+       /\ meant = (IF s = "cited" THEN 1 ELSE 0) /\ acts = 0
 
 (* -------------------- the page, from version to version -------------------- *)
 
@@ -428,13 +430,14 @@ Joined ==
       pages == IF Part(mine) = Part(base) THEN theirs ELSE mine
   IN [files |-> pages.files, at |-> pages.at, relinks |-> mine.relinks \cup theirs.relinks, answers |-> mine.answers \cup theirs.answers,
       line |-> IF mine.line = base.line THEN theirs.line ELSE mine.line]
-(* Not merged here: a branch where the accepted silence was met, which goes with it; and one that brings an answer and still asks. *)
+(* Not merged here: a branch where the accepted silence was met, which goes with it; and one that still asks, where either holds
+   an answer. *)
 Mergeable(c) ==
   LET t == commits[c].tree
       j == TLCEval(Judge(t, c))
   IN t.line.addr = 0 \/ t.at = Draft \/ "exchanged in one step" \in Limits
      \/ /\ ~j.taken
-        /\ t.answers = {} \/ j.kind = "silent" \/ "a branch that asks is merged" \in Limits
+        /\ commits[Tip].tree.answers \cup commits[heads[Other]].tree.answers = {} \/ j.kind = "silent" \/ "a branch that asks is merged" \in Limits
 Land(kind) ==
   LET base == commits[Fork].tree
       theirs == commits[heads[Other]].tree
