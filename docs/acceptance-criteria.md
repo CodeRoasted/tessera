@@ -19827,9 +19827,10 @@ Decided, not built: the grant.
 - **The case met first.** `docs/adr`, declared `{n:04}-{title}.md`, holds `0001-a.md`, `0002-b.md` and `0003-c.md`,
   adopted, and `ADR-004-queue.md`. `tessr mint adr "Search"` gives `ADR-5`, exit 0, and says once `ADR-4 is not given:
   docs/adr/ADR-004-queue.md holds it in its name`. Where two files or more hold it, the one line names each, in byte
-  order: `ADR-4 is not given: docs/adr/0004-queue.rst and docs/adr/ADR-004-queue.md hold it in their names`. The mint
-  gives `ADR-5` too with `0004-queue.rst`, `archive/0004-queue.md` under `candidates = "named"`, `0004a-queue.md`, and
-  two files that state 4 and are excluded. With `img-4.png` alone it gives `ADR-4`.
+  order: `ADR-4 is not given: docs/adr/0004-queue.rst and docs/adr/ADR-004-queue.md hold it in their names`, and for
+  three `a, b and c hold it in their names`. The mint gives `ADR-5` too with `0004-queue.rst`, `archive/0004-queue.md`
+  under `candidates = "named"`, `0004a-queue.md`, and two files that state 4 and are excluded. With `img-4.png` alone it
+  gives `ADR-4`.
 - **Every act.** An adoption of a file that states no number gives `ADR-5` there. So does the commit hook's adoption
   under `policy.adopt_on_commit`, a validation of a draft, and the `--plan` of each. In Local mode the local branch is
   read.
@@ -19865,12 +19866,12 @@ Decided, not built: the adoption.
   {n:04}-{title}.md does not read: docs/adr/ADR-004-queue.md holds 4`. Its `next:` is `to take each number from its
   name: candidates = "numbered" in [registries.adr.storage]; if it is no record: exclude it in
   registries.adr.storage.exclude; if it is a record of another number: tessr adopt docs/adr/ADR-004-queue.md --plan`.
-  Over 52 such files it is still one line. The commit hook's adoption leaves them aside too, and so does `tessr adopt
-  --provisional docs/adr`, with the same line. `tessr check` and the hook refuse such a file `E-ENTRY-UNREGISTERED`, its
-  message ends `; its name holds 4`, and its `next:` is that choice.
+  Over 52 such files it is still one line. The commit hook's adoption leaves them aside too. `tessr check` and the hook
+  refuse such a file `E-ENTRY-UNREGISTERED`, its message ends `; its name holds 4`, and its `next:` is that choice.
 - **By its own path.** `tessr adopt docs/adr/ADR-004-queue.md` gives it the next number, which is not 4, and prints
-  `(not numbered: the name holds 4)`. With `--provisional` it drafts the file, with the same words. No command prints
-  `E-ADOPT-NAME-NUMBER`, and `setup detect` prints no `rename:` line.
+  `(not numbered: the name holds 4)`. With `--provisional` it drafts the file, with the same words; over a folder,
+  `--provisional` stays refused `E-CLI-USAGE`. No command prints `E-ADOPT-NAME-NUMBER`, and `setup detect` prints no
+  `rename:` line.
 - **Once adopted.** `adr003-y.md`, bound as `ADR-3` under `"numbered"` and moved to `adr009-y.md`, is refused
   `E-ENTRY-NAME`. Moved to `queue.md`, it stays `ADR-3` and `tessr check` exits 0.
 - **Another number first, the declaration after.** `ADR-004-queue.md` is adopted by its path as `ADR-7`, then
