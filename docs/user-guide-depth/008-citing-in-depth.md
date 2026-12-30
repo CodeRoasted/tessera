@@ -1325,14 +1325,13 @@ the same work refuses it, and `check` told O does not. When your Default branch 
 item that moved, the merge asks about your row. `check` told O knows that the row is yours, and `tessr fix --was`
 repairs it.
 
-O is told in one of four ways:
+O is told in one of three ways:
 
 | What tells it | Which trees |
 |---|---|
 | `--was <commit>`, given once, on `tessr check`, `tessr fix` and `tessr fix renumber` | the tree the command judges, its lines not yet committed included |
 | the `post-rewrite` hook, from what git tells it and keeps: the tip your branch had, dropped commits included (UGD-7.3) | `HEAD`, once, when the rebase or the amend is made |
 | `SQUASH_MSG`, which `git merge --squash` writes, its first line `Squashed commit of the following:` | the staged tree and the working tree, until a commit, a switch of branch or a `git reset` with no path; never during a merge |
-| the reflog, when your branch went back from O to an earlier commit, as `git reset HEAD~2` does | the lines a commit writes, in the `pre-commit` hook alone, which tells you and does not refuse |
 
 Each head of the commits `SQUASH_MSG` lists is an O of its own. A shape that two of them hold in one file is matched for
 neither, and the notice gives that as its reason, unless both hold the same lines, written by the same commits. A commit
@@ -1350,17 +1349,10 @@ The `post-merge` hook judges the squash as soon as it is staged, while `SQUASH_M
 of it, `git stash`, `git switch` and a `git reset` with no path remove that file. What is left is then read as your new
 writing, unless you run `tessr check --tree staged --was <branch>`, with the branch you squashed.
 
-After a `git reset`, the reflog is read by its commit ids alone. Without one, on a detached `HEAD`, once a rebase has
-followed the reset, or while a rebase, a merge, a squash, a cherry-pick, a revert or a `git am` is in progress, nothing
-is told, and `--was` asks. So it is after a reset to a commit your branch did not hold, as `git reset main` once `main`
-has moved on. The message names the Address to write in each line, as it is in that commit. `tessr fix --was <O>`
-repairs them all at once, the lines you chose to keep included.
-
-After several resets, each line is compared with the last commit you left that holds it, at its place among as many
-lines alike. The commit that left it there had been compared with the older ones, unless it was made with `--no-verify`,
-or by a cherry-pick or a merge: nobody was asked then, and nobody is now. Rows alike that no commit you left matches are
-named by the notice above. A commit that writes none of the lines you left is not compared at all. So a line you were
-told about, whose correction you then reset, is not told again: your branch still holds it as it was told.
+**After a `git reset`, nothing is said.** You go back over some commits, insert a section, and commit it all: a line you
+wrote before can then name another section, and no check says it. Ask for it: `tessr check --tree staged --was ORIG_HEAD`
+just after the reset, and `tessr check --was <the commit you left>` once you have committed. `git reflog` shows that
+commit. `tessr fix --was` with the same commit repairs the lines it names.
 
 Told nothing, `check` reads the commits as they stand: a line means what its Address held in the commit that now brings
 it. CI reads them so, and so does your clone after a cherry-pick, a revert or `git am`. UG-10.2 gives the command for

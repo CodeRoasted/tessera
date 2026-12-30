@@ -805,8 +805,7 @@ setuid program of root's runs root's commands, whichever account started it.
       readable only where it holds nothing but what git writes in one.
     - **Nothing of what is refused comes out.** No byte of it is in a document, an answer, a message, a log, a view, a
       scratch file, a record of the Derived index, a git object that `tessr` writes or a Ledger. A read that is refused
-      ends the command, and is never taken for a file that is absent. A reflog is apart: what it would tell is said not
-      to be checked, and the commit goes on, as for a user who cannot read it (ADR-6.2).
+      ends the command, and is never taken for a file that is absent.
     - **Root's `tessr` reads no git object from its file.** Another account can have written it, and git alone reads
       these formats for root.
     - **`tessr` asks git for no text that git reads by a path.** Where root's `tessr` needs what git makes of a file, by

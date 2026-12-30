@@ -2026,11 +2026,8 @@ staged. It runs the `post-rewrite` hook
 once a rebase or an amend is made. Each hook runs its own command,
 `tessr system <hook>`, since git does not tell a hook which hook it is.
 
-- `tessr system pre-commit` judges the staged tree, as section 3 describes. After a `git reset`, it also tells you which
-  of the lines you commit again name another section now (UGD-8.3). It does not refuse the commit for them.
-  - Whatever it cannot read for that, a reflog or an old commit, it says so and lets the commit go on: `tessr:
-    notice[rewrite]: what a git reset may have moved is not checked:` and the cause, then `  next: if you reset this
-    branch: tessr check --was <the commit you left>`.
+- `tessr system pre-commit` judges the staged tree, as section 3 describes. After a `git reset`, it does not say
+  which of the lines you commit again name another section now: `tessr check --was` tells it (UGD-8.3).
 - `tessr system pre-merge-commit` judges the merge's staged tree the same way, against `HEAD`, and refuses the merge on
   a finding that tree decides: a conflict marker, a row union keeping a number twice, an Address never allocated. It
   gives no verdict that reads the commit that wrote a line: neither the identity of a cited section nor the landing
