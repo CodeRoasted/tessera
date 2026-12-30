@@ -259,18 +259,11 @@ may filter on and what each filter leaves, with no text.
   landing no convergence has run, and the chain is what creates the ledgers and validates what landed. **What breaks
   if this is wrong:** `land .tessera/registries.toml on the default branch`, the line these commands printed, names
   no command to run, and a line per command would give one state as many routes as there are commands.
-- *Amended* on 2026-12-07 (RUL-200): **the two rows off the Default branch are lines of
-  section 2.24.7's grammar, and their words name what `tessr init` does.** The rows read as the table above writes
-  them. After a command line, `, then ` reads `; then `, and the command the landing leads to follows `: `, as row 1
-  of section 2.24.7's table of 2026-11-27 rules every landing line. The words before that `: ` are `set up this
-  clone`, which say what `tessr init` does there, whichever command printed the line. The line built says `and run it
-  again`, true of `tessr init` alone: `tessr setup declare`, the commit hook, and every command refused
-  `E-CONFIG-SOURCE` print the same line, and none of them is the command it names.
-  - **What breaks if this is wrong.** Written with `, then git fetch …`, the line is refused by AC-467's judge as a
-    command in its prose: its one clause opens with a command word and goes on in words, so it is no command line,
-    and nothing pastes. Written `run it again`, the words a reader refused `tessr mint` reads name the mint, and the
-    command after them is `tessr init`: an agent that trusts the words re-runs the mint, refused again until the
-    chain has run.
+- **The two rows off the Default branch are lines of section 2.24.7's grammar** (RUL-200). The words that introduce
+  their last command are `set up this clone`, which say what `tessr init` does there whichever command printed the line:
+  `tessr setup declare`, the commit hook and every command refused `E-CONFIG-SOURCE` print it, and none of them is the
+  command it names. **What breaks if this is wrong:** told `run it again`, an agent refused `tessr mint` re-runs the
+  mint, refused again until the chain has run.
 - *Amended* on 2026-12-06 (RUL-200): **a declaration's line is that line too, and `init`
   names what is left to adopt.**
   - **One order before the first landing.** While the Default branch, as last fetched, holds no configuration, the
