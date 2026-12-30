@@ -169,8 +169,8 @@ discover it at merge.
       pushed again at once, the same commit on the same lease, and judged as the first was; refused again, its own words
       refuse the command. The read-back decides, never git's words: the words only spare the second push where they
       already name a refusal that cannot pass, `E-ALLOC-REMOTE-RULESET` and `E-ALLOC-REMOTE-ARCHIVED`, and words a git
-      release or a translated server writes otherwise cost one more push, never a wrong verdict. The second push is made
-      only within the retry budget, and a lost race in it is retried as any other.
+      release or a translated server writes otherwise cost one more push, never a wrong verdict. A lost race in the
+      second push is retried as any other.
       - **Not chosen: a list of git's transient words.** The retry would stop, silently, the day a git release or a
         server's locale words the failure otherwise, and the list would grow with every transient refusal git has.
       - **Not chosen: retrying a refusal until the budget passes.** A ruleset that refuses every push would make each
@@ -182,11 +182,10 @@ discover it at merge.
 
       *Amended* again on 2026-12-15 (built on 2026-12-15; AC-520, AC-246): **the second push belongs to its attempt,
       and a publication has it too.**
-      - **"Within the retry budget" reads as within the attempt the bound counts** (*The bound*, below). The second
-        push is made whatever time the write has taken: its two pushes are one attempt, and a race the second loses
-        is one lost attempt. Only git's words and the mode spare it: words that name `E-ALLOC-REMOTE-RULESET` or
-        `E-ALLOC-REMOTE-ARCHIVED`, and Local mode, which pushes nothing. Whether a refused write is pushed twice
-        never depends on the clock.
+      - **The second push is made whatever time the write has taken** (*The bound*, below): its two pushes are one
+        attempt, and a race the second loses is one lost attempt. Only git's words and the mode spare it: words that
+        name `E-ALLOC-REMOTE-RULESET` or `E-ALLOC-REMOTE-ARCHIVED`, and Local mode, which pushes nothing. Whether a
+        refused write is pushed twice never depends on the clock.
       - **Not chosen: the seconds since the write's first push.** With `TESSR_MINT_RETRY_SECONDS` set to `0`, which
         bounds a write by its count of lost attempts alone (AC-520), no write would ever get its second push. And a
         write that has lost races for the whole budget, the write that meets concurrent pushes, would refuse at a
