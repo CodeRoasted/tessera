@@ -1119,50 +1119,38 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 ### 2.7. The knowledge folder: where it is, what it trusts, how it is imported, how old it is
 
 - **No serving and no authentication.** The file is what moves. Tessera runs no listener, fetches no URL and holds no
-  credential. A team's CI exports, signs and publishes its file wherever its company stores artifacts, under that
-  storage's access control, and an agent's deployment downloads the files it may read into its knowledge folder.
-- **Where the engine finds its source.** Inside a clone it serves the clone, as today, and a knowledge folder named by
-  `--kb` there is refused `E-KB-IN-CLONE`, its `next:` to run outside the clone or to cite the other repository through
-  a scope (ADR-33). Outside a clone it serves, in this order: the folder `--kb <dir>` names on the command; else the
-  folder `TESSR_KB_DIR` names; else the clone ADR-37.2.3 finds below the working directory; else `.tessera/kb/` in the
-  working directory or its nearest ancestor that holds one. With none of them, a command is refused as it is today, its
-  `next:` naming the knowledge folder too. Inside a clone `TESSR_KB_DIR` is not read.
+  credential. A team's CI exports, signs and publishes its file under its storage's access control, and an agent's
+  deployment downloads the files it may read into its knowledge folder.
+- **Where the engine finds its source** (AC-581). An engine serves one source, chosen when it starts:
+  1. the folder that `--kb <dir>` names, inside a clone too: the clone's own engine is neither started nor read;
+  2. inside a clone, the clone. `TESSR_KB_DIR` is not read there: a variable set for every command would change a
+     clone's source with no word on the line that starts it. `tessr status` prints the clone's mode;
+  3. outside a clone, the folder `TESSR_KB_DIR` names; else the clone ADR-37.2.3 finds below the working directory;
+     else `.tessera/kb/` in the working directory or its nearest ancestor that holds one. With none, a command is
+     refused, its `next:` naming the knowledge folder too.
+
   Whose folder is read so, whose cache folder, and where no link is followed: ADR-40.2.9; for root, ADR-3.2.2.
-  *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-581): **`--kb` is an option of two commands**, `tessr system mcp` serving, so an MCP
-  client's configuration names its folder on the line it starts, and `tessr kb import`, which names the engine it
-  sends a file to. Every other command reads `TESSR_KB_DIR` or the folder found: an option on each read would add a
-  line to the help and a row to ADR-31.2.5 for each command, for what one variable already says.
-  *Amended* on 2026-12-15 (built on 2026-12-15, AC-581): **an explicit `--kb` wins over the clone.** `tessr system
-  mcp --kb <dir>` serves the folder it names, and `tessr kb import --kb <dir>` sends its file to that folder's engine,
-  wherever they start, inside a clone too: the clone's own engine is neither started nor read. An engine still serves
-  one source, chosen when it starts: the `--kb` of the line that starts it first, then the place it starts in.
-  `TESSR_KB_DIR` stays unread inside a clone: a variable set for every command would change a clone's source with no
-  word on the line that starts it. No notice names the variable there, as none was built: `tessr status` prints the
-  clone's mode, which says what is served. `E-KB-IN-CLONE` stays for what names no folder: `import` sent to a clone's
-  engine, by the door or by `tessr kb import` with no `--kb`; and `tessr kb merge` run with no folder inside a clone.
-  The import's `next:` is one action, chosen by the door that sent it (ADR-26.2.24.7; amended again on 2026-12-15,
-  built on 2026-12-15, AC-581), its command after a clause of prose since the engine cannot name the folder (AC-39): `start a
-  door on the knowledge folder: tessr system mcp --kb <folder>` for the MCP door, and `send the file to the knowledge
-  folder: tessr kb import <path> --kb <folder>` for the command, `<path>` the path it sent, quoted as a shell operand. Where ADR-12.2 says that `import` is refused in a clone, it means a door
-  that serves a clone.
-  - **Why.** An MCP client starts a door in the session's working directory, which is a clone whenever an agent works
-    in a repository of its own. With the refusal, such a session reads no knowledge base at all: the door exits
-    before its handshake, and the client reports only a closed connection. Two doors, one per source, each named in
-    the client's configuration, give the session both.
-  - **Not chosen: one door serving the clone, and the folder's parts as foreign scopes.** One engine would answer
-    from a clone's judgement and from a view judged at its export, which section 2.6 keeps apart, and resolving a
-    Scope against an exported file is a design of its own (ADR-33). **Nor the refusal, with a launch line that
-    changes directory first**: that line has no form every platform runs, and its failure reaches the session with
-    no code.
+  - **Four commands take `--kb`**: `tessr system mcp` when it serves, `tessr kb import`, which names the engine it sends
+    a file to, `tessr system engine status` and `tessr system engine stop`. Every other command reads `TESSR_KB_DIR` or
+    the folder found: the option on each read would say again what one variable says.
+  - **`E-KB-IN-CLONE`** refuses what names no folder: `import` sent to a clone's engine, by the door or by `tessr kb
+    import` with no `--kb`, and `tessr kb merge` run with no folder inside a clone. The import's `next:` is one action,
+    chosen by the door that sent it (ADR-26.2.24.7): `start a door on the knowledge folder: tessr system mcp --kb
+    <folder>` for the MCP door, and `send the file to the knowledge folder: tessr kb import <path> --kb <folder>` for
+    the command, `<path>` the path it sent, quoted as a shell operand. A door that serves a folder takes `import`,
+    inside a clone too (ADR-12.2).
+  - **Why `--kb` wins over the clone.** An MCP client starts a door in the session's working directory, a clone whenever
+    an agent works in a repository of its own. Two doors, one per source, each named in the client's configuration, give
+    the session both. Refused, the door exits before its handshake, and the client reports only a closed connection.
+  - **Not chosen: one door serving the clone, and the folder's parts as foreign scopes**, which would mix a clone's
+    judgement with a view judged at its export (section 2.6). **Nor a launch line that changes directory first**: it
+    has no form every platform runs, and its failure reaches the session with no code.
   - **What breaks if this is wrong.** A door given a wrong `--kb` inside a clone answers from that folder while the
-    agent works in the clone, and an Address the clone holds may read as one the folder does not. Every answer over
-    an import carries `knowledge_base`, the door's `instructions` name the parts, and `check` is refused
-    `E-KB-READONLY`, so no answer passes for the clone's. Kept, the refusal shuts every agent that works in a
-    repository of its own out of every knowledge base.
-- **The folder is never written.** It may be a read-only mount. The engine of a knowledge folder keeps its
-  `engine.json` and its import cache under the user's cache directory (`$XDG_CACHE_HOME`, else `~/.cache`;
-  `%LOCALAPPDATA%` on Windows), in `tessera/kb/<id>/`, `<id>` the first 16 hex digits of the SHA-256 of the folder's
-  resolved path.
+    agent works in the clone. Every answer over an import carries `knowledge_base`, the door's `instructions` name the
+    parts, and `check` is refused `E-KB-READONLY`, so none passes for the clone's.
+- **The folder is never written.** It may be a read-only mount. Its engine keeps `engine.json` and its import cache
+  under the user's cache directory (`$XDG_CACHE_HOME`, else `~/.cache`; `%LOCALAPPDATA%` on Windows), in
+  `tessera/kb/<id>/`, `<id>` the first 16 hex digits of the SHA-256 of the folder's resolved path.
 - **The trust file**, `trust.toml` in the folder, written by whoever deploys the agent:
 
   ```toml
@@ -1173,9 +1161,6 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   [teams.platform]
   key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI… platform-ci"
   scopes = ["platform", "billing"]
-
-  [teams.docs]
-  key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI… docs-ci"
 
   [files."legacy.kb.zip"]
   trusted = true
@@ -1189,118 +1174,82 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   ```
 
   - `[teams.<team>]` pins one team's OpenSSH Ed25519 public key. `scopes`, optional, names the scopes, as exported,
-    whose parts that key may sign; a part signed by a key whose `scopes` leave out its scope is refused
-    `E-KB-SIGNATURE`.
+    whose parts that key may sign; a part it signs outside them is refused `E-KB-SIGNATURE`.
   - A part is imported when one pinned key verifies its signature (ADR-38, section 2.2), and that key's
     team is its publisher. A file none of whose parts is signed is refused `E-KB-SIGNATURE`, unless `[files."<name>"]`
     marks it `trusted = true`, which applies to files of the folder alone, never to a file imported by hand.
   - `[files."<name>"]` renames the file's part with `scope`, and `[files."<name>".parts.<scope>]` a part of a merged
     file, keyed by the scope it was exported as; `same_repository = true` keeps two parts of one identity, as the
-    merge's record states. `home` is that record's home scope.
-    *Amended* (decided on 2026-12-14; built on 2026-12-15, AC-583): `<name>` is a file's whole name, ending
-    `.kb.zip`. A key
-    that does not end so is refused `E-KB-TRUST`, naming the line, its `next:` the name of the folder's file it begins,
-    if one does: a key that matched nothing was ignored, and the file it meant was refused later for a reason the key
-    had answered. A key of the right form that names no file of the folder does nothing, so a file left out by taking it
-    from the folder needs no edit of the trust file (ADR-38.2.6).
+    merge's record states. `home` is that record's home scope. `<name>` is a file's whole name, ending `.kb.zip`:
+    another is refused `E-KB-TRUST`, naming the line, its `next:` the name of the folder's file it begins, if one does.
+    A name of the right form that is no file of the folder does nothing (ADR-38.2.6).
   - `[mcp]` sets the door's bounds as `.tessera/registries.toml`'s table of that name does for a clone (UGD-6), with
     the same keys and ranges; without it the door's defaults hold.
-  - `max_load_bytes`, optional, bounds what one member may inflate to, as `--max-load-bytes` does on the commands
-    (section 2.3).
-  - `not_before`, optional, refuses a part whose commit's date is older, `E-KB-STALE`, naming both dates. A signature
-    proves who built a file, not that it is the newest; the date is compared with the file's, never with a clock.
+  - `max_load_bytes`, optional, bounds what one member may inflate to (section 2.3).
+  - `not_before`, optional, refuses a part whose commit's date is older, `E-KB-STALE`, naming both dates: a signature
+    proves who built a file, not that it is the newest. The date is never compared with a clock.
   - A key the schema does not declare, a team with no key, and a key line that is not Ed25519 are refused
     `E-KB-TRUST`, naming the line, and nothing is served.
-  - *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-583): **a folder that holds no `trust.toml` is refused
-    `E-KB-TRUST`**, its location
-    the trust file's path, its `next:` to place the deployment's trust file there, and nothing is served. Without
-    it no key is pinned and no file is trusted, so no file could ever be served; refusing each file
-    `E-KB-SIGNATURE` would send the deployer to N signatures for the one file missing.
-  - *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-578 and AC-583): **a folder that serves no part is
-    refused `E-KB-EMPTY`**, at every row that
-    reads a part, `status` and the door's `import` excepted: its location the folder, its `found` each refused file
-    with its code in name order, or `no *.kb.zip file` when it holds none, its `next:` `tessr kb verify <file>
-    --trust <folder>/trust.toml` for a refused file, else to place a file and its `.sig` in the folder. `status`
-    answers, its `parts` `[]` and its `refused` the files. A code says one thing: `E-KB-ABSENT` says that a file
-    does not hold an argument, which is false when no file is served, and a refused file's own code would make the
-    code of the folder depend on which name sorts first.
+- **A folder that serves nothing says why** (AC-578, AC-583).
+  - **With no `trust.toml`**, it is refused `E-KB-TRUST`, its location the trust file's path, its `next:` to place the
+    deployment's trust file there: no file could ever be served without it.
+  - **With no part served**, it is refused `E-KB-EMPTY` at every row that reads a part, `status` and the door's `import`
+    excepted: its location the folder, its `found` each refused file with its code in name order, or `no *.kb.zip file`,
+    its `next:` `tessr kb verify <file> --trust <folder>/trust.toml` for a refused file, else to place a file and its
+    `.sig` in the folder. `status` answers, its `parts` `[]` and its `refused` the files. `E-KB-ABSENT` says another
+    thing: that a file does not hold an argument.
 - **The engine imports its folder when it starts**, for any MCP client: every `*.kb.zip` there, not below, in the order
   of their names' bytes, each part checked whole (section 2.3), verified as above, and merged by the merge's own code
   (ADR-38). A file's signature stands beside it, named with `.manifest.json.sig` in place of `.zip`, or, for
   a merged file, inside it with each part. A file refused is left out, and every answer's `knowledge_base` names it in
-  `refused`, with its code, so no answer looks whole when a file was left out.
-  *Amended* (decided on 2026-12-17; built on 2026-12-17, AC-581): **the folder is read once, when the engine
-  starts.** A change to the
-  folder takes effect at the engine's next start: a trust file placed or edited, a file added, replaced or removed.
-  The engine starts again once it has stopped itself, idle, or been stopped. It never watches the folder: a read in
-  the middle of a session would change what a running agent was already told, and no answer would say so.
-  - **Every refusal of the import names the restart.** The folder's `E-KB-TRUST`, at the trust file or at one of its
-    lines, its `[mcp]` values included, and `E-KB-EMPTY` end their `next:` with one clause after the fix:
-    `<the fix>, then stop the folder's engine: tessr system engine stop --kb <folder>`, `<folder>` the folder's
-    absolute path quoted as a shell operand (AC-39). `tessr kb merge` reads the folder on each run, so the same
-    refusals from it name no restart.
-  - **`tessr system engine status` and `stop` take `--kb <folder>`**, and name that folder's engine wherever they
-    run, inside a clone too, as `tessr kb import --kb` names the engine it sends a file to. Without it the restart
-    could not be named for a door `--kb` started inside a clone, where `TESSR_KB_DIR` is not read.
+  `refused`, with its code.
+  - **The folder is read once** (AC-581). A change to it, a trust file or a file added, edited or removed, takes effect
+    at the engine's next start. The engine never watches it: a read in the middle of a session would change what a
+    running agent was already told, and no answer would say so.
+  - **Every refusal of the import names the restart.** The folder's `E-KB-TRUST`, its `[mcp]` values included, and
+    `E-KB-EMPTY` end their `next:` with `<the fix>, then stop the folder's engine: tessr system engine stop --kb
+    <folder>`, `<folder>` the folder's absolute path quoted as a shell operand (AC-39). Without it, the engine that
+    refused answers the same until it stops itself. `tessr kb merge` reads the folder on each run, so the same refusals
+    from it name no restart. `tessr system engine status` and `stop` with `--kb` name that folder's engine wherever they
+    run.
   - **Revoking is redeploying.** A key removed from the trust file, or a later `not_before`, takes effect at the next
     start too: replace the trust file, then stop the engine. An agent started anew reaches the running engine and its
-    old trust. A revocation that reaches a running engine needs a server its owner runs, which reads its
-    trust on each request; none is scheduled.
-  - **What breaks if this is wrong.** A refusal whose `next:` names the fix alone sends its reader to place the trust
-    file and ask again, and the engine that refused answers the same refusal until it stops itself, 10 minutes idle
-    by default: the fix looks wrong. A watched folder would change a session's knowledge under it, with no answer
-    telling it apart, and would make a revoked key's last answers depend on when the watcher woke.
+    old trust.
 - **The import cache.** The engine keeps what the import built under one key: the SHA-256 over the engine's build, the
-  trust file's bytes, and each file's name and SHA-256 in name order. With the key unchanged, a start loads the cache
-  instead of verifying, merging and indexing again. It is a cache: it holds no state, and deleting it changes no
-  answer.
-- **The start budget** (built on 2026-12-16, AC-581: 0.706 s with no cache and 0.183 s from the cache, the median of 5 starts). On the desk (WSL2, 8 CPUs, Python 3.12.3), the import of the merged file of Tessera's two
-  halves, a full view of each, takes at most 2 s from its cache missing, and at most 0.5 s from its cache, measured from
-  the engine's start to its first answer, outside the interpreter's start. The door answers `initialize` and
-  `tools/list` without waiting for the import; a tool call waits for it. On 2026-12-13 a prototype of the import's
-  reading over the two halves' graph answers, deflated into one zip of 2 807 811 bytes (7 037 nodes, 21 392
-  citations), inflated, parsed and indexed them by Address and by cited Address in 0.166 s, and with the token sets of
-  every root text in 0.378 s (median of 5); signature checks, the merge's bindings and `find`'s tables are not in that
-  number, which the budget leaves five times over.
+  trust file's bytes, and each file's name and SHA-256 in name order. With the key unchanged, a start loads the cache.
+  Deleting it changes no answer.
+- **The start budget** (AC-581). On the desk (WSL2, 8 CPUs, Python 3.12.3), the import of the merged file of Tessera's
+  two halves, a full view of each, takes at most 2 s from its cache missing, and at most 0.5 s from its cache, from the
+  engine's start to its first answer, outside the interpreter's start. The door answers `initialize` and `tools/list`
+  without waiting for the import; a tool call waits for it.
 - **One file by hand.** `tessr kb import <file>`, and the door's `import` tool, `POST /v1/kb/import` with `{"path"}`,
   add a file to what the engine serves, under the folder's trust file, as if it stood in the folder, until the engine
-  stops. The folder is not written. It is a read row: it writes no file of a tree, no index, no Ledger and no ref, and
-  fills only the import cache. Its answer names the parts it added and says that the file lasts until the engine
-  stops, its `next:` to put the file in the folder to keep it.
+  stops. It is a read row: it writes no file of a tree, no index, no Ledger and no ref, and fills only the import cache.
+  Its answer names the parts it added and says that the file lasts until the engine stops, its `next:` to put the file
+  in the folder to keep it.
 - **How old the knowledge is.** A part's knowledge is as old as its commit's date, which every answer names. Nothing
-  refreshes a folder: the deployment downloads newer files, and the engine imports them at its next start.
+  refreshes a folder: the deployment downloads newer files.
 - **Origin is an SSH signature with a key the folder pins**: the publisher runs `ssh-keygen -Y sign -n tessera-kb -f
   <key>` on `<view>.kb.manifest.json`, the bytes of the file's `manifest.json`, which the export writes beside the file,
   and publishes the `.sig` with it. The signature covers the content identity, so it survives a rebuild of the zip and
   a merge. No public transparency log is written: keyless signing would publish the repository's and the workflow's
   names, which a private source must not. The engine verifies with the standard library alone.
-- **Two workflow templates ship with the knowledge base's User guide** (AC-584; built on 2026-12-16):
+- **Two workflow templates ship with the knowledge base's User guide** (AC-584):
   - **Publish**, a team's CI job: a checkout with its full history, `tessr system fetch`, `tessr kb export <view>`, the
     signature with a key the job reads from its secrets, and the upload of the file and its `.sig` to a destination the
     team names, a step it fills in for its own storage. Each repository exports on every push to its default branch,
-    and by hand; nothing another repository runs starts its job. *Amended* on 2026-12-16 (decided; the template
-    already runs so, AC-584): the citing repository's job no longer triggers the cited repository's job at the tip its
-    stamp names, `stamp.scopes.<scope>.tip`.
-    - **Why.** The trigger needs a token that starts another repository's workflow, a credential across repositories
-      that a template whose steps hold none cannot carry. It would export the cited repository at a commit the citer
-      chooses into the one file per view the cited repository's storage holds, so the citer that ran last would decide
-      which commit every reader of that repository reads. Two citers at two tips would still leave one of them
-      inexact. The merge already binds a Citation judged at another commit without a guess (ADR-38.2.3).
-    - **What a merge then says.** A Citation its export verified at tip T, merged beside the cited repository's latest
-      part at another commit U, is `verified-identical` when the cited node is whole at U and its digest unchanged;
-      `foreign-changed`, naming both commits and no target, when that digest differs; `absent`, no target, when U
-      holds no node of that Address, removed or moved after T, or allocated after U; `unverified` `not-comparable`
-      when U's view cut or rewrote it. None says `verified` of a node cited at T.
-    - **What breaks if this is wrong.** A citer whose tip the cited repository's latest export no longer covers reads
-      no text for what it cited: an entry removed after T answers `absent`, where an export at T would have answered
-      with its text then. A team that needs that text exports the cited repository at T into a file of its own
-      (ADR-38.4), never into the file the cited repository publishes.
+    and by hand; nothing another repository runs starts its job.
+    - **Not chosen: the citing repository's job triggers the cited one's.** It needs a credential across repositories,
+      and the citer that ran last would decide which commit every reader of the cited repository reads.
+    - **A merge judges a Citation verified at one commit beside a part exported at another** (ADR-38.2.3), and never
+      says `verified` of it. An Entry removed between the two answers `absent`. A team that needs its text exports the
+      cited repository at the first commit into a file of its own (ADR-38.4), never into the file that repository
+      publishes.
   - **Deploy**, an agent's start: it downloads the files the agent may read into the knowledge folder, with the
     storage's own credentials, which Tessera never reads; places a `trust.toml` the deployment holds, never one
     downloaded beside the files, since whoever writes the storage would then choose the keys; installs `tessr`; and
-    starts the agent with Tessera's MCP server, `tessr system mcp --kb <folder>`, and for Claude Code its plugin.
-    *Amended* on 2026-12-14 (decided; built on 2026-12-16, AC-584): the agent starts with `TESSR_KB_DIR` naming the folder, so the plugin's hook
-    and any `tessr` the agent runs read the folder the door serves.
+    starts the agent with `tessr system mcp --kb <folder>`, for Claude Code its plugin, and `TESSR_KB_DIR` naming the
+    folder, so the plugin's hook and any `tessr` the agent runs read the folder the door serves.
 - **What breaks if this is wrong.** A trust file downloaded with the files trusts whatever the storage holds. A cache
   keyed by file names serves yesterday's knowledge under today's file. An import that stops at its first refused file
   takes every team's knowledge down for one team's expired key; one that drops it without a word answers as if the
