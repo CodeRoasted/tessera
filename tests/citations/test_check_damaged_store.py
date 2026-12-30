@@ -57,6 +57,7 @@ def cut(data: bytes) -> bytes:
 
 
 BLOB, COMMIT, BRANCH, LISTING = "HEAD:docs/bad.md", "HEAD~1", "refs/heads/main", "multi-pack-index"
+OUTSIDE = b"ref: refs/heads/../../config\n"
 DAMAGE: dict[str, tuple[str, Callable[[bytes], bytes] | None]] = {
     "a blob taken away": (BLOB, None), "a commit left empty": (COMMIT, lambda data: b""),
     "the pack, near its start": (".pack", flipped(0.05)), "the pack, in its middle": (".pack", flipped(0.5)),
@@ -64,8 +65,22 @@ DAMAGE: dict[str, tuple[str, Callable[[bytes], bytes] | None]] = {
     "the index, empty": (".idx", lambda data: b""), "the index, in its middle": (".idx", flipped(0.5)),
     "the index, deleted": (".idx", None), "the listing of packs, from its middle": (LISTING, zeros(0.5)),
     "the listing of packs, whole": (LISTING, zeros(0)), "a branch, empty": (BRANCH, lambda data: b""),
-    "a branch, a word": (BRANCH, lambda data: b"word\n"), "a branch, zeros": (BRANCH, lambda data: b"0" * 40 + b"\n")}
+    "a branch, a word": (BRANCH, lambda data: b"word\n"), "a branch, zeros": (BRANCH, lambda data: b"0" * 40 + b"\n"),
+    "a branch, out of the refs": (BRANCH, lambda data: OUTSIDE), "HEAD, out of the refs": ("HEAD", lambda data: OUTSIDE),
+    "a blob taken away, in SHA-256": (BLOB, None), "the pack, cut, in SHA-256": (".pack", cut)}
 """Each damage: what it is made in, a file or an object, and what that then holds, None where it is gone."""
+
+
+def in_sha_256(world: World, source: Path) -> Path:
+    """A clone of the commits of `source`, written again in the other format."""
+    far, repo = world.root / "far", world.root / "lossy"
+    world.git(world.root, "init", "-q", "--object-format=sha256", "-b", "main", str(far))
+    exported = run_bounded(["git", "fast-export", "--signed-tags=strip", "main"], cwd=source, env=world.env,
+                           capture_output=True, check=True).stdout
+    run_bounded(["git", "fast-import", "--quiet"], cwd=far, env=world.env, input=exported, capture_output=True, check=True)
+    world.git(world.root, "clone", "-q", far.as_uri(), str(repo))
+    world.clones.append(repo)
+    return repo
 
 
 @pytest.mark.parametrize("how", list(DAMAGE))
@@ -74,13 +89,14 @@ def test_a_damaged_store_is_said_and_left_as_it_is(world, how):
     """What was not read is never taken for absent: each answer is the whole clone's, or the refusal. `git fsck`, which the
     refusal has the user run, then finds the damage."""
     what, damage, asks = *DAMAGE[how], (*ASKS, PAST)
-    repo = whole_clone(world, hiding_fixture(world), "lossy")
+    source = hiding_fixture(world)
+    repo = in_sha_256(world, source) if how.endswith("SHA-256") else whole_clone(world, source, "lossy")
     wanted = ask(world, repo, asks)
     oid = ""
     if what in (BLOB, COMMIT):
         oid = world.git(repo, "rev-parse", what)
         path = loose(world, repo / ".git")[oid]
-    elif what == BRANCH:
+    elif what in (BRANCH, "HEAD"):
         path = repo / ".git" / what
     else:
         pack = one_pack(world, repo)
