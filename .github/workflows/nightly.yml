@@ -1,25 +1,29 @@
-# What the Windows and macOS legs say of the Default branch, told where it is read: one issue for each system while its
-# last whole run is red, edited in place, closed by a green one (ci/nightly.py, which says how). Both legs run on a
-# schedule and block no pull request, and between 2026-12-23 and 25 both were red and nobody knew.
+# What the scheduled runs of Linux, Windows and macOS say of the Default branch, told where it is read: one issue for each
+# system while its last whole run is red, edited in place, closed by a green one (ci/nightly.py, which says how). They
+# block no pull request, and between 2026-12-23 and 25 Windows and macOS were red and nobody knew. A pull request runs
+# Linux too, but only the nightly run starts every process of the tests for real (tests.yml).
 # Why an issue: GitHub's own mail about a scheduled run goes to whoever last changed the cron line, here an agent's
 # account, and says neither since when nor what is new; a badge says red or green alone; a comment needs a pull request,
 # and a red Default branch has none. An issue also stays in the list until it is over.
 # This file runs as the Default branch holds it, on `workflow_run`: it runs no test, and the legs, which run them, hold
 # no right to write. It checks out the Default branch, never the tested commit. Its token writes issues and nothing else.
-# Every run reads the whole state again, so one that waits may be replaced by a newer one.
+# Every run reads the state of the three systems again, whichever run rang, so one that waits may be replaced by a newer
+# one. It never reads which: `workflow_run.name` is the run's title where the workflow has a `run-name`, and from
+# 2026-12-25 to 30 `tell`, given it as the workflow's name, refused each time.
 name: nightly
 on:
   workflow_run:
-    workflows: [tests-macos, tests-windows]
+    workflows: [tests, tests-macos, tests-windows]
     types: [completed]
 permissions: {}
 concurrency:
-  group: nightly-${{ github.event.workflow_run.name }}
+  group: nightly
   cancel-in-progress: false
 jobs:
   tell:
     if: >-
       ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch') &&
       github.event.workflow_run.head_branch == github.event.repository.default_branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -38,5 +42,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          WORKFLOW: ${{ github.event.workflow_run.name }}
-        run: python3 -I ci/nightly.py tell "$WORKFLOW"
+        run: python3 -I ci/nightly.py tell

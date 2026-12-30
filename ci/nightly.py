@@ -1,19 +1,21 @@
 """What the scheduled legs of the suite say of the default branch (CONTRIBUTING.md, "The scheduled legs tell").
 
-    python3 -I ci/nightly.py tell WORKFLOW
+    python3 -I ci/nightly.py tell
     python3 -I ci/nightly.py release COMMIT REF
 
-No pull request waits for tests-windows.yml or tests-macos.yml, so nobody sees a red run of theirs. `tell` keeps one open
-issue for a workflow whose last whole run on the default branch is red, edited in place: since when, how many tests,
-which are new. It closes the issue once that run is green. All it says is read again from the runs each time, so a run of
-`tell` that was lost, or came twice, changes nothing.
+No pull request waits for tests-windows.yml or tests-macos.yml, nor for the nightly run of tests.yml, which alone starts
+every process of the tests for real, so nobody sees a red run of theirs. `tell` keeps one open issue for each workflow
+whose last whole run on the default branch is red, edited in place: since when, how many tests, which are new. It closes
+the issue once that run is green. It takes no workflow's name: all it says of the three is read again from their runs each
+time, so a run of `tell` that was lost, or came twice, changes nothing.
 
 `release` passes only when the newest whole run of each system on COMMIT itself ended green, its last attempt: what the
 default branch says is of other code. COMMIT is the head of the release pull request, the tagged commit but for the line
 that states the version (release.yml proves it). It asks for the runs by that commit, so no branch, tag or fork of a
 chosen name stands for it. REF, the pull request's branch, is what its refusal tells a person to start a run on.
 
-A whole run is a scheduled one, or a dispatch of every test on the floor's Python; the workflow's `run-name` tells it.
+A whole run is a scheduled one, or a dispatch of every test on the floor's Python, on Linux with real starts; the
+workflow's `run-name` tells it.
 The two are asked for apart: a fork's pull requests, whose branch may have any name, then fill no page. A run is red
 unless it is a success: GitHub calls `cancelled` a run whose part reached its job's limit.
 
@@ -31,17 +33,33 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-LEGS = {"tests-macos": "macOS", "tests-windows": "Windows"}
-WHOLE = "{}: all, Python 3.12"
-"""The `run-name` of a whole run, the same in both workflows."""
+
+@dataclass(frozen=True)
+class Leg:
+    system: str
+    verdict: str
+    """The job that is red when any other is."""
+    whole: str
+    """The `run-name` of a whole run."""
+    dispatch: str = ""
+    """What starts a whole run by hand, past the workflow's defaults."""
+
+
+LEGS = {"tests": Leg("Linux", "linux", "tests: all, Python 3.12, real starts", " -f starts=real"),
+        "tests-macos": Leg("macOS", "macos", "tests-macos: all, Python 3.12"),
+        "tests-windows": Leg("Windows", "windows", "tests-windows: all, Python 3.12")}
+RELEASED = ("tests-macos", "tests-windows")
+"""The workflows whose green whole run on its own commit a release waits for. Linux's pull request runs `linux`, a
+required check."""
 AUTHOR = "github-actions[bot]"
 SHOWN = 40
 """The lines of one list of the issue: past as many test functions, it names their files."""
 FUNCTION = re.compile(r"tests/[A-Za-z0-9_/]+\.py(::[A-Za-z0-9_]+)+")
-JOB = re.compile(r"[A-Za-z0-9 _-]+")
+JOB = re.compile(r"[A-Za-z0-9 _/-]+")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 PAUSES = (2, 10)
 CLOSE = "mutation($id: ID!) { closeIssue(input: {issueId: $id, stateReason: COMPLETED}) { issue { number } } }"
@@ -78,7 +96,7 @@ class Repository:
         found = [run for event in ("schedule", "workflow_dispatch") for run in
                  self.get(f"actions/workflows/{workflow}.yml/runs?{of}&event={event}&per_page=100")["workflow_runs"]]
         return sorted((run for run in found if run["head_repository"]["full_name"] == self.name and
-                       (run["event"] == "schedule" or run["display_title"] == WHOLE.format(workflow))),
+                       (run["event"] == "schedule" or run["display_title"] == LEGS[workflow].whole)),
                       key=lambda run: (run["created_at"], run["id"]), reverse=True)
 
     def issues(self, workflow: str) -> list[dict]:
@@ -87,13 +105,13 @@ class Repository:
         return [issue for issue in found if issue["user"]["login"] == AUTHOR and "pull_request" not in issue
                 and (issue["body"] or "").startswith(mark(workflow))]
 
-    def failed(self, run: dict) -> tuple[set[str], list[str]]:
-        """The cases that failed in `run`, and its red parts that left no list of them."""
+    def failed(self, run: dict, leg: Leg) -> tuple[set[str], list[str]]:
+        """The cases that failed in `run`, and its red jobs but the verdict that left no list of them."""
         listed = self.get(f"actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
         kept = {each["name"] for each in listed if each["name"].startswith("ran-") and not each["expired"]}
         jobs = self.get(f"actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
         silent = [job["name"] for job in jobs if job["conclusion"] not in ("success", "skipped")
-                  and " part " in job["name"] and f"ran-{job['name'].replace(' ', '-')}" not in kept]
+                  and job["name"] != leg.verdict and f"ran-{job['name'].replace(' ', '-')}" not in kept]
         cases: set[str] = set()
         if kept:
             with tempfile.TemporaryDirectory(prefix="nightly-") as folder:
@@ -103,7 +121,7 @@ class Repository:
                         where, name, outcome, _ = line.split("\t")
                         if outcome in ("failure", "error"):
                             cases.add(f"{where}\t{name}")
-        return cases, sorted(name if JOB.fullmatch(name) else "a part" for name in silent)
+        return cases, sorted(name if JOB.fullmatch(name) else "a job" for name in silent)
 
     def commit(self, run: dict) -> str:
         return f"[`{run['head_sha'][:8]}`]({self.url}/commit/{run['head_sha']})"
@@ -160,10 +178,11 @@ def names(cases: set[str]) -> list[str]:
 def issue_of(repository: Repository, workflow: str, red: list[dict], green: dict | None) -> tuple[str, str]:
     """The title and the text of the issue while `red`, the newest first, are the runs since `green`."""
     last, first = red[0], red[-1]
-    cases, silent = repository.failed(last)
+    leg = LEGS[workflow]
+    cases, silent = repository.failed(last, leg)
     since = f"{when(first):%Y-%m-%d}"
     failing = counted(len(cases), "test") if cases else "no test named"
-    title = f"{LEGS[workflow]} is red on {repository.branch} since {since}: {failing}"
+    title = f"{leg.system} is red on {repository.branch} since {since}: {failing}"
     row = "| {} | {} | [{}]({}) |".format
     lines = [mark(workflow),
              f"`{workflow}` is red on `{repository.branch}` since {since}: {counted(len(red), 'run')}{' in a row' if len(red) > 1 else ''}.", "",
@@ -178,7 +197,7 @@ def issue_of(repository: Repository, workflow: str, red: list[dict], green: dict
                       f"({repository.url}/compare/{green['head_sha']}...{first['head_sha']})"]
     before: set[str] | None = None
     if last is not first:
-        before, unsaid = repository.failed(red[1])
+        before, unsaid = repository.failed(red[1], leg)
         if unsaid or not before:
             before = None
     if cases and last is first:
@@ -195,9 +214,9 @@ def issue_of(repository: Repository, workflow: str, red: list[dict], green: dict
         lines += ["", "Red with no list of tests: " + ", ".join(f"`{name}`" for name in silent) + ". Read the run."]
     elif not cases:
         lines += ["", "No part names a failed test. Read the run."]
-    lines += ["", "A release needs a green run of each system on its own commit. To judge a repair on "
-                  f"`{repository.branch}` before the next scheduled run:", "", "```",
-              f"gh workflow run {workflow} --ref {repository.branch}", "```", "",
+    needed = "A release needs a green run of this system on its own commit. " if workflow in RELEASED else ""
+    lines += ["", f"{needed}To judge a repair on `{repository.branch}` before the next scheduled run:", "", "```",
+              f"gh workflow run {workflow} --ref {repository.branch}{leg.dispatch}", "```", "",
               "Each run edits this issue, and a green one closes it."]
     return title, "\n".join(lines) + "\n"
 
@@ -206,7 +225,7 @@ def tell(repository: Repository, workflow: str) -> int:
     held = repository.whole_runs(workflow, f"branch={repository.branch}")
     runs = [run for run in held if run["status"] == "completed"]
     if not runs:
-        print(f"::error title=nightly::{workflow} has no whole run on {repository.branch} that ended, though one just did")
+        print(f"::error title=nightly::{workflow} has no whole run on {repository.branch} that ended")
         return 1
     if any(run["run_attempt"] > 1 for run in held[:held.index(runs[0])]):
         print(f"nightly: a newer run of {workflow} runs again, and its end will tell")
@@ -236,11 +255,24 @@ def tell(repository: Repository, workflow: str) -> int:
     return 0
 
 
+def tell_all(repository: Repository) -> int:
+    """`tell` for each workflow: what GitHub does not answer of one leaves the others told."""
+    refused = False
+    for workflow in LEGS:
+        try:
+            refused |= bool(tell(repository, workflow))
+        except Unread as unread:
+            print(f"::error title=nightly::GitHub did not answer, so nothing is known of {workflow}: {unread}")
+            refused = True
+    return int(refused)
+
+
 def release(repository: Repository, commit: str, ref: str) -> int:
     """0 when the newest whole run of each system on `commit` itself is green; `ref` is the branch it is the
     tip of, which a dispatch needs."""
     refused = False
-    for workflow, system in LEGS.items():
+    for workflow in RELEASED:
+        system = LEGS[workflow].system
         run = next(iter(repository.whole_runs(workflow, f"head_sha={commit}")), None)
         start = f"start it with `gh workflow run {workflow} --ref {ref}`; when it is green, re-run this job"
         on = f"on {commit[:8]}, the head of the release"
@@ -266,14 +298,14 @@ def release(repository: Repository, commit: str, ref: str) -> int:
 def main(argv: list[str]) -> int:
     repository = Repository(os.environ["REPOSITORY"], os.environ["DEFAULT_BRANCH"])
     try:
-        if len(argv) == 2 and argv[0] == "tell" and argv[1] in LEGS:
-            return tell(repository, argv[1])
+        if argv == ["tell"]:
+            return tell_all(repository)
         if len(argv) == 3 and argv[0] == "release" and COMMIT.fullmatch(argv[1]):
             return release(repository, argv[1], argv[2])
     except Unread as unread:
         print(f"::error title=nightly::GitHub did not answer, so nothing is known: {unread}")
         return 1
-    print("usage: nightly.py tell WORKFLOW | nightly.py release COMMIT REF", file=sys.stderr)
+    print("usage: nightly.py tell | nightly.py release COMMIT REF", file=sys.stderr)
     return 2
 
 
