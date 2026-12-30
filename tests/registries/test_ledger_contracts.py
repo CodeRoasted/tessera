@@ -66,6 +66,8 @@ def contracts(name: str):
     (ENTRIES, lambda rows: b"", (ROWS,)),
     (ENTRIES, lambda rows: "".join(row.line() for row in reversed(rows)).encode(), (ROWS,)),
     (MAP, lambda drafts: b"", ((("ADR-draft-a-1", "ADR-1"),),)),
+    (MAP, lambda drafts: b"\n", ((),)),
+    (NAMES, lambda names: b"\n", ((),)),
     (NAMES, lambda names: b"", ((ledger.NameBinding("N", 1, ledger.ACTIVE),),)),
     (ACTS, lambda acts: b"", ((ledger.Recorded(ledger.RETIRE_ACT, "1"),),)),
 ])
@@ -77,6 +79,17 @@ def test_each_contract_breaks_on_its_fault(monkeypatch, name, fault, arguments):
         for _ in function(*arguments) if name == FOLLOWING else [function(*arguments)]:
             pass
     assert broken.value.message == SENTENCES[name]
+
+
+def test_a_place_that_is_held_is_refused_to_the_row_that_asks_for_it(monkeypatch):
+    # refs: AC-draft-ba1fe3-3
+    taken, held = contracts(TAKEN)
+    new = [ROWS[1], ledger.Row(4, ledger.ACTIVE, "001-X.md", "")]
+    assert taken(granting.Places(ROWS[:1]), new) == granting.Taken(new[1], ROWS[0], False)
+    monkeypatch.setattr(held, "func", lambda self, rows: granting.Taken(rows[0], ROWS[0], False))
+    with pytest.raises(deal.ContractError) as broken:
+        taken(granting.Places(ROWS[:1]), new)
+    assert broken.value.message == "what is refused is a new row, with the row that holds its place"
 
 
 def child(counter: int, rows) -> ledger.BuiltCommit:

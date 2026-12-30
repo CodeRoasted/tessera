@@ -481,7 +481,7 @@ def entries_text(rows: list[Row] | tuple[Row, ...]) -> bytes:
     return "".join(row.line() for row in sorted(rows, key=lambda row: row.number)).encode("utf-8")
 
 
-@deal.ensure(lambda drafts, result: set(parse_map(result) or ()) == set(drafts),
+@deal.ensure(lambda drafts, result: (read := parse_map(result)) is not None and set(read) == set(drafts),
              message="the map of a Ledger reads back as it was written")
 def map_text(drafts: tuple[DraftPair, ...]) -> bytes:
     """The `map` file: one `draft` line per grant, sorted by UTF-8 bytes, a grant recorded twice written once."""
@@ -537,7 +537,7 @@ def supersede_op(number: int, address: str) -> str:
     return f"supersede {number} {address}\n"
 
 
-@deal.ensure(lambda bindings, result: set(parse_names(result) or ()) == set(bindings),
+@deal.ensure(lambda bindings, result: (read := parse_names(result)) is not None and set(read) == set(bindings),
              message="the names of a Ledger read back as they were written")
 def names_text(bindings: tuple[NameBinding, ...] | list[NameBinding]) -> bytes:
     return "".join(bound.line() for bound in sorted(bindings, key=lambda bound: bound.name.encode("utf-8"))
