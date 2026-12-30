@@ -29,11 +29,12 @@ def removed(world, a: Path, path: str = OLD, text: str = TEXT, beside: dict[str,
 
 
 def below(world) -> tuple[Path, Path, str]:
-    """The remote, clone `a` and the commit that removed DOC-5, once DOC-7 is claimed: the counter is at 7."""
+    """The remote, clone `a` and the commit that removed DOC-5, which landed by hand below the counter, at 7: no act has
+    recorded it since."""
     remote, a = intact(world)
-    commit = removed(world, a, beside={SEVEN: SEVENTH})
+    land(world, a, "DOC-7", {SEVEN: SEVENTH})
     ok(world.tessr(a, "adopt", SEVEN), "the claim of DOC-7")
-    return remote, a, commit
+    return remote, a, removed(world, a)
 
 
 def first_ledger(world) -> tuple[Path, Path]:

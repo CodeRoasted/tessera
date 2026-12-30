@@ -86,10 +86,10 @@ def test_a_number_not_read_is_left_aside_and_said_once(world):
                                                    f"{{n:03}}-{{title}}.md does not read: {QUEUE} holds 4") in words(said)
     assert f"next: {CHOICE.format(path=QUEUE)}" in words(said), words(said)
     world.git(a, "add", "-A")
-    checked = world.tessr(a, "check")
-    line, = [line for line in words(checked).splitlines() if "E-ENTRY-UNREGISTERED" in line]
-    assert checked.code == 1 and QUEUE in line and line.endswith("; its name holds 4."), words(checked)
-    assert f"next: {CHOICE.format(path=QUEUE)}" in words(checked), words(checked)
+    refusal, = world.tessr(a, "check", "--json").json()["unfinished"]
+    assert (refusal["code"], refusal["location"], refusal["next"]) == (
+        "E-ENTRY-UNREGISTERED", QUEUE, CHOICE.format(path=QUEUE)), refusal
+    assert refusal["message"].endswith("; its name holds 4"), refusal
     for n in range(51):
         write_lf(a / f"docs/adr/DOC-{100 + n}-x.md", f"# {n}\n")
     many = words(world.tessr(a, "adopt", "docs/adr"))
