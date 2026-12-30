@@ -19904,15 +19904,23 @@ Decided, not built: the grant.
   read.
 - **It hides no landed number.** With the counter at 2, `ADR-003-q.md` and `0005-hand.md` landed by hand, the mint is
   refused `E-ALLOC-LANDED`, naming `ADR-5`, as it is without `ADR-003-q.md`.
-- **A removed document keeps its number.** `005-old.md`, written by hand, landed and was removed, then `007-seven.md`
-  landed. `tessr adopt docs/adr/005-other.md docs/adr/007-seven.md` is refused `E-ADOPT-NUMBER-TAKEN` at
-  `docs/adr/005-other.md`, and nothing is adopted: `ADR-5 is docs/adr/005-old.md, which <sha12> removed`. Its `next:` is
-  `if this file takes its place, land it as reused: [registries.adr.reused] 5 = "<sha40>" in .tessera/registries.toml,
-  then adopt it; if it is a new record: git mv docs/adr/005-other.md docs/adr/another.md && tessr adopt
-  docs/adr/another.md --plan`. Once that line has landed, or for a file with the content of `005-old.md`, the
-  adoption gives 5.
-- **So it does below the counter** (to sign). With `ADR-7` claimed first, `tessr adopt docs/adr/005-other.md` alone is
-  refused the same way.
+- **A removed number is given to no other document.** `005-old.md`, written by hand, landed and was removed, then
+  `007-seven.md` landed. `005-other.md` is refused `E-ADOPT-NUMBER-TAKEN`, and nothing is adopted, whether it is adopted
+  alone, together with `007-seven.md`, or once `ADR-7` is claimed. So it is where the first Ledger recorded `ADR-5`
+  removed, and where `[registries.adr.reused]` names 5 on a Ledger that exists.
+- **What it says.** `docs/adr/005-other.md: ADR-5 is docs/adr/005-old.md, which <sha12> removed; a removed number is
+  never given again; expected that document as it was, found another text`. Its `next:` is `if it is a new record: git
+  mv docs/adr/005-other.md docs/adr/another.md && tessr adopt docs/adr/another.md --plan; if it is that document,
+  edited: mkdir edited-ADR-5 && mv docs/adr/005-other.md edited-ADR-5/ && git restore --source=<sha40>^ --
+  docs/adr/005-old.md && tessr adopt docs/adr/005-old.md --plan, then edit it again`. Each of the two, run as printed
+  and applied, ends with `tessr check` at exit 0, and the second keeps the edited text in `edited-ADR-5`.
+- **The same document keeps it.** `005-old.md`, brought back byte for byte, at its path or at `005-moved.md`, is adopted
+  as `ADR-5`, by the history alone and from a row recorded removed. Then edited, it stays `ADR-5`. `tessr check` names
+  that adoption at a file not yet adopted. With one byte more before the adoption, it is refused as `005-other.md` is.
+- **An Entry whose file is gone.** `ADR-2` is bound, then its file is deleted and landed. A file at its path is `ADR-2`,
+  edited or not. The adoption of `002-other.md` is refused, its `next:` `if this file is ADR-2, moved: tessr relink
+  ADR-2 docs/adr/002-other.md; if it is a new record: git mv docs/adr/002-other.md docs/adr/another.md && tessr adopt
+  docs/adr/another.md --plan`.
 - **A file that lands in between.** `0004-queue.rst` lands after the fetch of a mint and before its push. The mint is
   refused, writes no file, and the next one gives `ADR-5`.
 - **Every small case.** `decide` is called on each case of three files, each stating none, or one of 1 to 3 by the

@@ -359,8 +359,8 @@ guessing which file a vanished one became.
       N's history starts after D, as every number's does after the Horizon. The document that states N after D is N's
       one document, adopted when B's tree holds it and recorded removed when it does not. Where no document states N
       after D, no row records it, and a grant by the counter passes over N all the same (ADR-2.2): one document at least
-      had it. A file that states N is still adopted at it. Every other number is read as before, and the Horizon does
-      not move.
+      had it. Only that document, brought back with the content that D removed, is adopted at N (ADR-2.2, AC-draft-38e81b-2;
+      decided, not built). Every other number is read as before, and the Horizon does not move.
       - **D is the commit that deleted the number's earlier document**: a first-parent commit of the Default branch
         whose diff against its first parent deletes a path stating N, the removing commit of the rule above. An entry
         whose commit deletes no such path, or is no first-parent commit, is refused `E-HISTORY-REUSED` (exit 1; exit 2
@@ -436,12 +436,14 @@ guessing which file a vanished one became.
     wrong:** the counter's jump is the one effect of an adoption that no line shows, and it cannot be undone; an owner
     who meant `0019-…` as the next record learns of the seven lost numbers from a later mint's id, after the Ledger
     commit.
-  - **What a removed number then means.** It is the state ADR-16 gives a Temporary registry's removed Entry, with
-    one difference for a durable Registry: absent a declared Cite-from policy, no place admits it. A Citation of it
-    resolves from a place the Registry's declared `shape.cited_from` admits, is listed in history (ADR-7.2), and is
-    refused `E-CITE-REMOVED` everywhere else, naming the removing commit; `resolve` refuses `E-RESOLVE-REMOVED`;
-    `brief` prints its last text. Removal by deletion stays a Temporary registry's alone: in a durable Registry, a
-    file deleted after its Ledger exists is unbound, as before, until a person retires it.
+  - **What a removed number then means.** It is the state ADR-16 gives a Temporary registry's removed Entry, with one
+    difference for a durable Registry: absent a declared Cite-from policy, no place admits it. A Citation of it resolves
+    from a place the Registry's declared `shape.cited_from` admits, is listed in history (ADR-7.2), and is refused
+    `E-CITE-REMOVED` everywhere else, naming the removing commit; `resolve` refuses `E-RESOLVE-REMOVED`; `brief` prints
+    its last text. Removal by deletion stays a Temporary registry's alone: in a durable Registry, a file deleted after
+    its Ledger exists is unbound, as before, until a person retires it. In a durable Registry, the adoption of the same
+    document brought back returns its row to `active` (AC-draft-38e81b-2; decided, not built), and a reset that joins two histories
+    keeps the later of the two acts.
   - **The projection decides it.** `check` judges a declaring commit's absent Ledger by the same function (ADR-8.2),
     with B the newest commit of the default branch's first-parent chain that the Judged tree contains (the Judged
     tree's own commit when it is on that chain) and the Judged tree's files in place of B's. A Citation of a removed

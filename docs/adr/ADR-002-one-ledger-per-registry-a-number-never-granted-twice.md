@@ -1108,18 +1108,24 @@ discover it at merge.
   - **The read-back compares borne numbers too.** Where a file landed between the fetch and the push, and bears a number
     just given to another document, the act is refused as for a number that landed. A file that lands after the act
     has reported comes second, and its adoption is refused.
-  - **A number that landed and was removed stays with its document** (AC-draft-38e81b-2; decided, not built). The history read of
-    ADR-5.2 already knows which file stated it, with which content. An act that claims the number for another file is
-    refused `E-ADOPT-NUMBER-TAKEN`, even where the same act claims the greatest number that landed. The file that comes
-    back with the same content takes it. So does any file once the number is declared `reused` (RUL-199.1).
-    - **Below the counter too** (to sign). Today such an adoption passes once a greater number is claimed: a file
-      `005-other.md` takes `ADR-5` from the `005-old.md` that landed and was deleted, and a Citation of the old one
-      changes its meaning. The sentence of ADR-5.2, `a file that states one is still adopted at it`, then holds for a
-      number that no file of the history stated.
-    - **What an honest user loses.** Whoever deletes a file nobody adopted, then writes its successor under the same
-      number, or restores it with an edit, lands one line in the configuration before the adoption. The refusal prints
-      that line. The first adoption asks for the same one (`E-HISTORY-NUMBER`), so the answer no longer depends on the
-      day the Ledger was made. In a shallow clone, a removal before its oldest commit stays unseen.
+  - **A removed number is never given again, not by an adoption either** (AC-draft-38e81b-2; decided, not built). One document has
+    it, for ever, whether the Ledger recorded its removal or the Default branch's history alone shows it, and whether it
+    stands above the counter or below. An act that claims it for another file is refused `E-ADOPT-NUMBER-TAKEN`, even
+    where the same act claims the greatest number that landed. The history read of ADR-5.2 already knows the file and
+    its content.
+    - **The same document keeps its number**, and no likeness decides that it is the same. An Entry whose file is gone
+      is known by the Ledger's record of its place: a file back at that path is the Entry, edited or not. At another
+      path, a person says so (`tessr relink`). A removed number is known by the bytes: a file whose name bears it, and
+      whose git blob is the last one that the Ledger or the history holds for it, is adopted at it.
+    - **A document brought back with an edit** is another text, and nothing proves that it is the same document. The
+      refusal gives the way: bring it back as it was, adopt it, then edit it. No declaration is needed.
+    - **What an honest user loses.** A successor can no longer be written under the number of a file that was deleted,
+      adopted or not. It takes the next number.
+    - **`reused` gives no removed number** once the Ledger exists. It says what the history did before the first Ledger
+      (RUL-199.1), and which number a mint passes over.
+    - **A Temporary registry is unchanged**: a removal is final there, and a task that comes back is a new one
+      (ADR-16.2).
+    - **Not seen.** In a shallow clone, a removal before its oldest commit, where the Ledger has no row for it.
   - **One pure function gives numbers.** `decide` takes what each name states, the Ledger's rows and counter, the
     numbers that the history removed, and the act. It returns what is given, refused, asked and passed over, and it
     reads neither git nor the disk. It alone can make a `Grant`. The two functions that write a new row in a Ledger,
@@ -1457,10 +1463,10 @@ discover it at merge.
     `DEC-10`, the Ledger lets another file that states 10 be adopted as `DEC-10`. Before the word is given, compare in
     each clone the `kept`, `retired` and `released` lines of `tessr ledger reset <key> --floor <a number above every
     one given> --plan`, which writes nothing, and answer `y` in the clone that lists them all.
-  - **A number that no row and no floor holds, below the counter**, as after a reset with a `--floor`. A file written
-    by hand that states it is adopted under it, though another document may have had it. The reset's plan says `not
-    listed: any entry given after` its last number: until those documents have landed, adopt no file that states a
-    number from the one after it to the floor.
+  - **A number that no row and no floor holds, below the counter**, as after a reset with a `--floor`. A file written by
+    hand that states it is adopted under it, though another document that never landed may have had it. The reset's plan
+    says `not listed: any entry given after` its last number: until those documents have landed, adopt no file that
+    states a number from the one after it to the floor.
   - **A Ledger published from Local mode whose publication this clone never saw land** (its read-back failed, or git's
     own fetch pruned the view beside a ref an older `tessr` left), then deleted on the remote. It still waits, so it
     is published with no question. After a publication that ended `E-ALLOC-REMOTE`, run `tessr system fetch` before
