@@ -97,6 +97,7 @@ def test_a_removed_number_goes_to_its_own_document_alone(world, brought, beside)
     fresh = world.clone(remote, "fresh")
     if beside == "once the greatest is claimed":
         ok(world.tessr(fresh, "adopt", SEVEN), "the claim of DOC-7")
+        assert rows(world, remote).get(5) == ("removed", "005-old.md"), "the claim records what was removed"
     write_lf(fresh / brought, TEXT if brought == OLD else ANOTHER)
     before = world.git(remote, "for-each-ref")
     said = world.tessr(fresh, "adopt", brought, *([SEVEN] if beside == "with the greatest" else []))
