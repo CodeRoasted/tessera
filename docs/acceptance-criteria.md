@@ -95,7 +95,7 @@ minter whose push exits 0 while the read-back remote head is neither its own com
 
 Force-pushing the Ledger to an ancestor, or deleting it, makes the next `mint` exit 1 with `E-ALLOC-REGRESSION` naming
 the last-seen SHA. For the rewound one, its `next:` is `if the ledger lost this head, its owner puts
-refs/tessera/alloc/<key> back on origin, at commit <last-seen>, which this clone holds, or, an agent, stops and asks its
+refs/tessera/alloc/<key> back on origin, at commit <last-seen>, which this clone holds, and an agent stops and asks its
 user; if its owner took it back on purpose: run nothing, and take a fresh clone`, and that push needs no `--force`; for
 the deleted one, it is the two actions of AC-628, and no line of the output holds `git push`. When another clone has
 minted on the rewound Ledger, so that the remote head carries a commit the last-seen head lacks, the refusal's `next:`
@@ -5102,15 +5102,15 @@ client fails `E-ENGINE-UNREACHABLE` at its start deadline, and serves its reques
 
 ## AC-242 — No refusal names a pid; an engine that keeps its lock is reported by the step that finds the lock's holder
 
-In a clone whose engine lock a process holds and never releases after a stop, and whose `engine.json` names as `pid`
-a live process that is not an engine: a client of a build other than the file's fails `E-ENGINE-VERSION`, and `tessr
-system engine stop` fails `E-ENGINE-STOP`, each exit 2, and neither's `next` names that pid or any pid; each names
-the clone's lock path, written with `/`, in the step that finds the lock's holder on the client's OS: on Linux and
-macOS `end the process that holds this clone's engine lock, which this command names: lsof <lock path>`, on Windows
-`Resource Monitor (resmon), CPU, Associated Handles, searching engine.lock, lists the processes that hold an engine
-lock; end the one whose handle name is <lock path>`. The same holds for an engine of the package that ignores a shutdown, whose `engine.json` names its own pid.
-The engine's own refusal of a request of another build, 409 `E-ENGINE-VERSION`, has the `next` `the client stops this
-engine and starts its own`. No diagnostic the package can emit names a command that ends a process by its pid.
+In a clone whose engine lock a process holds and never releases after a stop, and whose `engine.json` names as `pid` a
+live process that is not an engine: a client of a build other than the file's fails `E-ENGINE-VERSION`, and `tessr
+system engine stop` fails `E-ENGINE-STOP`, each exit 2, and neither's `next` names that pid or any pid; each names the
+clone's lock path, written with `/`, in the step that finds the lock's holder on the client's OS: on Linux and macOS
+`end the process that holds the file <lock path>, this clone's engine lock`, on Windows `Resource Monitor (resmon), CPU,
+Associated Handles, searching engine.lock, lists the processes that hold an engine lock; end the one whose handle name
+is <lock path>`. The same holds for an engine of the package that ignores a shutdown, whose `engine.json` names its own
+pid. The engine's own refusal of a request of another build, 409 `E-ENGINE-VERSION`, has the `next` `the client stops
+this engine and starts its own`. No diagnostic the package can emit names a command that ends a process by its pid.
 
 ## AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
 

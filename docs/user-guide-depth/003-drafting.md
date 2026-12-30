@@ -142,13 +142,12 @@ Sync also records the drafted acts your Default branch's Moves file holds, a ret
 the order of their lines. It prints `recorded <line> in <registry>` for each. It deletes each line it recorded from
 your working tree's Moves file, and prints `deleted drafted line <line> (recorded)`. Commit that deletion (section 8).
 
-Whenever sync wrote a file, its last line is a `next:` that commits every path it wrote, with
-`-m "Record what tessr sync wrote"`, and lands the commit, as the `next:` of `tessr fix` names every file it wrote. A
-written file
-is a draft renamed, a Citation or a link rewritten, or `.tessera/moves` with a line deleted or a relink line appended
-(UGD-9). Where a rewrite follows a change of yours that no commit holds, such as a section you renamed in place, the
-`next:` stages the files and names your change: `git add README.md; commit that with your change to
-docs/adr/ADR-1-one.md`. Commit the two together. Alone, either one leaves a Citation that resolves to nothing.
+Whenever sync wrote a file, its last line is a `next:` that commits every path it wrote, with `-m "Record what tessr
+sync wrote"`, and lands the commit, as the `next:` of `tessr fix` names every file it wrote. A written file is a draft
+renamed, a Citation or a link rewritten, or `.tessera/moves` with a line deleted or a relink line appended (UGD-9).
+Where a rewrite follows a change of yours that no commit holds, such as a section you renamed in place, the `next:`
+names both: `commit README.md with your change to docs/adr/ADR-1-one.md`. Commit the two together. Alone, either one
+leaves a Citation that resolves to nothing.
 
 When sync has nothing to grant, rewrite or record, it prints `nothing to sync` after its fetch lines.
 

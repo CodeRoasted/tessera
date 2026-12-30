@@ -348,15 +348,12 @@ $ tessr setup detect --plan | grep '^  rename:'
   rename: mkdir -p -- docs/rfc/RFC-3 && git mv -- docs/rfc/RFC-3.md docs/rfc/RFC-3/README.md
 ```
 
-- A file the git index holds gets `git mv -- <from> <to>`.
-- An untracked file gets `mv -n -- <from> <to>`, since `git mv` refuses it. `-n` never replaces a file. It stays
-  untracked under its new name, and is adopted as any other untracked candidate (UGD-9).
-- When the target's folder does not exist, the command starts with `mkdir -p -- <folder> && `, as under a template
-  with a folder part, `{PREFIX}-{n}/README.md`.
-- Paths are relative to the repository root. A path holding a character other than `A` to `Z`, `a` to `z`, `0` to
-  `9`, `.`, `_`, `/` and `-` is single-quoted, and a `'` in it is written `'\''`. The lines are POSIX shell commands,
-  for `sh`.
-  On Windows, run them in Git Bash, which Git for Windows installs.
+- Each line reads `rename: <from> to <to>`. Rename a file that git tracks with `git mv`, and commit the renames alone.
+- `git mv` refuses an untracked file: rename it with `mv -n`, which replaces no file. It stays untracked under its new
+  name, and is adopted as any other untracked candidate (UGD-9).
+- The target's folder may not exist yet, as under a template with a folder part, `{PREFIX}-{n}/README.md`: create it
+  first.
+- Paths are relative to the repository root. A path that holds a space stands between double quotes.
 - The lines are sorted by `<from>`, as UTF-8 bytes.
 - A withheld file reads `rename: <path>: states <n>; <reason>`.
 
@@ -407,7 +404,7 @@ An eligible file gets no command when one of these applies, the first in this or
 
 | Reason | When | What to do |
 |---|---|---|
-| `shallow` | your clone is shallow, or holds `info/grafts`, and a row of the Registry has no file at its recorded path. Every eligible file is then withheld, since Tessera cannot tell which files are unregistered without the history. The Registry's lines end with `next: git fetch --unshallow`, or `next: git replace --convert-graft-file` for grafts. A Registry whose every row is at its recorded path is judged as in a full clone. | run the `next:` command, then plan again |
+| `shallow` | your clone is shallow, or holds `info/grafts`, and a row of the Registry has no file at its recorded path. Every eligible file is then withheld, since Tessera cannot tell which files are unregistered without the history. The Registry's lines end with `next: git fetch --unshallow`, or with the words that turn the grafts into replace refs. A Registry whose every row is at its recorded path is judged as in a full clone. | do what the `next:` says, then plan again |
 | `date` | the digits that stated n are exactly four and read 1900 to 2099, a year, whatever follows them. This reason is wider than the date lead, a year then a month, that no template numbers (UGD-16.1): `2024-roadmap.md` under `{n}-{title}.md`, `DEC-2026-q1.md` under `{PREFIX}-{n}-{title}.md`. Such a file states nothing for the other files' `duplicate`. A Registry whose entries are numbered 1900 to 2099 under another template gets no line for them either. | rename it by hand, or exclude it: `tessr adopt` refuses it `E-ADOPT-NAME-NUMBER` |
 | `duplicate` | another file of the Registry states n too, a file P already numbers n included: `DEC-7.md` beside `DEC-07-replay-order.md`. Every file stating n is listed. | choose which document keeps n, and rename the other by hand |
 | `taken` | the Registry's Ledger, as last fetched, already has a row numbered n | rename it by hand to a free number, or exclude it: `tessr adopt` refuses its name |
@@ -420,9 +417,9 @@ An eligible file gets no command when one of these applies, the first in this or
 
 | Field | What it holds |
 |---|---|
-| `renames` | `{"from", "to", "number", "tracked", "mkdir"}` per line, `mkdir` the folder to create or `null` |
+| `renames` | `{"from", "to", "number", "tracked"}` per line |
 | `withheld` | `{"path", "number", "reason"}` per withheld file, the reason one of `shallow`, `date`, `duplicate`, `taken`, `no-title`, `target` |
-| `renames_next` | the command of the `next:` line that ends the Registry's rename lines, when its files are withheld `shallow`: `git fetch --unshallow`, or `git replace --convert-graft-file` in a clone holding `info/grafts`. Otherwise `null`. A file withheld for another reason gets no command: the table of section 8 says what to do |
+| `renames_next` | the `next:` line that ends the Registry's rename lines, when its files are withheld `shallow`: `git fetch --unshallow`, or the words about grafts in a clone holding `info/grafts`. Otherwise `null`. A file withheld for another reason gets no command: the table of section 8 says what to do |
 
 UGD-21 gives the rest of the answer.
 

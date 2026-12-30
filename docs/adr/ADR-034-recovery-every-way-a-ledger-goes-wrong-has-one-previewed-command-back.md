@@ -286,36 +286,34 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   (ADR-13.2). While a clone holds that commit, the Ledger is put back whole: rows, retirements, successors,
   confirmations and epochs.
 - **`tessr ledger reset <key> --plan --include <that head>` and `--floor <counter>`**, with the Registry declared again
-  and no Ledger on the remote, prints the rows of that head and ends on the plain push that puts it back, `next: git
-  push <remote> <head>:refs/tessera/alloc/<key>`, a push that no question precedes, since the floor holds every
-  counter the purge deleted and a grant counts from there (ADR-2.2). Git refuses that push if a Ledger arrived there
-  meanwhile. The floor stays: it holds the same counter.
-- **Each line that names it is right as printed, and carries the recorded counter**: `--floor <counter>`, the
-  recorded counter of ADR-13.2. The purge's plan, outside its digest, and its apply print `if this purge
-  was a mistake: declare <key> again and land it; then, in a clone that holds this Ledger: git pull <remote> <branch> &&
-  tessr ledger reset <key> --plan --include <deleted head> --floor <counter>`, without the pull in Local mode.
-  `E-ADOPT-FLOOR` and `E-CHECK-LEDGER`, when the floor of the Registry's prefix records a head this clone holds, name
-  the same reset first.
+  and no Ledger on the remote, prints the rows of that head and ends on the words that put it back, `next: put
+  refs/tessera/alloc/<key> back on <remote>, at commit <head>, which this clone holds`, a push that no question
+  precedes, since the floor holds every counter the purge deleted and a grant counts from there (ADR-2.2). Git refuses
+  that push if a Ledger arrived there meanwhile. The floor stays: it holds the same counter.
+- **Each line that names it is right as printed, and carries the recorded counter**: `--floor <counter>`, the recorded
+  counter of ADR-13.2. The purge's plan, outside its digest, and its apply print `if this purge was a mistake: declare
+  <key> again and land it; then, in a clone that holds this Ledger: pull <branch> from <remote>, then: tessr ledger
+  reset <key> --plan --include <deleted head> --floor <counter>`, without the pull in Local mode. `E-ADOPT-FLOOR` and
+  `E-CHECK-LEDGER`, when the floor of the Registry's prefix records a head this clone holds, name the same reset first.
 - **A clear prints that reset too**, in the plan of the run that deletes the ledgers, outside its digest, and in its
   apply, one line per Ledger that granted a number, before the line `if this clear was a mistake`, since a Ledger that
-  granted none has nothing to put back: `if <branch> declares adr again: git pull <remote> <branch> &&
-  tessr ledger reset adr --plan --include <head> --floor <counter>`, the counter being the
-  recorded counter of ADR-13.2.
-- **A clear is put back the same way.** Its witness, `refs/tessera/cleared`, lists each ref it deleted and that
-  ref's head (ADR-13.2). The confirmed clear's last lines gain, before its `next:`, `if this clear was a mistake:
-  git push <remote> <head>:<ref> …`, after the undo of its files, one plain push that names every
-  deleted Ledger, reset ref and floor, which git refuses for a ref that arrived meanwhile. Each Ledger then holds the
-  rows, the retirements and the names it held, and the witness stays.
+  granted none has nothing to put back: `if <branch> declares adr again: pull <branch> from <remote>, then: tessr ledger
+  reset adr --plan --include <head> --floor <counter>`, the counter being the recorded counter of ADR-13.2.
+- **A clear is put back the same way.** Its witness, `refs/tessera/cleared`, lists each ref it deleted and that ref's
+  head (ADR-13.2). The confirmed clear's last lines gain, before its `next:`, `if this clear was a mistake, put <ref>
+  back on <remote>, at commit <head>, …`, after the undo of its files, naming every deleted Ledger, reset ref and floor.
+  A plain push does it, which git refuses for a ref that arrived meanwhile. Each Ledger then holds the rows, the
+  retirements and the names it held, and the witness stays.
   - *Amended* (built on 2026-11-28; AC-462): once a clear runs in two parts (ADR-13.2), each part names its own way
-    back. After the tree part, nothing on the remote has moved: `if this clear was a mistake: git update-index -q
-    --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> -- <path>… | git apply --index
-    --whitespace=nowarn && tessr setup hooks` (ADR-26.2.24.2). After the ledger part, the configuration has left the
-    Default branch, so the ledgers are pushed back before it lands again, else a convergence would create a Ledger where
-    the push must put one back: `if this clear was a mistake, on an up-to-date main with nothing uncommitted: git push
-    <remote> <head>:<ref> … && git revert --no-edit <K> && git push <remote> <branch>`, K the commit that removed the
-    configuration, and `main` the Default branch (ADR-26.2.24.2).
+    back. After the tree part, nothing on the remote has moved: `if this clear was a mistake, put <path>… back as HEAD
+    holds them, keeping what you changed there since, then: tessr setup hooks` (ADR-26.2.24.2). After the ledger part,
+    the configuration has left the Default branch, so the ledgers are pushed back before it lands again, else a
+    convergence would create a Ledger where the push must put one back: `if this clear was a mistake, on an up-to-date
+    main with nothing uncommitted: put <ref> back on <remote>, at commit <head>, …, then revert commit <K>, then push
+    <branch> to <remote>`, K the commit that removed the configuration, and `main` the Default branch (ADR-26.2.24.2).
   - **A Ledger that stands below its recorded counter is in no push of that line**, since a grant would then give a
-    number twice. The line ends instead, once the configuration has landed, on ` && ` and that Ledger's reset, as above.
+    number twice. The line ends instead, once the configuration has landed, on `, then: ` and that Ledger's reset, as
+    above.
 - **When no clone holds the commit**, the rows are gone, as ADR-13.4 states. The numbers stay taken behind the
   floor, and each document is adopted under a new number, or the Horizon moves past the purge (UG-18.5).
 - **What breaks if this is wrong.** A team that purged the wrong Registry holds every byte of its Ledger, and is
@@ -540,10 +538,10 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     `branch cache drafts every act` while it holds none. The verdict stays a function of the tree, the Ledger heads
     and the Default branch's commit, as a Provisional id's is: the staged tree's branch is read as it already is for a
     draft (UG-1.2).
-  - **`tessr draft start` is refused on the Default branch**, `E-MOVES-DRAFTING` at `tessr draft start`, exit 1,
-    nothing written: `main is the default branch, whose tree never holds the line "drafting"; expected a branch other
-    than main, found main.`, its `next:` `to draft on a branch of your own: git switch -c <branch> && tessr draft
-    start`. With `HEAD` detached, it writes the line, as on a branch.
+  - **`tessr draft start` is refused on the Default branch**, `E-MOVES-DRAFTING` at `tessr draft start`, exit 1, nothing
+    written: `main is the default branch, whose tree never holds the line "drafting"; expected a branch other than main,
+    found main.`, its `next:` `to draft on a branch of your own, create it and check it out, then: tessr draft start`.
+    With `HEAD` detached, it writes the line, as on a branch.
   - **What breaks if this is wrong.** If the line lands silently, the Default branch drafts every act by accident:
     each mint there gives a Provisional id its own commit refuses, each ending waits for a sync, and every branch
     forked afterwards drafts unasked, until someone finds and deletes one line. If sync deleted it on the Default
@@ -620,7 +618,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     granted DEC-draft-a5bb76-1 -> DEC-3 docs/decisions/DEC-3.md
     drafting: validated; this branch drafts every act until the commit below
     wrote .tessera/moves (not committed)
-    next: git add .tessera/moves docs/decisions/DEC-3.md docs/decisions/DEC-draft-a5bb76-1.md && git commit -m "Validate the draft" -- .tessera/moves docs/decisions/DEC-3.md docs/decisions/DEC-draft-a5bb76-1.md; until this commit, the branch still drafts and cannot land; land that commit on main (merge or pull request)
+    next: commit .tessera/moves, docs/decisions/DEC-3.md, docs/decisions/DEC-draft-a5bb76-1.md, then land that commit on
+    main (merge or pull request)
     ```
 
     `tessr draft stop --plan` writes nothing and prints `tessr sync --plan`'s lines, then, before its digest,
@@ -737,7 +736,7 @@ User guide gains no chapter for it.
    | documents adopted under wrong numbers | `tessr status <registry>` | `tessr ledger reset <registry> --plan` |
    | a file tied to the wrong id: `<id> … · bound · <wrong path>` | `tessr status <registry>` | remove the file in one commit, then `tessr relink <id> <right file>` |
    | `E-ALLOC-REGRESSION`, with `tessr system fetch` | a command that reads and did not fetch | that fetch: it answers, or prints one of the next two rows |
-   | `E-ALLOC-REGRESSION`, with a `git push` | any command that fetches | that push, as printed; in a fork, the route printed before it |
+   | `E-ALLOC-REGRESSION`, with a ref to put back | any command that fetches | that push, as its words say; in a fork, the route printed before it |
    | `E-ALLOC-REGRESSION`, `carries another history` or `not a Tessera ledger commit` | any command that fetches | `tessr ledger reset <registry> --plan` |
    | `E-ALLOC-PUBLISH` | `tessr setup converge` | `tessr ledger reset <registry> --plan` |
    | `notice[view]: … above this clone's ledger view` | `tessr status` | `tessr system fetch` |
@@ -1067,7 +1066,7 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   | `E-DRAFT-SHARED` at a command: `tessr ledger reset`, `tessr ledger purge`, `tessr setup clear`, `tessr setup converge`, `tessr init` | `stop here, and tell the human what you meant this command to do` |
   | `E-MOVES-DRAFTING` at `.tessera/moves:<line>`, the line in a tree that lands | `stop here, and tell the human the draft is ready for review` |
   | `E-MOVES-DRAFTING` at `.tessera/moves`, the line deleted with drafts left (section 2.11.3) | `tessr draft start` |
-  | `E-MOVES-DRAFTING` at `tessr draft start` on the Default branch | `to draft on a branch of your own: git switch -c <branch> && tessr draft start`, as built |
+  | `E-MOVES-DRAFTING` at `tessr draft start` on the Default branch | `to draft on a branch of your own, create it and check it out, then: tessr draft start`, as built |
   | `E-DRAFT-FINDINGS` (section 2.11.1) | `tessr check` |
   | the hook's `notice[draft]` in a tree that drafts | `when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; nothing is granted until the draft is validated` (amended on 2026-12-04: `report the draft's plan to the human` read as an order to a human reader too) |
   | `tessr ledger restore <id> --plan` in a tree that drafts | `tessr ledger restore <id>`, the one route: `to restore it at once` leaves |
@@ -1135,10 +1134,9 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   --digest <digest>`. It is no `next:`. `--json` holds `"drafting": {"on", "by", "branch", "committed",
   "working_tree"}`, `by` one of `"line"`, `"policy"` and null.
 - **`tessr draft start` ends with its commit.** While `HEAD`'s tree does not hold the line, its last line is `next:
-  git add <path>… && git commit -m "Draft every act" -- <path>…`, the paths those it wrote that git reports untracked or
-  changed, `.tessera/moves` and, when it created it, `.tessera/.gitattributes`; run again before the commit, it
-  prints `drafting: .tessera/moves already holds the line "drafting"` and the same `next:`. Once `HEAD`'s tree holds
-  the line, it prints no `next:`.
+  commit <path>…`, the paths those it wrote that git reports untracked or changed, `.tessera/moves` and, when it created
+  it, `.tessera/.gitattributes`; run again before the commit, it prints `drafting: .tessera/moves already holds the line
+  "drafting"` and the same `next:`. Once `HEAD`'s tree holds the line, it prints no `next:`.
 - *Amended* on 2026-12-09 (RUL-209; decided, not built): **the time of the recording changes no verdict
   at a tip.** Every reader of a tip reads its drafted endings, a foreign one included (ADR-33.2.4), so an Entry whose
   file or row leaves in the tree that drafts its retirement reads as retired from the landing on. No writer is added

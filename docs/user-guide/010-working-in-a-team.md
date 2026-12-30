@@ -67,8 +67,8 @@ back.
 <commit>` with the tip your branch had: `ORIG_HEAD` just after a rebase, and else a line of `git reflog`.
 
 `git merge --squash` gives the same message as soon as the squash is staged, with the same choice. `tessr fix` repairs
-every line named. The commit is refused until you choose. If you meant what the lines name now, this keeps them as
-written:
+every line named. The commit is refused until you choose. If you meant what the lines name now, do what the second
+choice says: rename `.git/SQUASH_MSG` to `.git/MERGE_MSG`, which keeps them as written.
 
 <!-- replay: not run: a command for a squash the hook refused -->
 

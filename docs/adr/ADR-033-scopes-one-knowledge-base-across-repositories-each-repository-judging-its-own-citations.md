@@ -340,11 +340,11 @@ public repository exists.
   clone's `.git/config` or in the user's `~/.gitconfig`, where each member of a team names the clone where it is.
 - **It serves navigation only**: the language server's definition and the Markdown preview's links open the foreign
   node's file in that clone, the path the fetched tip gives, the line found again in the clone's file by its heading
-  when the two differ; with no setting, a foreign Citation has a hover card and no definition.
-  *Amended* (decided on 2026-12-18; built on 2026-12-18): **with no setting, the hover card says how to open the node.** Its
-  last line reads `Open in a clone of <scope>: git config tessera.scope.<scope>.clone <path>`, with the Scope
-  written. A definition that answers nothing, with nothing to say why, reads as a broken editor. The hover card is
-  where the user already reads the foreign node, so it names the one setting that makes definition work.
+  when the two differ; with no setting, a foreign Citation has a hover card and no definition. **With no setting, the
+  hover card says how to open the node.** Its last line reads `Open in a clone of <scope>: set
+  tessera.scope.<scope>.clone to its path in your git configuration`, with the Scope written. A definition that answers
+  nothing, with nothing to say why, reads as a broken editor. The hover card is where the user already reads the foreign
+  node, so it names the one setting that makes definition work.
   - **Not chosen: a read-only virtual document** served by the language server from the fetched store. Every editor
     would need a provider for its URI scheme, and the document would show the text the hover card already shows. No
     other client opens a file: the MCP door, a cloud session and a knowledge folder read briefs, not editor

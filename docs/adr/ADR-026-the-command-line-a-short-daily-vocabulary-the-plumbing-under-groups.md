@@ -2215,8 +2215,9 @@ the `next:` without reading further, and may run it later than it was printed.
     gives a command.
   - `Say` takes a text that the source writes whole, and apart from it the names it shows: files, branches, titles. So
     the texts are a finite list, and one test reads each of them. None names a command: no `tessr`, `git` or other
-    program followed by one of its verbs. A name is written by section 2.24.14, between double quotes where it holds a
-    space.
+    program followed by one of its verbs. Two texts name what git calls an act, so that the reader finds it:
+    `--convert-graft-file` and `--skip-worktree`. A name is written by section 2.24.14, between double quotes where it
+    holds a space.
   - **No check reads a line as it is printed.** One did, on a trial: it took `finish the git am first` for a command,
     and stopped a move halfway.
 - **The closed set of moves**, by what each does to the clone. A move enters or leaves it here.
@@ -2261,7 +2262,8 @@ the `next:` without reading further, and may run it later than it was printed.
     on it: `commit the 12 files named above in docs/adr (not docs/adr/ideas.txt)`, or, beyond ten, `(not the 14 others
     changed there)`. Without it the words read as `git add docs/adr`, which publishes the file.
   - **One commit at most.** Where two must follow each other, the line asks for the first, and its command asks for the
-    second. So the documents that a declaration brings with no number land first (section 2.19).
+    second. So the documents that a declaration brings with no number land first (section 2.19). A commit refused
+    because it holds two changes that must land one after the other is the exception: words alone name both (ADR-8.2).
   - **A change of the reader's that must go with ours is named**: `commit README.md with your change to
     docs/adr/ADR-1-one.md`, where `tessr sync` rewrote Citations of a section he moved. Two moves not committed yet are
     `commit the moves of adr and spec together`.

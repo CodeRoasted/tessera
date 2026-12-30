@@ -1287,10 +1287,10 @@ stops no engine and fails `E-CLIENT-STALE`.
 
 ### 3.6. No refusal names a pid
 
-`E-ENGINE-VERSION` and `E-ENGINE-STOP` report a lock still held after a stop by the step that finds the lock's
-holder, `lsof <lock path>` on Linux and macOS and Resource Monitor's handle search on Windows, never a pid (AC-242).
-On Windows, `E-ENGINE-STOP` reports an engine that released its lock and whose process still runs by the step that
-finds the engine log's holder, the same search for `engine.log`, never a pid either (section 3.14).
+`E-ENGINE-VERSION` and `E-ENGINE-STOP` report a lock still held after a stop by the lock's path, whose holder the reader
+ends, with Resource Monitor's handle search on Windows, never by a pid (AC-242). On Windows, `E-ENGINE-STOP` reports an
+engine that released its lock and whose process still runs by the step that finds the engine log's holder, the same
+search for `engine.log`, never a pid either (section 3.14).
 - **Why.** The pid `engine.json` names is the lock holder's only while the engine that wrote the file lives. An engine
   that died without its exit path leaves its file, the OS may since have given its pid to an unrelated process of the
   user, and the lock may meanwhile be held by a process that writes no file; and a client in a Linux container that

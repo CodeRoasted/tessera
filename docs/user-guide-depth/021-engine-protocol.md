@@ -822,8 +822,8 @@ or `debt`), and these fields:
   `E-CITE-FROM` holding the identity judge's one. `rewrites` holds one `{"location", "code", "rewrites", "planned",
   "outside"}` per finding holding a rewrite, each rewrite `{"path", "line", "column", "old", "new"}` (`tessr help fix`).
 - `"plan"`, and `"written"`, the files written, empty on a plan.
-- `"next"`, the `git add` of each file written and of each file whose change a rewrite follows and the index does not
-  hold yet. It is null when the run wrote none.
+- `"next"`, the line that names each file written and each file whose change a rewrite follows. It is null when the run
+  wrote none.
 
 Nothing is committed, staged or written to a Ledger.
 
@@ -939,8 +939,7 @@ answer is `{"plan", "actions"}`, the ordered action list, planned or applied. Ea
 action is `{"action", "registry"}` with its target, `"path"` or `"ref"`, and the `merge-union` actions come last
 (UGD-15).
 
-A plan adds `"configuration"`. An applied convergence adds `"next"`: the commit of `.gitattributes` while it is not
-committed as written, else null.
+A plan adds `"configuration"`. An applied convergence adds `"next"`: the line that its text answer ends on, else null.
 
 With `"asks": true`, a refusal `E-ALLOC-ABSENT` adds `"question"` and `"ledgers"`, the keys it asks about. The same
 request with `"answered"`, those keys, starts their ledgers.
@@ -1277,8 +1276,8 @@ Under `plan`, the answer is `{"plan": true, "files", "questions": [{"path", "dif
 The answer is `{"plan", "diff", "written", "deferred": [{"key", "value", "shown"}], "next", "registries": [{"registry",
 "path", "declared", "template", "file_name", "files": [{"path", "outcome", "id", "stated"}], "exclude",
 "declared_exclude", "document", "declared_document", "rules": [{…rule, "matched", "unmatched", "unlabelled"}],
-"dropped", "held_rule", "kind", "shape", "renames": [{"from", "to", "number", "tracked", "mkdir"}], "withheld":
-[{"path", "number", "reason"}], "renames_next", "form_next"}]}`.
+"dropped", "held_rule", "kind", "shape", "renames": [{"from", "to", "number", "tracked"}], "withheld": [{"path",
+"number", "reason"}], "renames_next", "form_next"}]}`.
 
 A File registry's item is `{"registry", "path", "kind": "file", "shape"}`.
 
@@ -1304,7 +1303,7 @@ Otherwise `deferred` is `[]` and `next` is `null`.
 | `stated` | `{"template", "number"}` for a file the proposed template does not number whose name another candidate template numbers (UGD-2), else `null` |
 | `renames`, `withheld` | the renames detection proposes (UGD-2), each ascending by path; `tracked` whether the git index holds the file; `mkdir` the directory the command creates, or `null` |
 | `reason` | `shallow`, `date`, `duplicate`, `taken`, `no-title` or `target` |
-| `renames_next` | `git fetch --unshallow` or `git replace --convert-graft-file` when a file is withheld `shallow`, else `null` |
+| `renames_next` | `git fetch --unshallow`, or the words about grafts, when a file is withheld `shallow`, else `null` |
 | `form_next` | the `next:` text (UGD-2) when the Default branch declares the Registry with a Document form (how its documents are addressed, UG-8) other than the proposed one, else `null` |
 
 A Registry's report names each of its `next:` lines after the part of the output the line ends: `renames_next` ends the

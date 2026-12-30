@@ -103,7 +103,7 @@ block, or indent each by one space; else `. A test fixture or a source file that
 seven `=` under a paragraph, with no marker around it, is a heading's underline and no conflict.
 
 In the file of a File registry of heading rows, each side's rows are many lines. The `next:` then reads `keep both
-sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md`.
+sides' rows, each heading with its own lines, delete the marker lines, then stage docs/tasks.md`.
 
 `git show :2:docs/tasks.md` prints your side whole, and `git show :3:docs/tasks.md` the other one. They write nothing,
 so you can run them at any time. `git checkout --conflict=diff3` rewrites the file in place and loses a resolution
@@ -300,9 +300,8 @@ commit. There are two exceptions:
 Note 2. `E-CITE-PENDING` says the cited document is not in this tree, so a reader of this tree cannot follow the
 Citation. Its message names the recorded file or row, and its cause:
 
-- The Default branch, as this clone last fetched it, holds that file or row. The message says `origin/main holds it,
-  so this tree is behind the default branch`, and the whole `next:` is `git merge origin/main` (`git merge main` in
-  Local mode).
+- The Default branch, as this clone last fetched it, holds that file or row. The message says `origin/main holds it, so
+  this tree is behind the default branch`, and the whole `next:` is `merge origin/main` (`merge main` in Local mode).
 - Otherwise, the message says the Entry was minted or relinked on a branch that has not landed on `origin/main` as
   last fetched. The `next:` is `fetch origin/main, on which it may have landed since this clone last fetched it: tessr
   system fetch; if it has not landed there, merge the branch that holds its document; if this tree holds the document
@@ -770,7 +769,7 @@ The `next:` says what landing is where you stand:
 A part is landed once the Desired state holds it, so a part you committed and did not push is named by its push:
 
 - With the declaration committed and not pushed, the hook refuses the change to `links.untracked` with `next: land the
-  declaration of notes, already committed: git push origin main; commit the change to links.untracked and push it`.
+  declaration of notes, already committed, then commit the change to links.untracked and push it`.
 - On another branch the `next:` reads `land the declaration of notes alone on main (merge or pull request), then the
   change to links.untracked`.
 - In Local mode it reads `commit the declaration of notes alone, then the change to links.untracked`.
@@ -904,10 +903,10 @@ needs no identity baseline: each Citation is judged through the history written 
   in a commit of its own, land it, then put the text back.
 - A change to `[identity] baseline` is refused `E-CHECK-BUMP`. Its `next:` lands the bump first, in the words of where
   you stand: `commit the schema bump alone and push it to origin main, then commit the change to identity.baseline and
-  push it` in Remote mode, `land the schema bump, already committed: git push origin main; commit the change to
-  identity.baseline and push it` once you committed the bump there, `commit the schema bump alone, then the change to
-  identity.baseline` in Local mode, and `land the schema bump alone on main (merge or pull request), then the change to
-  identity.baseline` from another branch. The new baseline names the landed bump or a later commit.
+  push it` in Remote mode, `land the schema bump, already committed, then commit the change to identity.baseline and
+  push it` once you committed the bump there, `commit the schema bump alone, then the change to identity.baseline` in
+  Local mode, and `land the schema bump alone on main (merge or pull request), then the change to identity.baseline`
+  from another branch. The new baseline names the landed bump or a later commit.
 
 A bump from a schema no release has carried is refused `E-CHECK-BUMP` before C2 unless an identity baseline covers it:
 its Default branch declares one that advances to its tip (section 1.15), and the bump changes no judged path but the
@@ -2039,9 +2038,10 @@ once a rebase or an amend is made. Each hook runs its own command,
   code, and so its fix, depends on when its line was written.
 - `tessr system post-merge` gives those verdicts. When `HEAD` is a merge commit whose first parent is `ORIG_HEAD`, it
   judges `HEAD` as `tessr check --tree HEAD` does, which is what CI judges. On a finding it prints the findings, then
-  `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git reset
-  --keep ORIG_HEAD; or repair the finding and commit the repair`. Git ignores this hook's exit, so the merge stays
-  made until you undo it. A merge with no finding, and a fast-forward, which makes no merge commit, print nothing.
+  `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: repair the finding and commit
+  the repair, or undo the merge, main being at <commit> before it`. To undo it, run `git reset --keep ORIG_HEAD`. Git
+  ignores this hook's exit, so the merge stays made until you undo it. A merge with no finding, and a fast-forward,
+  which makes no merge commit, print nothing.
   - After `git merge --squash`, it judges the staged tree and prints what the squash moved, with the choice that the
     commit hook gives (UGD-8.3), then `tessr: the squash is staged: settle this before you reset, stash or switch
     branch, since git then forgets the squash and no later check repeats this`. A squash that moved nothing prints
@@ -2505,8 +2505,8 @@ not keep, run `git add docs/risks.md`, then `git commit`, which runs the `pre-co
 
 A merge that holds no finding prints git's lines alone and completes. `git pull` merges the same way.
 
-Before a `git merge` or a `git pull`, a printed one included, move aside a file that `.gitignore` excludes and that the
-other branch holds: git replaces it with the branch's, and says nothing.
+Before a `git merge` or a `git pull`, move aside a file that `.gitignore` excludes and that the other branch holds: git
+replaces it with the branch's, and says nothing.
 
 Some operations run neither hook, and the CI gate (UG-11) judges each of them on the pull request:
 
@@ -2596,10 +2596,11 @@ The working tree is judged as `git commit -a` would record it. A move the index 
 the index does not hold, is one step from `HEAD`. The Entry is `E-ENTRY-UNBOUND` in the working tree as in that commit.
 Its `next:` names the order that passes:
 
-`to keep the move git proves, commit it alone, then the edit: git commit -m "Move DEC-1"; to bind it to the new path instead: tessr relink DEC-1 docs/decisions/DEC-1-one.md`
+`to keep the move git proves, commit it alone, then the edit; to bind it to the new path instead: tessr relink DEC-1
+docs/decisions/DEC-1-one.md`
 
-Run that `git commit` before you stage anything else or begin a merge. It names no file, so that your edit stays out of
-it. So it takes everything that is staged, and would end that merge under its own message.
+Commit the move with a plain `git commit`, before you stage anything else or begin a merge: it takes everything that is
+staged, and leaves your edit out.
 
 #### 3.4.6. A commit that adds to a debt file passes and says so
 
@@ -2648,8 +2649,8 @@ when the clone fetches no other branch.
 
 Once the Default branch holds a configuration, every commit is judged:
 
-- a commit on a branch that never held the configuration is refused `E-CONFIG-SOURCE`, `next: git merge origin/main`
-  (`git merge main` in Local mode);
+- a commit on a branch that never held the configuration is refused `E-CONFIG-SOURCE`, `next: merge origin/main` (`merge
+  main` in Local mode);
 - a commit that removes the configuration is refused too.
 
 `tessr check --tree staged` still refuses a tree with no configuration, with `next: restore .tessera/registries.toml in

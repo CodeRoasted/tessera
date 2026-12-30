@@ -18,14 +18,13 @@ guessing which file a vanished one became.
   mapping mechanisms. `tessr adopt <path>… [--plan]`; convergence also adopts numbered files when
   it creates a Ledger.
 - **Four names are never a candidate.** Decided and built on 2026-11-26. A file named `README.md`, `index.md`,
-  `template.md` or `_template.md`, at any depth of a directory Registry's storage, that the Registry's template does
-  not number, is no candidate: C3 raises no `E-ENTRY-UNREGISTERED` for it, the commit hook's adoption and the
-  adoption of its folder pass over it, and `tessr adopt <that file>` refuses it `E-ADOPT-OUTSIDE`, its message `the
-  path is not a candidate document (README.md, index.md, template.md and _template.md are never entries)` and its
-  `next:` `rename it, then adopt it there: git mv <path> <new path> && tessr adopt <new path>`. A file the template
-  numbers, `{PREFIX}-{n:03}-{title}/README.md` among them, is a candidate as before, and a file a Ledger row
-  already resolves to is that row's Entry, whatever its name. The citations and the links of such a file are
-  judged as before.
+  `template.md` or `_template.md`, at any depth of a directory Registry's storage, that the Registry's template does not
+  number, is no candidate: C3 raises no `E-ENTRY-UNREGISTERED` for it, the commit hook's adoption and the adoption of
+  its folder pass over it, and `tessr adopt <that file>` refuses it `E-ADOPT-OUTSIDE`, its message `the path is not a
+  candidate document (README.md, index.md, template.md and _template.md are never entries)` and its `next:` `rename
+  <path> to <new path>, then: tessr adopt <new path> --plan`. A file the template numbers,
+  `{PREFIX}-{n:03}-{title}/README.md` among them, is a candidate as before, and a file a Ledger row already resolves to
+  is that row's Entry, whatever its name. The citations and the links of such a file are judged as before.
   - **It is the drafts' rule, applied at every judgement.** `init`, `setup declare` and `setup detect` exclude
     these four names when they draft, by writing each file they find into `exclude`. A `README.md` written the
     day after was a candidate, and its `next:` named its adoption. Under the rule a file is left out by its name,
@@ -108,41 +107,41 @@ guessing which file a vanished one became.
   - **`tessr adopt` of a file the template does not name** is refused `E-ADOPT-OUTSIDE`, `the path is not a candidate
     document (registry <key> holds only the files its template, <template>, names)`, its `next:` the rename to the
     template's rendering when the name states the prefix and a number as ADR-26.2.21 reads a name, or starts with a
-    number as the name notice below reads one (amended on 2026-11-30), `git mv <file> <rendering> && tessr adopt
-    <rendering>` (`mv` for a file the index does not hold), else `rename it as <template> names a record, then adopt
-    it there: git mv <path> <new path> && tessr adopt <new path>`.
-  - **A file that states the prefix off the template is a finding** (RUL-183.2). Under `"named"`,
-    a markdown file where the template names files (directly at the path, for a template with no `/`) whose name
-    states the Registry's prefix, or a Former prefix, with a number, and which the template does not name, is refused
-    `E-FORM-NAME` by C3, at the file: `<path>: the name states <PREFIX> and the number <n>, and the template of
-    registry <key>, <template>, does not name it, so the file is no record; expected a name the template names, found
-    <name>`. A name states the prefix as ADR-26.2.21 reads one: it begins with the prefix, in its case or in
-    lowercase, then `-`, `_` or a space, then digits, so `ADR-018-cache.md` and `adr_018.md` state `ADR` and 18, and
-    `adr-template.md` states nothing and raises nothing. The file is no candidate and is never adopted on its own: the
-    commit hook's adoption, under `policy.adopt_on_commit` too, and the adoption of the folder pass over it, and
-    `tessr adopt` refuses it as the bullet above says. Its `next:` renames it, as `E-ADOPT-NAME-NUMBER`'s does: `to
-    adopt it as <id>, the number its name states: git mv <path> <rendering> && tessr adopt <rendering>`, the rendering
-    being the template's for the stated number with the title the old name held, while no Ledger row and no other
-    candidate holds that number and the target is free and portable (`mv` for a file the index does not hold); else
-    `rename it to a name <template> names, or to one that states no <PREFIX>`; then, for a file that is no record, `;
-    or exclude it (registries.<key>.storage.exclude)`. Under `"all"` such a file is a candidate already, and its
-    adoption is refused as *A name never contradicts its id* says. **What breaks if this is wrong:** without the
-    finding, `ADR-018-cache.md` is silently left out, and the next mint gives `ADR-18` to another document, which its
-    citations then cite; adopted on its own, it would take the counter's next number, an id its name denies.
+    number as the name notice below reads one (amended on 2026-11-30), `rename <file> to <rendering>, then: tessr adopt
+    <rendering> --plan`, else `rename <path> to <new path>, as <template> names a record, then: tessr adopt <new path>
+    --plan`.
+  - **A file that states the prefix off the template is a finding** (RUL-183.2). Under `"named"`, a markdown file where
+    the template names files (directly at the path, for a template with no `/`) whose name states the Registry's prefix,
+    or a Former prefix, with a number, and which the template does not name, is refused `E-FORM-NAME` by C3, at the
+    file: `<path>: the name states <PREFIX> and the number <n>, and the template of registry <key>, <template>, does not
+    name it, so the file is no record; expected a name the template names, found <name>`. A name states the prefix as
+    ADR-26.2.21 reads one: it begins with the prefix, in its case or in lowercase, then `-`, `_` or a space, then
+    digits, so `ADR-018-cache.md` and `adr_018.md` state `ADR` and 18, and `adr-template.md` states nothing and raises
+    nothing. The file is no candidate and is never adopted on its own: the commit hook's adoption, under
+    `policy.adopt_on_commit` too, and the adoption of the folder pass over it, and `tessr adopt` refuses it as the
+    bullet above says. Its `next:` renames it, as `E-ADOPT-NAME-NUMBER`'s does: `to adopt it as <id>, the number its
+    name states: rename <path> to <rendering>, then: tessr adopt <rendering> --plan`, the rendering being the template's
+    for the stated number with the title the old name held, while no Ledger row and no other candidate holds that number
+    and the target is free and portable; else `rename it to a name <template> names, or to one that states no <PREFIX>`;
+    then, for a file that is no record, `; or exclude it (registries.<key>.storage.exclude)`. Under `"all"` such a file
+    is a candidate already, and its adoption is refused as *A name never contradicts its id* says. **What breaks if this
+    is wrong:** without the finding, `ADR-018-cache.md` is silently left out, and the next mint gives `ADR-18` to
+    another document, which its citations then cite; adopted on its own, it would take the counter's next number, an id
+    its name denies.
   - *Amended* (built on 2026-11-30): **a file whose name starts with a number off the template is noticed, never
     refused**, beside RUL-183.2's finding. Under `"named"`, a markdown file where the template names files, which no
-    Registry's template names, which states no prefix, and whose name is digits reading a number of 1 or more, then
-    `-`, `_` or a space, then a title, then `.md` (`0019-use-redis.md`, as adr-tools numbers a record), gets one notice
-    when the rename to the template's rendering of that number with that title may take it, as the finding's rename
-    may: `notice[name]: <path> starts with a number but <template> does not name it; if it is a record`, then `next:
-    git mv <path> <rendering> && tessr adopt <rendering> --plan` (`mv` for a file the index does not hold), the plan
-    first since the file may be no record. Four digits reading 1900 to 2099 are a year (ADR-4.2) and get none, nor
-    does a name with no title. `check` prints it on standard output on every tree, `--changed` for the files it judges,
-    the commit hook on a pass, and `tessr status` for the default branch's commit; `--json` carries `check`'s as
-    `"name_notices"`, `{"path", "registry", "template", "target", "next"}` each, and `status`'s among its `notices`,
-    kind `"name"`. It changes no exit code. **What breaks if this is wrong:** refused, a root's `2024-notes.md` or
-    `01-intro.md` blocks a commit for a name the owner never meant as a record; silent, `0019-use-redis.md` is
-    committed as no record, and the next mint gives `ADR-19` to another document.
+    Registry's template names, which states no prefix, and whose name is digits reading a number of 1 or more, then `-`,
+    `_` or a space, then a title, then `.md` (`0019-use-redis.md`, as adr-tools numbers a record), gets one notice when
+    the rename to the template's rendering of that number with that title may take it, as the finding's rename may:
+    `notice[name]: <path> starts with a number but <template> does not name it; if it is a record`, then `next: rename
+    <path> to <rendering>, then: tessr adopt <rendering> --plan`, the plan first since the file may be no record. Four
+    digits reading 1900 to 2099 are a year (ADR-4.2) and get none, nor does a name with no title. `check` prints it on
+    standard output on every tree, `--changed` for the files it judges, the commit hook on a pass, and `tessr status`
+    for the default branch's commit; `--json` carries `check`'s as `"name_notices"`, `{"path", "registry", "template",
+    "target", "next"}` each, and `status`'s among its `notices`, kind `"name"`. It changes no exit code. **What breaks
+    if this is wrong:** refused, a root's `2024-notes.md` or `01-intro.md` blocks a commit for a name the owner never
+    meant as a record; silent, `0019-use-redis.md` is committed as no record, and the next mint gives `ADR-19` to
+    another document.
   - *Amended* (decided and built on 2026-12-01): **the notice also fires when the number the name states
     is held, and names its holder.** Before, a file such as `0019-use-redis.md` whose number a Ledger row or another
     candidate held got no notice, since the rename cannot take that number: it committed at `✓ 0 findings` with no
@@ -154,20 +153,21 @@ guessing which file a vanished one became.
 
     ```
     tessr: notice[name]: 0019-use-redis.md starts with a number but adr-{n:03}-{title}.md does not name it, and ADR-19 is adr-019-use-redis-cache.md, so adopting it takes another number; if it is a record
-      next: rename it as adr-{n:03}-{title}.md names a record, then adopt it: git mv 0019-use-redis.md <new path> && tessr adopt <new path> --plan
+      next: rename 0019-use-redis.md to <new path>, as adr-{n:03}-{title}.md names a record, then: tessr adopt <new
+      path> --plan
     ```
 
     The holder reads `<id> is <path>`, the file the judged tree holds for that number, an Entry's or another
     candidate's; an Entry or a Ledger row whose file the tree does not hold reads `<id> is <state>`, the state the judge
-    gives it in that tree (`ADR-19 is retired`, `removed`, `pending` or `unbound` alike). `<new path>` is the line's one placeholder: the number it states, and whether the file is a
-    record of its own or a duplicate to merge into the holder, are the owner's knowledge; the plan then names the
-    number it takes, and the skip line below any number it passes over. `mv` for a file the index does not hold, as
-    above. `--json`'s item holds `"holder"`, `{"id", "path"}` for a file, `{"id", "path": null, "state"}` for a state,
-    which the line prints, null when the number is free; its `"target"` is null when the number is held. **What breaks if this is wrong:** silent, a duplicate
-    `ADR-19` lives beside the record its Citations resolve to, and nothing ever names it; with the rendering in place
-    of `<new path>`, the line would rename onto the holder's number, which the adoption refuses
-    `E-ADOPT-NUMBER-TAKEN`. **What it costs:** a root page whose name starts with a held number, `01-intro.md` beside
-    `ADR-1`, gets the notice on every check until `storage.exclude` names it.
+    gives it in that tree (`ADR-19 is retired`, `removed`, `pending` or `unbound` alike). `<new path>` is the line's one
+    placeholder: the number it states, and whether the file is a record of its own or a duplicate to merge into the
+    holder, are the owner's knowledge; the plan then names the number it takes, and the skip line below any number it
+    passes over. `--json`'s item holds `"holder"`, `{"id", "path"}` for a file, `{"id", "path": null, "state"}` for a
+    state, which the line prints, null when the number is free; its `"target"` is null when the number is held. **What
+    breaks if this is wrong:** silent, a duplicate `ADR-19` lives beside the record its Citations resolve to, and
+    nothing ever names it; with the rendering in place of `<new path>`, the line would rename onto the holder's number,
+    which the adoption refuses `E-ADOPT-NUMBER-TAKEN`. **What it costs:** a root page whose name starts with a held
+    number, `01-intro.md` beside `ADR-1`, gets the notice on every check until `storage.exclude` names it.
   - **What `init` and `setup detect` propose.** `"named"` for the root, always (ADR-26.2.21, ADR-26.2.19). For another
     folder, nothing: an unnumbered file there may be a record, as `loose.md` beside `0001-one.md` is adopted under the
     counter's next number. `setup detect` prints one hint instead, and changes nothing, when a folder `init` does not
@@ -211,16 +211,16 @@ guessing which file a vanished one became.
     never grants a year as an id.
   - **The `next:` names first a rename that leads to an adoption** (decided and built on 2026-11-29, from the second
     quickstart run, where `check`'s `next: tessr adopt` and this refusal's `rename the file` sent an adr-tools name,
-    `docs/adr/0003-use-kafka.md`, round in a loop, and only trial found a name that adopts). Its first choice runs as
-    printed: `to adopt it as <id>, the number its name states: git mv <file> <the declared template's rendering of
-    it> && tessr adopt <that path>`, while no Ledger row and no other candidate holds that number, it is no year, the
+    `docs/adr/0003-use-kafka.md`, round in a loop, and only trial found a name that adopts). Its first choice is `to
+    adopt it as <id>, the number its name states: rename <file> to <the declared template's rendering of it>, then:
+    tessr adopt <that path> --plan`, while no Ledger row and no other candidate holds that number, it is no year, the
     template's `{title}` has the title the old name held, and the target is free and portable; else `to adopt it under
-    the counter's next number, its name stating none: git mv <file> <its title>.md && tessr adopt <its title>.md`,
-    when that name is free and states no number; else `rename it to a name stating no number, then adopt it there:
-    git mv <file> <new path> && tessr adopt <new path>`. `mv` stands for `git mv` for a working-tree file the index does
-    not hold. The template follows, `or declare <template> as registries.<key>.storage.file_name, which takes effect
-    once .tessera/registries.toml lands on the default branch`, then `or exclude it (…)`. The template is also withheld
-    when a Ledger row, as last fetched, holds the number it would read, which would lead to `E-ADOPT-NUMBER-TAKEN`.
+    the counter's next number, its name stating none: rename <file> to <its title>.md, then: tessr adopt <its title>.md
+    --plan`, when that name is free and states no number; else `rename <file> to <a name stating no number>, then: tessr
+    adopt <that name> --plan`. The template follows, `or declare <template> as registries.<key>.storage.file_name, which
+    takes effect once .tessera/registries.toml lands on the default branch`, then `or exclude it (…)`. The template is
+    also withheld when a Ledger row, as last fetched, holds the number it would read, which would lead to
+    `E-ADOPT-NUMBER-TAKEN`.
   - *Amended* on 2026-12-07 (to sign): **a name that states an id of another numbering is adopted only by
     its own path.** From the adoption of a public proposals repository on 2026-12-07, whose folder `ERCS` held 699
     records named `erc-{n}.md` and `eip-1.md`, its own copy of a document of another numbering: the plan of `tessr adopt
@@ -252,19 +252,17 @@ guessing which file a vanished one became.
       rename the owner never needed. Withheld, it costs one command naming its path, which every line above prints.
       The rule reads the name and nothing else, so a file's status never changes when another file is added
       (ADR-1.4).
-    - **What breaks if this is wrong.** Without it, following the `next:` of the folder's plan grants a copy of
-      another numbering's document, for good, a number its name denies; in a repository whose numbers are also given
-      outside Tessera, as the proposals repository gives a proposal its pull request's number, the next number is one
-      that numbering may give to another document, and the id then names two documents. What it costs: a record of
-      the Registry whose name reads so, `part-2.md`, is adopted by its own path, never by its folder's.
-- **`setup detect` proposes the renames as commands that run, or withholds them** (2026-10-30). Each line is
-  the command the file needs: `git mv` for a file the git index holds, `mv` for an untracked one (which
-  `git mv` refuses, and which is the commonest file in a folder not yet committed), `mkdir -p` first when the
-  target's directory is missing. A line is withheld, with its reason, when it could be false: every line of a
-  Registry one of whose rows the clone cannot judge without history it lacks (`shallow`), since that row may
-  follow a move to any file read as unregistered; and a name whose number reads as a year (`date`).
-  Renaming a registered Entry is `registry move`'s, which refuses the whole move, `E-MOVE-TITLE`, when an Entry needs a
-  title it does not have, rather than move the others and leave it under the old convention.
+    - **What breaks if this is wrong.** Without it, following the `next:` of the folder's plan grants a copy of another
+      numbering's document, for good, a number its name denies; in a repository whose numbers are also given outside
+      Tessera, as the proposals repository gives a proposal its pull request's number, the next number is one that
+      numbering may give to another document, and the id then names two documents. What it costs: a record of the
+      Registry whose name reads so, `part-2.md`, is adopted by its own path, never by its folder's.
+- **`setup detect` proposes the renames, or withholds them.** Each line names both files, `rename: <from> to <to>`. A
+  line is withheld, with its reason, when it could be false: every line of a Registry one of whose rows the clone cannot
+  judge without history it lacks (`shallow`), since that row may follow a move to any file read as unregistered; and a
+  name whose number reads as a year (`date`). Renaming a registered Entry is `registry move`'s, which refuses the whole
+  move, `E-MOVE-TITLE`, when an Entry needs a title it does not have, rather than move the others and leave it under the
+  old convention.
 - **The first adoption reads the default branch** (RUL-109). The adoption that
   initialises a Ledger reads the Registry's storage in the default branch's commit, the one the Desired
   state is read from (ADR-1), never a working tree: its rows carry that commit's paths and blobs, and
@@ -563,10 +561,10 @@ guessing which file a vanished one became.
     ```
 
     `relink` never writes an old line. It refuses one with `E-RELINK-TARGET`, and its `next:`, like that of the finding,
-    is `give the file a new name: git mv <path> <a new name>`, for a name that the Entry never had. This happens in one
-    case: the Ledger knows neither the text nor the title of the document, and another file stands at the recorded path.
-    The relink to the new name is then accepted: where neither file has a title or a recorded text, the line holds
-    though that other file stands.
+    is `rename <path> to <a new name>`, for a name that the Entry never had. This happens in one case: the Ledger knows
+    neither the text nor the title of the document, and another file stands at the recorded path. The relink to the new
+    name is then accepted: where neither file has a title or a recorded text, the line holds though that other file
+    stands.
   - **Lines that answer again.** Lines met again can answer a whole exchange or turn (below). A branch still holds the
     lines of an earlier exchange, and the same two files then exchange their names, or their texts are rewritten in
     place. The files are the same in both cases, and nothing in a line says when it was written. So the lines count, and
@@ -649,30 +647,30 @@ guessing which file a vanished one became.
 
     | The tree | The `next:` | Why |
     |---|---|---|
-    | the default branch made this change of names, and the branch holds a moved document where their fork held it | `git merge <default branch>` | a line written here would undo what landed |
-    | the first name of a shift holds another text | `if <the first name> is a new document: git mv <the first name> <a new name>; if it is <its Entry> rewritten: git mv <where that Entry's document stands> <a new name>` | no line can tell it, since the first Entry's recorded path stands |
+    | the default branch made this change of names, and the branch holds a moved document where their fork held it | `merge <default branch>` | a line written here would undo what landed |
+    | the first name of a shift holds another text | `if <the first name> is a new document: rename it to <a new name>; if it is <its Entry> rewritten: rename <where that Entry's document stands> to <a new name>` | no line can tell it, since the first Entry's recorded path stands |
     | an exchange or a turn, with no relink line of its entries | `if the files changed names: <the row below that applies>; if each number is right where it stands: give <the paths> each a new title` | two titles exchanged in place, both bodies rewritten since, leave the same files, and an old exchange may have been cited as it stands |
     | relink lines can bind each of its entries | `tessr relink <id> <its document's path>` | in a shift one number has no file where it stood, so only the names can have moved |
-    | one document alone moved, over another active Entry's, which no file holds any more | `to put the name back: git mv <path> <its home>; if the text is <the other>'s new version: tessr retire <id> --by <the other>` | a new version and a mistake leave the same files |
-    | any other | the names put back, by `git mv` | the message says why no line can hold |
+    | one document alone moved, over another active Entry's, which no file holds any more | `to put the name back: rename <path> to <its home>; if the text is <the other>'s new version: tessr retire <id> --by <the other>` | a new version and a mistake leave the same files |
+    | any other | the names put back, each rename in words | the message says why no line can hold |
 
   - **After an answer.** One line written answers for the whole round: each other finding of it gives its relink alone.
     New titles answer with no line: the record then gives no file to another number, and each number stays at its path.
     The `next:` asks for a new title in each file, so that none keeps a title recorded for another number.
   - **After the choice of a first name.** Once a new document has left that name, the two relinks hold. Once the
     rewritten Entry's old text has left the other name, that text is one left beside its home (below). Where the first
-    name is no Entry's home any more, only a new document can stand there, and the `next:` is `give the file a new
-    name: git mv <path> <a new name>`.
+    name is no Entry's home any more, only a new document can stand there, and the `next:` is `rename <path> to <a new
+    name>`.
   - **After a document is put back from over another's.** In the table, one document alone stands over another Entry's,
-    and the choice is to put its name back or to retire its Entry. After the `git mv`, the other Entry is unbound, and
-    its own finding restores its file or retires it. Two trees get that `git mv` with no choice: one of a Temporary
-    Registry, and one with an unregistered file, which may be the document that was lost.
+    and the choice is to put its name back or to retire its Entry. After the rename, the other Entry is unbound, and its
+    own finding restores its file or retires it. Two trees get that rename with no choice: one of a Temporary Registry,
+    and one with an unregistered file, which may be the document that was lost.
   - **Where no line can hold.** A name states another number, a member is retired, the Registry is temporary, or a
-    document is not found or was adopted under another number. Where a home is free, the `next:` is the `git mv` that
+    document is not found or was adopted under another number. Where a home is free, the `next:` is the rename that
     brings its document back. Else it is one line that takes the whole round through a free name, `to put the names
-    back: git mv <a home> <a new name> && git mv <its document> <that home> && git mv <that new name> <the last home>`.
-    Inside a choice, the condition stands in place of those first words (AC-39: a line that starts with a command holds
-    no blank). It is never a `git checkout`, which would drop the edits that are not staged.
+    back: rename <a home> to <a new name>, then <its document> to <that home>, then <that new name> to <the last home>`.
+    Inside a choice, the condition stands in place of those first words. It never says to put a file back, which would
+    drop the edits that are not staged.
   - **The lines are read together.** A `relink` line also holds while its Entry's recorded path stands, when another
     line that holds gives that path to another Entry. A line to a path recorded for another Entry holds only when a line
     that holds takes that Entry elsewhere. So one branch carries a whole change of names, and lands it by any merge. One
@@ -739,7 +737,7 @@ guessing which file a vanished one became.
     The old text is in the commit before the rename.
   - **A branch that is behind.** A file that the branch did not create is never adopted there. The commit the branch
     forked from holds a file at that path, and the default branch has changed, moved or deleted it since: the `next:` is
-    `git merge <default branch>`, whatever the text. No text says whose the file is, since the default branch may have
+    `merge <default branch>`, whatever the text. No text says whose the file is, since the default branch may have
     edited the document after moving it. Three findings more have that `next:`: a file that is, by the record, the
     document of an Entry that the default branch has renamed since the fork, and the tree binds nowhere; an unbound
     Entry whose document stands at a file that the branch did not create; and the first row of the table. A relink
@@ -819,7 +817,7 @@ guessing which file a vanished one became.
       text for the Entry's document;
     - a new file at the path of a number given on a branch that has not landed, where nothing says that the file may be
       another Entry's: it reads as that number's, and a later change of names offers it that number's relink. Give the
-      file a name of its own, `git mv <path> <a new name>`, and adopt it there. A number given in this clone and
+      file a name of its own, `rename <path> to <a new name>`, and adopt it there. A number given in this clone and
       retitled before its first commit leaves the same tree. When both branches land, git's own merge conflicts at that
       path;
     - a page given a number, then moved and retitled before any commit holds it, or moved and edited where it has no
@@ -1058,14 +1056,13 @@ guessing which file a vanished one became.
   - An Entry the default branch's commit holds retired, pending or unbound is retired as today, and `--force` beside
     it changes nothing. `tessr retire --name` is outside the rule: a name's retirement is a rename's act, never the end
     of a record, and `--force` beside `--name` is `E-CLI-USAGE`.
-  - **The `next:` lines that offered `tessr retire`, for a clone whose view is stale.** `E-ENTRY-UNBOUND` of a
-    directory Registry's Entry, and of a Global entry, names no `tessr retire` when the default branch, as last
-    fetched, binds the Entry: the first reads `<ref> binds <id> at <path>: git checkout <ref> -- <path>, or tessr
-    relink <id> <its file>`, `<ref>` `origin/main` or, in Local mode, `main`; the second, the restore of its
+  - **The `next:` lines that offered `tessr retire`, for a clone whose view is stale.** `E-ENTRY-UNBOUND` of a directory
+    Registry's Entry, and of a Global entry, names no `tessr retire` when the default branch, as last fetched, binds the
+    Entry: the first reads `if it is still that document, put <path> back as <ref> holds it; to bind it to another file:
+    tessr relink <id> <its file>`, `<ref>` `origin/main` or, in Local mode, `main`; the second, the restore of its
     declaration alone. A File registry's row already names none. `E-MIGRATE-STATE`'s retire alternative is the
     conversion's, and leaves with it (ADR-1.2, item 8). `E-CONVERGE-REMOVED` keeps `tessr retire <id>`: removing a
-    Registry is the choice, and following that `next:` meets this refusal, whose own `next:` names `--by` or
-    `--force`.
+    Registry is the choice, and following that `next:` meets this refusal, whose own `next:` names `--by` or `--force`.
     `E-MINT-EXISTS` names the retirement of a number just granted, which no default branch binds.
   - **Why.** A retirement ends a record every clone relies on, and only `tessr ledger restore` returns it, to the
     same holder (ADR-34.2.3). From a clone behind the default
@@ -1198,8 +1195,8 @@ guessing which file a vanished one became.
 ## 5. Alternatives rejected
 
 - **Renaming files to carry their ids.** Friction on every existing set, and a dirty working tree.
-- **Withholding untracked files from the rename proposal.** It would hide the commonest case, a folder
-  nobody has committed yet, to keep one command form; `mv` is the command such a file needs.
+- **Withholding untracked files from the rename proposal.** It would hide the commonest case, a folder nobody has
+  committed yet.
 - **Withholding one Entry from `move --template`.** The move's commit would leave the Registry under two
   conventions, its `file_name` describing only some files, with nothing on the plan saying which.
 - **Stating the contradicted number on the plan line only.** A fact on a plan line is read by the careful

@@ -94,9 +94,9 @@ where your decision records will go.
    merge from now on. It also sets your clone's git so that `git fetch` and `git pull` bring the numbers along with
    your branches.
 
-3. Run the `next:` line. It commits the configuration, pushes it, and runs `tessr init` again, which creates each
-   Registry's folder and its Ledger, the record of every number the Registry grants. It first asks whether to
-   start their numbers on `origin`:
+3. Do what the `next:` line says: commit the configuration and push it, then run `tessr init` again. It creates each
+   Registry's folder and its Ledger, the record of every number the Registry grants. It first asks whether to start
+   their numbers on `origin`:
 
    <!-- replay
    git add .tessera && git commit -q -m "Declare Tessera registries" && git push -q origin main

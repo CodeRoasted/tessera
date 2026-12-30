@@ -579,16 +579,12 @@ stopped for editing a section nobody cites.
   - **The step has a name.** It is `your rebase of <O sha12>`, `your amend of`, `your squash of`, or `your rewrite of`
     where `--was` was given by hand. The rewrite is made, so the finding says `moved`, on the staged tree and the
     working tree too. A squash that is not committed `moves`.
-  - **The author may have meant the new section.** N is a tree he saw, and a list position or a number is often
-    written on purpose. No input says which he meant, so the `next:` is a named choice (ADR-26.2.24.7): the repair, or
-    what keeps the line. After a rebase or an amend, nothing keeps it but leaving it. In a squash, this keeps it:
+  - **The author may have meant the new section.** N is a tree he saw, and a list position or a number is often written
+    on purpose. No input says which he meant, so the `next:` is a named choice (ADR-26.2.24.7): the repair, or what
+    keeps the line. After a rebase or an amend, nothing keeps it but leaving it. In a squash, these words keep it:
+    `rename .git/SQUASH_MSG to .git/MERGE_MSG, then commit the squash`, the two paths whole in a linked worktree.
 
-    ```
-    mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)"; then commit the squash
-    ```
-
-    - **The commit is in words.** A commit of the whole index would take a file that the author staged for something
-      else, which no printed command does (ADR-26.2.24.2). The `mv` alone is the choice.
+    - The rename alone is the choice, whatever the author commits after it.
     - **It keeps git's text.** `MERGE_MSG` is where git reads the message of any commit it prepares, so the author's
       commit has the text and the co-authors of the squash, and `git commit --no-edit` opens no editor.
       Under that name, `check` reads the text as the author's word that he keeps the lines as written. While a
@@ -598,8 +594,8 @@ stopped for editing a section nobody cites.
       nothing in the file tells the two apart. It can add a notice, or the finding of a number's document. It takes no
       finding away: the lines it keeps have the verdict of a check told nothing. Left unread, the file would hide the
       finding of a number's document in a squash whose lines are kept.
-    - **What the `mv` replaces.** Where the squash stopped on a conflict, git had written in `MERGE_MSG` its list of the
-      files in conflict, and nothing else. That list alone is lost, and the commit's message no longer ends with it.
+    - **What the rename replaces.** Where the squash stopped on a conflict, git had written in `MERGE_MSG` its list of
+      the files in conflict, and nothing else. That list alone is lost, and the commit's message no longer ends with it.
     - **It silences nothing but the choice he made.** Every other verdict stands, and the old commits are still read
       there by the rule of a number's document (below).
     - **He is told, and can be asked again.** While the lines are kept, the commit hook and `check` print `tessr:
@@ -1395,19 +1391,18 @@ stopped for editing a section nobody cites.
     (built on 2026-11-19). A notice dropped is a freed number nobody named.
 
     A reviewed commit is the confirmation; no number is typed (RUL-158.4).
-  - **Restarting a Registry's numbers from 1.** Withdraw it, its files removed, and converge; `tessr ledger purge
-    <key>` writes the floor, each `purged` line now ending with the default-branch commit P the purge read; move the
-    start to P or after it, `tessr setup horizon <P>`, and land it alone; declare the Registry again. The floor and
-    the deleted files lie behind the start, so the new Ledger starts at `counter_start`. The purge's `next:` names that
-    route: `to number <PREFIX> from 1 again, tessr setup horizon <P>, land it, then mkdir -p <path> && tessr setup
-    declare <path> --key <key> --prefix <PREFIX>; to keep its numbers taken, mkdir -p <path> && tessr setup declare
-    <path> --key <key> --prefix <PREFIX>`. A Registry whose last declaration is no folder, a File registry or the
-    Global registry, is declared by no command, so each declaration of that route reads `restore the table declaring
-    <key> that git show <C>:.tessera/registries.toml prints, and land it`, C in full the last default-branch commit
-    whose configuration declared `<key>`: the `git show` runs as printed, and the table it prints is the one to
-    restore (built on 2026-11-19). A purge that writes no floor frees nothing a move could restart, and prints no
-    `next:`. `--forget-numbers`, `--floor <PREFIX> --forget-numbers`, `--forget` and
-    `E-PURGE-FORGET` left with it (RUL-158.5).
+  - **Restarting a Registry's numbers from 1.** Withdraw it, its files removed, and converge; `tessr ledger purge <key>`
+    writes the floor, each `purged` line now ending with the default-branch commit P the purge read; move the start to P
+    or after it, `tessr setup horizon <P>`, and land it alone; declare the Registry again. The floor and the deleted
+    files lie behind the start, so the new Ledger starts at `counter_start`. The purge's `next:` names that route: `to
+    number <PREFIX> from 1 again, move the horizon and land it before you declare <PREFIX> again: tessr setup horizon
+    <P>; to keep its numbers taken, declare it again: create the folder <path>, then: tessr setup declare <path> --key
+    <key> --prefix <PREFIX>`. A Registry whose last declaration is no folder, a File registry or the Global registry, is
+    declared by no command, so each declaration of that route reads `restore the table declaring <key>, which this
+    shows, and land it: git show <C>:.tessera/registries.toml`, C in full the last default-branch commit whose
+    configuration declared `<key>`: the `git show` runs as printed, and the table it prints is the one to restore (built
+    on 2026-11-19). A purge that writes no floor frees nothing a move could restart, and prints no `next:`.
+    `--forget-numbers`, `--floor <PREFIX> --forget-numbers`, `--forget` and `E-PURGE-FORGET` left with it (RUL-158.5).
   - **Determinism.** Every read is a function of S, of B or the Judged tree, of the configuration and of the Ledger and
     floor heads the Coordinate stamp names.
   - **A shallow clone is refused only where the start is not reached.** `E-CHECK-SHALLOW` and `E-RESOLVE-SHALLOW` are

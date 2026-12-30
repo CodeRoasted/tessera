@@ -342,7 +342,8 @@ exit 2, `next: git fetch --unshallow`. `tessr status <registry>` prints it `<id>
 state. The same holds after a Registry changed its storage kind (UGD-16.2), with no `next:` naming `tessr relink`. Run
 `tessr sync` after your moves land: once the Ledger records the new path, a shallow clone resolves the Entry again.
 
-A repository holding `info/grafts` is not judged either, and its `next:` is `git replace --convert-graft-file`.
+A repository holding `info/grafts` is not judged either, and its `next:` says to turn its grafts into replace refs,
+which `git replace --convert-graft-file` does.
 
 In a shallow clone, under `policy.adopt_on_commit`, the commit hook withholds each candidate of a Registry whose Entry
 needs that history, with `(git cannot prove which entry it is: this clone is shallow)`. The check of that commit is
@@ -371,15 +372,15 @@ You may also meet one of these:
 - **A new text stands at `DEC-1`'s old name.** `check` cannot tell a new document from `DEC-1` rewritten, and asks. If
   it is a new document, give it another name, and the two lines hold. If it is `DEC-1` rewritten, its old text is what
   stands at `DEC-2`'s name: give that file another name.
-- **The `next:` is a `git mv`, or several on one line.** No line of `.tessera/moves` can say this change, so the line
-  puts the names back, and the message says why. A file's name can state another number, one of the entries can be
-  retired, or the Registry can be temporary. Your edits stay in the files.
+- **The `next:` renames a file, or several.** No line of `.tessera/moves` can say this change, so the renames put the
+  names back, and the message says why. A file's name can state another number, one of the entries can be retired, or
+  the Registry can be temporary. Your edits stay in the files.
 - **One file was renamed over another,** as `git mv old.md other.md` does. If the text is `DEC-2`'s new version, run the
-  `tessr retire DEC-1 --by DEC-2` it prints. If it was a mistake, or if `DEC-1` replaces `DEC-2`, run its `git mv`.
-  `check` then refuses `DEC-2`, and its `next:` restores the file, or retires `DEC-2` by `DEC-1`. If the rename is
-  already on main, main has lost `DEC-2`'s text: find the rename with `git log -1 origin/main -- <DEC-2's path>`, and
+  `tessr retire DEC-1 --by DEC-2` it prints. If it was a mistake, or if `DEC-1` replaces `DEC-2`, do the rename it
+  names. `check` then refuses `DEC-2`, and its `next:` restores the file, or retires `DEC-2` by `DEC-1`. If the rename
+  is already on main, main has lost `DEC-2`'s text: find the rename with `git log -1 origin/main -- <DEC-2's path>`, and
   take the text from the commit before it, `git checkout <the rename's commit>^ -- <DEC-2's path>`.
-- **The `next:` is `git merge origin/main`.** Main already holds the change of names, and your branch is behind. On a
+- **The `next:` is `merge origin/main`.** Main already holds the change of names, and your branch is behind. On a
   release branch that never merges main, take the files alone: `git checkout origin/main -- <their paths on main>`, and
   `git rm` the file that a shift left behind. That `git checkout` takes main's files whole: commit your own edits of
   them first.

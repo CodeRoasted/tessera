@@ -1,7 +1,7 @@
 # UGD-18 — Recovery: what a reset writes, its witnesses and its floor
 
 In depth for UG-18: the commit and refs a reset writes, its plan line by line, the witnesses that set its floor, what
-happens to entries and citations, the reset in Local mode, and the undo of a clear that git stops.
+happens to entries and citations, the reset in Local mode, and the undo of a clear.
 
 ## 1. The reset commit and its parents
 
@@ -197,7 +197,7 @@ branch's tree at the commit the plan reads. Adoption changes no file, so each is
 
 | Step | Text | `--json` |
 |---|---|---|
-| a file whose name states its Released number | `step: git mv <path> <a name stating no number>` | `{"path", "rename"}` |
+| a file whose name states its Released number | `step: rename <path> to <a name stating no number>` | `{"path", "rename"}` |
 | a row of a File registry whose key states its Released number | `step: <path>:<line>: change the row's key so it states no released number, then adopt the row under its new key` | `{"path", "line", "rekey"}` |
 | each line of a released document, file or row, that cites a Released number, its title heading included | `step: <path>:<line>: rewrite <id> or remove it` | `{"path", "line", "cites"}` |
 
@@ -233,7 +233,7 @@ plan alone says what unblocks the clone:
 
 | Case | `next:` |
 |---|---|
-| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear, `git push <remote> <head>:refs/tessera/alloc/<registry>` |
+| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear, `put refs/tessera/alloc/<registry> back on <remote>, at commit <head>, which this clone holds` |
 | the remote holds no Ledger, and the `--floor` you gave is not above every other witness | `raise --floor above n, the greatest number this plan reads: tessr ledger reset <registry> --floor <a number above n> --plan`, with the options you typed |
 | no Ledger exists anywhere, or the remote's head is the one parent | `nothing to do` |
 
@@ -401,9 +401,9 @@ section of the new id, `DEC-6.decision`, while the file and the Document form ar
 ### 11.2. A file whose name states a Released number
 
 Such a file is unregistered, and its number can never be granted again. `tessr adopt <file>` would be refused
-`E-ADOPT-NUMBER-TAKEN`, so its `E-ENTRY-UNREGISTERED` names the step that works instead: `rename it to a name stating
-no number, then adopt it there: git mv <file> <new path> && tessr adopt <new path> --plan`. `E-ADOPT-NUMBER-TAKEN` for
-such a file names the same step, word for word.
+`E-ADOPT-NUMBER-TAKEN`, so its `E-ENTRY-UNREGISTERED` names the step that works instead: `rename <file> to <a name
+stating no number>, then: tessr adopt <that name> --plan`. `E-ADOPT-NUMBER-TAKEN` for such a file names the same step,
+word for word.
 
 `tessr adopt --plan` of the renamed file lists every line of it that cites a Released number, its title heading `#
 DEC-3 — …` included. Adoption changes no file, so each line reads `would leave <path>:<line> citing <id>, released by
@@ -492,7 +492,7 @@ After a publish that landed in part:
 | What landed | What to do |
 |---|---|
 | a reset ref, not the Ledger | run `tessr setup converge` again. It pushes the Ledger again. The reset ref that landed grants nothing |
-| the Ledger, not a reset ref | the Registry is published, and you can mint. `next:` gives the exact `git push <remote> <commit>:refs/tessera/reset/<registry>/<k>` for each reset ref missing on the remote. `tessr setup converge` never pushes it on its own |
+| the Ledger, not a reset ref | the Registry is published, and you can mint. `next:` names each reset ref missing on the remote, and its commit: `git push <remote> <commit>:refs/tessera/reset/<registry>/<k>` puts one there. `tessr setup converge` never pushes it on its own |
 
 ### 12.2. A reset ref of another history on the remote
 
@@ -584,15 +584,14 @@ Git's words are not quoted.
 Its `next:` is built from these parts, in order, each only when it has an item:
 
 1. `the registry is published`;
-2. `; to publish its reset refs too, run ` followed by each `git push` of the second table of section 12.1, joined by
-   `; `;
+2. `; to publish its reset refs too, ` followed by `put <ref> on <remote>, at commit <commit>` for each one missing;
 3. `; ` followed by one item per name of another history, joined by `; `, then `; read whether the plan releases a
    number as granted twice before this reset: tessr ledger reset <registry> --plan --include <commit>`, one
    `--include` per distinct commit the items name. An item reads:
    - `<ref> on the remote stays at <commit>, not this clone's reset`, for a reset ref of this clone that reads back
      at another commit, and for a name only the remote holds;
-   - `<ref> on the remote was at <commit> before this publish, not this clone's reset, and reads back as no ref`, for
-     a name left out that the remote deleted during the push. That name also gets part 2's `git push`.
+   - `<ref> on the remote was at <commit> before this publish, not this clone's reset, and reads back as no ref`, for a
+     name left out that the remote deleted during the push. Part 2 names it too.
 
 The order of the items:
 
@@ -616,26 +615,19 @@ Read this section when a plan surprises you.
 | two witnesses of equal value | the plan names the newest commit, then the first ref in sorted order, so two clones name the same witness |
 | a reset made in another clone | every clone sees it at its next fetch, which maps `refs/tessera/reset/*` to `refs/tessera/fetched-reset/<remote>/*`. An apply that lands writes those views itself, and moves the High-water mark to the reset. A mark that another command moved meanwhile to the reset or past it stays. Where that command moved it to another history, it stays too, and the reset exits 1, naming what landed |
 
-## 14. When git stops the undo of a clear
+## 14. Undoing a clear
 
-Each run of `tessr setup clear` prints a line that undoes it, beginning `if this clear was a mistake`. Where git stops
-that line, no work is lost.
+Each run of `tessr setup clear` prints a line that undoes it, beginning `if this clear was a mistake`.
 
-The first run's line puts the files back with `git apply`:
+The first run's line names each file that the clear removed or edited. Put them back as `HEAD` holds them, then run the
+command that the line ends on, which writes the hooks again:
 
-- **git refuses it whole.** You edited one of its files since, and nothing changed. Take that edit out, keeping a copy,
-  then run the line again.
-- **git says `Directory not empty`.** A folder stands where the clear deleted a file, and git stopped partway.
+- `git restore --staged --worktree -- <file>` puts one file back whole. Do not use it on a file that you edited since:
+  take back the clear's change alone, and keep yours.
+- Where a folder stands at the place of a file that the clear deleted, move that folder aside first.
 
-  1. Move that folder aside, and each file that `git status` shows as modified and not staged.
-  2. Run the line with `--cached` in place of `--index`.
-  3. Run `git checkout-index -- <each file of the line>`, which writes the missing files. It says `already exists` of
-     each other one, and writes over none.
+The second run's line names each ref that the clear deleted from your remote, with its commit, then the commit to revert
+on your Default branch. Do it there, up to date and with nothing uncommitted:
 
-The second run's line pushes the ledgers back, then reverts the clear on your Default branch. Run it there, up to date
-and with nothing uncommitted:
-
-- **`git revert` refuses to start.** Commit your changes, or finish the merge or the rebase under way, then run the line
-  again.
-- **`git revert` stops on a conflict.** Resolve it, then run `git revert --continue` and push that branch. Do not run
-  the line again: its revert would find nothing left to do.
+- `git push origin <commit>:<ref>` puts one ref back. Put them all back before the revert lands.
+- Where the revert stops on a conflict, resolve it, then run `git revert --continue` and push that branch.

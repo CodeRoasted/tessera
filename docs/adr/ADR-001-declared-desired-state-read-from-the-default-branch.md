@@ -70,14 +70,14 @@ about which registries exist, and so about which numbers they own.
     *A copy counts by its ref*).
   - *The way out* is one, in each `E-ALLOC-REGRESSION` above and in that of `tessr ledger purge <its name>`. Its `found`
     names the head and that key. Where the Ledger of that key, read on the remote in the same run, contains the copy, as
-    the same commit or a descendant of it, nothing is lost with it: `delete that copy: git push
-    --force-with-lease=<ref>:<head> <remote> :<ref>`. Otherwise, or where a history cut short hides it, Tessera asks:
-    `if those numbers are this repository's: tessr ledger reset <key it names> --include <head> --plan; if they are not:
-    <the same git push>`. Where that Ledger is missing, `--floor <a number above the last one given>` stands before
-    `--plan`, since the copy may be behind what was lost, and the message adds that a clone that saw the Ledger puts it
-    back: `tessr setup converge`. Where the Default branch does not declare that key, the first action is `declare <key>
-    again and land it`; where no Registry could have that key, the way out is the deletion alone. In Local mode, the
-    deletion is `git update-ref -d <ref> <head>`.
+    the same commit or a descendant of it, nothing is lost with it: `delete <ref> from <remote> while it stands at
+    commit <head>`. Otherwise, or where a history cut short hides it, Tessera asks: `if those numbers are this
+    repository's: tessr ledger reset <key it names> --include <head> --plan; if they are not: <the same words>`. Where
+    that Ledger is missing, `--floor <a number above the last one given>` stands before `--plan`, since the copy may be
+    behind what was lost, and the message adds that a clone that saw the Ledger puts it back: `tessr setup converge`.
+    Where the Default branch does not declare that key, the first action is `declare <key> again and land it`; where no
+    Registry could have that key, the way out is the deletion alone. In Local mode, `from this clone` stands for the
+    remote.
   - *Convergence publishes no copy.* A clone's own ref that waits to be published (ADR-2.2) and names another key is
     refused in the same way, for its Registry alone, with the deletion of Local mode, since it is the clone's.
   - *What it does not cover.* **A Ledger that names its own key** is no copy, whoever pushed it: one push of another

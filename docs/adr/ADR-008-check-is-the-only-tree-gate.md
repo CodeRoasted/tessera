@@ -262,34 +262,30 @@ with, including on the commits that change the configuration itself.
       fetch`, in every repository, as it does at schema 14. If a writer read the tree, a mint on a bump's branch
       would write the shared Ledger under a configuration that may never land.
     - Its criterion is AC-537.
-- **The relocation** (RUL-92, RUL-104): a tree whose configuration differs from the Desired state only by a
-  Registry's storage path, kind (with what the new kind requires) or file-name template, and by the patterns of
-  `citations.exclude` and `citations.history` rewritten by the same prefix (each list compared as a
-  multiset: the Desired state's patterns, each with the old storage path's prefix replaced by the new, sorted,
-  equal to the tree's, sorted, so no pattern is paired with another and two patterns that rewrite to one text count
-  twice; a pattern the tree keeps as written under the old storage path matches nothing once the files have moved,
-  so it counts as removed, a tightening, and leaves the Desired state's list for that comparison), is judged with
-  its own configuration, the stamp naming the
-  registries it relocates; anything else alongside is refused `E-CHECK-RELOCATE`. `tessr registry move <registry>
-  [--path <path>] [--template <template>] [--plan]` makes exactly that commit: the exact moves
-  that keep every id, the storage rewrite and the exclude rewrite, and the rewrite of every markdown link
-  destination whose target it moves, to the target's new path in the link's own form (RUL-125: a destination is an
-  exact path; a moving Entry's own links are rewritten too, its move still proven, ADR-5.2; a history file and a file
-  outside the Citation scope, neither judged by C5, are listed, never rewritten, and so is every other mention of an
-  old path that the move leaves in place, never one it rewrites), so the commit passes C5 as it passes C2 to C4; an
-  untracked
-  candidate (a draft) stays
-  where it is and is listed, never a refusal (built on 2026-10-29). It replaced `tessr relocate`, which it
-  contains (`--path` alone); one verb moves a Registry, whatever moves. A locator of the other storage kind binds by
-  the number it states, with no Ledger write. That number is read through the former declaration, which only the
-  first-parent history holds: a clone whose history does not reach it, shallow or holding `info/grafts`, cannot
-  judge that Entry, `E-RESOLVE-SHALLOW` (exit 2) with its usual `next:` (`git fetch --unshallow`, or `git replace
-  --convert-graft-file` for grafts), never `unbound` and
-  never a `next:` naming `tessr relink`, as for a move it cannot follow (ADR-5.4). Once the relocation is on the
-  default branch, `tessr sync` from a full clone records each new locator, and every clone binds the Entry from the
-  Ledger alone. **What breaks if this is wrong:** read `unbound`, every Entry of a relocated Registry in a CI
-  checkout of depth 1 is red until `sync` runs, and the `next:` sends the user to relink an Entry that is
-  already bound, a Ledger write that `sync` would have made without a person.
+- **The relocation** (RUL-92, RUL-104): a tree whose configuration differs from the Desired state only by a Registry's
+  storage path, kind (with what the new kind requires) or file-name template, and by the patterns of `citations.exclude`
+  and `citations.history` rewritten by the same prefix (each list compared as a multiset: the Desired state's patterns,
+  each with the old storage path's prefix replaced by the new, sorted, equal to the tree's, sorted, so no pattern is
+  paired with another and two patterns that rewrite to one text count twice; a pattern the tree keeps as written under
+  the old storage path matches nothing once the files have moved, so it counts as removed, a tightening, and leaves the
+  Desired state's list for that comparison), is judged with its own configuration, the stamp naming the registries it
+  relocates; anything else alongside is refused `E-CHECK-RELOCATE`. `tessr registry move <registry> [--path <path>]
+  [--template <template>] [--plan]` makes exactly that commit: the exact moves that keep every id, the storage rewrite
+  and the exclude rewrite, and the rewrite of every markdown link destination whose target it moves, to the target's new
+  path in the link's own form (RUL-125: a destination is an exact path; a moving Entry's own links are rewritten too,
+  its move still proven, ADR-5.2; a history file and a file outside the Citation scope, neither judged by C5, are
+  listed, never rewritten, and so is every other mention of an old path that the move leaves in place, never one it
+  rewrites), so the commit passes C5 as it passes C2 to C4; an untracked candidate (a draft) stays where it is and is
+  listed, never a refusal (built on 2026-10-29). It replaced `tessr relocate`, which it contains (`--path` alone); one
+  verb moves a Registry, whatever moves. A locator of the other storage kind binds by the number it states, with no
+  Ledger write. That number is read through the former declaration, which only the first-parent history holds: a clone
+  whose history does not reach it, shallow or holding `info/grafts`, cannot judge that Entry, `E-RESOLVE-SHALLOW` (exit
+  2) with its usual `next:` (`git fetch --unshallow`, or, for grafts, `turn the grafts of that file into replace refs,
+  which git does with --convert-graft-file`), never `unbound` and never a `next:` naming `tessr relink`, as for a move
+  it cannot follow (ADR-5.4). Once the relocation is on the default branch, `tessr sync` from a full clone records each
+  new locator, and every clone binds the Entry from the Ledger alone. **What breaks if this is wrong:** read `unbound`,
+  every Entry of a relocated Registry in a CI checkout of depth 1 is red until `sync` runs, and the `next:` sends the
+  user to relink an Entry that is already bound, a Ledger write that `sync` would have made without a person.
   - *Amended* on 2026-12-07 (to sign): **`storage.candidates` is a storage key like the others.** From the
     adoption of a public proposals repository on 2026-12-07: once its Registry `ercs`, declared with `check_links =
     false`, held entries, a commit setting `candidates = "named"` was judged as an ordinary change, by the Desired
@@ -351,39 +347,17 @@ with, including on the commits that change the configuration itself.
     `policy.adopt_on_commit`, the hook withholds every candidate of a Registry whose `storage` table the staged
     configuration changes, as `tessr adopt` refuses it `E-ADOPT-CONFIG` (ADR-26.2.21), printing `withheld <path>: the
     commit changes registries.<key>.storage; adopt it once the change lands`, and writes no Ledger for it.
-  - **An unregistered candidate of a storage in flight names the order that passes** (built on 2026-11-17). In a
-    staged tree or a commit, `E-ENTRY-UNREGISTERED` of a candidate of a Registry whose `storage` table the Judged
-    tree's configuration changes against the Desired state cannot be cleared by `tessr adopt`, which refuses
-    `E-ADOPT-CONFIG` until that change lands. Its `next:` lands the change without the file, then adopts it, in the
-    rows of ADR-26.2.19's table, the message `Change the storage of <key>`: on the default branch with a remote,
-    `git restore --staged -- <path> && git commit -m "Change the storage of <key>" -- .tessera/registries.toml && git
-    push <remote> <branch> && tessr adopt <path> --plan`, only while the index holds nothing else than that change and
-    no git operation is under way, and in words elsewhere (ADR-26.2.24.2); in Local mode, without the push; on another
-    branch, `git restore --staged -- <path> && git commit -m "Change the storage of <key>" -- .tessera/registries.toml;
-    then land that commit on <branch> (merge or pull request), and adopt again: git fetch <remote> && tessr adopt <path>
-    --plan`; in Local mode on another branch, `(merge or cherry-pick)` and no fetch. The line ends on the plan, which
-    writes nothing and names the adoption: a grant is for good. Several such candidates are named in one `git restore
-    --staged --`, in path order, and adopted in one `tessr adopt`; a File registry's candidate rows name its storage
-    file once. This route is the staged tree's: the restore has nothing to unstage in a commit, so for a commit, as CI
-    judges one, the `next:` is `land the change to registries.<key>.storage without <path> first, then tessr adopt
-    <path> --plan`. Any other `E-ENTRY-UNREGISTERED` keeps its `next:`.
-    - *Amended* on 2026-12-08 (to sign): **the restore names only what the staged tree brings.** From the
-      build of the adoption audit's fixes, where a staged change of `exclude` alone gave a candidate the Default branch
-      already held `git restore --staged -- <that file>`, a restore with nothing to unstage, read as "this file is part of
-      the change". A staged tree places each candidate of the route by what git can do with it. One whose index
-      bytes differ from `HEAD`'s, or that `HEAD` lacks, is **staged**: it goes into the restore, which unstages it,
-      so that the commit hook, judging the changed paths, does not judge it. One that `HEAD` holds and the Default
-      branch does not, brought by an earlier commit of the branch, is **carried**: no restore can leave it out, so
-      the landing reads as a commit's, `land the change to registries.<key>.storage without <path> first`, after
-      the commit; a carried candidate edited and staged is in both. Any other, which the Default branch
-      holds and `HEAD`'s own configuration already refuses, needs nothing: it was there before the change.
-      The route is `[git restore --staged -- <staged> && ]git commit -m "Change the storage of <key>" --
-      .tessera/registries.toml`, then the landing (the push, the merge, or the carried form), then `tessr adopt <path>…
-      --plan` of every candidate of the three the changed storage keeps, in path order; with none, the landing ends it.
-      A File registry's storage file is restored once when any of its candidate rows is staged. A commit's route is
-      unchanged. **What breaks if this is wrong:** with the restore kept for a file `HEAD` already holds, the reader is
-      told the file belongs to the change, and on another branch the route lands that file with the change, which the
-      landing's check then refuses with the commit's route: the `next:` leads to a second refusal.
+  - **An unregistered candidate of a storage in flight names the order that passes.** In a staged tree or a commit,
+    `E-ENTRY-UNREGISTERED` of a candidate of a Registry whose `storage` table the Judged tree's configuration changes
+    against the Desired state cannot be cleared by `tessr adopt`, which refuses `E-ADOPT-CONFIG` until that change lands.
+    Its `next:` lands the configuration alone, then plans the adoption of every such candidate that the changed storage
+    keeps: `commit .tessera/registries.toml alone, then push main to origin, then: git fetch origin && tessr adopt
+    <path>… --plan`, in the words of ADR-26.2.24.2 for another branch and for Local mode; with no candidate left, it ends
+    at the landing. `alone` holds whatever else is staged, so nothing is said of taking a file out. A candidate that a
+    commit of the branch holds and the Default branch does not cannot stay behind: the landing then reads `land the
+    change to registries.<key>.storage without <path> first`. So it does in a commit, as CI judges one, and in a merge
+    whose commit the hook refuses for this finding, which cannot be finished first. Any other `E-ENTRY-UNREGISTERED`
+    keeps its `next:`.
     - **A file that the change alone makes a candidate is kept out of the Registry first.** `HEAD` holds the file, and
       its own configuration does not make it one: the new path, template or `candidates` does. No restore can leave it
       out, `tessr adopt` waits for the landing, and a protected default branch refuses the tree that would land. So the
@@ -397,10 +371,10 @@ with, including on the commits that change the configuration itself.
       - A file that `HEAD` binds to an Entry is never excluded. It is a candidate because the change gives the Entry's
         locator to another file: `DEC-1` is recorded as `a.md`, under `docs/dec`, and under the new path `docs` that
         locator is `docs/a.md`. While such a file is left, the `next:` gives the Entry a locator of its own first: `land
-        the rename of docs/dec/a.md, whose place docs/a.md takes, alone on main (merge or pull request), run tessr sync,
-        then make this change again`. Renaming `docs/a.md` is no way out: its history still holds that path, and the
-        Entry is then unbound. **What breaks if this is wrong:** with the Entry's file excluded, every check passes and
-        `DEC-1` is another document.
+        the rename of docs/dec/a.md, whose place docs/a.md takes, alone on main (merge or pull request), and make this
+        change again once this has run: tessr sync`. Renaming `docs/a.md` is no way out: its history still holds that
+        path, and the Entry is then unbound. **What breaks if this is wrong:** with the Entry's file excluded, every
+        check passes and `DEC-1` is another document.
       - It is the one `next:` of every `E-ENTRY-UNREGISTERED` of that Registry, in a staged tree and in a commit, whose
         first parent stands for `HEAD`, until no such file is left. The route above then holds for the rest.
       - For a Registry whose Ledger has granted no number, it names those files alone that keep the projection (below)
@@ -583,12 +557,12 @@ with, including on the commits that change the configuration itself.
     name holds the byte 0xFF.
   - **A target git ignores says so** (built on 2026-11-18; RUL-166.1). When the resolved path, existing or not, is
     matched by a `.gitignore` file of the Judged tree, the finding is still `E-LINK-TARGET`, its message `the link to
-    <destination> resolves to <path>, which the tree's .gitignore excludes, so no clone holds it`, its `next:` `if every
-    clone holds it beside the repository, list its pattern in links.untracked; else link a tracked file, or track it:
-    git add -f <path>`. Only the Judged tree's own `.gitignore` files are read, never a clone's `info/exclude` or global
-    excludes, so the message is a function of the tree the stamp names. **What breaks if this is wrong:** 73 of
-    a private repository's 114 dead links point into ignored sibling checkouts, and each was told to correct a path that is
-    right.
+    <destination> resolves to <path>, which the tree's .gitignore excludes, so no clone holds it`, its `next:` `if it
+    belongs in the repository: track <path>, though git ignores it; if every clone holds it beside the repository: list
+    its pattern in links.untracked; if neither: link a tracked file`. Only the Judged tree's own `.gitignore` files are
+    read, never a clone's `info/exclude` or global excludes, so the message is a function of the tree the stamp names.
+    **What breaks if this is wrong:** 73 of a private repository's 114 dead links point into ignored sibling checkouts,
+    and each was told to correct a path that is right.
   - *Amended* on 2026-12-06 (RUL-200; decided, not built): **a link left dead by a move git proves has one
     rewrite.** When the resolved path is the path a Ledger row records for an Entry, and the Judged tree holds that
     Entry at another path, followed as `resolve` follows it (ADR-5.2), the finding is still `E-LINK-TARGET`. Its
@@ -1075,34 +1049,32 @@ with, including on the commits that change the configuration itself.
   in place of a finding. **What breaks if this is wrong:** a repair that cites one id above the clone's view is told
   that the default branch's configuration is broken, the very thing it repairs, and the citation is never named; and the
   pull request of every repair fails at the shipped Action's `tessr system fetch`.
-- **The commit that adds the first configuration is judged by its own configuration** (built on 2026-11-18 for a
-  default branch with no commit yet; built on 2026-11-24 for a default branch with history; ADR-1.2, "a draft
-  carries structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check
-  --tree staged`, `check --tree worktree`, the commit hook and (built on 2026-12-07; AC-392) the
-  judgement `tessr fix` plans from judge a tree whose configuration validates by that
-  configuration, each Registry it declares as its initialisation, its start judged against the start a
-  reinstall's draft takes (ADR-6.2; built on 2026-11-24: so a configuration merged after a clear with an older start
-  is refused `E-CHECK-START`, the witness fetched or not), and print `tessr: notice[config]: the default
-  branch holds no configuration, and this tree declares the first one: land it`, then the landing `next:`, the row
-  of ADR-26.2.3's table the commit being made leaves (`git push origin main && tessr init` on `main` with a
-  remote). With no commit yet, the absent Ledger is projected with the day of the commit being made, and the
-  commit is judged as if the default branch held every file of the judged tree (built on 2026-11-24; AC-421). A
-  remote that the clone records no ref of at all, a hosted repository cloned empty, is a default branch with no
-  commit yet in the same sense, the branch `HEAD` names (ADR-26.2.3), whether or not `HEAD` has commits of its own,
-  none of them on the remote, once the remote, asked, answers that it holds no branch (ADR-26.2.3; built on
-  2026-11-24, the question on 2026-11-25; AC-421). A candidate its
-  initialisation does not adopt, an unnumbered document of a drafted folder, is unregistered and held, as one the
-  default branch holds is with history, never undecided, and stays unregistered until adopted, as the draft says of it
-  (UGD-2), `tessr adopt` giving it the next number (UG-2.1).
-  **What breaks if this is wrong:** `init`'s `next:` adds each drafted folder holding an untracked document to that
-  first commit (ADR-26.2.21), and the hook it installs refused that very commit `E-CHECK-LEDGER`, its `next:`
-  "land the declaration without" the file: on a branch with no commit, nothing lands before it. The hook's
-  adoption, a side effect, does nothing until the configuration lands, with a remote as on a branch with no commit
-  yet. Every side effect but a provisional mint still refuses until the configuration lands, its `next:` that
-  table's row for where the user stands, and the editor's reads answer as AC-222 states.
-  **What breaks if this is wrong:** with the hook installed before the first commit, as `tessr init`'s draft
-  installs it (ADR-26.2.3), that commit was refused `E-CONFIG-SOURCE`, and its `next:`, land the configuration,
-  named the commit the hook had just refused: a loop whose one way out, `--no-verify`, skips the gate.
+- **The commit that adds the first configuration is judged by its own configuration** (built on 2026-11-18 for a default
+  branch with no commit yet; built on 2026-11-24 for a default branch with history; ADR-1.2, "a draft carries
+  structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check --tree staged`,
+  `check --tree worktree`, the commit hook and (built on 2026-12-07; AC-392) the judgement `tessr fix` plans from judge
+  a tree whose configuration validates by that configuration, each Registry it declares as its initialisation, its start
+  judged against the start a reinstall's draft takes (ADR-6.2; built on 2026-11-24: so a configuration merged after a
+  clear with an older start is refused `E-CHECK-START`, the witness fetched or not), and print `tessr: notice[config]:
+  the default branch holds no configuration, and this tree declares the first one: land it`, then the landing `next:`,
+  the row of ADR-26.2.3's table the commit being made leaves (`push main to origin, then: git fetch origin && tessr
+  init` on `main` with a remote). With no commit yet, the absent Ledger is projected with the day of the commit being
+  made, and the commit is judged as if the default branch held every file of the judged tree (built on 2026-11-24;
+  AC-421). A remote that the clone records no ref of at all, a hosted repository cloned empty, is a default branch with
+  no commit yet in the same sense, the branch `HEAD` names (ADR-26.2.3), whether or not `HEAD` has commits of its own,
+  none of them on the remote, once the remote, asked, answers that it holds no branch (ADR-26.2.3; built on 2026-11-24,
+  the question on 2026-11-25; AC-421). A candidate its initialisation does not adopt, an unnumbered document of a
+  drafted folder, is unregistered and held, as one the default branch holds is with history, never undecided, and stays
+  unregistered until adopted, as the draft says of it (UGD-2), `tessr adopt` giving it the next number (UG-2.1). **What
+  breaks if this is wrong:** `init`'s `next:` adds each drafted folder holding an untracked document to that first
+  commit (ADR-26.2.21), and the hook it installs refused that very commit `E-CHECK-LEDGER`, its `next:` "land the
+  declaration without" the file: on a branch with no commit, nothing lands before it. The hook's adoption, a side
+  effect, does nothing until the configuration lands, with a remote as on a branch with no commit yet. Every side effect
+  but a provisional mint still refuses until the configuration lands, its `next:` that table's row for where the user
+  stands, and the editor's reads answer as AC-222 states. **What breaks if this is wrong:** with the hook installed
+  before the first commit, as `tessr init`'s draft installs it (ADR-26.2.3), that commit was refused `E-CONFIG-SOURCE`,
+  and its `next:`, land the configuration, named the commit the hook had just refused: a loop whose one way out,
+  `--no-verify`, skips the gate.
 - **A commit that holds no configuration, while none has landed, gives the hook nothing to judge** (built on 2026-11-24;
   AC-421). Before its adoption, the commit hook exits 0 and prints nothing when the staged tree holds no
   `.tessera/registries.toml` while the default branch, as last fetched, holds none or has no commit yet: located as
@@ -1137,10 +1109,10 @@ with, including on the commits that change the configuration itself.
       or, when the remote's fetch refspecs do not cover `refs/heads/*`, `git remote set-branches --add <remote> '*'
       && git fetch <remote> && git remote set-head <remote> --auto`. The same `next:` replaces the stale view's
       wherever that refspec gap is the cause (UG-1.4).
-    - **Found, and holding a configuration**, a commit whose staged tree holds none is judged: a commit removing
-      the configuration is refused as before; a commit on a branch that never held one, forked before the landing,
-      is refused `E-CONFIG-SOURCE`, `next: git merge <remote>/<branch>`, `git merge <branch>` in Local mode, which
-      brings the configuration onto the branch.
+    - **Found, and holding a configuration**, a commit whose staged tree holds none is judged: a commit removing the
+      configuration is refused as before; a commit on a branch that never held one, forked before the landing, is
+      refused `E-CONFIG-SOURCE`, `next: merge <remote>/<branch>`, `merge <branch>` in Local mode, which brings the
+      configuration onto the branch.
 
     **A stale record is trusted.** A `HEAD` record naming a branch the clone holds is the default branch for every
     command, so the hook reads it as they do: if it names a branch that holds no configuration while another holds
@@ -1176,13 +1148,13 @@ with, including on the commits that change the configuration itself.
 - **The working tree is judged from `HEAD` to its bytes, as `git commit -a` records them** (built on 2026-11-18;
   RUL-167.2). An Entry's binding in the working tree is proven by the one step from `HEAD`'s tree to the working tree's
   bytes, the untracked candidates added (ADR-26.2.17): a move the index holds, then an edit the index does not, is no
-  two steps, since no commit lies between them. Such an Entry is `E-ENTRY-UNBOUND` in the working tree as in the
-  commit `git commit -a` would make, and the `next:` of either, where the index holds the exact move, names the order
-  that passes: `the index holds its exact move: commit it alone first: git commit -m "Move ADR-1", then commit the
-  edit; or bind it: tessr relink ADR-1 docs/adr/ADR-1-one.md`. The staged tree is judged as today, and passes. **What
-  breaks if this is wrong:** the working tree read `✓ 0 findings` and `git commit -a` of the same bytes was refused
-  `E-ENTRY-UNBOUND` and `E-ENTRY-UNREGISTERED`, against the rule that the working tree's clean verdict means a commit
-  of those bytes passes (above).
+  two steps, since no commit lies between them. Such an Entry is `E-ENTRY-UNBOUND` in the working tree as in the commit
+  `git commit -a` would make, and the `next:` of either, where the index holds the exact move, names the order that
+  passes: `to keep the move git proves, commit it alone, then the edit; to bind it to the new path instead: tessr relink
+  ADR-1 docs/adr/ADR-1-one.md`. The staged tree is judged as today, and passes. **What breaks if this is wrong:** the
+  working tree read `✓ 0 findings` and `git commit -a` of the same bytes was refused `E-ENTRY-UNBOUND` and
+  `E-ENTRY-UNREGISTERED`, against the rule that the working tree's clean verdict means a commit of those bytes passes
+  (above).
 - *Amended* (decided and built on 2026-12-01): **the findings the
   working tree allows and a commit refuses are named "unfinished".** "Drafting" named two things: these findings, and
   the mode `tessr draft start` declares (ADR-34.2.9), so a drafting branch printed `notice[drafting]` lines unrelated

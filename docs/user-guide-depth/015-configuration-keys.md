@@ -476,11 +476,9 @@ $ cat .gitattributes
   the last line that sets an attribute, and a `.gitattributes` in a deeper folder overrides the root's.
 - Only `tessr setup converge` and `tessr init` write the block. A mint, or any other command that converges, never
   writes `.gitattributes`, a file you commit.
-- The `next:` is printed while the block the file holds differs from `HEAD`'s. It names the commit and its landing,
-  in the shapes `tessr setup agents` uses for its own (`tessr help setup agents`). On `main` with a remote, it is the
-  line above. Once
-  committed, it is `git push origin main`. Once your Default branch holds the block, there is none. When the file
-  holds another change of yours too, it reads `commit .gitattributes, then land it on main`.
+- The `next:` is printed while the block the file holds differs from `HEAD`'s. It names the file to commit and its
+  landing: on `main` with a remote, `commit .gitattributes, then push main to origin`. Once committed, it is `push main
+  to origin`. Once your Default branch holds the block, there is none.
 - A merge reads the attributes of the checkout it merges in, so every teammate who pulls the block merges these files
   by union.
 

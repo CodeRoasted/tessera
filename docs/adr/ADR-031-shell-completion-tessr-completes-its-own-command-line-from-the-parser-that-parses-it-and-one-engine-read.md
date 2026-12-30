@@ -277,16 +277,11 @@ The operands of the build at this record's base, kind by kind:
   repository is set up" (ADR-26.2.3), and a completion line would break that meaning for every user who already has
   it. `setup agents` writes for agents, who type no Tab.
 - **The line that loads it**, printed by the terminal notice of section 2.1 and by `tessr system completion -h`, each
-  runs as printed (AC-39) and twice harmlessly:
-  - bash: `grep -qxF 'source <(tessr system completion bash)' ~/.bashrc || echo 'source <(tessr system completion
-    bash)' >> ~/.bashrc && source <(tessr system completion bash)`;
+  naming the line to add, never writing it:
+  - bash: `add this line to ~/.bashrc: "source <(tessr system completion bash)"`;
   - zsh: the same with `~/.zshrc` and `zsh`;
-  - fish: `mkdir -p ~/.config/fish/completions && tessr system completion fish >
-    ~/.config/fish/completions/tessr.fish`, which fish loads at the next Tab.
-
-  bash and zsh regenerate the script at each new shell, so it always belongs to the build installed; fish keeps a
-  file, which section 2.2's rule (no candidate in the script, an unknown mode is no answer) keeps correct across
-  builds.
+  - fish: `add this line to ~/.config/fish/config.fish: "tessr system completion fish | source"`. Each shell regenerates
+    the script when it starts, so it always belongs to the build installed.
 - **The user guide's chapter on the command line** (UG-19.4) gains a section, "Completion in your shell", with these
   three lines.
 
