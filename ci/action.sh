@@ -89,6 +89,7 @@ judge() {
   local code=0 report
   tessr check --tree "$TESSERA_TREE" --fetched || code=$?
   report="$(tessr check --tree "$TESSERA_TREE" --fetched --json)" || true
+  "$venv_python" "$TESSERA_ACTION_PATH/ci/loosens.py"
   printf '%s' "$report" | "$venv_python" "$TESSERA_ACTION_PATH/ci/annotate.py"
   echo "tessr check --tree ${TESSERA_TREE} exited ${code}"
   if [ "$code" -eq 1 ] && [ "$TESSERA_ON_FINDINGS" = "report" ] \
