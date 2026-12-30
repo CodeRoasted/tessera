@@ -563,16 +563,22 @@ def moved_file(entry_id: str, recorded: str, retired: bool) -> str:
     return f"the file of {entry_id}, {'retired, ' if retired else ''}moved from {recorded}"
 
 
+def unread_line(lead: str, folder: str, template: str, held: list[tuple[str, int]]) -> str:
+    """The one line on the files `held` of `folder`, each with the number that its name holds and that `template` does not
+    read (ADR-5.2): `lead`, their count, and the first three of them."""
+    one = len(held) == 1
+    shown = ", ".join(f"{path} holds {number}" for path, number in held[:3])
+    return (f"{lead} {len(held)} {'file' if one else 'files'} of {folder} whose {'name holds' if one else 'names hold'} a "
+            f"number that {template} does not read: {shown}{', …' if len(held) > 3 else ''}")
+
+
 def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the entry whose place it takes, the pending entry whose earlier file it is, the unbound entries its
     registry holds, the entry whose file it is, moved, or can be while that entry's own file holds another text, the
-    `storage` table the commit changes, or the history the clone lacks to tell; or the id of another numbering its name
-    states (`"states"`, ADR-5.2), with the way to adopt it.
+    `storage` table the commit changes, or the history the clone lacks to tell. The files whose names hold a number that no
+    declaration reads are said on one line for a folder (`unread_line`).
     Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
-    if "states" in item:
-        return (f"the name states {item['states']}, an id of another numbering; if it is a record of {item['registry']}, "
-                "adopt it by its path")
     if "storage" in item:
         return f"the commit changes {item['storage']}; adopt it once the change lands"
     if "pending" in item and isinstance(item["pending"], list):

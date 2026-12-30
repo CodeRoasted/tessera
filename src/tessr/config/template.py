@@ -193,6 +193,34 @@ _DATE_MONTH = re.compile(r"-(?:0[1-9]|1[0-2])(?![0-9])")
 `YYYY-MM-DD` is read by neither, since `YYYY-MM` is already a date lead."""
 
 
+_DATE_IN_NAME = re.compile(r"(?<![0-9])(?:19|20)[0-9]{2}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?(?![0-9])")
+_FOLDER_DOCUMENTS = ("readme", "index")
+"""The names, without their ending, of a file that stands for the folder that holds it."""
+
+
+def number_in(prefixes: Iterable[str], locator: str) -> str | None:
+    """The digits of the number that the name of the file at `locator` holds in any form (ADR-4.2, *The number a document
+    bears*), None where it holds none: those after one of `prefixes`, in their order and in any case, where the prefix
+    starts a word and at most one of `-`, `_`, `.` and a space follows it; else the first ones, unless a date written
+    `2024-01-12` or `2024-01` opens the name. The ending of the name, a date so written, a number of 0 and a provisional
+    id hold none; for a `README` or an `index` file, the name is its folder's."""
+    folder, _, name = locator.rpartition("/")
+    dot = name.rfind(".")
+    stem = name[:dot] if dot > 0 else name
+    if folder and stem.lower() in _FOLDER_DOCUMENTS:
+        stem = folder.rpartition("/")[2]
+    prefixes = tuple(prefixes)
+    if re.match(rf"(?:{prefix_alternatives(prefixes)})-draft-[0-9a-f]{{6}}-[1-9][0-9]*(?![0-9])", stem, re.IGNORECASE):
+        return None
+    dated = _DATE_IN_NAME.match(stem) is not None
+    stem = _DATE_IN_NAME.sub(" ", stem)
+    found = next((match for prefix in prefixes if (match := re.search(
+        rf"(?<![^\W_]){re.escape(prefix)}[-_. ]?([0-9]+)", stem, re.IGNORECASE)) is not None), None)
+    if found is None and not dated:
+        found = re.search("([0-9]+)", stem)
+    return found[1] if found is not None and number_of(found[1]) else None
+
+
 def is_year(digits: str) -> bool:
     """Whether a digit run is a year: exactly four digits, reading 1900 to 2099 (UGD-2)."""
     return len(digits) == YEAR_DIGITS and YEAR_FIRST <= int(digits) <= YEAR_LAST

@@ -9,6 +9,7 @@ One mint cycle grants every number of a group in one ledger commit per Registry.
 
 from __future__ import annotations
 
+import os
 import random
 import secrets
 import time
@@ -22,16 +23,18 @@ from typing import Any, Callable, TypeVar
 
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
 from ..config.declare import KEY
-from ..foundation import acted
+from ..foundation import acted, deal
 from ..foundation.errors import NOWHERE, TesseraError, branch_in_next, fail, in_next, operand, visible
 from ..foundation.gitio import Completed, Git, push_refusal, reads_overlaid
 from ..foundation.runtime import Runtime, said
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
-from .granting import Given, LandedAbove, Landings, Places, Taken, following
-from .held_head import Asked, Choice, Held, Holder, Known, Passed, before_each, beyond
-from .held_head import numbers as giving
+from .deciding import (ENDED, GONE, HELD, PATH, READ, TEXT, Files, Grant, Recorded, decide, first_lost, following, held_by_name,
+                       stands as grants_stand, taken as taken_numbers)
+from .states import shallow_error
+from .granting import Given, LandedAbove, LandedNumbers, Landings, Places, Taken
+from .held_head import Asked, Choice, Held, Holder, Known, Named, Stepped, before_each, beyond
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
 from .returning import Absent, asking_command, gone_next, held_elsewhere, question
 
@@ -231,8 +234,19 @@ class Minted:
     commit: str
     attempts: int
     day: str
-    passed: tuple[Passed, ...] = ()
+    passed: tuple[Stepped, ...] = ()
     """The runs of numbers that the grant stepped over just before this one (ADR-2.2)."""
+
+
+@dataclass(frozen=True)
+class Act:
+    """What one commit gives: `given`, its numbers and their places; `grants`, those `decide` made, on the names `files` and
+    on what is `recorded` of the removed numbers it claims."""
+
+    given: Given
+    grants: tuple[Grant, ...]
+    files: Files
+    recorded: Recorded
 
 
 @dataclass(frozen=True)
@@ -285,6 +299,17 @@ class Settled:
     verdicts: dict[str, str]
     heads: dict[str, str]
     written: dict[str, Completed]
+
+
+def _places(rows: Iterable[ledger.Row], files: Files | None) -> dict[int, str]:
+    """The place of each of `rows`, by number, as `decide` reads them; `files`, None where nothing tells which file is gone."""
+    return {row.number: ENDED if row.state in ledger.VACATED else row.locator if files is None or row.locator in files
+            else GONE for row in rows}
+
+
+def _unread(held: tuple[str, int] | None) -> tuple[str, int] | None:
+    """What the name of a document that an act numbers by the counter holds, whichever file it is."""
+    return None if held is None else held if held[0] == READ else (HELD, held[1])
 
 
 def in_key_order(keys: Iterable[str]) -> list[str]:
@@ -445,7 +470,7 @@ class Allocator:
         self.retry_seconds = retry_seconds
         self.pace = {} if pace is None else pace
         self._heads: dict[str, ledger.LedgerHead] = {}
-        self._given: dict[str, Given] = {}
+        self._given: dict[str, Act] = {}
         self._unsettled: dict[str, list[tuple[str, str | None]]] = {}
         self._kept: dict[str, dict[str, int]] = {}
         self._releasing: dict[str, tuple[list[int], str]] = {}
@@ -538,6 +563,9 @@ class Allocator:
             self._listing = self.fetched_refs()
         return self._listing
 
+    @deal.ensure(lambda self, registry, head, result: result >= (
+        head.counter if head is not None else registry.counter_start - 1),
+        message="a grant counts from no less than the Ledger's own counter")
     def counter(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> int:
         """The counter a grant of `registry` counts from on `head`, None for a Ledger with no commit yet (ADR-2.2, *A grant
         counts from the greatest counter on record*): the Ledger's own, its prefix's floor or the clear's witness's,
@@ -553,10 +581,32 @@ class Allocator:
         elsewhere = ledger.fetched_counters(self.git, listed, registry.prefix, behind) if self.state.local_mode else ()
         return max(own, floor.counter if floor is not None else own, recorded if recorded is not None else own, *elsewhere)
 
-    def numbers(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> Iterator[int]:
-        """The numbers a grant of `registry` on `head` gives documents that state none, in order: above the counter, over
-        those `reused` names and those that only a head git still holds records (`held`)."""
-        return giving(self.counter(registry, head), registry, self.held(registry, head))
+    def numbers(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None, claimed: Collection[int] = ()
+                ) -> Iterator[int]:
+        """The numbers a grant of `registry` on `head` gives documents that state none, in order: above the counter and those
+        the act claims (`claimed`), over each that `decide` gives to none of them."""
+        self.whole(registry.key)
+        return following(max(self.counter(registry, head), *claimed, 0), self._taken_by(registry, head) | frozenset(claimed))
+
+    def _taken_by(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> frozenset[int]:
+        landed = self._landed(registry.key)
+        return taken_numbers(self._names(registry.key), head.by_number() if head is not None else (), {
+            *registry.reused_numbers, *((*landed.removed, *landed.gone) if landed is not None else ())}, self.held(registry, head).by_number)
+
+    def _names(self, key: str) -> Files:
+        """What the names hold in the storage of the Registry `key`, on the default branch and in the working tree."""
+        return self.landings.files(key) if self.landings is not None else {}
+
+    def whole(self, key: str) -> None:
+        """Refuses `E-RESOLVE-SHALLOW` an act that gives numbers of the Registry `key` in a clone that lacks a part of the
+        default branch's history, where a removed number may lie (ADR-2.2, *What was removed stays known*)."""
+        landed = self._landed(key)
+        reason = self.landings.cut() if landed is not None else None
+        if reason is not None:
+            raise TesseraError(shallow_error(ledger.ledger_ref(key), f"a number of {key}", reason))
+
+    def _landed(self, key: str) -> LandedNumbers | None:
+        return self.landings.of(key) if self.landings is not None else None
 
     def gives(self) -> None:
         """This run gives a number: it writes what it finds of the held heads (ADR-2.2). A plan, which reads refs that this
@@ -606,14 +656,24 @@ class Allocator:
 
     def passed(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None, given: Collection[int],
                start: int | None = None) -> frozenset[int]:
-        """The numbers that an act steps over, `given` those the counter gave it, counted from `start`, the counter on record
-        when None."""
-        return self.held(registry, head).passed(self.counter(registry, head) if start is None else start, given)
+        """The numbers that an act steps over because a Ledger head git holds records them or a name holds them, `given` those
+        the counter gave it, counted from `start`, the counter on record when None."""
+        start, last = self.counter(registry, head) if start is None else start, max(given, default=0)
+        named = frozenset(number for number in held_by_name(self._names(registry.key)) if start < number < last)
+        return self.held(registry, head).passed(start, given) | named - frozenset(given)
 
     def runs(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None, passed: Collection[int]
-             ) -> tuple[Passed, ...]:
-        """`passed`, as the run says them."""
-        return self.held(registry, head).runs(passed) if passed else ()
+             ) -> tuple[Stepped, ...]:
+        """`passed`, as the run says them, in order."""
+        if not passed:
+            return ()
+        held = self.held(registry, head)
+        recorded = [number for number in passed if number in held.by_number]
+        places: dict[int, list[str]] = {}
+        for place, name in self._names(registry.key).items():
+            if name is not None and name[1] in passed and name[1] not in held.by_number:
+                places.setdefault(name[1], []).append(registry.repo_path(place))
+        return tuple(sorted((*held.runs(recorded), *(Named(number, tuple(sorted(paths, key=os.fsencode))) for number, paths in places.items())), key=lambda run: run.first))
 
     def _ledgers_of(self, refs: dict[str, str]) -> dict[str, str]:
         """The Ledger heads of `refs`, by key: no copy is among them (ADR-1.2)."""
@@ -1030,7 +1090,7 @@ class Allocator:
             registry = self.state.registries.get(key) or self.state.names
             for commit, parent in self._unsettled[key]:
                 taken = self._taken(key, commit, parent)
-                for number in sorted(self._given[commit].places):
+                for number in sorted(self._given[commit].given.places):
                     (held if number in taken else stands).append(registry.entry_id(number))
         return stands, held
 
@@ -1149,21 +1209,23 @@ class Allocator:
     def landed_refusal(self, key: str, head: ledger.LedgerHead, given: Given) -> LandedAbove | None:
         """`E-ALLOC-LANDED` of an act that gives `given` on `head`, the Ledger of `key` (ADR-2.2, AC-621);
         None where it may (`LandedNumbers.stops`)."""
-        found = self.landings.of(key) if self.landings is not None else None
+        found = self._landed(key)
         if found is None:
             return None
         counter = self.counter(self.state.registries[key], head)
-        stopped = found.stops(given, counter)
+        stopped = found.beside(row.locator for row in head.rows).stops(given, counter)
         return None if stopped is None else LandedAbove(self.landings.refusal(key, counter, stopped))
 
     def taken_refusal(self, head: ledger.LedgerHead, new: Iterable[ledger.Row],
                       taken: Callable[[Taken], Exception] | None) -> Exception | None:
         """What `taken` refuses of the rows `new` added to `head`, where another Entry holds the place of one (ADR-2.2,
-        AC-626); None where every place is free. A row recorded removed takes no place, and the Global
-        registry's rows are held by their names."""
+        AC-626); None where every place is free. A row recorded removed takes no place, one of `new` that returns has its own,
+        and the Global registry's rows are held by their names."""
         if head.registry not in self.state.registries:
             return None
-        found = Places(head.rows).taken(row for row in new if row.state != ledger.REMOVED)
+        added = [row for row in new if row.state != ledger.REMOVED]
+        returning = {row.number for row in added}
+        found = Places(row for row in head.rows if row.number not in returning).taken(added)
         if found is None:
             return None
         if taken is None:
@@ -1173,8 +1235,8 @@ class Allocator:
     def next_landed(self, key: str, head: ledger.LedgerHead) -> LandedAbove | None:
         """`landed_refusal` of the next number of `head`, given to a document that states none."""
         registry = self.state.registries.get(key)
-        return None if registry is None else self.landed_refusal(key, head, Given({next(
-            following(self.counter(registry, head), registry.reused_numbers)): ""}))
+        return None if registry is None else self.landed_refusal(key, head, Given({
+            next(following(self.counter(registry, head), registry.reused_numbers)): ""}))
 
     def next_refused(self, keys: Iterable[str], heads: dict[str, str]) -> tuple[dict[str, str], dict[str, LandedAbove]]:
         """The heads a grant of the next number of each Ledger of `keys` goes on from, and the refusal of each it may not
@@ -1193,20 +1255,25 @@ class Allocator:
     def _overtaken(self, commits: dict[str, tuple[str, str]], heads: dict[str, str]) -> dict[str, LandedAbove]:
         """The refusal of each grant that its read-back `heads` shows given to nobody (ADR-2.2, *Every grant compares again
         on its read-back*): of `commits`, by key, the commit that landed with the head it was built on, those that gave a
-        number (`child`) and that a number of the default branch overtakes (`LandedNumbers.overtakes`). A remote lists its
+        number (`child`) and that a name or a number of the default branch overtakes (`stands`). A remote lists its
         branches before the refs of Tessera, so the Ledger that read-back brings holds each number its default branch
         shows, where nothing was lost."""
         below: dict[str, LandedAbove] = {}
         for key, (commit, parent) in commits.items():
-            given = self._given.pop(commit, None)
-            landed = self.landings.of(key) if given is not None and self.landings is not None else None
+            act = self._given.pop(commit, None)
+            landed = self._landed(key) if act is not None else None
             if landed is None:
                 continue
-            registry = self.state.registries[key]
-            number = landed.overtakes(given, self.counter(registry, self._read_head(key, heads[key])))
-            if number is not None:
-                below[key] = LandedAbove(self.landings.refusal(key, self.counter(registry, self._read_head(key, parent)), number,
-                                                               given.places.get(number)), settled=True)
+            registry, head = self.state.registries[key], self._read_head(key, heads[key])
+            counter, rows = self.counter(registry, head), _places(head.rows, landed.names)
+            kept = landed.gone | registry.reused_numbers
+            removed = landed.removed.keys() | kept
+            if grants_stand(act.grants, act.files, landed.names, rows, counter, removed, kept, act.recorded):
+                continue
+            lost = first_lost(act.grants, act.files, landed.names, removed, act.recorded)
+            number = landed.above(counter) if lost is None else lost.number
+            below[key] = LandedAbove(self.landings.refusal(key, self.counter(registry, self._read_head(key, parent)), number,
+                                                           act.given.places.get(number)), settled=True)
         return below
 
     def _remote_error(self, message: str, stderr: bytes):
@@ -1602,14 +1669,15 @@ class Allocator:
         come since the view it was built on, which a mint that pushes first never fetched. A number the counter gave is
         taken at or below either; one a document states, at or below the floor alone, as an adoption refuses it. None is
         where a Ledger that was ended holds `commit`: the record holds the number for the document this commit gave it to."""
-        given = self._given.get(commit)
+        act = self._given.get(commit)
         registry = self.state.registries.get(key) or self.state.names
-        if given is None or parent is None or registry is None or registry.key != key:
+        if act is None or parent is None or registry is None or registry.key != key:
             return []
         counter = self.counter(registry, self._read_head(key, parent))
         if any(self.git.has_commit(head) and ledger.descends(self.git, head, commit) for head in ledger.deleted_heads(
                 key, *self._covering(self.listed()))):
             return []
+        given = act.given
         floor = self.floors(self.listed()).get(registry.prefix) if given.claimed else None
         return [number for number in given.places
                 if (number <= counter if number not in given.claimed else floor is not None and number <= floor.counter)]
@@ -1623,7 +1691,7 @@ class Allocator:
         kept: dict[str, int] = {}
         names = head.names
         for commit, parent in self._unsettled.get(key, ()):
-            given, taken = self._given[commit], self._taken(key, commit, parent)
+            given, taken = self._given[commit].given, self._taken(key, commit, parent)
             for row in head.rows:
                 if row.state == ledger.ACTIVE and given.places.get(row.number) == row.locator:
                     if row.number in taken:
@@ -1658,10 +1726,7 @@ class Allocator:
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, None]:
             if head.commit not in self._releasing:
                 return None, None
-            held = head.by_number()
-            rows = [*head.rows, *(ledger.Row(number, ledger.RELEASED, "", "") for number in self._releasing[head.commit][0]
-                                  if number not in held)]
-            return self.child(head, head.counter, sorted(rows, key=lambda row: row.number), "",
+            return self.child(head, head.counter, [], "",
                               f"Release in {head.registry}\n"), None
 
         self._write(dict.fromkeys(self._unsettled, compute), self._ledgers_of(self.listed()))
@@ -1912,8 +1977,6 @@ class Allocator:
         goes on from."""
         order = in_key_order(wanted)
         self.gives()
-        if self.landings is not None:
-            self.landings.moved(self.state.coordinate)
         computes = {key: self._granting(wanted[key]) for key in order}
         started = self._clock()
         built: dict[str, tuple[ledger.BuiltCommit, Granted]] = {}
@@ -2000,7 +2063,7 @@ class Allocator:
             built = self.child(head, numbers[-1], ledger.with_rows(head, rows), op, message,
                                dates={number: day for number in numbers},
                                taken=lambda found: TitleRefused(positions[numbers.index(found.row.number)],
-                                                                mint_taken(registry, found)), passed=passed)
+                                                                mint_taken(registry, found)))
             return built, [Minted(number, registry.entry_id(number), built.commit, 1, day, before.get(number, ()))
                            for number in numbers]
 
@@ -2043,31 +2106,81 @@ class Allocator:
               superseded: ledger.Superseded | None = None, names: tuple[ledger.NameBinding, ...] | None = None,
               author: bytes = ledger.IDENTITY, drafts: tuple[ledger.DraftPair, ...] | None = None,
               start: str | None = None, acts: tuple[ledger.Recorded, ...] | None = None,
-              claimed: frozenset[int] = frozenset(), passed: frozenset[int] = frozenset(),
-              taken: Callable[[Taken], Exception] | None = None) -> ledger.BuiltCommit:
-        """The next commit of the Ledger `head`, the one way a number is granted on a Ledger that stands: refused where
-        a row it adds gives one that a number that landed stops (`landed_refusal`), and judged again once it is read back
-        (`_overtaken`); `claimed`, the numbers the documents an adoption records state, none for a number the counter
-        gives; `passed`, those the act steps over (`passed`). Refused then where another Entry holds the place of a row it
-        adds (`taken_refusal`), `taken` giving the act's own refusal: an act that adds rows to a declared registry names
-        one."""
+              claimed: frozenset[int] = frozenset(), taken: Callable[[Taken], Exception] | None = None,
+              recording: bool = False) -> ledger.BuiltCommit:
+        """The next commit of the Ledger `head`, the one way a number is granted on a Ledger that stands: each row it adds is
+        one that `decide` gives (`_decided`), judged again once it is read back (`_overtaken`); `claimed`, the numbers the
+        documents an adoption records state, none for a number the counter gives. Refused where another Entry holds the place
+        of a row it adds (`taken_refusal`), `taken` giving the act's own refusal: an act that adds rows to a declared
+        registry names one. A number that the commit releases (`_freed`) has its row, whatever `rows` holds. A commit that gives
+        a number, or one that is `recording`, records each removed number that no row holds (`unrecorded`)."""
         held = head.by_number()
-        new = [row for row in rows if row.number not in held and row.state != ledger.RELEASED]
-        given = Given({row.number: row.locator for row in new}, claimed,
-                      frozenset(row.number for row in new if row.state == ledger.REMOVED), passed)
-        if new:
-            refused = self.landed_refusal(head.registry, head, given)
-            if refused is not None:
-                raise refused
-            occupied = self.taken_refusal(head, new, taken)
-            if occupied is not None:
-                raise occupied
-        op = self._releasing.get(head.commit, ([], ""))[1] + op
+        new = [row for row in rows if row.state != ledger.RELEASED and (
+            row.number not in held or held[row.number].state == ledger.REMOVED and row.state == ledger.ACTIVE)]
+        act = self._decided(head, new, claimed, taken) if new else None
+        freed, releasing = self._releasing.get(head.commit, ((), ""))
+        rows = [*rows, *(ledger.Row(number, ledger.RELEASED, "", "") for number in freed if number not in held)]
+        op = releasing + op
+        if act is not None or recording:
+            gone = self.unrecorded(head, counter, {row.number for row in rows})
+            rows, op = [*rows, *gone], op + "".join(map(ledger.remove_op, gone))
+            dates = {**(dates or {}), **{row.number: self.today() for row in gone}}
         built = ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
-                                   message, prefixes, dates, superseded, names, author, drafts, start, acts)
-        if new:
-            self._given[built.commit] = given
+                                   message, prefixes, dates, superseded, names, author, drafts, start, acts,
+                                   act.grants if act is not None else ())
+        if act is not None:
+            self._given[built.commit] = act
         return built
+
+    def unrecorded(self, head: ledger.LedgerHead, counter: int, given: Collection[int] = ()) -> list[ledger.Row]:
+        """A removed row for each number up to `counter` that the default branch's history shows borne and gone, and that no row
+        of `head`, no `reused` line, no floor and none of `given` holds (ADR-2.2, *What was removed stays known*)."""
+        landed, registry = self._landed(head.registry), self.state.registries.get(head.registry)
+        if landed is None or registry is None or self.landings.cut() is not None:
+            return []
+        floor = self.floor_counter(registry.prefix) or 0
+        numbers = [number for number in sorted({*landed.removed, *landed.gone}) if floor < number <= counter
+                   and head.row(number) is None and number not in registry.reused_numbers and number not in given]
+        found = self.landings.removals(head.registry, numbers) if numbers else {}
+        return [ledger.Row(number, ledger.REMOVED, found[number].locator, found[number].blob, removed_by=found[number].commit)
+                for number in numbers if number in found]
+
+    def _decided(self, head: ledger.LedgerHead, new: list[ledger.Row], claimed: frozenset[int],
+                 taken: Callable[[Taken], Exception] | None) -> Act:
+        """What `decide` gives the documents of `new`, rows that no row of `head` holds, those of `claimed` at the number each
+        bears; refused where a number that landed stops them (`landed_refusal`), then where a place is taken
+        (`taken_refusal`)."""
+        key = head.registry
+        self.whole(key)
+        registry = self.state.registries.get(key) or self.state.names
+        counter, landed, names = self.counter(registry, head), self._landed(key), self._names(key)
+        gone = frozenset(row.number for row in new if row.state == ledger.REMOVED)
+        active = sorted((row for row in new if row.state != ledger.REMOVED), key=lambda row: row.number)
+        counted = [row.number for row in active if row.number not in claimed]
+        elsewhere = self.held(registry, head).by_number if counted else ()
+        last = max(counted, default=0)
+        stepped = frozenset(number for number in self._taken_by(registry, head) if max(counter, *claimed, 0) < number < last)
+        given = Given({row.number: row.locator for row in new}, claimed, gone, stepped - {row.number for row in new})
+        refused = self.landed_refusal(key, head, given)
+        if refused is not None:
+            raise refused
+        occupied = self.taken_refusal(head, new, taken)
+        if occupied is not None:
+            raise occupied
+        files = {**names, **{row.locator: (READ, row.number) if row.number in claimed else _unread(names.get(row.locator))
+                             for row in active}}
+        rows = {**_places(head.rows, names if landed is not None else None), **dict.fromkeys(gone, ENDED)}
+        kept = ((landed.gone if landed is not None else frozenset()) | registry.reused_numbers) - rows.keys()
+        removed = (landed.removed.keys() if landed is not None else frozenset()) - rows.keys() | kept
+        recorded = {row.number: (found.locator, {row.locator: TEXT} if row.blob == found.blob else {})
+                    for row in active if row.number in claimed and self.landings is not None
+                    and (found := self.landings.removal(key, head, row.number)) is not None}
+        decision = decide(files, rows, counter, (PATH, *(row.locator for row in active)), removed, kept, recorded, True,
+                          elsewhere)
+        for number in decision.refused:
+            if landed is not None and (number in landed.stated or number in landed.removed):
+                raise LandedAbove(self.landings.refusal(key, counter, number))
+        return Act(given, decision.grants, files, recorded)
 
     def write(self, computes: dict[str, Callable[[ledger.LedgerHead], tuple[ledger.BuiltCommit | None, T]]],
               prefetched: dict[str, str] | None = None, started: float | None = None, landing: Landing | None = None,

@@ -237,8 +237,8 @@ For each Registry, the coverage prints:
 - the proposed template, with the declared one in parentheses, or `(unchanged)`;
 - one line per outcome that holds a file, in the order of the table below, with its count: `<n> numbered, <first id> to
   <last id>`; `<n> excluded`; for every other outcome, its first file, then ` …` when it counts more than one, as `9 not
-  numbered (unregistered until adopted): text/3392-x/a.md …`. Each file whose name states an id of another numbering
-  (UGD-16.1) comes before that first file, as `ERCS/eip-1.md (states EIP-1)`. With `--verbose`, `tessr init`, `tessr
+  numbered (unregistered until adopted): text/3392-x/a.md …`. Three files whose names hold a number that the template
+  does not read (UGD-16.1.2.3) come before that first file, as `ERCS/eip-1.md (holds 1)`. With `--verbose`, `tessr init`, `tessr
   setup declare` and `tessr setup detect` print one line per file in their place, with its id or its outcome, and `tessr
   setup converge` one line per range of numbers it skips. The lines below, which name a defect, ask a decision or are
   run, print with the option and without it, and `--json` is the same bytes either way. Each outcome:
@@ -251,12 +251,11 @@ For each Registry, the coverage prints:
   | `not numbered (unregistered until adopted)` | the name holds no number the proposed template reads. `tessr adopt` gives it the counter's next number (`tessr help adopt`). |
   | `not numbered (a date)` | its name is led by a date, such as `2026-08-18-v1.md`, which no template numbers (section 2.2) |
   | `refused (E-FORM-NAME)` | the name states a number the proposed template cannot own (UGD-16.1) |
-  | `numbered <n> by <template>, not by the proposed <proposed>` | another candidate of section 2.1 numbers it, and the proposed template does not. `tessr adopt` refuses it (`tessr help adopt`). |
+  | `numbered <n> by <template>, not by the proposed <proposed>` | another candidate of section 2.1 numbers it, and the proposed template does not. `tessr adopt` leaves it aside (section 7). |
 
 - `duplicate: <id> is stated by <k> files, none numbered: <path>, <path>` for each number two files state, `only
   <path> numbered` in place of `none numbered` once its record is named, each redirect's path followed by ` (a redirect
   to <path>)`, and `not proposed:` for a challenger kept out (section 2.2);
-- the `rename:` lines (section 7);
 - each proposed `exclude` file;
 - `document form: the default (no document table)` when the proposal declares no Document form, else each proposed
   form rule, with its matched and unmatched counts. Under `unlabelled = "default"`, the second count is the nodes no
@@ -306,125 +305,11 @@ configuration: working tree (detect proposes against it); declared set from defa
 The commit it names is the one the declared set was read from, for `check_links`. While the Default branch has no
 commit, the line stops before `;`.
 
-## 7. The rename lines
+## 7. A name that holds a number the template does not read
 
-After each Registry's coverage, `tessr setup detect` prints one `rename:` line per file that needs one, with or
-without `--plan`. It moves nothing: each line is a command for you to run. A second `--plan` then lists only the
-withheld files.
-
-Here are the lines of three registries: `decisions` under the default template `{PREFIX}-{n}.md`, `notes` under
-`{n:04}-{title}.md` and `rfc` under `{PREFIX}-{n}/README.md`.
-
-<!-- replay
-git init -q --bare -b main three.git
-mkdir three && cd three && git init -q -b main
-mkdir -p .tessera docs/decisions docs/notes docs/rfc/RFC-1 docs/rfc/RFC-2
-printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "three"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' 'file_name = "{n:04}-{title}.md"' '' '[registries.rfc]' 'prefix = "RFC"' 'title = "Requests for comments"' 'counter_start = 1' '' '[registries.rfc.storage]' 'kind = "directory"' 'path = "docs/rfc"' 'file_name = "{PREFIX}-{n}/README.md"' > .tessera/registries.toml
-for n in 1 2 3 4 5; do printf '# DEC-%s — Decision %s\n' $n $n > docs/decisions/DEC-$n.md; done
-printf '# First note\n' > docs/notes/0001-first.md
-printf '# Second note\n' > docs/notes/0002-second.md
-printf '# RFC-1 — One\n' > docs/rfc/RFC-1/README.md
-printf '# RFC-2 — Two\n' > docs/rfc/RFC-2/README.md
-git add . && git commit -q -m "Declare Tessera registries"
-git remote add origin ../three.git && git push -q origin main && git remote set-head origin --auto > /dev/null
-tessr setup converge > /dev/null
-printf '# DEC-7 — Seven\n' > docs/decisions/DEC-7.md
-printf '# DEC-7 — Replay order\n' > docs/decisions/DEC-07-replay-order.md
-printf '# DEC-12 — Twelve\n' > docs/decisions/DEC-012.md
-printf "# NOTE-9 — O'Brien\n" > "docs/notes/NOTE-9-o'brien.md"
-printf '# RFC-3 — Three\n' > docs/rfc/RFC-3.md
-git add docs && git commit -q -m "More documents"
-printf '# DEC-6 — Auth flow\n' > docs/decisions/DEC-0006-auth-flow.md
--->
-<!-- replay: in three -->
-
-```
-$ tessr setup detect --plan | grep '^  rename:'
-  rename: mv -n -- docs/decisions/DEC-0006-auth-flow.md docs/decisions/DEC-6.md
-  rename: git mv -- docs/decisions/DEC-012.md docs/decisions/DEC-12.md
-  rename: docs/decisions/DEC-07-replay-order.md: states 7; duplicate
-  rename: docs/decisions/DEC-7.md: states 7; duplicate
-  rename: git mv -- 'docs/notes/NOTE-9-o'\''brien.md' 'docs/notes/0009-o'\''brien.md'
-  rename: mkdir -p -- docs/rfc/RFC-3 && git mv -- docs/rfc/RFC-3.md docs/rfc/RFC-3/README.md
-```
-
-- A file the git index holds gets `git mv -- <from> <to>`.
-- An untracked file gets `mv -n -- <from> <to>`, since `git mv` refuses it. `-n` never replaces a file. It stays
-  untracked under its new name, and is adopted as any other untracked candidate (UGD-9).
-- When the target's folder does not exist, the command starts with `mkdir -p -- <folder> && `, as under a template
-  with a folder part, `{PREFIX}-{n}/README.md`.
-- Paths are relative to the repository root. A path holding a character other than `A` to `Z`, `a` to `z`, `0` to
-  `9`, `.`, `_`, `/` and `-` is single-quoted, and a `'` in it is written `'\''`. The lines are POSIX shell commands,
-  for `sh`.
-  On Windows, run them in Git Bash, which Git for Windows installs.
-- The lines are sorted by `<from>`, as UTF-8 bytes.
-- A withheld file reads `rename: <path>: states <n>; <reason>`.
-
-To run every command at once, keep only the lines that start with a command, and pipe them to `sh`:
-
-```
-$ tessr setup detect decisions --plan | sed -n -E 's/^  rename: ((mkdir -p|git mv|mv) -- )/\1/p' | sh -e
-```
-
-The filter drops the withheld lines and every other line of the output. `sed -E` works in GNU and BSD `sed` alike, so
-on Linux and macOS. `sh -e` stops at the first command that fails. `--json` carries the renames as fields, not as
-commands (section 9).
-
-### 7.1. Which files get a line
-
-A file is eligible when all of these hold:
-
-- it is a `.md` candidate of the Registry's storage, not excluded under the proposed `exclude`;
-- it is unregistered in your working tree (UGD-9). To rename a registered Entry, use `tessr registry move --template`
-  (UG-16.2);
-- the proposed template P does not number it;
-- its name states a number n of at least 1, under the first of these two readings that applies:
-  1. P refuses it `E-FORM-NAME` with digits d, and n is d read as a decimal number. Examples: `DEC-012.md` under
-     `{PREFIX}-{n}.md`, `DEC-0006-auth-flow.md` under `{PREFIX}-{n}-{title}.md`.
-  2. A candidate template of section 2.1 numbers it, the first in that order, with W read from the name's own digit
-     run that begins with `0`, as `tessr adopt` reads it. These are the files the coverage labels `numbered <n> by
-     <template>`. A name a candidate refuses for its padding is read by its padded twin: `SPEC-006.md` under
-     `{PREFIX}-{n}-{title}.md` states 6, read by `{PREFIX}-{n:0W}.md`.
-
-Number 0 is never stated. A name P refuses with digits reading 0, such as `DEC-0.md` or `0000-x.md`, stays `refused
-(E-FORM-NAME)` and gets no line, since no id is 0.
-
-A file that neither reading numbers gets no line. Examples: `adr_02.md`, `spec-2-wire-format.md`, `Spec 03.md`,
-`Decision 3 - cache policy.md`. The file stays `not numbered`, and `tessr adopt` would give it the counter's next
-number. Rename it by hand, or exclude it, before you adopt.
-
-### 7.2. The target
-
-The target is P's rendering of n (UGD-16.1), with the title `tessr registry move --template` uses:
-
-- when the template that read the old name has a `{title}`, its text in the old name, kept as written;
-- otherwise, the slug of the document's title heading, less a leading id such as `DEC-4 — `, under `project.slugs`. So
-  `DEC-4.md`, titled `# DEC-4 — Search`, becomes `0004-search.md` under `{n:04}-{title}.md`.
-
-## 8. Why a rename line is withheld
-
-An eligible file gets no command when one of these applies, the first in this order:
-
-| Reason | When | What to do |
-|---|---|---|
-| `shallow` | your clone is shallow, or holds `info/grafts`, and a row of the Registry has no file at its recorded path. Every eligible file is then withheld, since Tessera cannot tell which files are unregistered without the history. The Registry's lines end with `next: git fetch --unshallow`, or `next: git replace --convert-graft-file` for grafts. A Registry whose every row is at its recorded path is judged as in a full clone. | run the `next:` command, then plan again |
-| `date` | the digits that stated n are exactly four and read 1900 to 2099, a year, whatever follows them. This reason is wider than the date lead, a year then a month, that no template numbers (UGD-16.1): `2024-roadmap.md` under `{n}-{title}.md`, `DEC-2026-q1.md` under `{PREFIX}-{n}-{title}.md`. Such a file states nothing for the other files' `duplicate`. A Registry whose entries are numbered 1900 to 2099 under another template gets no line for them either. | rename it by hand, or exclude it: `tessr adopt` refuses it `E-ADOPT-NAME-NUMBER` |
-| `duplicate` | another file of the Registry states n too, a file P already numbers n included: `DEC-7.md` beside `DEC-07-replay-order.md`. Every file stating n is listed. | choose which document keeps n, and rename the other by hand |
-| `taken` | the Registry's Ledger, as last fetched, already has a row numbered n | rename it by hand to a free number, or exclude it: `tessr adopt` refuses its name |
-| `no-title` | the target needs a title, and the document has no title heading, or its title is only its id, as in `# DEC-2 —`. `tessr registry move --template` refuses such a file `E-MOVE-TITLE`. | add a title heading, then plan again |
-| `target` | the target exists in your working tree, tracked or untracked, or equals a tracked path under case folding and NFC, or is not a portable name, or has a component over 255 bytes (UGD-16.1) | move the file in the way, or rename this one by hand |
-
-## 9. The renames in `--json`
-
-`--json` carries, for each Registry:
-
-| Field | What it holds |
-|---|---|
-| `renames` | `{"from", "to", "number", "tracked", "mkdir"}` per line, `mkdir` the folder to create or `null` |
-| `withheld` | `{"path", "number", "reason"}` per withheld file, the reason one of `shallow`, `date`, `duplicate`, `taken`, `no-title`, `target` |
-| `renames_next` | the command of the `next:` line that ends the Registry's rename lines, when its files are withheld `shallow`: `git fetch --unshallow`, or `git replace --convert-graft-file` in a clone holding `info/grafts`. Otherwise `null`. A file withheld for another reason gets no command: the table of section 8 says what to do |
-
-UGD-21 gives the rest of the answer.
+Detection renames nothing, and proposes no rename. A file whose name holds such a number keeps its name, and the
+declaration says what the number means (UGD-16.1.2.3): `candidates = "numbered"` takes each number from its name, and
+without it the file is left aside until you decide.
 
 ## 10. How `tessr setup detect` edits your configuration file
 
@@ -484,7 +369,7 @@ Commit your documents before `.tessera/`, or with it. Once the declaring commit 
 commit, or a file the template does not number, is not adopted. Once the Ledger exists, it is an unregistered candidate,
 for `tessr adopt` (UG-2.1).
 
-The numbers the folder's history removed are recorded too, as `removed`. Such a number is never granted again, the
+The numbers the folder's history removed are recorded too, as `removed`. Such a number is never given to another document (UGD-17.8), the
 counter counts it, and `tessr status <registry>` lists it. A Citation of it, or `tessr resolve`, is refused with the
 commit that removed it.
 

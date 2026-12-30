@@ -7,8 +7,8 @@ name = "tessr"
 version = "0.1.0.dev7+unreleased"
 description = "Tessera: a local, deterministic knowledge base for software projects."
 readme = "docs/pypi/README.md"
-license = "BUSL-1.1 AND MIT-0 AND Unicode-3.0"
-license-files = ["LICENSE", "LICENSES/MIT-0.txt", "LICENSES/Unicode-3.0.txt"]
+license = "BUSL-1.1 AND MIT-0 AND Unicode-3.0 AND MIT"
+license-files = ["LICENSE", "LICENSES/MIT-0.txt", "LICENSES/Unicode-3.0.txt", "src/tessr/foundation/deal/LICENSE"]
 requires-python = ">=3.12"
 dependencies = []
 authors = [{ name = "CodeRoast", email = "contact@coderoast.fr" }]
@@ -56,3 +56,6 @@ required-version = "==0.17.3"
 
 [tool.ruff.lint]
 select = ["F", "PLE", "E9", "RUF100"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/tessr/foundation/deal/**" = ["RUF100"] # a copy, byte for byte: its suppressions are for the rules of its own project

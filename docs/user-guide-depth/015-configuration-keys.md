@@ -257,12 +257,19 @@ A Registry's `storage` table is `[registries.<key>.storage]`.
 | `registries.<key>.storage.file_name` | Directory only; a file-name template (UGD-16.1), default `"{PREFIX}-{n}.md"`. |
 | `registries.<key>.storage.exclude` | Directory only; git wildmatch patterns relative to `path`; excluded files are outside the Registry. |
 | `registries.<key>.storage.include` | Directory only; optional list of unique exact paths, relative to `path`, each a candidate whatever `candidates` and the four names say (UG-15.4). A path the tree does not hold, or no `.md` file, is no candidate and raises no finding. A path `exclude` covers is refused (S21). |
-| `registries.<key>.storage.candidates` | Directory only; `"all"`, the default, or `"named"`. `path = "."` takes `"named"` alone. |
+| `registries.<key>.storage.candidates` | Directory only; `"all"`, the default, `"named"` or `"numbered"`. `path = "."` takes `"named"` alone. |
 
 Under `candidates = "all"`, a directory Registry's candidates are the `.md` files under its path, at any depth. Under
 `candidates = "named"`, they are exactly the files the file-name template names (UGD-16.1). That includes a name whose
 digits are not written the template's way, and leaves out a name led by a date. The Registry then shares its folder
 with files that are not its own, and those files are judged as any other file of the repository.
+
+Under `candidates = "numbered"`, they are the `.md` files whose name holds a number, in any form. The template reads a
+name first, and it names the new files. In any other name, the number is the one that follows the Registry's prefix or
+a Former prefix, in any case, with at most one of `-`, `_`, `.` and a space between them; where there is none, it is
+the first number of the name. So `adr002-x.md` holds 2 and `0229a.md` holds 229. For a `README.md` or an `index.md`,
+the name read is its folder's. A date written `2024-01-12` or `2024-01` is no number, and a name that such a date opens
+holds only the number after the prefix. Nor is a 0, a provisional id or the ending of the name a number.
 
 A candidate is a regular file, tracked or untracked, neither ignored by git nor excluded. A path holding a tab or a
 line break is never a candidate.
@@ -404,6 +411,7 @@ takes these actions where they are needed:
 | `adopt-ledger` | the Registry's Ledger has granted no number, and your Default branch holds numbered files it does not record | adopts those files under their numbers, in one Ledger commit (UGD-2) | `adopted into ledger` |
 | `record-start` | the Ledger's head records another Horizon than `[horizon] start` declares, an older one | records the declared start, in one Ledger commit (UG-18.5) | `recorded start` |
 | (the landed acts) | your Default branch's Moves file holds a drafted act, or a `relink` line, that its Ledger does not record yet | records each, in the order of the lines, as `tessr sync` records them (UGD-3). Every run that writes records them, and a plan never does: `tessr setup converge`, and every command that writes a Ledger. An act with `--now` therefore reads every ending already landed. No line is printed for it. | none |
+| `record-removed` | your Default branch's history holds a document that is gone, its number at or below the counter and in no row; `tessr setup converge` alone takes it | records each such number as removed, in one Ledger commit (UGD-17.8) | `recorded removed numbers` |
 | `merge-union` | the block of the root `.gitattributes` lacks the line of a file whose rows merge by union: the file of a File registry of table rows (UG-12), or a Declaring file of the Global registry. It is taken after every other action, each Registry in key order, then the Global registry. | adds that file's `merge=union` line to the block, so git merges its rows by union | `wrote union merge` |
 
 The Global registry's Ledger is created the same way. Its creation gives each declared Registry that lists `names` an

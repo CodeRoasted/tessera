@@ -25,16 +25,19 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from typing import Any, Callable, Iterable
+from pathlib import Path, PurePosixPath
+from typing import Any, Callable, Collection, Iterable
 
-from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at_many, relocated
-from ..config.template import NUMBERED, REFUSED, BoundTemplate
+from ..config.config import REGISTRIES_FILE, RESERVED_FOLDERS, UNREGISTERED, Registry, registries_at_many, relocated
+from ..config.template import NUMBERED, REFUSED, BoundTemplate, number_in
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, row_keys
-from ..foundation import leftout, wire
+from ..foundation import clonefiles, leftout, wire
 from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, is_utf8, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git, kept_property, remembered
 from ..foundation.landing import beyond_head, changes, commit_staged, free, named_file
+from ..foundation.numbers import number_of
 from . import history
+from .deciding import HELD, OUT, READ, Files, Reading
 from .index import IN_FLIGHT, UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
 from .ledger import recorded_removals as ledger_removals
@@ -49,6 +52,10 @@ from .states import DRAFT as DRAFT  # re-exported, as RELEASED is
 from .states import shallow_error as shallow_error
 from .trees import (DEFAULT, CommitTree, IndexTree, Tree, WorktreeTree, history_cut, index_beneath,
                     parse_raw)
+
+DOCUMENT_ENDINGS = (".md", ".mdx", ".markdown", ".rst", ".adoc", ".txt", ".mediawiki")
+"""The endings of the files whose names hold a number that no grant gives (ADR-2.2); an image's is not read."""
+
 
 @dataclass(frozen=True)
 class EntryState:
@@ -219,7 +226,7 @@ class Judgement:
             if self.registry.is_file:
                 row = self.rows.find(self.registry.locator(member)[len(LOCATOR_MARK):])
                 out[row.number if row is not None else None].append(member)
-            elif (outcome := self.registry.template.parse(self.registry.locator(member))).kind != REFUSED:
+            elif (outcome := self.registry.read(self.registry.locator(member))).kind != REFUSED:
                 out[outcome.number if outcome.kind == NUMBERED else None].append(member)
         return out
 
@@ -567,7 +574,7 @@ def _stated_pending(registry: Registry, judgement: Judgement) -> None:
     for member in judgement.unregistered:
         if member in judgement.seconds:
             continue
-        outcome = registry.template.parse(registry.locator(member))
+        outcome = registry.read(registry.locator(member))
         number = outcome.number if outcome.kind == NUMBERED else None
         if number not in pending and not registry.is_file:
             number = first_line_number(registry, judgement.tree.read(member))
@@ -791,22 +798,71 @@ def stated_places(git: Git, index: DerivedIndex, registry: Registry, commit: str
             if row.number is not None:
                 found.setdefault(row.number, []).append(f"{LOCATOR_MARK}{row.key}")
         return {number: tuple(places) for number, places in found.items()}
+    return borne(files_held(git, registry, oid, kind))
+
+
+def files_held(git: Git, registry: Registry, oid: str, kind: str, inner: Collection[str] = ()) -> dict[str, Reading]:
+    """What each file name of the directory registry's storage object `oid` (of `kind`) holds (`held_in`), by locator, none
+    for a name that holds no number; one git process for a tree."""
     if kind != "tree":
         return {}
     out = git.check("ls-tree", "-r", "-z", "--name-only", oid).stdout
-    for name in out.split(b"\0"):
-        path = registry.repo_path(name.decode("utf-8", "surrogateescape")) if name else ""
-        if path and registry.is_candidate(path):
-            outcome = registry.template.parse(registry.locator(path))
-            if outcome.kind == NUMBERED:
-                found.setdefault(outcome.number, []).append(registry.locator(path))
+    locators = (name.decode("utf-8", "surrogateescape") for name in out.split(b"\0") if name)
+    return {locator: held for locator in locators if (held := held_in(registry, locator, inner)) is not None}
+
+
+def held_in(registry: Registry, locator: str, inner: Collection[str] = ()) -> Reading | None:
+    """What the name of the file at `locator` holds in the storage of the directory registry `registry` (ADR-2.2): the number
+    that the declaration reads, or one that it does not read, of a candidate or of another document that is no Entry's
+    (`deciding`); None for none, for a file that is no document, and for one below `inner`, the storages of other
+    registries inside this one."""
+    path = registry.repo_path(locator)
+    read = registry.read(locator)
+    if registry.is_candidate(path):
+        if read.kind == NUMBERED:
+            return READ, read.number
+        kind = HELD
+    elif not registry.contains(path) or not locator.lower().endswith(DOCUMENT_ENDINGS):
+        return None
+    else:
+        kind = OUT
+    if any(path == other or path.startswith(f"{other}/") for other in inner):
+        return None
+    if read.kind == NUMBERED:
+        return kind, read.number
+    digits = number_in(registry.prefixes, locator)
+    return None if digits is None else (kind, number_of(digits))
+
+
+def worktree_names(worktree: Path, registry: Registry, inner: Collection[str] = ()) -> dict[str, Reading]:
+    """What each file name of the directory registry's storage holds in the working tree (`held_in`), tracked or not, read from
+    the disk with no git process; at the repository root, those of the root and of its folders alone."""
+    root = worktree if registry.at_root else worktree / registry.path
+    found: dict[str, Reading] = {}
+    for below, folders, files in clonefiles.walk(root):
+        at = PurePosixPath(below.relative_to(root).as_posix())
+        folders[:] = [] if registry.at_root and at.parts else [name for name in folders if name not in RESERVED_FOLDERS]
+        for name in files:
+            locator = str(at / name)
+            held = held_in(registry, locator, inner)
+            if held is not None:
+                found[locator] = held
+    return found
+
+
+def borne(files: Files) -> dict[int, tuple[str, ...]]:
+    """The places of `files` that bear each number."""
+    found: dict[int, list[str]] = {}
+    for place, held in files.items():
+        if held is not None and held[0] == READ:
+            found.setdefault(held[1], []).append(place)
     return {number: tuple(places) for number, places in found.items()}
 
 
 def _numbered_files(registry: Registry, candidates: list[str]) -> dict[int, list[str]]:
     out: dict[int, list[str]] = {}
     for path in candidates:
-        outcome = registry.template.parse(registry.locator(path))
+        outcome = registry.read(registry.locator(path))
         if outcome.kind == NUMBERED:
             out.setdefault(outcome.number, []).append(path)
     return out
@@ -857,7 +913,7 @@ def _vacated(git: Git, registry: Registry, head: LedgerHead | None, judgement: J
              index: DerivedIndex) -> None:
     """A released row or a recorded removed row (ADR-5.2) resolves to nothing and holds no file: its
     former file or row is a candidate no row resolves to. A durable registry's removed row carries the commit that
-    removed it, which its ledger's initial commit records (`recorded_removals`), so no history is walked for it."""
+    removed it, which its ledger records (`recorded_removals`), so no history is walked for it."""
     removals: dict[int, str] | None = None
     for row in head.rows if head is not None else ():
         if row.state not in VACATED:
@@ -869,13 +925,13 @@ def _vacated(git: Git, registry: Registry, head: LedgerHead | None, judgement: J
         judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), row.state, None)
 
 
-RECORDED_REMOVALS = "recorded-removals"
-"""The derived index's record of the removing commits a ledger head's initial commit records (`recorded_removals`),
+RECORDED_REMOVALS = "removals-recorded"
+"""The derived index's record of the removing commits a ledger head's history records (`recorded_removals`),
 keyed by the head: what a commit holds never changes."""
 
 
 def recorded_removals(git: Git, head: str, index: DerivedIndex) -> dict[int, str]:
-    """The removing commit of each number the initial commit of the ledger at `head` records removed (ADR-5.2,
+    """The removing commit of each number the ledger at `head` records removed (ADR-5.2,
     `ledger.recorded_removals`), read once per head and kept in the derived index."""
     key = {"head": head}
     stored = index.get(RECORDED_REMOVALS, key)
@@ -1413,7 +1469,7 @@ def citers(judgements: dict[str, Judgement]) -> Callable[[str, int], str]:
             continue
         for path in judgement.candidates:
             owner = judgement.owner_of(path)
-            outcome = registry.template.parse(registry.locator(path)) if owner is None else None
+            outcome = registry.read(registry.locator(path)) if owner is None else None
             files[path] = (owner.entry_id if owner is not None else
                            registry.entry_id(outcome.number) if outcome.kind == NUMBERED else path)
         files.update(judgement.drafts)

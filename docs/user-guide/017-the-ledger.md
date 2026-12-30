@@ -214,7 +214,9 @@ run `tessr system fetch` in their clone: `E-ALLOC-REGRESSION` there means that t
 repairs it. If someone wrote it by hand, run the command that the refusal prints: an adoption, or `tessr relink` when
 your own command was just given that number. An adoption is for good, so never adopt a mistake, such as `9000-notes.md`
 or `2024-roadmap.md`: list the file in `registries.<key>.storage.exclude`, or remove its row from a Registry kept in one
-file, and land that. Drafts go on meanwhile.
+file, and land that. Where the file is already gone, the refusal prints two ways. Land the line it gives under
+`[registries.<key>.reused]`, which keeps the number from every document, or bring the document back and adopt it. Drafts
+go on meanwhile.
 
 Never push a ref under `refs/tessera/` with force, and never delete one. That is how a number gets given twice. The
 only push to make by hand is one a refusal prints.

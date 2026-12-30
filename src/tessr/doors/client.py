@@ -621,6 +621,8 @@ class Client:
         with self._written(directory, directory / "tessera"):
             self.runtime = Runtime(directory) if kb is None else Runtime.at(
                 directory, folders.resolved(opened), folders.opened_cache(opened, dict(os.environ)))
+        self.acts: list[tuple[str, dict[str, Any]]] = []
+        """Each act that an engine answered here, by its name in the protocol, with the answer: neither a read nor a plan."""
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
         # (`request`): what a door's log reads to say which engine serves it (UGD-5, the log's `engine` line).
         self.engines_started = 0
@@ -1231,7 +1233,10 @@ class Client:
         started serves or the engine it stopped has released its lock (`_Waker`)."""
         waker = _Waker()
         try:
-            return self._request(method, path, body, start, waker)
+            answered = self._request(method, path, body, start, waker)
+            if answered is not None and not is_read(method, path, body) and not (body or {}).get("plan"):
+                self.acts.append((path.removeprefix("/v1/"), answered[1]))
+            return answered
         except Uncreated as refused:
             raise uncreated(self.runtime.endpoint_path, refused.refusal) from None
         finally:

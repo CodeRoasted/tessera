@@ -341,11 +341,12 @@ Each `next:` is true of the file it names. On a Registry `spec` (prefix `SPEC`, 
   it under its new name and land the move: git mv <path> <new name> && tessr adopt <new name> --plan`. Either line has
   `mv` in place of `git mv` for a file the git index does not hold. A retired row: `the row is SPEC-3, retired: to give
   it a new number, change its key and adopt the row under its new key`;
-- `E-ADOPT-NUMBER-TAKEN` for `docs/spec/SPEC-2-second.md`, moved from `docs/spec/SPEC-2-two.md` and edited in one
-  step, `SPEC-2` unbound in the tree the adoption judges: `tessr relink SPEC-2 docs/spec/SPEC-2-second.md`. For a
-  number whose Entry is bound elsewhere, pending, retired, released or removed, the `next:` stays `rename the file to
-  another number, or adopt it without a number in its name`. A row stating the number of an unbound Entry reads the
-  same, `tessr relink <id> <file>#<key>`; any other taken row keeps `change the row's id, or adopt it without one`;
+- `E-ADOPT-NUMBER-TAKEN` for `docs/spec/SPEC-2-second.md`, moved from `docs/spec/SPEC-2-two.md` and edited in one step,
+  `SPEC-2` unbound in the tree the adoption judges: `tessr relink SPEC-2 docs/spec/SPEC-2-second.md`. For a number whose
+  Entry is bound elsewhere, pending, retired or released, the `next:` stays `rename the file to another number, or adopt
+  it without a number in its name`, and so it does for a removed one until AC-draft-38e81b-7 is built. A row stating the number of
+  an unbound Entry reads the same, `tessr relink <id> <file>#<key>`; any other taken row keeps `change the row's id, or
+  adopt it without one`;
 - `E-ADOPT-OUTSIDE` for `docs/spec/README.md`, which the declared pattern covers: the message reads `the path is not a
   candidate document (README.md, index.md, template.md and _template.md are never entries)` and the `next:` `rename it,
   then adopt it there: git mv docs/spec/README.md <new path> && tessr adopt <new path> --plan`, as for any of the four
@@ -4121,6 +4122,9 @@ link and whose body is empty (`## See [the logo](../img/logo.png)`), cited with 
 
 ## AC-213 — Detect's rename lines run as printed and withhold what could be false
 
+This criterion ends with the rename lines, once AC-draft-38e81b-3 is built and the faults that its tests catch are caught elsewhere
+(decided on 2026-12-30, not built).
+
 On a fixture whose default branch declares a directory registry `dec` (prefix `DEC`) at `docs/dec` with
 `file_name = "{PREFIX}-{n}-{title}.md"`, its Ledger holding `DEC-1` and `DEC-2` bound at `docs/dec/DEC-1-intro.md`
 and `docs/dec/DEC-2-scope.md`, and a registry `run` (prefix `RUN`) at `docs/run` with `file_name =
@@ -5077,10 +5081,12 @@ Attribution`. Every path the root `LICENSE` names as an MIT-0 File exists, and e
 directory declares `license: MIT-0` in its front matter.
 `LICENSES/Unicode-3.0.txt`, whose first line is `UNICODE LICENSE V3`, holds the
 Unicode License v3, and every path the root `LICENSE` names as Unicode Data exists and carries that text byte for
-byte, each line behind `# ` (a blank line as `#`). `pyproject.toml` declares `license` `BUSL-1.1 AND MIT-0 AND
-Unicode-3.0` and lists `LICENSE`, `LICENSES/MIT-0.txt` and `LICENSES/Unicode-3.0.txt` as its `license-files`. A copy
-that differs from its source by one byte, a named file without its identifier, or a package whose `license` or
-`license-files` leaves Unicode-3.0 out, fails the check naming the file.
+byte, each line behind `# ` (a blank line as `#`). The directory that the root `LICENSE` names for its deal Files holds
+files, and its own `LICENSE` begins with the line `MIT License` and holds deal's copyright line. `pyproject.toml`
+declares `license` `BUSL-1.1 AND MIT-0 AND Unicode-3.0 AND MIT` and lists `LICENSE`, `LICENSES/MIT-0.txt`,
+`LICENSES/Unicode-3.0.txt` and `src/tessr/foundation/deal/LICENSE` as its `license-files`. A copy that differs from its
+source by one byte, a named file without its identifier or its notice, or a package whose `license` or `license-files`
+leaves Unicode-3.0 or MIT out, fails the check naming the file.
 
 ## AC-240 — A side effect's body waits for the engine's go-ahead, and an engine's stop names its cause
 
@@ -16748,11 +16754,11 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   `may adopt ADR-6` for the second. In Local mode it is refused as its act is. `tessr mint notes "x"` and
   `tessr mint adr --provisional "x"` exit 0.
 - **A number that landed and was removed.** With the file of `ADR-7` deleted on the default branch before the rewind,
-  the mint is refused the same way. The second clause of its `next:` is
-  `if it was written by hand, land it as reused: [registries.adr.reused] 7 = "<sha40>" in .tessera/registries.toml`,
-  with the commit that removed the file. Those two lines landed, the next mints give `ADR-5`, `ADR-6`, then `ADR-8`. So
-  it is in a Registry declared with a `reused` number that no file states any more: its first Ledger records no row for
-  it, and no mint gives it.
+  the mint is refused the same way. The second clause of its `next:` is `if it was written by hand, land it as reused:
+  [registries.adr.reused] 7 = "<sha40>" in .tessera/registries.toml`, with the commit that removed the file (AC-draft-38e81b-8
+  gives it other words; decided, not built). Those two lines landed, the next mints give `ADR-5`, `ADR-6`, then `ADR-8`.
+  So it is in a Registry declared with a `reused` number that no file states any more: its first Ledger records no row
+  for it, and no mint gives it.
 - **A mistake is taken out, never claimed.** On a Ledger that lost nothing, at counter 4, with `9000-x.md` landed past
   the hook: refused, whether or not `citations.debt` lists the file. Once `"9000-*.md"` is landed in
   `registries.adr.storage.exclude`, the file kept or deleted by that commit, the next mint gives `ADR-5`. A file
@@ -16836,7 +16842,8 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   the clone's own refs stand. Else the clone then holds no `refs/tessera/floor/DEC` and no `refs/tessera/cleared` of its
   own, and the next `tessr setup converge` publishes nothing.
 - **In a shallow clone**, `git clone --depth 1`, `ADR-7` is refused the same way, the commit named the oldest the clone
-  holds that states it. A number removed at or before that boundary refuses nothing.
+  holds that states it. A number removed at or before that boundary refuses nothing. AC-draft-38e81b-8 changes both: such a clone
+  gives no number (decided, not built).
 - **In Local mode**, the local default branch is read, `main` for `origin/main` in the message.
 - `tessr explain E-ALLOC-LANDED` names `tessr system fetch` in the clone of whoever landed the number,
   `E-ALLOC-REGRESSION` as the sign of a lost grant, the claim, `registries.<key>.storage.exclude`,
@@ -18170,7 +18177,8 @@ clone that had fetched before that push and in a new one. *The other mint* is `t
     `tessr system fetch` has brought it, where the copy shares no commit with the Ledger of `dec`, and in Local mode,
     with both refs in the clone.
   - In a new clone, `tessr adopt` of a file that states `DEC-4`, at another path and of another content than the
-    document that the copy records, exits 1 with `E-ADOPT-NUMBER-TAKEN`.
+    document that the copy records, exits 1 with `E-ADOPT-NUMBER-TAKEN`. AC-draft-38e81b-7 refuses another content at the same path
+    too (decided, not built).
   - **The limit.** A clone that gave `DEC-1` to `DEC-3` alone, and so pushes first (AC-475), and that has fetched
     nothing since the copy was pushed, gives `DEC-4`. Its next mint gives `DEC-5`.
   - Once the Default branch declares no Registry, a clear in a new clone deletes both refs, its witness records `DEC 4`,
@@ -19788,3 +19796,296 @@ Decided, not built: the native command.
   none. It sends no variable, and writes no file.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
+
+## AC-draft-38e81b-1 — A document bears the number that its Registry's declaration reads in its name
+
+Decided, not built: `candidates = "numbered"`, and the reading.
+
+- **The template first.** Under `file_name = "{PREFIX}-{n}.md"` and no `candidates`, `ADR-7.md` bears 7, and
+  `adr002-x.md` and `0229a.md` bear none.
+- **Any name that holds a number.** With `candidates = "numbered"` beside it, `ADR-7.md` still bears 7. `adr002-x.md`,
+  `ADR002.md`, `Adr 2.md`, `0002_x.md`, `x-2.md`, `0002/README.md`, `adr-2-x/index.md` and `archive/0002-x.md` bear 2.
+  `2024-01-12-adr-7.md` and `v3-adr-7.md` bear 7, `0229a.md` 229, `d9-b-report.md` 9 and `20250131-x.md` 20250131. No
+  command asks about one of them.
+- **None.** `0000-template.md`, `2026-08-18-v1.md`, `notes-2026-08.md`, `notes.md`, `ADR-draft-3f9a1c-1.md` and
+  `README.md` at the storage path bear none, under both, and are no candidates under `"numbered"`. Nor does `0-2.md`,
+  whose first number is 0, nor `ADR-0-2.md`. Under the prefix `ADR`, `xadr3-7.md` bears 3, its first number, since no
+  prefix starts a word there, and `2-adr-7.md` bears 7.
+- **Every short name.** For each name of 1 to 6 characters over `A`, `d`, `0`, `1`, `-`, `_`, `.` and a space, followed
+  by `.md`, under the prefix `A`, the reading of `"numbered"` gives the number that a reference written apart gives.
+  That is 299,592 names.
+- **One reader.** `Registry.read(locator)` gives the `Outcome` of a name as the declaration reads it, and
+  `Registry.bears(locator)` its number. Each call of a declared template's `parse` elsewhere becomes a call of one of
+  the two. Detection alone still asks `parse`, of the templates it tries and nobody has declared.
+- **Where it is refused.** `candidates = "numbered"` with `path = "."`, or around the storage of another Registry, is
+  refused `E-CONFIG-SEMANTIC` as `"all"` is.
+
+## AC-draft-38e81b-2 — No grant gives a number that a document of the folder bears or holds in its name
+
+Decided, not built: the grant.
+
+- **The case met first.** `docs/adr`, declared `{n:04}-{title}.md`, holds `0001-a.md`, `0002-b.md` and `0003-c.md`,
+  adopted, and `ADR-004-queue.md`. `tessr mint adr "Search"` gives `ADR-5`, exit 0, and says once `ADR-4 is not given:
+  docs/adr/ADR-004-queue.md holds it in its name`. Where two files or more hold it, the one line names each, in byte
+  order: `ADR-4 is not given: docs/adr/0004-queue.rst and docs/adr/ADR-004-queue.md hold it in their names`, and for
+  three `a, b and c hold it in their names`. The mint gives `ADR-5` too with `0004-queue.rst`, `archive/0004-queue.md`
+  under `candidates = "named"`, `0004a-queue.md`, and two files that state 4 and are excluded. With `img-4.png` alone it
+  gives `ADR-4`.
+- **Every act.** An adoption of a file that states no number gives `ADR-5` there. So does the commit hook's adoption
+  under `policy.adopt_on_commit`, a validation of a draft, and the `--plan` of each. In Local mode the local branch is
+  read.
+- **The working tree.** On a branch that holds `0004-mine.md`, committed or not, and not landed, the mint gives `ADR-5`,
+  and says it in the same words. A `0009-mine.md` there stops no mint.
+- **It hides no landed number.** With the counter at 2, `ADR-003-q.md` and `0005-hand.md` landed by hand, the mint is
+  refused `E-ALLOC-LANDED`, naming `ADR-5`, as it is without `ADR-003-q.md`. Under `candidates = "numbered"`,
+  `adr009-z.md` landed by hand refuses it too, naming `ADR-9`.
+- **Claims above the counter.** With the counter at 4 and `007-seven.md` landed by hand, the adoption of `006-six.md` is
+  refused `E-ALLOC-LANDED`, and that of `007-seven.md` passes. So it does where `ADR-5` landed and was removed since,
+  and its commit records `ADR-5` removed.
+- **A file that lands in between.** `0004-queue.rst` lands after the fetch of a mint and before its push. The mint is
+  refused, writes no file, and the next one gives `ADR-5`.
+- **A claim that lost its file.** The adoption of `0004-a.md` claims 4. Before its read-back, C holds that document as
+  `a.md`, and `0004-b.md` beside it. The act is refused `E-ALLOC-LANDED`. It stands where C still holds `0004-a.md`.
+- **The common case.** In a folder of 1,000 files named `0001-x.md` to `1000-x.md`, a mint starts the git processes it
+  started before, and prints the same bytes.
+
+## AC-draft-38e81b-3 — A numbered file is adopted where it is, at its number, and a number not read is never taken away in silence
+
+Decided, not built: the adoption.
+
+- **In place.** `BEPs`, prefix `BEP`, `candidates = "numbered"`, holds `BEP1.md`, `BEP-3.md`, `BEP20.md`, `BEP-225.md`
+  and `README.md`. The first convergence adopts `BEP-1`, `BEP-3`, `BEP-20` and `BEP-225`, and `git status` lists no
+  file. The next mint writes `BEPs/BEP-226.md`, and `tessr check` exits 0. `README.md` is no candidate.
+- **Any text.** So it is for `2024-01-12-adr-7.md`, `0229a-t.md`, `d9-b-report.md`, `20250131-x.md` and
+  `archive/0005-e.md` in one folder, adopted as 7, 229, 9, 20250131 and 5. The next mint gives 20250132.
+- **Two styles, one number.** `0004-x.md` and `ADR-004-y.md` under `"numbered"` are refused `E-CONVERGE-DUPLICATE`, and
+  asked about by a declaration that writes that value, as `0004-x.md` and `0004-y.md` are. Neither is adopted by
+  default.
+- **Not read, so left aside.** Under `{n:04}-{title}.md` and no `candidates`, `tessr adopt docs/adr` over `plain.md` and
+  `ADR-004-queue.md` adopts `plain.md`. It prints `withheld 1 file of docs/adr whose name holds a number that
+  {n:04}-{title}.md does not read: docs/adr/ADR-004-queue.md holds 4`. Its `next:` is `to take each number from its
+  name: candidates = "numbered" in [registries.adr.storage]; if it is no record: exclude it in
+  registries.adr.storage.exclude; if it is a record of another number: tessr adopt docs/adr/ADR-004-queue.md --plan`.
+  Over 52 such files it is still one line. The commit hook's adoption leaves them aside too. `tessr check` and the hook
+  refuse such a file `E-ENTRY-UNREGISTERED`, its message ends `; its name holds 4`, and its `next:` is that choice.
+- **By its own path.** `tessr adopt docs/adr/ADR-004-queue.md` gives it the next number, which is not 4, and prints
+  `(not numbered: the name holds 4)`. With `--provisional` it drafts the file, with the same words; over a folder,
+  `--provisional` stays refused `E-CLI-USAGE`. No command prints `E-ADOPT-NAME-NUMBER`, and `setup detect` prints no
+  `rename:` line.
+- **Once adopted.** `adr003-y.md`, bound as `ADR-3` under `"numbered"` and moved to `adr009-y.md`, is refused
+  `E-ENTRY-NAME`. Moved to `queue.md`, it stays `ADR-3` and `tessr check` exits 0.
+- **Another number first, the declaration after.** `ADR-004-queue.md` is adopted by its path as `ADR-7`, then
+  `candidates = "numbered"` lands, by an answer or by hand. It stays `ADR-7`, there and at `archive/ADR-004-queue.md`:
+  `tessr check` exits 0, the next mint gives `ADR-8`, and `ADR-4` is given to nobody: the adoption of `0004-x.md` is
+  refused `E-ADOPT-NUMBER-TAKEN`, its message naming `ADR-7`'s file. Moved to `ADR-005-queue.md`, it is refused
+  `E-ENTRY-NAME`.
+
+## AC-draft-38e81b-4 — A declaration asks once for a folder whether its names give the numbers, and shows what it read
+
+Decided, not built: the declaration.
+
+- **The question.** Over `adr002-x.md`, `adr003-y.md` and `adr005-z.md`, `tessr init` at a terminal asks `docs/adr: 3
+  files hold a number that {PREFIX}-{n}.md does not read: adr002-x.md as 2, adr003-y.md as 3, adr005-z.md as 5. Take
+  each number from its name? The next document would be ADR-6. [y/N]`. Past three files it shows three and counts them
+  all. `y` drafts `candidates = "numbered"`. `tessr setup declare` and `setup detect` ask the same, and `setup declare
+  --candidates numbered` asks nothing.
+- **No answer.** Enter, `--defaults` and a run with no terminal draft no `candidates`, and print those facts on one
+  `names:` line that ends with `to take them: candidates = "numbered" in [registries.adr.storage]`. No number is taken.
+- **Dates.** Over `20240901-a.md` and `20250131-c.md`, the same question names `20240901-a.md as 20240901` and
+  `ADR-20250132`. `y` drafts `{n}-{title}.md`, and no answer drafts the default template.
+- **Not asked.** Where one file alone holds a number not read, or where the reading would give one number to two files,
+  as `CIP-0001/README.md` and `CIP-0001/CIP-0001.md`, no question is asked. One `names:` line gives the reason and the
+  first files. A file that is an Entry is not counted.
+- **Declared, never asked.** A Registry that declares `candidates = "numbered"`, or a template that reads the dates,
+  gets no question from any command, and its declaration is not changed.
+- **An agent asks.** The instructions that `tessr setup agents` writes say: `Before you write candidates = "numbered" or
+  a line of registries.<key>.reused, or run tessr relink, ask the human, even where a next: line prints it: each says
+  for good whose a number is.`
+- **More templates.** Folders of `01.md` and `02.md`, of `CIP-0001/README.md` and `CIP-0002/README.md`, and of
+  `0001/README.md` and `0002/README.md` are proposed `{n:02}.md`, `{PREFIX}-{n:04}/README.md` and `{n:04}/README.md`. A
+  folder that a candidate of before numbers keeps its proposal.
+- **One document.** `docs/notes/0001-first.md` and `docs/plans/0001-a.md`, each the one numbered file of its folder, get
+  one line from `tessr init`, `not proposed: 2 folders hold one numbered document each (docs/notes, docs/plans); to
+  declare one: tessr setup declare <folder> --prefix <PREFIX>`, and no question.
+  `docs/adr/0001-record-architecture-decisions.md` alone is still drafted as `adr`, with `{n:04}-{title}.md`.
+- **What gets no entry, once.** A folder of `0001-a.md` and `0002-b.md` that also holds `0003-c.rst`, `0004-d.mediawiki`
+  and, under `candidates = "named"`, `archive/0005-e.md` prints one line: `no entry: 3 files hold a number and get none:
+  proposals/0003-c.rst, proposals/0004-d.mediawiki, proposals/archive/0005-e.md (2 are not markdown, 1 lies outside the
+  naming); no new document gets these numbers`. It is absent where an Entry holds each number.
+
+## AC-draft-38e81b-5 — Before the first numbers are started, a number that only the history bears is named
+
+Decided, not built: the line.
+
+A Registry has no Ledger. Its folder holds `0001-a.md` to `0004-d.md`, and the Default branch's history removed
+`0400-x.md`.
+
+- **It is said before the question.** `init` and `tessr setup converge` print, before the question that starts the
+  numbers, `the next number of adr will be 401: docs/adr/0400-x.md stated 400 until commit <sha12>`. With no terminal
+  the refusal that names the start carries the same line.
+- **The way out.** The line's `next:` is `if 400 was a mistake, land [registries.adr.reused] 400 = "<sha40>" in
+  .tessera/registries.toml first`. Once it has landed, the first mint gives `ADR-5`, and no act ever gives `ADR-400`.
+- **Nothing otherwise.** Where the greatest number stands in the tree, no line is printed.
+
+## AC-draft-38e81b-7 — A removed number belongs to the document that bore it, for ever
+
+Decided, not built: the document told by its record, for every adoption.
+
+- **A removed number is given to no other document.** `005-old.md`, written by hand, landed and was removed, then
+  `007-seven.md` landed. `005-other.md` is refused `E-ADOPT-NUMBER-TAKEN`, and nothing is adopted, whether it is adopted
+  alone, together with `007-seven.md`, or once `ADR-7` is claimed. So it is where the first Ledger recorded `ADR-5`
+  removed, and where `[registries.adr.reused]` names 5 on a Ledger that exists.
+- **What it says.** `docs/adr/005-other.md: ADR-5 is docs/adr/005-old.md, which <sha12> removed; a removed number is
+  never given again; expected that document as it was, found another text`. Its `next:` is `if it is a new record: git
+  mv docs/adr/005-other.md docs/adr/another.md && tessr adopt docs/adr/another.md --plan; if it is that document,
+  edited: mkdir edited-ADR-5 && mv docs/adr/005-other.md edited-ADR-5/ && git restore --source=<sha40>^ --
+  docs/adr/005-old.md && tessr adopt docs/adr/005-old.md --plan, then edit it again`. Each of the two, run as printed
+  and applied, ends with `tessr check` at exit 0, and the second keeps the edited text in `edited-ADR-5`.
+- **The same document keeps it.** `005-old.md`, brought back unchanged, at its path or at `005-moved.md`, is adopted
+  as `ADR-5`, by the history alone and from a row recorded removed. Then edited, it stays `ADR-5`. `tessr check` names
+  that adoption at a file not yet adopted. With one word changed before the adoption, its title kept, it is refused as
+  `005-other.md` is.
+- **An Entry whose file is gone.** `ADR-2` is bound at `002-b.md`, then its file is deleted and landed. A file at that
+  path with the text or the title recorded for `ADR-2` is `ADR-2`, and no row changes. One with neither binds nothing:
+  `check` and the hook refuse it `E-ENTRY-UNREGISTERED`, its `next:` `if this file is ADR-2, rewritten: tessr relink
+  ADR-2 docs/adr/002-b.md; if it is a new record: git mv docs/adr/002-b.md docs/adr/another.md && tessr adopt
+  docs/adr/another.md --plan`. The adoption of `002-other.md` is refused with the same choice, its own path in the
+  place.
+- **A row of a File registry.** `TK-5`, written by hand and landed, is removed and landed. The same row, back unchanged,
+  is adopted as `TK-5`. Another row `TK-5` is refused, its `next:` `if it is a new row: change its key, then adopt it;
+  if it is that row, edited: write it as git show <sha40>^:docs/tasks.md prints it, adopt it, then edit it again`.
+- **A number that another head gave.** In the clause of AC-644 on a file that states `DEC-4`, the adoption is refused
+  for a file at the path that the copy records, with neither its text nor its title. It is given for the text recorded,
+  at any path, and for the title recorded, at that path.
+- **An excluded file that is gone.** `005-old.md` landed after the Ledger began, and `"005-*.md"` is in `exclude`,
+  landed before the file is deleted, with the deletion or after it. With the counter at 4, no mint is refused, and the
+  next two give `ADR-5` to nobody: `ADR-6`, then `ADR-7`. The pattern taken out, `005-other.md` is refused as below, and
+  `005-old.md` returns.
+
+## AC-draft-38e81b-8 — What was removed stays known, whatever the Horizon and the depth of the clone
+
+Decided, not built: the rows, the Horizon's refusal, the cut clone's and the new `next:`.
+
+- **The Ledger holds it.** `005-old.md` landed by hand at counter 7 and was removed. The next mint gives `ADR-8` and
+  records `ADR-5` removed, with its text and that commit. `tessr setup converge` alone records it too. Where
+  `005-one.md` landed, was removed, and `005-two.md` did the same, the row is `005-one.md`'s.
+- **The Horizon frees nothing.** With `ADR-5` recorded removed and the Horizon moved past the removal, `005-other.md` is
+  refused the same way, and `005-old.md` returns. Not yet recorded, that move is refused `E-HORIZON-REMOVED` by `tessr
+  setup horizon`, `check` and the hook. Its `next:`, `tessr setup converge`, run as printed, lets it pass.
+- **The Horizon above the counter.** With the counter at 4 and `007-seven.md` landed by hand and removed, the same move
+  is refused, naming `ADR-7`, and `converge` changes nothing. Its `next:` is that of the way out below. The `reused`
+  line landed, before the move or in its commit, lets it pass, and the mints then give `ADR-5`, `ADR-6` and `ADR-8`.
+  With `ADR-3` removed and not recorded too, there are two refusals, one for each `next:`.
+- **A cut clone frees nothing.** In a clone of depth 1, `tessr mint adr "x"`, `tessr adopt` of `005-other.md` and of a
+  file that states no number, and a validation are refused `E-RESOLVE-SHALLOW`, exit 2, with `next: git fetch
+  --unshallow`. No ref moves. `tessr mint adr --provisional "x"` exits 0.
+- **The way out where the greatest number is gone.** In the clause of AC-621 on a number that landed and was removed,
+  the second clause of the `next:` is `if it was written by hand and is gone for good, land the line that keeps 7 from
+  every document: [registries.adr.reused] 7 = "<sha40>" in .tessera/registries.toml; if you want it back: git restore
+  --source=<sha40>^ -- docs/adr/007-seven.md && tessr adopt docs/adr/007-seven.md --plan`. The first, landed, lets the
+  mints give `ADR-5`, `ADR-6`, then `ADR-8`, and `007-other.md` is still refused. The second, run and applied, makes
+  that document `ADR-7`.
+- **A return survives a reset.** One head records `ADR-5` removed, and another, that `005-old.md` returned. The reset
+  that joins them, whichever is named first, keeps `ADR-5` active at that file. Where neither holds the return, it is
+  removed.
+
+## AC-draft-38e81b-9 — One function gives every number, and each small case of it is checked
+
+Decided, not built: `decide`, `stands` and `Grant`.
+
+- **Every small case.** `decide` is called on each case of three files and three numbers. Each name holds no number, or
+  one that the declaration reads, that it does not read, or that stands in a file it leaves out. Each number has no row,
+  a file, an Entry whose file is gone, a row recorded removed, or a removal in the history alone, which an exclusion or
+  a `reused` line covers or not. Each file has the text recorded for its number, the title alone, or neither. The act is
+  a mint, the adoption of the folder or that of one path, at each counter, in a clone that holds the history or not.
+  That is 17,399,460 cases. In each, a number is given to one document, and to none while another alone bears it. No
+  document that bears one gets another, and no claim passes below a landed number that the act does not claim. An
+  Entry's number goes to a file at its place with its text or its title, and a removed one to a file with its text.
+  Nothing is given on a history that the clone does not hold. A file that the act names and that gets nothing is refused
+  or left aside.
+- **Every history.** The model `models/borne-numbers/BorneNumbers.tla` holds `Kept`, `First`, `Once` and `ForEver` in
+  each `pass-*.cfg`, whose first line gives its bounds. Each `broken-*.cfg`, one rule taken out, ends in the violation
+  that its first line names. For one clone, two documents, names that hold 1 or nothing and two acts by hand, TLC writes
+  the whole graph: 31,224 states and the 64,187 steps between them. Each step, run in the code with a stand-in for the
+  remote, ends in the state the model gives.
+- **No way round.** `build_child` and `build_initial` refuse a new active row that no `Grant` names, and `build_child` a
+  removed row made active without one. A row written as removed needs none. No module but `decide`'s own makes a
+  `Grant`.
+- **What the caller hands over.** The names are those of C and of the working tree. A file that C lacks is handed over
+  as read where the act names it, else as a name that only holds its number: it stops no grant. `stands` gets C's names
+  alone.
+
+## AC-draft-ba1fe3-2 — The package holds a copy of deal, equal to its fork's
+
+- **Equal.** Each file of `src/tessr/foundation/deal/` but `__init__.py` has the digest that the fork's release gives it.
+  One byte changed in one of them fails the test, and so does a file added.
+- **Nothing to install.** The wheel declares no dependency, and holds deal's licence. Its licence expression names MIT
+  (decided, not built).
+- **Nothing left behind.** After `import tessr.foundation.deal`, `sys.excepthook` is the one that stood before.
+- **Always on.** Under `python -O`, and with `NO_COLOR` set, a broken contract still raises.
+- **Threads.** Of 80,000 calls that break a contract, made on 4 threads at once, each raises.
+
+## AC-draft-ba1fe3-3 — A contract that breaks is refused as a defect, and no number is given past it
+
+- **In the engine.** With a fault planted under a contract of `foundation`, then of `registries`, the
+  command exits 2 with one `E-ENGINE-INTERNAL`, whose `found` holds the sentence of the contract.
+- **Before the push.** With a fault planted under each contract that a mint, an adoption and a validation meet before
+  their push, every ref of the remote is as before.
+- **After a grant.** With the fault planted where the command prints the answer of a mint that gave `ADR-5`, the refusal
+  says that the mint was done and names `ADR-5`. With the fault in the engine after the push, `found` says that the
+  effect happened.
+- **In the command.** With the contract of `visible` broken in the command alone, the command exits 2 with
+  `E-ENGINE-INTERNAL` and prints no `Traceback`.
+- **In the Prompt hint.** The same fault gives no hint and exit 0.
+
+## AC-draft-ba1fe3-4 — The pure core holds on every input up to a stated size
+
+Decided, not built: the enumerations.
+
+Each is judged by a statement of the rule written apart from the code, and fails on the fault named, once planted.
+
+- **The texts of a Ledger, read.** Every line of the fields below, ended by a line feed or not, and every two valid
+  lines. It is read when its form says so, and written back byte for byte. A text that gives one number or one name
+  twice is no Ledger. `<ff>` is the byte 0xFF. The empty field is in each list too.
+
+  | Text | Fields a line | Taken from | Fault |
+  |---|---|---|---|
+  | `entries` | 1 to 5 | `1`, `2`, `01`, `x`, `active`, `released`, `bound`, `a.md`, `<ff>`, 40 `a`, 64 `a`, 40 `A` | a padded number is read |
+  | `names` | 1 to 6 | `N`, `<ff>`, `1`, `2`, `01`, `active`, `retired`, `released`, `bound` | any state is read |
+  | `acts` | 1 to 5 | `1`, `0`, `01`, `N`, `<ff>`, each kind of act, `bind` | a join with a successor is read |
+  | `map` | 1 to 4 | `draft`, `X-draft-a-1`, `X-1`, `X-01`, `1`, `x` | any first word is read |
+
+- **The texts of a Ledger, written.** Every set of at most 2 rows, names or acts, and of at most 3 grants of drafts, is
+  read back as it was. Fault: the acts are written sorted.
+- **`following`**: each set of numbers from 1 to 8 passed over, each counter from 0 to 4. Fault: a number passed over is
+  given.
+- **`Held.passed`**: each set held and each set given of numbers from 1 to 6, each start from 0 to 4. Fault: a number
+  given is counted as passed over.
+- **`Places.taken`**: at most 2 rows held and 2 new, over 5 spellings of 2 places. Fault: a new row is refused for the
+  place of another.
+- **`operand` and `quoted`**: every text of at most 2 characters over ASCII and one character of each Unicode category,
+  and every text of 3 characters over the ASCII signs, the space, `a` and `é`. `sh` and `bash` read back as it was each
+  one that a line can show. Fault: a leading `~` stays bare.
+- **`visible`**: every Unicode character alone, since it treats each character apart. Fault: a format character is
+  shown.
+- **No draw.** None of these tests draws at random, and each prints how many inputs it judged.
+- **The tests that these replace are gone**, 63 cases: `test_every_operand_reads_back_as_the_one_word`,
+  `test_no_command_holds_a_word_that_a_line_cannot_show`,
+  `test_a_helper_of_a_command_gives_one_word_that_a_shell_reads_back`,
+  `test_an_entries_line_that_is_not_a_number_a_state_a_locator_and_a_blob_reads_as_no_ledger`,
+  `test_an_acts_file_that_does_not_parse_is_no_ledger_head` and
+  `test_a_malformed_names_record_reads_as_no_ledger`.
+
+## AC-draft-ba1fe3-5 — A mark stands with its check
+
+Decided, not built: the marks.
+
+- **None without.** A function of the package marked `pure`, `deterministic` or `thread_safe` that has no check fails the
+  suite by its name. So does a check whose function lost its mark.
+- **`pure`.** deal's linter reports nothing on the package, and one `print` added to a marked function makes it report.
+  Over the function's enumeration, Python's audit sees no file opened, no folder listed, no program and no socket, and
+  nothing is printed. `os.open`, `Path.read_bytes`, `os.listdir`, a program and a `print`, planted in turn, are each seen.
+- **`deterministic`.** Two processes that differ by hash seed, time zone, locale and folder give one digest of the
+  answers to the whole enumeration. A function that joins a `set` as it comes gives two.
+- **`thread_safe`.** Two calls on one object, under every schedule of bytecodes with at most one switch away from a call
+  that could go on, give what one order of them gives. The same object with its lock taken out fails.
