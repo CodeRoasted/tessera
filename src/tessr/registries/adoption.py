@@ -8,7 +8,7 @@ from __future__ import annotations
 import posixpath
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Collection, Iterable, Iterator
 
 from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
 from ..config.declare import declaring_next, undeclarable
@@ -25,7 +25,6 @@ from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
 from .held_head import Head, Held
-from .held_head import numbers as giving
 from .kept_places import entry_title
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
@@ -68,10 +67,10 @@ class AdoptionPlan:
         titles = {candidate.locator: candidate.title for candidate in self.candidates}
         return {row.number: entry_title(self.registry, titles[row.locator]) for row in rows}
 
-    def assign(self, head: LedgerHead | None, counter: int, floor: int | None = None,
+    def assign(self, head: LedgerHead | None, numbers: Callable[[Collection[int]], Iterator[int]], floor: int | None = None,
                taken: Callable[[Taken], TesseraError] | None = None, held: Held = Held()) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
-        then unnumbered files above `counter`, the greatest on record (`Allocator.counter`), in ascending locator order (UTF-8 bytes); a file registry's
+        then unnumbered files at those `numbers` gives beside them (`Allocator.numbers`), in ascending locator order (UTF-8 bytes); a file registry's
         unnumbered rows in file order. A number at or below the prefix's `floor` is refused, and so is a candidate whose
         place another Entry holds (`Places`), by `taken`, an adoption's own refusal (`refused_place`) when None, and a number that
         a head of `held` gave to another document, at another place and of another content (ADR-2.2)."""
@@ -104,8 +103,8 @@ class AdoptionPlan:
         unnumbered = sorted((c for c in self.candidates if c.number is None),
                             key=lambda c: (c.order, c.locator.encode("utf-8", "surrogateescape")))
         rows = [Row(c.number, ACTIVE, c.locator, c.blob) for c in numbered]
-        numbers = giving(self.start(counter), self.registry, held)
-        rows += [Row(number, ACTIVE, candidate.locator, candidate.blob) for candidate, number in zip(unnumbered, numbers)]
+        rows += [Row(number, ACTIVE, candidate.locator, candidate.blob)
+                 for candidate, number in zip(unnumbered, numbers(self.claimed))]
         found = Places(()).taken(rows)
         if found is not None:
             raise taken(found)

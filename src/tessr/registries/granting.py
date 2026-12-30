@@ -4,14 +4,14 @@ it for every commit it builds and for every read-back (`Allocator.child`, `Alloc
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
-from itertools import count
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 from ..config.template import fold_key
 from ..foundation import deal
 from ..foundation.errors import TesseraError
+from .deciding import Files, following as following
 from .ledger import RELEASED, Row
 
 
@@ -32,11 +32,19 @@ class Given:
 class LandedNumbers:
     """The numbers the default branch's commit `tip` shows of one Registry: `stated`, those its tree states in the
     storage, each with the locators that state it, and `removed`, those its history down to the start in force stated and
-    no file of `tip` does, each with the commit that removed it (`converge.landed`); none for a File registry."""
+    no file of `tip` does, each with the commit that removed it (`converge.landed`); none for a File registry; `names`, what
+    each file name of its storage holds (`deciding.Files`)."""
 
     tip: str
     stated: Mapping[int, tuple[str, ...]]
     removed: Mapping[int, str] = field(default_factory=dict)
+    names: Files = field(default_factory=dict)
+
+    def beside(self, places: Iterable[str]) -> LandedNumbers:
+        """These numbers but those that the files at `places`, the Entries', alone state: an Entry has its own number."""
+        held = frozenset(places)
+        return replace(self, stated={number: free for number, found in self.stated.items()
+                                     if (free := tuple(place for place in found if place not in held))})
 
     def above(self, counter: int) -> int | None:
         """The greatest number above `counter`, None when there is none."""
@@ -74,12 +82,6 @@ class LandedNumbers:
             return greatest
         return self.elsewhere(given)
 
-    def overtakes(self, given: Given, counter: int) -> int | None:
-        """The number that landed for which `given`, granted, is given to nobody: `counter` is the one the grant's
-        read-back shows. None when it stands."""
-        elsewhere = self.elsewhere(given)
-        return elsewhere if elsewhere is not None else self.above(counter)
-
 
 class Landings(Protocol):
     """What a grant asks of the default branch (`Allocator`)."""
@@ -87,6 +89,10 @@ class Landings(Protocol):
     def of(self, key: str) -> LandedNumbers | None:
         """What the default branch, as the last fetch left it, shows of the Registry `key`; None for a Ledger whose
         numbers no storage states, the Global registry's."""
+
+    def files(self, key: str) -> Files:
+        """What the names hold in the storage of the Registry `key`, on the default branch and in the working tree, whose
+        files that the default branch lacks stop no act; none for the Global registry."""
 
     def moved(self, tip: str | None = None) -> None:
         """A fetch ran: the default branch is at `tip`, read again when None."""
@@ -103,13 +109,6 @@ class LandedAbove(TesseraError):
     def __init__(self, refused: TesseraError, settled: bool = False):
         super().__init__(refused.diagnostics[0])
         self.settled = settled
-
-
-@deal.ensure(lambda counter, passed=(), *, result: result > counter and result not in passed,
-             message="a number given is above the counter, and is none of those passed over")
-def following(counter: int, passed: Collection[int] = ()) -> Iterator[int]:
-    """The numbers a grant gives above `counter`, in order, those of `passed` over."""
-    yield from (number for number in count(counter + 1) if number not in passed)
 
 
 @dataclass(frozen=True)

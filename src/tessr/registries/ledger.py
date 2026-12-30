@@ -83,6 +83,7 @@ from ..foundation.gitio import END_OF_OPTIONS, Git, failed, kept_property, named
 from ..foundation.numbers import number_of
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
                                FETCHED_RESET_PREFIX, LEDGER_PREFIX)
+from .deciding import Grant
 from .states import shallow_error
 
 T = TypeVar("T")
@@ -782,12 +783,22 @@ def _once_within(rows: Collection[Row], counter: int) -> bool:
     return len({row.number for row in rows}) == len(rows) and all(row.number <= counter for row in rows)
 
 
+def _granted(registry: str, rows: Iterable[Row], held: Iterable[Row], grants: Collection[Grant]) -> None:
+    """Refuses a row of `rows` that gives its number to a document, new beside `held` or removed there, and that none of
+    `grants` names with its place (ADR-2.2, *One pure function gives numbers*)."""
+    before = {row.number: row.state for row in held}
+    named = {(grant.number, grant.place) for grant in grants}
+    for row in rows:
+        if row.state not in VACATED and before.get(row.number, REMOVED) in VACATED and (row.number, row.locator) not in named:
+            raise ValueError(f"no Grant names the row of {registry} that gives {row.number} to {row.locator}")
+
+
 @deal.pre(lambda _: _once_within([*_.adopted, *(_.removed or ())], _.counter),
           message="a Ledger starts with each number once, and none above its counter")
 def build_initial(git: Git, registry: str, prefix: str, counter: int, adopted: list[Row], day: str | None,
                   names: tuple[NameBinding, ...] = (), record: str = "", removed: list[Row] | None = None,
-                  start: str | None = None) -> BuiltCommit:
-    """Byte-deterministic: a function of the registry key, its prefix, the counter, the adopted rows, the `removed`
+                  start: str | None = None, grants: Collection[Grant] = ()) -> BuiltCommit:
+    """The first commit of a Ledger, each adopted row named by one of `grants`. Byte-deterministic: a function of the registry key, its prefix, the counter, the adopted rows, the `removed`
     rows its history removed (ADR-5.2, each with the commit that removed it) and `day`, the committer day of the
     default-branch commit the adoption read, every row's grant day (None only when it records no row); and, for the
     global registry's creation (ADR-23.2.6), the names it binds, one `bind <n> <name>` op line each, in the order
@@ -796,6 +807,7 @@ def build_initial(git: Git, registry: str, prefix: str, counter: int, adopted: l
     none when None (ADR-6.2)."""
     removed = sorted(removed or [], key=lambda row: row.number)
     rows = [*adopted, *removed]
+    _granted(registry, rows, (), grants)
     if rows and day is None:
         raise ValueError(f"the initial commit of {registry} records rows and has no grant day")
     files = _files(registry, counter, rows, {row.number: day for row in rows}, prefixes=(prefix,),
@@ -813,8 +825,10 @@ def build_child(git: Git, head: LedgerHead, counter: int, rows: list[Row] | tupl
                 clone_id: str, nonce: str, message: str, prefixes: tuple[str, ...] | None = None, dates: dict[int, str] | None = None,
                 superseded: Superseded | None = None, names: tuple[NameBinding, ...] | None = None,
                 author: bytes = IDENTITY, drafts: tuple[DraftPair, ...] | None = None,
-                start: str | None = None, acts: tuple[Recorded, ...] | None = None) -> BuiltCommit:
-    """A ledger commit after `head`: its table with `rows` added or changed, each other row kept, the prefixes, the successors, the names record, the map's grants of
+                start: str | None = None, acts: tuple[Recorded, ...] | None = None,
+                grants: Collection[Grant] = ()) -> BuiltCommit:
+    """A ledger commit after `head`: its table with `rows` added or changed, each new one and each removed one that is active
+    again named by one of `grants`, each other row kept, the prefixes, the successors, the names record, the map's grants of
     drafts and the horizon in force, `start` (`head`'s unless given; ADR-6.2), `op` (one or more lines), the acts, `head`'s
     with `acts` appended, or unless given those its `op` records (`recorded_acts`, ADR-34.2.9), which a commit of several
     acts on one name or Entry gives, the minter, `head`'s epoch, and the grant days:
@@ -822,6 +836,7 @@ def build_child(git: Git, head: LedgerHead, counter: int, rows: list[Row] | tupl
     unless the commit is a signed act, a name's binding. Byte-deterministic: a function of its arguments
     only."""
     rows = with_rows(head, rows)
+    _granted(head.registry, rows, head.rows, grants)
     superseded = head.superseded if superseded is None else superseded
     names = head.names if names is None else names
     files = _files(head.registry, counter, rows, carried_dates(head, rows, dates or {}), head.epoch,

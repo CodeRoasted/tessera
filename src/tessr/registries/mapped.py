@@ -157,7 +157,7 @@ class _Judge:
         if self.registry is None or self.state.coordinate is None:
             return False
         if self._landed is None:
-            self._landed = converge.stated_at(self.git, self.index, self.registry, self.state.coordinate)
+            self._landed = converge.stated_at(self.git, self.index, self.state, self.registry, self.state.coordinate)
         places = self._landed.get(number, ())
         if not places or given.place is None:
             return bool(places)

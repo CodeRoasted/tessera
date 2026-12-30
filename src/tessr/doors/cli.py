@@ -4651,11 +4651,19 @@ def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | 
     return [*out, anchor_notice(offered, paint)] if offered else out
 
 
+def held_by_name_lines(payload: dict[str, Any]) -> list[str]:
+    """What a grant, or its plan, says of each number that it stepped over because the name of a file holds it (ADR-2.2)."""
+    return [f"{item['first']} is not given: {visible(item['path'])} holds it in its name"
+            for item in payload.get("sync", payload).get("passed_over", ()) if "path" in item]
+
+
 def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each run of numbers that a grant, or its plan, stepped over because a Ledger head git still
     holds records them (ADR-2.2); a validation's are its sync's."""
     lines = []
     for item in payload.get("sync", payload).get("passed_over", ()):
+        if "path" in item:
+            continue
         key, first, last, head = item["registry"], item["first"], item["last"], item["head"]
         several = first != last
         passed, them, were = (f"{first} to {last} are", "them", "they were") if several else (f"{first} is", "it", "it was")
@@ -5384,7 +5392,7 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                 print(notice)
         for line in [*([*behind_notices(payload, colour.out), *missing_notices(payload, colour.out)]
                        if command == "status" else []),
-                     *floor_notices(payload, colour.out)]:
+                     *floor_notices(payload, colour.out), *held_by_name_lines(payload)]:
             print(line)
         for line in [*passed_lines(payload, colour.err),
                      *names_notices(payload, text, colour.err)]:

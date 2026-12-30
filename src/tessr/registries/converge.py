@@ -25,7 +25,9 @@ from ..foundation.runtime import no_room
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
-from .entries import first_line_number, history_digest, judge, shallow_error, stated_numbers, stated_places
+from .deciding import ENDED, PATH, READ, Files, decide
+from .entries import (borne, files_held, first_line_number, history_digest, judge, shallow_error, stated_numbers,
+                      stated_places)
 from .forks import forked_next, holder_next
 from .granted import committer_day, next_commit_day
 from .granting import LandedNumbers
@@ -210,8 +212,10 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
     below = max([registry.counter_start - 1, *(held for held in (floor, cleared) if held is not None)])
     counter = max([below, *(row.number for row in rows)])
     day = None if not rows else committer_day(git, base) if base is not None else next_commit_day(git)
+    grants = decide({row.locator: (READ, row.number) for row in adopted}, {row.number: ENDED for row in removed}, below,
+                    (PATH, *(row.locator for row in adopted))).grants
     built = ledger.build_initial(git, registry.key, registry.prefix, counter, adopted, day, removed=removed,
-                                 start=start)
+                                 start=start, grants=grants)
     return Initial(registry, counter, tuple(sorted(rows, key=lambda row: row.number)), day, built, start, below)
 
 
@@ -416,41 +420,54 @@ def landed(git: Git, index: DerivedIndex, state: DesiredState, registry: Registr
     """What `tip` shows of `registry`. Each read is kept in the derived index, the tree's by its object, the history's by
     `tip`, and by what cuts it in a shallow or grafted clone, where it shows what it holds: so a grant pays the reads once
     per commit that lands. A history read whole is asked for first, since `tip` names it whatever the clone holds now."""
-    stated = stated_at(git, index, registry, tip)
+    names = names_at(git, index, registry, tip, inner_storages(state, registry))
     if registry.is_file:
         leftout.needed([leftout.Place(registry.path, tip)],
                        lambda place: leftout.reads_on(place, state.default_branch))
-        return LandedNumbers(tip, stated)
+        return LandedNumbers(tip, borne(names), names=names)
     start = _held_start(git, state)
     history = _kept(index, _history_key(registry, tip, start))
     if history is None:
         cut = history_digest(git) if history_cut(git, tip, state.horizon) is not None else None
         history = stated_history(git, index, registry, tip, start, cut)
-    return LandedNumbers(tip, stated, {number: commit for number, (commit, _, _) in history["removed"].items()})
+    return LandedNumbers(tip, borne(names), {number: commit for number, (commit, _, _) in history["removed"].items()}, names)
 
 
-STATED_KIND = "stated-places"
-"""The derived index's record of a directory registry's storage tree (`stated_at`), keyed by its object and by what the
+NAMES_KIND = "held-by-names"
+"""The derived index's record of a directory registry's storage tree (`names_at`), keyed by its object and by what the
 declaration numbers its files with."""
 
 
-def stated_at(git: Git, index: DerivedIndex, registry: Registry, commit: str) -> dict[int, tuple[str, ...]]:
-    """Every number the tree of `commit` states in `registry`'s storage, with the locators that state it
-    (`stated_places`); a directory's kept in the derived index."""
+def names_at(git: Git, index: DerivedIndex, registry: Registry, commit: str, inner: tuple[str, ...] = ()) -> Files:
+    """What each file name of `registry`'s storage holds in the tree of `commit` (`files_held`), kept in the derived index;
+    for a file registry, the number that each row states."""
     spec = f"{commit}:{registry.object_path}"
     found = git.object_ids([spec])[spec]
     if found is None:
         return {}
     if registry.is_file:
-        return stated_places(git, index, registry, commit, *found)
+        return {place: (READ, number) for number, places in stated_places(git, index, registry, commit, *found).items()
+                for place in places}
     key = {"tree": found[0], "path": registry.path, "template": registry.template.source,
            "prefixes": list(registry.prefixes), "exclude": list(registry.exclude), "include": list(registry.include),
-           "candidates": registry.candidates}
-    stored = index.get(STATED_KIND, key)
+           "candidates": registry.candidates, **({"inner": list(inner)} if inner else {})}
+    stored = index.get(NAMES_KIND, key)
     if stored is None:
-        stored = {str(number): places for number, places in sorted(stated_places(git, index, registry, commit, *found).items())}
-        index.put(STATED_KIND, key, stored)
-    return {int(number): tuple(places) for number, places in stored.items()}
+        stored = files_held(git, registry, *found, inner)
+        index.put(NAMES_KIND, key, {"files": [[place, *held] for place, held in stored.items()]})
+        return stored
+    return {place: (kind, number) for place, kind, number in stored["files"]}
+
+
+def inner_storages(state: DesiredState, registry: Registry) -> tuple[str, ...]:
+    """The storages of the other registries that lie inside `registry`'s: no file there is a document of it."""
+    return tuple(sorted(other.path for other in state.registries.values() if other.key != registry.key
+                        and not registry.is_file and registry.contains(other.path)))
+
+
+def stated_at(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, commit: str) -> dict[int, tuple[str, ...]]:
+    """Every number the tree of `commit` states in `registry`'s storage, with the locators that state it."""
+    return borne(names_at(git, index, registry, commit, inner_storages(state, registry)))
 
 
 def landed_instead(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, row: ledger.Row,
@@ -460,7 +477,7 @@ def landed_instead(git: Git, index: DerivedIndex, state: DesiredState, registry:
     that this tree binds back to `member`. The recorded document states it in its name, its row or its first line."""
     if state.coordinate is None:
         return False
-    places = stated_at(git, index, registry, state.coordinate).get(row.number, ())
+    places = stated_at(git, index, state, registry, state.coordinate).get(row.number, ())
     if registry.locator(member) not in places or row.locator in places:
         return False
     recorded = f"{state.coordinate}:{registry.repo_path(row.locator)}"
