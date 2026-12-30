@@ -26,9 +26,6 @@ path = "docs/rul"
 
 [mcp]""")
 UNCOMMITTED = "Found nowhere else.\n"
-REPAIR = re.compile(r"^\s*next: (?:[^:]*, )?(?:[^:]* then )?(?:fetch the object|take again what is damaged|which git fetches again|"
-                    r"write the index of a pack again): (.*?)(?:; (?:where |<repository> |\S*(?:'[^']*'\S*)*/pack keeps ).*)?$", re.M)
-"""The line of `next` that brings back a missing object or a damaged pack (ADR-29.2.5), as the user pastes it."""
 DIGESTS = """import hashlib, json, os, sys
 out = {}
 for folder, _, files in os.walk(sys.argv[1]):
@@ -292,22 +289,18 @@ def copied(made: Work, told: Told, code: int) -> None:
         made.two.ok(made.two.user, "sh", "-c", told.repair, cwd=made.tree)
 
 
-def repair(said) -> str | None:
-    """The line of `next` that brings an object or a pack back; None where the command says no such line."""
-    told = REPAIR.search(said.err.decode("utf-8", "replace"))
-    return None if told is None else told[1]
-
-
 def answered(two: Accounts, tree: Path, *argv: str):
-    """The user's command in `tree`, once each repair that `next` asks for is run as printed: each exits 0, and none is asked
-    for twice."""
-    asked: list[str] = []
+    """The user's command in `tree`, once git has fetched again by its id each object that a refusal names, each once: a copy
+    lacks what root's files hid."""
+    fetched: set[str] = set()
     while True:
         said = two.tessr(two.user, tree, *argv)
-        line = repair(said)
-        if line is None:
+        named = re.search(rb"error\[E-GIT\].* expected object ([0-9a-f]+), found ", said.err)
+        if named is None:
             return said
-        assert line not in asked and len(asked) < 40, f"the same repair asked again, or too many: {said}"
-        asked.append(line)
-        done = two.run(two.user, "sh", "-c", line, cwd=tree)
-        assert done.code == 0, f"the repair as printed: {line}\n{done}"
+        oid = named[1].decode()
+        assert oid not in fetched, f"refused again for an object that git has fetched: {said}"
+        fetched.add(oid)
+        two.run(two.user, two.git_program, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags",
+                "--no-write-fetch-head", "origin", oid, cwd=tree)  # it exits 1 where a ref names a commit that is lacking
+        two.ok(two.user, two.git_program, "cat-file", "-e", oid, cwd=tree)
