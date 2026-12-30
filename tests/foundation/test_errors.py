@@ -81,6 +81,7 @@ def test_a_sent_value_is_written_as_a_string_in_double_quotes_or_as_json(value, 
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "tessr"
 PYTHONS_OWN = {
+    "foundation/deal/_exceptions.py": "the copy of deal: the arguments of a broken contract, which a defect's report shows",
     "documents/forms.py": "a form's digest hashes its label rules as Python writes them; no reader sees that text",
     "documents/rows.py": "a row form's digest, likewise",
     "doors/manual.py": "a manual page's defects, read by the page's writer through the manual's replay",
