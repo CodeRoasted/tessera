@@ -1,8 +1,8 @@
 """Commands and engines forked from a process that has imported their modules already.
 
 Most of the seconds of a `tessr` that a test runs, and of the engine it starts, go in starting Python and importing the
-same modules. On Linux each process that runs tests keeps two servers, one for each line that starts Python
-(`-m tessr`, and the engine's, its flags included). A server is Python started by that line's own flags; it imports what
+same modules. On Linux each process that runs tests keeps `SEEDS` servers for each line that starts Python (`-m tessr`,
+and the engine's, its flags included), asked in turn. A server is Python started by that line's own flags; it imports what
 that line's module imports, runs none of it, and forks for each process asked of it. The child takes what a new process
 is given: the arguments, the environment, the folder, the umask, the descriptors, the session. Then it imports the
 harness's `sitecustomize`, runs the module as `python -m` does, and ends as Python ends.
@@ -19,6 +19,8 @@ This file is also the server's program: it imports nothing that `tessr` does not
 
 from __future__ import annotations
 
+import importlib.machinery
+import itertools
 import json
 import os
 import socket
@@ -39,9 +41,15 @@ IMPORTS = {"tessr": "tessr.doors.cli", "tessr.engine.engine": "tessr.engine.engi
 ROOM = 16384
 """The bytes that a server's own command line holds, over which each child writes its own (`_named`)."""
 
+SEEDS = 4
+"""The servers of one line. Python draws its hash seed as it starts and hashes by it the names of every module it imports,
+so a fork cannot take a seed of its own: it has its server's. Four commands in a row, or four engines, have four."""
+
 SERVERS: list[dict] = []
-"""The servers this process may ask: both in a process that runs tests, the engine's in a forked command, none in an
-engine."""
+"""The servers this process may ask, by line, `each` the process and the socket of every one: both lines in a process
+that runs tests, the engine's in a forked command, none in an engine."""
+TURNS = itertools.count()
+"""Which of a line's servers is asked next. An engine takes the turn of the command that starts it."""
 
 
 def _exactly(sock: socket.socket, size: int) -> bytes:
@@ -69,11 +77,15 @@ def _start_reads(env: dict[str, str]) -> dict[str, str]:
             if name != "PYTHONPATH" and (name.startswith(START_READS) or name in START_READS_NAMED)}
 
 
-def _holds_a_module(folder: str) -> bool:
-    """Whether Python, started in `folder` with no `-P`, could import a module of it in the place of another's."""
+def _holds_a_module(folder: str, but: str = "") -> bool:
+    """Whether Python, with `folder` first on its path, could import a module of it in the place of another's: a file or a
+    package, in any form Python imports. `but` is one it holds."""
+    suffixes = tuple(importlib.machinery.all_suffixes())
     try:
         with os.scandir(folder) as entries:
-            return any(entry.name == "tessr" or entry.name.endswith(".py") for entry in entries)
+            return any(entry.name == "tessr" or entry.name.endswith(suffixes) or (
+                entry.name.isidentifier() and any(os.path.exists(f"{entry.path}/__init__{one}") for one in suffixes))
+                for entry in entries if entry.name != but)
     except OSError:
         return True
 
@@ -89,11 +101,14 @@ def fits(server: dict, args: list[str], cwd: str, env: dict[str, str], streams: 
             shim = file.read()
     except OSError:
         return False
-    mine, its = _status("thread-self"), _status(server["pid"])
+    its_pid = server["each"][0][0]
+    mine, its = _status("thread-self"), _status(its_pid)
     return (rest == server["src"] and shim == server["shim"] and _start_reads(env) == server["reads"]
             and [stat.S_IFMT(os.fstat(fd).st_mode) for fd in streams] == server["streams"]
             and all(mine.get(field) == its.get(field) for field in INHERITED)
-            and _limits("self") == _limits(server["pid"])
+            and _limits("self") == _limits(its_pid)
+            and os.getpriority(os.PRIO_PROCESS, 0) == os.getpriority(os.PRIO_PROCESS, its_pid)
+            and not _holds_a_module(first, but="sitecustomize.py")
             and os.access(cwd, os.X_OK) and ("-P" in server["line"] or not _holds_a_module(cwd)))
 
 
@@ -102,6 +117,8 @@ class Popen(subprocess.Popen):
 
     _forked: socket.socket | None = None
     """The connection on which a forked process's status comes when it ends: the server is its parent."""
+    _server = 0
+    """The server's number."""
 
     def _execute_child(self, args, executable, preexec_fn, close_fds, pass_fds, cwd, env, startupinfo, creationflags,
                        shell, p2cread, p2cwrite, c2pread, c2pwrite, errread, errwrite, restore_signals, gid, gids, uid,
@@ -118,16 +135,23 @@ class Popen(subprocess.Popen):
                 start_new_session, process_group)
             return
         sys.audit("subprocess.Popen", args[0], args, cwd, env)  # as the standard library's does: tests/support/reads.py
+        turn = next(TURNS)
+        self._server, path = server["each"][turn % len(server["each"])]
         asked = json.dumps({
             "args": args, "env": dict(env), "session": bool(start_new_session), "umask": _status("thread-self")["Umask"],
-            "numbers": [0, 1, 2, *pass_fds], "servers": [one for one in SERVERS if one is not server]}).encode()
+            "numbers": [0, 1, 2, *pass_fds], "turn": turn,
+            "servers": [one for one in SERVERS if one is not server]}).encode()
         folder = os.open(cwd, os.O_PATH | os.O_DIRECTORY)
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
-            connection.connect(server["path"])
+            with _short(path) as short:
+                connection.connect(short)
             socket.send_fds(connection, [len(asked).to_bytes(4, "big")], [folder, *streams, *pass_fds])
             connection.sendall(asked)
             self.pid = int.from_bytes(_exactly(connection, 4), "big")
+        except (ConnectionError, FileNotFoundError, EOFError) as error:
+            connection.close()
+            raise RuntimeError(f"{self._ended()}: no more can be started by it, {args} the first") from error
         except BaseException:
             connection.close()
             raise
@@ -135,6 +159,10 @@ class Popen(subprocess.Popen):
             os.close(folder)
         self._forked, self._child_created = connection, True
         self._close_pipe_fds(p2cread, p2cwrite, c2pread, c2pwrite, errread, errwrite)
+
+    def _ended(self) -> str:
+        return (f"the process that forks this run's `tessr`, {self._server}, ended before the run: a test or the system "
+                "killed it, and the tests that follow fail by it")
 
     def _try_wait(self, wait_flags):
         if self._forked is None:
@@ -145,7 +173,7 @@ class Popen(subprocess.Popen):
             return 0, 0
         self._forked.close()
         if len(status) < 4:
-            raise EOFError(f"the process that forks ended before {self.args}")
+            raise EOFError(f"{self._ended()}: how {self.args} ended is lost")
         return self.pid, int.from_bytes(status, "big")
 
     def _internal_poll(self, _deadstate=None, **bound):
@@ -177,34 +205,42 @@ def run(args: list[str], *, input: bytes, timeout: float, cwd, env: dict[str, st
     return subprocess.CompletedProcess(args, proc.returncode, out, err)
 
 
-class Server:
-    """The process that forks for one line, from its start until `end`, or until the process that started it ends."""
+@contextmanager
+def _short(path: str) -> Iterator[str]:
+    """A name of the socket `path` that fits in the 107 bytes the system gives one, however long its folder's is."""
+    folder = os.open(os.path.dirname(path), os.O_PATH | os.O_DIRECTORY)
+    try:
+        yield f"/proc/self/fd/{folder}/{os.path.basename(path)}"
+    finally:
+        os.close(folder)
 
-    def __init__(self, folder: str, line: list[str], env: dict[str, str], streams: dict):
-        """`folder` is its own; `line` the start of the arguments of those it forks; `env` the variables of a usual
+
+class Server:
+    """A process that forks for one line, from its start until `end`, or until the process that started it ends."""
+
+    def __init__(self, path: str, line: list[str], env: dict[str, str], streams: dict):
+        """`path` is its socket's; `line` the start of the arguments of those it forks; `env` the variables of a usual
         start; `streams` those Python is given, of the kinds a usual start is given: Python reads the kind as it starts."""
-        shim, _, src = env["PYTHONPATH"].partition(os.pathsep)
+        self.path, self.line, self.streams = path, line, streams
         at = line.index("-m")
         self.ends, theirs = socket.socketpair()
-        path = os.path.join(folder, str(len(line)))
         with theirs:
             self.proc = Popen(
                 [*line[:at], os.path.abspath(__file__), path, str(theirs.fileno()), line[at + 1],
                  "-" * ROOM], env=env, cwd="/",
                 pass_fds=(theirs.fileno(),), **streams)
+
+    def kinds(self) -> list[int]:
+        """The kinds of its streams, once it can be asked for a process."""
         try:
             told = _exactly(self.ends, 12)
         except EOFError:
             said = self.proc.communicate(timeout=60)[1]
             if said is None:
-                streams["stderr"].seek(0)
-                said = streams["stderr"].read()
-            raise RuntimeError(f"no process can be forked for {line}: {said.decode('utf-8', 'replace')}") from None
-        with open(os.path.join(shim, "sitecustomize.py"), encoding="utf-8") as file:
-            self.told = {
-                "line": line, "path": path, "pid": self.proc.pid, "src": src, "shim": file.read(),
-                "reads": _start_reads(env),
-                "streams": [int.from_bytes(told[at:at + 4], "big") for at in (0, 4, 8)]}
+                self.streams["stderr"].seek(0)
+                said = self.streams["stderr"].read()
+            raise RuntimeError(f"no process can be forked for {self.line}: {said.decode('utf-8', 'replace')}") from None
+        return [int.from_bytes(told[at:at + 4], "big") for at in (0, 4, 8)]
 
     def end(self) -> None:
         self.ends.close()
@@ -213,18 +249,28 @@ class Server:
 
 @contextmanager
 def serving(lines: list[list[str]], env: dict[str, str]) -> Iterator[list[dict]]:
-    """What `SERVERS` holds while one server for each of `lines` runs, a command's first and its engine's second."""
+    """What `SERVERS` holds while `SEEDS` servers for each of `lines` run, a command's first and its engine's second."""
     import tempfile
 
     pipe, null = subprocess.PIPE, subprocess.DEVNULL
+    shim, _, src = env["PYTHONPATH"].partition(os.pathsep)
+    with open(os.path.join(shim, "sitecustomize.py"), encoding="utf-8") as file:
+        usual = {"src": src, "shim": file.read(), "reads": _start_reads(env)}
     with tempfile.TemporaryDirectory(prefix="forks") as folder, tempfile.TemporaryFile("a+b") as log:
         kinds = [{"stdin": pipe, "stdout": pipe, "stderr": pipe}, {"stdin": null, "stdout": log, "stderr": log}]
-        servers = [Server(folder, line, env, streams) for line, streams in zip(lines, kinds, strict=True)]
+        servers: list[list[Server]] = []
         try:
-            yield [server.told for server in servers]
+            for line, streams in zip(lines, kinds, strict=True):
+                servers.append([])
+                for one in range(SEEDS):
+                    servers[-1].append(Server(os.path.join(folder, f"{len(servers)}-{one}"), line, env, streams))
+            yield [{**usual, "line": line, "streams": [one.kinds() for one in of_line][0],
+                    "each": [[one.proc.pid, one.path] for one in of_line]}
+                   for line, of_line in zip(lines, servers, strict=True)]
         finally:
-            for server in servers:
-                server.end()
+            for of_line in servers:
+                for one in of_line:
+                    one.end()
 
 
 def _served(path: str, ends: socket.socket) -> tuple[dict, list[int]]:
@@ -232,7 +278,8 @@ def _served(path: str, ends: socket.socket) -> tuple[dict, list[int]]:
     import select
 
     listening = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    listening.bind(path)
+    with _short(path) as short:
+        listening.bind(short)
     listening.listen(64)
     running: dict[int, tuple[int, socket.socket]] = {}
     poll = select.poll()
@@ -309,7 +356,8 @@ def _become(asked: dict, given: list[int], module: str) -> None:
     sys.orig_argv, sys.argv = asked["args"], ["-m", *asked["args"][asked["args"].index("-m") + 2:]]
     sys.path[sys.path.index(before)] = os.environ["PYTHONPATH"].partition(os.pathsep)[0]
     if asked["servers"]:
-        SERVERS[:] = asked["servers"]
+        global TURNS
+        SERVERS[:], TURNS = asked["servers"], itertools.count(asked["turn"])
         subprocess.Popen = Popen
     bare = type(sys)("__main__")
     vars(bare).update(__builtins__=sys.modules["builtins"], __loader__=sys.__spec__.loader)

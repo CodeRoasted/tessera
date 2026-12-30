@@ -4,12 +4,15 @@ imported, since a forked process imported it earlier."""
 
 from __future__ import annotations
 
+import importlib.machinery
 import json
 import os
 import resource
 import signal
 import subprocess
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -200,12 +203,17 @@ def test_a_forked_command_ends_as_a_started_one(served, tmp_path, monkeypatch, d
     assert forked == real
 
 
-@pytest.mark.parametrize("start", ["usual", "a variable Python reads", "a zone", "another build", "a shim of its own",
-                                   "a package in the folder", "a module in the folder", "a limit", "an ignored signal",
+FORKED = ("usual", "folders that hold no module")
+
+
+@pytest.mark.parametrize("start", [*FORKED, "a variable Python reads", "a zone", "another build", "a shim of its own",
+                                   "a package in the folder", "a module in the folder", "a package of Python's in the folder",
+                                   "a compiled module in the folder", "an extension in the folder",
+                                   "a module beside the shim", "a limit", "an ignored signal", "a niceness",
                                    "an output to a file", "a longer command line", "a folder that is not there",
                                    "a folder that cannot be entered"])
 def test_a_start_that_a_fork_would_change_is_real(served, tmp_path, monkeypatch, start):
-    """Each of these changes what Python or the system reads as a process starts, and the usual start changes none."""
+    """Each of these changes what Python or the system reads as a process starts, and those of `FORKED` change none."""
     env, limits, handler = dict(served), resource.getrlimit(resource.RLIMIT_NOFILE), signal.getsignal(signal.SIGUSR1)
     cwd = tmp_path / "here"
     cwd.mkdir()
@@ -224,6 +232,21 @@ def test_a_start_that_a_fork_would_change_is_real(served, tmp_path, monkeypatch,
         (cwd / "tessr").mkdir()
     elif start == "a module in the folder":
         write_lf(cwd / "json.py", "")
+    elif start == "folders that hold no module":
+        for name in (".git", "docs", "json"):
+            (cwd / name).mkdir()
+        write_lf(cwd / "docs/__init__.md", "")
+    elif start == "a package of Python's in the folder":
+        (cwd / "json").mkdir()
+        write_lf(cwd / "json/__init__.py", "")
+    elif start == "a compiled module in the folder":
+        write_lf(cwd / "json.pyc", "")
+    elif start == "an extension in the folder":
+        write_lf(cwd / f"json{importlib.machinery.EXTENSION_SUFFIXES[0]}", "")
+    elif start == "a module beside the shim":
+        write_sitecustomize(tmp_path / "beside", STATE)
+        write_lf(tmp_path / "beside/json.py", "")
+        env["PYTHONPATH"] = path_first(tmp_path / "beside", str(SRC))
     elif start == "a folder that is not there":
         cwd.rmdir()
         with pytest.raises(FileNotFoundError):
@@ -243,11 +266,17 @@ def test_a_start_that_a_fork_would_change_is_real(served, tmp_path, monkeypatch,
             signal.signal(signal.SIGUSR1, signal.SIG_IGN)
         with open(tmp_path / "out", "wb") as file:
             words = ("--version", "x" * forks.ROOM) if start == "a longer command line" else ("--version",)
-            proc = command(env, cwd, *words, stdout=file if start == "an output to a file" else subprocess.PIPE)
+            out = file if start == "an output to a file" else subprocess.PIPE
+            with ThreadPoolExecutor(1) as nice:  # a thread has a niceness of its own, and hands it to what it starts
+                if start == "a niceness":
+                    nice.submit(lambda: os.setpriority(os.PRIO_PROCESS, 0, os.getpriority(os.PRIO_PROCESS, 0) + 1)).result()
+                    proc = nice.submit(command, env, cwd, *words, stdout=out).result()
+                else:
+                    proc = command(env, cwd, *words, stdout=out)
     finally:
         resource.setrlimit(resource.RLIMIT_NOFILE, limits)
         signal.signal(signal.SIGUSR1, handler)
-    assert (proc._forked is not None) is (start == "usual")
+    assert (proc._forked is not None) is (start in FORKED)
     ended(proc)
 
 
@@ -278,23 +307,52 @@ def test_a_forked_start_is_told_to_an_audit_as_a_real_one_is(served, tmp_path, m
 
 
 def test_a_process_whose_server_ends_first_is_an_error(served, tmp_path, monkeypatch):
-    """A server that dies fails the test that waits, and never reads as a command that ended well."""
+    """A server that dies fails the test that waits, and never reads as a command that ended well. The commands that
+    follow fail too, and each error names the server."""
     with forks.serving([COMMAND, ENGINE], served) as servers:
         monkeypatch.setattr(forks, "SERVERS", servers)
         proc = command(served, tmp_path, TESSR_TEST_DOES="import time; time.sleep(1)")
         assert proc._forked is not None
-        os.kill(servers[0]["pid"], signal.SIGKILL)
-        with pytest.raises(EOFError, match="the process that forks ended"):
+        pids = [pid for pid, _ in servers[0]["each"]]
+        for pid in pids:
+            os.kill(pid, signal.SIGKILL)
+            os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
+        with pytest.raises(EOFError, match=f"the process that forks this run's `tessr`, {proc._server}, ended"):
             proc.communicate(timeout=WAIT_SECONDS)
+        for _ in pids:
+            with pytest.raises(RuntimeError, match=f"the process that forks this run's `tessr`, ({'|'.join(map(str, pids))}), ended"):
+                command(served, tmp_path, "--version")
+
+
+def test_commands_in_a_row_have_hash_seeds_of_their_own(served, tmp_path):
+    """Else an answer whose order follows a set's is the same at each command of a test, and only there."""
+    hashed = [ended(command(served, tmp_path, TESSR_TEST_DOES="print(hash('a')); raise SystemExit"))[1]
+              for _ in range(forks.SEEDS)]
+    assert len(set(hashed)) == forks.SEEDS > 1, hashed
+
+
+def test_a_long_temporary_folder_holds_the_servers_sockets(served, tmp_path, monkeypatch):
+    """The system gives a socket's name 107 bytes."""
+    deep = tmp_path / ("a" * 100) / ("b" * 100)
+    deep.mkdir(parents=True)
+    monkeypatch.setattr(tempfile, "tempdir", str(deep))
+    with forks.serving([COMMAND, ENGINE], served) as servers:
+        monkeypatch.setattr(forks, "SERVERS", servers)
+        proc = command(served, tmp_path, "--version")
+        assert proc._forked is not None and str(deep) in servers[0]["each"][0][1]
+        assert ended(proc)[0] == 0
 
 
 @pytest.mark.skipif(bool(os.environ.get("TESSERA_TESTS_REAL_STARTS")), reason="every process of this run is started for real")
-def test_a_test_s_command_and_its_engine_are_forked(world):
+def test_a_test_s_command_and_its_engines_are_forked_each_by_another_server(world):
     clone = world.clone(world.seeded_remote(), "clone")
-    assert world.tessr(clone, "setup", "converge").code == 0
-    engine = json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
-    parent = Path(f"/proc/{engine}/status").read_text("utf-8").split("PPid:\t")[1].split("\n")[0]
-    assert int(parent) == forks.SERVERS[1]["pid"]
+    parents = []
+    for command_line in (("setup", "converge"), ("status",)):
+        assert world.tessr(clone, *command_line).code == 0
+        engine = json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
+        parents.append(int(Path(f"/proc/{engine}/status").read_text("utf-8").split("PPid:\t")[1].split("\n")[0]))
+        assert world.tessr(clone, "system", "engine", "stop").code == 0
+    assert set(parents) <= {pid for pid, _ in forks.SERVERS[1]["each"]} and len(set(parents)) == 2, parents
 
 
 @pytest.mark.real_start
