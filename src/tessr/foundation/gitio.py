@@ -2672,7 +2672,7 @@ def damaged(location: str, message: str, expected: str, found: str) -> Diagnosti
     or none. Tessera repairs no file of git's."""
     return Diagnostic("E-GIT", location, message, expected, found,
                       "see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; "
-                      f"if it does, start again in a new clone: {page(STORE_GUIDE)}")
+                      f"if it names some or the refusal stays, start again in a new clone: {page(STORE_GUIDE)}")
 
 
 class ReaderFailed(TesseraError):
