@@ -47,7 +47,7 @@ from ..documents import rows as rowform
 from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.environment import Remembered
 from ..foundation import leftout, toml
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, literal, place_in_next, title_in_next
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, listed_in_next, literal, operand, place_in_next, title_in_next
 from ..foundation.gitio import Git, failed
 from ..foundation.numbers import number_of
 from ..foundation.wire import canonical_json
@@ -1755,7 +1755,7 @@ def introducing(attribution: str) -> str:
 
 def another_title(addresses: Sequence[str]) -> str:
     """What gives the section asked about a title of its own: the sections at `addresses` have it too."""
-    return f"give {' and '.join(addresses)} another title"
+    return f"give {listed_in_next(addresses, 'section')} another title"
 
 
 def _record(found: meaning.Stands | meaning.Asks | meaning.Absent) -> list[Any]:
@@ -3073,9 +3073,9 @@ class CitationJudge:
             what = f"{step} removes it and no section is proven to be it"
             held = f"no section at {node.address}"
         now, namesakes = self._now(entry, address) if node.address == address else (None, ())
-        choice = f"if the section moved: tessr fix renumber --plan {address}=<its new address>"
+        choice = f"if the section moved: tessr fix renumber --plan {operand(address)}=<its new address>"
         if now is not None:
-            choice += f"; if it is the same section renamed: tessr fix confirm --plan {address}"
+            choice += f"; if it is the same section renamed: tessr fix confirm --plan {operand(address)}"
         choice += "; if it was taken out: take this citation out"
         if namesakes:
             choice = f"{another_title(namesakes)} first; then, {choice}"
@@ -3089,9 +3089,9 @@ class CitationJudge:
                       sections: _Sections) -> Verdict:
         """`E-CITE-HISTORY`: nothing tells the page that the line cites, for a line older than the readable boundary (ADR-6.2), or
         two sections held its Address there."""
-        address = citation.address
+        address, cited = citation.address, operand(citation.address)
         now, namesakes = self._now(entry, address)
-        choice = (f"if it meant {title_in_next(now.title, f'what {address} holds there')}: tessr fix confirm {address}; else cite "
+        choice = (f"if it meant {title_in_next(now.title, f'what {cited} holds there')}: tessr fix confirm {cited}; else cite "
                   "the section it meant" if now is not None else "cite the section it meant")
         if namesakes:
             choice = f"{another_title(namesakes)} first; then, {choice}"
