@@ -17,7 +17,7 @@ class Verdict(NamedTuple):
     """The code and the location of each finding, refused."""
     answer: dict[str, Any]
     said: str
-    """What the same check prints."""
+    """What the same check prints, on standard output and then on standard error."""
 
     def next_of(self, location: str) -> str:
         return next(error["next"] for error in self.answer["errors"] if error["location"] == location)
@@ -79,7 +79,7 @@ class Branch:
         whole = answer.json()
         errors = whole["errors"] if "errors" in whole else [whole["error"]]
         assert said.code == answer.code, (said.out + said.err, answer.out)
-        return Verdict(answer.code, [(each["code"], each["location"]) for each in errors], whole, said.err)
+        return Verdict(answer.code, [(each["code"], each["location"]) for each in errors], whole, said.out + said.err)
 
     def commit(self) -> tuple[int, str]:
         """The staged tree committed through the hook: git's exit code, and what the hook prints."""

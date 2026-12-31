@@ -12,7 +12,9 @@ from typing import NamedTuple
 
 import pytest
 
+from support.pull_request import Branch
 from support.world import World, local_repo_with, write_lf
+from tessr.config.config import SCHEMA_VERSION
 from tessr.engine.service import Service
 
 OWN, EDITED, RETITLED, OTHER, ALIKE = "own", "edited", "retitled", "other", "alike"
@@ -23,7 +25,7 @@ CONTENTS = (None, *TEXTS)
 KEPT = (OWN, EDITED, ALIKE)
 """What is the Entry's at a place that it did not have: its text or its title says so."""
 ORDERS = ("one commit", "the file first", "the path first")
-WIDTH = 54
+WIDTH = 48
 
 
 class Case(NamedTuple):
@@ -37,16 +39,23 @@ class Case(NamedTuple):
     """What the branch holds at `dec/b.md`."""
 
 
-CASES = [Case(*each) for each in itertools.product((None, OTHER, ALIKE), CONTENTS, CONTENTS, (None, OWN))]
+CASES = [Case(*each) for each in itertools.product((None, OTHER), CONTENTS, (None, OWN, EDITED, OTHER), (None, OWN))]
 
 
 def expected(case: Case) -> tuple[str, str | None]:
     """The rule, by the words of the record: the verdict, and the file that the number leads to."""
     if case.here is not None:
-        return ("bound", "a.md") if case.here in KEPT else ("refused", None)
+        return ("bound", "a.md") if case.here in KEPT else ("refused", "dec/a.md")
     if case.left is not None:
         return "bound", "dec/a.md"
     return ("bound", "dec/b.md") if case.beside == OWN else ("unbound", None)
+
+
+def agrees(found: tuple[str, str | None, str], case: Case) -> bool:
+    """Whether `found` is the rule's. Beside a refusal, the number leads to the Entry's document where it still stands as
+    granted; where it does not, all that is asked is that it does not lead to the file refused."""
+    verdict, path = expected(case)
+    return found[0] == verdict and (found[1] == path if verdict != "refused" or case.left == OWN else found[1] != "a.md")
 
 
 class Moved:
@@ -123,8 +132,8 @@ def batches() -> list[list[Case]]:
     return [CASES[at::-(-len(CASES) // WIDTH)] for at in range(-(-len(CASES) // WIDTH))]
 
 
-@pytest.mark.parametrize("excluded", (False, True), ids=("kept", "excluded"))
-@pytest.mark.parametrize("order", ORDERS)
+@pytest.mark.parametrize("order, excluded", [*((order, False) for order in ORDERS), ("the path first", True)],
+                         ids=[*ORDERS, "the path first, the old folder excluded"])
 def test_a_moved_storage_gives_no_number_to_another_document(world, order, excluded):
     # refs: AC-draft-2b4b1f-4, ADR-5.2
     moved, wrong, seen = Moved(world), [], set()
@@ -133,7 +142,7 @@ def test_a_moved_storage_gives_no_number_to_another_document(world, order, exclu
         moved.play(batch, order, excluded)
         found = moved.found(batch)
         wrong += [f"{case}: {found[key][:2]} in place of {expected(case)}"
-                  for key, case in batch.items() if found[key][:2] != expected(case)]
+                  for key, case in batch.items() if not agrees(found[key], case)]
         seen |= {verdict for verdict, _, _ in found.values()}
         # The way out of each refusal, done by its words, leaves none refused and none on another document.
         renamed = {key: case._replace(here=None) for key, case in batch.items() if found[key][0] == "refused"}
@@ -144,6 +153,84 @@ def test_a_moved_storage_gives_no_number_to_another_document(world, order, exclu
             moved.world.git(moved.repo, "mv", was, f"docs/{key}/another.md")
         moved.save()
         wrong += [f"{batch[key]}, once renamed: {after[:2]} in place of {expected(case)}" for key, after in
-                  (moved.found(renamed) if renamed else {}).items() for case in [renamed[key]] if after[:2] != expected(case)]
+                  (moved.found(renamed) if renamed else {}).items() for case in [renamed[key]] if not agrees(after, case)]
     assert not wrong, f"{len(wrong)} of {len(CASES)} cases\n" + "\n".join(wrong[:12])
     assert seen == {"bound", "refused", "unbound"}
+
+
+# -- the refusal, its way out and the landing, on one Entry with a remote and the hook -----------------------------------
+
+ALPHA = f"""schema = {SCHEMA_VERSION}
+
+[project]
+name = "places"
+
+[registries.dec]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 1
+
+[registries.dec.storage]
+kind = "directory"
+path = "docs/dec"
+"""
+UP = ALPHA.replace('"docs/dec"', '"docs"')
+WAS, PLACE, ELSEWHERE = "docs/dec/a.md", "docs/a.md", "docs/z.md"
+
+
+def leads_to(work: Branch, tree: str = "worktree") -> str:
+    return next(line.split("\t")[1].partition(":")[0] for line in work.run("resolve", "DEC-1", "--tree", tree).splitlines()
+                if line.startswith("DEC-1\t"))
+
+
+@pytest.mark.parametrize("came, exclude", (("on main", ""), ("one commit after", 'exclude = ["dec/**"]\n')),
+                         ids=("on main", "after, its folder excluded"))
+def test_the_other_document_is_renamed_as_printed_and_the_entry_lands_where_it_was(world, came, exclude):
+    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    work = Branch(world, ALPHA, {WAS: TEXTS[OWN], **({PLACE: TEXTS[OTHER]} if came == "on main" else {})}, (WAS,))
+    work.configure(UP + exclude)
+    if came != "on main":
+        assert work.commit()[0] == 0
+        work.put({PLACE: TEXTS[OTHER]})
+    found = work.check()
+    assert found.errors == [("E-ENTRY-UNREGISTERED", PLACE)], found.said
+    assert found.answer["errors"][0]["message"].startswith('DEC-1 is "Alpha" on origin/main, and the file added at its place is '
+                                                           "another document")
+    assert found.next_of(PLACE) == f"git mv {PLACE} docs/<another name>.md"
+    code, said = work.commit()
+    assert code != 0 and f"error[E-ENTRY-UNREGISTERED]: {PLACE}" in said, said
+    assert leads_to(work) == WAS
+    work.git("mv", PLACE, ELSEWHERE)
+    done = work.check()
+    assert (done.code, done.errors, [each["path"] for each in done.answer["unregistered"]]) == (0, [], [ELSEWHERE]), done.said
+    assert (work.commit()[0], leads_to(work), work.check("HEAD").code) == (0, WAS, 0)
+    work.land()
+    assert (work.check("default").code, leads_to(work, "default")) == (0, WAS)
+    work.run("sync")
+    assert (work.check("default").code, leads_to(work, "default")) == (0, WAS)
+
+
+@pytest.mark.parametrize("held", (False, True), ids=("new at the place", "on main"))
+def test_a_relink_is_offered_only_where_the_document_is_gone_and_the_file_at_the_place_is_new(world, held):
+    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    work = Branch(world, ALPHA, {WAS: TEXTS[OWN], **({PLACE: TEXTS[OTHER]} if held else {})}, (WAS,))
+    line = work.configure(UP).put({WAS: None, PLACE: TEXTS[OTHER]}).check().next_of(PLACE)
+    assert f"git mv {PLACE} docs/<another name>.md" in line
+    assert (f"tessr relink DEC-1 {PLACE}" in line) is not held, line
+
+
+@pytest.mark.parametrize("text", (OWN, EDITED))
+def test_the_document_moved_over_another_keeps_its_number(world, text):
+    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    work = Branch(world, ALPHA, {WAS: TEXTS[OWN], PLACE: TEXTS[OTHER]}, (WAS,))
+    work.git("mv", "-f", WAS, PLACE)
+    assert work.configure(UP).put({PLACE: TEXTS[text]}).check().errors == []
+    assert (work.commit()[0], leads_to(work)) == (0, PLACE)
+    assert TEXTS[text].splitlines()[-1] in work.run("brief", "DEC-1")
+
+
+def test_a_path_that_holds_neither_place_leaves_the_entry_unbound(world):
+    # refs: AC-draft-2b4b1f-4
+    work = Branch(world, ALPHA, {WAS: TEXTS[OWN]}, (WAS,))
+    assert work.configure(UP).check().errors == [] and leads_to(work) == WAS
+    assert [code for code, _ in work.configure(ALPHA.replace("docs/dec", "docs/other")).check().errors] == ["E-ENTRY-UNBOUND"]

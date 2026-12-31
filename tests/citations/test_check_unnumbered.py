@@ -181,7 +181,7 @@ def test_a_claim_on_a_number_is_refused_landed_or_not(world):
     """A file whose name states `DEC-1`, held by another, and one that states a number above the clone's view: no notice takes
     them, and a Citation of a number that a file told states leads nowhere."""
     work = started(world, REGISTRIES.replace('path = "docs/dec"', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n}-{title}.md"'),
-                   {**FILES, "docs/dec/DEC-1.md": FIRST})
+                   {"docs/dec/DEC-1-one.md": FIRST})
     claims = {"docs/dec/DEC-1-twin.md": "# Twin\n", "docs/dec/DEC-7-above.md": "# Above\n"}
     work.put({**claims, "guide.md": "# Guide\n\nDEC-7 is meant.\n"})
     refused = {(UNREGISTERED, path) for path in claims}
@@ -211,7 +211,7 @@ def test_the_hook_adopts_what_the_commit_adds_or_changes_and_no_other(world):
     assert code == 0, said
     last = work.check("HEAD")
     assert (last.code, names(last)) == (0, ["docs/new.md", "docs/other/plan.md"]), last.said
-    assert LATE in work.run("resolve", "DEC-3") and NOTE not in work.run("list", "dec")
+    assert LATE in work.run("resolve", "DEC-3") and NOTE not in work.run("status", "dec")
 
 
 # -- the words of the question, where the state of the clone changes them -------------------------------------------------
@@ -296,7 +296,7 @@ def test_a_file_beside_an_unbound_entry_may_also_be_no_record(world):
 def test_the_meaning_of_the_code_and_the_block_for_agents_name_the_exclusion(world):
     # refs: AC-draft-9b013e-1
     work = started(world)
-    meaning = work.run("explain", UNREGISTERED)
+    meaning = " ".join(work.run("explain", UNREGISTERED).split())
     assert all(word in meaning for word in ("adopt it, for good", "list it in exclude", 'candidates = "named"'))
     assert "move it out" not in meaning
     work.run("setup", "agents", "--edit", "AGENTS.md")

@@ -381,7 +381,8 @@ def test_no_finding_is_gone_in_silence(world):
     def judged() -> tuple[set[tuple[str, str]], list[dict] | None]:
         world.git(repo, "add", "-A")
         answer = world.tessr(repo, "check", "--tree", "staged", "--json").json()
-        return {(each["code"], each["location"]) for each in answer.get("errors", [answer.get("error")])}, \
+        told = {("E-ENTRY-UNREGISTERED", each["path"]) for each in answer.get("unregistered", ())}  # told, or refused
+        return told | {(each["code"], each["location"]) for each in answer.get("errors", [answer.get("error")])}, \
             answer.get("configuration", {}).get("loosens")
 
     write_lf(repo / "touched.txt", "x\n")

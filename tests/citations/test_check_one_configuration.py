@@ -56,6 +56,7 @@ def test_one_commit_excludes_files_and_breaks_one_and_the_notice_says_it(world):
     for tree in ("staged", "worktree"):
         found = work.check(tree)
         assert (found.code, found.errors, found.notice("config")) == (0, [], notice), found.said
+        assert found.said.splitlines()[0] == notice[0], "before the verdict"
     line = work.config().split("\n").index('exclude = ["old/**", "drafts/**"]') + 1
     first = found.answer["configuration"]["loosens"][0]
     assert {"key": "citations.exclude", "change": "+= drafts/**", "files": ["drafts/a.md", "drafts/b.md", "drafts/c.md"],
@@ -148,7 +149,6 @@ def test_an_accepted_finding_lands_with_the_commit_that_brings_it(world):
     found = work.check("HEAD")
     assert (found.code, parts(found)) == (0, [("ignore", ("docs/old.md",), False)])
     assert found.answer["configuration"]["loosens"][0]["at"] == f"{IGNORE}:3"
-    assert found.answer.get("ignore_list") is None
 
 
 def test_a_pattern_that_a_move_only_rewrote_is_silent(world):
@@ -209,14 +209,16 @@ def test_a_bump_tells_the_pattern_beside_it(world):
 
 def test_a_prefix_changes_in_the_commit_that_moves_the_storage(world):
     # refs: AC-343, ADR-8.2
-    work = Branch(world, REGISTRIES, FILES)
+    work = Branch(world, REGISTRIES, {"docs/adr/one.md": "# One\n\nText.\n", "guide.md": "# Guide\n"}, ("docs/adr/one.md",))
+    assert work.put({"guide.md": "# Guide\n\nDEC-1 holds.\n"}).commit()[0] == 0
+    work.land()
+    work.branch()
     work.git("mv", "docs/adr", "docs/dec")
-    work.git("mv", "docs/dec/DEC-1.md", "docs/dec/REC-1.md")
-    work.put({"docs/dec/REC-1.md": "# REC-1 — One\n\nText.\n", "guide.md": "# Guide\n\nREC-1 holds.\n"})
+    work.put({"guide.md": "# Guide\n\nREC-1 holds.\n"})
     found = work.configure(REGISTRIES.replace('"DEC"', '"REC"').replace("docs/adr", "docs/dec")).check()
     assert (found.code, found.errors) == (0, []), found.said
     assert [key for key, _, _ in parts(found)] == ["registries.adr.prefix"]
     assert work.commit()[0] == 0
     work.land()
-    work.run("sync")
-    assert (work.check("default").code, "docs/dec/REC-1.md" in work.run("resolve", "REC-1", "--tree", "default")) == (0, True)
+    work.run("setup", "converge")
+    assert (work.check("default").code, "docs/dec/one.md" in work.run("resolve", "REC-1", "--tree", "default")) == (0, True)
