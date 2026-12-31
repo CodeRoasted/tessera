@@ -6446,7 +6446,8 @@ class Service:
         if judging.names is None:
             raise _global_only(judging, REGISTRIES_FILE)
         registry = judging.names
-        keys = [key for key in getattr(form, "keys", ()) if key in judging.registries]
+        written = (*form.declares, *form.redeclares, *form.edits) if form is not None else ()
+        keys = [key for key in written if key in judging.registries]
         configuration = self._configuration(desired, **({"registry_from": "worktree"} if keys else {}))
         if keys:
             configuration["registries"] = keys
