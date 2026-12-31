@@ -75,12 +75,12 @@ def note(number: int, count: int, body: str = "Body") -> str:
 
 
 def notes_repo(world, count: int) -> Path:
-    """`count` notes, each cited by a section address, committed and adopted, then a second commit renaming note
-    2's cited section in place, so one citation is stale and every cited entry has a timeline."""
+    """`count` notes, each cited by a section address, committed and adopted, then a second commit putting note
+    2's cited section under a heading, so one citation is stale and every cited entry has a timeline."""
     files = {f"docs/notes/NOTE-{number}.md": note(number, count) for number in range(1, count + 1)}
     repo = local_repo_with(world, files, registries=REGISTRIES, name=f"locators-{count}")
-    write_lf(repo / "docs/notes/NOTE-2.md", note(2, count, "Main"))
-    world.commit_all(repo, "rename a cited section in place")
+    write_lf(repo / "docs/notes/NOTE-2.md", note(2, count, "Main\n\n### Body"))
+    world.commit_all(repo, "put a cited section under a heading")
     return repo
 
 
