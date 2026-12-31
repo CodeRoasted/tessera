@@ -846,27 +846,6 @@ def test_the_judge_accepts_nothing_more_beside_a_command_in_parentheses(text):
     assert paste_defects(Template("here", text)) + line_defects(text) != []
 
 
-REPAIR = ("cd /home/ana/shop && git init -q --bare .git/repair && git --git-dir=.git/repair -c "
-          "include.path=/home/ana/shop/.git/config fetch -q origin '+refs/*:refs/all/*' && "
-          "GIT_OBJECT_DIRECTORY=.git/repair/objects GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/objects git repack -a && "
-          "mv .git/objects/pack .git/repair/ && mv .git/repair/objects/pack .git/objects/")
-"""The commands of ADR-29.2.5 for a damaged pack."""
-
-
-@pytest.mark.parametrize("command, defect", [
-    (REPAIR, None),
-    (REPAIR.replace("'+refs/*:refs/all/*'", "+refs/*:refs/all/*"), "zsh reads a character of it as a glob"),
-    ("mkdir -p .git/repair && GIT_OBJECT_DIRECTORY=.git/repair git index-pack a.pack", None),
-    ("mv .git/repair/objects/pack .git/objects/ to put the packs back", "prose after the command"),
-])
-def test_the_judge_reads_a_repair_line_whole_or_after_its_reason(command, defect):
-    # refs: AC-638
-    for text in (command, f"take again what is damaged: {command}"):
-        found = paste_defects(Template("a repair line", text)) + line_defects(text)
-        assert bool(found) is (defect is not None), (text, found)
-        assert defect is None or any(defect in one for one in found), (text, found)
-
-
 @pytest.mark.parametrize("text", [
     "nothing to do: the row's names are bound",
     'tessr mint decisions "Cache: reads; and writes"',

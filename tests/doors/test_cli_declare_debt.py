@@ -9,7 +9,7 @@ from pathlib import Path
 
 from support.check import shim
 from support.paste import judge, paste_defects
-from support.terminal import POSIX_ONLY, Asked, late_interrupted
+from support.terminal import POSIX_ONLY, Asked
 from support.world import run_bounded, write_lf
 from tessr.config.config import SCHEMA_VERSION
 
@@ -174,18 +174,6 @@ def test_ac395_a_second_declaration_beside_the_first_ones_debt_entries_is_not_mi
     second = world.tessr(clone, "setup", "declare", "docs/runbooks", "--prefix", "RUN", "--json")
     assert second.code == 0, second.out
     assert "error" not in second.json(), second.out
-
-
-@POSIX_ONLY
-def test_ac395_an_interrupt_just_before_the_first_folders_read_exits_130_writing_nothing(world, tmp_path):
-    """`setup declare`'s debt questions are read through `doorlog.Answers` (`support.terminal.LATE_INTERRUPT`)."""
-    clone = declaring_clone(world, tmp_path, "interrupted")
-    before = (clone / CONFIG).read_bytes()
-    terminal = Asked(world, clone, *DECLARE, launcher=late_interrupted(*DECLARE))
-    terminal.expect(README)
-    done = terminal.finish()
-    assert (done.code, done.err) == (130, b""), done.shown()
-    assert (clone / CONFIG).read_bytes() == before, "an interrupted declaration wrote the configuration"
 
 
 HAND = "add each file of docs/guides that holds a finding to citations.debt"

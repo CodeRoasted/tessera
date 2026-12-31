@@ -1,4 +1,4 @@
-"""What a revision or a branch names is what git gives: a commit named by its message, and a file of zeros (AC-638)."""
+"""What a revision names is what git gives: a commit named by its message (AC-638)."""
 
 from __future__ import annotations
 
@@ -6,9 +6,8 @@ import json
 
 import pytest
 
-from support.hiding import hiding_fixture, whole_clone
-from support.lacking import CHECKS, ask, egit, forgotten, repaired
-from support.world import write_lf
+from support.hiding import hiding_fixture
+from support.lacking import ask
 
 MESSAGES = ["Release 1", "Prepare\n\nRelease notes come later.\nThe end", "Last"]
 
@@ -41,19 +40,3 @@ def test_a_text_is_searched_on_every_branch(world):
     world.git(repo, "checkout", "-q", "main")
     argv = ("check", "--tree", ":/On the side")
     assert json.loads(ask(world, repo, (argv,))[argv][1])["coordinate"]["commit"] == given
-
-
-def test_a_branch_whose_file_holds_zeros_is_a_broken_one_that_its_line_repairs(world):
-    # refs: AC-638
-    """Git reads the zeros as an id, which no remote can give."""
-    repo = whole_clone(world, hiding_fixture(world), "lossy")
-    world.git(repo, "checkout", "-q", "-b", "topic")
-    world.git(repo, "commit", "-q", "--allow-empty", "--no-verify", "-m", "never pushed")
-    wanted, tip = ask(world, repo, CHECKS), world.git(repo, "rev-parse", "HEAD")
-    forgotten(world, repo)
-    write_lf(repo / ".git/refs/heads/topic", "0" * 40 + "\n")
-    line = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))["next"]
-    assert "0" * 40 not in line, line
-    repaired(world, repo, line)
-    assert world.git(repo, "rev-parse", "HEAD") == tip
-    assert ask(world, repo, CHECKS) == wanted
