@@ -951,6 +951,16 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
             own = replace(own, first=first_committed(git, landed.remote, landed.branch),
                           cleared=cleared_on(git, landed.remote, landed.branch))
             return tree, own, [], True, Change(kind, tuple(sorted(registries_of(documents))), first=True)
+    except DefaultUnlocated as exc:
+        if read and tree.commit is not None:
+            return tree, state_from(documents, tree.commit, source, ""), [], True, \
+                Unlocated(kind, fetch_and_record_next(git, exc.remote))
+        return tree, None, exc.diagnostics, False, None
+    except TesseraError as exc:
+        return tree, None, exc.diagnostics, False, None
+    if gate:
+        view(own)  # AC-653
+    try:
         compared = compared_with(git, tree, documents, landed.commit, landed.state)
         own = gated(git, index, tree, cache, view, landed, compared, own, documents) if gate else \
             as_landed(own, landed.state)
@@ -961,11 +971,6 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
             if change.removes and change.declares else None
         if renamed is not None:
             return tree, None, [renamed], False, None
-    except DefaultUnlocated as exc:
-        if read and tree.commit is not None:
-            return tree, state_from(documents, tree.commit, source, ""), [], True, \
-                Unlocated(kind, fetch_and_record_next(git, exc.remote))
-        return tree, None, exc.diagnostics, False, None
     except TesseraError as exc:
         return tree, None, exc.diagnostics, False, None
     if landed.refused is not None:
