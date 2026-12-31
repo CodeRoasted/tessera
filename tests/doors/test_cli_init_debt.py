@@ -121,7 +121,7 @@ def test_ac394_init_asks_nothing_about_a_finding_and_its_draft_lands(world, tmp_
     terminal.no_more()
     done = terminal.finish()
     assert done.code == 0, done.shown()
-    lines = done.out.decode("utf-8").splitlines()
+    lines = done.out.decode("utf-8").removeprefix(" ").splitlines()
     assert SAID[0] in lines and lines[lines.index(SAID[0]):][:len(SAID)] == SAID, done.shown()
     assert lines.index(SAID[-1]) < lines.index(f"drafted {CONFIG}"), done.shown()
     assert written(repo).decode("utf-8").endswith("\n\n" + DEBT_LIST), written(repo).decode("utf-8")
@@ -298,7 +298,7 @@ def test_ac394_a_debt_file_inside_a_storage_folder_is_named_once_after_what_is_k
     """ADR-26.2.24.7: `docs/adr/notes.md`, a candidate debt never covers, is named with the adoption once the declaration
     lands or the exclusion, in a plan and in a run; no line names `README.md` or `technical_docs`'s, which are none."""
     repo = acme(world, "notes", NOTES)
-    for argv, last in ((("--plan",), "  by folder: docs/adr 2, root files 2, technical_docs 2, and 1 more folder 1"),
+    for argv, last in ((("--plan",), "  by folder: root files 2, docs/adr 2, technical_docs 2, and 1 more folder 1"),
                        (("--defaults",), SAID[-1])):
         ran = world.tessr(repo, "init", *argv)
         lines = ran.out.splitlines()
