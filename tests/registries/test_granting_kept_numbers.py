@@ -146,7 +146,7 @@ def test_each_way_out_of_a_removed_number_runs_as_printed(world, way):
     new, _, same = said.partition("; if it is that document, edited: ")
     another = "docs/adr/another.md"
     assert new == f"if it is a new record: mv -n {OLD} {another} && tessr adopt {another} --plan", said
-    assert f"git show {commit}^:{OLD}" in same, said
+    assert same == f"put back the text that this prints, adopt it, then edit it again: git show {commit}^:{OLD}", said
     if way == "a new record":
         typed(world, a, new.partition(": ")[2])
         assert rows(world, remote)[8] == ("active", "another.md") and rows(world, remote)[5][0] == "removed"
@@ -260,8 +260,8 @@ def test_a_removed_row_goes_back_to_its_own_text_alone(world, brought):
         assert "TK-5" in ok(said, "the same row").out
         return
     assert refused(said, "E-ADOPT-NUMBER-TAKEN") == (
-        "if it is a new row: change its key, then adopt it; if it is that row, edited: write it as this prints it, "
-        f"adopt it, then edit it again: git show {commit}^:docs/tasks.md")
+        "if it is a new row: change its key, then adopt it; if it is that row, edited: put back the text that this "
+        f"prints, adopt it, then edit it again: git show {commit}^:docs/tasks.md")
 
 
 @pytest.mark.parametrize(("place", "what", "same"), [
@@ -329,7 +329,7 @@ def test_above_the_counter_a_removed_number_stops_the_mint_and_the_horizon_with_
     for said, code in ((world.tessr(a, "mint", "adr", "x"), "E-ALLOC-LANDED"), (horizon(world, a), "E-HORIZON-REMOVED")):
         assert kept in (line := refused(said, code)) and "DOC-7" in said.err, said.err
         lines.append(line.partition(kept)[2])
-    assert lines[0] == lines[1] and f"git show {commit}^:{SEVEN}" in lines[0], lines
+    assert lines == [f"put back the text that this prints, then adopt it: git show {commit}^:{SEVEN}"] * 2, lines
     if way == "wanted back":
         put_back(world, a, lines[0], SEVEN, SEVENTH)
         assert rows(world, remote)[7] == ("active", "007-seven.md")
