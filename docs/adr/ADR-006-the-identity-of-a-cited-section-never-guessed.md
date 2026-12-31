@@ -341,9 +341,15 @@ stopped for editing a section nobody cites.
     `- DEC-1.2`, which are the bytes of the row below it: read again as that row, it would be moved a second time, to
     the wrong item. A repair changes the Address, and leaves the rest of the line and its place among the lines like it.
     - A line's shape is its bytes with each Address of a section taken out.
-    - In one file, the lines of one shape that the rewritten commits brought, or that are not yet committed, are matched
-      in their order with the lines of that shape that O's own commits wrote. O's own commits are those the Judged
-      tree's history does not hold. The file is found under its earlier name where git's blame would follow it.
+    - In one file, the lines of one shape are matched in their order with O's, whoever wrote them (decided on 2026-12-31,
+      not built). A line older than the rewritten work is followed from the commit that wrote it.
+    - Where the other side wrote in that file since the two parted, or the two are not as many, only the lines that the
+      rewritten commits brought, or that are not yet committed, are matched, with those that O's own commits wrote: the
+      ones that the Judged tree's history does not hold. The file is found under its earlier name where git's blame
+      would follow it.
+    - **Why the older lines too.** Read from N alone, a row that O did not write can hide in the silent cases above. The
+      printed `tessr fix --was` then repaired the row beside it, and every check was green on the wrong one. Where the
+      other side wrote in the file, that stays.
     - The match holds only where the two are as many. A line whose bytes are those of its match is O's line. Any other
       is the author's writing, unless an earlier commit of O's own wrote it (below).
     - Where they are not as many, because a line alike was added, dropped or put in another file, the rule judges
@@ -599,14 +605,18 @@ stopped for editing a section nobody cites.
   Judged tree, each in the Document form that its commit declares. At each version that changes the page:
   - **The section is where its title stands**, if each of the two versions holds that title once, counted over every
     section of the version, one whose Address another shares included. At the same Address, the Citation resolves. At
-    another, it is `E-CITE-STALE`, which `tessr fix` rewrites.
+    another, it is `E-CITE-STALE`, which `tessr fix` rewrites. The message says nothing of its text, which decides nothing.
   - **Where a version holds the title several times**, or the section has none, the section is at its Address only if
     its title and its text have not changed, and no other section has both, before or after. Otherwise it is asked, and
     the `next:` line first asks to give the other section another title.
   - **Anything else is asked**, a new title too: `E-CITE-IDENTITY`, with the choice between `tessr fix renumber
     <from>=<to>`, "it moved", `tessr fix confirm <addresses>`, "it is the same section", and to take the Citation out.
+    Both commands take the Address where the section last stood, never another one that the Citation still has: it is the
+    one that the line written holds, and the answer is for each Citation whose section stood there.
   - **Two sections that share one Address cannot be told apart** (AC-378). A line that cites it is asked which one it meant,
-    `E-CITE-HISTORY`. A section that ends at one in the Judged tree is asked about, its form to repair first.
+    `E-CITE-HISTORY`. In the Judged tree the refused form speaks first (ADR-8.2): `E-CITE-SECTION` where not one node
+    holds the cited Address, in `check` and in the editor. Where one does, and the section ends at a shared one, it is
+    asked about, its form to repair first. An Address is the same as another when its bytes are.
   - **What a title is.** It is compared as the Ledger's `map` reads it, with its link destinations masked (below), and
     without the label in front of it. A label is a number that ends with a dot or a parenthesis (`2. `, `2.1. `,
     `2) `), or what the form of either version reads as one. So a section keeps its title when a form declares its
@@ -680,10 +690,9 @@ stopped for editing a section nobody cites.
   - A move to the Entry ends the lineage at the Entry: its citations are `E-CITE-STALE`, to the Entry's
     id. A move to `-` ends it there: its citations are `E-CITE-DROPPED`, naming the title they meant, and
     no rewrite is offered.
-  - Two lines with one `<from>`, `<from-title>` and `<body>` and different targets (above) are refused
-    `E-MOVES-CONFLICT`, located at both lines, and neither is followed. Of more lines, each names the first five others,
-    in line order, then how many are left: `<target> here, another at line 2, 3, 4, 5, 6 and <k> more`. So it is for
-    each kind of line that can conflict. Identical lines count once. A line written before `<body>` existed, with five
+  - Lines in conflict (above) are each refused, and none is followed. Each names the first five others, in line order,
+    then how many are left: `<target> here, another at line 2, 3, 4, 5, 6 and <k> more`. So it is for each kind of line
+    that can conflict. A line written before `<body>` existed, with five
     fields, covers its Address and title whatever the body.
   - `sync` rewrites every `E-CITE-STALE` Citation of its working tree that has one repair, as `tessr fix` does.
   - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
@@ -817,10 +826,8 @@ stopped for editing a section nobody cites.
       no section there, `cite the section it meant`.
     - **Re-affirming it.** `tessr fix confirm <A>` takes these Citations too, and appends the line
       `confirm\t<A>\t<title>\t<title>\t<body>`: the title that `<A>` holds now, written twice, and its body hash. It says that
-      the Citations of `<A>` meant that section, and so for both causes: an answer is for the Address, not for one line. It
-      is read as every answer is: the Citation goes on from the first version that holds the line.
-      Rewriting the citing line re-affirms it too (RUL-27): the new line means what it names. `fix confirm` takes several
-      Addresses in one invocation, and appends their lines in the order given.
+      the Citations of `<A>` meant that section, and so for both causes: an answer is for the Address, not for one line.
+      Rewriting the citing line re-affirms it too (RUL-27): the new line means what it names.
     - **The pass, for history no build reads and no identity baseline covers, and how it avoids a bulk false pass.**
       A confirmation here vouches for the stretch of
       history no build reads, from the line's introducing commit to the boundary; the history since the boundary
