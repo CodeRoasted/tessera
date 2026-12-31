@@ -173,33 +173,126 @@ def test_ac389_each_edit_of_a_debt_file_grows_it_by_the_findings_it_adds_alone(w
 
 STANDS = ("normal", "debt", "history", "exclude", "debt+history", "debt+exclude")
 """Where one configuration can put a file: in none of its three lists, or in one, or in `debt` under a pattern."""
+MOVES = {f"old/{was}-{now}.md": (was, now) for was in STANDS for now in STANDS}
+
+
+def configured(side: int) -> str:
+    """The configuration that puts each file of `MOVES` where it stands on one side."""
+    lists = "".join(f"{key} = [{', '.join(repr(path) for path in MOVES if key in MOVES[path][side].split('+'))}]\n"
+                    for key in ("exclude", "history", "debt")).replace("'", '"')
+    return REGISTRIES.replace(f'debt = ["{JOURNAL}"]\n', lists)
+
+
+def relisted(text: str, configured: str) -> str:
+    """The configuration `text`, its `[citations]` table that of `configured`."""
+    start, end = "[citations]", "[registries.notes]"
+    return text.replace(text[text.index(start):text.index(end)], configured[configured.index(start):configured.index(end)])
 
 
 def test_ac389_debt_that_a_configuration_uncovers_is_growth_and_a_file_newly_listed_is_not(world):
     # refs: AC-389
     """Each of the 36 ways to go from one standing to another, one file each, in one commit of the configuration alone."""
-    moves = {f"old/{was}-{now}.md": (was, now) for was in STANDS for now in STANDS}
-
-    def configured(side: int) -> str:
-        lists = "".join(f"{key} = [{', '.join(repr(path) for path in moves if key in moves[path][side].split('+'))}]\n"
-                        for key in ("exclude", "history", "debt")).replace("'", '"')
-        return REGISTRIES.replace(f'debt = ["{JOURNAL}"]\n', lists)
-
     clone = world.clone(world.seeded_remote(configured(0), {
-        "docs/notes/NOTE-1.md": NOTE_1, **{path: "Two lines.\nNOTE-9 and NOTE-8.\n" for path in moves}}), "uncovered")
+        "docs/notes/NOTE-1.md": NOTE_1, **{path: "Two lines.\nNOTE-9 and NOTE-8.\n" for path in MOVES}}), "uncovered")
     assert world.tessr(clone, "setup", "converge").code == 0
     config = clone / ".tessera/registries.toml"
-    landed = config.read_text("utf-8")
-    write_lf(config, landed.replace(landed[landed.index("[citations]"):landed.index("[registries.notes]")],
-                                    configured(1)[configured(1).index("[citations]"):
-                                                  configured(1).index("[registries.notes]")]))
+    write_lf(config, relisted(config.read_text("utf-8"), configured(1)))
     world.git(clone, "add", "-A")
     judged = world.tessr(clone, "check", "--tree", "staged", "--json").json()
     assert {item["location"].split(":")[0] for item in judged["debt"]} == {
-        path for path, (_, now) in moves.items() if now == "debt"}, "the premise: the commit's own lists judge it"
+        path for path, (_, now) in MOVES.items() if now == "debt"}, "the premise: the commit's own lists judge it"
     assert judged["debt_grown"]["files"] == [
-        {"path": path, "line": 2, "added": 2, "before": 0, "after": 2} for path, (was, now) in sorted(moves.items())
+        {"path": path, "line": 2, "added": 2, "before": 0, "after": 2} for path, (was, now) in sorted(MOVES.items())
         if now == "debt" and was not in ("normal", "debt")]
+
+
+def test_ac389_a_file_that_the_change_itself_lists_is_no_growth_whatever_it_gains_there(world):
+    # refs: AC-389
+    """A landed commit that lists a file it edits and one it adds, beside a finding added to a file listed before."""
+    clone = world.clone(world.seeded_remote(REGISTRIES, {**FILES, "edited.md": "NOTE-9.\n"}), "listing")
+    assert world.tessr(clone, "setup", "converge").code == 0
+    config = clone / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8").replace(f'debt = ["{JOURNAL}"]', f'debt = ["{JOURNAL}", "edited.md", "new.md"]'))
+    journal(clone, OLD + ["Then NOTE-200.\n"])
+    write_lf(clone / "edited.md", "NOTE-9.\nNOTE-8.\n")
+    write_lf(clone / "new.md", "NOTE-7.\n")
+    world.commit_all(clone, "list two files")
+    world.git(clone, "push", "-q", "origin", "main")
+    judged = world.tessr(clone, "check", "--tree", "HEAD", "--json").json()
+    assert {item["location"].split(":")[0] for item in judged["debt"]} == {JOURNAL, "edited.md", "new.md"}, judged
+    assert [item["path"] for item in judged["debt_grown"]["files"]] == [JOURNAL], judged["debt_grown"]
+
+
+BEFORE = {"one": "NOTE-9.\n", "two": "NOTE-9.\nNOTE-8.\n", "gone": None, "binary": "NOTE-9.\n\0\n",
+          "deep": "> " * 40 + "NOTE-9.\n\nNOTE-9.\n", "conflict": "<<<<<<< a\nNOTE-9.\n=======\nNOTE-9.\n>>>>>>> b\n"}
+"""What a debt file holds: findings that `check` counts, no file, or a text that it cannot read whole."""
+READ = ("one", "two", "gone")
+UNKNOWN = "tessr: notice[debt]: {path} could not be read whole before this change, so what it adds to the debt is unknown"
+
+
+def test_ac389_a_file_that_was_not_read_whole_before_or_after_a_change_is_never_counted(world):
+    # refs: AC-389
+    """Each of the 30 ways from one text to another. Where neither side was read, whether it is told is not asserted."""
+    files = {f"old/{was}-{now}.md": (was, now) for was in BEFORE for now in BEFORE if now != "gone"}
+    listed = ", ".join(f'"{path}"' for path in files)
+    clone = world.clone(world.seeded_remote(REGISTRIES.replace(f'debt = ["{JOURNAL}"]', f"debt = [{listed}]"), {
+        "docs/notes/NOTE-1.md": NOTE_1, **{path: BEFORE[was] for path, (was, _) in files.items() if BEFORE[was]}}), "unread")
+    assert world.tessr(clone, "setup", "converge").code == 0
+    for path, (_, now) in files.items():
+        write_lf(clone / path, BEFORE[now])
+    world.git(clone, "add", "-A")
+    said = notices(world.tessr(clone, "check", "--tree", "staged").err)
+    grown = world.tessr(clone, "check", "--tree", "staged", "--json").json()["debt_grown"]
+    assert {item["path"]: (item["line"], item["added"], item["before"], item["after"]) for item in grown["files"]} == {
+        "old/one-two.md": (2, 1, 1, 2), "old/gone-one.md": (1, 1, 0, 1), "old/gone-two.md": (1, 2, 0, 2)}
+    neither = {path for path, sides in files.items() if not set(sides) & set(READ)}
+    told = {path for path, (was, now) in files.items() if was not in READ and now in READ}
+    assert set(grown["unread"]) - neither == told
+    assert {line for line in said if "could not be read" in line} - {UNKNOWN.format(path=path) for path in neither} == {
+        UNKNOWN.format(path=path) for path in told}
+    assert len([line for line in said if " adds " in line and "unknown" not in line]) == 3, said
+
+
+def test_ac389_the_commit_that_mends_a_debt_file_says_that_its_growth_is_unknown(world, tmp_path):
+    # refs: AC-389
+    clone = growth_clone(world, tmp_path, "mended")
+    broken = [[*OLD, "A \0 byte.\n"], ["<<<<<<< a\n", *OLD, "=======\n", "Two.\n", ">>>>>>> b\n"]]
+    for lines in broken:
+        journal(clone, lines)
+        world.git(clone, "add", JOURNAL)
+        refused = commit(world, clone, tmp_path, "broken")
+        assert refused.returncode == 1 and "notice[debt]" not in refused.stdout + refused.stderr, refused.stderr
+        assert commit(world, clone, tmp_path, "broken", "--no-verify").returncode == 0
+        journal(clone, OLD)
+        world.git(clone, "add", JOURNAL)
+        grown = world.tessr(clone, "check", "--tree", "staged", "--json").json()["debt_grown"]
+        assert (grown["files"], grown["unread"]) == ([], [JOURNAL]), grown
+        mended = commit(world, clone, tmp_path, "mended")
+        assert (mended.returncode, notices(mended.stderr)) == (0, [UNKNOWN.format(path=JOURNAL)]), mended.stderr
+
+
+def test_ac389_a_later_commit_of_a_branch_that_moved_the_lists_tells_no_growth_of_a_text_it_leaves(world):
+    # refs: AC-389
+    """The 36 ways that a commit of its own, not landed, can move a file between the lists; after it, a commit that declares a
+    second Registry, then one that edits a file that no list names, neither touching a debt file."""
+    clone = world.clone(world.seeded_remote(configured(0), {
+        "docs/notes/NOTE-1.md": NOTE_1, "docs/old/OLD-1.md": "# OLD-1 — First\n", "other.md": "Nothing cited.\n",
+        **{path: "Two lines.\nNOTE-9 and NOTE-8.\n" for path in MOVES}}), "branch")
+    assert world.tessr(clone, "setup", "converge").code == 0
+    world.git(clone, "checkout", "-q", "-b", "topic")
+    config = clone / ".tessera/registries.toml"
+    write_lf(config, relisted(config.read_text("utf-8"), configured(1)))
+    world.commit_all(clone, "the lists alone")
+    write_lf(config, config.read_text("utf-8") + OTHER)
+    world.git(clone, "add", "-A")
+    judged = world.tessr(clone, "check", "--tree", "staged", "--json").json()
+    assert "debt_grown" in judged, judged["errors"]
+    assert judged["debt_grown"]["files"] == [] and judged["debt"], judged["debt_grown"]
+    world.git(clone, "reset", "-q", "--hard")
+    write_lf(clone / "other.md", "Still nothing cited.\n")
+    world.git(clone, "add", "-A")
+    judged = world.tessr(clone, "check", "--tree", "staged", "--json").json()
+    assert judged["debt_grown"]["files"] == [] and judged["debt"], judged["debt_grown"]
 
 
 OTHER = """
