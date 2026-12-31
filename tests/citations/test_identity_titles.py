@@ -299,6 +299,37 @@ def test_a_refused_form_speaks_first_in_check_and_in_the_editor(world):
         assert [one["code"] for one in shown] == [code], shown
 
 
+def test_no_line_of_two_that_conflict_is_an_answer(world):
+    # refs: AC-57, ADR-6.2
+    """One side confirmed the section; the other sent it to another one, whose title the page holds no more."""
+    repo = cited(world, document(ONE, THREE), "DEC-1.1")
+    changed(world, repo, document(("Two", "Text one."), THREE))
+    [line] = confirm(world, repo, "DEC-1.1")
+    assert codes(world, repo, "worktree") == {}
+    write_lf(repo / MOVES, f"{line}\nsection\tDEC-1.1\tOne\tDEC-1.2\tGone\t{line.rsplit(chr(9), 1)[1]}\n")
+    judged = world.tessr(repo, "check", "--json").json()["errors"]
+    assert sorted(error["code"] for error in judged) == ["E-CITE-IDENTITY", "E-MOVES-CONFLICT", "E-MOVES-CONFLICT"], judged
+
+
+def test_one_page_read_in_two_forms_is_two_histories(world):
+    # refs: AC-280, ADR-6.2
+    """The label and the Anchor of each section are crossed: `DEC-1.1` is `One` by its label, `Two` by its Anchor. Two branches
+    hold the same texts, each in its form, and one engine judges both."""
+    def page(title: str) -> str:
+        return f"# First\n\n## 1. {title} {{#2}}\n\nText one.\n\n## 2. Two {{#1}}\n\nText two.\n"
+    repo = local_repo_with(world, {FIRST: page("One")}, PLAIN, adopt=("docs/dec",))
+    found = {}
+    for form in (PLAIN, NUMBERED):
+        world.git(repo, "switch", "-q", "-c", f"side-{len(found)}", "main")
+        world.write_config(repo, form, remote="")
+        for path, text in ((NOTES, "It is DEC-1.1.\n"), (FIRST, page("Uno"))):
+            write_lf(repo / path, text)
+            world.git(repo, "add", "-A")
+            world.git(repo, "commit", "-q", "--no-verify", "-m", path)
+        found[form] = codes(world, repo)
+    assert found == {PLAIN: {}, NUMBERED: {"DEC-1.1": "E-CITE-IDENTITY"}}
+
+
 def test_a_branch_that_answers_a_question_of_main_ends_it_once_merged(world):
     # refs: AC-57
     """Then `main` gives the title back, and puts another section with the new title at that Address: the same merge asks."""
