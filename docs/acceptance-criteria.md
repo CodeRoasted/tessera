@@ -19987,7 +19987,7 @@ A Registry has no Ledger. Its folder holds `0001-a.md` to `0004-d.md`, and the D
   as read where the act names it, else as a name that only holds its number: it stops no grant. `stands` gets C's names
   alone.
 
-## AC-draft-48361a-1 — A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read
+## AC-678 — A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read
 
 In a repository with `adr` declared, a Global registry, and no engine running, a *blank* being an argument that is
 `<`, one character or more and `>`, with no other `<` or `>` between, whatever white space stands at its two ends:

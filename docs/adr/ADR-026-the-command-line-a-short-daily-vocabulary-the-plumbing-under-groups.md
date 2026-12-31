@@ -2676,7 +2676,7 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   delcare`) is refused `E-CLI-USAGE` as today, and above its `next:` prints `did you mean: tessr mint`, one line per
   command of that position whose name is within an edit distance of 2 (an insertion, a deletion, a substitution or a
   swap of two adjacent letters each counting 1), at most three, nearest first, then by name. With none, no line.
-- **A blank gives nothing** (AC-draft-48361a-1). A line writes in angle brackets what only its reader knows, `<path>` or
+- **A blank gives nothing** (AC-678). A line writes in angle brackets what only its reader knows, `<path>` or
   `"<title>"`. An operand, or an option's value, that is still one is refused `E-CLI-USAGE` by every command that
   writes, before an engine starts or a file is read.
   - **A blank is the whole argument**: `<`, one character or more, `>`, with no other `<` or `>` between, white space of
@@ -4914,4 +4914,4 @@ which change only where their output is quoted.
 - AC-541 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
 - AC-542 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
 - AC-543 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
-- AC-draft-48361a-1 — A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read
+- AC-678 — A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read

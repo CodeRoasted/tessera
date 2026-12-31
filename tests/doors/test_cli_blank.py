@@ -35,7 +35,7 @@ def refusal(location: str, blank: str = BLANK) -> str:
 
 
 def test_every_text_up_to_seven_characters_is_judged_a_blank_or_not():
-    # refs: AC-draft-48361a-1
+    # refs: AC-678
     """Every text over `<`, `>`, a space, a letter and a line break. The blanks are built, never judged again: one `<`,
     one character or more that is neither, one `>`, and white space around, of any kind."""
     def spaces(most: int) -> list[str]:
@@ -105,7 +105,7 @@ def said(tmp_path, monkeypatch):
 
 
 def test_every_command_that_writes_refuses_a_blank_in_each_place_a_value_goes(said):
-    # refs: AC-draft-48361a-1, AC-268
+    # refs: AC-678, AC-268
     """The same line with an option the command does not have is refused for that option, and a missing operand is
     named: those defects come first. With a second blank before it or after it, the first on the line is named."""
     written = [(command, line) for command in sorted(LINES.keys() - READING) for line in LINES[command]]
@@ -131,7 +131,7 @@ def test_every_command_that_writes_refuses_a_blank_in_each_place_a_value_goes(sa
 
 
 def test_a_value_of_two_words_joined_to_its_option_hides_no_blank_after_it(said):
-    # refs: AC-draft-48361a-1, AC-268
+    # refs: AC-678, AC-268
     """argparse reads `--title=My specs` as an operand where it does not know the option: it was blamed in place of the
     blank, or of the wrong choice, written after it."""
     wrong, judged = {}, 0
@@ -152,7 +152,7 @@ def test_a_value_of_two_words_joined_to_its_option_hides_no_blank_after_it(said)
 
 
 def test_a_command_that_only_reads_takes_a_blank_as_any_text(said, monkeypatch):
-    # refs: AC-draft-48361a-1
+    # refs: AC-678
     """`system mcp` with no action would serve this process's own streams: that it is reached is its answer. `system
     complete` closes them, so the scene below runs it."""
     monkeypatch.setattr("tessr.doors.mcp.main", lambda client, kb: 0)
@@ -163,7 +163,7 @@ def test_a_command_that_only_reads_takes_a_blank_as_any_text(said, monkeypatch):
 
 
 def test_a_title_pasted_as_printed_gives_no_number_and_writes_no_file(world):
-    # refs: AC-draft-48361a-1
+    # refs: AC-678
     """No engine runs in the copy: one that started would leave its log. A title that only holds a blank takes a number;
     so does a blank from a client that is no command line; and a document so titled ends by its id."""
     repo = names_fixture(world)

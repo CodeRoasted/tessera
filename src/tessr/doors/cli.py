@@ -1004,7 +1004,7 @@ def _values(parser: _Parser, words: Iterable[str]) -> Iterator[str]:
 
 
 def _refuse_blank(root: _Parser) -> None:
-    """Refuse the first blank of the line as typed, given to a command that writes (AC-draft-48361a-1)."""
+    """Refuse the first blank of the line as typed, given to a command that writes (AC-678)."""
     found = _after(root)
     if found is None or found[0].reads:
         return
