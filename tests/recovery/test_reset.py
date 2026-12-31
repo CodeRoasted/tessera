@@ -28,7 +28,7 @@ from support.stacks import BOUND_SECONDS
 from support.superseded import superseding
 from support.world import (COMMAND_SECONDS, FIXTURES, OLD_GIT, WAIT_SECONDS, command_shim, joined, path_first,
                            run_bounded, write_lf)
-from support.terminal import interrupted_at_prompt
+from support.terminal import interrupted_at_prompt, interrupted_at_the_question
 from tessr.doors.client import Client
 from tessr.engine.service import Service
 from tessr.recovery import reset as resetting
@@ -915,6 +915,19 @@ def test_ac110_an_interrupt_just_before_the_typed_keys_read_exits_130_sending_no
     ok(run(world, a, "status"), "start the engine")
     before = world.remote_refs(remote)
     done = interrupted_at_prompt(world, a, "ledger", "reset", "dec")
+    assert (done.code, done.err) == (130, b""), done.shown()
+    assert b"type the registry's key (dec)" in done.out and world.remote_refs(remote) == before, done.shown()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal, which an interactive prompt needs")
+@pytest.mark.parametrize("where", ["shown", "waiting"])
+def test_ac110_an_interrupt_at_any_moment_after_the_question_exits_130_sending_nothing(world, where):
+    """`ledger restore`, `ledger purge` and `setup clear` ask by the same function."""
+    remote, a = ac103_remote(world)
+    ok(run(world, a, "status"), "start the engine")
+    before = world.remote_refs(remote)
+    argv = ("ledger", "reset", "dec")
+    done = interrupted_at_prompt(world, a, *argv, launcher=interrupted_at_the_question(where, *argv))
     assert (done.code, done.err) == (130, b""), done.shown()
     assert b"type the registry's key (dec)" in done.out and world.remote_refs(remote) == before, done.shown()
 

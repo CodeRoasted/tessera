@@ -115,16 +115,53 @@ for one and before the read blocks. A question read any other way is not interru
 never comes."""
 
 
+INTERRUPT_AT_THE_QUESTION = """\
+import builtins, os, signal, sys
+signal.signal(signal.SIGINT, signal.default_int_handler)
+from tessr.doors.cli import main
+show, watch, where = builtins.print, sys.monitoring, sys.argv.pop(1)
+
+def interrupt():
+    watch.set_events(watch.DEBUGGER_ID, 0)
+    os.kill(os.getpid(), signal.SIGINT)
+
+def started(code, at):
+    dropped = code.co_filename == "<frozen importlib._bootstrap>" and code.co_name in ("cb", "remove")
+    if dropped or code.co_qualname == "Answers._raw_line":
+        interrupt()
+
+def asking(*words, **how):
+    show(*words, **how)
+    if how.get("end") == "" and how.get("flush"):
+        builtins.print = show
+        if where == "shown":
+            interrupt()
+        watch.set_events(watch.DEBUGGER_ID, watch.events.PY_START)
+
+watch.use_tool_id(watch.DEBUGGER_ID, "interrupt")
+watch.register_callback(watch.DEBUGGER_ID, watch.events.PY_START, started)
+builtins.print = asking
+sys.exit(main(sys.argv[1:]))
+"""
+"""`tessr <argv>` sent one SIGINT between its question and the read of the answer. `shown`: as soon as the question is
+printed. `waiting`: in the first call after it whose exception Python drops, a function that the import system runs as it
+releases a module; where the command imports nothing there, just before the read, as `LATE_INTERRUPT` does."""
+
+
+def interrupted_at_the_question(where: str, *argv: str) -> list[str]:
+    return [sys.executable, "-c", INTERRUPT_AT_THE_QUESTION, where, *argv]
+
+
 def late_interrupted(*argv: str) -> list[str]:
     return [sys.executable, "-c", LATE_INTERRUPT, *argv]
 
 
-def interrupted_at_prompt(world: World, cwd: Path, *argv: str) -> Streams:
-    """`tessr <argv>` under `LATE_INTERRUPT`, its standard input a pseudo-terminal that never brings a line, its
+def interrupted_at_prompt(world: World, cwd: Path, *argv: str, launcher: list[str] | None = None) -> Streams:
+    """`tessr <argv>` under `LATE_INTERRUPT`, or as `launcher` runs it, its standard input a pseudo-terminal that never brings a line, its
     standard output and error pipes: a confirmation's prompt (`ledger reset`, `ledger purge`, `setup clear`) read so
     that the interrupt sent just before its read ends the command."""
     master, slave = os.openpty()
-    proc = subprocess.Popen(late_interrupted(*argv), cwd=cwd, env=world.env, stdin=slave, stdout=subprocess.PIPE,
+    proc = subprocess.Popen(launcher or late_interrupted(*argv), cwd=cwd, env=world.env, stdin=slave, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE)
     os.close(slave)
     if cwd not in world.clones:
