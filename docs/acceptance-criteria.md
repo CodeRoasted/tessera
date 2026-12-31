@@ -17936,60 +17936,15 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
   cherry-pick of a committed squash that stops on a conflict prints no `notice[squash]`, before `git cherry-pick
   --continue` and during it. After `git reset --hard`, or `git switch` to another branch, no verdict reads the squash.
 
-**After a `git reset`, the commit hook tells and never refuses.** On `topic`, whose tip O holds the first fixture's
-`notes.md` over the unchanged `main`, `git reset --soft HEAD~`, `- New.` inserted above `- Alpha.`, `git add -A`:
+**After a `git reset`, nothing is said** (decided on 2026-12-30, not built). On `topic`, whose tip O holds the first
+fixture's `notes.md` over the unchanged `main`, `git reset --soft HEAD~`, `- New.` inserted above `- Alpha.`, `git add -A`:
 
-- `git commit` makes the commit in one attempt, and the hook prints `tessr: notice[rewrite]: notes.md:1:10: DEC-1.1
-  cited "Alpha." in <O sha12>, which you left, and cites "New." in this commit`, its `next:` `if you meant "Alpha.":
-  write DEC-1.2; if you meant "New.": nothing to do`, the Anchor's line, then `tessr: the commit is not stopped, and no
-  later check repeats this: settle it before your next commit or rebase, which can move the addresses above`. The next
-  commit prints none of it, whether the line is kept or `DEC-1.2` is written in it;
-- the same is told after `git reset HEAD~2` and two commits, each telling the lines it writes, with no `tessr fix` in a
-  `next:` and no notice that a choice takes several lines; after two resets of one
-  commit each; after a second `git reset` that unstages; after `git switch -c new`; after `git gc`; in a linked
-  worktree;
-- **after several resets**, each old tip a commit left in its turn:
-  - `topic` is reset with `--soft`, committed again unchanged, reset again, and the item is inserted: the next commit
-    prints the same, `<O sha12>` the last commit left, whether that one held only the line or more text in the file. The
-    first of the two commits prints nothing;
-  - the line kept after that notice, then reset and committed again unchanged, prints nothing. With one more item
-    inserted, it is told once, from the title it had in the last commit left;
-  - the line corrected to `DEC-1.2` in the last commit left, and written `DEC-1.1` again, is told from the commit left
-    before it;
-  - two lines, each held by another of two commits left, are both told, each with its own commit;
-- **rows that no commit left matches**: on the second fixture, with the item inserted and a row `- DEC-1.1` added before
-  the commit, the hook prints the `notice[rewrite]` of AC-640 for 3 lines, the Anchor's line and that last
-  line, and the commit is made. With the row added and no item inserted, it prints nothing;
-- **what it cannot read is said**, and the exit code is the one the commit has without it: with the reflog of `HEAD`,
-  then of the branch, writable and not readable, after a reset or with none, `git commit` makes the commit. The hook
-  prints `tessr: notice[rewrite]: what a git reset may have moved is not checked: ` and the file and the error, its
-  `next:` `if you reset this branch: tessr check --was <the commit you left>`, those words as they stand, and no
-  traceback. So it does where the commit left, or its tree, is no longer in the clone, and where git or the engine fails
-  while it reads the commits left, the `next:` then naming `<O sha12>`. A clone with no reflog prints nothing;
-- where the reflog holds no step back, the hook starts no git process for it, whatever the number of commits, but in a
-  clone whose refs are a `reftable`, and but for one question to git after a pull of more than 1,000 commits, or after a
-  reset to a commit of another line of history where the commit left has more than 1,000 ancestors;
-- **cost after a reset**, in git processes, each commit compared with the same one on a branch never reset, in a clone
-  whose refs are files. The counts are the same after ten resets as after one:
-  - a commit of other work, and the commit of the same lines where no document moved, start at most 10 more;
-  - the commit that writes the lines again where a cited document has changed starts at most 40 more;
-- nothing is told where nothing was inserted, where the line was corrected, where `git reset --soft <O sha12>` undid the
-  reset; after `git reset main`, `main` having moved on, where `tessr check --tree staged --was ORIG_HEAD` gives the
-  finding; after `git reset`, then `git switch main`, `main` being older than the commit reset to; after a rebase; on a
-  detached `HEAD`; with `core.logAllRefUpdates` `false` from the start. `tessr check --tree staged` prints no such
-  notice;
-- nothing is told either in these three cases, where `tessr check --was <O>` gives the finding:
-  - the commit is made by hand while a `git am` is stopped;
-  - the line was told, `DEC-1.2` was written in the next commit, `git reset --hard HEAD~` took that commit back, and the
-    new commit holds other work. So it is where a third commit had removed `- New.` and written `DEC-1.1` again, `git
-    reset HEAD~2` took both back, and `- New.` is inserted again beside other work. O is the commit that the notice
-    named: `tessr check --was` with the last commit left gives no finding;
-  - O holds `Alpha is DEC-1.1.` twice in one file. After `git reset --soft HEAD~`, `- New.` was inserted and committed
-    with one of the two lines alone, and the hook printed the `notice[rewrite]` of AC-640. After a second
-    `git reset --soft HEAD~`, the new commit holds both lines. `tessr check --was <O>` finds both;
-- the same is told, and stops nothing, where git's ids are those of a plain commit after the reset: after `git reset`,
-  then `git switch main`, `main` being the very commit reset to; and where an amend of that commit writes the line. A
-  later amend that does not write it prints nothing.
+- `git commit` makes the commit in one attempt, and the hook prints no `notice[rewrite]`. It starts as many git processes
+  as on a branch never reset;
+- before that commit, `tessr check --tree staged --was ORIG_HEAD` gives the finding, and after it so does `tessr check
+  --was <O>`, where `tessr fix --was <O>` repairs the line;
+- a reflog that the user cannot read changes no output and no exit code.
+
 ## AC-643 — A file or a folder whose name is no UTF-8 is refused before anything is written, and takes no number
 
 On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with the byte 0xFF in each name below:
@@ -18416,7 +18371,7 @@ otherwise.
 - **What the `next:` says then:**
   - with it in place of `Alpha.`, the first half is `if you meant what DEC-1.1 cited before: `, and with it in place of
     `New.`, the second is `if you meant what DEC-1.1 cites now: `, each followed by the action of AC-642. The other half
-    is as before. After a rebase (AC-641) and after a `git reset`, so it is;
+    is as before. After a rebase (AC-641), so it is;
   - on the second fixture, with it in place of `New.`, the `next:` of line 1 is `to repair all 2 lines: tessr fix; to
     keep all 2 as written, DEC-1.1 being what it cites now: ` and the words of AC-642. That of line 2 still says `DEC-1.2 being
     "Alpha." now`;
@@ -18428,8 +18383,8 @@ otherwise.
   file and where its document stands, and `--json` holds the same `next`.
 - **Where such a title stands.** For `Say "go" \ now` in place of `New.`, `found` ends `; DEC-1.1 cites "Say \"go\" \\
   now" now`. The old title is in the message, written so, or, where no other part of the finding holds it, in `found` as
-  `; DEC-1.1 cited "<title>" before`, ahead of the new one. Both are in the notice after a `git reset` as before, and a
-  title is written so there and in the notices of AC-640. On the line under `did you mean:`, where it stands alone
+  `; DEC-1.1 cited "<title>" before`, ahead of the new one. A title is written so
+  in the notices of AC-640. On the line under `did you mean:`, where it stands alone
   between its double quotes, it keeps its own as they are.
 - **Another text.** For an unbound Entry that the Default branch does not hold, and whose file's name is not plain, the
   `next:` says `put the file named above back`. Where the name is plain and one word, of letters, digits, `-`, `_`, `.`
@@ -18475,8 +18430,7 @@ otherwise.
   the least of three runs, for:
   - a squash of 5,000 commits and of 20,000;
   - a `SQUASH_MSG` that names 25,000 ids that the clone lacks, and 100,000;
-  - a `MERGE_MSG` that names 2,000 commits that the clone holds, none an ancestor of another, and 8,000;
-  - the commit hook after a `git reset`, over a packed commit with a message of 4 MB, and of 16 MB.
+  - a `MERGE_MSG` that names 2,000 commits that the clone holds, none an ancestor of another, and 8,000.
 - **Many names.** On Linux, with 1,000 files whose paths are 2,500 characters long, each holding a line that a rebase
   brought back (AC-640), `tessr check --was <O>` gives the finding for each.
 - **Git processes.** `tessr check --tree staged` starts as many for a squash of 5,000 commits as for one of 5.
@@ -18493,11 +18447,6 @@ otherwise.
 - **What stands at `SQUASH_MSG`, or at `MERGE_MSG` alone.** For an account that is not root, a link, whatever it leads
   to, a folder and a pipe are each refused at once `E-GIT`, exit 2, at the path of that file, `found` `a symbolic link`,
   `a folder` or `a named pipe`, `next:` `make it a file that you can read: <path>`. What the link leads to is not read.
-- **A date.** After a `git reset` of three commits, the commit hook tells the moved line, and starts as many git
-  processes, whatever dates those commits and the one reset to have: ordinary, out of order, or no number that git would
-  write. It prints no `what a git reset may have moved is not checked`.
-- **A pull and a switch.** After a pull of 900 commits, and after a switch to another branch, the commit hook starts as
-  many git processes as with no reflog (AC-642).
 
 ## AC-648 — A number never passes to a second document that takes its place in a file or a table: check refuses it, whichever lands first
 
@@ -19481,9 +19430,7 @@ number that was never allocated.
     `SQUASH_MSG`, of `MERGE_MSG`, of `MERGE_HEAD` while a Citation is staged whose section has moved, and of a rebase's
     `orig-head`. Root's `tessr system pre-commit`, or `post-rewrite rebase` for the last one, is refused
     `E-ENGINE-UNREACHABLE`, `found` naming the path. So is `tessr check` in a linked worktree whose `commondir` is a
-    link. In the place of `logs/HEAD`, or of the branch's reflog, the hook prints `tessr: notice[rewrite]: what a git
-    reset may have moved is not checked: <path>: ` and what stands there, and its exit code is the one without it. No
-    output holds a line of the file.
+    link. No output holds a line of the file.
   - **And for those that git quotes.** The file has three lines. A link to it stands in turn at `packed-refs`, `shallow`,
     `info/grafts`, `objects/info/alternates` and, where the last one names a folder, at that folder's `info/alternates`.
     Root's `tessr status`, `tessr check` and `tessr brief` are refused `E-ENGINE-UNREACHABLE`, `found` naming the path,
@@ -20002,7 +19949,7 @@ Decided, not built: the search of the page.
 
 ## AC-draft-5e7241-2 — The rule of a cited section is one pure function, checked on every small page, and its model is run
 
-Decided, not built: the function, its test, and the job that runs the model.
+A clause marked `not built` is the job that runs the model.
 
 - **One function.** What `check`, `tessr fix` and the hook say of a cited section comes from one function of values: the
   versions of the page, the lines of the Moves file that each version holds, and the Ledger's `map`. It reads no git, no
@@ -20017,7 +19964,7 @@ Decided, not built: the function, its test, and the job that runs the model.
   alone; a retitle followed by its text; a title held twice followed though its text changed, or though another section is
   the same; an answer that speaks of a later step, or that is taken where the title stands twice; the same answer given
   twice counted once; an answer taken at a merge whose parent asks; two answers not read one after the other; a page not told read as absent; nobody's file taken by its name.
-- **The model.** The folder `models/one-title` states the rule, and the first line of each configuration file says what its
+- **The model** (its job decided on 2026-12-30, not built). The folder `models/one-title` states the rule, and the first line of each configuration file says what its
   run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states it states; each `broken-*.cfg` and
   `found-*.cfg` ends with the violation it states.
 - It starts no process, and takes less than 60 s without the model.
