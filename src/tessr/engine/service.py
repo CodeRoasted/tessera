@@ -1194,18 +1194,19 @@ def _keyed_prefixes(state: DesiredState) -> list[str]:
 
 
 def _check_pairs(pairs: list[tuple[str, str]]) -> None:
-    """`renumber`'s pairs, refused `E-CLI-USAGE` before any read: two pairs with one `<from>`, or a
-    `<from>` equal to its `<to>`, which renumbers nothing and names the confirmation it may mean."""
+    """`renumber`'s pairs, refused `E-CLI-USAGE` before any read: two pairs with one `<from>`."""
     seen: set[str] = set()
-    for source, target in pairs:
-        if source == target:
-            raise fail("E-CLI-USAGE", source, "a pair to the same address renumbers nothing",
-                       "a <to> other than <from>", f"{source}={target}",
-                       f"if the section at {in_next(source, '<from>')} is the same section renamed: tessr fix confirm {operand(source)}")
+    for source, _ in pairs:
         if source in seen:
             raise fail("E-CLI-USAGE", source, "two pairs name one <from>", "one pair per <from>", source,
                        f"keep the one pair that says where {in_next(source, '<from>')} went")
         seen.add(source)
+
+
+def _changes_nothing(address: str) -> TesseraError:
+    """`renumber`'s refusal of the pair `<address>=<address>` where no Citation asked about has an older Address (AC-58)."""
+    return fail("E-CLI-USAGE", address, "a pair to the same address would change no citation",
+                "a citation asked about that still has an older address", "none", "tessr check --tree worktree")
 
 
 def _citation_edits(rewrites: list[tuple[Citation, str]]) -> dict[str, list[tuple[int, int, int, str]]]:
@@ -4492,7 +4493,7 @@ class Service:
 
     def renumber(self, plan_only: bool, pairs: list[tuple[str, str]], *was: str) -> dict[str, Any]:
         """`tessr fix renumber <from>=<to>… [--plan]` (ADR-26.2.5): rewrite every citation refused
-        E-CITE-IDENTITY whose section last stood at a `<from>` to its `<to>` (none for `-`), and append each move to the working tree's moves file
+        E-CITE-IDENTITY whose section last stood at a `<from>` to its `<to>` (none for `-`, nor for one that has it), and append each move to the working tree's moves file
         (`moves.SectionMove`), refused `E-MOVES-CONFLICT` before any write where a line it holds gives the same section
         another target. It writes no ledger and needs no remote, never a commit nor the git index. It judges with
         `check --tree worktree`'s configuration selection (UGD-7.1), so it rewrites exactly the citations `check`
@@ -4516,6 +4517,8 @@ class Service:
         judgements = self._judge(state, heads, tree)
         reader = released.Released(self.git, self.index, state, judgements, tree)
         for source, target in pairs:
+            if source == target and released.is_released(reader, source):
+                raise _changes_nothing(source)
             adoption = released.adoption_next(reader, source) if released.is_released(reader, source) else None
             self._renumber_target(state, heads, tree, target, adoption)
         held = movesfile.read(tree, state.as_declared).through(lambda: drafts.granted_all(state, heads))
@@ -4627,12 +4630,15 @@ class Service:
         for source, target in pairs:
             refused = [verdict for verdict in verdicts
                        if verdict.kind == identity.IDENTITY and verdict.broken_at == source]
+            changed = [] if target == movesfile.DROPPED else [
+                verdict.citation for verdict in refused if verdict.citation.address != target]
+            if source == target and not changed:
+                raise _changes_nothing(source)
             if not refused:
                 raise fail("E-RENUMBER-SOURCE", source, "no citation is refused E-CITE-IDENTITY for a section that last stood at this address",
                            "a citation refused E-CITE-IDENTITY", "none",
                            "list the refused citations: tessr check --tree worktree")
-            if target != movesfile.DROPPED:
-                rewrites.extend((verdict.citation, target) for verdict in refused)
+            rewrites.extend((citation, target) for citation in changed)
             entry = source.split(".", 1)[0]
             title = "" if target in (movesfile.DROPPED, entry) else self._node_title(state, heads, tree, target)
             for verdict in refused:
