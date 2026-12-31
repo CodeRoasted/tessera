@@ -9718,6 +9718,13 @@ On a fixture registry `adr` whose Document form labels headings by number with `
   Citation is `E-CITE-IDENTITY` with the form refused, as it is once the form is repaired;
 - with the form refused, `tessr resolve ADR-1.1` and `tessr brief ADR-1.1` are refused `E-FORM-LABEL` at
   `docs/adr/ADR-1.md:7:4`, and `tessr resolve ADR-1` answers the Entry;
+- **two sections at one Address, in history** (decided on 2026-12-31, not built). A commit made without the hook leaves two
+  headings labelled `2` in `ADR-1`, titled `Errors` and `Limits`, and a line written there cites `ADR-1.2`. Once `Limits`
+  is labelled `3`, that Citation is `E-CITE-HISTORY`, its message holding `where two sections held ADR-1.2`, and `tessr fix
+  confirm ADR-1.2` makes `check` exit 0. A Citation of `ADR-1.2` written before that commit, when `Errors` stood there
+  alone, resolves. One whose section `Errors` moves from `2` to `3`, a label that `Limits` holds too, is `E-CITE-IDENTITY`,
+  its `next:` opening `repair the form at docs/adr/ADR-1.md:`, and `tessr fix` leaves it; `Limits` labelled `4`, it is
+  `E-CITE-STALE`, expecting `ADR-1.3`;
 - once the heading is labelled `9`, `ADR-1.9` resolves; once it is labelled `3`, `ADR-1.9` is `E-CITE-SECTION`
   without the clause;
 - the finding count with the form refused is the count without it plus one per Citation this criterion names;
@@ -19952,18 +19959,23 @@ Decided, not built: the search of the page.
 A clause marked `not built` is the job that runs the model.
 
 - **One function.** What `check`, `tessr fix` and the hook say of a cited section comes from one function of values: the
-  versions of the page, the lines of the Moves file that each version holds, and the Ledger's `map`. It reads no git, no
-  disk and no clock.
+  versions of the page, and the lines of the Moves file that each version holds. It reads no git, no disk, no clock and no
+  Document form. Its caller hands over each title as the version's own form and the Ledger's `map` read it, without its
+  label, and, for two versions of two forms, the titles without what either form reads as a label.
 - **Every small step.** For each two pages of up to 3 sections, of 3 titles or none and 2 texts, and each cited section of
   the first, its answer is that of a statement of the rule written apart from the code.
 - **Every small set of answers.** So it is for each three versions of a page of up to 2 sections, of 2 titles and 1 text, where
   each version adds one answer at most, over 2 Addresses and those titles, the second being a merge that asks or not, or
   holding its answer twice; and of two versions, the second adding two.
+- **Every small shared Address.** So it is for each three versions of a page of up to 2 sections, of 2 titles and 1 text, each
+  at one of 2 Addresses that both can hold, the second version with one answer at most.
 - **Every small folder.** So it is of the search of the page, for each 4 files, each this Entry's, another's or nobody's.
 - **It fails on a broken code.** Each of these, put in the code, turns it red: the title counted in one of the two pages
   alone; a retitle followed by its text; a title held twice followed though its text changed, or though another section is
   the same; an answer that speaks of a later step, or that is taken where the title stands twice; the same answer given
-  twice counted once; an answer taken at a merge whose parent asks; two answers not read one after the other; a page not told read as absent; nobody's file taken by its name.
+  twice counted once; an answer taken at a merge whose parent asks; two answers not read one after the other; the first
+  of two sections that share an Address taken, where it is cited or where the section ends; a page not told read as absent;
+  nobody's file taken by its name.
 - **The model** (its job decided on 2026-12-30, not built). The folder `models/one-title` states the rule, and the first line of each configuration file says what its
   run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states it states; each `broken-*.cfg` and
   `found-*.cfg` ends with the violation it states.

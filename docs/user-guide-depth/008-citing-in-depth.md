@@ -1510,7 +1510,7 @@ judged.
 | body | everything after the title line, its descendants included. Bodies compare with every line ending written as LF, so a body whose line endings alone changed is the same body. Its body hash is the git blob id of those bytes. A body is empty when it holds only whitespace. |
 
 The page is read version by version along the Judged tree's first-parent history, as an Entry's file is followed (UGD-9),
-from the commit that wrote the line to the Judged tree. From one version to the next:
+from the commit that wrote the line to the Judged tree. At each version that changes the page:
 
 | The title | Where the section is |
 |---|---|
@@ -1545,8 +1545,8 @@ Take a Citation of Address A with meaning m, a title, in a Judged tree T.
 | followed, Address changed | it is followed, and its Address in T is A′ ≠ A | red, `E-CITE-STALE`, with the exact fix: `tessr fix` rewrites A to A′ |
 | followed to the Entry | a section move ends at the Entry E | red, `E-CITE-STALE`, with the exact fix: rewrite A to E |
 | dropped | a section move ends at `-` | red, `E-CITE-DROPPED`, naming the title the Citation meant; no rewrite is offered |
-| asked | at one step nothing tells where the section is, and no answer or section move covers the step | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4; where the page holds the title several times, `next:` first asks to give the other section another title |
-| the page not told | nothing tells which file was the document where the line was written (section 3.2.3) | red, `E-CITE-HISTORY` |
+| asked | at one step nothing tells where the section is, and no answer or section move covers the step; or its Address in T is shared with another section | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4; where the page holds the title several times, `next:` first asks to give the other section another title, and where two sections share the Address, to repair the form |
+| the page or the section not told | nothing tells which file was the document where the line was written (section 3.2.3), or two sections held A there | red, `E-CITE-HISTORY` |
 | not placed | the line is one of `HEAD`'s in which Addresses alone changed, and it reads neither as it did nor as repaired, or its list reads as neither or both (section 3.2.8) | red, `E-CITE-STALE`, asking which section you mean; `tessr fix` leaves the line |
 
 **An answer** says that the section which stood at A with one title is the one that stands here now. `tessr fix confirm
@@ -1559,13 +1559,14 @@ before the step, the title now, and the body hash before the step.
 - **A version brings a line** when it holds it more times than the version that asks and each one since, and no more than T
   holds. So an answer says nothing of a later step: if another section takes the same title at A years later, you are asked
   again, and the same line is written once more. Do not take out a line that stands twice.
-- **Where a merge needs an answer, it asks if one of its parents asks**: the answer was given for another change. Only
-  a parent that has the page of the merge, and that does not ask, settles it: so a branch can answer a question of `main`.
+- **Where a merge needs an answer, it asks if one of its parents asks**: the answer was given for another change. A parent
+  where `tessr fix` has an Address to rewrite does not ask. Only a parent that has the page of the merge, and that does
+  not ask, settles it: so a branch can answer a question of `main`.
   Else, answer on the branch that asks, or after the merge.
 - It holds for every Citation of A, in every tree that holds the line, whoever wrote the Citation. It names no commit,
   so it outlives a rebase, a squash and a later edit of the section.
 - The answers that one version brings are read one after the other: `Two` to `Three`, then `Three` to `Four`, cover one
-  step from `Two` to `Four`. Where they lead to two sections, that version does not answer.
+  step from `Two` to `Four`. Where they lead to two places, in the page or out of it, that version does not answer.
 - **It counts only where the page holds the title once.** When two sections share the title that you confirm, `tessr fix
   confirm` refuses: first give the other section another title. Do not retitle the cited one: in the same commit, its
   Citation would go to the other. If you cannot edit that page, rewrite the citing line (section 3.2.1).
@@ -1599,8 +1600,6 @@ Tessera says nothing in these cases, and the Citation can be wrong:
   passes.
 - **A document cites one of its own sections while it is a draft**, and the section moves before the draft has its number.
   A Citation of a draft is not judged. Read those lines before you validate the draft.
-- **An old commit gave one Address to two sections**, in a form that `check` refuses today (`E-FORM-LABEL`, UGD-8.1). The
-  Address is read as if it held nothing there.
 
 Tessera asks more than once, or asks somebody else, in these:
 

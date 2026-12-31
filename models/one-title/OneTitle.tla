@@ -45,6 +45,9 @@
 (*   the side that changed it. Two sides that both change the page are not  *)
 (*   merged here. A line of the moves file that both wrote stands once in   *)
 (*   the merge, or twice: git does both.                                    *)
+(* - A page that reads the same did not change. Two sections with one       *)
+(*   title and one text can change places and leave no trace, in git or     *)
+(*   anywhere: the line then means the one that stands at its address.      *)
 (* - What the Ledger records is true: the texts and the titles of the page, *)
 (*   and which file was the draft.                                          *)
 (* - The number leads to the right page now, or the check refuses for that  *)
@@ -58,9 +61,9 @@
 (*   `check` calls, beside a statement of this rule.                        *)
 (* - A line written before its section stood, so no state finds a page      *)
 (*   absent; and a second line, so one answer never serves two meanings.    *)
-(* - Labels, addresses made of a title, sections in sections, a change of   *)
-(*   form, relocations, lines alike, a section that moves to another page,  *)
-(*   a version that no reader reads.                                        *)
+(* - Labels, addresses made of a title, two sections at one address,        *)
+(*   sections in sections, a change of form, relocations, lines alike, a    *)
+(*   section that moves to another page, a version that no reader reads.    *)
 (* - Anything larger than the limits of the .cfg files.                     *)
 (* - How often a right citation is asked about.                             *)
 (*                                                                          *)
@@ -205,9 +208,10 @@ Pages(t, tip) ==
 
 At(doc, k) == IF k \in 1..Len(doc.secs) THEN doc.secs[k] ELSE None
 With(doc, title) == {i \in 1..Len(doc.secs) : doc.secs[i].title = title}
+Read(doc)        == [i \in 1..Len(doc.secs) |-> <<doc.secs[i].title, doc.secs[i].text>>]   \* what a check can read of a page
 Alike(doc, s)    == {i \in 1..Len(doc.secs) : doc.secs[i].title = s.title /\ doc.secs[i].text = s.text}
 
-(* Clauses 1 and 2: where the section at k is in the next version, 0 where nothing tells. *)
+(* Clauses 1 and 2: where the section at k is in the next version, 0 where nothing tells. A page that did not change asks nothing. *)
 Next1(old, new, k) ==
   LET s == At(old, k)
       n == At(new, k)
@@ -215,7 +219,7 @@ Next1(old, new, k) ==
       is  == With(new, s.title)
       one == \/ Cardinality(is) = 1
              \/ (Broken = "a title twice after is no doubt" /\ is # {})
-  IN IF old = new THEN k
+  IN IF Read(old) = Read(new) THEN k
      ELSE IF was = 1 /\ one THEN CHOOSE i \in is : \A j \in is : i <= j
      ELSE IF /\ n # None /\ n.title = s.title
              /\ n.text = s.text \/ Broken = "its text can change"
@@ -248,9 +252,9 @@ Vouched(c, cited) ==
   \/ c = 0 \/ Broken = "the parents of a merge are not judged"
   \/ commits[c].second = 0
   \/ LET held  == {p \in {commits[c].first, commits[c].second} : commits[p].tree.line = cited}
-         quiet == TLCEval({p \in held : Judge(commits[p].tree, p).kind = "silent"})
+         quiet == TLCEval({p \in held : Judge(commits[p].tree, p).kind # "asked"})
      IN \/ quiet = held
-        \/ Broken # "one parent that asks is enough" /\ \E p \in quiet : Doc(commits[p].tree) = Doc(commits[c].tree)
+        \/ Broken # "one parent that asks is enough" /\ \E p \in quiet : Read(Doc(commits[p].tree)) = Read(Doc(commits[c].tree))
 
 Told(pages, cited, i, node, text) ==
   LET docs == pages.docs
@@ -266,13 +270,15 @@ Told(pages, cited, i, node, text) ==
      ELSE LET s == CHOOSE s \in good : \A z \in good : s <= z IN [at |-> (CHOOSE m \in ends[s] : TRUE)[1], by |-> s]
 
 (* The one silence that the owner accepts, at the step from version i. Another section takes the title of the cited one, which has
-   it no more; or its title and its text, where the title stands twice. *)
+   it no more; or its title and its text, where the title stands twice. And what the heading takes for granted: the page reads
+   the same. *)
 Taken(old, new, was, is) ==
   LET Had(doc, id)  == \E s \in Range(doc.secs) : s.id = id /\ s.title = was.title
       Same(doc, id) == \E s \in Range(doc.secs) : s.id = id /\ s.title = was.title /\ s.text = was.text
   IN /\ was.id = meant /\ is.id # meant /\ is.title = was.title
      /\ \/ ~Had(old, is.id) /\ ~Had(new, meant)
         \/ is.text = was.text /\ ~Same(old, is.id) /\ ~Same(new, meant)
+        \/ Read(old) = Read(new)
 
 (* From version to version, from the section at k of version i: where it ends, or 0 and the version that asks; and whether the
    accepted silence was met. *)
@@ -337,11 +343,12 @@ Given(t) ==
   LET pages == TLCEval(Pages(t, Tip))
       start == TLCEval(Start(pages, t.line, t.line.addr))
       done  == TLCEval(Walk(pages, t.line, start.by, start.at, FALSE))
+      since == IF start.at = 0 THEN 1 ELSE done.at   \* the version that asks
       title == At(Doc(t), Here).title
       was   == At(pages.docs[done.at], done.from)
       a     == IF start.at = 0 THEN [addr |-> t.line.addr, from |-> title, at |-> Here, to |-> title, text |-> 0]
                ELSE [addr |-> done.from, from |-> was.title, at |-> Here, to |-> title, text |-> was.text]
-      held  == {b.n : b \in {b \in t.answers \cup UNION {pages.said[v] : v \in 1..Len(pages.said)} :
+      held  == {b.n : b \in {b \in t.answers \cup UNION {pages.said[v] : v \in since..Len(pages.said)} :
                              [addr |-> b.addr, from |-> b.from, at |-> b.at, to |-> b.to, text |-> b.text] = a}}
       times == IF Broken = "the same line is written once" THEN 1 ELSE 1 + Cardinality(held)
   IN {[addr |-> a.addr, from |-> a.from, at |-> a.at, to |-> a.to, text |-> a.text, n |-> n] : n \in 1..times}

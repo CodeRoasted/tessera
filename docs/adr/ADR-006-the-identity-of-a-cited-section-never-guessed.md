@@ -596,7 +596,7 @@ stopped for editing a section nobody cites.
     author who meant the new section is locked out of his own commit, and learns `--no-verify`.
 - **A section is followed by its title** (RUL-26; decided on 2026-12-30, not built: AC-54, AC-55, AC-56). The versions of
   the page are read one after the other, along the first-parent history, from the commit that wrote the line to the
-  Judged tree, each in the Document form that its commit declares. From one version to the next:
+  Judged tree, each in the Document form that its commit declares. At each version that changes the page:
   - **The section is where its title stands**, if each of the two versions holds that title once, counted over every
     section of the version, one whose Address another shares included. At the same Address, the Citation resolves. At
     another, it is `E-CITE-STALE`, which `tessr fix` rewrites.
@@ -605,6 +605,8 @@ stopped for editing a section nobody cites.
     the `next:` line first asks to give the other section another title.
   - **Anything else is asked**, a new title too: `E-CITE-IDENTITY`, with the choice between `tessr fix renumber
     <from>=<to>`, "it moved", `tessr fix confirm <addresses>`, "it is the same section", and to take the Citation out.
+  - **Two sections that share one Address cannot be told apart** (AC-378). A line that cites it is asked which one it meant,
+    `E-CITE-HISTORY`. A section that ends at one in the Judged tree is asked about, its form to repair first.
   - **What a title is.** It is compared as the Ledger's `map` reads it, with its link destinations masked (below), and
     without the label in front of it. A label is a number that ends with a dot or a parenthesis (`2. `, `2.1. `,
     `2) `), or what the form of either version reads as one. So a section keeps its title when a form declares its
@@ -617,7 +619,7 @@ stopped for editing a section nobody cites.
   - **What it costs.** One command for a retitle. Over the histories of two repositories, 23 more questions than the
     1,409 of the rule before. In processor seconds, `check` goes from 122 to 125 on this repository with an empty index,
     and from 5.7 to 6.9 with a full one; the judge of 7,443 Citations over 8,069 commits, from 108 to 124 and from 6.9 to
-    8.1. One fact kept for each Entry gives most of the second time back.
+    8.1.
 - **The moves file merges by union.** `.tessera/.gitattributes` holds the line `moves merge=union`, written with the
   moves file by the first command that creates it (`fix renumber`, `fix confirm`, `relink`, `adopt --provisional`, `mint
   --provisional`, `sync`, `registry migrate`), and never rewritten once it exists. Two branches that each append lines
@@ -644,11 +646,11 @@ stopped for editing a section nobody cites.
     the Judged tree holds. So an answer says nothing of a later step: when the same question comes back, years later, it is
     asked again, and the same line is written once more. A revert takes an answer back.
   - **The lines that one version brings are read one after the other.** `Two` to `Three`, then `Three` to `Four`, answer the
-    one step from `Two` to `Four` that a squash makes of a branch. Where they lead to two sections, that version does not
-    answer, and a later one can.
+    one step from `Two` to `Four` that a squash makes of a branch. Where they lead to two places, in the page or out of it,
+    that version does not answer, and a later one can.
   - **What a merge brings was answered on a branch**, or is two lines that git's union added up. So each parent that holds
     the citing line is judged too: the merge asks if one of them asks, unless another one, whose page is the page of the
-    merge, does not. That last case is the branch that answers a question of `main`.
+    merge, does not: the branch that answers a question of `main`. To expect another Address is not to ask.
   - **`<body>` is not compared.** It is the body hash before the step, as 0.1.0.dev7 wrote it. So the lines of dev7 stay
     read, and dev7 reads the new ones. It can still ask, where one line answers several steps.
   - **One silence comes with it**, in the guide: the page changes after the answer and before its commit.
@@ -683,8 +685,6 @@ stopped for editing a section nobody cites.
     in line order, then how many are left: `<target> here, another at line 2, 3, 4, 5, 6 and <k> more`. So it is for
     each kind of line that can conflict. Identical lines count once. A line written before `<body>` existed, with five
     fields, covers its Address and title whatever the body.
-  - A line covers only the trees that hold it. A move recorded on a branch that never lands changes no
-    verdict elsewhere, and a move reverted with its commit is gone.
   - `sync` rewrites every `E-CITE-STALE` Citation of its working tree that has one repair, as `tessr fix` does.
   - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
     and a change to it never changes which configuration judges a tree.
