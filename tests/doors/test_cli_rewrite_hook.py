@@ -142,13 +142,13 @@ def test_an_item_reworded_on_main_is_told_with_the_command_that_takes_a_new_addr
     assert lines[-1] == f"tessr: the rebase is made, and {SETTLE}"
 
 
-def test_a_heading_renamed_that_is_cited_by_its_slug_is_refused_by_every_check(world):
+def test_a_heading_moved_that_is_cited_by_its_slug_is_refused_by_every_check(world):
     # refs: AC-641, ADR-26.2.18
     here = desk(world)
     old = here.topic({NOTES: "It is DEC-2.reach.\n"})
-    here.land({DEC_2: SCOPE.replace("Reach", "Extent")})
+    here.land({DEC_2: SCOPE.replace("## Reach", "## Extent\n\n### Reach")})
     lines = here.said("rebase", "main")
-    assert lines[0].startswith("tessr: error[E-CITE-STALE]: notes.md:1:7: ") and "expected DEC-2.extent, " in lines[0], lines
+    assert lines[0].startswith("tessr: error[E-CITE-STALE]: notes.md:1:7: ") and "expected DEC-2.extent.reach, " in lines[0], lines
     assert lines[1:] == [f"  next: tessr fix --was {old[:12]}", "tessr: the rebase is made: settle this before you push"]
     assert [place for _, place, *_ in here.verdict("--tree", "HEAD")] == ["notes.md:1:7"], "`check` refuses the place too"
 

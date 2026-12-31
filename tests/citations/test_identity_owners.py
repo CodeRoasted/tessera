@@ -584,7 +584,7 @@ def prefixed_then_relocated(world, name: str, relocate: bool, warm: bool = False
 
 
 def test_a_merged_citation_before_a_prefix_change_and_a_relocation_keeps_its_verdict(world):
-    """Without the move the Citation is `E-CITE-STALE`, "moved unchanged to DEC-1.4.3"; the move keeps that verdict.
+    """Without the move the Citation is `E-CITE-STALE`, "moved to DEC-1.4.3"; the move keeps that verdict.
     The introducing commit declares `adr` in `docs/adr` under `PROP`, a former prefix: its document is that storage's
     `PROP-1.md`. Skipped because its prefix differs, the document is looked for in `docs/dec` alone and the Citation is
     `E-CITE-SECTION`, "did not where the line was written", which the introducing commit contradicts."""
@@ -592,7 +592,7 @@ def test_a_merged_citation_before_a_prefix_change_and_a_relocation_keeps_its_ver
         return [(code, re.sub(r"commit [0-9a-f]{12} ", "commit <merge> ", message)) for code, message in findings]
 
     expected = merge_named(prefixed_then_relocated(world, "prefixed", relocate=False))
-    assert expected == [("E-CITE-STALE", 'DEC-1.4.1 cites "Registry form", which commit <merge> (Test) moved unchanged '
+    assert expected == [("E-CITE-STALE", 'DEC-1.4.1 cites "Registry form", which commit <merge> (Test) moved '
                                          "to DEC-1.4.3")], expected
     assert merge_named(prefixed_then_relocated(world, "prefixed-relocated", relocate=True)) == expected
     assert merge_named(prefixed_then_relocated(world, "prefixed-relocated-warm", relocate=True, warm=True)) == expected
@@ -647,12 +647,12 @@ def chain_prefixed_and_relocated(world, name: str, order: str, warm: bool = Fals
 
 def test_a_citation_before_a_prefix_change_and_a_relocation_on_the_chain_keeps_its_verdict(world):
     """The same Citation, the prefix change and the move in either order or in one commit: `E-CITE-STALE`, "moved
-    unchanged to DEC-1.4.3", as with the prefix change alone, from a fresh engine and from one that judged the tree
+    to DEC-1.4.3", as with the prefix change alone, from a fresh engine and from one that judged the tree
     before the renumbering. A move whose parent declares the former prefix is crossed like any other, to that storage's
     file."""
     expected = chain_prefixed_and_relocated(world, "chain", "none")
     assert expected == [("E-CITE-STALE", 'DEC-1.4.1 cites "Registry form", which commit <renumber> (Test) moved '
-                                         "unchanged to DEC-1.4.3")], expected
+                                         "to DEC-1.4.3")], expected
     for order in ("prefix-first", "move-first", "together"):
         assert chain_prefixed_and_relocated(world, f"chain-{order}", order) == expected, order
         assert chain_prefixed_and_relocated(world, f"chain-{order}-warm", order, warm=True) == expected, f"{order}, warm"
@@ -706,7 +706,7 @@ def test_a_form_changed_under_a_prefix_the_ledger_never_recorded_names_its_form_
     it declares, so the Citation's form step is that commit. Read as `adr`'s own declaration instead, the commit
     taking `MID`, still numbered, is read in the default form and named as the form commit."""
     form, findings = unrecorded_prefix(world, "unrecorded", on_branch=False)
-    assert findings == [("E-CITE-STALE", f'DEC-1.4.1 cites "Registry form", which commit {form[:12]} (Test) moved unchanged to '
+    assert findings == [("E-CITE-STALE", f'DEC-1.4.1 cites "Registry form", which commit {form[:12]} (Test) moved to '
                                          "DEC-1.4-forms.4-1-registry-form")], findings
 
 
@@ -748,11 +748,11 @@ def head_under_an_unrecorded_prefix(world, name: str, relocate: bool, warm: bool
 def test_head_under_a_prefix_the_ledger_never_recorded_is_read_in_its_own_storage(world):
     """HEAD, a branch, declares `adr` under `MID`, a prefix no converge recorded, in `docs/adr`; its working tree moves
     it to `docs/dec` under main's `DEC`: HEAD's state is still `adr`'s, found in the storage HEAD declares, and the Citation is `E-CITE-STALE`,
-    "moved unchanged to DEC-1.4.3", as without the move, from a fresh engine and a warm one. Taken as no declaration
+    "moved to DEC-1.4.3", as without the move, from a fresh engine and a warm one. Taken as no declaration
     of `adr`, HEAD would be looked up in `docs/dec`, where it holds nothing."""
     expected = head_under_an_unrecorded_prefix(world, "unrecorded-head", relocate=False, warm=False)
     assert expected == [("E-CITE-STALE", 'DEC-1.4.1 cites "Registry form", which commit <renumber> (Test) moved '
-                                         "unchanged to DEC-1.4.3")], expected
+                                         "to DEC-1.4.3")], expected
     for warm in (False, True):
         found = head_under_an_unrecorded_prefix(world, f"unrecorded-head-moved-{warm}", relocate=True, warm=warm)
         assert found == expected, f"warm {warm}: {found}"
@@ -859,6 +859,6 @@ def test_a_row_timeline_judged_before_the_ledger_learns_a_prefix_is_not_reused_a
     reading knew, or a timeline below the relocation read under the raw declaration, would hand the second engine the
     first judgement's timeline, which stops at the move: `E-CITE-IDENTITY`."""
     cold = judged_after_the_ledger_learns_a_prefix(world, "learned-cold", judged_before=False)
-    assert cold == [("E-CITE-STALE", 'X-1.alpha cites "Alpha", which commit <commit> (Test) moved unchanged to '
+    assert cold == [("E-CITE-STALE", 'X-1.alpha cites "Alpha", which commit <commit> (Test) moved to '
                                      'X-1.prime.alpha')], cold
     assert judged_after_the_ledger_learns_a_prefix(world, "learned-warm", judged_before=True) == cold

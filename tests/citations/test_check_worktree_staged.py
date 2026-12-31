@@ -332,13 +332,13 @@ CITATION = "docs/rulings.md:5:4"
 
 def retitled_repo(world):
     """AC-350's fixture of a rewrite behind a cite-from finding: a directory registry `notes` cited only from notes, a
-    ruling line citing `NOTE-1.old`, committed while `NOTE-1` held `## Old`, then a commit retitling that heading
-    `## New`; the index equal to the working tree."""
+    ruling line citing `NOTE-1.old`, committed while `NOTE-1` held `## Old`, then a commit putting that section
+    under a new one, `## New`; the index equal to the working tree."""
     repo = local_repo_with(world, {"docs/notes/NOTE-1.md": "# NOTE-1 — One\n\n## Old\n\nThe text.\n",
                                    "docs/rulings.md": CITING_RULINGS},
                            registries=NOTES_CITED_FROM_NOTES, name="behind", adopt=("docs/notes", "docs/rulings.md"))
-    write_lf(repo / "docs/notes/NOTE-1.md", "# NOTE-1 — One\n\n## New\n\nThe text.\n")
-    world.commit_all(repo, "retitle the cited heading")
+    write_lf(repo / "docs/notes/NOTE-1.md", "# NOTE-1 — One\n\n## New\n\n### Old\n\nThe text.\n")
+    world.commit_all(repo, "the cited section goes under a new one")
     return repo
 
 
@@ -349,7 +349,7 @@ def at_citation(errors: list[dict]) -> list[str]:
 def test_ac350_tessr_fix_rewrites_a_stale_address_whose_one_verdict_is_e_cite_from(world):
     """ADR-8.2's rewrite behind a cite-from finding: the Citation's one verdict is `E-CITE-FROM`, an unfinished notice in
     the working tree and refused when staged, never `E-CITE-STALE` beside it; `tessr fix` plans and writes the
-    identity judge's one rewrite, `NOTE-1.old` to `NOTE-1.new`, all the same, and `E-CITE-FROM` stays its verdict."""
+    identity judge's one rewrite, `NOTE-1.old` to `NOTE-1.new.old`, all the same, and `E-CITE-FROM` stays its verdict."""
     repo = retitled_repo(world)
 
     worktree = world.tessr(repo, "check", "--json").json()
@@ -361,13 +361,13 @@ def test_ac350_tessr_fix_rewrites_a_stale_address_whose_one_verdict_is_e_cite_fr
     planned = world.tessr(repo, "fix", "--plan", "--json").json()
     (finding,) = [item for item in offered(world, repo, "unfinished") if item["location"] == CITATION]
     assert (finding["code"], finding["rewrites"]) == (
-        "E-CITE-FROM", [{"path": "docs/rulings.md", "line": 5, "column": 4, "old": "NOTE-1.old", "new": "NOTE-1.new"}]), \
+        "E-CITE-FROM", [{"path": "docs/rulings.md", "line": 5, "column": 4, "old": "NOTE-1.old", "new": "NOTE-1.new.old"}]), \
         finding
     assert not {"errors", "ignored", "unfinished", "debt"} & set(planned), \
         f"fix --plan --json lists no finding, the unfinished one its worktree holds included: {sorted(planned)}"
     plan = planned["fix_plan"]
     assert (plan["planned"], plan["not_planned"]) == (1, 0), plan
-    assert "-As NOTE-1.old says.\n+As NOTE-1.new says.\n" in plan["diff"], plan["diff"]
+    assert "-As NOTE-1.old says.\n+As NOTE-1.new.old says.\n" in plan["diff"], plan["diff"]
     text = world.tessr(repo, "fix", "--plan")
     assert text.code == 0 and "fix: 1 planned, 0 not planned" in text.out.splitlines(), text.out + text.err
 
@@ -375,7 +375,7 @@ def test_ac350_tessr_fix_rewrites_a_stale_address_whose_one_verdict_is_e_cite_fr
     assert (fixed.code, fixed.out.splitlines()) == (
         0, ["wrote docs/rulings.md (not committed)", "fixed: 1 rewritten, 0 left", "next: git add docs/rulings.md"]), \
         fixed.out + fixed.err
-    assert (repo / "docs/rulings.md").read_text("utf-8") == CITING_RULINGS.replace("NOTE-1.old", "NOTE-1.new")
+    assert (repo / "docs/rulings.md").read_text("utf-8") == CITING_RULINGS.replace("NOTE-1.old", "NOTE-1.new.old")
 
     world.git(repo, "add", "-A")
     after = world.tessr(repo, "check", "--json").json()
@@ -413,7 +413,7 @@ def test_ac350_an_ignore_entry_accepts_the_cite_from_verdict_not_the_citation(wo
     """With an ignore entry, on the default branch, accepting the `E-CITE-FROM` at `NOTE-1.old`: the Citation is judged
     by the verdict after it, `E-CITE-STALE` with `next: tessr fix`, in the working tree and the staged tree alike;
     `tessr fix` rewrites the Citation and never the ignore list, after which the entry is `E-IGNORE-STALE` and
-    `NOTE-1.new`'s own `E-CITE-FROM` is reported."""
+    `NOTE-1.new.old`'s own `E-CITE-FROM` is reported."""
     repo = retitled_repo(world)
     write_lf(repo / ".tessera/ignore.toml", IGNORING_THE_OLD_TOKEN)
     world.commit_all(repo, "accept the ruling's citation")
@@ -428,7 +428,7 @@ def test_ac350_an_ignore_entry_accepts_the_cite_from_verdict_not_the_citation(wo
 
     fixed = world.tessr(repo, "fix")
     assert fixed.code == 0, fixed.out + fixed.err
-    assert (repo / "docs/rulings.md").read_text("utf-8") == CITING_RULINGS.replace("NOTE-1.old", "NOTE-1.new")
+    assert (repo / "docs/rulings.md").read_text("utf-8") == CITING_RULINGS.replace("NOTE-1.old", "NOTE-1.new.old")
     assert (repo / ".tessera/ignore.toml").read_bytes() == listed, "tessr fix never writes the ignore list"
 
     world.git(repo, "add", "-A")

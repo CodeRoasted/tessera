@@ -127,11 +127,12 @@ def test_ac125_confirm_re_affirms_it_with_a_moves_line_and_no_ledger_commit_and_
     assert codes(world, repo) == []
 
 
-def test_ac125_the_same_line_with_another_body_covers_nothing(world):
+def test_ac125_the_same_line_answers_whatever_its_body(world):
+    # refs: AC-125
     repo, _, _ = unread(world)
     line = confirmed(world, repo)
     write_lf(repo / MOVES, line.rsplit("\t", 1)[0] + "\t" + "0" * 40 + "\n")
-    assert codes(world, repo, "worktree") == [("E-CITE-HISTORY", NOTES_AT)]
+    assert codes(world, repo, "worktree") == []
 
 
 def test_ac125_a_confirmed_citation_is_walked_from_the_boundary_and_breaks_at_a_later_retitle_and_rewrite(world):

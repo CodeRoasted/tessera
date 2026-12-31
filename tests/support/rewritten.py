@@ -72,7 +72,7 @@ def moved(step: str, old: str, at: str = "notes.md:1:10", address: str = "DEC-1.
     `rewrite`."""
     verb = "moves" if step == "squash" else "moved"
     return (f'tessr: error[E-CITE-STALE]: {at}: {address} cites "{title}", which your {step} of {old[:12]} {verb} '
-            f"unchanged to {to}; expected {to}, found {address}.")
+            f"to {to}; expected {to}, found {address}.")
 
 
 def either(old: str | None, title: str = "Alpha.", now: str = "New.") -> str:
