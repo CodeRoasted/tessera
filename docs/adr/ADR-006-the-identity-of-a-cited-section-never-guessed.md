@@ -1276,6 +1276,10 @@ stopped for editing a section nobody cites.
     - `notice[horizon]: <folder>: the horizon <sha12> frees the numbers <n> deleted files stated (<a> to <b>),
       for a registry declared there from now on`, for a numbered folder (ADR-26.2.21) that no Registry declares.
 
+    - **A Ledger that stands loses no number to a move** (AC-676), a floor's aside. Past a removal
+      that no row and no `reused` line holds, the move is refused `E-HORIZON-REMOVED`. Its `next:` is `tessr setup
+      converge`, and above the counter that of `E-ALLOC-LANDED` (ADR-2.2).
+
     Each notice is its own line, in byte order of its label, then of its prefix: a floor whose key a declared
     Registry of another prefix holds prints its own line under that key, beside the Registry's, never in its place
     (built on 2026-11-19). A notice dropped is a freed number nobody named.

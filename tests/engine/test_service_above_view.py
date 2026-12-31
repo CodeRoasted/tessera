@@ -506,15 +506,16 @@ def keeps_adopt(world, clone: Path, member: str, location: str, address: str) ->
 
 
 def test_ac219_a_candidate_stating_no_number_keeps_adopt(world):
-    """A file the template does not number and a row keyed by its text, in the stale clone: no number, nothing
-    above, `would adopt` against the view."""
+    """A file the template does not number and a row keyed by its text, in the stale clone: no number, nothing above,
+    `would adopt` against the view, past the numbers
+    that `NOTE-2.md` and the row `CHORE-2` hold in this clone."""
     remote, _, reader, _ = pulled(world)
     write_lf(reader / "docs/notes/sweep.md", "# Sweep\n")
     edit(world, reader, "docs/chores.md", "\n## Sweep\n\nBody.\n")
     world.commit_all(reader, "two unnumbered candidates")
     unreachable(world, remote)
-    keeps_adopt(world, reader, "docs/notes/sweep.md", "docs/notes/sweep.md", "NOTE-2")
-    keeps_adopt(world, reader, "docs/chores.md#sweep", chores_row_location(reader, "Sweep"), "CHORE-2")
+    keeps_adopt(world, reader, "docs/notes/sweep.md", "docs/notes/sweep.md", "NOTE-3")
+    keeps_adopt(world, reader, "docs/chores.md#sweep", chores_row_location(reader, "Sweep"), "CHORE-3")
 
 
 def test_ac219_a_number_at_or_below_the_counter_keeps_adopt_even_claimed_elsewhere(world):

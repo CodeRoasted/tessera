@@ -7,10 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from support.damage import object_damaged, one_pack
 from support.hiding import hiding_fixture, whole_clone
-from support.lacking import CHECKS, ask, egit, ended, forgotten, loose, repaired
-from support.world import World, removed, run_bounded, write_lf, deletable
+from support.world import World, removed, run_bounded, deletable
 
 from tessr.engine.service import Service
 from tessr.foundation import gitio
@@ -114,40 +112,3 @@ def test_a_commit_graph_changes_no_answer_whatever_it_holds(world, monkeypatch, 
             bad += [f"{name}, {state}: {ask}: {found[ask][:200]!r}" for ask in wanted if found[ask] != wanted[ask]]
     assert bad == [], "\n".join(bad)
     assert bites > 5, "git itself reads every damaged file as a whole one: the damage proves nothing"
-
-
-@pytest.mark.parametrize("how", ["zeros", "quarter 3 of zeros", "no parent"])
-def test_a_damaged_pack_beside_a_damaged_commit_graph_is_repaired_by_its_line(world, how):
-    # refs: AC-638
-    repo = whole_clone(world, hiding_fixture(world), "lossy")
-    wanted = ask(world, repo, CHECKS)
-    pack = one_pack(world, repo)
-    world.git(repo, "commit-graph", "write", "--reachable")
-    graph = repo / ".git/objects/info/commit-graph"
-    ended(world, repo)
-    forgotten(world, repo)
-    object_damaged(world, repo, pack, world.git(repo, "rev-parse", "HEAD:docs/bad.md"))
-    replaced(graph, DAMAGE[how](graph.read_bytes()))
-    errors = [error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer))]
-    assert errors and pack.stem in errors[0]["found"], errors
-    repaired(world, repo, errors[0]["next"])
-    assert ask(world, repo, CHECKS) == wanted
-
-
-@pytest.mark.parametrize("beside", ["whole refs", "a ref whose object is lost"])
-def test_a_lost_object_beside_a_damaged_commit_graph_is_brought_by_its_line(world, beside):
-    # refs: AC-638
-    repo = whole_clone(world, hiding_fixture(world), "lossy")
-    world.git(repo, "commit-graph", "write", "--reachable")
-    if beside != "whole refs":
-        write_lf(repo / ".git/refs/heads/gone", "0123456789" * 4 + "\n")
-    wanted = ask(world, repo, CHECKS)
-    forgotten(world, repo)
-    graph = repo / ".git/objects/info/commit-graph"
-    deletable(loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]).unlink()
-    replaced(graph, no_parent(graph.read_bytes()))
-    assert b"invalid parent position" in misled(world, repo, "HEAD"), "git reads the damaged file as a whole one"
-    line = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))["next"]
-    assert ("no-refs" in line) is (beside != "whole refs"), line
-    repaired(world, repo, line)
-    assert ask(world, repo, CHECKS) == wanted

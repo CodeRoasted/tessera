@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 from pathlib import Path
 
 import pytest
 
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.identity import SPEC_DOC
-from support.lacking import CHECKS, ask, asked_of_the_door, commands, egit, emptied, forgotten, git_first, loose, of_the_engine, repaired, stored, wrong
+from support.lacking import CHECKS, WAY_OUT, ask, asked_of_the_door, egit, emptied, forgotten, git_first, loose, not_way_out, of_the_engine, stored, wrong
 from support.paste import printed_nexts
 from support.scopes import scopes_fixture
 from support.view import ok
@@ -50,7 +51,7 @@ REFS = {"the branch of HEAD": (local, "refs/heads/topic", (WORKTREE, STAGED, STA
 
 @pytest.mark.parametrize("held", ["", "word\n"], ids=["empty", "a word"])
 @pytest.mark.parametrize("which", list(REFS))
-def test_a_ref_that_git_cannot_read_is_refused_and_its_next_line_repairs_it(world, which, held):
+def test_a_ref_that_git_cannot_read_is_refused_never_taken_for_absent(world, which, held):
     # refs: AC-638
     build, ref, readers = REFS[which]
     repo = build(world)
@@ -58,7 +59,6 @@ def test_a_ref_that_git_cannot_read_is_refused_and_its_next_line_repairs_it(worl
     asks = tuple(dict.fromkeys((*readers, *CHECKS, STATUS)))
     wanted = ask(world, repo, asks)
     oid = world.git(git_dir, "rev-parse", ref)
-    config = (repo / ".git/config").read_bytes()
     forgotten(world, repo)
     file = git_dir / ref
     file.parent.mkdir(parents=True, exist_ok=True)
@@ -67,80 +67,12 @@ def test_a_ref_that_git_cannot_read_is_refused_and_its_next_line_repairs_it(worl
     passed = [" ".join(argv) for argv in readers if not egit(found[argv])]
     assert passed == [], f"answered with {ref} unreadable: {[found[argv] for argv in readers if not egit(found[argv])]}"
     assert wrong(found, wanted) == []
-    ran = repaired(world, repo, egit(found[readers[0]])["next"])
-    assert world.git(git_dir, "rev-parse", ref) == oid, ran
-    assert ask(world, repo, asks) == wanted, ran
-    assert (repo / ".git/config").read_bytes() == config
-
-
-def named_files(repo: Path, line: str) -> set[str]:
-    """The files of the git directory that `line` names, by their path in it, those it makes aside."""
-    words = (word.strip("'\"").rstrip("/'\"") for word in re.split(r"[\s;]+", line))
-    return {Path(word).relative_to(repo / ".git").as_posix() for word in words
-            if Path(word).is_relative_to(repo / ".git") and not word.endswith(".aside")}
-
-
-BROKEN = (*CHECKS, STATUS)
-
-
-@pytest.mark.parametrize("logged", ["its own reflog", "the reflog of HEAD", "no reflog"])
-@pytest.mark.parametrize("through", [None, "refs/heads/another"], ids=["HEAD names it", "through another ref"])
-def test_a_broken_branch_under_head_is_the_file_named_and_never_head_s_own(world, through, logged):
-    # refs: AC-638
-    """Git then says only that it cannot read `HEAD`. The branch's file is moved aside, its last commit written again."""
-    repo = local(world)
-    if through is not None:
-        world.git(repo, "symbolic-ref", through, "refs/heads/topic")
-        world.git(repo, "symbolic-ref", "HEAD", through)
-    wanted = ask(world, repo, BROKEN)
-    oid, head = world.git(repo, "rev-parse", "HEAD"), (repo / ".git/HEAD").read_bytes()
-    forgotten(world, repo)
-    if logged != "its own reflog":
-        deletable(repo / ".git/logs/refs/heads/topic").unlink()
-    if logged == "no reflog":
-        deletable(repo / ".git/logs/HEAD").unlink()
-    write_lf(repo / ".git/refs/heads/topic", "word\n")
-    error = egit(ask(world, repo, BROKEN)[STAGED])
-    assert error, "answered with the branch of HEAD unreadable"
-    assert named_files(repo, error["next"]) == {"refs/heads/topic"}, error["next"]
-    (written,) = [command for command in commands(error["next"]) if "update-ref" in command]
-    assert written.endswith(" <id>" if logged == "no reflog" else f" {oid}"), "not the last commit that a reflog holds"
-    ran = repaired(world, repo, error["next"])
-    assert (repo / ".git/refs-heads-topic.aside/topic").read_bytes() == b"word\n", ran
-    assert (repo / ".git/HEAD").read_bytes() == head and world.git(repo, "rev-parse", "HEAD") == oid, ran
-    assert ask(world, repo, BROKEN) == wanted, ran
-
-
-@pytest.mark.parametrize("held", ["ref: refs/../config", "ref: refs/heads/../../config"])
-def test_a_head_that_names_no_branch_is_repaired_with_no_file_named(world, held):
-    # refs: AC-638
-    """Followed to the file it leads to, the first line would have the clone's configuration moved away."""
-    repo = local(world)
-    wanted = ask(world, repo, BROKEN)
-    config = (repo / ".git/config").read_bytes()
-    forgotten(world, repo)
-    write_lf(repo / ".git/HEAD", f"{held}\n")
-    error = egit(ask(world, repo, BROKEN)[STAGED])
-    assert error, f"answered with HEAD holding {held!r}"
-    assert commands(error["next"]) == ["git symbolic-ref HEAD refs/heads/<branch>"], error["next"]
-    assert ".git/" not in error["next"], error["next"]
-    ran = repaired(world, repo, error["next"], branch="topic")
-    assert (repo / ".git/config").read_bytes() == config, ran
-    assert ask(world, repo, BROKEN) == wanted, ran
-
-
-def test_a_branch_whose_file_leads_outside_the_refs_is_the_broken_one(world):
-    # refs: AC-638
-    repo = local(world)
-    wanted = ask(world, repo, BROKEN)
-    config = (repo / ".git/config").read_bytes()
-    forgotten(world, repo)
-    write_lf(repo / ".git/refs/heads/topic", "ref: refs/heads/../../config\n")
-    error = egit(ask(world, repo, BROKEN)[STAGED])
-    assert error and named_files(repo, error["next"]) == {"refs/heads/topic"}, error
-    ran = repaired(world, repo, error["next"])
-    assert (repo / ".git/config").read_bytes() == config, ran
-    assert ask(world, repo, BROKEN) == wanted, ran
+    if which == "a Scope's tip":
+        assert egit(found[FETCHED])["next"] == f"delete the folder {shlex.quote(str(git_dir))}, then run: tessr system fetch"
+    else:
+        assert not_way_out(found) == []
+    write_lf(file, f"{oid}\n")
+    assert ask(world, repo, asks) == wanted, "once it is there again"
 
 
 HOOK = ("system", "pre-commit")
@@ -158,16 +90,14 @@ def undeclared(world: World) -> Path:
 @pytest.mark.parametrize("lost", ["HEAD", "HEAD^{tree}", "HEAD:.tessera"])
 def test_the_commit_hook_refuses_where_head_s_commit_or_a_tree_of_its_configuration_is_lost(world, lost, how):
     # refs: AC-638
-    """The printed line then repairs the clone, and the hook says what it said before."""
+    """Once it is there again, the hook says what it said before."""
     repo = undeclared(world)
-    far = world.root / "far.git"
-    world.git(world.root, "init", "-q", "--bare", str(far))
-    world.git(repo, "push", "-q", "--no-verify", str(far), "main", "topic")
     healthy = world.tessr(repo, *HOOK)
     assert "E-CONFIG" in healthy.out + healthy.err and healthy.code != 0, healthy
     oid = world.git(repo, "rev-parse", lost)
     forgotten(world, repo)
     path = loose(world, repo / ".git")[oid]
+    whole = path.read_bytes()
     deletable(path).unlink() if how == "taken away" else emptied(path)
     found = world.tessr(repo, *HOOK)
     assert found.code == 2 and "error[E-GIT]" in found.err, found
@@ -175,9 +105,10 @@ def test_the_commit_hook_refuses_where_head_s_commit_or_a_tree_of_its_configurat
     assert oid in found.err or lost == "HEAD^{tree}" and re.search(r"\b(error|fatal):", found.err), found
     assert "adopt" not in found.err, f"read as a repository that declares nothing yet: {found.err}"
     (line,) = printed_nexts(found.err)
-    ran = repaired(world, repo, line, lent=str(far))
+    assert WAY_OUT.fullmatch(line), line
+    path.write_bytes(whole)
     after = world.tessr(repo, *HOOK)
-    assert (after.code, after.out, after.err) == (healthy.code, healthy.out, healthy.err), ran
+    assert (after.code, after.out, after.err) == (healthy.code, healthy.out, healthy.err)
 
 
 def test_a_repository_with_no_commit_yet_is_no_broken_one(world):

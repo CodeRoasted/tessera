@@ -49,26 +49,6 @@ def test_no_name_in_a_folder_that_root_closed_is_told_or_deleted(two, place):
     assert told.out == b"", f"the user reads a name in {told}"
 
 
-def test_the_line_that_repairs_a_pack_lists_no_folder_behind_a_link(two):
-    # refs: AC-663
-    """The folder of packs is a link to one that root closed, which holds the clone's own pack, damaged, and another name.
-    Such a line names each `.keep` that it finds beside a damaged pack."""
-    clone, closed, word = two.clone(two.user), two.root / "closed", secrets.token_hex(8)
-    two.trusts(clone, clone.with_name("clone.git"))
-    two.ok(two.user, two.git_program, "repack", "-qad", cwd=clone)
-    packs = clone / ".git/objects/pack"
-    two.ok(two.user, "sh", "-c", 'cd "$1" && chmod u+w *.pack && for p in *.pack; do printf XXXXXXXXXXXXXXXX | dd of="$p" bs=1 seek=40 conv=notrunc '
-           '2>/dev/null; done && : > "pack-$2.keep"', "sh", str(packs), word)
-    own = two.tessr(two.user, clone, "check")
-    assert word in own.err.decode(), f"the premise: the line for the clone's own folder names that file: {own}"
-    two.kill_engines()
-    two.as_root("sh", "-c", 'cp -R "$1" "$2" && chown -R 0:0 "$2" && chmod 0700 "$2" && rm -rf "$1" && ln -s "$2" "$1" && '
-                            'rm -rf "$1/../../tessera"', "sh", str(packs), str(closed))
-    for argv in (("check",), ("brief", "DEC-1"), ("mint", "dec", "Next")):
-        said = two.tessr(ROOT, clone, *argv)
-        assert said.code != 0 and word not in (said.out + said.err).decode("utf-8", "replace"), f"{argv}: {said}"
-
-
 @pytest.mark.parametrize("after", [" push ", " fetch --quiet "], ids=["the push", "the fetch after it"])
 def test_a_file_put_where_root_s_mint_makes_a_new_one_is_not_written_over(two, after):
     # refs: AC-663

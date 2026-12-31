@@ -4,7 +4,6 @@ then takes."""
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import signal
 import subprocess
@@ -33,23 +32,6 @@ def one_pack(world: World, repo: Path) -> Path:
     for path in (repo / ".git/objects").glob("[0-9a-f][0-9a-f]/*"):
         deletable(path).unlink()
     return the_pack(repo)
-
-
-def object_damaged(world: World, repo: Path, pack: Path, oid: str) -> None:
-    """The middle of what `pack` holds of the object `oid` changed."""
-    listed = run_bounded(["git", "show-index"], cwd=repo, env=world.env, input=pack.with_suffix(".idx").read_bytes(),
-                         capture_output=True, check=True).stdout.decode()
-    starts = {row.split()[1]: int(row.split()[0]) for row in listed.splitlines()}
-    data = pack.read_bytes()
-    end = min([start for start in starts.values() if start > starts[oid]], default=len(data) - 20)
-    middle = (starts[oid] + end) // 2
-    rewritten(pack, data[:middle] + bytes(byte ^ 0xFF for byte in data[middle:middle + 4]) + data[middle + 4:])
-
-
-def is_whole(world: World, repo: Path) -> None:
-    done = run_bounded(["git", "fsck"], cwd=repo, env=world.env, capture_output=True)
-    words = (done.stdout + done.stderr).decode("utf-8", "replace")
-    assert done.returncode == 0 and not re.search("missing|broken|error", words), words[-600:]
 
 
 def alone(world: World, repo: Path, promised: bool = True) -> dict[str, Path]:

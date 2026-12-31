@@ -50,7 +50,7 @@ from ..documents import rows as rowform
 from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.environment import Remembered
 from ..foundation import leftout, toml
-from ..foundation.errors import NOWHERE, Diagnostic, fail, literal, title_in_next
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, literal, title_in_next
 from ..foundation.gitio import Git, failed
 from ..foundation.numbers import number_of
 from ..foundation.wire import canonical_json
@@ -465,9 +465,9 @@ class Attributor:
             if commit not in self._roots:
                 found = self.git.objects([commit])[0]
                 if found is None or found[1] != "commit":
-                    raise fail("E-GIT", "git cat-file", "a commit git blame named cannot be read", f"commit {commit}",
-                               "no such commit" if found is None else f"a {found[1]}",
-                               "see why git cannot read the objects of this clone: git fsck")
+                    raise TesseraError(self.git.unreadable(
+                        "git cat-file", "a commit git blame named cannot be read", f"commit {commit}",
+                        "no such commit" if found is None else f"a {found[1]}"))
                 header = found[2].split(b"\n\n", 1)[0]
                 self._roots[commit] = not any(line.startswith(b"parent ") for line in header.split(b"\n"))
             return self._roots[commit]
@@ -2931,7 +2931,7 @@ class CitationJudge:
             before = (former.path, row_id(files[former.path], rows[0].key))
         else:
             if registry.is_file or former.template.source != registry.template.source:
-                outcomes = {path: former.template.parse(former.locator(path)) for path in files if former.is_candidate(path)}
+                outcomes = {path: former.read(former.locator(path)) for path in files if former.is_candidate(path)}
                 paths = [path for path, outcome in outcomes.items() if outcome.kind == NUMBERED and outcome.number == number]
             else:
                 paths = [former.repo_path(registry.locator(after[0]))]
@@ -3283,7 +3283,7 @@ class CitationJudge:
             document = row_id(blobs[registry.path], older)
         else:
             matches = [blob for path, blob in blobs.items()
-                       if (outcome := registry.template.parse(registry.locator(path))).kind == NUMBERED
+                       if (outcome := registry.read(registry.locator(path))).kind == NUMBERED
                        and outcome.number == number]
             if len(matches) != 1:
                 return None

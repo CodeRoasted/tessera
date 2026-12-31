@@ -53,6 +53,8 @@ class Landings:
         self.read: dict[tuple, set[str | None]] = {}
         self.chosen: Chosen = frozenset()
         """The fields a choice above what is being read decided."""
+        self.entered: list[int] = []
+        """The functions being read, one called within the other."""
         beneath: dict[int, Chosen] = {}
         within: set[int] = set()
         whole: list[tuple[Path, ast.AST]] = []
@@ -130,17 +132,21 @@ class Landings:
             return self.through(path, joined, landed, given, above)
         found: set[str | None] = set()
         for where, function in self.named.get(name, []):
+            if id(function) in self.entered:
+                continue  # a call is followed by its name alone, so it can go round; a function being read adds no text of its own
             inside = self._given(path, node, function, given) if landed is not None or id(function) in self.writers \
                 else None
             chosen, handed = self.chosen, frozenset(
                 (taken, field, holds) for taken, value in filled(node, function).items() if isinstance(value, ast.Name)
                 for given_name, field, holds in self.chosen if given_name == value.id)
+            self.entered.append(id(function))
             for value, guards in returned(function):
                 self.chosen = handed
                 read = all(self._holds(test, inside) is not (not side) for test, side in guards)
                 self.chosen = chosen
                 if read:
                     found |= self._beneath(handed, where, value, landed, inside, above)
+            self.entered.pop()
         return found or {landed}
 
     def _beneath(self, chosen: Chosen, path: Path, node: ast.AST, landed: str | None, given: Given | None,

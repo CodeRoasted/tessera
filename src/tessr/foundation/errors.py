@@ -200,7 +200,8 @@ CATALOG: dict[str, Code] = {
          "hand. A record written by hand is claimed for good by tessr adopt, as the refusal's next: line plans it, and "
          "a mistake is taken out and that landed, its file listed in registries.<key>.storage.exclude, its row "
          "corrected or removed in a Registry kept in one file, or, where the file is already gone, its number declared "
-         "in registries.<key>.reused, while a draft waits for none of this: tessr draft start."),
+         "in registries.<key>.reused, which keeps it from every other document, while a draft waits for none of this: "
+         "tessr draft start."),
         "docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards"),
     "E-ALLOC-PUBLISH": Code(
         EXIT_REFUSED,
@@ -440,8 +441,9 @@ CATALOG: dict[str, Code] = {
         EXIT_ENVIRONMENT,
         (
          "A git command failed for a reason no other code names. Git's own words are quoted. Or this clone lacks an "
-         "object, or cannot read a ref, that the answer needs: `next:` gives the command that brings it back; or a file "
-         "of the git directory, such as `SQUASH_MSG`, is a link, a folder or a pipe, or cannot be read: its path is named."),
+         "object, or cannot read a ref, that the answer needs: `next:` leads to the guide's page on a damaged "
+         "store; or a file of the git directory, such as `SQUASH_MSG`, is a link, a folder or a pipe, or cannot be read: "
+         "its path is named."),
         "docs/user-guide/020-errors.md#1-the-shape-of-an-error"),
     "E-ENGINE-INTERNAL": Code(
         EXIT_ENVIRONMENT,
@@ -487,12 +489,8 @@ CATALOG: dict[str, Code] = {
     "E-ADOPT-NUMBER-TAKEN": Code(
         EXIT_REFUSED,
         (
-         "The number the file name states already has a row in the Ledger."),
-        "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
-    "E-ADOPT-NAME-NUMBER": Code(
-        EXIT_REFUSED,
-        (
-         "The declared template does not number this file, though its name looks numbered."),
+         "The number that the document states belongs to another: a row of the Ledger holds it, a Ledger head that this "
+         "clone holds gave it, or the document that bore it was removed, and a removed number is never given again."),
         "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
     "E-ADOPT-DUPLICATE": Code(
         EXIT_REFUSED,
@@ -1219,6 +1217,10 @@ CATALOG: dict[str, Code] = {
     "E-CHECK-START": Code(
         EXIT_REFUSED,
         "A judged tree moves the horizon back or removes it, or names a horizon its history cannot hold: no first-parent commit of the default branch, beyond the identity baseline or a record no Ledger holds, or moved with another change.",
+        "docs/user-guide/018-recovery-and-leaving.md#5-the-horizon"),
+    "E-HORIZON-REMOVED": Code(
+        EXIT_REFUSED,
+        "A move of the horizon passes the removal of a document whose number no row of the Ledger and no line of registries.<key>.reused holds, so nothing would show any more that the number was given.",
         "docs/user-guide/018-recovery-and-leaving.md#5-the-horizon"),
     "E-HORIZON-MIXED": Code(
         EXIT_REFUSED,

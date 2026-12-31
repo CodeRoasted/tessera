@@ -16,7 +16,7 @@ from support.restore import HEADER, LEXICON, NAMES_REGISTRIES
 from support.view import ok
 from support.world import write_sitecustomize
 from tessr.foundation import deal
-from tessr.registries import granting, held_head, ledger
+from tessr.registries import deciding, granting, held_head, ledger
 
 COUNTER, FOLLOWING = "tessr.registries.allocator:Allocator.counter", "tessr.registries.granting:following"
 STOPS, TAKEN = "tessr.registries.granting:LandedNumbers.stops", "tessr.registries.granting:Places.taken"
@@ -93,7 +93,9 @@ def test_a_place_that_is_held_is_refused_to_the_row_that_asks_for_it(monkeypatch
 
 
 def child(counter: int, rows) -> ledger.BuiltCommit:
-    return ledger.build_child(GIT, HEAD, counter, rows, "mint 3 X\n", "aaaaaa", "b" * 16, "m\n", dates={3: "2026-01-02"})
+    given = deciding.decide({}, {row.number: row.locator for row in HEAD.rows}, HEAD.counter, (deciding.MINT, "003-x.md"), (), (), {})
+    return ledger.build_child(GIT, HEAD, counter, rows, "mint 3 X\n", "aaaaaa", "b" * 16, "m\n", dates={3: "2026-01-02"},
+                              grants=given.grants)
 
 
 def test_a_row_that_the_caller_leaves_out_stays():

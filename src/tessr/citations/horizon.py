@@ -26,7 +26,8 @@ from ..foundation import toml
 from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError, listed_in_next, operand
 from ..foundation.gitio import Git
 from ..registries import ledger
-from ..registries.converge import stated_history
+from ..registries.adoption import removed_ways
+from ..registries.converge import documents_gone, stated_at, stated_history
 from ..registries.entries import FOLLOWED, RELINKED, judge
 from ..registries.history import first_parent_of
 from ..registries.index import DerivedIndex
@@ -268,37 +269,73 @@ class Move:
 
 
 def start_refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
-                  judged: dict[str, Any], proposed: str, lineage: Callable[[str], tuple[str, str] | None]
-                  ) -> Diagnostic | None:
+                  judged: dict[str, Any], proposed: str, lineage: Callable[[str], tuple[str, str] | None],
+                  start: str | None = None) -> list[Diagnostic]:
     """What refuses `proposed`, a first-parent commit of the default branch after the current start, as the start of the
     configuration `judged` (ADR-6.2): one beyond the identity baseline, one whose `check` gives a lineage verdict
-    (`lineage`), or one beyond a move no Ledger records; None for one the gate passes. The gate asks it of a tree that
+    (`lineage`), one beyond a move no Ledger records, or one beyond a removal, after `start`, whose number nothing holds
+    (`_unheld`); nothing for one the gate passes. The gate asks it of a tree that
     moves the horizon (`refusal`), and `tessr setup horizon` before it writes."""
     baseline = declared_baseline(judged)
     if baseline is not None and baseline != proposed and not git.is_ancestor(proposed, baseline):
-        return Diagnostic("E-CHECK-START", LOCATION,
-                          f"the identity baseline {baseline[:12]} does not descend from the horizon {proposed[:12]}",
-                          "a horizon at or behind the identity baseline", f"{proposed[:12]}, beyond {baseline[:12]}",
-                          f"move the identity baseline first, declare [identity] baseline = {proposed} and land it "
-                          f"alone, then move the horizon: tessr setup horizon {proposed}", path=REGISTRIES_FILE)
+        return [Diagnostic("E-CHECK-START", LOCATION,
+                           f"the identity baseline {baseline[:12]} does not descend from the horizon {proposed[:12]}",
+                           "a horizon at or behind the identity baseline", f"{proposed[:12]}, beyond {baseline[:12]}",
+                           f"move the identity baseline first, declare [identity] baseline = {proposed} and land it "
+                           f"alone, then move the horizon: tessr setup horizon {proposed}", path=REGISTRIES_FILE)]
     stale = lineage(proposed)
     if stale is not None:
-        return stale_error(git, state, proposed, stale, lineage)
+        return [stale_error(git, state, proposed, stale, lineage)]
     behind = uncaught(git, index, state, heads, proposed)
     if behind:
-        return Diagnostic("E-CHECK-START", LOCATION,
-                          f"the history of the horizon {proposed[:12]} proves a move, relink or removal no Ledger "
-                          f"records: {', '.join(behind)}", "every Ledger caught up to the horizon",
-                          f"{', '.join(behind)} not recorded", SYNC_NEXT, path=REGISTRIES_FILE)
-    return None
+        return [Diagnostic("E-CHECK-START", LOCATION,
+                           f"the history of the horizon {proposed[:12]} proves a move, relink or removal no Ledger "
+                           f"records: {', '.join(behind)}", "every Ledger caught up to the horizon",
+                           f"{', '.join(behind)} not recorded", SYNC_NEXT, path=REGISTRIES_FILE)]
+    return _unheld(git, index, state, heads, start, proposed)
+
+
+def _unheld(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None], start: str | None,
+            proposed: str) -> list[Diagnostic]:
+    """`E-HORIZON-REMOVED` of a move from `start` to `proposed` past the removal of a document whose number no row, no
+    `reused` line and no floor holds, and that no file of the default branch bears (ADR-6.2): one for all that the
+    Ledgers can record, and one for each number above its counter, with its own ways out."""
+    if state.coordinate is None:
+        return []
+    said = f"the horizon {proposed[:12]} passes the removal of {{}}, and no row and no reused line holds {{}}"
+    recorded, out = [], []
+    base = ledger.FLOOR_PREFIX if state.local_mode else f"{ledger.FETCHED_FLOOR_PREFIX}{state.remote}/"
+    floors = ledger.read_floors(git, git.refs(base), base).held
+    for key, registry in sorted(state.registries.items()):
+        head = heads.get(key)
+        if head is None:
+            continue
+        floor = floors[registry.prefix].counter if registry.prefix in floors else 0
+        standing = stated_at(git, index, state, registry, state.coordinate)
+        for number, commit, gone in documents_gone(git, index, registry, proposed, start):
+            if number <= floor or head.row(number) is not None or number in standing or number in registry.reused_numbers:
+                continue
+            if number <= head.counter:
+                recorded.append(registry.entry_id(number))
+            elif gone is not None:
+                entry = registry.entry_id(number)
+                out.append(Diagnostic("E-HORIZON-REMOVED", LOCATION, said.format(entry, "it"),
+                                      "a horizon behind no removed number that nothing holds", entry,
+                                      removed_ways(registry, number, commit, gone), path=REGISTRIES_FILE))
+    if recorded:
+        listed = ", ".join(recorded)
+        out.insert(0, Diagnostic("E-HORIZON-REMOVED", LOCATION, said.format(listed, "it" if len(recorded) == 1 else "them"),
+                                 "a horizon behind no removed number that nothing holds", listed, "tessr setup converge",
+                                 path=REGISTRIES_FILE))
+    return out
 
 
 def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
             refs: dict[str, str], view: dict[str, str], desired: dict[str, Any], judged: dict[str, Any], text: str | None, tree: Tree,
             changed: Callable[[], set[str] | None], split: Callable[[list[tuple[str, frozenset]]], str],
-            lineage: Callable[[str], tuple[str, str] | None]) -> tuple[Diagnostic | None, str | None, Move | None]:
+            lineage: Callable[[str], tuple[str, str] | None]) -> tuple[list[Diagnostic], str | None, Move | None]:
     """The gate's judgement of the judged tree's start (ADR-6.2), `judged` its configuration parsed, `text` its bytes
-    decoded, `desired` the Desired state's: the refusal, else the start the tree is judged with (None where it is the
+    decoded, `desired` the Desired state's: what refuses it, else the start the tree is judged with (None where it is the
     Desired state's) and the move it makes (None where it makes none). `changed`, read only for a move, the paths the
     tree changes beside the configuration; `split`, the `next:` of a configuration change split into parts; a tree that keeps the Desired
     state's start while another record holds a newer one, a default branch rewritten to an older start, is refused as a
@@ -309,14 +346,14 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
     proposed = declared(judged)
     reading = start if start != state.horizon else None
     if proposed == start:
-        return None, reading, None
+        return [], reading, None
     if proposed == state.horizon:
-        return back_error(proposed, start, text), None, None
+        return [back_error(proposed, start, text)], None, None
     kept = inherited(git, tree, state)
     if kept is not False and proposed == kept:
-        return None, reading, None
+        return [], reading, None
     if proposed is None or start is not None and not git.is_ancestor(start, proposed):
-        return back_error(proposed, start, text), None, None
+        return [back_error(proposed, start, text)], None, None
     others = other_changes(desired, judged)
     files = sorted(path for path in changed() or () if path != REGISTRIES_FILE)
     if others or files:
@@ -324,15 +361,15 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
                 ([(f"the change to {listed_in_next(files, 'file')}", frozenset())] if files else []) + \
                 [(MOVE_PART, frozenset({KEY}))]
         listed = ", ".join([*others, *files])
-        return Diagnostic("E-CHECK-START", LOCATION, f"the judged tree moves the horizon and also changes {listed}",
-                          "a move of the horizon alone", f"a move that also changes {listed}", split(parts),
-                          path=REGISTRIES_FILE), None, None
+        return [Diagnostic("E-CHECK-START", LOCATION, f"the judged tree moves the horizon and also changes {listed}",
+                           "a move of the horizon alone", f"a move that also changes {listed}", split(parts),
+                           path=REGISTRIES_FILE)], None, None
     if state.coordinate is None or not first_parent_of(git, proposed, state.coordinate):
-        return unlisted_error(proposed, state), None, None
-    refused = start_refusal(git, index, state, heads, judged, proposed, lineage)
-    if refused is not None:
+        return [unlisted_error(proposed, state)], None, None
+    refused = start_refusal(git, index, state, heads, judged, proposed, lineage, start)
+    if refused:
         return refused, None, None
-    return None, proposed, Move(start, proposed)
+    return [], proposed, Move(start, proposed)
 
 
 def aligned(judged: dict[str, Any], desired: dict[str, Any]) -> dict[str, Any]:

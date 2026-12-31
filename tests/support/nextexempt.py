@@ -36,17 +36,16 @@ EXEMPTIONS = {
  @ documents/shapes.py: prefix_of = prefix; _sections = facts.registry
  @ doors/cli.py: _links_notice_lines = notice['registry']; _shape_notice_lines = notice['registry']
  @ engine/service.py: command = key; _misnamed = state.names.key | state.registries | key; _global_only =
-   state.names.key; refusal = key; _renumber_target = registry.key; _check_count = reg.key; _move = key; _draft =
-   item['prefix'] | item['registry']; _form_next = proposed.key; _unmixed = change.relocates | change.reforms;
-   _restore = key
+   state.names.key; _renumber_target = registry.key; _check_count = reg.key; _move = key; _draft = item['prefix'] |
+   item['registry']; _form_next = proposed.key; _unmixed = change.relocates | change.reforms; _restore = key
  @ foundation/wire.py: level_next = behind['registry']
  @ kb/policy.py: read = match['prefix']
  @ recovery/purge.py: plan = key; route = key; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
  @ recovery/restore.py: of_entry = registry.key; of_name = registry.key
- @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; _name_number_error =
-   registry.key; foreign_next = registry.key; off_template_error = registry.key; _renaming = registry.prefix
- @ registries/allocator.py: floor_refusal = name | prefix; _partial_next = registry
+ @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; off_template_error =
+   registry.key; _renaming = registry.prefix
+ @ registries/allocator.py: _partial_next = registry
  @ registries/converge.py: _scan_files = registry.key; reused_error = registry.key; prefix_error = key | prefix;
    require_word = key; _ledger_actions = key
  @ registries/drafted.py: errors = line.key
@@ -86,9 +85,7 @@ EXEMPTIONS = {
  @ engine/service.py: refusal = found.removed[number]; _identity_unreadable = self.git.refs(ref)[ref]; _as_granting =
    draft.lacking[0][:12]; _restore = plan['digest']; _validation_plan = planned['digest']; _unbound_refusal = last.text.strip()[:12]
  @ foundation/gitio.py: resolve = remembered((self.reader_key, question), read_commit); _youngest =
-   among._searched(written); _searched = found[1].decode('ascii'); _last_known = mark['ledger']; _last_logged =
-   entries[-1][0]
- @ foundation/repair.py: object_line = lacked[0]
+   among._searched(written); _searched = found[1].decode('ascii')
  @ foundation/wire.py: level_next = behind['mark'] | behind['view']
  @ kb/export.py: export = commit
  @ recovery/purge.py: route = self.state.coordinate; last_declaration = found | git.resolve(f'{withdrawn}^1')
@@ -106,9 +103,6 @@ EXEMPTIONS = {
  @ doors/cli.py: passed_lines = run['first'] | run['last']
  @ engine/bounds.py: _limits = high | low
  @ engine/kbservice.py: _find_every = count
- @ foundation/gitio.py: _rewritten = unset.first | unset.last
- @ foundation/repair.py: store_line = unset.first | unset.last; index_line = line | unset.first | unset.last;
-   pack_line = line | unset.first | unset.last; object_line = unset.first | unset.last | first_unset.first
  @ registries/held_head.py: next = floor
 """),
     "a word of Tessera's own source, one of a closed list":
@@ -126,7 +120,6 @@ EXEMPTIONS = {
  @ engine/engine.py: _booleans = name; _side_effect = progress.verb; _internal_payload = progress.verb
  @ engine/service.py: _restore_confirmed = key; _read_remote = again; _numbering_next = again; declare_global = part;
    _untaken = part
- @ foundation/gitio.py: object_format = self.store().object_format
  @ foundation/landing.py: finish = operation; unmarked = option
  @ foundation/settings.py: _shown = default; engine_settings = kind | variable
  @ foundation/wire.py: hook_command = hook
@@ -157,10 +150,6 @@ EXEMPTIONS = {
  @ citations/rewritten.py: next = self.plain
  @ config/detect.py: toml_string = json.dumps(value, ensure_ascii=False)
  @ doors/client.py: named_clones = clones[:NAMED_CLONES]
- @ foundation/repair.py: bringing = git.promisors() | remotes; _allocator_remote = allocator.get('remote')
- @ registries/adoption.py: plan_adoption = _plans(state, tree, judgements, chosen, errors); plan_unregistered =
-   _plans(state, tree, judgements, chosen, []); _name_number_error = stated.template | renamed(registry, judgement,
-   path, stated)
  @ registries/converge.py: prefix_error = guard.table
 """),
     "a key that is not bare: the schema stops at one it refuses, and tests/config/test_config_strange_values.py holds it":
@@ -183,10 +172,6 @@ EXEMPTIONS = {
         listed("""
  @ citations/check.py: removal_errors = head.prefixes[-1]
  @ registries/converge.py: check_unaccepted = head.prefixes[-1]
-"""),
-    "the name of a pack that git made in this clone":
-        listed("""
- @ foundation/repair.py: pack_line = name
 """),
     "the finding's message, which the door writes after its next line, on the one line that it has":
         listed("""

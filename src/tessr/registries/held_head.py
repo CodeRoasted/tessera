@@ -9,7 +9,7 @@ import re
 import secrets
 import stat
 import time
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any
@@ -20,7 +20,6 @@ from ..foundation.errors import operand
 from ..foundation.gitio import Git
 from ..foundation.runtime import Runtime
 from . import fetchlines, ledger
-from .granting import following
 
 LOG_TRUSTED_SECONDS = 30 * 24 * 60 * 60
 """How long git's log of a view is read alone after a search: by default, git can drop an entry once it is 30 days old."""
@@ -83,6 +82,25 @@ def beyond(commit: str, head: ledger.LedgerHead, recorded: Collection[int]) -> H
         if (number := int(final.rpartition("-")[2])) in rows and rows[number].state not in ledger.VACATED}) if rows else None
 
 
+@dataclass(frozen=True)
+class Named:
+    """A number that a grant steps over because the names of the files at `paths`, no Entry of that number, hold it."""
+
+    number: int
+    paths: tuple[str, ...]
+
+    @property
+    def first(self) -> int:
+        return self.number
+
+    @property
+    def last(self) -> int:
+        return self.number
+
+
+Stepped = Passed | Named
+
+
 def spans(numbers: Iterable[int]) -> tuple[tuple[int, int], ...]:
     """`numbers` as runs of consecutive ones, each its first and its last."""
     out: list[tuple[int, int]] = []
@@ -142,10 +160,10 @@ class Held:
                             key=lambda run: run.first))
 
 
-def before_each(runs: Iterable[Passed], given: Iterable[int]) -> dict[int, tuple[Passed, ...]]:
+def before_each(runs: Iterable[Stepped], given: Iterable[int]) -> dict[int, tuple[Stepped, ...]]:
     """`runs`, each under the first number of `given` that follows it."""
     order = sorted(given)
-    out: dict[int, tuple[Passed, ...]] = {}
+    out: dict[int, tuple[Stepped, ...]] = {}
     for run in runs:
         after = next(number for number in order if number > run.last)
         out[after] = (*out.get(after, ()), run)
@@ -187,13 +205,14 @@ class Choice:
                          for first, last in spans(numbers))
 
 
-def passed_over(remote: str, stepped: Iterable[tuple[Registry | GlobalRegistry, Iterable[Passed]]]) -> dict[str, Any]:
+def passed_over(remote: str, stepped: Iterable[tuple[Registry | GlobalRegistry, Iterable[Stepped]]]) -> dict[str, Any]:
     """The field `passed_over` of an answer whose act steps over the runs of each Registry of `stepped`; none where nothing
     is stepped over."""
     def told(registry: Registry | GlobalRegistry, first: int, last: int) -> dict[str, Any]:
         return {"first": registry.entry_id(first), "last": registry.entry_id(last)}
 
-    listed = [{"registry": registry.key, "remote": remote or None, **told(registry, run.first, run.last), "head": run.head,
+    listed = [{"registry": registry.key, **told(registry, run.first, run.last), "paths": list(run.paths)} if isinstance(run, Named) else
+              {"registry": registry.key, "remote": remote or None, **told(registry, run.first, run.last), "head": run.head,
                **({"beyond": [told(registry, *span) for span in run.beyond]} if run.beyond else {})}
               for registry, runs in stepped for run in runs]
     return {"passed_over": listed} if listed else {}
@@ -596,10 +615,3 @@ class Holder:
         found = [commit for commit, one in said.items() if one is not None and one.registry == registry]
         own = self.runtime.clone_id() if found else None
         return frozenset(commit for commit in found if said[commit].minter != own)
-
-
-def numbers(counter: int, registry: Registry | GlobalRegistry, held: Held, stated: Collection[int] = ()
-            ) -> Iterator[int]:
-    """The numbers a grant gives above `counter`, over those `registry` declares reused, those documents state and those
-    `held` records."""
-    return following(counter, {*registry.reused_numbers, *stated, *held.by_number})
