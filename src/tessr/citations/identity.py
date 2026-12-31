@@ -42,7 +42,7 @@ from ..config.config import (REGISTRIES_FILE, DesiredState, FormatContext, Regis
 from ..config.template import NUMBERED
 from ..documents import address as grammar
 from ..documents.forms import form_key, heading_table, node_table
-from ..documents.markdown import canonical_body, masked_form
+from ..documents.markdown import canonical_body, masked_form, split_lines
 from ..documents import rows as rowform
 from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.environment import Remembered
@@ -1596,7 +1596,7 @@ def _unlabelled(title: str) -> str:
 def _masked(title: str) -> str:
     """A title that a line of the moves file writes, its link destinations masked as a section's are."""
     form = masked_form(title.encode("utf-8")) if "](" in title else None
-    return title if form is None else form.decode("utf-8").rstrip("\n")
+    return title if form is None else next(iter(split_lines(form))).text
 
 
 def body_identity(git: Git, body: bytes) -> str:
