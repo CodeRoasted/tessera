@@ -11666,8 +11666,8 @@ class Service:
         if found is None or not found.asked:
             return None
         if ended is not None and found.question == f"{ended} [y/N]":
-            raise fail("E-DECLARE-ASK", registry.path, "the input ended before every folder was answered, and nothing was "
-                       "written", f"an answer to {ended.removesuffix('.')}", "the end of input", rerun)
+            raise fail("E-DECLARE-ASK", registry.path, "the input ended before the question about the numbers in the names "
+                       "was answered, and nothing was written", f"an answer to {ended.removesuffix('.')}", "the end of input", rerun)
         return found.taken if answered_yes(answers.ask(found.question, "n", yes_no)) else None
 
     def _left_unnumbered(self, registry: Registry, files: Collection[str], held: dict[int, str],
