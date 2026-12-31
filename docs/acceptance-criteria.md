@@ -19989,8 +19989,6 @@ A Registry has no Ledger. Its folder holds `0001-a.md` to `0004-d.md`, and the D
 
 ## AC-draft-48361a-1 — A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read
 
-Decided, not built: the contract of a later build.
-
 In a repository with `adr` declared, a Global registry, and no engine running, a *blank* being an argument that is
 `<`, one character or more and `>`, with no other `<` or `>` between, whatever spaces stand at its two ends:
 
