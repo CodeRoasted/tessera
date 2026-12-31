@@ -33,7 +33,7 @@ from typing import Any, Callable, Mapping
 from .. import quantity
 from ..config.config import load_schema
 from ..foundation.errors import fail, sent
-from ..foundation.wire import BRIEF_LISTS, NEIGHBOUR_LISTS, canonical_json
+from ..foundation.wire import BRIEF_LISTS, NEIGHBOUR_LISTS, canonical_json, names_left_out
 
 TEXT = "node.text"
 CITED_BY = "cited_by"
@@ -395,7 +395,7 @@ def _fill(fields: list[_Field], size: int, limit: int) -> int:
 def fewer_names(payload: dict[str, Any]) -> dict[str, Any] | None:
     """`payload` with the last name of its `unregistered` left out and counted in `more` (ADR-23.2.6), so that a notice
     never refuses an answer; None where it holds none."""
-    left = payload.get("unregistered")
+    left = names_left_out(payload)
     if not left or not left["names"]:
         return None
     return {**payload, "unregistered": {**left, "names": left["names"][:-1], "more": left.get("more", 0) + 1}}

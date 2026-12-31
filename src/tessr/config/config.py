@@ -1260,31 +1260,35 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
     or of a foreign tip (`FormatContext.released`), a file of a released schema is read as this build spells it
     (`current_spelling`), then validated as any other (ADR-6.2). Where a list is longer than `LIST_MAX`, the rules that
     compare the keys with one another are not read."""
-    schema = load_schema()
-    documents: dict[str, dict[str, Any]] = {}
-    diagnostics: list[Diagnostic] = []
-    schema_errors: list[Diagnostic] = []
     document, syntax = parse_toml(REGISTRIES_FILE, contents[REGISTRIES_FILE])
-    diagnostics.extend(syntax)
-    if document is not None:
-        document = current_spelling(document) if ctx.released else document
-        documents[REGISTRIES_FILE] = document
-        validator = SchemaValidator(schema, REGISTRIES_FILE, ctx)
-        if "schema" in document and not (type(document["schema"]) is int and document["schema"] == SCHEMA_VERSION):
-            return documents, list(validator.validate(schema["$defs"]["registries"]["properties"]["schema"],
-                                                      document["schema"], ("schema",)))
-        schema_errors.extend(validator.validate(schema["$defs"]["registries"], document, ()))
-    diagnostics.extend(schema_errors)
-    if any(diag.rule == LIST_RULE for diag in schema_errors):
-        return documents, sorted(diagnostics, key=_sort_key)
-    flagged = {diag.location for diag in schema_errors}
-    diagnostics.extend(_label_rules(documents.get(REGISTRIES_FILE), flagged))
-    diagnostics.extend(_default_branch_rule(documents.get(REGISTRIES_FILE), flagged))
-    diagnostics.extend(_semantic(documents.get(REGISTRIES_FILE), schema_errors))
-    diagnostics.extend(_file_rules(documents.get(REGISTRIES_FILE), flagged))
-    diagnostics.extend(_shape_rules(documents.get(REGISTRIES_FILE), flagged))
-    diagnostics.sort(key=_sort_key)
-    return documents, diagnostics
+    if document is None:
+        return {}, syntax
+    document = current_spelling(document) if ctx.released else document
+    return {REGISTRIES_FILE: document}, sorted([*syntax, *document_defects(document, ctx)], key=_sort_key)
+
+
+def document_defects(document: dict[str, Any], ctx: FormatContext) -> list[Diagnostic]:
+    """Every defect of the configuration `document` (`validate_documents`)."""
+    schema = load_schema()
+    validator = SchemaValidator(schema, REGISTRIES_FILE, ctx)
+    if "schema" in document and not (type(document["schema"]) is int and document["schema"] == SCHEMA_VERSION):
+        return list(validator.validate(schema["$defs"]["registries"]["properties"]["schema"], document["schema"], ("schema",)))
+    found = list(validator.validate(schema["$defs"]["registries"], document, ()))
+    if any(diag.rule == LIST_RULE for diag in found):
+        return found
+    flagged = {diag.location for diag in found}
+    return [*found, *_label_rules(document, flagged), *_default_branch_rule(document, flagged), *_semantic(document, found),
+            *_file_rules(document, flagged), *_shape_rules(document, flagged)]
+
+
+def as_this_schema(document: dict[str, Any]) -> dict[str, Any]:
+    """A configuration of an older schema, as this build's spells its keys, `citations.record` read as `citations.history`
+    (ADR-26.2.25)."""
+    citations = document.get("citations")
+    if isinstance(citations, dict) and "record" in citations:
+        citations = {"history" if name == "record" else name: value for name, value in citations.items()}
+        document = {**document, "citations": citations}
+    return {**document, "schema": SCHEMA_VERSION}
 
 
 def storage_defects(ctx: FormatContext, key: str, path: str, template: str | None) -> list[Diagnostic]:
@@ -1716,16 +1720,6 @@ class DesiredState:
     source: bytes | None = None
     undeclared_owners: dict[str, tuple[str, ...]] = field(default_factory=dict)
     """For a former prefix that an undeclared ledger owns too (ADR-1.2, two owners), the keys of those ledgers."""
-    tightened: tuple[str, ...] = ()
-    """The dotted keys `check`'s selection read from the judged tree as tightenings (ADR-8.2), which its configuration
-    line names; empty on every other state."""
-    tightened_by: str = ""
-    """The kind of the judged tree those keys were read from (`staged`, `worktree` or `commit`), as the line names
-    it."""
-    held_shapes: tuple[tuple[str, Shape], ...] = ()
-    """The registries whose shape the judged tree edits without tightening it (ADR-8.2), each with the shape the tree
-    declares: read from the default branch until it lands, and named by `check`'s shape notice; empty on every other
-    state."""
     draft_all: bool = False
     """`policy.draft = "all"` (ADR-34.2.9): every act of every tree is drafted; `"endings"`, the default, drafts
     the acts that end or rebind what a citation means alone."""
@@ -1741,16 +1735,8 @@ class DesiredState:
     """`citations.debt` (ADR-7.2): the repository paths of the files that hold debt, each one file exactly."""
     debt_paths: frozenset[str] = field(init=False, repr=False, compare=False)
     """Those paths, asked for each finding (`in_debt`)."""
-    carried: "DesiredState | None" = None
-    """A declaration's own outcomes (ADR-8.2): the judged tree's configuration, whose three outcome lists judge the
-    findings of the registries the declaration adds, while this state's, the Desired state's, judge every other
-    finding; None on every other state."""
-    outcome_lists: str | None = None
-    """The tree whose own outcome lists judge it, `worktree`, `staged` or `commit`, on an outcome-only change (ADR-8.2,
-    AC-141); None on every other state, whose lists are its configuration's."""
-    outcome_held: tuple[tuple[str, ...], str] | None = None
-    """The outcome lists the judged tree changes beside other files, and the landing that lands them alone (the outcome
-    notice, `check.Outcome.outcome_held`); None on every other state."""
+    compared: "Compared | None" = None
+    """What the judged tree's change is read against (ADR-8.2), on the judged tree's own state; None on every other one."""
     repair: Repair | None = None
     """The default branch's refused configuration this state, the judged tree's own, repairs (ADR-8.2); None for every
     other state."""
@@ -2705,16 +2691,30 @@ def bump_next(default_schema: int) -> str:
 
 
 @dataclass(frozen=True)
+class Compared:
+    """What a judged tree is compared with (ADR-8.2): the commit where it left the Default branch, and the configuration that
+    its change is read against."""
+
+    commit: str | None
+    documents: dict[str, dict[str, Any]]
+    state: DesiredState | None
+    """The configuration as this build reads it, None where it cannot."""
+    held: bool
+    """Whether the Default branch held a configuration there, refused or not."""
+    own: bool
+    """Whether `state` is that commit's own configuration, and not one that stands for it."""
+    landed: DesiredState | None
+    """The configuration of the Default branch's tip, None where this build reads none."""
+
+
+@dataclass(frozen=True)
 class Repair:
-    """The default branch's configuration a judged tree repairs (ADR-8.2): the first refusal's code and key, and the
-    newest first-parent commit of that branch whose configuration validated, None when none did, whose keys that
-    loosen judging, and ignore list, the repair is judged with."""
+    """The default branch's configuration a judged tree repairs (ADR-8.2): the first refusal's code and key, and the landing
+    of the repair where the user stands (ADR-26.2.19's table), `notice[config]`'s `next:`."""
 
     code: str
     key: str
-    lenient_from: str | None
-    next: str = ""
-    """The landing of the repair, where the user stands (ADR-26.2.19's table), `notice[config]`'s `next:`."""
+    next: str
 
 
 class DesiredRefused(TesseraError):
@@ -2733,11 +2733,10 @@ class DesiredRefused(TesseraError):
         self.branch = branch
         self.remote = remote
 
-    def repair(self, git: Git) -> Repair:
-        """What a tree whose own configuration validates repairs: the first defect's code and key, and the newest
-        first-parent commit, from the refused tip down, whose configuration validated (`_lenient_from`)."""
+    def repair(self, following: str) -> Repair:
+        """What a tree whose own configuration validates repairs, `following` the landing of the repair."""
         first = self.refused[0]
-        return Repair(first.code, first.location.partition("#")[2] or first.location, _lenient_from(git, self.commit))
+        return Repair(first.code, first.location.removeprefix(REGISTRIES_FILE).lstrip("#:"), following)
 
 
 class DesiredNewer(DesiredRefused):
@@ -2748,23 +2747,6 @@ class DesiredNewer(DesiredRefused):
     def __init__(self, diagnostics: list[Diagnostic], commit: str, branch: str, remote: str, schema: int):
         super().__init__(diagnostics, commit, branch, remote, newer_next(schema))
         self.schema = schema
-
-
-def _lenient_from(git: Git, tip: str) -> str | None:
-    """The newest commit of `tip`'s first-parent history whose configuration file validates (ADR-8.2), a released
-    schema's included (`RELEASED_SCHEMAS`); None when none does. Each distinct file is validated once."""
-    ctx = replace(format_context(git), released=True)
-    judged: dict[bytes, bool] = {}
-    for commit in git.check("rev-list", "--first-parent", tip).text.split():
-        spec = f"{commit}:{REGISTRIES_FILE}"
-        data = git.read_paths([spec])[spec]
-        if data is None:
-            continue
-        if data not in judged:
-            judged[data] = not validate_documents({REGISTRIES_FILE: data}, ctx)[1]
-        if judged[data]:
-            return commit
-    return None
 
 
 class DesiredAbsent(TesseraError):

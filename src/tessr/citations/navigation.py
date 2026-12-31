@@ -29,7 +29,7 @@ from ..foundation.wire import shown_span
 from ..foundation.words import plain
 from ..registries.entries import REMOVED, RETIRED, EntryState, places, removal_admitted
 from ..registries.ledger import ACTIVE, VACATED
-from ..registries.trees import WORKTREE, Tree
+from ..registries.trees import Tree
 from . import check, ignore, naming
 from .brief import NAMED, Cited, Graph, LinkEdge, Span, lead_paragraph, row_meaning
 from .citations import (Citation, ForeignCitation, ForeignName, NameCitation, cited, other_width, padded_line,
@@ -382,7 +382,7 @@ class Classes:
         no routed one where the identity of cited sections refuses its judgement as a whole
         (`identity.history_refusal`): there, `check` locates no refusal at them. The reach's stop, the repository
         and the lists are read only when something is refused, and once per graph (`Graph.history_refusal`,
-        `Graph.ignore_lists`, `Graph.routed_verdicts`): a graph the LSP door keeps answers a repeat with no git
+        `Graph.ignore_list`, `Graph.routed_verdicts`): a graph the LSP door keeps answers a repeat with no git
         process beyond its key's (AC-225). A text with no path reads no ignore list: every entry names a path."""
         if not (refused or foreign) or self.stop is not None:
             return []
@@ -392,7 +392,7 @@ class Classes:
                 return []
         if self.path is None:
             return [*(citation for citation, _ in refused), *(item for item, _ in foreign)]
-        lists = self.graph.ignore_lists(WORKTREE)
+        lists = self.graph.ignore_list
         if not lists.applies:
             return [*(citation for citation, _ in refused), *(item for item, _ in foreign)]
         named = {(path, address) for _, path, address in lists.applies}

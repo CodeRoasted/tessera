@@ -100,12 +100,6 @@ CATALOG: dict[str, Code] = {
          "A file's name is not portable to every OS, or collides with another tracked path of its storage "
          "once case and Unicode normalisation are folded."),
         "docs/user-guide-depth/016-changing-a-registry-in-depth.md#1-file-names-templates-slugs-and-portable-names"),
-    "E-DETECT-MIXED": Code(
-        EXIT_REFUSED,
-        (
-         "tessr setup detect would add its proposal to a configuration change that has not landed, making "
-         "a mixed change check refuses. Nothing is written; land the change in flight first."),
-        "docs/user-guide/015-configuration.md#1-changing-it"),
     "E-DECLARE-PATH": Code(
         EXIT_REFUSED,
         (
@@ -128,12 +122,6 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "tessr setup declare names a folder that a Registry of the working tree is already declared at."),
-        "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
-    "E-DECLARE-MIXED": Code(
-        EXIT_REFUSED,
-        (
-         "tessr setup declare would add a Registry while the working tree's configuration already differs "
-         "from the default branch's by more than the registries it adds. Land that change first."),
         "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
     "E-DECLARE-ASK": Code(
         EXIT_REFUSED,
@@ -791,9 +779,10 @@ CATALOG: dict[str, Code] = {
     "E-ENTRY-UNREGISTERED": Code(
         EXIT_REFUSED,
         (
-         "A staged tree or a commit holds a file its Registry's template numbers that no Ledger row "
-         "records. Adopt it, or relink it if it is a moved Entry's file. A file that is no entry does not belong in "
-         "the folder: move it out, since a number is given for good."),
+         "A staged tree or a commit adds a file to a Registry's folder, or a row to its file, that no Ledger row "
+         "records. A record: adopt it, for good, or relink it if it is a moved Entry's file. Any other document: list "
+         "it in exclude, in the Registry's storage table, in the same commit; it stays in the folder. Where a folder "
+         "mixes both, candidates = \"named\" takes only the files that the template names."),
         "docs/user-guide/007-a-commit-refused.md#5-the-hooks"),
     "E-HOOK-TESSR": Code(
         EXIT_REFUSED,
@@ -874,24 +863,6 @@ CATALOG: dict[str, Code] = {
         (
          "The declared identity baseline is not a first-parent commit of the default branch, does not "
          "descend from the current one, is of a schema this build judges no tree of, or does not judge cleanly."),
-        "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
-    "E-CHECK-RELOCATE": Code(
-        EXIT_REFUSED,
-        (
-         "A tree relocates a Registry's storage and changes something else in the same commit. A "
-         "relocation lands alone."),
-        "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
-    "E-CHECK-DECLARE": Code(
-        EXIT_REFUSED,
-        (
-         "A tree adds or removes a Registry, or changes its title, names, description or prefix, together "
-         "with another change of the configuration. A declaration lands alone."),
-        "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
-    "E-CHECK-FORM": Code(
-        EXIT_REFUSED,
-        (
-         "A tree changes a kept Registry's Document form or Row form together with another change of the "
-         "configuration. A form change lands alone."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
     "E-CHECK-CONFLICT": Code(
         EXIT_REFUSED,

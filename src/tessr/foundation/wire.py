@@ -457,6 +457,26 @@ def level_next(behind: dict[str, str], local_mode: bool) -> str:
     return f"git update-ref {LEDGER_PREFIX}{behind['registry']} {behind['mark']} {behind['view']}" if local_mode else FETCH_NEXT
 
 
+CONFIGURATION_VERBS = ("declares", "redeclares", "edits", "removes", "relocates", "reforms", "changes")
+"""The words of the stamp on what a judged tree's configuration changes, in its order (UGD-7.1.12)."""
+IGNORE_LIST_KEY, DIRECTIVE_KEY = "ignore", "tessr:ignore"
+"""The keys of `configuration.loosens` that are no configuration key: their part names its file in its own words."""
+
+
+def loosened_part(part: dict[str, Any]) -> str:
+    """One part of `configuration.loosens` as `notice[config]` prints it (UGD-7.1.11)."""
+    said = f"{part['key']} {part['change']}"
+    return said if part["files"] is None or part["key"] in (IGNORE_LIST_KEY, DIRECTIVE_KEY) \
+        else f"{said} ({quantity(len(part['files']), 'file', 'files')})"
+
+
+def names_left_out(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """What an answer says of the names that the Ledger does not hold (ADR-23.2.6), None where it says nothing. The
+    `unregistered` of `check` is a list, of files with no number (ADR-8.2)."""
+    left = payload.get("unregistered")
+    return left if isinstance(left, dict) else None
+
+
 def count_next(landed: bool, fetchable: bool) -> str:
     """The `next:` beside a name's number that only counts the rows (ADR-23.2.6): `landed`, whether the default branch
     declares the Global registry; `fetchable`, whether a fetch could bring its Ledger."""

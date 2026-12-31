@@ -312,6 +312,11 @@ def owning_registry(state: DesiredState, path: str) -> Registry | None:
                default=None)
 
 
+PLACING_KEYS = ("path", "kind", "file_name")
+"""The keys of a storage that say where an Entry stands: an adoption beside a change of one waits for its landing
+(ADR-26.2.21)."""
+
+
 def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: list[str]) -> list[str]:
     """The dotted keys `registries.<key>.storage.<name>` of each registry of `keys` whose value differs between the
     Desired state's configuration and the working tree's (`desired`, `worktree`, each the registries file read as
@@ -322,7 +327,7 @@ def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: lis
         return table if isinstance(table, dict) else {}
 
     return sorted((f"registries.{key}.storage.{name}" for key in keys
-                   for name in set(storage(desired, key)) | set(storage(worktree, key))
+                   for name in PLACING_KEYS
                    if storage(desired, key).get(name) != storage(worktree, key).get(name)),
                   key=lambda dotted: dotted.encode("utf-8", "surrogateescape"))
 

@@ -856,16 +856,18 @@ def never_granted(git: Git, state: DesiredState, registry: Registry, head: ledge
 def grantless_projection(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, tree: Tree,
                          floor: int | None, base: str | None, cleared: int | None) -> Initial | None:
     """The projection of a Ledger that has granted no number over `tree` (ADR-8.2): the initial commit convergence
-    would write for it (`initial`), when it decides every candidate of the storage, each adopted at the number its
-    name states; None when it does not, a candidate left unnumbered, a File registry's row refused or repeated, or
-    when computing it refuses, a number stated twice among them: the Ledger is then read as it stands."""
+    would write for it (`initial`), when it decides every number that a candidate of the storage states, each adopted at
+    that number, one with none left as it is; None when it does not, a File registry's row unnumbered, refused or repeated,
+    or when computing it refuses, a number stated twice among them: the Ledger is then read as it stands."""
     try:
         first = initial(git, index, registry, tree, floor, base, state.horizon, cleared=cleared)
     except TesseraError:
         return None
     adopted = {registry.repo_path(row.locator) for row in first.rows if row.state == ledger.ACTIVE}
     judged = judge(git, registry, None, tree, index)
-    if not adopted or any(member not in adopted for member in judged.candidates) or (
+    if not adopted or any(
+            member not in adopted and (registry.is_file or registry.read(registry.locator(member)).kind == NUMBERED)
+            for member in judged.candidates) or (
             judged.rows is not None and (judged.rows.errors or judged.rows.duplicates)):
         return None
     return first
