@@ -2737,7 +2737,7 @@ class DesiredRefused(TesseraError):
         self.branch = branch
         self.remote = remote
 
-    def repair(self, following: str) -> Repair:
+    def repaired_by(self, following: str) -> Repair:
         """What a tree whose own configuration validates repairs, `following` the landing of the repair."""
         first = self.refused[0]
         return Repair(first.code, first.location.removeprefix(REGISTRIES_FILE).lstrip("#:"), following)

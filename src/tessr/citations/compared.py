@@ -17,7 +17,7 @@ from ..config.positions import key_line
 from ..foundation import toml
 from ..foundation.gitio import Git
 from ..foundation.wire import DIRECTIVE_KEY, IGNORE_LIST_KEY
-from ..registries.trees import CommitTree, Tree
+from ..registries.trees import CommitTree, Tree, merge_heads
 from . import ignore
 from .citations import TESSERA_DIR, lines_unread
 from .directives import Directive
@@ -39,11 +39,13 @@ def _parsed(data: bytes | None) -> dict[str, Any]:
 
 
 def left_at(git: Git, tree: Tree, tip: str | None) -> str | None:
-    """The commit where the judged tree left the Default branch, whose commit is `tip`; None where they share none."""
+    """The commit where the judged tree left the Default branch, whose commit is `tip`, a merge in progress read as made;
+    None where they share none."""
     head = tree.commit if tree.commit is not None else git.resolve("HEAD")
     if tip is None or head is None:
         return None
-    return tip if head == tip else git.merge_base(head, tip)
+    merged = () if tree.kind == "commit" else merge_heads(git)
+    return tip if tip in (head, *merged) else git.merge_base(tip, head, *merged)
 
 
 def _defaults(documents: Documents) -> Documents:

@@ -1086,7 +1086,7 @@ def repairing(git: Git, tree: Tree, landed: Landed) -> Repair:
         following = f"commit it on {branch_in_next(landed.branch)}, which lands it"
     else:
         following = land("it", landed.remote, landed.branch)
-    return landed.refused.repair(following)
+    return landed.refused.repaired_by(following)
 
 
 def _beside_desired(git: Git, cache: dict, errors: list[Diagnostic], stated: Any, read: bool) -> list[Diagnostic]:
