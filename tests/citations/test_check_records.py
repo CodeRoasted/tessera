@@ -134,11 +134,11 @@ def test_ac160_records_are_never_rewritten(world):
     assert synced.code == 0, synced.err
     unchanged("sync")
 
-    write_lf(repo / "docs/notes/NOTE-1.md", NOTE_1.replace("## Kept", "## Held"))
-    world.commit_all(repo, "the section Kept is retitled Held")
+    write_lf(repo / "docs/notes/NOTE-1.md", NOTE_1.replace("## Kept", "## Held\n\n### Kept"))
+    world.commit_all(repo, "the section Kept goes under Held")
     planned = [(error["location"].split(":")[0], error["found"], error["expected"]) for error in offered(world, repo)
                if error["rewrites"]]
-    assert planned == [("docs/notes/NOTE-3.md", "NOTE-1.kept", "NOTE-1.held")], planned
+    assert planned == [("docs/notes/NOTE-3.md", "NOTE-1.kept", "NOTE-1.held.kept")], planned
     fixed = world.tessr(repo, "fix", "--json")
     assert fixed.code == 0, fixed.out
     unchanged("fix")
@@ -151,7 +151,8 @@ def test_ac160_records_are_never_rewritten(world):
     migrated = world.tessr(repo, "registry", "migrate", "notes", "--json")
     assert migrated.code == 0, migrated.out
     assert [(item["path"], item["from"], item["to"]) for item in migrated.json()["rewrites"]] == [
-        ("README.md", "NOTE-3.options.option-a", "NOTE-3.option-a")], migrated.out
+        ("README.md", "NOTE-3.options.option-a", "NOTE-3.option-a"),
+        ("docs/notes/NOTE-3.md", "NOTE-1.held.kept", "NOTE-1.kept")], migrated.out
     unchanged("migrate --apply")
     world.git(repo, "checkout", "-q", "--", ".")
 

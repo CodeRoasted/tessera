@@ -169,6 +169,35 @@ def test_the_same_answer_is_given_again_years_later(world):
     assert codes(world, repo, "worktree") == {}
 
 
+def test_an_answer_whose_line_was_taken_off_is_written_as_often_as_it_was_given(world):
+    # refs: AC-57
+    """`One` becomes `Uno`, then `One` again, each answered; the commit that makes it `Uno` once more takes the first line off.
+    That line answers two changes: the command writes it twice, and nothing is asked after it."""
+    repo = cited(world, anchored(("One", "a", "Text one.")), "DEC-1.a", registries=PLAIN)
+    for title in ("Uno", "One"):
+        changed(world, repo, anchored((title, "a", "Text one.")), title)
+        lines = confirm(world, repo, "DEC-1.a")
+        world.commit_all(repo, "answered")
+    write_lf(repo / MOVES, f"{lines[1]}\n")
+    changed(world, repo, anchored(("Uno", "a", "Text one.")), "the same retitle, and a line less")
+    assert codes(world, repo) == {"DEC-1.a": "E-CITE-IDENTITY"}
+    assert confirm(world, repo, "DEC-1.a") == [lines[1], lines[0], lines[0]]
+    assert codes(world, repo, "worktree") == {}
+
+
+def test_an_answer_holds_where_only_a_link_of_the_title_leads_elsewhere(world):
+    # refs: AC-54, AC-57
+    def page(title: str, target: str) -> str:
+        return document((f"{title} [x](http://{target}.example)", "Text one."), TWO)
+    repo = cited(world, page("One", "a"), "DEC-1.1")
+    changed(world, repo, page("Scope", "a"))
+    confirm(world, repo, "DEC-1.1")
+    world.commit_all(repo, "answered")
+    assert codes(world, repo) == {}
+    changed(world, repo, page("Scope", "b"), "the link alone")
+    assert codes(world, repo) == {}
+
+
 def test_a_branch_that_answers_a_question_of_main_ends_it_once_merged(world):
     # refs: AC-57
     """Then `main` gives the title back, and puts another section with the new title at that Address: the same merge asks."""
