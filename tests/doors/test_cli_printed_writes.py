@@ -76,10 +76,6 @@ HELD = {
         "mkdir": (r"\{\}", "with no -p it stops the line where the folder stands: test_check_damaged_twice.py"),
         "mv": (r"\{\} \{\}/", "into the folder that the command before it has made: test_check_damaged_twice.py"),
     },
-    ("registries/adoption.py", "removed_number_error"): {
-        "mkdir": (r"\{\}", "with no -p it stops the line where the folder stands"),
-        "mv": (r"\{\} \{\}/", "into the folder that the command before it has made: test_granting_kept_numbers.py"),
-    },
     (REPAIR, "pack_line"): {
         "git pack-objects": (r"--all --keep-unreachable \{\} < /dev/null", "it writes new files alone"),
         "mv": (r"\{\} \{\}/?", "into the repair's own folder, where mv refuses a pack that is not empty, then to the name that "
