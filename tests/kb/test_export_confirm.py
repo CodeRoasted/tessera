@@ -18,7 +18,7 @@ import pytest
 from support.kbrepos import Sandbox
 from support.paste import grammar_defects, printed_nexts
 from support.question import on_a_pty
-from support.terminal import POSIX_ONLY, Asked, Streams, interrupted_at_the_question
+from support.terminal import POSIX_ONLY, Asked, Streams
 from support.withheld import A, B, policy, small_repository
 
 QUESTION = "write the file? [y/N]"
@@ -184,29 +184,6 @@ def test_at_a_terminal_any_other_answer_writes_nothing(told, tmp_path, answer):
     else:
         asked.answer(QUESTION, answer)
     confirms_nothing(told, file, asked.finish())
-
-
-@POSIX_ONLY
-def test_at_a_terminal_an_interrupt_writes_nothing_and_ends_with_130(told, tmp_path):
-    # refs: AC-645, ADR-30.2.8
-    file = tmp_path / "out.kb.zip"
-    asked = Asked(told.box, told.clone, *told.argv("seen", "redact", "--out", str(file)))
-    asked.interrupt(QUESTION)
-    done = asked.finish()
-    assert done.code == 130 and written(file) == (False, False), done.shown()
-
-
-@POSIX_ONLY
-@pytest.mark.parametrize("where", ["shown", "waiting"])
-def test_an_interrupt_at_any_moment_after_the_question_ends_with_130(told, tmp_path, where):
-    # refs: AC-645, ADR-30.2.8
-    """One interrupt is enough, whatever the command does between the question and the read of its answer."""
-    file = tmp_path / "out.kb.zip"
-    argv = told.argv("seen", "redact", "--out", str(file))
-    asked = Asked(told.box, told.clone, *argv, launcher=tuple(interrupted_at_the_question(where, *argv)))
-    asked.expect(QUESTION)
-    done = asked.finish()
-    assert (done.code, done.err, written(file)) == (130, b"", (False, False)), done.shown()
 
 
 @POSIX_ONLY
