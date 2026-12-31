@@ -19676,7 +19676,7 @@ the commit hook.
 - **An honest move passes.** `git mv -f docs/dec/a.md docs/a.md`, its bytes kept, or edited under the same title: exit 0,
   and `tessr brief DEC-1` answers its own text.
 - **Every small case.** Four paths, five contents (the Entry's document as granted, edited, retitled; another document;
-  another with the same title), two storage paths, and every Default branch reached from these: 55,240,704 cases of a
+  another with the same title), two storage paths, and every Default branch reached from these: 57,299,776 cases of a
   Default branch and a branch squashed to one step, and those reached in two commits or fewer. It fails if one is green
   with `DEC-1` at a document that is not its own, under another title and with no notice; if an exact move is refused;
   or if the `next:` of a refusal leaves one refused. It fails too if the rule is not seen broken when a file that the
