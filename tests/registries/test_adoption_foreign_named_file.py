@@ -1,7 +1,7 @@
-"""AC-174 as amended on 2026-12-07 (ADR-5.2): under `candidates = "all"`, a file whose name states an id of another
-numbering (`eip-1.md` in an `ERC` Registry) is withheld from every adoption of its folder, by `tessr adopt <folder>` and
-by the commit hook, and adopted only by its own path; every report of it says what it states and names both ways out,
-so no `next:` printed for it leads back to the adoption of its folder.
+"""Under `candidates = "all"`, a file whose name holds a number that the declaration does not read (`eip-1.md` in an `ERC`
+Registry, ADR-5.2) is withheld from every adoption of its folder, by `tessr adopt <folder>` and by the commit hook, and
+adopted only by its own path; every report of it says the number and names the ways out, so no `next:` printed for it
+leads back to the adoption of its folder.
 
 The fixture is the case the amendment was read from: the folder `ERCS`, whose records are `erc-{n}.md`, holding
 its own copy of a document of another numbering beside a plain file."""
@@ -35,13 +35,13 @@ OTHERS = {"ERCS/eip-1.md": "# EIP-1 — Purpose\n\nBody.\n", "ERCS/RFC_7231-note
           "ERCS/notes.md": "# Notes\n\nBody.\n"}
 
 
-def withheld(path: str, states: str) -> str:
-    return (f"withheld\t{path}\t(the name states {states}, an id of another numbering; if it is a record of ercs, "
-            "adopt it by its path)")
+def withheld(path: str, number: int) -> str:
+    return f"withheld 1 file of ERCS whose name holds a number that erc-{{n}}.md does not read: {path} holds {number}"
 
 
-def both_ways(path: str) -> str:
-    return f"if it is no record of ercs, exclude it (registries.ercs.storage.exclude); if it is: tessr adopt {path} --plan"
+def ways_out(path: str) -> str:
+    return ('to take each number from its name: candidates = "numbered" in [registries.ercs.storage]; if it is no record: '
+            f"exclude it in registries.ercs.storage.exclude; if it is a record of another number: tessr adopt {path} --plan")
 
 
 def clone_of(world, registries: str = REGISTRIES, others: dict[str, str] = OTHERS) -> Path:
@@ -62,50 +62,51 @@ def test_ac174_the_folders_adoption_withholds_a_name_of_another_numbering_and_ad
     assert plan.code == 0, plan.out + plan.err
     lines = plan.out.splitlines()
     assert "would adopt ERC-722\tERCS/notes.md" in lines, plan.out
-    for line in (withheld("ERCS/eip-1.md", "EIP-1"), withheld("ERCS/RFC_7231-notes.md", "RFC-7231")):
-        assert line in lines and lines.index(line) > lines.index("would adopt ERC-722\tERCS/notes.md"), \
-            f"the withheld line after the adopted ones:\n  expected: {line!r}\n{plan.out}"
+    line = ("withheld 2 files of ERCS whose names hold a number that erc-{n}.md does not read: ERCS/RFC_7231-notes.md holds "
+            "7231, ERCS/eip-1.md holds 1")
+    assert line in lines and lines.index(line) > lines.index("would adopt ERC-722\tERCS/notes.md"), \
+        f"the withheld line after the adopted ones:\n  expected: {line!r}\n{plan.out}"
     assert not any(line.startswith("would adopt ") and "eip-1.md" in line for line in lines), plan.out
     applied = world.tessr(clone, "adopt", "ERCS", "--json")
     assert applied.code == 0, applied.out + applied.err
     answer = applied.json()
     adopted = [(row["id"], row["path"]) for report in answer["registries"] for row in report["adopted"]]
     assert adopted == [("ERC-722", "ERCS/notes.md")], f"ERC-722 alone:\n  actual: {adopted!r}"
-    assert answer["withheld"] == [{"registry": "ercs", "path": "ERCS/RFC_7231-notes.md", "states": "RFC-7231"},
-                                  {"registry": "ercs", "path": "ERCS/eip-1.md", "states": "EIP-1"}], answer["withheld"]
+    assert [(row["registry"], row["path"], row["holds"]) for row in answer["withheld"]] == [
+        ("ercs", "ERCS/RFC_7231-notes.md", 7231), ("ercs", "ERCS/eip-1.md", 1)], answer["withheld"]
     resolved = world.tessr(clone, "resolve", "ERC-723", "--json")
     assert resolved.code != 0, f"no Ledger row for a withheld file:\n{resolved.out}"
 
 
-def test_ac174_check_and_init_name_what_the_name_states_and_both_ways_out(world):
+def test_ac174_check_and_init_name_what_the_name_holds_and_the_ways_out(world):
     clone = clone_of(world, others={"ERCS/eip-1.md": OTHERS["ERCS/eip-1.md"]})
     judged = world.tessr(clone, "check", "--tree", "default", "--json")
     errors = [error for error in judged.json()["errors"] if error["location"] == "ERCS/eip-1.md"]
     assert [error["code"] for error in errors] == ["E-ENTRY-UNREGISTERED"], judged.out
     message, next_ = errors[0]["message"], errors[0]["next"]
-    assert message.endswith("; the name states EIP-1, an id of another numbering"), message
-    assert next_ == both_ways("ERCS/eip-1.md"), f"next:\n  actual:   {next_!r}\n  expected: {both_ways('ERCS/eip-1.md')!r}"
+    assert message.endswith("; its name holds 1"), message
+    assert next_ == ways_out("ERCS/eip-1.md"), f"next:\n  actual:   {next_!r}\n  expected: {ways_out('ERCS/eip-1.md')!r}"
     init = world.tessr(clone, "init")
     shown = init.out + init.err
     lines = shown.splitlines()
     own = [index for index, line in enumerate(lines) if line.startswith("not adopted: ") and "ERCS/eip-1.md" in line]
     assert len(own) == 1, f"one not adopted: line of its own:\n{shown}"
-    assert lines[own[0] + 1].strip() == f"next: {both_ways('ERCS/eip-1.md')}", f"its next: follows it:\n{shown}"
+    assert lines[own[0] + 1].strip() == f"next: {ways_out('ERCS/eip-1.md')}", f"its next: follows it:\n{shown}"
     assert "tessr adopt ERCS --plan" not in shown and "tessr adopt ERCS " not in shown, \
         f"no line leads back to the folder's adoption:\n{shown}"
 
 
-def test_ac174_its_own_path_adopts_it_as_a_name_that_states_no_number(world):
+def test_ac174_its_own_path_adopts_it_at_the_next_number(world):
     clone = clone_of(world)
     plan = world.tessr(clone, "adopt", "ERCS/eip-1.md", "--plan")
     assert plan.code == 0, plan.out + plan.err
-    assert "would adopt ERC-722\tERCS/eip-1.md\t(not numbered: the name states EIP-1)" in plan.out.splitlines(), plan.out
+    assert "would adopt ERC-722\tERCS/eip-1.md\t(not numbered: the name holds 1)" in plan.out.splitlines(), plan.out
     applied = world.tessr(clone, "adopt", "ERCS/eip-1.md", "--json")
     adopted = [(row["id"], row["path"]) for report in applied.json()["registries"] for row in report["adopted"]]
     assert (applied.code, adopted) == (0, [("ERC-722", "ERCS/eip-1.md")]), applied.out
 
 
-def test_ac174_the_commit_hooks_adoption_withholds_it_and_the_commit_is_refused_with_both_ways_out(world, tmp_path):
+def test_ac174_the_commit_hooks_adoption_withholds_it_and_the_commit_is_refused_with_the_ways_out(world, tmp_path):
     policy = REGISTRIES + "\n[policy]\nadopt_on_commit = true\n"
     clone = clone_of(world, policy, {})
     assert world.tessr(clone, "setup", "hooks").code == 0
@@ -114,20 +115,20 @@ def test_ac174_the_commit_hooks_adoption_withholds_it_and_the_commit_is_refused_
     proc = run_bounded(["git", "commit", "-q", "-m", "eip-2"], cwd=clone, env={**world.env, **shim(tmp_path)},
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
     assert proc.returncode != 0, f"the commit is refused:\n{proc.stdout}"
-    assert withheld("ERCS/eip-2.md", "EIP-2") in proc.stdout.splitlines(), proc.stdout
+    assert withheld("ERCS/eip-2.md", 2) in proc.stdout.splitlines(), proc.stdout
     assert "error[E-ENTRY-UNREGISTERED]: ERCS/eip-2.md: " in proc.stdout, proc.stdout
-    assert f"  next: {both_ways('ERCS/eip-2.md')}" in proc.stdout.splitlines(), proc.stdout
+    assert f"  next: {ways_out('ERCS/eip-2.md')}" in proc.stdout.splitlines(), proc.stdout
     resolved = world.tessr(clone, "resolve", "ERC-722", "--json")
     assert resolved.code != 0, f"the hook wrote no row:\n{resolved.out}"
 
 
-def test_ac174_detect_lists_what_it_states_on_its_not_numbered_line(world):
+def test_ac174_detect_lists_what_it_holds_on_its_not_numbered_line(world):
     clone = clone_of(world)
     detected = world.tessr(clone, "setup", "detect", "ercs", "--plan")
     assert detected.code == 0, detected.out + detected.err
     line = [line for line in detected.out.splitlines() if line.startswith("  3 not numbered (")]
-    assert len(line) == 1 and "ERCS/eip-1.md (states EIP-1)" in line[0] \
-        and "ERCS/RFC_7231-notes.md (states RFC-7231)" in line[0], f"the not numbered line:\n{detected.out}"
+    assert len(line) == 1 and "ERCS/eip-1.md (holds 1)" in line[0] \
+        and "ERCS/RFC_7231-notes.md (holds 7231)" in line[0], f"the not numbered line:\n{detected.out}"
 
 
 def test_ac174_under_named_the_file_is_no_candidate_and_nothing_names_it(world):
@@ -146,12 +147,12 @@ def test_ac174_a_drafted_adoption_of_the_folder_withholds_it_too(world):
     drafted = world.tessr(clone, "adopt", "ERCS")
     assert drafted.code == 0, drafted.out + drafted.err
     lines = drafted.out.splitlines()
-    assert withheld("ERCS/eip-1.md", "EIP-1") in lines, f"the drafted adoption names what it withheld:\n{drafted.out}"
+    assert withheld("ERCS/eip-1.md", 1) in lines, f"the drafted adoption names what it withheld:\n{drafted.out}"
     moves = (clone / ".tessera/moves").read_text("utf-8")
     assert "ERCS/notes.md" in moves and "eip-1.md" not in moves, f"no draft line for the withheld file:\n{moves}"
 
 
-def test_ac174_before_its_ledger_exists_the_initialisations_refusal_names_both_ways_out(world):
+def test_ac174_before_its_ledger_exists_the_initialisations_refusal_names_the_ways_out(world):
     repo = world.repo("local")
     world.write_config(repo, REGISTRIES, remote="")
     for rel, text in {**RECORDS, "ERCS/eip-1.md": OTHERS["ERCS/eip-1.md"]}.items():
@@ -162,13 +163,14 @@ def test_ac174_before_its_ledger_exists_the_initialisations_refusal_names_both_w
     errors = judged.json()["errors"]
     assert (judged.code, [error["code"] for error in errors]) == (2, ["E-CHECK-LEDGER"]), judged.out
     assert "ERCS/eip-1.md" in errors[0]["found"] and errors[0]["found"].endswith(
-        "; the name states EIP-1, an id of another numbering"), errors[0]["found"]
-    expected = ("if it is no record of ercs, exclude it (registries.ercs.storage.exclude); if it is: tessr setup "
-                "converge && tessr adopt ERCS/eip-1.md --plan")
+        "; its name holds 1"), errors[0]["found"]
+    expected = ('to take each number from its name: candidates = "numbered" in [registries.ercs.storage]; if it is no record: '
+                "exclude it in registries.ercs.storage.exclude; if it is a record of another number: tessr setup converge && "
+                "tessr adopt ERCS/eip-1.md --plan")
     assert errors[0]["next"] == expected, f"next:\n  actual:   {errors[0]['next']!r}\n  expected: {expected!r}"
 
 
-def test_ac174_a_commit_that_declares_the_registry_names_both_ways_out_before_it_lands(world):
+def test_ac174_a_commit_that_declares_the_registry_names_the_ways_out_before_it_lands(world):
     """AC-135's case: a commit declaring `ercs` beside a landed Registry `dec`, judged by its own configuration."""
     landed = REGISTRIES.replace("[registries.ercs]", "[registries.dec]\nprefix = \"DEC\"\ntitle = \"Decisions\"\n"
                                 "counter_start = 1\n\n[registries.dec.storage]\nkind = \"directory\"\npath = "
@@ -189,7 +191,8 @@ def test_ac174_a_commit_that_declares_the_registry_names_both_ways_out_before_it
     judged = world.tessr(clone, "check", "--tree", commit, "--json")
     errors = judged.json()["errors"]
     assert [error["code"] for error in errors] == ["E-CHECK-LEDGER"], judged.out
-    expected = ("if it is no record of ercs, land the declaration with it in registries.ercs.storage.exclude; if it "
-                "is: land the declaration, then converge and adopt it: tessr setup converge && tessr adopt "
-                "ERCS/eip-1.md --plan")
+    expected = ('to take each number from its name: land the declaration with candidates = "numbered" in '
+                "[registries.ercs.storage]; if it is no record: land it with the file in registries.ercs.storage.exclude; if it "
+                "is a record of another number: land the declaration, then converge and adopt it: tessr setup converge && "
+                "tessr adopt ERCS/eip-1.md --plan")
     assert errors[0]["next"] == expected, f"next:\n  actual:   {errors[0]['next']!r}\n  expected: {expected!r}"

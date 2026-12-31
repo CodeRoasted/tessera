@@ -1697,19 +1697,17 @@ a file.
   | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on <branch> (merge or pull request), and adopt its documents: git fetch <remote> && tessr setup converge && tessr adopt <path>… --plan` |
   | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on <branch> (merge or cherry-pick), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
 
-  Each `git add` also names the documents that the declaration brings, below.
-  `<path>…` is the storage path of each Registry the working tree declares and the default branch, as last fetched,
-  does not, in key order. Committed but not landed, the line is the landing, then the adoption. When the proposal
-  prints a `rename:` line, the `next:` starts `run each rename: line above, then `. `tessr setup converge` asks for the
-  word that starts the Ledger (ADR-2.2) and adopts the numbered files under the numbers they state, then `tessr adopt`
-  plans the others (UG-2.1). The `git fetch` of the other branches' rows is section 2.24.2's.
+  Each `git add` also names the documents that the declaration brings, below. `<path>…` is the storage path of each
+  Registry the working tree declares and the default branch, as last fetched, does not, in key order. Committed but not
+  landed, the line is the landing, then the adoption. `tessr setup converge` asks for the word that starts the Ledger
+  (ADR-2.2) and adopts the numbered files under the numbers they state, then `tessr adopt` plans the others (UG-2.1).
+  The `git fetch` of the other branches' rows is section 2.24.2's.
   - **The line names documents, never a folder.** An agent runs it unread, and on the default branch it pushes. `git add
     <folder>` would publish the `.env` that the folder holds, and for a Registry at the root the whole working tree. A
     declaration **brings** the documents that the default branch, as last fetched, does not hold: the candidates
-    (ADR-5.2) of the registries it adds. `git add` names each one that git shows as untracked or changed, by the name
-    that the `rename:` lines give it, and no other file of the folder: neither its `README.md`, nor an edit under way
-    in a document that has landed. With `--global`, the names file is such a document, whether the command created it
-    or found it untracked.
+    (ADR-5.2) of the registries it adds. `git add` names each one that git shows as untracked or changed, and no other
+    file of the folder: neither its `README.md`, nor an edit under way in a document that has landed. With `--global`,
+    the names file is such a document, whether the command created it or found it untracked.
     - **More than ten.** For a Registry that brings more than ten, `git add` names `"<folder>/*.md"`, or `"*.md"` at the
       root, where that takes fewer operands. `":(exclude)<path>"` follows for each other markdown file under the
       folder that git shows as untracked or changed. Two hundred documents beside a new `README.md` read `git add
@@ -2081,15 +2079,28 @@ marked decided, not built.
   - A proposal is validated before it is written or printed, and a part `setup validate --worktree` would refuse is
     not proposed: an Entry shape with two sections of one title is dropped, its coverage line `shape: not proposed:
     two sections share the title "<title>"`, and `declare` never refuses what it proposed.
-- *Amended* (decided on 2026-12-01, built on 2026-12-02; AC-347, AC-366): **a number two files state bars no template: the
-  template is proposed, and the two files are asked about.** On rust-lang/rfcs, 656 markdown files under `text`, `init`,
-  `setup declare` and `setup detect` kept `{PREFIX}-{n}.md`, which numbers none of them, proposed 647 renames to it, and
-  wrote a `next:` that runs them. `{n:04}-{title}.md` numbers 645 and was barred, with no line saying so, by one pair,
-  `2071-impl-trait-existential-types.md` and `2071-impl-trait-type-alias.md`, which it refused as one number stated
-  twice. Established on 2026-12-01 by removing one file of the pair, after which the template is proposed; the nine
-  files under `text/3392-leadership-council/`, whose names state no number, bar nothing. The pair then surfaced at the
-  first commit, as `E-CHECK-LEDGER` quoting `E-CONVERGE-DUPLICATE`, beside a `notice[config]` whose `next:` pushed the
-  tree just refused.
+- **A doubt about a name is settled at the declaration, by one question for the folder** (AC-673). `init`, `setup
+  declare` and `setup detect` ask it, and no other command does.
+  - **What is asked.** Two files or more hold a number that the proposed template does not read, or the template reads
+    dates of eight digits as numbers. The question shows what was read, the dates first, and the next document's number.
+    A yes writes `candidates = "numbered"`, or, for the dates, the template. Enter, `--defaults` and a run with no
+    terminal write neither, and print one line with the facts and the key. One date holds back the whole template, since
+    a template that reads the other files reads that one too. Once the date is excluded, the template is proposed with
+    no question.
+  - **It is not asked** where the reading would give one number to two files, or at the root. One line says which.
+  - **An agent asks its human** before it writes that key, a `reused` line, or a `tessr relink`, even one that a `next:`
+    prints: each says for good whose a number is.
+  - **One numbered document makes no Registry**: a folder that `init` does not know by name and that holds one is told
+    on one line, never asked about. `docs/adr` is drafted with one record or none, as before.
+  - **What gets no entry is told once**, on one line for a folder: its files that hold a number no Entry has.
+  - **What breaks if this is wrong.** Fifteen records named `adr001-…` to `adr016-…` were adopted under other numbers,
+    and `tessr check` was green.
+- *Amended* (decided on 2026-12-01, built on 2026-12-02; AC-347, AC-366): **a number two files state bars no template:
+  the template is proposed, and the two files are asked about.** On rust-lang/rfcs, 656 markdown files under `text`,
+  `init`, `setup declare` and `setup detect` kept `{PREFIX}-{n}.md`, which numbers none of them. `{n:04}-{title}.md`
+  numbers 645 and was barred, with no line saying so, by one pair, `2071-impl-trait-existential-types.md` and
+  `2071-impl-trait-type-alias.md`, which it refused as one number stated twice. The pair then surfaced at the first
+  commit, as a refusal.
   - **A candidate template numbers neither file of a duplicate, and no longer refuses them.** The files a candidate
     would give one number are its duplicates: `<D>` files, counted apart from the `<N>` it numbers and the `<R>` it
     refuses. A challenger is eligible when `<R>` is 0, it beats the incumbent as before, and `<N>` is greater than
@@ -2100,8 +2111,9 @@ marked decided, not built.
   - **The proposal leaves both files out, and says so.** For each duplicated number the coverage prints, whatever the
     options, `duplicate: <id> is stated by <k> files, none numbered: <path>, <path>`, in the order of the ids; and the
     proposed `exclude` holds each of those files, so the first convergence adopts neither and refuses nothing. No file
-    is chosen for the user: a grant is for good (ADR-2.2), and byte order is no reason to give a number. The number
-    stays free, and the file later taken out of `exclude` is adopted at the number it states (ADR-5.2). Once the
+    is chosen for the user: a grant is for good (ADR-2.2), and byte order is no reason to give a number. No mint
+    gives the number while a file bears it (ADR-2.2), and the file later taken out of `exclude` is adopted at the
+    number it states (ADR-5.2). Once the
     owner names a number's record, by the answer at a terminal or by `--record`, its line reads `only <path> numbered`
     in place of `none numbered` (amended on 2026-12-08, as built): the proposed template then numbers that file alone,
     and the line still lists every file that states the number.
@@ -2174,11 +2186,10 @@ marked decided, not built.
     no number: git mv <second path> <new path>; if one is not: exclude it in registries.<key>.storage.exclude`. A run
     that refuses a tree prints no `notice[config]` that tells its reader to land that tree.
   - **What breaks if this is wrong.** With a duplicate counted as refused, one anomaly in 647 files decides the
-    template, and the `next:` has an adopter rename every record. With one file of the pair chosen for the user, a
-    number is given for good on a guess. With both left as candidates, the question waits for the first commit, where
-    answering it costs a configuration change after the draft was read. A proposed `exclude` hides a record until its
-    owner reads the `duplicate:` line: so that line is printed in every mode, never behind `--verbose` (section
-    2.24.12).
+    template. With one file of the pair chosen for the user, a number is given for good on a guess. With both left as
+    candidates, the question waits for the first commit, where answering it costs a configuration change after the draft
+    was read. A proposed `exclude` hides a record until its owner reads the `duplicate:` line: so that line is printed
+    in every mode, never behind `--verbose` (section 2.24.12).
   - **The User guide, once built.** UGD-2's choice counts `<D>`, and UGD-2's table gains the `duplicate:` and `not
     proposed:` lines.
 - **A prefix nobody declared is named as such.** Built on 2026-11-16. `resolve`, `brief` and the doors refuse an
@@ -2577,9 +2588,9 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   && `, the top an absolute path: `next: cd /home/me/acme && tessr adopt docs/specs --plan`. At the top, no line
   changes. A line of several clauses takes the `cd` in each clause that holds a command, since the reader runs them at
   different times.
-  - **The client writes it, in one place**, on every command line of a text answer: `next:`, `rename:`, and the lines
-    of `setup agents` that load the plugin. It alone knows where it was run. Section 2.24.7's grammar says where each
-    command starts, at the start of a clause or after its last `: `. No producer of a line knows of it.
+  - **The client writes it, in one place**, on every command line of a text answer: `next:`, and the lines of `setup
+    agents` that load the plugin. It alone knows where it was run. Section 2.24.7's grammar says where each command
+    starts, at the start of a clause or after its last `: `. No producer of a line knows of it.
   - **Where the reader stands** is the folder the client was run in. Git runs a hook, and an alias such as `!tessr
     status`, at the top, and puts the folder where its command was typed in `GIT_PREFIX`: the client reads it there. In
     a folder above its clone (ADR-37.2.3), the top is the clone's.
@@ -2822,9 +2833,9 @@ RUL-167.5, as `init` asks (ADR-26.2.23). Built on 2026-11-18.
     system fetch` it cannot repeat say "may have been granted since the last fetch", which stays true. Its `found`
     follows the message: `ADR-9 above this clone's ledger view at counter 2`, with `; it may have been granted` before a
     fetch alone.
-  - `setup detect`'s line for a file another template numbers names both templates: `numbered 7 by
-    {PREFIX}-{n}.md, not by the proposed {PREFIX}-{n:03}.md`. It compared against the proposed template, so "a template
-    this registry does not declare" was false where the Registry declares it.
+  - `setup detect`'s line for a file another template numbers names both templates: `docs/adr/ADR-5-retry.md (holds 5)`,
+    then `numbered 5 by {PREFIX}-{n}-{title}.md, not by the proposed {PREFIX}-{n}.md`. It compared against the proposed
+    template, so "a template this registry does not declare" was false where the Registry declares it.
   - `fix --plan`'s configuration line reads `; tightened by the working tree: <key>, …`, `the staged tree` for the
     staged tree, never "the worktree tree".
   - The `offset` refusal of `/v1/brief` names every list `list` takes: `name the list it reads with list, one of
@@ -3556,7 +3567,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | | Code, and where its text is written | Before | Ruled |
     |---|---|---|---|
     | 1 | `notice[view]` of `status`, `claim_next` in engine/service.py, its command from `claim` in citations/resolution.py | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions` | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions --plan`; with no merge, the same, from `tessr adopt` |
-    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; after detection's renames, `run each rename: line above; then: ` before it, as built; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: git fetch origin && tessr setup converge && tessr adopt docs/adr --plan`, and the same last clause |
+    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: git fetch origin && tessr setup converge && tessr adopt docs/adr --plan`, and the same last clause |
     | 3 | `E-MINT-EXISTS`, engine/service.py's mint | `move the file away, or adopt it: tessr adopt docs/notes/plan.md` | `move the file away, or adopt it: tessr adopt docs/notes/plan.md --plan`; it stays in the list of texts not reduced |
     | 4 | `E-ADOPT-KNOWN`, a retired Entry's file, registries/adoption.py | `the file is SPEC-2, retired: to give the document a new number, rename it and adopt it under its new name: git mv <file> <new name> && tessr adopt <new name>; then land the move, and name its successor: tessr retire SPEC-2 --by <its new id>` | the same, `tessr adopt <new name> --plan`; with a successor recorded, `rename it, adopt it under its new name and land the move: git mv <file> <new name> && tessr adopt <new name> --plan` |
     | 5 | `E-ADOPT-KNOWN`, the file at its Entry's recorded path, registries/adoption.py | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, git mv it to a name of its own and adopt it there` | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, rename it and adopt it there: git mv <file> <new name> && tessr adopt <new name> --plan`, `mv` for a file the git index does not hold |
@@ -3605,7 +3616,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 - *Amended* (decided on 2026-12-01, built on 2026-12-01): **an alternative that ends on a command is a conditional
   choice, and no clause offers one.** A reader runs the command a clause ends on, so a clause whose words offer an
   alternative, `A, or B: <command>`, runs branch B for every reader. The package held 23 such texts on 2026-12-01,
-  `E-ADOPT-NAME-NUMBER`'s among them, whose clauses opened with `or `, six of them printed by the guide. Each is a
+  whose clauses opened with `or `, six of them printed by the guide. Each is a
   choice: one clause per route, each opening with its condition, `if <condition>: `
   or `to <end>: `, then the route's command or its words. A route that two steps make keeps its command last, the
   steps before it in its words. The conditions are the writer's knowledge, which no input the engine reads holds;
@@ -3625,7 +3636,6 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | 7 | `E-ENTRY-UNBOUND`, a global Entry, registries/names.py | `restore its row in a declaring file, or retire the entry: tessr retire {id}` | `to keep it: restore its row in a declaring file; to end it, drafted: tessr retire {id}`; for a Registry's table, `restore its registry in .tessera/registries.toml` |
     | 8 | `E-LINK-TARGET`, a target `.gitignore` excludes, citations/links.py | `if every clone holds it beside the repository, list its pattern in links.untracked; else link a tracked file, or track it: git add -f sibling/README.md` | `if it belongs in the repository: git add -f sibling/README.md; if every clone holds it beside the repository: list its pattern in links.untracked; if neither: link a tracked file` |
     | 9 | `E-ENTRY-UNREGISTERED`, a removed Entry's file or row, citations/check.py | `TK-1 was removed by commit 8c329f8a8354: delete this row, or reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"` | `if its work is done: delete this row; if it goes on, reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"`; the removing commit stays in the finding's `found` |
-    | 10 | `E-ADOPT-NAME-NUMBER`, registries/adoption.py | `to adopt it as DEC-9, the number its name states: mv … && tessr adopt … --plan; or declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect once .tessera/registries.toml lands on the default branch; or exclude it (registries.decisions.storage.exclude)` | `to adopt it as DEC-9, the number its name states: mv … && tessr adopt … --plan; to number every such file by its name: declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect once .tessera/registries.toml lands on the default branch; if it is no record: exclude it in registries.decisions.storage.exclude`, the middle clause only where the template is offered today |
     | 11 | `E-NAME-RELEASED`, registries/names.py | `a released name is never bound again: remove "{name}" from the row, or merge the branch whose rows no longer declare it: git merge {merged}` | `if this branch has not merged the release yet: git merge {merged}; if you declared it since: remove "{name}" from the row, since a released name is never bound again` |
     | 12 | `E-DECLARE-PATH`, the Global registry's file, engine/service.py | `add a table whose header row is \| Name \| Aliases \| Meaning \| to {path}, or name the column that holds the names: tessr setup declare {path} --global --column <header>` | `if a table there names its rows in another column: tessr setup declare {path} --global --column <header>; if it holds none: add a table whose header row is \| Name \| Aliases \| Meaning \| to {path}` |
     | 13 | `E-INIT-EXISTS`, engine/service.py | `edit .tessera/registries.toml by hand, or set up the configuration already there: tessr init` | `to set up the configuration already there: tessr init; to change it: edit .tessera/registries.toml by hand` |
@@ -3985,8 +3995,7 @@ that barred another, and the findings the declaration brought, stood among them.
   count is 1. `--verbose` prints today's line per file in their place.
 - **A line that names a defect, asks a decision or is run is never counted away.** The template line, `duplicate:` and
   `not proposed:` (section 2.21), `hint:`, `not candidates:`, each proposed `exclude` file, the form lines, the debt
-  line and its questions, and every `next:` print with the option and without it. So does each `rename:` line: it is a
-  command the `next:` has its reader run, and a command behind an option is not run.
+  line and its questions, and every `next:` print with the option and without it.
 - **The Entry shape is proposed on request.** `tessr setup detect [<registry>…] --shape` proposes the Entry shape of a
   Registry that declares none, by the rules of UG-14.1: its `shape` table in the diff, its `shape:` lines in the
   coverage. Without `--shape`, `setup detect`, `setup declare` and `init` propose and write no `shape` table for such a
@@ -4863,6 +4872,8 @@ which change only where their output is quoted.
 - AC-344 — setup detect refuses a write that would make the working tree's configuration a change the gate refuses
 - AC-348 — A changed configuration names the agent files it leaves stale
 - AC-349 — An Address in a prefix no Registry declares is refused as such, its next line the declaration
+- AC-673 — A declaration asks once for a folder whether its names give the numbers, and shows what it read
+- AC-674 — Before the first numbers are started, a number that only the history bears is named
 - AC-366 — tessr init asks on a terminal: each drafted line is a default the user confirms or changes, every answer is checked where it is given, and the same answers write the same file
 - AC-367 — tessr init with no terminal refuses to decide for the user, --plan prints the proposal and the bytes it would write, and --defaults accepts every default
 - AC-368 — tessr fix and fix --plan print what they rewrite and a count of what they leave, never the findings

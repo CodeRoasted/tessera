@@ -139,7 +139,7 @@ def test_ac279_a_file_the_declared_exclude_covers_is_judged_by_no_candidate_temp
     (bare, bare_human), (old, old_human) = plan(world, without), plan(world, within)
     for payload, human in ((bare, bare_human), (old, old_human)):
         report = report_of(payload)
-        assert (report["template"], report["renames"], report["withheld"]) == ("{n:04}-{title}.md", [], []), report
+        assert report["template"] == "{n:04}-{title}.md", report
         assert not [line for line in human if line.lstrip().startswith("rename")], "\n".join(human)
     assert old["diff"] == bare["diff"], f"old/003-old.md swayed the proposal:\n{old['diff']}\n---\n{bare['diff']}"
     assert f"+file_name = {PADDED}" in bare["diff"].splitlines(), bare["diff"]
