@@ -1980,7 +1980,7 @@ not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the con
 stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b
 ```
 
-#### 2.11.3. An absent Ledger judged as its initialisation
+#### 2.11.3. An absent Ledger and the exit code
 
 When the ledgers were fetched and a declared Registry's Ledger is still absent, `check` judges that Registry as `tessr
 setup converge` would first write it, or, where that does not decide everything, exits 2, `E-CHECK-LEDGER` (section
