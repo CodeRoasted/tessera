@@ -179,7 +179,8 @@ with, including on the commits that change the configuration itself.
     the tree's own configuration says which files are candidates, and the earlier one only whether one is refused. Its
     Citations and its links are judged as any file's.
   - **Only a file with no claim on a number is told.** One that states a number an Entry holds, that takes an Entry's
-    place, or whose name the template refuses, keeps its finding. So does a Citation of a number that it states.
+    place, or whose name the template refuses, keeps its finding. So does a Citation of a number that it states. A name that holds a number the declaration does
+    not read is no such claim, and its line is the choice of AC-672.
   - The commit hook's adoption, where the policy is on, takes the candidates that the commit adds or changes, and no
     other: a number is for good. A file that the same commit excludes is no candidate, and gets none.
   - **What breaks if this is wrong.** A file landed past the hook and CI is told at each run, and never refused again. A

@@ -2220,8 +2220,8 @@ touch gets none, though `check` tells it (section 1.6.2). It adopts none that an
 - every candidate of a Registry holding an unbound Entry, because a file moved and edited in one step is that Entry's to
   `relink`;
 - every exact move of a retired Entry's file;
-- every candidate whose name states an id of another numbering, such as `eip-1.md` in an `ERC` Registry, which only its
-  own path adopts (UGD-16.1.2.3).
+- every candidate whose name holds a number that the template does not read, such as `eip-1.md` in an `ERC` Registry,
+  which only its own path adopts (UGD-16.1.2.3).
 
 Six more groups are withheld:
 
@@ -2234,10 +2234,10 @@ Six more groups are withheld:
 - A file that can be the document of an Entry whose own file holds another text (UGD-9.3.8).
 - A file your branch did not create, that the Default branch changed since: merge that branch first (UGD-9.3.7).
 
-Each withheld candidate is printed after the `adopted` lines, in path order. No Ledger row is written for it, and the
+Each withheld candidate is printed after the `adopted` lines, in path order, those whose names hold a number on one line
+for each folder. No Ledger row is written for it, and the
 step exits 0. `check` then refuses the commit, with a `next:` naming `relink`, the move back (`tessr help relink`) or
-the merge of the Default branch, or, for a name that states another numbering's id, the exclusion or the adoption by its
-path.
+the merge of the Default branch, or, for a name that holds a number, the choice of UGD-16.1.2.3.
 
 | Case | The line printed | Its `--json` item |
 |---|---|---|
@@ -2249,7 +2249,7 @@ path.
 | another document stands at an Entry's place (UGD-9.1) | `withheld<TAB><path><TAB>(another document at the place of COIN-3)` | `{"registry", "path", "place"}` |
 | a shallow clone | `withheld<TAB><path><TAB>(git cannot prove which entry it is: this clone is shallow)` | `{"registry", "path", "unproven"}` |
 | the commit changes the storage | `withheld<TAB>technical_docs/adr/003-c.md<TAB>(the commit changes registries.decisions.storage; adopt it once the change lands)` | `{"registry", "path", "storage"}` |
-| the name states another numbering's id | `withheld<TAB>ERCS/eip-2.md<TAB>(the name states EIP-2, an id of another numbering; if it is a record of ercs, adopt it by its path)` | `{"registry", "path", "states"}` |
+| the name holds a number that the template does not read | `withheld 1 file of ERCS whose name holds a number that erc-{n}.md does not read: ERCS/eip-2.md holds 2`, then its `next:` | `{"registry", "path", "holds", "folder", "template", "next"}` |
 
 `--json` lists them under `withheld`, a key present only when one is withheld. `nothing to adopt` is printed only when
 nothing is adopted or withheld.

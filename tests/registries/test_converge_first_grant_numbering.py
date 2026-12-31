@@ -271,14 +271,14 @@ def test_ac464_init_states_the_other_numbering_in_its_proposal_and_its_next(worl
 
 def test_ac464_a_file_the_registry_numbers_is_its_own_numbering_never_evidence(world):
     """A file of the Registry's own folder that its template numbers is no other numbering (ADR-2.2): written in the
-    working tree beside an unnumbered one, the first mint meets it at the path of the number it expects,
-    `E-MINT-EXISTS`, never `E-MINT-NUMBERING`."""
+    working tree beside an unnumbered one, the first mint passes over the number that its name holds,
+    and is never refused `E-MINT-NUMBERING`."""
     repo, _ = remote_clone(world, "own", {"README.md": "# Own\n"})
     write_lf(repo / "docs/dec/DEC-1.md", "# DEC-1 — One\n")
     write_lf(repo / "docs/dec/DEC-2.md", "# DEC-2 — Two\n")
     write_lf(repo / "docs/dec/notes.md", "# Notes\n")
     planned = world.tessr(repo, "mint", "dec", "Two", "--plan")
-    assert planned.code == 1 and "error[E-MINT-EXISTS]" in planned.err, shown(planned)
+    assert planned.code == 0 and planned.out.startswith("would mint DEC-3\tdocs/dec/DEC-3.md\n"), shown(planned)
 
 
 def test_ac464_the_files_that_a_next_does_not_repeat_are_each_named_above_it(world):

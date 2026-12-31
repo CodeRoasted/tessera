@@ -201,7 +201,7 @@ def test_ac338_convergence_writes_the_projected_commit_and_the_removed_numbers_s
 
     minted = world.tessr(clone, "mint", "notes", "Next", "--json")
     assert minted.code == 0 and minted.json()["id"] == "NOTE-109", minted.out + minted.err
-    write_lf(clone / "docs/notes/NOTE-13.md", NOTE.format(n=13))
+    write_lf(clone / "docs/notes/NOTE-13.md", "# Another document\n\nWith a text of its own.\n")
     adopted = world.tessr(clone, "adopt", "docs/notes/NOTE-13.md")
     assert adopted.code == 1 and "E-ADOPT-NUMBER-TAKEN" in adopted.err, adopted.out + adopted.err
     (clone / "docs/notes/NOTE-13.md").unlink()

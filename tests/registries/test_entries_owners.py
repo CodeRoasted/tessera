@@ -215,7 +215,8 @@ def test_ac25_a_row_stating_an_unbound_entrys_number_names_relink(world):
     refused = world.tessr(clone, "adopt", "docs/chores.md", "--json")
     errors = refused_errors(refused)
     assert (refused.code, [error["code"] for error in errors]) == (1, ["E-ADOPT-NUMBER-TAKEN"]), refused.out
-    assert errors[0]["next"] == "tessr relink CHORE-1 docs/chores.md#CHORE-1", errors[0]
+    assert errors[0]["next"] == ("if this row is CHORE-1, rewritten: tessr relink CHORE-1 docs/chores.md#CHORE-1; if it is "
+                                 "a new row: change its key, then adopt it"), errors[0]
 
 
 def test_ac25_known_retired_file_names_the_new_number_route(world):
@@ -258,7 +259,9 @@ def test_ac25_number_taken_names_relink_only_for_an_unbound_entry(world):
     move_and_edit(world, clone, "docs/spec/SPEC-2-two.md", "docs/spec/SPEC-2-second.md")
     error = one_error(world.tessr(clone, "adopt", "docs/spec/SPEC-2-second.md", "--json"), "E-ADOPT-NUMBER-TAKEN",
                       "docs/spec/SPEC-2-second.md")
-    assert error["next"] == "tessr relink SPEC-2 docs/spec/SPEC-2-second.md", error
+    assert error["next"] == ("if this file is SPEC-2, rewritten: tessr relink SPEC-2 docs/spec/SPEC-2-second.md; if it is a "
+                             "new record: git mv docs/spec/SPEC-2-second.md docs/spec/another.md && tessr adopt "
+                             "docs/spec/another.md --plan"), error
 
     other = world.clone(remote, "other")
     assert world.tessr(other, "mint", "spec", "Elsewhere", "--json").json()["id"] == "SPEC-5"

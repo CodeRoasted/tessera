@@ -28,8 +28,8 @@ from ..foundation import clonefiles, ownfiles, toml
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
-from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, BoundTemplate, Folded, check as check_name_template, fold_key,
-                       parse_template, unportable)
+from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, BoundTemplate, Folded, Outcome, check as check_name_template,
+                       fold_key, number_in, parse_template, unportable)
 
 STORAGE_KEYS = ("kind", "path", "file_name", "exclude", "candidates", "include")
 SCHEMA_VERSION = 15
@@ -74,8 +74,10 @@ RESERVED_FOLDERS = (".git", ".tessera")
 """The folders whose content is no document a registry may hold: git's, and Tessera's configuration."""
 CANDIDATES_ALL = "all"
 CANDIDATES_NAMED = "named"
-"""A directory storage's `candidates` (ADR-5.2): every markdown file under its path (`"all"`, the default), or exactly
-the files its file-name template names (`"named"`), the only rule a storage at the root takes."""
+CANDIDATES_NUMBERED = "numbered"
+"""A directory storage's `candidates` (ADR-5.2): every markdown file under its path (`"all"`, the default), exactly the
+files its file-name template names (`"named"`), the only rule a storage at the root takes, or every markdown file whose
+name holds a number in any form (`"numbered"`)."""
 DURABLE = "durable"
 TEMPORARY = "temporary"
 ROW_KEYS = {HEADING: ("level", "syntax"), TABLE: ("column", "key", "title_column")}
@@ -816,7 +818,8 @@ def _candidate_reader(decl: Any, storage: dict[str, Any], flagged: set[str], key
     patterns = tuple(pattern for pattern in (exclude if isinstance(exclude, list) else ())
                      if isinstance(pattern, str) and wildmatch.check(pattern) is None)
     return make_registry(key, decl["prefix"], "", 1, storage["path"], template.source, exclude=patterns,
-                         candidates=CANDIDATES_NAMED if storage.get("candidates") == CANDIDATES_NAMED else CANDIDATES_ALL)
+                         candidates=storage["candidates"] if storage.get("candidates") in (CANDIDATES_NAMED, CANDIDATES_NUMBERED)
+                         else CANDIDATES_ALL)
 
 
 def _holds(folded: str, path: str, storage: dict[str, Any], holder: Registry | None) -> bool:
@@ -1358,8 +1361,8 @@ class Registry:
     names: tuple[str, ...] = ()
     description: str | None = None
     candidates: str = CANDIDATES_ALL
-    """Which files under a directory storage are candidates (ADR-5.2): every markdown file (`"all"`), or exactly the
-    files its file-name template names (`"named"`)."""
+    """Which files under a directory storage are candidates (ADR-5.2): every markdown file (`"all"`), exactly the files its
+    file-name template names (`"named"`), or those whose name holds a number in any form (`"numbered"`)."""
     include: tuple[str, ...] = ()
     """`storage.include` (ADR-26.2.26.3): exact paths relative to the storage path, each a candidate whatever
     `candidates` and the names of `NEVER_ENTRIES` say, so long as it is a markdown file the tree holds."""
@@ -1439,8 +1442,41 @@ class Registry:
 
     @property
     def named(self) -> bool:
+        """Whether a directory registry's candidates are only files whose names the declaration reads (ADR-5.2)."""
+        return self.candidates != CANDIDATES_ALL
+
+    @property
+    def by_template(self) -> bool:
         """Whether a directory registry's candidates are exactly the files its template names (ADR-5.2)."""
         return self.candidates == CANDIDATES_NAMED
+
+    def read(self, locator: str) -> Outcome:
+        """What the declaration reads in the name of the file at `locator` (ADR-4.2, *The number a document bears*): the
+        file-name template first, then, under `candidates = "numbered"`, the number that the name holds in any form. The
+        one reader of a declared name."""
+        read = self.template.parse(locator)
+        if self.candidates != CANDIDATES_NUMBERED or read.kind == NUMBERED:
+            return read
+        digits = number_in(self.prefixes, locator)
+        return Outcome(NOT_NUMBERED, None, read.digits, read.dated) if digits is None else \
+            Outcome(NUMBERED, number_of(digits), digits)
+
+    def bears(self, locator: str) -> int | None:
+        """The number that the document at `locator` bears, None for none."""
+        return self.read(locator).number
+
+    def set_aside(self, locator: str) -> int | None:
+        """The number that `candidates = "numbered"` reads and the file-name template does not in the name at `locator`, where
+        a Ledger row records a document: one adopted under another number before that declaration keeps it (ADR-5.2)."""
+        return self.bears(locator) if self.template.parse(locator).kind == NOT_NUMBERED else None
+
+    def unread(self, path: str) -> int | None:
+        """The number that the name of the candidate at `path` holds and that the declaration does not read, None for none
+        (ADR-5.2): nothing says whether it is the document's."""
+        if self.is_file or self.named or self.read(self.locator(path)).kind != NOT_NUMBERED:
+            return None
+        digits = number_in(self.prefixes, self.locator(path))
+        return None if digits is None else number_of(digits)
 
     def locator(self, path: str) -> str:
         """The path of a file below the storage directory, `/`-separated, a path itself at the root; for a file
@@ -1463,9 +1499,9 @@ class Registry:
         return path.startswith(self.path + "/")
 
     def template_names(self, path: str) -> bool:
-        """Whether the file-name template names the file at `path` under the storage directory, its digits written
-        its way or not, a date lead aside (UGD-16.1, step 2): a candidate of a `"named"` storage (ADR-5.2)."""
-        return self.template.parse(self.locator(path)).kind != NOT_NUMBERED
+        """Whether the declaration names the file at `path` under the storage directory, its digits written the template's
+        way or not, a date lead aside (UGD-16.1, step 2): a candidate of a `"named"` or a `"numbered"` storage (ADR-5.2)."""
+        return self.read(self.locator(path)).kind != NOT_NUMBERED
 
     def included(self, path: str) -> bool:
         """Whether `storage.include` lists the repository path `path` (ADR-26.2.26.3), byte for byte below the
@@ -1494,7 +1530,7 @@ class Registry:
         the template does not number (ADR-5.2): no candidate, whatever the `exclude` list says. A file the template
         numbers, `{PREFIX}-{n:03}-{title}/README.md` among them, is a candidate as any other."""
         return (not self.is_file and path.rsplit("/", 1)[-1] in NEVER_ENTRIES
-                and self.template.parse(self.locator(path)).kind != NUMBERED and not self.included(path))
+                and self.read(self.locator(path)).kind != NUMBERED and not self.included(path))
 
     def follows(self, path: str) -> bool:
         """Whether an exact move of an Entry's file to `path` is followed: to a candidate, and, under
@@ -1554,32 +1590,6 @@ class Registry:
         """What a mint writes into the entry file of `number`: its heading, then its shape's skeleton, a
         `granted` field filled with `granted`."""
         return entry_text(self.entry_id(number), title) + skeleton(self.shape, granted, self.entry_id(number), self.form).encode("utf-8")
-
-
-_FOREIGN_ID = re.compile(r"(?P<letters>[A-Za-z][A-Za-z0-9]{0,7})[-_ ](?P<digits>[0-9]+)(?:\.md|[-_ ].+\.md)",
-                         re.DOTALL)
-"""A name that states an id (ADR-5.2): 1 to 8 ASCII letters and digits, the first a letter, then `-`, `_` or a space,
-then digits, then `.md`, or `-`, `_` or a space, a title and `.md`."""
-
-
-def states_foreign(registry: Registry, path: str) -> str | None:
-    """The id of another numbering the name of the candidate at `path` states (ADR-5.2): under `candidates = "all"`,
-    a name the template does not number that reads as `_FOREIGN_ID`, its letters written all in uppercase or all in
-    lowercase, its digits reading a number of 1 or more, its letters, uppercased, neither `registry`'s prefix nor a
-    Former prefix of it (such a name keeps the rules of `states_prefix`); the id as `<LETTERS>-<n>` (`eip-1.md` states
-    `EIP-1`, `RFC_7231-notes.md` `RFC-7231`). The rule reads the name alone, so `part-2.md` and `utf-8.md` state an
-    id too: such a file is withheld from the adoption of its folder, never refused, and its own path adopts it. None
-    for any other name, under `"named"`, and for a File registry."""
-    if registry.is_file or registry.named or registry.template.parse(registry.locator(path)).kind != NOT_NUMBERED:
-        return None
-    match = _FOREIGN_ID.fullmatch(path.rsplit("/", 1)[-1])
-    if match is None:
-        return None
-    letters, number = match.group("letters"), number_of(match.group("digits"))
-    if number is None or letters not in (letters.upper(), letters.lower()) or number < 1 \
-            or letters.upper() in {prefix.upper() for prefix in registry.prefixes}:
-        return None
-    return f"{letters.upper()}-{number}"
 
 
 def make_registry(key: str, prefix: str, title: str, counter_start: int, path: str,
@@ -2480,18 +2490,13 @@ class Bringing:
 
 
 def bringing(git: Git, registries: Iterable[Registry], remote: str, branch: str,
-             renames: Iterable[dict[str, Any]] = (), files: Iterable[str] = ()) -> Bringing:
-    """What the declaration of `registries` brings (ADR-26.2.19): their candidates in the working tree, each by the
-    name its rename in `renames` gives it, that the default branch `branch`, as last fetched, does not hold, and those
+             files: Iterable[str] = ()) -> Bringing:
+    """What the declaration of `registries` brings (ADR-26.2.19): their candidates in the working tree
+    that the default branch `branch`, as last fetched, does not hold, and those
     of `files`, each the one file a registry is kept in. Before a first commit, which holds everything (ADR-8.2), none
     lands first."""
     index = changes(git)
-    renames = list(renames)
-    renamed = {rename["from"]: rename["to"] for rename in renames}
     head = git.resolve("HEAD")
-    specs = {f"{head}:{rename['from']}": rename for rename in renames if head is not None and rename["tracked"]}
-    gone = {**index.renamed, **{specs[spec]["to"]: specs[spec]["from"]
-                                for spec, found in git.object_ids(list(specs)).items() if found is not None}}
     first: Documents = []
     beside: Documents = []
     refused: list[str] = []
@@ -2500,21 +2505,20 @@ def bringing(git: Git, registries: Iterable[Registry], remote: str, branch: str,
     single = [path for path in files if path in index.changed]
     tip = git.resolve(source_ref(branch, remote)) if directories or single else None
     held = set(_listed(git, "ls-tree", "-r", "-z", "--name-only", "--full-tree", tip)) if tip else set()
-    standing = {renamed.get(path, path): path for path in _listed(
-        git, "ls-files", "-z", "--cached", "--others", "--exclude-standard")} if directories else {}
-    names = sorted(standing.keys() - held, key=lambda path: path.encode("utf-8", "surrogateescape"))
+    standing = set(_listed(git, "ls-files", "-z", "--cached", "--others", "--exclude-standard")) if directories else set()
+    names = sorted(standing - held, key=lambda path: path.encode("utf-8", "surrogateescape"))
     for registry in directories:
-        own = [name for name in names if registry.is_candidate(name) and clonefiles.leads_to_file(git.worktree / standing[name])]
+        own = [name for name in names if registry.is_candidate(name) and clonefiles.leads_to_file(git.worktree / name)]
         if not own:
             continue
-        waits = any(registry.template.parse(registry.locator(name)).kind != NUMBERED for name in own)
+        waits = any(registry.read(registry.locator(name)).kind != NUMBERED for name in own)
         (first if waits and head is not None else beside).append((registry, own))
         files = Folded(path for path in standing if registry.at_root or path.startswith(f"{registry.path}/"))
         refused += [name for name in own if unportable(registry.locator(name)) is not None
                     or any(other in held or other < name for other in files.collisions(name))]
-    documents = _to_commit(beside, index, renamed, gone)
+    documents = _to_commit(beside, index)
     single = [path for path in single if path not in held]
-    return Bringing(index, _to_commit(first, index, renamed, gone) if first else None,
+    return Bringing(index, _to_commit(first, index) if first else None,
                     replace(documents, named=(*documents.named, *map(literal, single)),
                             paths=documents.paths | set(single)), tuple(refused))
 
@@ -2523,16 +2527,15 @@ def _listed(git: Git, *command: str) -> list[str]:
     return [record.decode("utf-8", "surrogateescape") for record in git.check(*command).stdout.split(b"\0") if record]
 
 
-def _to_commit(brought: Documents, index: Changes, renamed: dict[str, str], gone: dict[str, str]) -> Files:
+def _to_commit(brought: Documents, index: Changes) -> Files:
     """What a declaration's `git add` names of the documents `brought` (ADR-26.2.19): each one that git shows untracked
-    or changed in `index`, or that a rename still to run names; for a Registry that brings more than
+    or changed in `index`; for a Registry that brings more than
     `NAMED_DOCUMENTS`, the pattern of its folder's markdown files, less every other one git shows so, where that
-    takes fewer operands. `gone`, the name in `HEAD` of each document whose rename the index holds or will hold."""
-    targets = set(renamed.values())
-    pending = [(registry, names, [name for name in names if name in index.changed or name in targets])
-               for registry, names in brought]
+    takes fewer operands. Each document whose rename the index holds comes with its name in `HEAD`."""
+    gone = index.renamed
+    pending = [(registry, names, [name for name in names if name in index.changed]) for registry, names in brought]
     paths = frozenset(name for _, _, changed in pending for name in changed)
-    left = paths | gone.keys() | set(gone.values()) | renamed.keys()
+    left = paths | gone.keys() | set(gone.values())
     others = sorted((path for path in index.changed - left if path.endswith(CANDIDATE_SUFFIX)),
                     key=lambda path: path.encode("utf-8", "surrogateescape"))
     named: list[str] = []

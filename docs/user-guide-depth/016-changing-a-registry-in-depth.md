@@ -89,22 +89,24 @@ Under `candidates = "all"` (UGD-15) the file is still a candidate of the Registr
 while you draft. The commit hook and `tessr check --tree staged` refuse it with `E-ENTRY-UNREGISTERED` until you adopt
 it under a new number (UG-2.1), or exclude it with `storage.exclude`.
 
-A name may state an id of another numbering: 1 to 8 ASCII letters and digits, the first a letter, all in uppercase or
-all in lowercase, then `-`, `_` or a space, then a number of 1 or more, then `.md` or a separator, a title and `.md`,
-the letters being neither the Registry's prefix nor a Former prefix of it. `eip-1.md` in an `ERC` Registry states
-`EIP-1`, and `RFC_7231-notes.md` states `RFC-7231`. Such a file is adopted only by its own path:
+A name may still hold a number: under `erc-{n}.md`, `eip-1.md` holds 1 and `RFC_7231-notes.md` holds 7231. Nothing says
+whether it is the document's, so Tessera never takes it away in silence. Such a file is adopted only by its own path:
 
-- `tessr adopt <folder>` and the commit hook's adoption pass over it, write no row for it, and print it after their
-  `adopted` lines: `withheld<TAB>ERCS/eip-1.md<TAB>(the name states EIP-1, an id of another numbering; if it is a
-  record of ercs, adopt it by its path)`. `--json` lists it under `withheld` as `{"registry", "path", "states"}`.
+- `tessr adopt <folder>` and the commit hook's adoption leave it aside and write no row for it. One line names the
+  first three such files of a folder: `withheld 2 files of ERCS whose names hold a number that erc-{n}.md does not read:
+  ERCS/RFC_7231-notes.md holds 7231, ERCS/eip-1.md holds 1`. `--json` lists each under `withheld` as `{"registry",
+  "path", "holds", "folder", "template", "next"}`.
+- The `next:` under that line gives the three ways out: `to take each number from its name: candidates = "numbered" in
+  [registries.ercs.storage]; if it is no record: exclude it in registries.ercs.storage.exclude; if it is a record of
+  another number: tessr adopt ERCS/eip-1.md --plan`.
 - `tessr adopt ERCS/eip-1.md --plan` gives it the next number: `would adopt ERC-723<TAB>ERCS/eip-1.md<TAB>(not
-  numbered: the name states EIP-1)`.
-- `E-ENTRY-UNREGISTERED` at the file ends its message `; the name states EIP-1, an id of another numbering`, and its
-  `next:` asks whether it is a record, and names the adoption and the exclusion (UGD-7.1.6.2). `tessr init` prints the
-  file on its own `not adopted:` line with that `next:`, and the coverage of `tessr setup detect` and `tessr setup
-  declare` names it `ERCS/eip-1.md (states EIP-1)` on its `not numbered` line.
+  numbered: the name holds 1)`. It keeps that number when `candidates = "numbered"` is declared later, and the number in
+  its name is then given to no document.
+- The message of `E-ENTRY-UNREGISTERED` at the file ends `; its name holds 1`, with the same `next:`. `tessr init` names
+  such files on one `not adopted:` line, and the coverage of `tessr setup detect` and `tessr setup declare` names three
+  of them, as `ERCS/eip-1.md (holds 1)`, on its `not numbered` line.
 
-The rule reads the name alone, so `part-2.md` and `utf-8.md` state an id too, and a record named so is adopted by its
+The rule reads the name alone, so `part-2.md` and `utf-8.md` hold a number too, and a record named so is adopted by its
 path, never by its folder's.
 
 Under `candidates = "named"` the file is no candidate. Two kinds of name still get a message:

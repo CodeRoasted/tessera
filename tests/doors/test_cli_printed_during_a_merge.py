@@ -265,25 +265,6 @@ def test_a_declaration_with_an_unnumbered_document_waits_on_another_branch_too(w
     assert at.run(adds).returncode == 0 and at.commits(ended) == [sorted([SPEC, UNNUMBERED])], at.story()
 
 
-def test_a_document_to_rename_is_renamed_after_the_operation(world, tmp_path):
-    # refs: AC-39, AC-296, ADR-26.2.24.2
-    at = Scene(world, tmp_path, ACTS["declare"].prepare(world), strangers=False)
-    begin(at, "squash")
-    (at.repo / SPEC).unlink()
-    written = ["docs/specs/0001-wire.md", "docs/specs/0002-auth.md", f"docs/specs/SPEC-{4}-cache.md"]
-    for path in written:
-        write_lf(at.repo / path, "# A document\n")
-    done = ok(at.tessr("setup", "declare", "docs/specs", "--prefix", "SPEC"), "declare")
-    line, renames = printed(done), re.findall(r"^  rename: (.+)$", done.out, re.M)
-    assert renames and line.startswith(f"{first('squash')}run each rename: line above; then: git add "), done.out
-    end(at, "squash")
-    ended = world.git(at.repo, "rev-parse", "HEAD")
-    for command in (*renames, *commands(line)):
-        assert at.run(command).returncode == 0, at.story()
-    assert sorted(path for paths in at.commits(ended) for path in paths) == \
-        sorted([CONFIG, *written[:2], "docs/specs/0004-cache.md"]), at.story()
-
-
 def test_what_a_squash_merge_left_behind_waits_for_nothing_until_a_file_is_staged(world, tmp_path):
     # refs: AC-296, ADR-26.2.24.2
     """git keeps `SQUASH_MSG` once the changes are taken back: the line is the everyday one. The stated limit: a file

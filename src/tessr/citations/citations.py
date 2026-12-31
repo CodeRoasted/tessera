@@ -1173,7 +1173,7 @@ def declarations(git: Git, judgements: dict, tree, index, objects: dict[str, str
                 if row is not None and row.number is not None and row.key == registry.entry_id(row.number):
                     row_declares(registry, row, row.key)
                 continue
-            number = registry.template.parse(registry.locator(member)).number
+            number = registry.read(registry.locator(member)).number
             if number is not None:
                 documents.append((registry, member, registry.entry_id(number), None))
     declared = _declaring_lines(git, tree, index, documents, objects, contents)

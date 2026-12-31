@@ -339,8 +339,8 @@ def view_elsewhere(world, remote, a, b, engine):
 
 
 def refused_on_the_held_head(world, remote, a, b, engine):
-    """A file at the path of the number the held head would grant, which another clone's grant moves past."""
-    write_lf(a / "docs/dec/DEC-3.md", "# DEC-3 — written by hand\n")
+    """A folder at the path of the number the held head would grant, which another clone's grant moves past."""
+    (a / "docs/dec/DEC-3.md").mkdir()
     b_mints(world, b, "b takes DEC-3")
 
 

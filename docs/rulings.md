@@ -75,7 +75,13 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** Adoption records a path and a blob hash in the Ledger and never changes the working tree. A numbered file takes its number from the Registry's file-name template; unnumbered files receive ids in a deterministic first-adoption order (sorted path), recorded and never recomputed. Minted entries are named by the template (by default by id); adopted files keep their names. Symlinks and front-matter ids are rejected as mapping mechanisms.
+**Decision:** Adoption records a path and a blob hash in the Ledger and never changes the working tree. A numbered file
+takes the number that its Registry's declaration reads in its name: by the file-name template or, where it is declared
+so, in a name of any form; unnumbered files receive ids in a deterministic first-adoption order (sorted path), recorded
+and never recomputed. Minted entries are named by the template (by default by id); adopted files keep their names.
+Symlinks and front-matter ids are rejected as mapping mechanisms.
+
+The words on a numbered file are of 2026-12-30.
 
 **Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
 
@@ -2023,7 +2029,8 @@ ADR-26.2.1; ADR-30; ADR-35.2.3.
 1. **A number that history gave to two documents is adopted once its owner declares it reused.** The declaration names
    the number and the commit that deleted its earlier document, and the history read then looks behind that commit for
    no part of that number. Every other number keeps its history, which a move of the Horizon gives up. The Horizon
-   stays, for an owner who wants no history behind a commit.
+   stays, for an owner who wants no history behind a commit. This holds for what the history did before the first
+   Ledger. Once the Ledger exists, a removed number is never given again, not by an adoption either.
 2. **A history read reports every such number at once**, with the Horizon that would clear them all and what it leaves
    read. `tessr setup declare` makes that read before it writes, and refuses with all of them.
 3. **The comparison of RUL-159's point 4 is decided: it stays exact.** A document restored with an edit is another
@@ -2892,3 +2899,12 @@ AC-594; AC-595; AC-598; AC-612; AC-613.
 refusal says why and what to do, and no flag or setting avoids it.
 
 **Informs:** ADR-3.2.2.
+
+## RUL-219 — A number belongs to one document, for ever
+
+**Date:** 2026-12-30.
+
+**Decision:** Once the Ledger exists, a number that was removed is never given again, neither by a mint nor by an
+adoption. The document that bore it gets it back when it returns unchanged.
+
+**Informs:** ADR-2.2; ADR-5.2; RUL-199.
