@@ -34,6 +34,18 @@ def test_a_file_stating_a_released_number_is_told_to_rename_before_adopting(worl
         ("E-ADOPT-NUMBER-TAKEN", STATED, RENAME_NEXT)], refused.out
 
 
+@pytest.mark.parametrize("tracked", [True, False], ids=["in the index", "not in the index"])
+def test_the_rename_of_a_file_that_states_a_released_number_runs_as_printed(world, tracked):
+    # refs: AC-273
+    _, b, _, _, _ = released_twice(world)
+    if not tracked:
+        world.git(b, "rm", "-q", "--cached", STATED)
+    [error] = errors(world.tessr(b, "adopt", STATED, "--json"))
+    printed = error["next"].partition("then adopt it there: ")[2].replace("<new path>", RENAMED)
+    ran = run_bounded(["sh", "-c", printed.partition(" && ")[0]], cwd=b, env=world.env, capture_output=True, encoding="utf-8")
+    assert ran.returncode == 0 and (b / RENAMED).is_file() and not (b / STATED).exists(), (printed, ran.stderr)
+
+
 def test_the_adopt_plan_lists_each_line_left_citing_a_released_number_and_names_the_renumber(world):
     _, b, _, _, _ = released_twice(world)
     world.git(b, "mv", STATED, RENAMED)

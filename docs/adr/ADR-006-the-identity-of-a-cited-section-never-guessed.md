@@ -1343,7 +1343,7 @@ stopped for editing a section nobody cites.
     - `notice[horizon]: <folder>: a registry declared there from now on will not read the numbers <a> to <b>, stated by
       <n> files deleted behind the horizon <sha12>`, for a numbered folder (ADR-26.2.21).
 
-    - **A Ledger that stands loses no number to a move** (AC-draft-38e81b-8; decided, not built). Past a removal
+    - **A Ledger that stands loses no number to a move** (AC-676). Past a removal
       that no row and no `reused` line holds, the move is refused `E-HORIZON-REMOVED`. Its `next:` is `tessr setup
       converge`, and above the counter that of `E-ALLOC-LANDED` (ADR-2.2).
 

@@ -227,8 +227,7 @@ def system_temporary_folder() -> str:
 
 def sent(own: Mapping[str, str], worktree: str, git_dir: str) -> dict[str, Any]:
     """The two fields a request brings (UGD-21.4.3): the variables `own` of this process and its working tree. `GIT_DIR` and
-    `GIT_WORK_TREE` name the folders that git found, each only where the caller sets it: a repair line names what the
-    caller's shell holds (ADR-29.2.5)."""
+    `GIT_WORK_TREE` name the folders that git found, each only where the caller sets it."""
     variables = {name: value for name, value in own.items() if name not in LEFT_OUT}
     found = {"GIT_DIR": git_dir, "GIT_WORK_TREE": worktree}
     variables.update({name: folder for name, folder in found.items() if name in variables})

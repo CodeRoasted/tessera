@@ -97,7 +97,9 @@ def test_with_the_ledger_a_name_that_moved_costs_no_git_process(world, argv, mon
     # refs: AC-660, ADR-23.2.6
     """Counted at a new engine, over the records that a first run left. Each command starts one engine (`one_start`): a
     second one, started where the first is slow, takes the lock once that one is stopped, runs its first git in the
-    count of the other clone, and serves the next command of its own with one git fewer."""
+    count of the other clone, and serves the next command of its own with one git fewer. Each clone's index holds the times
+    of its own files: a copy has others than its template, so git takes each file for one that may differ and the engine
+    hashes it, one git more, but on Windows those copied within the second that wrote them."""
     world.env.update(one_start(world.root / "one-start"))
     clones = {}
     for state in ("reordered", "never-moved"):
@@ -107,6 +109,8 @@ def test_with_the_ledger_a_name_that_moved_costs_no_git_process(world, argv, mon
             clones[state] = me = names.clone_of(world, state)
         ok(world.tessr(me, "system", "fetch"))
         cut_off(world, me)
+        world.git(me, "update-index", "-q", "--refresh")
+        assert world.git(me, "diff-files", "--name-only") == "", "the premise: git finds each file as its index has it"
         ok(world.tessr(me, *argv))
         ok(world.tessr(me, "system", "engine", "stop"))
     traced = Traced(world)

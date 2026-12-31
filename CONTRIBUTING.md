@@ -337,24 +337,27 @@ native binary at the version `tests/fixtures/validated-claude-code-version.json`
 before it runs. That fixture records the version `claude plugin validate --strict` last passed at, and the suite fails
 when the workflow installs another one.
 
-**The scheduled legs tell.** No pull request waits for Windows or macOS, so `.github/workflows/nightly.yml` says when
-one is red on the Default branch: it keeps one open issue for each system, edited after each run, with the first red
-commit, the count and the tests that are new since the run before, and closes it on a green run. To judge a repair on
-the Default branch before the next schedule, `gh workflow run tests-macos --ref main` or `tests-windows`, with its
-default inputs: a dispatch counts as a scheduled run does. A part that has run for 75 minutes fails the test it is on, by
-its name, and stops.
+**The scheduled legs tell.** No pull request waits for Windows or macOS, nor for Linux's nightly run, the only one that
+starts every process of the tests for real. So `.github/workflows/nightly.yml` says when one is red on the Default
+branch: it keeps one open issue for each system, edited after each run, with the first red commit, the count and the
+tests that are new since the run before, and closes it on a green run. To judge a repair on the Default branch before
+the next schedule, `gh workflow run tests-macos --ref main` or `tests-windows`, with its default inputs, or
+`gh workflow run tests --ref main -f starts=real`: a dispatch counts as a scheduled run does. A part that has run for 75
+minutes fails the test it is on, by its name, and stops.
 
-**A release waits for Windows and macOS on its own code.** The release workflow publishes nothing unless the newest
-whole run of each system on the head of the release pull request is green: that head is the tagged commit but for the
-line that states the version, and what `main` says is of other code. They take up to two hours, so start both before
-you ask for the tag, and push nothing to that branch after:
+**A release waits for Linux with real starts, Windows and macOS on its own code.** The release workflow publishes nothing
+unless the newest whole run of each system on the head of the release pull request is green: that head is the tagged
+commit but for the line that states the version, and what `main` says is of other code. The pull request's own Linux run
+does not count, since it forks the processes of its tests. macOS has taken 5 h, so start the three before you ask for the
+tag, and push nothing to that branch after:
 
 ```
+gh workflow run tests --ref <release branch> -f starts=real
 gh workflow run tests-macos --ref <release branch>
 gh workflow run tests-windows --ref <release branch>
 ```
 
-Once both have ended, ask what the release workflow will ask:
+Once all three have ended, ask what the release workflow will ask:
 
 ```
 GH_TOKEN="$(gh auth token)" REPOSITORY=CodeRoasted/tessera DEFAULT_BRANCH=main \
@@ -483,6 +486,29 @@ brackets the script's whole run:
 | The parallel half as landings ran it before: 4 workers, xdist's default `load`, on disk | 933.3 s |
 
 Two identical runs on this desk have differed by 92 s, so a single figure carries that much doubt.
+
+**On Linux, the commands a test runs are forked.** Starting Python and importing `tessr` each time took 18 % of
+the tests' processor time. So each process that runs tests keeps eight others that have imported it, four for the commands of
+`World.tessr` and four for the engines they start, and forks them (`tests/support/forks.py`). A start that the test
+changes is real, without asking: another `PYTHONPATH`, a `sitecustomize` of its own, a variable that Python reads, a
+limit, an ignored signal, a niceness, a module in the folder. So is every process a test starts itself with `subprocess`, every
+`tessr` a git hook runs, every process of a test marked `slow`, and all of them on Windows and macOS. Mark a test
+`real_start` when its verdict reads the time or the memory of a start that `World.tessr` makes.
+
+When a test fails here and you doubt the fork, run it again with `TESSERA_TESTS_REAL_STARTS=1`: a test that then passes
+has found a defect of the harness. A forked process differs from a started one in six things:
+
+- `/proc/<pid>/environ` shows the environment of the process that forked it. A test that looks there for a secret finds
+  none, leaked or not: mark it `real_start`.
+- The process that forked it is its parent, and takes its status as soon as it ends. A started engine that ends stays a
+  zombie until the command that started it waits for it or ends.
+- Its modules were imported earlier, so none may read the environment, the folder or the clock as it is imported
+  (`tests/harness/test_forks.py` refuses one).
+- Its hash seed is that of the process that forked it, since Python cannot change one after it starts. Commands take the
+  four in turn, and so do engines, for the whole run of a worker: an order that follows a set's can show in a test of
+  two commands, and a run meets four orders where real starts meet as many as there are commands.
+- A slower import costs it nothing.
+- If a process that forks is killed, the commands that follow in that worker and ask it fail too, and the error names it.
 
 **A missing tool skips on a desk and fails in CI.** A test that needs a tool a developer may not have (`claude`, the
 `pre-commit` framework) skips, naming the tool, so a developer without it still runs the suite. The workflow sets

@@ -500,15 +500,14 @@ def test_a_mint_never_writes_the_path_another_entry_was_moved_to(world):
     world.git(a, "push", "-q", "origin", "HEAD:main")
     world.git(a, "fetch", "-q", "origin")
     ok(world.tessr(a, "sync"), "sync")
-    before = ledgers(world, remote)
-    said = world.tessr(b, "mint", "dec", "Two")
-    assert said.code == 1 and f"error[E-ALLOC-LANDED]: {DEC}: DEC-2 landed on " in said.err, said.out + said.err
-    assert (said.out, ledgers(world, remote)) == ("", before)
+    said = ok(world.tessr(b, "mint", "dec", "Two"), "mint").out
+    assert said.splitlines()[:2] == [
+        "DEC-3\tdocs/dec/DEC-3.md", "DEC-2 is not given: docs/dec/DEC-2.md holds it in its name"], said
     assert not (b / "docs/dec/DEC-2.md").exists()
 
 
 @pytest.mark.parametrize("tracked", [True, False], ids=["tracked", "untracked"])
-def test_a_file_equal_but_for_case_stops_a_validation_as_it_stops_a_mint(world, tracked):
+def test_a_file_equal_but_for_case_holds_its_number_from_a_validation_as_from_a_mint(world, tracked):
     # refs: AC-626, AC-275
     registries = REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n:03}-{title}.md"\nexclude = ["dec-*.md"]\n')
     remote, a, b = two_clones(world, registries)
@@ -520,10 +519,10 @@ def test_a_file_equal_but_for_case_stops_a_validation_as_it_stops_a_mint(world, 
     write_lf(small, "Five, in small letters.\n")
     if tracked:
         world.commit_all(b, "a file")
-    before = ledgers(world, remote)
+    line = "DEC-2 is not given: docs/dec/dec-002-five.md holds it in its name"
     if tracked:
-        minted = world.tessr(b, "mint", "dec", "Five")
-        assert minted.code == 1 and "error[E-MINT-EXISTS]" in minted.err, minted.out + minted.err
+        planned = ok(world.tessr(b, "mint", "dec", "Five", "--plan"), "the plan of a mint").out.splitlines()
+        assert planned[0] == "would mint DEC-3\tdocs/dec/DEC-003-five.md" and line in planned, planned
     ok(world.tessr(b, "draft", "start"), "draft start")
     ok(world.tessr(b, "mint", "dec", "Five"), "a draft")
     world.git(b, "add", "-A")
@@ -532,8 +531,8 @@ def test_a_file_equal_but_for_case_stops_a_validation_as_it_stops_a_mint(world, 
     world.git(b, "commit", "-q", "-m", "a draft")
     assert (small.name in world.git(b, "ls-files", "docs/dec")) == tracked, "the premise"
     said = validated(world, b)
-    assert said.code == 1 and "error[E-SYNC-CONFLICT]" in said.err, said.out + said.err
-    assert ledgers(world, remote) == before
+    assert said.code == 0 and "-> DEC-3 docs/dec/DEC-003-five.md" in said.out and line in said.out, said.out + said.err
+    assert small.read_text("utf-8") == "Five, in small letters.\n"
 
 
 @pytest.mark.parametrize("act", ["mint", "validation"])

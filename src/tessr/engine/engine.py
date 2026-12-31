@@ -35,7 +35,7 @@ from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import environment as environments
-from ..foundation import acted, denied, gitio, leftout
+from ..foundation import acted, deal, denied, gitio, leftout
 from ..foundation import runtime as places
 from ..foundation.environment import Caller, Environment, caller, serve_callers
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, recorded, sent, toml_in_next, visible
@@ -408,7 +408,8 @@ class Engine:
             with self.activity_lock:
                 self.stopping = True
             self.connections.stop()
-            print(f"tessr engine {os.getpid()}: stopping, {visible(job.cause)}", file=sys.stderr, flush=True)
+            with deal.unjudged():  # a broken line of the log leaves no engine that cannot be stopped
+                print(f"tessr engine {os.getpid()}: stopping, {visible(job.cause)}", file=sys.stderr, flush=True)
             future.set_result({})
             for _, queued, _ in self.queue.close():
                 queued.set_exception(_stopping_error())
@@ -1298,7 +1299,9 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         (lambda: engine.service.fetch(True)) if body["plan"]
         else Then(lambda: engine.service.fetch(False, body.get("rebuild") is True), engine.service.fetch_scopes)),
     ("POST", "/v1/detect"): lambda engine, body, door, build: lambda: engine.service.detect(
-        [str(key) for key in body.get("registries", [])], body["plan"], body.get("shape") is True),
+        [str(key) for key in body.get("registries", [])], body["plan"], body.get("shape") is True,
+        **({"answers": None if body.get("answers") is None else [str(item) for item in body["answers"]],
+            "ended": _optional(body, "ended")} if {"answers", "ended"} & body.keys() else {})),
     ("POST", "/v1/declare"): lambda engine, body, door, build: lambda: (
         engine.service.declare_global(str(body.get("path", "")), _optional(body, "key"), _optional(body, "prefix"),
                                       _optional(body, "title"), _optional(body, "column"), body["plan"],
@@ -2040,7 +2043,8 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
             service.index.sweep_temporaries()
             service.index.prune(started)
         except TesseraError as refusal:  # a link in root's way: the command that writes there is refused, and says it
-            print(f"tessr engine {os.getpid()}: index not pruned: {visible(refusal.diagnostics[0].found)}", file=sys.stderr, flush=True)
+            with deal.unjudged():  # as `_ServingLog.serving`
+                print(f"tessr engine {os.getpid()}: index not pruned: {visible(refusal.diagnostics[0].found)}", file=sys.stderr, flush=True)
         service.renew_views()
 
     return _serve(service, settings, "clone", prepared, ready, serving, session=session)
@@ -2190,8 +2194,9 @@ class _ServingLog:
     def serving(self) -> None:
         with self._lock:
             held, self._held = self._held or [], None
-        for line in held:
-            print(f"tessr engine {os.getpid()}: {visible(line)}", file=sys.stderr, flush=True)
+        with deal.unjudged():  # a broken line of the log leaves no engine that cannot start
+            for line in held:
+                print(f"tessr engine {os.getpid()}: {visible(line)}", file=sys.stderr, flush=True)
 
 
 class LateReaders:

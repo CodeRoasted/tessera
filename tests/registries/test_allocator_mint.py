@@ -79,20 +79,20 @@ def test_mint_title_refused(world, title):
 
 
 def test_mint_exists_is_refused_before_any_number_is_granted(world):
-    """AC-13: a file at the path of the number the mint expects refuses it before the grant, its `next:` offering
-    adopt; the Ledger is unchanged."""
+    """AC-13: what stands at the path of the number the mint expects refuses it before the grant; the Ledger is unchanged.
+    It is a folder here: a file that holds the number in its name is passed over."""
     remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
     assert world.tessr(clone, "setup", "converge").code == 0
     counter = world.ledger_file(remote, REF, "counter")
-    write_lf(clone / "docs/dec/DEC-1.md", "squatter\n")
+    (clone / "docs/dec/DEC-1.md").mkdir(parents=True)
     result = world.tessr(clone, "mint", "dec", "Taken", "--json")
     assert result.code == 1 and result.error()["code"] == "E-MINT-EXISTS", result.out
     assert result.error()["next"] == ("if it is a document of yours: tessr adopt docs/dec/DEC-1.md --plan; "
                                       "if it is not: move it away, then mint again"), result.out
-    assert (clone / "docs/dec/DEC-1.md").read_text("utf-8") == "squatter\n"
+    assert (clone / "docs/dec/DEC-1.md").is_dir()
     assert world.ledger_file(remote, REF, "counter") == counter, "nothing is granted"
-    (clone / "docs/dec/DEC-1.md").unlink()
+    (clone / "docs/dec/DEC-1.md").rmdir()
     assert world.tessr(clone, "mint", "dec", "Next", "--json").json()["id"] == "DEC-1"
 
 
@@ -531,28 +531,24 @@ def queued(world, name: str = "clone") -> tuple[Path, Path]:
     return remote, clone
 
 
-def test_ac13_a_file_at_the_path_the_mint_expects_refuses_it_before_the_grant(world):
+def test_ac13_a_file_at_the_path_the_mint_expects_keeps_its_number_and_the_mint_takes_the_next(world):
     remote, clone = queued(world)
     write_lf(clone / "docs/dec/DEC-3-queue.md", "# Queue, drafted by hand\n")
-    head = world.remote_refs(remote)[REF]
-    refused = world.tessr(clone, "mint", "dec", "Queue", "--json")
-    error = refused.error()
-    assert (refused.code, error["code"], error["location"]) == (1, "E-MINT-EXISTS", "docs/dec/DEC-3-queue.md"), \
-        refused.out
-    assert error["next"] == ("if it is a document of yours: tessr adopt docs/dec/DEC-3-queue.md --plan; if it is not: move it "
-                             "away, then mint again"), error
-    assert "gap" not in refused.out
-    assert world.remote_refs(remote)[REF] == head, "a refused mint granted its number"
+    minted = world.tessr(clone, "mint", "dec", "Queue")
+    assert minted.code == 0 and minted.out.splitlines()[:2] == [
+        "DEC-4\tdocs/dec/DEC-4-queue.md", "DEC-3 is not given: docs/dec/DEC-3-queue.md holds it in its name"], minted.out
+    assert (clone / "docs/dec/DEC-3-queue.md").read_text("utf-8") == "# Queue, drafted by hand\n"
     adopted = world.tessr(clone, "adopt", "docs/dec/DEC-3-queue.md", "--json")
     assert adopted.code == 0, adopted.out
     assert world.tessr(clone, "resolve", "DEC-3", "--json").json()["path"] == "docs/dec/DEC-3-queue.md"
 
 
 RACE_HOOK = """#!/bin/sh
-# Clone A's pre-push hook: before A's first push of the Ledger of dec, clone B mints, once.
+# Clone A's pre-push hook: before A's first push of the Ledger of dec, clone B mints and a file is written in A, once.
 grep -q ' refs/tessera/alloc/dec ' || exit 0
 [ -e "{guard}" ] && exit 0
 : > "{guard}"
+printf '# Queue, drafted by hand\\n' > "{file}"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
 cd "{b}" && PYTHONPATH="{src}" "{python}" -m tessr mint dec Taken > "{log}" 2>&1
 exit 0
@@ -561,15 +557,14 @@ exit 0
 
 def test_ac13_a_file_at_the_number_the_mint_wins_is_that_entrys_document(world):
     """Clone A, its view at 2, expects `DEC-3`; between A's fetch and its push, clone B takes `DEC-3` (A's
-    pre-push hook runs B's mint once), so A's mint wins `DEC-4`, where a file already sits: the number is
-    granted and the file is its document."""
+    pre-push hook runs B's mint once), so A's mint wins `DEC-4`, where a file has come since A read the names of its
+    working tree: the number is granted and the file is its document."""
     remote, a = queued(world, "a")
     b = world.clone(remote, "b")
-    write_lf(a / "docs/dec/DEC-4-queue.md", "# Queue, drafted by hand\n")
     assert world.tessr(b, "status").code == 0, "b's engine is this world's, stopped at teardown"
     hook = a / ".git/hooks/pre-push"
     write_lf(hook, RACE_HOOK.format(guard=world.root / "raced", b=b, src=SRC, python=sys.executable,
-                                    log=world.root / "raced.log"))
+                                    log=world.root / "raced.log", file=a / "docs/dec/DEC-4-queue.md"))
     hook.chmod(0o755)
     raced = world.tessr(a, "mint", "dec", "Queue", "--json")
     assert (world.root / "raced").exists(), "the race did not run: A never pushed the Ledger"

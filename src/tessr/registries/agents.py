@@ -161,8 +161,7 @@ MAP_SKILL = (
     "proposes from the files themselves. Show the human the diff and the coverage lines.\n"
     "3. Once the human accepts the proposal, run the same commands without `--plan`: the human runs them, or you do "
     "on their word. Declare every folder before anything is committed: the declarations land in one commit.\n"
-    "4. When the output holds `rename:` lines, show them: the `next:` line asks the human to run each one first. "
-    "When a refusal prints a `next:` line, show it as printed.\n"
+    "4. When a refusal prints a `next:` line, show it as printed.\n"
     "5. Show the human the `next:` line the last declaration printed. It commits the configuration, lands it on the "
     "default branch, where `tessr adopt` reads it, then adopts the documents of every folder declared. Adoption "
     "changes no document: it records each file's path in its registry's ledger. The commit hook passes that commit: "
@@ -228,6 +227,8 @@ def _rules(state: DesiredState) -> str:
         "human.\n"
         "- When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: "
         "only the owner of these numbers answers.\n"
+        "- Before you write `candidates = \"numbered\"` or a line of `registries.<key>.reused`, or run `tessr relink`, ask "
+        "the human, even where a `next:` line prints it: each says for good whose a number is.\n"
         "\n"
         f"{_table(state)}"
     )

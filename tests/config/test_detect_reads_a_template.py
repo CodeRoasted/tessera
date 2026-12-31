@@ -172,12 +172,14 @@ def test_ac347_two_files_of_one_number_bar_the_template_and_one_file_does_not():
 def test_ac347_each_padded_candidate_reads_its_own_width_from_its_own_number_field():
     from tessr.config.detect import candidates
 
+    bare = ["{n}.md", "{PREFIX}-{n}/README.md", "{n}/README.md"]
+
     assert candidates(["DN-021-a.md", "DN-102-b.md", "DN-119-plan-v0.md"], "DN") == [
         "{PREFIX}-{n}.md", "{PREFIX}-{n:03}-{title}.md", "{PREFIX}-{n}-{title}.md", "{n}-{title}.md", "dn-{n}.md",
-        "dn-{n}-{title}.md", "{n}-{title}/README.md"]
+        "dn-{n}-{title}.md", "{n}-{title}/README.md", *bare]
     assert candidates(["DN-07.md", "0003-x.md"], "DN") == [
         "{PREFIX}-{n}.md", "{PREFIX}-{n:02}.md", "{PREFIX}-{n}-{title}.md", "{n:04}-{title}.md", "{n}-{title}.md",
-        "dn-{n}.md", "dn-{n}-{title}.md", "{n}-{title}/README.md"]
+        "dn-{n}.md", "dn-{n}-{title}.md", "{n}-{title}/README.md", *bare]
     assert candidates(["dn-021-a.md", "dn-07.md"], "DN") == [
         "{PREFIX}-{n}.md", "{PREFIX}-{n}-{title}.md", "{n}-{title}.md", "dn-{n}.md", "dn-{n:02}.md",
-        "dn-{n:03}-{title}.md", "dn-{n}-{title}.md", "{n}-{title}/README.md"]
+        "dn-{n:03}-{title}.md", "dn-{n}-{title}.md", "{n}-{title}/README.md", *bare]

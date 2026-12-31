@@ -2892,7 +2892,7 @@ refusal says why and what to do, and no flag or setting avoids it.
 
 **Informs:** ADR-3.2.2.
 
-## RUL-draft-38e81b-6 — A number belongs to one document, for ever
+## RUL-219 — A number belongs to one document, for ever
 
 **Date:** 2026-12-30.
 

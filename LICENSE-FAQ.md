@@ -68,6 +68,9 @@ the hook on its real commits or put it in its CI.
 - **The Unicode tables** in the module `tessr.foundation.unicode15` (`src/tessr/foundation/unicode15.py` in the source
   tree), under the Unicode License v3
   ([`LICENSES/Unicode-3.0.txt`](LICENSES/Unicode-3.0.txt)).
+- **The copy of deal**, a library for contracts in code: every file below `src/tessr/foundation/deal/` but its
+  `__init__.py`, copied from a modified version of [deal](https://github.com/life4/deal), under the MIT License
+  ([`src/tessr/foundation/deal/LICENSE`](src/tessr/foundation/deal/LICENSE)).
 
 ## When does it become open source?
 

@@ -247,6 +247,8 @@ def repository_layout(root: Path) -> tuple[list[str], dict[str, str], dict[str, 
         if len(parts) == 4 and parts[:2] == ("src", "tessr") and parts[3].endswith(".py") and \
                 parts[3] != "__init__.py":
             modules.setdefault(parts[2], set()).add(parts[3][:-len(".py")])
+        elif len(parts) == 5 and parts[:2] == ("src", "tessr") and parts[4] == "__init__.py":
+            modules.setdefault(parts[2], set()).add(parts[3])
     scripts = {PurePosixPath(path).stem for path in paths if path.startswith("tools/measure/")}
     return paths, texts, modules, scripts
 
@@ -589,3 +591,36 @@ def test_ac189_a_planted_environment_with_no_base_is_found(text, expected):
     else:
         assert len(findings) == 1 and findings[0].startswith(f"tests/planted.py:{expected}: an environment"), \
             findings
+
+
+ONE_SYSTEM = frozenset({"_posixsubprocess", "_winapi", "crypt", "curses", "fcntl", "grp", "msvcrt", "nis", "nt", "ossaudiodev",
+                        "posix", "pty", "pwd", "readline", "resource", "spwd", "syslog", "termios", "tty", "winreg",
+                        "winsound"})
+"""The modules of the standard library that Windows, or every other system, lacks."""
+
+
+def one_system_imports(texts: dict[str, str]) -> list[str]:
+    """The imports of `ONE_SYSTEM` that a file runs, unconditionally, as it is read: on a system that lacks the module,
+    pytest stops there, before any mark of the file can skip its tests, and the whole run is red."""
+    return [f"{path}:{node.lineno}: {name} is not on every system; import it in the function that needs it"
+            for path, text in sorted(texts.items()) for node in ast.parse(text).body
+            for name in ([alias.name for alias in node.names] if isinstance(node, ast.Import) else
+                         [node.module] if isinstance(node, ast.ImportFrom) and not node.level else [])
+            if name.partition(".")[0] in ONE_SYSTEM]
+
+
+@pytest.mark.reads_repository
+def test_each_file_of_the_tests_can_be_read_on_every_system():
+    _, texts, _, _ = repository_layout(REPO)
+    assert one_system_imports({path: text for path, text in texts.items() if path.startswith("tests/")}) == []
+
+
+@pytest.mark.parametrize("text, found", [
+    pytest.param("import os\nimport resource\n", 1, id="at-the-top"),
+    pytest.param("import os, fcntl\n", 1, id="beside-another"),
+    pytest.param("from termios import tcgetattr\n", 1, id="a-name-of-it"),
+    pytest.param("def f():\n    import resource\n", 0, id="in-a-function"),
+    pytest.param("if os.name == 'nt':\n    import msvcrt\n", 0, id="under-its-system"),
+])
+def test_a_planted_import_of_one_system_is_found(text, found):
+    assert len(one_system_imports({"tests/planted.py": text})) == found
