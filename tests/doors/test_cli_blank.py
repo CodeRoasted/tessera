@@ -130,6 +130,27 @@ def test_every_command_that_writes_refuses_a_blank_in_each_place_a_value_goes(sa
     assert missing.startswith("tessr: error[E-CLI-USAGE]: tessr mint: an operand is missing; "), missing
 
 
+def test_a_value_of_two_words_joined_to_its_option_hides_no_blank_after_it(said):
+    # refs: AC-draft-48361a-1, AC-268
+    """argparse reads `--title=My specs` as an operand where it does not know the option: it was blamed in place of the
+    blank, or of the wrong choice, written after it."""
+    wrong, judged = {}, 0
+    for command in sorted(LINES.keys() - READING):
+        parser = cli._parser()
+        for word in command.split():
+            parser = parser.commands[word]
+        free = [cli._named(action) for action in parser._actions
+                if action.option_strings and action.nargs != 0 and not action.choices and action.type is None]
+        for line in LINES[command] if free else ():
+            typed = (*command.split(), f"{free[0]}=two words", *line)
+            answer, judged = said(*typed), judged + 1
+            if answer != (1, "", refusal(f"tessr {command}")):
+                wrong[" ".join(typed)] = answer[2].partition("\n")[0]
+    assert wrong == {}, f"{len(wrong)} of {judged} command lines are not refused for their blank"
+    _, _, err = said("retire", "DEC-1", "--reason=two words", "--color", "bad")
+    assert "--reason" not in err and "argument --color: invalid choice: 'bad'" in err, err
+
+
 def test_a_command_that_only_reads_takes_a_blank_as_any_text(said, monkeypatch):
     # refs: AC-draft-48361a-1
     """`system mcp` with no action would serve this process's own streams: that it is reached is its answer. `system
