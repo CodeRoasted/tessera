@@ -1284,7 +1284,8 @@ Each of these writes your lines again, in commits whose history no longer holds 
 
 - a line that a rewritten commit N brings, and that is one of O's lines unchanged, is introduced by the commit that
   wrote it in O. That commit and N are compared as one step, labelled `your rebase of <12 hex>`, `your amend of`, `your
-  squash of`, or `your rewrite of` under `--was`;
+  squash of`, or `your rewrite of` under `--was`. If you put the line before the commit that brings its section, that
+  later commit takes the place of N, where the section has the title and the text that it had for you. Else you are asked;
 - any other line is your new writing, unless an earlier commit of the old work wrote it (below). It means what its
   Address holds in N;
 - the rewritten commits are those of the Judged tree's history that neither O nor the Default branch holds.

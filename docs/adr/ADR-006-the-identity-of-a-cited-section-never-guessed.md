@@ -331,12 +331,17 @@ stopped for editing a section nobody cites.
     never `your change`, which tells the author of the merge that they removed what the other side removed.
 - **A rebase, an amend and a squash are judged as the merge that git did not write down**
   (AC-640). Each writes the author's lines again in a commit N whose history no longer holds the old
-  commits. Read from N alone, a line written when `ADR-3.2` was one section means whatever `ADR-3.2` holds in N, and
-  `check` passes a Citation that the merge of the same work refuses.
+  commits.
   - **The rule.** Let O be the tip that git says the work had before it was rewritten. A line that a rewritten commit N
     brings, and that is one of O's lines unchanged, was written by the commit W that wrote it in O. W enters the history
-    at N: W and N are compared as one step, as a commit off the first-parent chain and its entry point are (above), and
-    the steps after N follow.
+    at N: W and N are compared as one step, and the steps after N follow.
+  - **Its section can come after it** (decided on 2026-12-31, not built), when the rewrite puts the commits in another
+    order. A commit from N on is passed over while its page holds the title of the cited section nowhere, if the page at
+    the fork did not hold it either. W enters at the first page that holds it, where one section alone has it, with the
+    text it had in W. Else, or where one of these pages cannot be read, W enters at N.
+    - It can ask with no need, as where the text was edited before the line was written. It drops no question but where
+      another section has the same title and the same text. By the title alone, a namesake whose commit came first took
+      the Citation, and `tessr fix --was` moved a right line.
   - **Which line is one of O's.** Neither its bytes nor blame can say. The repair of the row `- DEC-1.1` writes
     `- DEC-1.2`, which are the bytes of the row below it: read again as that row, it would be moved a second time, to
     the wrong item. A repair changes the Address, and leaves the rest of the line and its place among the lines like it.
@@ -434,7 +439,6 @@ stopped for editing a section nobody cites.
     - **A line that is back, and that no earlier commit accounts for** (above), is another: `2 lines alike are not
       checked: one of them is back as an earlier commit of 27c950ae529a wrote it`, or `1 line alike is not checked: it
       is back as an earlier commit of 27c950ae529a wrote it`.
-    - **It offers no `--was`,** which matches the same lines in the same way and can say no more of them.
     - **The command names both sides**: the citing file and each document that these lines cite, since the rows can be
       unchanged where the document moved. A file that has another name in O is given by both names.
     - **Two old tips that hold one shape** give another reason, `two of the squashed branches hold such lines`, or `two
@@ -523,8 +527,6 @@ stopped for editing a section nobody cites.
     - **A section the other side dropped is asked about too.** Where a `section` line ends it and another section holds
       its Address in N, the finding is `E-CITE-DROPPED`, and the author can mean the section there now. No rewrite
       exists, so the first half is `if you meant "<old title>": correct or remove the citation`.
-    - Where the Address holds nothing in N, no reading keeps the line, and the `next:` is the repair alone
-      (ADR-26.2.24.7).
   - **The printed repair comes before any other `tessr fix`.** After a rebase, a plain `tessr fix` reads the line as the
     rebased commits stand. If an item has moved since, it writes an Address of the wrong section. The line is then the
     author's writing, and `tessr fix --was <O>` leaves it.
@@ -565,9 +567,7 @@ stopped for editing a section nobody cites.
     Default branch moved: `- DEC-1.2` there, and `- DEC-1.1` here. The merge holds both rows, and the branch cannot tell
     its own, as it was or as repaired, so `check` asks about the row `- DEC-1.1` (above). Told O, the row `- DEC-1.1` is
     O's by its place among the rows that the rewritten commits brought, and is repaired. The tip is one more thing that
-    git says, so neither answer changes. The merge asked about such rows in 26 of 271 histories drawn. The told check
-    read none of them wrong, and left one not judged, which the notice named. In one more, the told check asked about a
-    row of the Default branch that the merge repaired. It can ask about a right row, as any check can, but it writes no
+    git says, so neither answer changes. It can ask about a right row, as any check can, but it writes no
     other Address in its place.
   - **What a finding found can differ.** The rebase meets each commit of N alone, the merge all at once, so the `found`
     of a finding can differ from the merge's. Its code and its expected value are the same, but for a row that one of the
