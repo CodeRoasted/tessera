@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Iterable, NoReturn
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
 from ..foundation import clonefiles, deal, wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, plain, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, pattern_in_next, plain, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
@@ -208,6 +208,8 @@ class Command:
     operands: str = ""
     """What a word that acts alone takes after it, as its usage writes it (`[<path>…]`, ADR-26.2.25.7), read by the
     door itself before the parser (`_fix_operands`)."""
+    reads: bool = False
+    """Whether the command, and each command below it, only reads: any other refuses a blank (ADR-26.2.24.2)."""
 
 
 def _checked(command: Command, depth: int) -> None:
@@ -331,7 +333,7 @@ COMMANDS = _sections((
         Command("setup", "declare, detect, validate, converge, hooks, agents, horizon, clear", subcommands=(
             Command("declare", "declare a registry over a folder of documents already there", ("Adds one registry to the working tree's .tessera/registries.toml, over a folder", 'of documents already there, or with --global the global registry, over the file', "whose table declares its names. It reads the default branch's configuration and", "writes the working tree's: the change takes effect once it lands on the default", 'branch. It never moves, renames or numbers a file; --plan prints the', 'declaration and writes nothing.')),
             Command("detect", "propose a configuration that fits the files already there", ('Reads the files already in the folders the registries declare, and writes into', "the working tree's configuration the forms and file-name templates that fit", 'them; --plan prints the proposal and writes nothing. It reads the default', "branch's configuration, and the change it writes takes effect once it lands", 'there. It never renames or edits a document.')),
-            Command("validate", "check the configuration: the default branch's, or --worktree", ('Checks the configuration against its schema and its rules across keys: the', "default branch's, which every command reads, or with --worktree the one in your", 'working tree, before you commit it. It writes nothing.')),
+            Command("validate", "check the configuration: the default branch's, or --worktree", ('Checks the configuration against its schema and its rules across keys: the', "default branch's, which every command reads, or with --worktree the one in your", 'working tree, before you commit it. It writes nothing.'), reads=True),
             Command("converge", "create each declared registry's ledger and storage folder", ("Creates what the default branch's configuration declares and this clone lacks:", "each registry's ledger and its storage folder. A command that needs them", 'converges first on its own, so it is rarely run by hand; --plan prints the', 'actions and performs none. It never removes a ledger, a folder or a file.')),
             Command("hooks", "install the hooks: tessr check on what you commit or merge", ("Installs this clone's git hooks, which run tessr check on what a commit or a", 'merge commits, so that no commit lands a citation that leads nowhere, and the', "fetch lines that make git pull bring the ledgers. It writes in this clone's", "git directory alone. A hook it did not write, such as husky's or lefthook's,", 'is never overwritten: it is kept, and the notice names the line to add.')),
             Command("agents", "write the instructions, skills and plugin for coding agents", ('Writes what coding agents read to use Tessera: the instruction block, llms.txt,', 'the Claude Code skills, and the tessera plugin with its marketplace, each from', "the working tree's configuration. A file the project already holds is edited", 'once you agree, or as --edit and --leave say; --plan prints each file and diff', 'and writes nothing. What it writes takes effect once it lands.')),
@@ -341,7 +343,7 @@ COMMANDS = _sections((
     )),
     ("Every day", (
         Command("mint", "take the next number and write the entry's file, or declare a name", ("Takes the next number of a registry from its ledger and writes the new entry's", "file; given the global registry's key, it declares a name, with its aliases, in", 'a declaring file instead. A number it grants is never granted again. --also', 'adds a title of the same registry: the titles take the next numbers in the', 'order typed, all granted in one ledger commit or none. It reads the default', "branch's configuration; --plan prints each id and the bytes it would write,", 'and writes nothing.')),
-        Command("check", "find what is broken: files with no number, citations to nowhere", ('Judges a tree: every file with no number, every citation that leads nowhere,', 'every link and every shape the configuration declares. It reads the default', "branch's configuration and writes nothing. Each finding prints with its next:", 'line, then a summary by code and by folder; --code and --path select the', 'findings printed, never the verdict or the exit. The commit hook runs it on', 'the staged tree.')),
+        Command("check", "find what is broken: files with no number, citations to nowhere", ('Judges a tree: every file with no number, every citation that leads nowhere,', 'every link and every shape the configuration declares. It reads the default', "branch's configuration and writes nothing. Each finding prints with its next:", 'line, then a summary by code and by folder; --code and --path select the', 'findings printed, never the verdict or the exit. The commit hook runs it on', 'the staged tree.'), reads=True),
         Command("fix", "repair what check finds, or: renumber, confirm, name",
                 ("With no action, tessr fix writes every rewrite a finding's next: line names",
                  "alone, outside the files citations.debt lists, and prints each file it wrote;",
@@ -353,7 +355,7 @@ COMMANDS = _sections((
             Command("confirm", "record that a renamed section is the one its citers meant", ('Records in .tessera/moves that each section renamed since its citers wrote', 'them is still the section they meant, so that their citations resolve again. It', "reads the default branch's configuration and rewrites no citation; --plan", 'prints the lines and writes nothing.')),
             Command("name", "rewrite citations of a retired name to its successor", ('Rewrites every refused citation of a retired name, <old>, to its successor,', "<new>. It reads the default branch's configuration; --plan prints the diff and", 'writes nothing.')),
         ), acts=True),
-        Command("brief", "everything the repository declares about an address or a name", ('Prints everything the repository declares about an address or a declared name:', 'its node, its text, what it cites, what cites it, and how much lies beyond. It', "reads the tree --tree names under the default branch's configuration, and", "writes nothing. For a word of tessr's own output, ask tessr explain.")),
+        Command("brief", "everything the repository declares about an address or a name", ('Prints everything the repository declares about an address or a declared name:', 'its node, its text, what it cites, what cites it, and how much lies beyond. It', "reads the tree --tree names under the default branch's configuration, and", "writes nothing. For a word of tessr's own output, ask tessr explain."), reads=True),
         Command("find", "search one registry by words, each hit in its entry",
                 ("Searches one registry and prints each hit inside the entry that holds it, with",
                  "its address, its state and its successor; with --every-registry, words or one",
@@ -362,8 +364,8 @@ COMMANDS = _sections((
                  "depth and kind, then by a declared field, the state or the successor, then by",
                  "words or one pattern. --plan prints what the registry declares and what each",
                  "filter leaves; with no registry, it lists every registry. It reads the tree",
-                 "--tree names under the default branch's configuration, and writes nothing.")),
-        Command("status", "the registries and their counters, or one registry's entries", ("Lists each registry the default branch's configuration declares, with its key,", 'prefix, counter, pending drafts and epoch, then the global registry and every', "ledger no longer declared. With a registry's key, it lists that registry's", 'entries, each with its number, state and file, in the tree --tree names. It', 'writes nothing.')),
+                 "--tree names under the default branch's configuration, and writes nothing."), reads=True),
+        Command("status", "the registries and their counters, or one registry's entries", ("Lists each registry the default branch's configuration declares, with its key,", 'prefix, counter, pending drafts and epoch, then the global registry and every', "ledger no longer declared. With a registry's key, it lists that registry's", 'entries, each with its number, state and file, in the tree --tree names. It', 'writes nothing.'), reads=True),
         Command("explain", "what a word or an error code in tessr's output means",
                 ("Prints what a word or an error code of tessr's output means, read from this",
                  "build alone: no repository, no engine, no network. A word prints its names,",
@@ -371,14 +373,14 @@ COMMANDS = _sections((
                  "its exit and its meaning. tessr explain cases lists the questions a user meets,",
                  "and UC-<n>.<k> prints one answer. Alone, it lists every word and code it",
                  "explains, then the cases."),
-                prints=False),
+                prints=False, reads=True),
     )),
     ("Now and then", (
         Command("sync", "fetch, give drafts their numbers, rewrite citations that moved", ("Fetches the remote's ledgers and default branch. Gives each draft of the", 'working tree its final number and renames its file. Rewrites the citations of', 'what moved, as .tessera/moves records it. Records in the ledger each', "retirement, release and restore written in the default branch's .tessera/moves.", "It reads the default branch's configuration; --plan lists each grant, rewrite", 'and act, and ends with a digest that --digest applies.')),
         Command("retire", "end an entry; its number is never given to another", ('Ends an entry: its number is never given to another document, and every', 'citation of it reads it as retired; only tessr ledger restore returns it. It', 'writes a line of .tessera/moves, read as made in every tree that holds it,', 'which tessr sync records in the ledger once it lands; --now writes the ledger', 'at once. Name its successor with --by; with no successor, --force ends an', 'entry the default branch still binds. With --name it ends one name of a global', "entry. It reads the default branch's configuration; --plan prints what it", 'would record and writes nothing.')),
         Command("adopt", "give existing files a number, in place, without changing them", ("Gives files already in a registry's folder a number, in place: each file whose", 'name states a number is recorded under it in the ledger, and no file is renamed', "or edited. It reads the default branch's configuration; --plan prints the ids", 'it would record, and --provisional leaves each grant to tessr sync.')),
         Command("relink", "tie a file moved and edited in one step back to its number", ("Ties an entry's number to its file again when the file was moved and edited in", 'one commit, so that git cannot follow the move: it records the new path in', ".tessera/moves. It reads the default branch's configuration and edits no", 'document.')),
-        Command("resolve", "the file and the lines one address points to", ('Prints the file and the lines an address points to in the tree --tree names,', "under the default branch's configuration, or refuses it and says why. It", 'writes nothing.')),
+        Command("resolve", "the file and the lines one address points to", ('Prints the file and the lines an address points to in the tree --tree names,', "under the default branch's configuration, or refuses it and says why. It", 'writes nothing.'), reads=True),
         Command("draft", "draft every act of a branch, shared only once validated", subcommands=(
             Command("start", "draft every act of this tree from now on", ('Writes the line "drafting" at the head of .tessera/moves: from then on every', 'act of this tree is drafted, a number as a Provisional id, an adoption as its', 'adopt line, a name as its declaring row alone, an ending as its line, and', 'nothing the tree runs writes a ledger or the remote. tessr draft stop, the', 'validation, grants the drafts and ends it.')),
             Command("stop", "validate the draft: sync, then stop drafting", ('Validates the draft of this tree: runs tessr sync, which grants its drafts and', 'binds its names, then deletes the line "drafting" from .tessera/moves. Until', 'then nothing this tree runs writes a ledger or the remote. --plan prints what', 'it would write and a digest that --digest applies.')),
@@ -413,12 +415,12 @@ COMMANDS = _sections((
                      "file alone: the zip whole, each member's size before it is inflated, and each",
                      "member's SHA-256 against its manifest. It prints the file's SHA-256 and its",
                      "content identity. --expect refuses a file whose SHA-256 is another; --trust",
-                     "verifies its signature under that trust file and prints its publisher.")),
+                     "verifies its signature under that trust file and prints its publisher."), reads=True),
             Command("text", "print a file as one Markdown text",
                     ("Prints a knowledge base file as one Markdown text, its reading instructions",
                      "and index then its text, for an agent that takes pasted text alone. It reads",
                      "the file alone: no repository, no engine. Past 400 000 bytes it says so on",
-                     "standard error.")),
+                     "standard error."), reads=True),
             Command("import", "add a file to what a knowledge folder's engine serves",
                     ("Adds one knowledge base file to what the engine of a knowledge folder serves,",
                      "until that engine stops, under the folder's trust file, as if the file stood in",
@@ -459,7 +461,7 @@ COMMANDS = _sections((
                     prints=False),
             Command("completion", "print the script your shell loads to complete tessr", ("Prints the script your shell loads to complete tessr's commands, options and", 'operands. The script asks tessr system complete for every candidate, so it', 'stays true to the build installed.'), prints=False),
             Command("complete", "the words that complete a command line, for that script", ("The completion script's callback: given the words after tessr, the last the", 'one to complete, it prints their candidates. The script runs it; it is not', 'meant to be run by hand.'), prints=False),
-        ), prints=False),
+        ), prints=False, reads=True),
     )),
 ))
 """Every command of the command line, once, under its section, in the order the short help lists them, each word that
@@ -584,6 +586,10 @@ class _Once(argparse.Action):
         setattr(namespace, self.dest, values)
 
 
+class _Unread(Exception):
+    """A command line that argparse refuses, with argparse's words."""
+
+
 class _Parser(argparse.ArgumentParser):
     """The command line's parser, one per word of the command table. It records each option string added to it, in a
     group or not, and whether the option takes a value, and the parser of each of its subcommands; a failed parse is
@@ -600,6 +606,7 @@ class _Parser(argparse.ArgumentParser):
         self.declared: Command | None = None
         self.root: _Parser | None = None
         self.path: tuple[str, ...] = ()
+        self.reads = False
         self.words: tuple[str, ...] = ()
         self.parsed = argparse.Namespace()
         super().__init__(*args, **{"formatter_class": _Formatter, **kwargs, **UNCOLOURED_HELP})
@@ -675,6 +682,7 @@ class _Parser(argparse.ArgumentParser):
         parser.root = self.root or self
         parser.declared = declared
         parser.path = (*self.path, declared.name)
+        parser.reads = self.reads or declared.reads
         parser.set_defaults(command_path=parser.path)
         self.commands[declared.name] = parser
         return parser
@@ -719,6 +727,21 @@ class _Parser(argparse.ArgumentParser):
         flag = "never" if _json_written((self.root or self).words) else getattr(self.parsed, "color", "auto")
         stream.write(self.painted_help(_Paint(_coloured(stream, flag))))
 
+    def parse_args(self, args: Any = None, namespace: Any = None) -> Any:
+        """The one door of a command line: AC-268's defects are refused first, then a blank, then what else argparse
+        refuses. `namespace` may hold the line as `typed`, where `args` is not all of it."""
+        try:
+            read = super().parse_args(args, namespace)
+            _refuse_before_action(self)
+        except _Unread as unread:
+            _refuse_dash_led(self, self.words)
+            _refuse_missing(self, self.words)
+            _refuse_blank(self)
+            raise fail("E-CLI-USAGE", "tessr", "the command line is not valid", "a valid tessr command",
+                       str(unread), "tessr --help")
+        _refuse_blank(self)
+        return read
+
     def parse_known_args(self, args: Any = None, namespace: Any = None) -> Any:
         if self.root is None:
             self.words = tuple(sys.argv[1:] if args is None else args)
@@ -726,11 +749,7 @@ class _Parser(argparse.ArgumentParser):
         return super().parse_known_args(args, self.parsed)
 
     def error(self, message: str) -> NoReturn:
-        root = self.root or self
-        _refuse_dash_led(root, root.words)
-        _refuse_missing(root, root.words)
-        raise fail("E-CLI-USAGE", "tessr", "the command line is not valid", "a valid tessr command",
-                   message, "tessr --help")
+        raise _Unread(message)
 
     def option(self, word: str) -> tuple[bool, bool] | None:
         """For the option argparse takes `word` as: whether it takes a value, and whether `word` carries that value;
@@ -784,12 +803,14 @@ class _Parser(argparse.ArgumentParser):
                 at += 1
         return operands, given
 
-    @staticmethod
-    def dash_led(word: str) -> bool:
-        """Whether argparse reads `word` as an option string rather than as an operand, asked of a parser that has no
-        option and one optional operand. Its reading is this parser's: every CPython's argparse reads a word that
-        looks like a negative number as an operand unless an option string looks like one, which `_recorded` refuses
-        (each CPython's form starts with `-` and a digit, or `-.`)."""
+    def dash_led(self, word: str) -> bool:
+        """Whether argparse reads `word` as an option string rather than as an operand: an option of this parser, its
+        joined value with a space or not (`--reason=two words`), else as a parser that has no option and one optional
+        operand reads it. That reading is this parser's: every CPython's argparse reads a word that looks like a
+        negative number as an operand unless an option string looks like one, which `_recorded` refuses (each
+        CPython's form starts with `-` and a digit, or `-.`)."""
+        if self.known(word) is not None:
+            return True
         probe = argparse.ArgumentParser(prog="tessr", add_help=False)
         probe.add_argument("operand", nargs="?")
         return probe.parse_known_args([word])[0].operand != word
@@ -962,6 +983,38 @@ def _refuse_missing(root: _Parser, words: tuple[str, ...]) -> None:
     for slot in parser.required:
         if not set(given) & set(slot):
             raise _usage(command, "a required option is missing", _alternatives(slot), "none")
+
+
+def is_blank(text: str) -> bool:
+    """Whether `text` is a blank that a printed line left to fill in, `<title>` (ADR-26.2.24.2)."""
+    bare = text.strip()
+    within = bare[1:-1]
+    return bare.startswith("<") and bare.endswith(">") and within != "" and "<" not in within and ">" not in within
+
+
+def _values(parser: _Parser, words: Iterable[str]) -> Iterator[str]:
+    """Each of `words`, the value alone where a word joins one to an option of `parser` (`--reason=<why>`)."""
+    remaining = iter(words)
+    for word in remaining:
+        if word == "--":
+            break
+        known = parser.known(word)
+        yield word.partition("=")[2] if known is not None and known[1] else word
+    yield from remaining
+
+
+def _refuse_blank(root: _Parser) -> None:
+    """Refuse the first blank of the line as typed, given to a command that writes (AC-678)."""
+    found = _after(root)
+    if found is None or found[0].reads:
+        return
+    parser, _ = found
+    blank = next(filter(is_blank, _values(parser, getattr(root.parsed, "typed", root.words))), None)
+    if blank is not None:
+        named = pattern_in_next(visible(blank), [blank.strip()[1:-1]], "the blank named above", quotes=True)
+        raise fail("E-CLI-USAGE", parser.location(), f"{literal(blank)} is a blank to fill in",
+                   "your own words or value in its place", literal(blank),
+                   f"write what {named} stands for, then run it again")
 
 
 NEAREST_COMMANDS = 3
@@ -5951,10 +6004,7 @@ def _run(argv: list[str] | None, clients: list[tuple[str, Client]]) -> int:
     parser = _parser()
     top = None
     try:
-        args = parser.parse_args(_find_operands(words, parser))
-        args.fix_paths = paths
-        args.typed = typed
-        _refuse_before_action(parser)
+        args = parser.parse_args(_find_operands(words, parser), argparse.Namespace(fix_paths=paths, typed=typed))
         _refuse_served_options(parser)
         colour = _colour_of(parser)
         command = " ".join(args.command_path)
