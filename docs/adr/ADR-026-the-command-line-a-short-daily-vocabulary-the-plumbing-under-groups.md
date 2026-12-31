@@ -2677,14 +2677,15 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   command of that position whose name is within an edit distance of 2 (an insertion, a deletion, a substitution or a
   swap of two adjacent letters each counting 1), at most three, nearest first, then by name. With none, no line.
 - **A blank gives nothing** (AC-draft-48361a-1). A line writes in angle brackets what only its reader knows, `<path>` or
-  `"<title>"`. An operand, or an option's value, that is still one is refused `E-CLI-USAGE` by every command that writes,
-  `--plan` included, before an engine starts or a file is read. A command that only reads finds nothing by itself.
-  - **A blank is the whole argument**: `<`, one character or more, `>`, with no other `<` or `>` between, spaces at its
-    two ends apart. So `Use <T> in types` is a title.
+  `"<title>"`. An operand, or an option's value, that is still one is refused `E-CLI-USAGE` by every command that
+  writes, before an engine starts or a file is read.
+  - **A blank is the whole argument**: `<`, one character or more, `>`, with no other `<` or `>` between, white space of
+    any kind at its two ends apart.
+  - **The first one on the line is named**, before the parser judges a choice or a number.
   - **These only read**: `check`, `brief`, `find`, `status`, `explain`, `resolve`, `setup validate`, `kb verify`, `kb
     text` and `system`. Every other command writes.
   - **No name is lost**: a declared name begins and ends with a word character (`E-NAME-SHAPE`), so no Ledger holds
-    `<br>`. A document so titled ends by its id.
+    `<br>`.
   - **The limit:** a title or a reason that is `<T>`, `<podName>` or `<=>`, whole, is refused: write a word beside it.
     In 127 public repositories, one title of 140,784 reads so.
   - **One door, the command line.** The protocol and editor take the text sent.
