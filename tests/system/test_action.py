@@ -7,6 +7,7 @@ as the default branch's job runs it."""
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
@@ -127,7 +128,8 @@ def traced_fetches(trace: Path) -> list[list[str]]:
 
 
 def phase(world, clone: Path, name: str, remote: str = "origin", tree: str = "HEAD",
-          searched_first: Path | None = None, on_findings: str = "fail") -> subprocess.CompletedProcess:
+          searched_first: Path | None = None, on_findings: str = "fail",
+          extra: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     """One phase of the Action; a phase after `install` finds the virtual environment in place, a bare one standing in
     for the installed one when the test did not run `install` (the phases read the configuration and print findings
     with its interpreter; `tessr` itself is found on PATH)."""
@@ -140,18 +142,18 @@ def phase(world, clone: Path, name: str, remote: str = "origin", tree: str = "HE
     env = {**world.env, "PATH": path_first(first, world.env["PATH"]), "RUNNER_OS": RUNNER_OS,
            "RUNNER_TEMP": str(runner_temp), "GITHUB_PATH": str(runner_temp / "github_path"),
            "TESSERA_ACTION_PATH": str(REPO), "TESSERA_REMOTE": remote, "TESSERA_TREE": tree,
-           "TESSERA_ON_FINDINGS": on_findings}
+           "TESSERA_ON_FINDINGS": on_findings, **(extra or {})}
     return subprocess.run([git_shell("bash"), str(ACTION), name], cwd=clone, env=env, capture_output=True,
                           encoding="utf-8", timeout=600)
 
 
 def job(world, clone: Path, remote: str = "origin", tree: str = "HEAD", ledgers: bool = True,
-        on_findings: str = "fail") -> subprocess.CompletedProcess:
+        on_findings: str = "fail", extra: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     """The Action's phases but install, in order, each failing the job on a non-zero exit; `stop` runs always."""
     names = ["inputs", "remote", *(["ledgers"] if ledgers else []), "judge"]
     result = None
     for name in names:
-        result = phase(world, clone, name, remote, tree, on_findings=on_findings)
+        result = phase(world, clone, name, remote, tree, on_findings=on_findings, extra=extra)
         if result.returncode != 0:
             break
     stopped = phase(world, clone, "stop", remote, tree)
@@ -2135,3 +2137,107 @@ def test_every_test_part_uploads_its_engine_logs_on_failure_or_cancellation_and_
         assert upload["uses"].startswith("actions/upload-artifact@"), upload
         assert upload["with"] == {"name": f"{artifact}-${{{{ matrix.part }}}}", "path": "${{ runner.temp }}/engine-logs",
                                   "if-no-files-found": "ignore", "retention-days": 7}, upload
+
+
+# -- what a pull request stops judging, shown on its page -----------------------------------------------------------------
+
+LOOSE = "this pull request stops judging"
+PATTERN = {"key": "citations.exclude", "change": "+= drafts/**", "files": ["drafts/a.md", "drafts/b.md", "drafts/c.md"],
+           "at": f"{CONFIG}:14", "judged_before": True}
+ACCEPTED = {"key": "ignore", "change": "+= E-CITE-UNKNOWN of DEC-41 in docs/old.md, reason: A quotation of 100%, kept:: so.",
+            "files": ["docs/old.md"], "at": ".tessera/ignore.toml:3", "judged_before": True}
+
+
+def annotated(report: dict, *argv: str) -> list[str]:
+    done = run_bounded([sys.executable, str(REPO / "ci/annotate.py"), *argv], input=json.dumps(report).encode("utf-8"),
+                       capture_output=True)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.decode("utf-8").splitlines()
+
+
+def loosened(*parts: dict, **report) -> dict:
+    return {"errors": [], "configuration": {"source": "tree", "tree": "HEAD", "loosens": list(parts)}, **report}
+
+
+@pytest.mark.reads_repository
+def test_one_warning_stands_first_at_the_first_part_and_holds_every_part(world):
+    # refs: AC-draft-2b4b1f-2, ADR-14.2
+    finding = {"code": "E-CITE-UNKNOWN", "location": "a.md:1:2", "message": "plain", "expected": "a", "found": "b", "next": "c"}
+    shown = "ignore += E-CITE-UNKNOWN of DEC-41 in docs/old.md, reason: A quotation of 100%25, kept:: so."
+    assert annotated(loosened(PATTERN, errors=[finding])) == [
+        f"::warning file={CONFIG},line=14,title={LOOSE}::1 change: citations.exclude += drafts/** (3 files)",
+        "::error file=a.md,line=1,col=2,title=E-CITE-UNKNOWN::plain"]
+    assert annotated(loosened(ACCEPTED)) == [f"::warning file=.tessera/ignore.toml,line=3,title={LOOSE}::1 change: {shown}"]
+    strange = {**PATTERN, "change": "+= a,b\n::error::x%/**", "files": [], "at": "a,b:c.md:3"}
+    assert annotated(loosened(strange, ACCEPTED)) == [
+        f"::warning file=a%2Cb%3Ac.md,line=3,title={LOOSE}::2 changes: citations.exclude += a,b\\n::error::x%25/** (0 files); "
+        f"{shown}"]
+    assert annotated({"errors": []}) == annotated(loosened()) == []
+
+
+@pytest.mark.reads_repository
+def test_a_warning_too_long_for_a_runner_holds_whole_parts_and_counts_the_others(world):
+    # refs: AC-draft-2b4b1f-2
+    parts = [{**ACCEPTED, "change": f"+= E-CITE-UNKNOWN of DEC-{at} in docs/{at}.md, reason: {'x' * 499}{at % 10}"}
+             for at in range(60)]
+    [line] = annotated(loosened(*parts))
+    text = line.partition(f"title={LOOSE}::")[2]
+    assert len(text) <= 4096
+    *whole, last = text.removeprefix("60 changes: ").split("; ")
+    left = re.fullmatch(r"and (\d+) more, which tessr check prints", last)
+    assert text.startswith("60 changes: ") and left, text[-120:]
+    assert whole == [f"ignore {part['change']}" for part in parts[:len(whole)]]
+    assert len(whole) + int(left[1]) == 60 and len(whole) >= 7
+
+
+@pytest.mark.reads_repository
+def test_the_name_of_the_red_check_counts_what_the_branch_left_judged(world):
+    # refs: AC-draft-2b4b1f-2, AC-389
+    """Every list of at most 3 parts, each judged before or not, beside no debt that grows and beside two files of it."""
+    keys = ("citations.exclude", "registries.adr.storage.exclude", "ignore")
+    debt = {"base": "a" * 40, "files": [{"path": "docs/a.md", "line": 3, "added": 2, "before": 1, "after": 3},
+                                        {"path": "docs/b.md", "line": 1, "added": 1, "before": 0, "after": 1}]}
+    for many in range(4):
+        for before in itertools.product((False, True), repeat=many):
+            parts = [{**PATTERN, "key": keys[at], "judged_before": had} for at, had in enumerate(before)]
+            counted = [part["key"] for part in parts if part["judged_before"]]
+            causes = [f"stops judging {len(counted)} thing{'s' * (len(counted) != 1)}: {counted[0]}"] if counted else []
+            assert "; ".join(annotated(loosened(*parts), "--look")) == "; ".join(causes), before
+            assert "; ".join(annotated(loosened(*parts, debt_grown=debt), "--look")) == "; ".join(
+                [*causes, "adds 3 findings to the debt: docs/a.md"]), before
+    long = {**PATTERN, "key": f"registries.{'k' * 60}.storage.exclude"}
+    [name] = annotated(loosened(long, debt_grown={**debt, "files": [{**debt["files"][0], "path": "d/" * 90 + "a.md"}]}), "--look")
+    assert len(name) <= 100 and name.startswith("stops judging 1 thing: registries.k"), name
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("on_findings", ("fail", "report"))
+def test_the_judge_step_gives_the_warning_and_the_output_on_a_pull_request_alone(world, on_findings):
+    # refs: AC-draft-2b4b1f-2, ADR-14.2
+    """The merge commit of a pull request that excludes three files and brings a finding."""
+    remote = remote_with_ledgers(world)
+    clone = runner_checkout(world, remote)
+    for name in "abc":
+        (clone / "drafts").mkdir(exist_ok=True)
+        write_lf(clone / f"drafts/{name}.md", "# Draft\n")
+    world.commit_all(clone, "three drafts")
+    world.git(clone, "push", "-q", "origin", "HEAD:main")
+    world.git(clone, "checkout", "-q", "-b", "change")
+    text = (clone / CONFIG).read_text("utf-8").replace("[project]", '[citations]\nexclude = ["drafts/**"]\n\n[project]', 1)
+    write_lf(clone / CONFIG, text)
+    write_lf(clone / "docs/plan.md", PLAN + "Also DEC-77.\n")
+    world.commit_all(clone, "a pull request")
+    world.git(clone, "checkout", "-q", "--detach", "origin/main")
+    world.git(clone, "merge", "-q", "--no-ff", "-m", "the merge commit", "change")
+    line = text.split("\n").index('exclude = ["drafts/**"]') + 1
+    warning = f"::warning file={CONFIG},line={line},title={LOOSE}::1 change: citations.exclude += drafts/** (3 files)"
+    for event, output in (("pull_request", ["look=stops judging 1 thing: citations.exclude"]), ("push", ["look="])):
+        written = world.root / f"output-{event}"
+        write_lf(written, "")
+        judged = job(world, clone, on_findings=on_findings,
+                     extra={"GITHUB_EVENT_NAME": event, "GITHUB_OUTPUT": str(written)})
+        assert judged.returncode == (on_findings == "fail"), judged.stdout + judged.stderr
+        commands = [each for each in judged.stdout.splitlines() if each.startswith("::")]
+        if event == "pull_request":
+            assert commands[0] == warning and commands[1].startswith("::error file=docs/plan.md,"), judged.stdout
+        assert (written.read_text("utf-8").splitlines() or ["look="]) == output
