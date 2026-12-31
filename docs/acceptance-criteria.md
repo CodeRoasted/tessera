@@ -19994,20 +19994,21 @@ In a repository with `adr` declared, a Global registry, and no engine running, a
 
 - `tessr mint adr "<title>"` exits 1 and prints exactly `tessr: error[E-CLI-USAGE]: tessr mint: "<title>" is a blank to
   fill in; expected your own words or value in its place, found "<title>".` and `  next: write what "<title>" stands
-  for, then run it again`, or, where the text between `<` and `>` is not plain (ADR-26.2.24.14), as in `"<=>"`, `write
-  what the blank named above stands for, then run it again`. It starts no engine, reads no network and writes no file,
-  and the Ledger's counter stands. With `--plan` it is the same; with `--json` it is one object, whose `error` holds the
+  for, then run it again`, or, where the text between `<` and `>` holds another character than a letter, a digit, a
+  space or one of ``,.?'-_/()&:``, as in `"<=>"`, `write what the blank named above stands for, then run it again`. It
+  starts no engine, reads no network and writes no file, and the Ledger's counter stands. With `--plan` it is the same; with `--json` it is one object, whose `error` holds the
   same.
 - **Each command that writes, by the parser's own declarations.** For each operand and each option that takes a value,
-  of every command but those that only read (ADR-26.2.24.2), the command line with `<x>` there and a value that it
+  of every command but those that only read, below, the command line with `<x>` there and a value that it
   admits elsewhere is refused so. `--reason="<why>"`, `--also "<title>"`, `"<=>"` and an operand after `--` are among
   them. A command added later is refused so until that list names it. Where the line has another defect too, AC-268's
   comes first; a choice or a number that `<x>` is not comes after. Of several blanks, the first on the line is named,
   as typed.
 - **What is no blank.** `tessr mint adr "Use <T> in types"`, `"<b>Bold</b>"`, `"< 5 ms"`, `"a <- b"` and `"<>"` each give
   a number, the title as typed.
-- **What only reads.** `tessr find adr "<title>"`, `tessr system hint "<title>"`, `tessr brief "<br>"` and `tessr status
-  "<registry>"` answer as they do for any text, and `tessr system complete` never refuses.
+- **What only reads.** `check`, `brief`, `find`, `status`, `explain`, `resolve`, `setup validate`, `kb verify`, `kb text`
+  and `system` take a blank as any text: `tessr find adr "<title>"`, `tessr system hint "<title>"`, `tessr brief "<br>"`
+  and `tessr status "<registry>"` answer, and `tessr system complete` never refuses.
 - **No name is one.** `tessr mint lexicon "Vault" --alias "<br>"` is refused so, and no Ledger binds such a name today,
   `E-NAME-SHAPE`. A document titled `# <podName>`, adopted, is retired by its id.
 - **The other doors.** The engine takes a mint whose title is `<title>` from a client that is no command line.

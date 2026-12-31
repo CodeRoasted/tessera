@@ -4914,3 +4914,4 @@ which change only where their output is quoted.
 - AC-541 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
 - AC-542 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
 - AC-543 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
+- AC-draft-48361a-1 — A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read
