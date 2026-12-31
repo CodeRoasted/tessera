@@ -137,8 +137,9 @@ def test_ac125_the_same_line_with_another_body_covers_nothing(world):
 def test_ac125_a_confirmed_citation_is_walked_from_the_boundary_and_breaks_at_a_later_retitle_and_rewrite(world):
     repo, _, _ = unread(world)
     confirmed(world, repo)
+    world.commit_all(repo, "D: the confirm line")
     write_lf(repo / SPEC, SPEC_DOC.replace("## 2. Errors\n\nThe errors it raises.", "## 2. Faults\n\nAnother text."))
-    world.commit_all(repo, "D: the confirm line, and ## 2. retitled and rewritten")
+    world.commit_all(repo, "E: ## 2. retitled and rewritten")
     assert codes(world, repo) == [("E-CITE-IDENTITY", NOTES_AT)]
 
 

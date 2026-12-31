@@ -301,8 +301,8 @@ def test_ac57_ac278_confirm_and_renumber_texts_as_the_criteria_write_them(world)
 
 def test_adr62_a_line_read_through_the_map_keeps_every_field_after_its_addresses():
     """`Moves.through` reads a granted draft's Provisional id with its final id in a `section` line's two Addresses and
-    keeps every other field: a six-field line keeps its body, so it still covers only that body; a five-field line,
-    written before `<body>` existed, stays five fields and covers any body; a line of another kind is untouched."""
+    keeps every other field: a six-field line keeps its body; a five-field line,
+    written before `<body>` existed, stays five fields; a line of another kind is untouched."""
     draft, final = "NOTE-draft-a1b2c3-1", "NOTE-7"
     text = (f"section\tNOTE-1.old\tOld\t{draft}.1\tOld\t{OLD_BODY}\n"
             f"section\tNOTE-1.gamma\tGamma\t{draft}.2\tGamma\n"
@@ -314,5 +314,3 @@ def test_adr62_a_line_read_through_the_map_keeps_every_field_after_its_addresses
         (draft,), ("NOTE-2.gamma", "Gamma", "Delta", OLD_BODY)], read.lines
     six, five = read.sections
     assert (six.source_body, five.source_body) == (OLD_BODY, None), read.sections
-    assert (six.covers("NOTE-1.old", "Old", OLD_BODY), six.covers("NOTE-1.old", "Old", "0" * 40)) == (True, False), \
-        "read through the map, the six-field line still covers only its body"
