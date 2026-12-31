@@ -19694,8 +19694,9 @@ Decided, not built: the rule on the names of files (ADR-5.2).
   that file, the hook refuses the commit, `tessr sync` and the adoption of that file are refused, and the adoption of
   another document goes on.
 - **One file, one number.** `DEC-5` and `DEC-6` have one text. A branch deletes both files and writes that text at
-  `fresh.md`: both are `E-ENTRY-UNBOUND`, neither follows it, and `tessr sync` records no move. Two `relink` lines that
-  name one file for two entries are `E-MOVES-LINE` each, and bind neither.
+  `fresh.md`: both are `E-ENTRY-UNBOUND`, neither follows it, and `tessr sync` records no move. With a line that puts
+  `DEC-6` there, `DEC-5` alone is `E-ENTRY-UNBOUND`. Two `relink` lines that name one file for two entries are
+  `E-MOVES-LINE` each, and bind neither.
 - **A line takes no other's document.** `DEC-5` is relinked to `fresh.md`, then `DEC-6`'s document stands there. The line
   binds nothing. `tessr relink DEC-5` to a file that has `DEC-6`'s title, and not one of its own, exits 1 with
   `E-RELINK-TARGET`.
@@ -19715,7 +19716,8 @@ the tree and whether the branch is behind. It gives each file its row of the tab
     its own Entry's record or line tells;
   - no file at a name that an Entry has had is another Entry's place;
   - a file that a reader fails on is a value of its own type, never an absent file, and never passes;
-  - the answer at a file is the same with an old copy added at a free name, but for the finding of that copy;
+  - with an old copy added at a free name, the answer at each other file is the same, save the question that a version
+    not read asks beside any change;
   - each action, applied to the tree, changes the answer at that file.
 - **Every history.** The model `models/names-left/NamesLeft.tla` holds `Number` and `Link` in each `pass-*.cfg`, and
   `Arrives` in each `live-*.cfg`, whose first line gives its bounds. Each `broken-*.cfg`, one rule taken out, ends in the

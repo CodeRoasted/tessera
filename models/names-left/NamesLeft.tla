@@ -73,8 +73,9 @@ Counts(T, L, n) == LET p == L[n] IN
   /\ ByRecord(T[p], n) \/ "a line takes any document" \in Broken \/ ~\E m \in Given \ {n} : ByRecord(T[p], m)
   /\ \/ p \notin had[n] \/ p = Place(n) \/ ~Stands(T, Place(n))
      \/ (ByRecord(T[p], n) /\ ~ByRecord(T[Place(n)], n))
-Followed(T, n) == {q \in Names :
+Followed(T, L, n) == {q \in Names :
   /\ T[q] = main[Place(n)] /\ T[q] # None /\ main[q] = None /\ ~Barred(q, n)
+  /\ "two numbers for one file" \in Broken \/ ~\E m \in Given \ {n} : L[m] = q
   \* Of two documents alike that both left, git cannot tell which one came.
   /\ \/ "two numbers for one file" \in Broken
      \/ ~\E m \in Given \ {n} : had[m] # {} /\ main[Place(m)] = main[Place(n)] /\ T[Place(m)] = None}
@@ -84,7 +85,7 @@ Home(T, L, n) ==
       \* a name that the Default branch has emptied: by the text or the title alone
       record == IF Stands(T, led[n]) /\ (mln[n] = 0 \/ ByRecord(T[led[n]], n) \/ "the place before the line" \in Broken)
                 THEN led[n] ELSE 0
-      follow == IF Cardinality(Followed(T, n)) = 1 THEN CHOOSE q \in Followed(T, n) : TRUE ELSE 0
+      follow == IF Cardinality(Followed(T, L, n)) = 1 THEN CHOOSE q \in Followed(T, L, n) : TRUE ELSE 0
       first(a, b) == IF a # 0 THEN a ELSE b
   IN IF "the place before the line" \in Broken THEN first(record, first(line, follow))
      ELSE first(line, first(landed, first(record, follow)))
@@ -108,7 +109,8 @@ Wrong(T, L) == IF "another's document is not asked about" \in Broken THEN {} ELS
      /\ p \in had[n] \cup {led[n]} /\ ~ByRecord(T[p], n)
      /\ \E m \in Given \ {n} : Open(T, L, m) /\ ByRecord(T[p], m)}
 Free(T, L) == {p \in Names : T[p] # None /\ p \notin Homes(T, L)}
-May(T, L, p) == {n \in Given : /\ Open(T, L, n) /\ (ByRecord(T[p], n) \/ p \in had[n])}
+May(T, L, p) == {n \in Given :
+  Open(T, L, n) /\ (ByRecord(T[p], n) \/ (p \in had[n] /\ ~\E m \in Given : ByRecord(T[p], m)))}
 Taken(p) == \E n \in Given : p \in had[n] \/ led[n] = p
 NoRead(T) == {p \in Names : \E n \in Unread : T[p] = [d |-> n, t |-> 1, x |-> 0] /\ T[p] = top[n]}
 Dead(T, L) == {n \in {k \in Given : L[k] # 0} :
@@ -159,7 +161,8 @@ Unline == /\ Act /\ \E n \in Nums : ln[n] # 0 /\ ln' = [ln EXCEPT ![n] = 0] /\ s
 Adopts(p) == /\ Adoptable(p) /\ Nums \ Given # {}
   /\ LET n == CHOOSE k \in Nums \ Given : \A j \in Nums \ Given : k <= j
          d == {e \in Docs : truth[e] = p /\ \A m \in Given : mean[m] # e} IN
-     /\ led' = [led EXCEPT ![n] = p] /\ know' = [know EXCEPT ![n] = {Title(work[p])}] /\ top' = [top EXCEPT ![n] = work[p]]
+     /\ led' = [led EXCEPT ![n] = p] /\ know' = [know EXCEPT ![n] = {Title(work[p])}]
+     /\ top' = [top EXCEPT ![n] = work[p]]
      /\ mean' = [mean EXCEPT ![n] = IF d = {} THEN 0 ELSE CHOOSE e \in d : TRUE]
      \* Of two files alike, the one that gets a number of its own is the copy.
      /\ truth' = [e \in Docs |-> LET m == {k \in Given : mean[k] = e /\ Home(work, ln, k) # 0} IN

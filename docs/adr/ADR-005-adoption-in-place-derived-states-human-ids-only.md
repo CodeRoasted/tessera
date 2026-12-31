@@ -559,24 +559,24 @@ guessing which file a vanished one became.
     line of the tree names, else the one where the default branch has it. A file written later at a path that the
     Entry has left takes nothing from it. Where its place holds no file, the path that the Ledger records is its place
     again for a document that is its own by the record, and for no other; else the move that git proves says where it is.
-    A file is the place of one Entry: where two entries with one text both left, and one file has that text, git proves
-    no move.
+    A file is the place of one Entry: a move to a file that a line gives to another Entry, or that git proves for two
+    entries with one text, is not followed.
   - **By the record, a document is ADR-5's** when its text is one that the default branch holds for it or that the
     Ledger recorded for it, else when its title is one that its number was given under or one of those texts had. A text
     or a title of two entries says only that the document is no third one's. A text is compared by its blob's id, never
     `E-GIT` where this clone does not hold it. A blank says nothing: an empty file, or a text that the default branch
-    holds at two paths.
-  - **An Entry is settled** when its place holds its newest text, that text under another title, or its newest title. An
-    older title does not settle it, since a copy of an old version has one. Where an Entry is settled, any other file
-    with its text or title is a copy, a document like another. Where it is not, and no file may be its document, its
-    text was rewritten in place: `notice[title]` tells it (below).
+    holds at two paths. At the Entry's own place, its newest text under another title is its document too.
+  - **An Entry is settled** when its place holds its newest text, under any title, or its newest title. An older
+    title does not settle it, since a copy of an old version has one. Where an Entry is settled, any other file with its
+    text or title is a copy, a document like another. Where it is not, and no file may be its document, its text was
+    rewritten in place: `notice[title]` tells it (below).
   - **What `check` says of a file**, by the first row that applies. ADR-5 is an Entry that is not settled.
 
     | The file | Finding | `next:` |
     |---|---|---|
     | `other.md`, a name that ADR-6 has had, holds a document that is ADR-5's by the record and not ADR-6's | `E-ENTRY-NAME` | `if docs/adr/other.md was renamed: rename it to <a new name>; if its text was written there: give it a title of its own` |
-    | `fresh.md`, the place of no Entry, is ADR-5's by the record, or has a name that ADR-5 has had | `E-ENTRY-UNREGISTERED` | `if it is ADR-5: rename <the file at ADR-5's place> to <a new name>, then: tessr relink ADR-5 docs/adr/fresh.md; if it is a new document: `, then what it lacks to be one |
-    | `old.md`, the place of no Entry, has a name that a settled Entry, or a retired one, has had | `E-ENTRY-UNREGISTERED` | `rename docs/adr/old.md to <a new name>` |
+    | `fresh.md`, the place of no Entry, is ADR-5's by the record, or has a name that ADR-5 has had and is no Entry's by the record | `E-ENTRY-UNREGISTERED` | `if it is ADR-5: rename <the file at ADR-5's place> to <a new name>, then: tessr relink ADR-5 docs/adr/fresh.md; if it is a new document: `, then what it lacks to be one |
+    | `old.md`, the place of no Entry, has a name that an Entry has had, and neither row above applies | `E-ENTRY-UNREGISTERED` | `rename docs/adr/old.md to <a new name>` |
 
     - **What a new document lacks** is a name of its own, `rename it to <a new name>`, where an Entry has had its name;
       and a title of its own, `give it a title of its own, then: tessr adopt <path> --plan`, where it is ADR-5's by
