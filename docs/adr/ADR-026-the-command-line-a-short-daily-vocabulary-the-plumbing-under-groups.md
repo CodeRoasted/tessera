@@ -1697,19 +1697,17 @@ a file.
   | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on <branch> (merge or pull request), and adopt its documents: git fetch <remote> && tessr setup converge && tessr adopt <path>… --plan` |
   | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on <branch> (merge or cherry-pick), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
 
-  Each `git add` also names the documents that the declaration brings, below.
-  `<path>…` is the storage path of each Registry the working tree declares and the default branch, as last fetched,
-  does not, in key order. Committed but not landed, the line is the landing, then the adoption. When the proposal
-  prints a `rename:` line, the `next:` starts `run each rename: line above, then `. `tessr setup converge` asks for the
-  word that starts the Ledger (ADR-2.2) and adopts the numbered files under the numbers they state, then `tessr adopt`
-  plans the others (UG-2.1). The `git fetch` of the other branches' rows is section 2.24.2's.
+  Each `git add` also names the documents that the declaration brings, below. `<path>…` is the storage path of each
+  Registry the working tree declares and the default branch, as last fetched, does not, in key order. Committed but not
+  landed, the line is the landing, then the adoption. `tessr setup converge` asks for the word that starts the Ledger
+  (ADR-2.2) and adopts the numbered files under the numbers they state, then `tessr adopt` plans the others (UG-2.1).
+  The `git fetch` of the other branches' rows is section 2.24.2's.
   - **The line names documents, never a folder.** An agent runs it unread, and on the default branch it pushes. `git add
     <folder>` would publish the `.env` that the folder holds, and for a Registry at the root the whole working tree. A
     declaration **brings** the documents that the default branch, as last fetched, does not hold: the candidates
-    (ADR-5.2) of the registries it adds. `git add` names each one that git shows as untracked or changed, by the name
-    that the `rename:` lines give it, and no other file of the folder: neither its `README.md`, nor an edit under way
-    in a document that has landed. With `--global`, the names file is such a document, whether the command created it
-    or found it untracked.
+    (ADR-5.2) of the registries it adds. `git add` names each one that git shows as untracked or changed, and no other
+    file of the folder: neither its `README.md`, nor an edit under way in a document that has landed. With `--global`,
+    the names file is such a document, whether the command created it or found it untracked.
     - **More than ten.** For a Registry that brings more than ten, `git add` names `"<folder>/*.md"`, or `"*.md"` at the
       root, where that takes fewer operands. `":(exclude)<path>"` follows for each other markdown file under the
       folder that git shows as untracked or changed. Two hundred documents beside a new `README.md` read `git add
@@ -2591,9 +2589,9 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   && `, the top an absolute path: `next: cd /home/me/acme && tessr adopt docs/specs --plan`. At the top, no line
   changes. A line of several clauses takes the `cd` in each clause that holds a command, since the reader runs them at
   different times.
-  - **The client writes it, in one place**, on every command line of a text answer: `next:`, `rename:`, and the lines
-    of `setup agents` that load the plugin. It alone knows where it was run. Section 2.24.7's grammar says where each
-    command starts, at the start of a clause or after its last `: `. No producer of a line knows of it.
+  - **The client writes it, in one place**, on every command line of a text answer: `next:`, and the lines of `setup
+    agents` that load the plugin. It alone knows where it was run. Section 2.24.7's grammar says where each command
+    starts, at the start of a clause or after its last `: `. No producer of a line knows of it.
   - **Where the reader stands** is the folder the client was run in. Git runs a hook, and an alias such as `!tessr
     status`, at the top, and puts the folder where its command was typed in `GIT_PREFIX`: the client reads it there. In
     a folder above its clone (ADR-37.2.3), the top is the clone's.
@@ -2836,9 +2834,9 @@ RUL-167.5, as `init` asks (ADR-26.2.23). Built on 2026-11-18.
     system fetch` it cannot repeat say "may have been granted since the last fetch", which stays true. Its `found`
     follows the message: `ADR-9 above this clone's ledger view at counter 2`, with `; it may have been granted` before a
     fetch alone.
-  - `setup detect`'s line for a file another template numbers names both templates: `numbered 7 by
-    {PREFIX}-{n}.md, not by the proposed {PREFIX}-{n:03}.md`. It compared against the proposed template, so "a template
-    this registry does not declare" was false where the Registry declares it.
+  - `setup detect`'s line for a file another template numbers names both templates: `docs/adr/ADR-5-retry.md (holds 5)`,
+    then `numbered 5 by {PREFIX}-{n}-{title}.md, not by the proposed {PREFIX}-{n}.md`. It compared against the proposed
+    template, so "a template this registry does not declare" was false where the Registry declares it.
   - `fix --plan`'s configuration line reads `; tightened by the working tree: <key>, …`, `the staged tree` for the
     staged tree, never "the worktree tree".
   - The `offset` refusal of `/v1/brief` names every list `list` takes: `name the list it reads with list, one of
@@ -3570,7 +3568,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | | Code, and where its text is written | Before | Ruled |
     |---|---|---|---|
     | 1 | `notice[view]` of `status`, `claim_next` in engine/service.py, its command from `claim` in citations/resolution.py | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions` | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions --plan`; with no merge, the same, from `tessr adopt` |
-    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; after detection's renames, `run each rename: line above; then: ` before it, as built; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: git fetch origin && tessr setup converge && tessr adopt docs/adr --plan`, and the same last clause |
+    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: git fetch origin && tessr setup converge && tessr adopt docs/adr --plan`, and the same last clause |
     | 3 | `E-MINT-EXISTS`, engine/service.py's mint | `move the file away, or adopt it: tessr adopt docs/notes/plan.md` | `move the file away, or adopt it: tessr adopt docs/notes/plan.md --plan`; it stays in the list of texts not reduced |
     | 4 | `E-ADOPT-KNOWN`, a retired Entry's file, registries/adoption.py | `the file is SPEC-2, retired: to give the document a new number, rename it and adopt it under its new name: git mv <file> <new name> && tessr adopt <new name>; then land the move, and name its successor: tessr retire SPEC-2 --by <its new id>` | the same, `tessr adopt <new name> --plan`; with a successor recorded, `rename it, adopt it under its new name and land the move: git mv <file> <new name> && tessr adopt <new name> --plan` |
     | 5 | `E-ADOPT-KNOWN`, the file at its Entry's recorded path, registries/adoption.py | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, git mv it to a name of its own and adopt it there` | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, rename it and adopt it there: git mv <file> <new name> && tessr adopt <new name> --plan`, `mv` for a file the git index does not hold |
@@ -3999,8 +3997,7 @@ that barred another, and the findings the declaration brought, stood among them.
   count is 1. `--verbose` prints today's line per file in their place.
 - **A line that names a defect, asks a decision or is run is never counted away.** The template line, `duplicate:` and
   `not proposed:` (section 2.21), `hint:`, `not candidates:`, each proposed `exclude` file, the form lines, the debt
-  line and its questions, and every `next:` print with the option and without it. So does each `rename:` line: it is a
-  command the `next:` has its reader run, and a command behind an option is not run.
+  line and its questions, and every `next:` print with the option and without it.
 - **The Entry shape is proposed on request.** `tessr setup detect [<registry>…] --shape` proposes the Entry shape of a
   Registry that declares none, by the rules of UG-14.1: its `shape` table in the diff, its `shape:` lines in the
   coverage. Without `--shape`, `setup detect`, `setup declare` and `init` propose and write no `shape` table for such a

@@ -256,7 +256,7 @@ discover it at merge.
       | mints on `a`'s commit of `adr` before `a`'s read-back | landed: a descendant | landed | 1; exit 0 |
       | mints in `tasks` before each of `a`'s pushes | landed at the first | lost eight times | 8; `E-ALLOC-CONTENTION` |
       | the remote refuses `tasks` alone | landed | refused twice, the second refusal's words quoted | 2, the second carrying `tasks` alone; `tasks` not granted |
-      | mints in `tasks` so that its next number's final path is a file of `a`'s tree | landed | refused when built again | 1; `E-SYNC-CONFLICT` |
+      | mints in `tasks` so that its next number's final path is a folder of `a`'s tree | landed | refused when built again | 1; `E-SYNC-CONFLICT` |
       | rewinds a third Ledger between `a`'s fetch and its read-back | landed | landed | 1; `E-ALLOC-REGRESSION` |
       | none; the read-back fails | landed, no file written | landed, no file written | 1; `E-ALLOC-REMOTE` |
 

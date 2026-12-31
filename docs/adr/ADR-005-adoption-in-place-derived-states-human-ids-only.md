@@ -209,6 +209,9 @@ guessing which file a vanished one became.
     keeps that word: where `"numbered"` is declared later, by an answer or by hand, the file is still that Entry, and no
     name read by `"numbered"` contradicts an Entry at a place whose name held the same number when it was recorded. The
     number in its name goes to nobody, another file that bears it included.
+  - **A removed document comes back by its author's hand.** The `next:` prints its text, `git show <commit>^:<path>`,
+    and writes nothing: a file may stand at its place, written again and in no commit, and a command that restores one
+    writes over it.
   - **A file whose number is another document's** is made a new record by a rename to `another.md`, a name with no
     number, then its adoption. Under `"named"` and `"numbered"`, which take no such name, the `next:` leaves the new
     path to its author, in the words of `E-ADOPT-OUTSIDE`.
@@ -814,8 +817,10 @@ guessing which file a vanished one became.
   rows and typed it. Whichever lands second must not take the number. The rule judges the places that say only the
   number: a file that a `file_name` with no `{title}` names, and a row keyed by its id. Any other name says the title
   too, so a second document does not land on it by accident. Where the default branch holds no file at the place, the
-  rule judges it whatever its name (AC-draft-38e81b-7): a text written there after a deletion is the Entry's by
-  its text or its title alone.
+  rule judges it whatever its name (AC-draft-38e81b-7): a text written there after a deletion is the Entry's by its text or its
+  title alone. One question is enough: while *Two files for one Entry* asks about the file that the Entry's document was
+  moved to, the place it left is not judged. Where this tree lacks that file, or nothing is asked about it, the place is
+  judged.
   - **The rule.** (1) A document that the branch has from the default branch, from its fork or by a merge, is the
     Entry's: left as it was, whatever the default branch made of it since, or edited in any way. (2) A document that the
     branch added there itself is the Entry's when it has the text or the title recorded for the number, or had one of
@@ -1285,11 +1290,10 @@ guessing which file a vanished one became.
 - AC-46 — Detect proposes both forms
 - AC-140 — The first Ledger is read from the default branch
 - AC-172 — Discovered registries are drafted with links unjudged
-- AC-174 — Adopting under a number the name contradicts is refused
+- AC-174 — A file whose name holds a number that is not read is left aside by its folder's adoption, and adopted by its own path
 - AC-draft-38e81b-3 — A numbered file is adopted where it is, at its number, and a number not read is never taken away in silence
 - AC-200 — A move with a line-ending flip is followed
 - AC-212 — A move that rewrites its entries' links keeps every id
-- AC-213 — Detect's rename lines run as printed and withhold what could be false
 - AC-239 — Every licence copy is the licence it names
 - AC-305 — tessr retire fetches the default branch first and refuses a bare retire of an entry it binds unless given --force, and no next line offers a bare retire of an entry the default branch binds
 - AC-338 — A first adoption records each number its folder's history removed, and a Citation of one outside history is refused as removed
