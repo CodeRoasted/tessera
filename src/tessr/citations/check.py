@@ -6025,15 +6025,19 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
+    covered = covered_debt(tree, listed_debt)
     kept += stale_debt(tree, listed_debt, [*(debt or []), *kept], changed,
-                       unread | covered_debt(tree, listed_debt) | leftout.files().keys() | {path for path, _ in (*(skipped or ()), *withheld)})
+                       unread | covered | leftout.files().keys() | {path for path, _ in (*(skipped or ()), *withheld)})
     if beneath is not None:
         waived = {entry.location: entry.path for entry in lists.judged}
         waived.update((_debt_at(line, column), path) for path, line, column in listed_debt)
         kept = caused(git, kept, touched, waived, base, lambda files: given_before(
             git, index, cache, view, beneath, lists, base, files, touched, judging_branch(), first, refreshed, history))
-    grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, fetched, coordinate, history) \
-        if only is None and not editor and debt is not None else None
+    grown = None
+    if only is None and not editor and debt is not None:
+        uncounted = unread | covered
+        grown = debt_growth(git, index, cache, view, reach, tree, state, bump,
+                            [error for error in debt if error.path not in uncounted], tokens, fetched, coordinate, history)
     if touched is not None and debt is not None:
         debt = [error for error in debt if error.path in touched]
     foreign_findings = foreign.findings
@@ -6285,9 +6289,10 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
     judged whole in the judged tree, as `run` judges every file a list names, and at the base, by the configuration that
     the base holds where the judged tree changes it, a file moved whole read at its old path there; the findings it adds
     are those of `added_findings`. A file that none of the base's three lists names is the change's to list, no growth.
-    Where the base's configuration cannot be read, as in a schema bump or a repair, `state` judges both. `{"base",
-    "files"}`, `files` one `{"path", "line", "added", "before", "after"}` per file that adds one, in path order; None with
-    no base. Read from the trees on every run, never stored. A judged tree that reads as its base adds none, and
+    Where the base's configuration cannot be read, as in a schema bump or a repair, `state` judges both. `debt` holds no
+    finding of a file that the judged tree does not count: one not read whole, or that a pattern of its own covers.
+    `{"base", "files"}`, `files` one `{"path", "line", "added", "before", "after"}` per file that adds one, in path order,
+    and `"unread"`, where there is one, each file the base holds not read whole, never counted; None with no base. Read from the trees on every run, never stored. A judged tree that reads as its base adds none, and
     the base is not judged again: a staged or working tree whose stamp, `coordinate`, counts no path differing from
     `HEAD`, a commit that changes no path of its first parent (`changed_paths`)."""
     base = base_commit(git, tree)
@@ -6324,18 +6329,30 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
     def listing(judging: DesiredState | None) -> DesiredState | None:
         return None if judging is None else replace(judging, citation_debt=tuple(held), carried=listing(judging.carried))
 
-    with leftout.of(at_base):
-        before = _identities(_debt_judgement(git, index, cache, view, projection, at_base, listing(state), bump, held,
-                                             fetched, reach.observed, history), held,
-                             {old: new for new, old in olds.items()}) if held else {}
+    before: dict[str, Counter] = {}
+    lost: set[str] = set()
+    if held:
+        with leftout.of(at_base):
+            judged = _debt_judgement(git, index, cache, view, projection, at_base, listing(state), bump, held,
+                                     fetched, reach.observed, history)
+            before = _identities(judged, held, {old: new for new, old in olds.items()})
+        lost = unread_files(judged)
     grown = []
     for path, old in olds.items():
+        if old in lost:
+            continue
         was = before.get(old, Counter())
         added = added_findings(was, after[path])
         if added:
             grown.append({"path": path, "line": added[0][1], "added": len(added), "before": was.total(),
                           "after": len(after[path])})
-    return {"base": base, "files": grown}
+    unread = [path for path, old in olds.items() if old in lost]
+    return {"base": base, "files": grown, **({"unread": unread} if unread else {})}
+
+
+def unread_files(outcome: Outcome) -> set[str]:
+    """The files that `outcome` refuses as not read whole (`UNREAD`), whose findings are never a count (ADR-8.2)."""
+    return {error.path for error in outcome.errors if error.code in UNREAD and error.path is not None}
 
 
 def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], commit: str,
@@ -6354,7 +6371,7 @@ def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredS
         judged = _debt_judgement(git, index, cache, view, None, tree, own[0], None, paths, observed, observed)
     if judged.findings_exit == EXIT_ENVIRONMENT:
         return None
-    unread = {error.path for error in judged.errors if error.code in UNREAD}
+    unread = unread_files(judged)
     return {path: None if path in unread else count.total() for path, count in _identities(judged, paths, {}).items()}
 
 

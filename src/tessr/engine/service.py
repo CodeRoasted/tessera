@@ -12657,7 +12657,7 @@ class Service:
         `(path, code)`: the findings debt takes that are `key`'s (`checking.registries_findings`), or, with `drafting`, the
         default branch when it holds no configuration, every one, each in a file that the tree does not hold as debt; and
         each file not read whole, wherever it is (`owed.UNREAD`). Also each unregistered candidate of `key`
-        (`_unregistered`); and `key`'s findings in a file already debt, its growth, one `{"path", "added", "before",
+        (`_unregistered`); and `key`'s findings in a file already debt and read whole, its growth, one `{"path", "added", "before",
         "after"}` per file in path order. The first finding that stops the run when it cannot judge."""
         judged = self._judged_draft(text, drafting, None if drafting is not None else True)
         if isinstance(judged, Diagnostic):
@@ -12669,7 +12669,7 @@ class Service:
                     if error.path is not None and checking.debt_code(error)]
         listed = [error for error in findings if own.in_debt(error.path)]
         grown = []
-        for path in sorted({error.path for error in listed if ours(error)},
+        for path in sorted({error.path for error in listed if ours(error)} - checking.unread_files(outcome),
                            key=lambda item: item.encode("utf-8", "surrogateescape")):
             added = sum(1 for error in listed if error.path == path and ours(error))
             before = sum(1 for error in listed if error.path == path and not ours(error))

@@ -4469,6 +4469,19 @@ def debt_grown_notice(coordinate: dict[str, Any], item: dict[str, Any], paint: _
             f"debt of {item['path']} ({item['before']} → {item['after']})")
 
 
+def debt_unknown_notice(path: str, paint: _Paint) -> str:
+    """One debt file that the base holds not read whole (ADR-8.2): what the judged tree adds to it is told unknown."""
+    return (f"tessr: {paint.notice('debt')}: {path} could not be read whole before this change, so what it adds to the "
+            "debt is unknown")
+
+
+def debt_growth_notices(coordinate: dict[str, Any], grown: dict[str, Any], paint: _Paint) -> list[str]:
+    """The notices of `debt_grown`, one per file in path order (ADR-8.2)."""
+    said = {**{item["path"]: debt_grown_notice(coordinate, item, paint) for item in grown["files"]},
+            **{path: debt_unknown_notice(path, paint) for path in grown.get("unread", ())}}
+    return [said[path] for path in sorted(said, key=lambda path: path.encode("utf-8", "surrogateescape"))]
+
+
 CHECK_SUGGESTS = "tessr brief"
 """The command of each address a finding of `check` suggests (ADR-26.2.24.8): its brief, which shows what that address
 names, so that a `did you mean:` line runs as printed and is read before the citation is rewritten."""
@@ -5291,9 +5304,9 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                       file=sys.stderr)
             if command == "check" and debt and payload.get("debt"):
                 print(colour.errors("\n".join(debt_notice(error) for error in payload["debt"])), file=sys.stderr)
-            if command == "check" and payload.get("debt_grown", {}).get("files"):
-                print("\n".join(debt_grown_notice(payload["coordinate"], item, colour.err)
-                                for item in payload["debt_grown"]["files"]), file=sys.stderr)
+            if command == "check" and payload.get("debt_grown"):
+                for notice in debt_growth_notices(payload["coordinate"], payload["debt_grown"], colour.err):
+                    print(notice, file=sys.stderr)
             if command == "check":
                 for notice in rewrite_notices(payload.get("rewritten", {}), colour.out):
                     print(notice)
