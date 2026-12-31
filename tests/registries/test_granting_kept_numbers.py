@@ -88,6 +88,27 @@ def choice(line: str, *conditions: str) -> list[str]:
     return found
 
 
+PRINTS = re.compile(r"(?:mkdir [^;]*?&& )?git (?:show \S+|restore \S+ -- \S+)")
+"""What a `next:` gives to run for the text of a removed document, whether it prints it or writes it."""
+
+
+def tree(repo: Path) -> dict[str, bytes | None]:
+    """Each file and folder of the clone's working tree, and the bytes of each file."""
+    return {path.relative_to(repo).as_posix(): path.read_bytes() if path.is_file() else None
+            for path in repo.rglob("*") if ".git" not in path.relative_to(repo).parts}
+
+
+def put_back(world, repo: Path, line: str, path: str, text: str) -> None:
+    """What a person does with a `next:` that brings `path` back: he runs its command, which prints `text` and changes no byte
+    of the tree, writes what it printed at `path`, and adopts it."""
+    before = tree(repo)
+    ran = run_line(world, repo, PRINTS.search(line)[0])
+    assert tree(repo) == before, f"the line writes in the tree: {line}"
+    assert (ran.returncode, ran.stdout) == (0, text), (line, ran.stderr)
+    write_lf(repo / path, ran.stdout)
+    typed(world, repo, f"tessr adopt {path} --plan")
+
+
 @pytest.mark.parametrize("brought", [OTHER, OLD], ids=["another document", "the same document"])
 @pytest.mark.parametrize("beside", ["alone", "with the greatest", "once the greatest is claimed"])
 def test_a_removed_number_goes_to_its_own_document_alone(world, brought, beside):
@@ -121,41 +142,46 @@ def test_each_way_out_of_a_removed_number_runs_as_printed(world, way):
     remote, a, commit = below(world)
     edited = TEXT.replace("text", "word")
     write_lf(a / OLD, edited)
-    new, same = choice(refused(world.tessr(a, "adopt", OLD), "E-ADOPT-NUMBER-TAKEN"),
-                       "if it is a new record", "if it is that document, edited")
+    said = refused(world.tessr(a, "adopt", OLD), "E-ADOPT-NUMBER-TAKEN")
+    new, _, same = said.partition("; if it is that document, edited: ")
     another = "docs/adr/another.md"
-    assert (new, same) == (f"mv -n {OLD} {another} && tessr adopt {another} --plan",
-                           f"adopt it as it was, then edit it again: mkdir edited-DOC-5 && mv {OLD} edited-DOC-5/ && git restore --source={commit}^ -- {OLD} && "
-                           f"tessr adopt {OLD} --plan")
+    assert new == f"if it is a new record: mv -n {OLD} {another} && tessr adopt {another} --plan", said
+    assert f"git show {commit}^:{OLD}" in same, said
     if way == "a new record":
-        typed(world, a, new)
+        typed(world, a, new.partition(": ")[2])
         assert rows(world, remote)[8] == ("active", "another.md") and rows(world, remote)[5][0] == "removed"
     else:
-        typed(world, a, same.removeprefix("adopt it as it was, then edit it again: "))
+        put_back(world, a, same, OLD, TEXT)
         assert rows(world, remote)[5] == ("active", "005-old.md")
-        assert (a / "edited-DOC-5/005-old.md").read_text("utf-8") == edited
         write_lf(a / OLD, edited)
     ok(world.tessr(a, "check"), "check")
 
 
-@pytest.mark.parametrize("above", [True, False], ids=["above the counter", "below it"])
-def test_no_line_that_brings_a_removed_document_back_writes_over_a_file(world, above):
+@pytest.mark.parametrize("there", [True, False], ids=["a file there", "no file there"])
+@pytest.mark.parametrize("scene", ["above the counter", "another document", "that document, edited"])
+def test_no_line_that_brings_a_removed_document_back_writes_in_the_tree(world, scene, there):
     # refs: AC-draft-38e81b-7
-    """The author has written the document again at its place, git holds nothing of that text yet, and the line is printed."""
-    if above:
+    """The author may have written the document again at its place, a text that git does not hold: the line prints the old
+    one, and changes no byte."""
+    if scene == "above the counter":
         remote, a = intact(world)
-        removed(world, a)
-        write_lf(a / OLD, "# Old\n\nWritten again this morning.\n")
-        lines = refused(world.tessr(a, "mint", "adr", "x"), "E-ALLOC-LANDED")
+        commit = removed(world, a)
     else:
-        remote, a, _ = below(world)
-        write_lf(a / OLD, "# Old\n\nWritten again this morning.\n")
-        write_lf(a / OTHER, ANOTHER)
-        lines = refused(world.tessr(a, "adopt", OTHER), "E-ADOPT-NUMBER-TAKEN")
-    back = re.search(r"(?:mkdir [^;]*&& )?git restore [^;]*", lines)[0]
-    run_line(world, a, back.partition(" && tessr ")[0])
-    kept = [path for path in a.rglob("*.md") if "Written again this morning." in path.read_text("utf-8")]
-    assert kept, f"no file holds the author's text once this is run: {back}"
+        remote, a, commit = below(world)
+    again = {OLD: "# Old\n\nWritten again this morning.\n"} if there or scene == "that document, edited" else {}
+    for path, text in {**again, **({OTHER: ANOTHER} if scene == "another document" else {})}.items():
+        write_lf(a / path, text)
+    if scene == "above the counter":
+        line = refused(world.tessr(a, "mint", "adr", "x"), "E-ALLOC-LANDED")
+    else:
+        line = refused(world.tessr(a, "adopt", OTHER if scene == "another document" else OLD), "E-ADOPT-NUMBER-TAKEN")
+    if not there:
+        (a / OLD).unlink(missing_ok=True)
+    before = tree(a)
+    ran = run_line(world, a, PRINTS.search(line)[0])
+    assert tree(a) == before, f"the line writes in the tree: {line}"
+    assert (ran.returncode, ran.stdout) == (0, TEXT), (line, ran.stderr)
+    assert f"git show {commit}^:{OLD}" in line, line
 
 
 def test_the_same_document_returns_at_another_place_and_is_edited_then(world):
@@ -297,13 +323,15 @@ def test_above_the_counter_a_removed_number_stops_the_mint_and_the_horizon_with_
     # refs: AC-draft-38e81b-8
     remote, a = intact(world)
     commit = removed(world, a, SEVEN, SEVENTH)
-    ways = (f'if it was written by hand and is gone for good, land the line that keeps 7 from every document: '
-            f'[registries.adr.reused] 7 = "{commit}" in {CONFIG}; if you want it back: git restore --source={commit}^ -- '
-            f"{SEVEN} && tessr adopt {SEVEN} --plan")
+    kept = (f'if it was written by hand and is gone for good, land the line that keeps 7 from every document: '
+            f'[registries.adr.reused] 7 = "{commit}" in {CONFIG}; if you want it back: ')
+    lines = []
     for said, code in ((world.tessr(a, "mint", "adr", "x"), "E-ALLOC-LANDED"), (horizon(world, a), "E-HORIZON-REMOVED")):
-        assert refused(said, code).endswith(ways) and "DOC-7" in said.err, said.err
+        assert kept in (line := refused(said, code)) and "DOC-7" in said.err, said.err
+        lines.append(line.partition(kept)[2])
+    assert lines[0] == lines[1] and f"git show {commit}^:{SEVEN}" in lines[0], lines
     if way == "wanted back":
-        typed(world, a, ways.partition("if you want it back: ")[2])
+        put_back(world, a, lines[0], SEVEN, SEVENTH)
         assert rows(world, remote)[7] == ("active", "007-seven.md")
         return
     land(world, a, "7 is kept", configured(a, "", f'\n[registries.adr.reused]\n7 = "{commit}"\n'))
