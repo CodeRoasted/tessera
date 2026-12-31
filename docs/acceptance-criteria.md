@@ -19986,3 +19986,27 @@ A Registry has no Ledger. Its folder holds `0001-a.md` to `0004-d.md`, and the D
 - **What the caller hands over.** The names are those of C and of the working tree. A file that C lacks is handed over
   as read where the act names it, else as a name that only holds its number: it stops no grant. `stands` gets C's names
   alone.
+
+## AC-draft-48361a-1 — A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read
+
+Decided, not built: the contract of a later build.
+
+In a repository with `adr` declared, a Global registry, and no engine running, a *blank* being an argument that is
+`<`, one character or more and `>`, with no other `<` or `>` between, whatever spaces stand at its two ends:
+
+- `tessr mint adr "<title>"` exits 1 and prints exactly `tessr: error[E-CLI-USAGE]: tessr mint: "<title>" is a blank to
+  fill in; expected your own words or value in its place, found "<title>".` and `  next: write what "<title>" stands
+  for, then run it again`. It starts no engine, reads no network and writes no file, and the Ledger's counter stands.
+  With `--plan` it is the same; with `--json` it is one object, whose `error` holds the same.
+- **Each command that writes, by the parser's own declarations.** For each operand and each option that takes a value,
+  of every command but those that only read (ADR-26.2.24.2), the command line with `<x>` there and a value that it
+  admits elsewhere is refused so. `--reason="<why>"`, `--also "<title>"`, `"<=>"` and an operand after `--` are among
+  them. A command added later is refused so until that list names it. Where the line has another defect too, AC-268's
+  comes first.
+- **What is no blank.** `tessr mint adr "Use <T> in types"`, `"<b>Bold</b>"`, `"< 5 ms"`, `"a <- b"` and `"<>"` each give
+  a number, the title as typed.
+- **What only reads.** `tessr find adr "<title>"`, `tessr system hint "<title>"`, `tessr brief "<br>"` and `tessr status
+  "<registry>"` answer as they do for any text, and `tessr system complete` never refuses.
+- **No name is one.** `tessr mint lexicon "Vault" --alias "<br>"` is refused so, and no Ledger binds such a name today,
+  `E-NAME-SHAPE`. A document titled `# <podName>`, adopted, is retired by its id.
+- **The other doors.** The engine takes a mint whose title is `<title>` from a client that is no command line.
