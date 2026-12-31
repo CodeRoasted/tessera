@@ -2696,7 +2696,7 @@ def _configured(payload: dict[str, Any]) -> str:
         if "default_schema" in configuration:
             parts.append(f"default branch at schema {configuration['default_schema']}, this tool reads schema "
                          f"{configuration['tool_schema']}")
-        return f"{configuration['tree']} ({'; '.join(parts)})"
+        return f"{configuration['tree']} ({'; '.join(parts)}){_differs(configuration)}"
     line = f"default branch at {configuration['commit'][:CONFIGURATION_HEX]}"
     if configuration.get("target") == "worktree":
         line += ", target working tree"
@@ -2720,7 +2720,7 @@ def _differs(configuration: dict[str, Any]) -> str:
     (ADR-32.2.11): `; your working tree's .tessera/registries.toml differs, and takes effect once it lands on <default
     branch>`, since the verb read the default branch's; `; your working tree differs (<paths>)` for any other file
     that differs (the ignore list); nothing when none does."""
-    differs = configuration["worktree_differs"]
+    differs = configuration.get("worktree_differs", ())
     others = [path for path in differs if path != REGISTRIES_FILE]
     said = (f"; your working tree's {REGISTRIES_FILE} differs, and takes effect once it lands on "
             f"{configuration['branch']}" if REGISTRIES_FILE in differs else "")

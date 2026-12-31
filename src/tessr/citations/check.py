@@ -177,9 +177,14 @@ def default_configuration(git: Git, state: DesiredState, ignore_list: bool = Fal
 
 def selected_configuration(git: Git, state: DesiredState, form: Form | None,
                            ignore_list: bool = False) -> dict[str, Any]:
-    """The configuration `check`'s selection judged with (UGD-7.1): what the judged tree changes in it, or the default form,
-    which with `ignore_list`, `check`'s own line, names a changed `.tessera/ignore.toml` too."""
-    return form.to_json() if form is not None else default_configuration(git, state, ignore_list)
+    """The configuration `check`'s selection judged with (UGD-7.1): what the judged tree changes in it, or the default form.
+    With `ignore_list`, `check`'s own line, either names a changed `.tessera/ignore.toml` too, the first for the working
+    tree alone (AC-141)."""
+    if form is None:
+        return default_configuration(git, state, ignore_list)
+    listed = [path for path in worktree_differs(git, state.coordinate, True) if path == ignore.IGNORE_FILE] \
+        if ignore_list and isinstance(form, Change) and form.tree == "worktree" and state.coordinate is not None else []
+    return {**form.to_json(), **({"worktree_differs": listed} if listed else {})}
 
 
 @dataclass(frozen=True)
