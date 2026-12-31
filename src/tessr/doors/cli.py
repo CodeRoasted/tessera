@@ -803,12 +803,14 @@ class _Parser(argparse.ArgumentParser):
                 at += 1
         return operands, given
 
-    @staticmethod
-    def dash_led(word: str) -> bool:
-        """Whether argparse reads `word` as an option string rather than as an operand, asked of a parser that has no
-        option and one optional operand. Its reading is this parser's: every CPython's argparse reads a word that
-        looks like a negative number as an operand unless an option string looks like one, which `_recorded` refuses
-        (each CPython's form starts with `-` and a digit, or `-.`)."""
+    def dash_led(self, word: str) -> bool:
+        """Whether argparse reads `word` as an option string rather than as an operand: an option of this parser, its
+        joined value with a space or not (`--reason=two words`), else as a parser that has no option and one optional
+        operand reads it. That reading is this parser's: every CPython's argparse reads a word that looks like a
+        negative number as an operand unless an option string looks like one, which `_recorded` refuses (each
+        CPython's form starts with `-` and a digit, or `-.`)."""
+        if self.known(word) is not None:
+            return True
         probe = argparse.ArgumentParser(prog="tessr", add_help=False)
         probe.add_argument("operand", nargs="?")
         return probe.parse_known_args([word])[0].operand != word

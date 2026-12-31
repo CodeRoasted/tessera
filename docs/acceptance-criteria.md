@@ -20002,7 +20002,8 @@ In a repository with `adr` declared, a Global registry, and no engine running, a
   of every command but those that only read (ADR-26.2.24.2), the command line with `<x>` there and a value that it
   admits elsewhere is refused so. `--reason="<why>"`, `--also "<title>"`, `"<=>"` and an operand after `--` are among
   them. A command added later is refused so until that list names it. Where the line has another defect too, AC-268's
-  comes first; a choice or a number that `<x>` is not comes after. Of several blanks, the first on the line is named, as typed.
+  comes first; a choice or a number that `<x>` is not comes after. Of several blanks, the first on the line is named,
+  as typed.
 - **What is no blank.** `tessr mint adr "Use <T> in types"`, `"<b>Bold</b>"`, `"< 5 ms"`, `"a <- b"` and `"<>"` each give
   a number, the title as typed.
 - **What only reads.** `tessr find adr "<title>"`, `tessr system hint "<title>"`, `tessr brief "<br>"` and `tessr status
