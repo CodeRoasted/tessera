@@ -209,3 +209,12 @@ def test_with_several_lines_each_half_of_the_choice_says_what_it_takes(world):
         f"  next: to repair the citations of DEC-1.2: tessr fix renumber {told} --plan DEC-1.2=<its new address>; to keep "
         'all 2 as written, DEC-1.2 being "Alpha." now: nothing to do'], lines
     assert SOME in lines, lines
+
+
+def test_the_printed_repair_comes_before_a_plain_fix(world):
+    # refs: ADR-6.2, UG-10.2
+    """After a rebase and one more insertion, not yet committed, the printed command repairs the line first."""
+    here, old = rebased(world)
+    here.write({DEC_1: listing("Newer.", "New.", "Alpha.", "Beta.")})
+    here.tessr("fix", "--was", old)
+    assert here.read() == "Alpha is DEC-1.3.\n"

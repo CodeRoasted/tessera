@@ -77,18 +77,16 @@ def test_the_user_writes_again_a_merge_head_that_names_no_commit(two):
 
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("place", ["logs/HEAD", "logs/refs/heads/main"])
-def test_a_reflog_that_is_no_file_is_said_and_the_commit_goes_on(two, place, kind):
+def test_a_reflog_that_is_no_file_is_never_opened_and_the_commit_goes_on(two, place, kind):
     # refs: AC-663
     work = Work(two)
     for name in ("one", "two"):
         work.git("commit", "-q", "--no-verify", "--allow-empty", "-m", name)
     work.git("reset", "-q", "--hard", "HEAD~1")
-    without = work.asked(COMMIT)
-    assert without.code == 0 and b"is not checked" not in without.out + without.err, f"the premise: a commit that passes: {without}"
+    assert work.asked(COMMIT).code == 0, "the premise: a commit that passes"
     work.stands(f".git/{place}", kind)
     said = work.asked(COMMIT)
-    told = f"tessr: notice[rewrite]: what a git reset may have moved is not checked: {work.clone / '.git' / place}: "
-    assert said.code == 0 and told in (said.out + said.err).decode(), said
+    assert said.code == 0 and b"notice[rewrite]" not in said.out + said.err, said
     assert work.held() == []
 
 

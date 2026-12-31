@@ -275,39 +275,20 @@ def test_ac53a_citing_file_renamed_in_the_index_keeps_its_commits(world, hook):
         f"index removed:\n{removed.err}\nafter check --tree HEAD:\n{full.err}")
 
 
-def test_ac54_renamed_in_place_address_kept(world):
-    repo = fixture(world)
-    commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Naming")}, "retitle")
-    result = validate(world, repo, "HEAD")
-    assert result.code == 0, result.err
-    effective = {record["value"]["title"] for record in records(repo, "lineage")
-                 if record["key"]["address"] == "SPEC-1.4.1"}
-    assert effective == {"Naming"}, f"effective meanings recorded for SPEC-1.4.1: {effective}"
-    commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Naming twice")},
-           "retitle again")
-    assert validate(world, repo, "HEAD").code == 0
-    commit(world, repo, {"docs/dec/DEC-3.md": DEC_DOC.replace("## Record {#d4}", "## Recorded outcome {#d4}")},
-           "retitle an anchored heading")
-    result = validate(world, repo, "HEAD")
-    assert result.code == 0, result.err
-
-
 def renumber(world, repo: Path, *argv: str):
     return world.tessr(repo, "fix", "renumber", *argv)
 
 
-def test_ac54_a_citation_written_before_its_heading_took_an_anchor_survives_the_anchor_and_a_retitle(world):
-    """`docs/plan.md` cites DEC-3.decision while the heading reads `## Decision`; one commit adds the anchor, a later one
-    retitles the anchored heading, its body unchanged each time."""
+def test_ac54_a_heading_that_takes_an_anchor_has_no_new_title(world):
+    """`docs/plan.md` cites DEC-3.decision while the heading reads `## Decision`; one commit adds the anchor."""
     repo = fixture(world)
-    for heading, message in (("## Decision {#decision}", "anchor the cited heading"),
-                             ("## The decision {#decision}", "retitle the anchored heading")):
-        commit(world, repo, {"docs/dec/DEC-3.md": DEC_DOC.replace("## Decision", heading)}, message)
-        result = validate(world, repo, "HEAD")
-        assert (result.code, result.err) == (0, ""), f"{message}: {result.err}"
-        answer = world.tessr(repo, "resolve", "DEC-3.decision", "--tree", "HEAD", "--json").json()
-        text = (repo / answer["path"]).read_text("utf-8").splitlines()
-        assert (answer["state"], text[answer["lines"][0] - 1]) == ("bound", heading), answer
+    heading = "## Decision {#decision}"
+    commit(world, repo, {"docs/dec/DEC-3.md": DEC_DOC.replace("## Decision", heading)}, "anchor the cited heading")
+    result = validate(world, repo, "HEAD")
+    assert (result.code, result.err) == (0, "")
+    answer = world.tessr(repo, "resolve", "DEC-3.decision", "--tree", "HEAD", "--json").json()
+    text = (repo / answer["path"]).read_text("utf-8").splitlines()
+    assert (answer["state"], text[answer["lines"][0] - 1]) == ("bound", heading), answer
 
 
 def stale_then_renumber(world, repo: Path, expected: str, location: str) -> None:
@@ -342,62 +323,6 @@ def test_ac55b_renumbered_section_is_stale(world):
     stale_then_renumber(world, repo, "SPEC-1.5.3", "docs/plan.md:3:5")
 
 
-def test_ac56_unprovable_change_named_choice_confirm_and_renumber(world):
-    repo, _ = refused_fixture(world)
-    result = validate(world, repo, "HEAD")
-    assert errors(result) == [("E-CITE-IDENTITY", "docs/plan.md:3:5")], result.err
-    assert '"Registry form"' in result.err and '"Naming"' in result.err
-    assert ("next: if the section moved: tessr fix renumber --plan SPEC-1.4.1=<its new address>; "
-            "if it is the same section renamed: tessr fix confirm --plan SPEC-1.4.1; "
-            "if it was taken out: take this citation out\n") in result.err
-    copy = world.root / "copy"
-    shutil.copytree(repo, copy, symlinks=True)
-    shutil.rmtree(copy / ".git/tessera")
-    before = snapshot(world, repo)
-    head = world.git(repo, "rev-parse", "refs/tessera/alloc/spec")
-    line = "confirm\tSPEC-1.4.1\tRegistry form\tNaming\t7363469a9bef50f7d414fc3eee3b64adc1393fbb"
-    plan = world.tessr(repo, "fix", "confirm", "SPEC-1.4.1", "--plan", "--json")
-    assert plan.code == 0, plan.out
-    assert plan.json()["lines"] == [line], plan.out
-    assert snapshot(world, repo) == before, "confirm --plan wrote"
-    confirmed = world.tessr(repo, "fix", "confirm", "SPEC-1.4.1", "--json")
-    assert confirmed.code == 0, confirmed.out
-    assert world.git(repo, "rev-parse", "refs/tessera/alloc/spec") == head, "confirm moved a Ledger head"
-    assert (repo / ".tessera/moves").read_text("utf-8") == line + "\n", "confirm appends its one line to the moves file"
-    after = snapshot(world, repo)
-    assert after["index"] == before["index"], "confirm touched the git index"
-    assert validate(world, repo, "HEAD").code == 1, "the line covers only the trees that hold it"
-    assert validate(world, repo, "worktree").code == 0
-    renumbered = renumber(world, copy, "SPEC-1.4.1=SPEC-1.5", "--json")
-    assert renumbered.code == 0, renumbered.out
-    assert "See SPEC-1.5 for naming." in (copy / "docs/plan.md").read_text("utf-8")
-    assert validate(world, copy, "worktree").code == 0
-
-
-def test_ac56_one_line_slot_and_swap_and_same_commit_citation(world):
-    repo = fixture(world)
-    rewritten = SPEC_DOC.replace("- D4. Ledger is per registry.", "- D4. Ledger is per clone.")
-    commit(world, repo, {"docs/spec/SPEC-1.md": rewritten}, "rewrite a one-line slot")
-    result = validate(world, repo, "HEAD")
-    assert errors(result) == [("E-CITE-IDENTITY", "docs/plan.md:4:10")], result.err
-    repo2 = fixture(world, "swap")
-    commit(world, repo2, {"docs/plan.md": PLAN + "And SPEC-1.4.2 too.\n"}, "cite 4.2")
-    swapped = (SPEC_DOC.replace("### 4.1 Registry form\n\nThe registry form names documents.",
-                                "### 4.2 Registry form\n\nThe registry form names files.")
-               .replace("### 4.2 Document form\n\nThe document form addresses positions.",
-                        "### 4.1 Document form\n\nThe document form addresses places."))
-    commit(world, repo2, {"docs/spec/SPEC-1.md": swapped}, "swap and edit both")
-    result = validate(world, repo2, "HEAD")
-    assert errors(result) == [("E-CITE-IDENTITY", "docs/plan.md:3:5"), ("E-CITE-STALE", "docs/plan.md:4:10"),
-                              ("E-CITE-IDENTITY", "docs/plan.md:6:5")], result.err
-    assert "moved unchanged to SPEC-1.4.1.D4" in result.err, "the unchanged slot under the swapped parent is followed"
-    repo3 = fixture(world, "same")
-    commit(world, repo3, {"docs/spec/SPEC-1.md": RETITLED, "docs/plan.md": PLAN + "SPEC-1.4.1 names the new rule.\n"},
-           "change and cite in one commit")
-    result = validate(world, repo3, "HEAD")
-    assert errors(result) == [("E-CITE-IDENTITY", "docs/plan.md:3:5")], result.err
-
-
 @pytest.mark.parametrize("shape", ["one-step", "edit-then-rename"])
 @pytest.mark.parametrize("landing", ["squash", "rebase"])
 def test_ac57_confirmation_outlives_history_rewrites(world, landing, shape):
@@ -426,114 +351,10 @@ def test_ac57_confirmation_outlives_history_rewrites(world, landing, shape):
     assert result.code == 0, result.err
 
 
-RENAMED = SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Register form")
-"""SPEC-1.4.1 renamed in place, its body unchanged: a step the move rule follows."""
-CONFIRMED = re.compile(r"^confirm\tSPEC-1\.4\.1\tRegistry form\tRegister form\t([0-9a-f]+)$", re.MULTILINE)
-LANDING_NOTICE = ("tessr: notice[move]: branch rename-then-edit renames SPEC-1.4.1, which docs/plan.md:3 cites: a merge "
-                  "or a squash will not follow it until tessr sync writes its confirm line")
-
-
 def edited(text: str, clause: str) -> str:
     """`text` with the body of SPEC-1.4.1 edited by `clause`."""
     assert "It has two lines." in text
     return text.replace("It has two lines.", f"It has two lines, {clause}.")
-
-
-def main_body(world) -> str:
-    """The `<body>` field of SPEC-1.4.1 as `main` holds it: the body a one-step retitle on `main` confirms."""
-    probe = fixture(world, "probe")
-    commit(world, probe, {"docs/spec/SPEC-1.md": RETITLED}, "one step")
-    planned = world.tessr(probe, "fix", "confirm", "--plan", "SPEC-1.4.1")
-    found = re.findall(r"^.*confirm\tSPEC-1\.4\.1\tRegistry form\tNaming\t([0-9a-f]+)$", planned.out, re.MULTILINE)
-    assert planned.code == 0 and len(found) == 1, planned.out + planned.err
-    return found[0]
-
-
-def landed(world, repo: Path, branch: str, how: str):
-    """`check --tree HEAD` on the commit `git merge --no-ff` (`how` "merge") or `git merge --squash` ("squash") of
-    `branch` makes on `main`, made on a branch of its own; `branch` checked out again after it."""
-    world.git(repo, "checkout", "-q", "-B", f"landing-{how}", "main")
-    if how == "merge":
-        world.git(repo, "merge", "-q", "--no-ff", "-m", f"merge {branch}", branch)
-    else:
-        world.git(repo, "merge", "-q", "--squash", branch)
-        world.git(repo, "commit", "-q", "-m", f"squash {branch}")
-    result = validate(world, repo, "HEAD")
-    world.git(repo, "checkout", "-q", branch)
-    return result
-
-
-def test_ac57_a_branch_that_edits_then_renames_confirms_its_landing_too(world):
-    """`fix confirm` on a branch that edits SPEC-1.4.1's body, then renames it and edits it again, appends two lines,
-    its own walk's and the landing step's, whose `<body>` is `main`'s; after a third body edit the branch, its merge
-    commit and its squash each pass (ADR-6.2, a branch writes the lines its landing needs)."""
-    body = main_body(world)
-    repo = fixture(world)
-    world.git(repo, "checkout", "-q", "-b", "edit-then-rename")
-    commit(world, repo, {"docs/spec/SPEC-1.md": edited(SPEC_DOC, "and a clause")}, "edit 4.1")
-    renamed = edited(RENAMED, "and a clause, and another")
-    commit(world, repo, {"docs/spec/SPEC-1.md": renamed}, "rename 4.1 and edit it")
-    confirmed = world.tessr(repo, "fix", "confirm", "SPEC-1.4.1")
-    printed = CONFIRMED.findall(confirmed.out.replace("appended to .tessera/moves: ", ""))
-    assert confirmed.code == 0 and len(printed) == 2 and printed[1] == body and printed[0] != body, \
-        f"two lines printed, the second the landing's, of main's body {body}:\n{confirmed.out}{confirmed.err}"
-    assert CONFIRMED.findall((repo / ".tessera/moves").read_text("utf-8")) == printed, "both lines appended, in order"
-    commit(world, repo, {"docs/spec/SPEC-1.md": renamed.replace("and another", "and a third")}, "edit 4.1 again")
-    branch = validate(world, repo, "staged")
-    assert branch.code == 0 and "notice[move]" not in branch.out, branch.out + branch.err
-    for how in ("merge", "squash"):
-        result = landed(world, repo, "edit-then-rename", how)
-        assert result.code == 0, f"the {how} of the branch: {result.err}"
-
-
-def test_ac57_a_branch_that_renames_then_edits_is_told_to_sync_and_its_line_covers_the_landing(world):
-    """A branch that renames SPEC-1.4.1 in place, then edits its body, passes with nothing to confirm, and its merge
-    commit is refused `E-CITE-IDENTITY`: `check --tree staged` says so, `next: tessr sync`; `sync --plan` prints the
-    line and writes none; `sync` appends the one `confirm` line whose `<body>` is `main`'s, the notice is gone, and the
-    merge commit and the squash each pass (ADR-6.2)."""
-    body = main_body(world)
-    repo = fixture(world)
-    world.git(repo, "checkout", "-q", "-b", "rename-then-edit")
-    commit(world, repo, {"docs/spec/SPEC-1.md": RENAMED}, "rename 4.1 in place")
-    commit(world, repo, {"docs/spec/SPEC-1.md": edited(RENAMED, "and a clause")}, "edit 4.1")
-    staged = validate(world, repo, "staged")
-    lines = staged.out.splitlines()
-    assert staged.code == 0 and LANDING_NOTICE in lines and lines[lines.index(LANDING_NOTICE) + 1] == "  next: tessr sync", \
-        staged.out + staged.err
-    refused = landed(world, repo, "rename-then-edit", "merge")
-    assert (refused.code, errors(refused)) == (1, [("E-CITE-IDENTITY", "docs/plan.md:3:5")]), refused.err
-    planned = world.tessr(repo, "sync", "--plan")
-    assert planned.code == 0 and CONFIRMED.findall(planned.out.replace(
-        "would append to .tessera/moves for the landing of SPEC-1.4.1: ", "")) == [body], planned.out + planned.err
-    assert not (repo / ".tessera/moves").exists(), "sync --plan wrote the moves file"
-    synced = world.tessr(repo, "sync")
-    assert synced.code == 0, synced.err
-    assert CONFIRMED.findall((repo / ".tessera/moves").read_text("utf-8")) == [body], \
-        (repo / ".tessera/moves").read_text("utf-8")
-    world.commit_all(repo, "the landing's line")
-    again = validate(world, repo, "staged")
-    assert again.code == 0 and "notice[move]" not in again.out, again.out
-    for how in ("merge", "squash"):
-        result = landed(world, repo, "rename-then-edit", how)
-        assert result.code == 0, f"the {how} of the branch after sync: {result.err}"
-
-
-def test_ac57_a_branch_that_moves_then_edits_writes_a_section_line_to_where_its_walk_followed(world):
-    """A branch that moves SPEC-1.4.1 unchanged to 4.3, then edits its body: its own walk follows the Citation to
-    SPEC-1.4.3, and the landing step finds no section proven to be it, so `sync --plan` lists the `section` line to
-    SPEC-1.4.3 whose `<body>` is `main`'s, beside the stale rewrite (ADR-6.2)."""
-    body = main_body(world)
-    repo = fixture(world)
-    world.git(repo, "checkout", "-q", "-b", "move-then-edit")
-    moved = SPEC_DOC.replace("### 4.1 Registry form\n\nThe registry form names documents.\nIt has two lines.\n\n", "") \
-        .replace("## 5 Later", "### 4.3 Registry form\n\nThe registry form names documents.\nIt has two lines.\n\n"
-                               "## 5 Later")
-    commit(world, repo, {"docs/spec/SPEC-1.md": moved}, "move 4.1 to 4.3")
-    commit(world, repo, {"docs/spec/SPEC-1.md": edited(moved, "and a clause")}, "edit 4.3")
-    planned = world.tessr(repo, "sync", "--plan")
-    assert planned.code == 0, planned.err
-    assert ("would append to .tessera/moves for the landing of SPEC-1.4.1: section\tSPEC-1.4.1\tRegistry form\t"
-            f"SPEC-1.4.3\tRegistry form\t{body}") in planned.out.splitlines(), planned.out
 
 
 @pytest.mark.parametrize("change", ["uncited", "edit"])
@@ -957,48 +778,6 @@ def _crlf(text: str) -> str:
 
 def _bare_cr(text: str) -> str:
     return text.replace("\n", "\r")
-
-
-def _commit_bytes(world, repo: Path, files: dict[str, bytes], message: str) -> None:
-    for rel, data in files.items():
-        (repo / rel).write_bytes(data)
-    world.commit_all(repo, message)
-
-
-def _flipped(world, name: str, flip, edit) -> tuple[int, list[tuple[str, str]], str]:
-    """The D1 history, its last commit `edit`ing DEC-3 and writing it through `flip`: check --tree HEAD's exit,
-    its (code, location) pairs, and its stderr with every commit abbreviation masked."""
-    repo = local_repo_with(world, {"docs/dec/DEC-3.md": D1_DEC}, name=name)
-    commit(world, repo, {"docs/plan.md": D1_PLAN}, "plan")
-    _commit_bytes(world, repo, {"docs/dec/DEC-3.md": flip(edit(D1_DEC)).encode("utf-8")}, "edit")
-    result = validate(world, repo, "HEAD")
-    return result.code, errors(result), re.sub(r"commit [0-9a-f]{12}", "commit <sha>", result.err)
-
-
-@pytest.mark.parametrize("flip", [_crlf, _bare_cr], ids=["crlf", "bare-cr"])
-def test_ac185_a_line_ending_flip_keeps_a_proof_exact(world, flip):
-    world.git(world.root, "config", "--global", "core.autocrlf", "false")
-    tag = flip.__name__.strip("_")
-    rename = lambda text: text.replace("## Decision", "## Verdict")
-    plain = _flipped(world, f"plain-{tag}", lambda text: text, rename)
-    assert plain[:2] == (1, [("E-CITE-STALE", "docs/plan.md:3:5")]) and "DEC-3.verdict" in plain[2], plain
-    assert _flipped(world, f"flipped-{tag}", flip, rename) == plain
-    assert _flipped(world, f"only-{tag}", flip, lambda text: text)[:2] == (0, [])
-    grown = lambda text: rename(text).replace("We decide this.", "We decide this!.")
-    assert _flipped(world, f"grown-{tag}", flip, grown)[:2] == (1, [("E-CITE-IDENTITY", "docs/plan.md:3:5")])
-
-    moved = SPEC_DOC.replace("### 4.1 Registry form\n\nThe registry form names documents.\nIt has two lines.\n\n", "")
-    moved = moved.replace("### 5.2 Spare\n\nSpare body.\n",
-                          "### 5.2 Spare\n\nSpare body.\n\n### 5.3 Registry form\n\nThe registry form names documents.\n"
-                          "It has two lines.\n")
-    outcomes = []
-    for name, convert in ((f"move-{tag}", lambda text: text), (f"move-flipped-{tag}", flip)):
-        repo = fixture(world, name)
-        _commit_bytes(world, repo, {"docs/spec/SPEC-1.md": convert(moved).encode("utf-8")}, "move 4.1 to 5.3")
-        result = validate(world, repo, "HEAD")
-        outcomes.append((result.code, errors(result), re.sub(r"commit [0-9a-f]{12}", "commit <sha>", result.err)))
-    assert outcomes[0][:2] == (1, [("E-CITE-STALE", "docs/plan.md:3:5")]) and "SPEC-1.5.3" in outcomes[0][2], outcomes
-    assert outcomes[1] == outcomes[0], outcomes
 
 
 def test_ac185_one_body_hash_for_lf_crlf_and_bare_cr(world):

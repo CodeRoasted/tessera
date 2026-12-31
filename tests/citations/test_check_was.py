@@ -8,7 +8,7 @@ import pytest
 
 from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, JOBS, NOTES, ROWS, ROWS_STALE, SHIFTED, STALE, desk,
                                either, forked, listing, moved, rebased)
-from support.world import run_bounded, write_lf
+from support.world import deletable, run_bounded, write_lf
 from tessr.doors.client import Client
 
 UNHOOKED = ("-c", "core.hooksPath=/dev/null")
@@ -362,3 +362,30 @@ def test_no_command_leaves_a_trace_of_the_old_tip(world):
     kept = run_bounded(["grep", "-rlE", f"{old}|{old[:12]}", ".git/tessera"], cwd=here.repo, capture_output=True,
                        encoding="utf-8").stdout.split()
     assert [path for path in kept if "/index" not in path and not path.endswith(".log")] == [], "no clone state records O"
+
+
+@pytest.mark.parametrize("damage", ["none", "missing", "cut"])
+@pytest.mark.parametrize("whose", ["the-last", "an-older-one"])
+def test_an_old_work_of_which_the_clone_lost_a_document_is_refused(world, whose, damage):
+    # refs: AC-640, ADR-6.2
+    """O and the commit before it changed the document that the line cites, each in its way, and `whose` wrote the line. No
+    engine read them before: one that did still knows what the document held."""
+    here = desk(world)
+    works = [{DEC_1: listing("Alpha.", "Beta.", "Gamma.")}, {DEC_1: listing("Alpha.", "Beta.", "Gamma.", "Delta.")}]
+    works[1 if whose == "the-last" else 0][NOTES] = CITING
+    old = here.topic({"plain.md": "Not cited.\n"}, *works)
+    oid = here.must("rev-parse", f"{old if whose == 'the-last' else old + '~'}:{DEC_1}")
+    lost = here.repo / ".git/objects" / oid[:2] / oid[2:]
+    here.must("reset", "-q", "--soft", "HEAD~2")
+    here.write({DEC_1: SHIFTED})
+    here.must("add", "-A")
+    if damage == "none":
+        assert here.verdict("--was", old) == [STALE]
+        return
+    held = lost.read_bytes()
+    deletable(lost).unlink()
+    if damage == "cut":
+        lost.write_bytes(held[:9])
+    done = here.tessr("check", "--was", old)
+    printed = done.out + done.err
+    assert done.code != 0 and "error[E-" in printed and "0 findings" not in printed, printed
