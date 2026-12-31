@@ -523,9 +523,8 @@ stopped for editing a section nobody cites.
     - **A section the other side dropped is asked about too.** Where a `section` line ends it and another section holds
       its Address in N, the finding is `E-CITE-DROPPED`, and the author can mean the section there now. No rewrite
       exists, so the first half is `if you meant "<old title>": correct or remove the citation`.
-    - Where the Address holds nothing in N, no reading keeps the line, and the `next:` is the repair alone. For
-      `E-CITE-IDENTITY` it is `if the section moved: tessr fix renumber --was <O sha12> --plan <address>=<its new
-      address>`.
+    - Where the Address holds nothing in N, no reading keeps the line, and the `next:` is the repair alone
+      (ADR-26.2.24.7).
   - **The printed repair comes before any other `tessr fix`.** After a rebase, a plain `tessr fix` reads the line as the
     rebased commits stand. If an item has moved since, it writes an Address of the wrong section. The line is then the
     author's writing, and `tessr fix --was <O>` leaves it.
@@ -611,8 +610,11 @@ stopped for editing a section nobody cites.
     the `next:` line first asks to give the other section another title.
   - **Anything else is asked**, a new title too: `E-CITE-IDENTITY`, with the choice between `tessr fix renumber
     <from>=<to>`, "it moved", `tessr fix confirm <addresses>`, "it is the same section", and to take the Citation out.
-    Both commands take the Address where the section last stood, never another one that the Citation still has: it is the
-    one that the line written holds, and the answer is for each Citation whose section stood there.
+    Both commands take the Address where the section last stood, never another one that the Citation still has: the
+    answer is for each Citation whose section stood there.
+  - **`<to>` can be `<from>`** (decided on 2026-12-31, not built: AC-57), for a Citation that still has an older Address:
+    `fix renumber` rewrites it. Under `--was` nothing else says "it is the same section": `fix confirm` is told no old tip.
+    A pair that would change no Citation is refused, and its `next:` is `tessr check --tree worktree`.
   - **Two sections that share one Address cannot be told apart** (AC-378). A line that cites it is asked which one it meant,
     `E-CITE-HISTORY`. In the Judged tree the refused form speaks first (ADR-8.2): `E-CITE-SECTION` where not one node
     holds the cited Address, in `check` and in the editor. Where one does, and the section ends at a shared one, it is
@@ -645,7 +647,7 @@ stopped for editing a section nobody cites.
 - **An answer is a line of the tree** (decided on 2026-12-30, not built: AC-57). It says: the section that stood at this
   Address with this title is the one that stands here now. `tessr fix confirm <addresses>` appends
   `confirm\t<address>\t<from-title>\t<to-title>\t<body>` to `.tessera/moves`; `tessr fix renumber` appends a `section` line
-  where the Address is another (below). It writes no Ledger and needs no remote, and it answers for every tree that holds it.
+  (below). It writes no Ledger and needs no remote, and it answers for every tree that holds it.
   - **It goes from the version that asks to the first one that brings it**, and the Citation goes on from there. A version is
     a commit of the first-parent history that changes the page or the Moves file, or a step of the Judged tree. The one that
     asks is the last before the step that does not tell. So one line answers a retitle, and a section taken out and put back.
@@ -678,11 +680,10 @@ stopped for editing a section nobody cites.
   `E-CITE-IDENTITY` again, never another verdict. A `relink` line is different: once `sync` records it on the
   Ledger it is inert, and `sync` deletes it from the working tree when it records it, a deletion the user commits.
 - **A section move is recorded in the tree, in its moves file** (RUL-153). `tessr fix renumber <from>=<to>`
-  names where a broken section went: another Address, the Entry itself, or `-` for a section dropped on
-  purpose.
+  names where a broken section is: an Address, the Entry itself, or `-` for a section dropped on purpose.
   - It rewrites the working tree's refused citations and appends the line
-    `section\t<from>\t<from-title>\t<to>\t<to-title>\t<body>` to `.tessera/moves`. It writes no Ledger and
-    needs no remote. The line is keyed by Address and titles, never by a commit, and read as every answer is (above).
+    `section\t<from>\t<from-title>\t<to>\t<to-title>\t<body>` to `.tessera/moves`. The line
+    is keyed by Address and titles, never by a commit, and read as every answer is (above).
   - `check` follows the lines of the tree it judges, and no other's. At a breaking step, the lineage of
     the node at `<from>` with the title `<from-title>` continues at the node of `<to>` whose title is
     `<to-title>`. Each Citation of it is then `E-CITE-STALE`, with its exact fix, in every tree that
@@ -692,8 +693,7 @@ stopped for editing a section nobody cites.
     no rewrite is offered.
   - Lines in conflict (above) are each refused, and none is followed. Each names the first five others, in line order,
     then how many are left: `<target> here, another at line 2, 3, 4, 5, 6 and <k> more`. So it is for each kind of line
-    that can conflict. A line written before `<body>` existed, with five
-    fields, covers its Address and title whatever the body.
+    that can conflict.
   - `sync` rewrites every `E-CITE-STALE` Citation of its working tree that has one repair, as `tessr fix` does.
   - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
     and a change to it never changes which configuration judges a tree.

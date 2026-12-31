@@ -1581,6 +1581,9 @@ whose title is t′. When A′ is the Entry, it ends at the Entry. When A′ is 
 - A move is keyed by its addresses and titles, never by a commit, and is read as an answer is: from the step that breaks
   to the first version that holds the line. It changes nothing in a tree that holds no such step.
 - Only T's own Moves file counts. A move on another branch covers nothing here until T merges it.
+- A′ can be A: the section moved to A, took a new title there, and a Citation still has its older Address. `tessr fix
+  renumber <A>=<A>` rewrites that Citation. Under `--was` it is the way to say so, since `tessr fix confirm` takes no old
+  tip. Where every Citation has A already, the pair is refused: do what `tessr check --tree worktree` says.
 - Titles chain. A Citation's meaning advances through every answer and every section move from its introduction to T.
 - Only the first refusal of a Citation is reported. The judgement never guesses a successor.
 - A Citation written in a Registry's Former prefix (UGD-16.2, UGD-8.2) is refused `E-CITE-STALE` before any of these
