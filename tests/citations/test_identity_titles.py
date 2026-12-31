@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 
 from support.landedrepo import DECISIONS, FIRST, MOVES, document, write
+from support.lsp import Session
+from support.rewritten import DEC_1, UNHOOKED, desk
 from support.world import local_repo_with, run_bounded, write_lf
 
 NOTES = "notes.md"
@@ -196,6 +198,105 @@ def test_an_answer_holds_where_only_a_link_of_the_title_leads_elsewhere(world):
     assert codes(world, repo) == {}
     changed(world, repo, page("Scope", "b"), "the link alone")
     assert codes(world, repo) == {}
+
+
+def moved_then(*last: tuple[str, str, str]) -> list[str]:
+    """Three versions of a page: `Alpha` at `alpha`, then at `a1`, then `last` in its place."""
+    beta = ("Beta", "beta", "Text two.")
+    return [anchored(*sections, beta) for sections in ((("Alpha", "alpha", "Text one."),), (("Alpha", "a1", "Text one."),), last)]
+
+
+@pytest.mark.parametrize("last", [(("Omega", "a1", "Text one."),), ()], ids=["retitled", "taken-out"])
+def test_a_break_at_another_address_is_answered_at_the_address_where_the_section_last_stood(world, last):
+    # refs: AC-57
+    """A line cites the section at its first Address. Where it is retitled, another cites it at the second: one answer is for
+    both. Where it is taken out, no line cites the Address that the commands take."""
+    addresses = ("DEC-1.alpha", "DEC-1.a1") if last else ("DEC-1.alpha",)
+    before, there, after = moved_then(*last)
+    repo = cited(world, before, "DEC-1.alpha", registries=PLAIN)
+    changed(world, repo, there)
+    if last:
+        write_lf(repo / NOTES, (repo / NOTES).read_text("utf-8") + "Line 2 is for DEC-1.a1.\n\n")
+        world.commit_all(repo, "cite it where it is")
+    changed(world, repo, after)
+    asked = findings(world, repo)
+    assert {address: error["code"] for address, error in asked.items()} == dict.fromkeys(addresses, "E-CITE-IDENTITY")
+    for error in asked.values():
+        named = re.findall(r"tessr fix (renumber|confirm) --plan ([^\s=;]+)", error["next"])
+        assert named == [("renumber", "DEC-1.a1"), *([("confirm", "DEC-1.a1")] if last else [])], error
+    refused = world.tessr(repo, "fix", "renumber", "DEC-1.alpha=DEC-1.beta", "--json")
+    assert refused.code == 1 and refused.json()["error"]["code"] == "E-RENUMBER-SOURCE", refused.out
+    assert not (repo / MOVES).exists()
+    if last:
+        assert len(confirm(world, repo, "DEC-1.a1")) == 1
+        assert codes(world, repo, "worktree") == {"DEC-1.alpha": "E-CITE-STALE"}
+        done = world.tessr(repo, "fix")
+        assert done.code == 0, done.out + done.err
+        assert (repo / NOTES).read_text("utf-8") == "Line 1 is for DEC-1.a1.\n\nLine 2 is for DEC-1.a1.\n\n"
+        assert codes(world, repo, "worktree") == {}
+        return
+    done = world.tessr(repo, "fix", "renumber", "DEC-1.a1=-")
+    assert done.code == 0, done.out + done.err
+    assert codes(world, repo, "worktree") == dict.fromkeys(addresses, "E-CITE-DROPPED")
+    again = world.tessr(repo, "fix", "renumber", "DEC-1.a1=DEC-1.beta", "--json")
+    assert again.code == 1 and again.json()["error"]["code"] == "E-MOVES-CONFLICT", again.out
+
+
+def test_a_told_check_names_the_address_where_the_section_last_stood(world):
+    # refs: AC-57, AC-640
+    """`main` moves the cited section and puts another at its Address, which a check told nothing takes for the cited one. Once
+    rebased, the branch's next commit retitles and moves the section: the command printed is run as it is, but for the new Address."""
+    def page(title: str, at: str) -> str:
+        return anchored(("Other", "alpha", "Text three."), (title, at, "Text one."))
+    here = desk(world)
+    here.land({DEC_1: anchored(("Alpha", "alpha", "Text one."))})
+    old = here.topic({NOTES: "It is DEC-1.alpha.\n"})
+    here.land({DEC_1: page("Alpha", "a1")})
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    here.commit({DEC_1: page("Omega", "a2")})
+    assert here.tessr("check").code == 0, "the premise: told nothing, the line is right"
+    [error] = here.tessr("check", "--was", old, "--json").json()["errors"]
+    assert error["code"] == "E-CITE-IDENTITY" and 'cites "Alpha"' in error["message"], error
+    [argv] = re.findall(r"tessr (fix renumber --was \w+ --plan \S+?=)", error["next"])
+    assert argv.endswith(" DEC-1.a1="), error
+    for told in (argv, argv.replace(" --plan", "")):
+        done = here.tessr(*f"{told}DEC-1.a2".split())
+        assert done.code == 0, done.out + done.err
+    assert here.read() == "It is DEC-1.a2.\n"
+    assert here.tessr("check", "--was", old).code == 0
+
+
+def test_an_address_is_another_when_only_the_case_of_a_letter_differs(world):
+    # refs: AC-378, ADR-6.2
+    """The page takes a second section at `d4` in the commit that retitles the one at `D4`: the question is about the title."""
+    repo = cited(world, anchored(("Alpha", "D4", "Text one.")), "DEC-1.D4", registries=PLAIN)
+    write_lf(repo / FIRST, anchored(("Alpha", "D4", "Text one."), ("Beta", "d4", "Text two.")))
+    beside = world.tessr(repo, "check", "--json").json()["errors"]
+    assert [error["location"] for error in beside if error["location"].startswith(NOTES)] == [], beside
+    assert beside, "the premise: the form refuses two Addresses that differ by case alone"
+    write_lf(repo / FIRST, anchored(("Omega", "D4", "Text one."), ("Beta", "d4", "Text two.")))
+    [error] = [one for one in world.tessr(repo, "check", "--json").json()["errors"] if one["location"].startswith(NOTES)]
+    assert error["code"] == "E-CITE-IDENTITY" and 'the title "Omega"' in error["message"], error
+    assert "tessr fix confirm --plan DEC-1.D4" in error["next"], error
+
+
+def test_a_refused_form_speaks_first_in_check_and_in_the_editor(world):
+    # refs: AC-378, ADR-8.2
+    """The cited `Errors` goes from `2` to `3`, which `Limits` holds: no heading holds `2`. Then a new one does."""
+    def page(errors: int, *others: tuple[int, str]) -> str:
+        return "# First\n" + "".join(f"\n## {label}. {title}\n\nText of {title}.\n" for label, title in
+                                     ((1, "Context"), (errors, "Errors"), (3, "Limits"), *others))
+    repo = cited(world, page(2), "DEC-1.2")
+    text = (repo / NOTES).read_text("utf-8")
+    for changed_page, code in ((page(3), "E-CITE-SECTION"), (page(3, (2, "New")), "E-CITE-IDENTITY")):
+        write_lf(repo / FIRST, changed_page)
+        [error] = [one for one in world.tessr(repo, "check", "--json").json()["errors"] if one["location"].startswith(NOTES)]
+        assert error["code"] == code, error
+        session = Session(world, repo)
+        session.open(NOTES, text)
+        shown = session.diagnostics((repo / NOTES).as_uri())
+        session.close()
+        assert [one["code"] for one in shown] == [code], shown
 
 
 def test_a_branch_that_answers_a_question_of_main_ends_it_once_merged(world):
