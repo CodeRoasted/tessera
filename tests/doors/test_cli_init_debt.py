@@ -1,5 +1,5 @@
 """AC-394: `tessr init` keeps as debt every file with a citation or a link finding, asks nothing about it, and names the files
-it could not read (ADR-26.2.25.2 to .4, RUL-168, RUL-169). The lines are proven on every small tree in
+that it could not read whole (ADR-26.2.25.2 to .4, RUL-168, RUL-169). The lines are proven on every small tree in
 `tests/config/test_debt_kept.py`.
 
 A terminal is a pseudo-terminal for standard input and output (`support.terminal.Asked`), standard error a pipe, so
@@ -141,27 +141,37 @@ def test_ac394_init_asks_nothing_about_a_finding_and_its_draft_lands(world, tmp_
 
 
 def test_ac394_a_file_that_could_not_be_read_is_named_and_never_taken_for_one_without_a_finding(world, tmp_path):
-    """Not a file is kept that was not read whole, though a citation was found in what was read of it, and none is passed
-    over. The commit that the run names is refused until each is mended."""
-    unread = {"docs/bin.md": ("E-CHECK-BINARY", "No \0 text.\n"),
-              "docs/deep.md": ("E-CHECK-DEPTH", "> " * 40 + "ADR-41.\n"),
-              "docs/merge.md": ("E-CHECK-CONFLICT", "<<<<<<< ours\nADR-42.\n=======\nADR-43.\n>>>>>>> theirs\n")}
-    repo = acme(world, files={**FIXTURE, **{path: text for path, (_, text) in unread.items()}})
+    """Each is listed and named, with what `check` read of it uncounted. The lines that the run prints, followed as printed,
+    lead to the landing: of the mended files, the one that holds an old wrong citation is debt, the others leave the list."""
+    unread = {"docs/bin.md": ("E-CHECK-BINARY", "No \0 text.\n", "Text.\nADR-77.\n"),
+              "docs/deep.md": ("E-CHECK-DEPTH", "> " * 40 + "ADR-41.\n", "Text.\n"),
+              "docs/merge.md": ("E-CHECK-CONFLICT", "<<<<<<< ours\nADR-42.\n=======\nADR-43.\n>>>>>>> theirs\n", "Text.\n")}
+    repo = acme(world, files={**FIXTURE, **{path: text for path, (_, text, _) in unread.items()}})
     debt = world.tessr(repo, "init", "--plan", "--json").json()["steps"][0]["answer"]["debt"]
-    assert debt["unread"] == [{"path": path, "code": code} for path, (code, _) in unread.items()], debt
+    assert debt["unread"] == [{"path": path, "code": code} for path, (code, _, _) in unread.items()], debt
     ran = world.tessr(repo, "init", "--defaults", env=shim(tmp_path))
     lines = ran.out.splitlines()
     assert ran.code == 0 and lines[lines.index(SAID[0]):][:len(SAID) + 2] == [
-        *SAID, "not kept as debt: 3 files that tessr check cannot read whole, and refuses: docs/bin.md (E-CHECK-BINARY), "
+        *SAID, "to mend: 3 files that tessr check cannot read whole, and refuses: docs/bin.md (E-CHECK-BINARY), "
         "docs/deep.md (E-CHECK-DEPTH), docs/merge.md (E-CHECK-CONFLICT)",
-        "  before you commit: tessr check says what to do"], ran.out + ran.err
-    assert written(repo).decode("utf-8").endswith("\n\n" + DEBT_LIST), written(repo).decode("utf-8")
+        "  before you commit the configuration: mend each as tessr check says, commit it, then run tessr fix; the findings it "
+        "then holds are debt"], ran.out + ran.err
+    kept = ["README.md", "docs/adr/001-a.md", "docs/bin.md", "technical_docs/journal.md", "technical_docs/log/2026.md"]
+    assert tomllib.loads(written(repo).decode("utf-8"))["citations"] == {"debt": sorted([*kept, "docs/deep.md", "docs/merge.md"])}
     refused = landing(world, repo, tmp_path)
-    assert refused.returncode == 1 and all(code in refused.stderr for code, _ in unread.values()), refused.stderr
-    for path in unread:
-        write_lf(repo / path, "Text.\n")
-    passed = landing(world, repo, tmp_path, *unread)
-    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert refused.returncode == 1 and all(code in refused.stderr for code, _, _ in unread.values()), refused.stderr
+    world.git(repo, "reset", "-q")
+
+    for path, (_, _, mended) in unread.items():
+        write_lf(repo / path, mended)
+    world.git(repo, "add", "docs")
+    for line in ("git commit -q -m Mend", "tessr fix", lines[-1].removeprefix("next: ")):
+        followed = run_bounded(["sh", "-c", line], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
+                               encoding="utf-8")
+        assert followed.returncode == 0, f"{line}\n{followed.stdout}{followed.stderr}"
+    assert tomllib.loads(written(repo).decode("utf-8"))["citations"] == {"debt": kept}
+    judged = world.tessr(repo, "check", "--tree", "default", "--json").json()
+    assert (judged["errors"], len(judged["debt"])) == ([], 7), judged
 
 
 def test_ac394_history_asks_its_pattern_and_covers_the_folder_below_exclude_asks_its_own_and_fix_writes_nothing(world):
@@ -295,12 +305,17 @@ CANDIDATE = ("docs/adr/notes.md is a candidate of registry adr that debt does no
 
 
 def test_ac394_a_debt_file_inside_a_storage_folder_is_named_once_after_what_is_kept(world):
-    """ADR-26.2.24.7: `docs/adr/notes.md`, a candidate debt never covers, is named with the adoption once the declaration
-    lands or the exclusion, in a plan and in a run; no line names `README.md` or `technical_docs`'s, which are none."""
-    repo = acme(world, "notes", NOTES)
-    for argv, last in ((("--plan",), "  by folder: root files 2, docs/adr 2, technical_docs 2, and 1 more folder 1"),
-                       (("--defaults",), SAID[-1])):
+    """ADR-26.2.24.7: `docs/adr/notes.md`, a candidate debt never covers, and `docs/adr/raw.md`, which `check` cannot read, are
+    each named with the adoption once the declaration lands or the exclusion, in a plan and in a run; no line names
+    `README.md` or `technical_docs`'s, which are none."""
+    repo = acme(world, "notes", {**NOTES, "docs/adr/raw.md": "No \0 text.\n"})
+    debt = world.tessr(repo, "init", "--plan", "--json").json()["steps"][0]["answer"]["debt"]
+    assert debt["unregistered"] == [{"path": f"docs/adr/{name}.md", "registry": "adr"} for name in ("notes", "raw")], debt
+    named = "to mend: 1 file that tessr check cannot read whole, and refuses: docs/adr/raw.md (E-CHECK-BINARY)"
+    for argv, between in ((("--plan",), 0), (("--defaults",), 1)):
         ran = world.tessr(repo, "init", *argv)
         lines = ran.out.splitlines()
-        assert ran.code == 0 and last in lines and lines[lines.index(last) + 1] == CANDIDATE, ran.out + ran.err
-        assert len([line for line in lines if " is a candidate of registry " in line]) == 1, ran.out
+        assert ran.code == 0 and named in lines, ran.out + ran.err
+        after = lines[lines.index(named) + 1 + between:]
+        assert after[:2] == [CANDIDATE, CANDIDATE.replace("notes.md", "raw.md")], ran.out
+        assert len([line for line in lines if " is a candidate of registry " in line]) == 2, ran.out

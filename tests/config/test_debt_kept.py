@@ -25,7 +25,8 @@ CONTENTS = ((), (UNKNOWN, LINK, LINK), (UNKNOWN, REMOVED), (IDENTITY,), ("E-CHEC
 TO_PAY = "  to pay it: tessr check --debt lists each finding with what to do"
 TO_LEAVE = ("  to leave a folder out, or to keep it as history (read, never judged): add a pattern to citations.exclude or "
             "citations.history in .tessera/registries.toml")
-TO_MEND = "  before you commit: tessr check says what to do"
+TO_MEND = ("  before you commit the configuration: mend each as tessr check says, commit it, then run tessr fix; the "
+           "findings it then holds are debt")
 
 
 def counted(text: str) -> list[tuple[str, int]]:
@@ -74,7 +75,7 @@ def judge_lines(tree: dict[str, tuple[str, ...]], lines: list[str], plan: bool) 
             assert [rest.pop(0), rest.pop(0)] == [TO_PAY, TO_LEAVE]
     if unread:
         files = "1 file" if len(unread) == 1 else f"{len(unread)} files"
-        told = rest.pop(0).removeprefix(f"not kept as debt: {files} that tessr check cannot read whole, and refuses: ")
+        told = rest.pop(0).removeprefix(f"to mend: {files} that tessr check cannot read whole, and refuses: ")
         names = [f"{path} ({next(code for code in tree[path] if code in UNREAD)})" for path in unread]
         assert told == ", ".join(names[:5] + ([f"and {len(names) - 5} more"] if len(names) > 5 else []))
         if not plan:
@@ -100,7 +101,7 @@ def test_the_lines_word_for_word():
     record = owed.record(journal + rest)
     told = ["  by code: E-CITE-UNKNOWN 5, E-LINK-TARGET 1",
             "  by folder: root files 2, technical_docs 2, docs/adr 1, and 1 more folder 1"]
-    unread = "not kept as debt: 1 file that tessr check cannot read whole, and refuses: docs/bin.md (E-CHECK-BINARY)"
+    unread = "to mend: 1 file that tessr check cannot read whole, and refuses: docs/bin.md (E-CHECK-BINARY)"
     assert wire.debt_kept_lines(record, False) == [
         "debt: 6 findings in 4 files, kept as debt: counted, never blocking", *told, TO_PAY, TO_LEAVE, unread, TO_MEND]
     assert wire.debt_kept_lines(record, True) == [

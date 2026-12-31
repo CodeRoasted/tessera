@@ -120,6 +120,41 @@ def test_ac395_a_declaration_asks_nothing_and_the_commit_it_names_passes(world, 
     assert {item["location"].split(":")[0] for item in judged["debt"]} == {"README.md", "notes.md"}, judged
 
 
+def test_ac395_a_file_not_read_whole_is_listed_and_named_wherever_it_is_and_lands_once_it_is_mended(world, tmp_path):
+    # refs: AC-395, AC-394
+    """Two outside `docs/specs`, and one inside. The lines that the run prints, followed as
+    printed, lead to the landing: of the mended files, those that hold an old wrong citation are debt."""
+    unread = {"docs/specs/raw.md": ("E-CHECK-BINARY", "Raw \0 text.\n", "See SPEC-7.\n"),
+              "far/deep.md": ("E-CHECK-DEPTH", "> " * 40 + "Nothing.\n", "Nothing.\n"),
+              "far/merge.md": ("E-CHECK-CONFLICT", "<<<<<<< ours\nOne.\n=======\nTwo.\n>>>>>>> theirs\n", "See SPEC-9.\n")}
+    remote = world.seeded_remote(REGISTRIES, {**FILES, **{path: text for path, (_, text, _) in unread.items()}})
+    clone = declaring_clone(world, tmp_path, "unread", remote)
+    planned = world.tessr(clone, *DECLARE, "--plan", "--json").json()["debt"]
+    assert planned["unread"] == [{"path": path, "code": code} for path, (code, _, _) in unread.items()], planned
+    ran = world.tessr(clone, *DECLARE)
+    lines = ran.out.splitlines()
+    assert ran.code == 0 and lines[lines.index(GROWTH):][:len(SAID) + 2] == [
+        *SAID, "to mend: 3 files that tessr check cannot read whole, and refuses: docs/specs/raw.md (E-CHECK-BINARY), "
+        "far/deep.md (E-CHECK-DEPTH), far/merge.md (E-CHECK-CONFLICT)",
+        "  before you commit the configuration: mend each as tessr check says, commit it, then run tessr fix; the findings it "
+        "then holds are debt"], ran.out + ran.err
+    kept = ["README.md", "docs/guides/a.md", "docs/specs/raw.md", "far/merge.md", "notes.md"]
+    assert citations(clone) == {"debt": sorted([*kept, "far/deep.md"])}, citations(clone)
+
+    for path, (_, _, mended) in unread.items():
+        write_lf(clone / path, mended)
+    world.git(clone, "add", *unread)
+    landing = lines[-1].removeprefix("next: ").split(" && git push")[0]
+    for line in ("git commit -q -m Mend", "tessr fix", landing):
+        followed = run_bounded(["sh", "-c", line], cwd=clone, env={**world.env, **shim(tmp_path)}, capture_output=True,
+                               encoding="utf-8")
+        assert followed.returncode == 0, f"{line}\n{followed.stdout}{followed.stderr}"
+    assert citations(clone) == {"debt": kept}, citations(clone)
+    judged = world.tessr(clone, "check", "--tree", "HEAD", "--json").json()
+    assert {("docs/specs/raw.md", "SPEC-7"), ("far/merge.md", "SPEC-9")} <= {
+        (item["location"].split(":")[0], item["found"]) for item in judged["debt"]}, judged
+
+
 OPTIONS = {"--debt": "README.md", "--fix": "README.md", "--history": "docs/**", "--exclude": "docs/**"}
 DROPPED = ("run it again without --debt, --fix, --history and --exclude: each file that holds a finding is kept as debt; to "
            "leave a folder out, or to keep it as history (read, never judged), then add a pattern to citations.exclude or "
@@ -303,6 +338,27 @@ def test_ac395_run_again_with_an_answer_it_names_the_hand_edit_of_the_list(world
     assert judged.code == 0 and "E-DEBT-STALE" not in judged.out, judged.out
     assert ("docs/guides/a.md", "SPEC-4") in [(item["location"].rsplit(":", 2)[0], item["found"])
                                              for item in payload["debt"]], payload["debt"]
+
+
+def test_ac395_a_file_added_to_the_debt_by_hand_once_the_declaration_landed_passes_and_is_debt(world, tmp_path):
+    # refs: AC-395
+    remote = world.seeded_remote(REGISTRIES, {**FILES, "docs/guides/b.md": "See [gone](gone.md).\n"})
+    clone = declaring_clone(world, tmp_path, "by-hand", remote)
+    assert world.tessr(clone, *DECLARE).code == 0
+    assert "docs/guides/b.md" not in citations(clone)["debt"], "the premise: a finding that the declaration does not bring"
+    assert committed(world, clone, tmp_path).returncode == 0
+    world.git(clone, "push", "-q", "origin", "main")
+    for argv in (("setup", "converge"), ("adopt", "docs/specs")):
+        ran = world.tessr(clone, *argv)
+        assert ran.code == 0, ran.out + ran.err
+    write_lf(clone / CONFIG, (clone / CONFIG).read_text("utf-8").replace(
+        '"docs/guides/a.md",', '"docs/guides/a.md",\n  "docs/guides/b.md",'))
+    passed = committed(world, clone, tmp_path, "Keep docs/guides/b.md as debt")
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    world.git(clone, "push", "-q", "origin", "main")
+    judged = world.tessr(clone, "check", "--tree", "default", "--json").json()
+    assert ("docs/guides/b.md", "E-LINK-TARGET") in [(item["location"].split(":")[0], item["code"])
+                                                     for item in judged["debt"]], judged
 
 
 def test_ac395_a_debt_file_inside_the_declared_folder_is_named_after_what_is_kept(world, tmp_path):

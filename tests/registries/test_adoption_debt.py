@@ -119,6 +119,24 @@ def test_ac391_beyond_a_shallow_boundary_the_adoption_is_unknown(world):
         [(None, None, "history")] * 2, payload["debt"]["by_file"]
 
 
+def test_ac391_a_file_not_read_whole_is_unknown_in_the_count_and_never_0(world):
+    # refs: AC-391
+    """`b.md`, then alone in the list, in each state that no check reads whole, and its count again once it is mended."""
+    _, clone, _ = history(world, "unread")
+    unknown = "findings unknown in 1 file (tessr check --tree default says why)"
+    for text in ("See NOTE-9.\n\0\n", "<<<<<<< ours\nSee NOTE-9.\n=======\nTwo.\n>>>>>>> theirs\n", "> " * 40 + "One.\n"):
+        landed(world, clone, "b.md cannot be read whole", {"b.md": text}, debt=["a.md", "b.md"])
+        out, payload = status(world, clone)
+        assert debt_line(out) == [f"debt: 1 finding in 1 file, {unknown}"], out
+        assert {**payload["debt"], "commit": None} == {
+            "judged": True, "findings": None, "files": 2, "commit": None,
+            "by_file": [{"path": "a.md", "findings": 1}, {"path": "b.md", "findings": None}]}, payload["debt"]
+        landed(world, clone, "b.md alone", {"a.md": "Nothing.\n"}, debt=["b.md"])
+        assert debt_line(status(world, clone)[0]) == [f"debt: {unknown}"], text
+        landed(world, clone, "b.md mended", {"a.md": "See NOTE-9.\n", "b.md": "See NOTE-9 and NOTE-8.\n"})
+        assert debt_line(status(world, clone)[0]) == ["debt: 2 findings in 1 file"], text
+
+
 def test_ac391_no_debt_list_prints_no_debt_line(world):
     remote = world.seeded_remote(REGISTRIES, FILES)
     clone = world.clone(remote, "undebted")
