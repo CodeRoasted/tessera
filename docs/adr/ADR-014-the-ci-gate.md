@@ -32,8 +32,9 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   `.tessera/registries.toml`, before every other annotation and under both values of `on-findings`. GitHub shows it on
   the pull request, under that line in the files that it changes.
   - **A red check that says "look" stands on the conversation tab**, which does not show the warning. On a pull request,
-    the Action gives one output, `look`: `stops judging 60 things: citations.exclude`, the number of parts and the key of
-    the first. It is empty where there is nothing to look at. The documented workflow has a second job, `look`, that
+    the Action gives one output, `look`: `stops judging 60 things: citations.exclude`, the number of parts that the
+    branch left judged (`judged_before`, ADR-8.2) and the key of the first. It is empty where there is none: what the
+    change itself adds, and leaves out, is in the warning alone. The documented workflow has a second job, `look`, that
     runs where the output is not empty, has it for its name, and fails. Nobody requires that job. Its own page says
     `Look before you approve. Nothing is broken.`, then what to look at and where.
     - It has more than one cause: findings added to a debt file (ADR-8.2) are the second, after `; `. A cause is a
@@ -47,7 +48,8 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   - **It needs no token that writes**, so a pull request from a fork shows it too. Where a forge holds the workflow of a
     first contributor until a person starts it, no verdict of any kind shows before.
   - **What breaks if this is wrong.** Said in the job's log alone, or in the changed files alone, a reviewer who approves
-    from the conversation tab never reads it. Required, the job would stop each honest change of the configuration.
+    from the conversation tab never reads it. Required, the job would stop each honest change of the configuration. Red
+    for each note that a pull request adds and excludes, it would teach the reviewer to pass over it.
 - **Full history**: the documented checkout sets `fetch-depth: 0`, and `check` in any shallow
   repository exits 2 `E-CHECK-SHALLOW` before judging (RUL-62).
 - **Severity** (RUL-82, RUL-86): `on-findings: fail` (the default) makes `check`'s exit code the

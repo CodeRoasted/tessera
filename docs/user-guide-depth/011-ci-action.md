@@ -97,8 +97,9 @@ When the pull request stops judging something (UGD-7.1.11), the first annotation
 
 GitHub shows it in the pull request's **Files changed** tab. The Action also gives an output, `look`, such as `stops
 judging 2 things: citations.exclude`: the name of the red job that UG-11.2.1 explains. It is empty when there is nothing
-to look at. Neither needs a right to write, so a fork's pull request can show both. A runner keeps 4,096 characters
-of it. A longer list stops at a whole part and ends `and <n> more, which tessr check prints`.
+to look at: a note that the pull request adds and excludes is in the warning alone. Neither needs a right to write, so a
+fork's pull request can show both. A runner keeps 4,096 characters of it. A longer list stops at a whole part and ends
+`and <n> more, which tessr check prints`.
 
 A finding's annotation is `::error file=<path>,line=<line>,col=<col>,title=<code>::<message>`.
 

@@ -19503,7 +19503,8 @@ Decided, not built.
 
 Terms: the *base* is the merge base of the judged tree and the Default branch. The *notice* is the line
 `tessr: notice[config]: this change stops judging: <part>; <part>…`, and `loosens` the list
-`configuration.loosens` of `check --json`, one item for each part: `key`, `change`, `files`, and `at`, its file and line.
+`configuration.loosens` of `check --json`, one item for each part: `key`, `change`, `files`, `at`, its file and line,
+and `judged_before`.
 
 - **It says what the change stops judging, and refuses nothing.** On a fixture whose Default branch is green, a staged
   tree adds `"drafts/**"` to `citations.exclude`, which three tracked files match, and sets
@@ -19532,6 +19533,12 @@ Terms: the *base* is the merge base of the judged tree and the Default branch. T
   `citations.history = ["docs/adr/old/**"]` gives no part for that pattern. A file that leaves a list and enters one that
   judges more is silent too.
 - **A pattern that matches no file yet is told**, `(0 files)`.
+- **`judged_before` is true where the branch left judged it.** With `docs/adr/old.md` on the Default branch, and
+  `docs/adr/note.md` added by the change, it is false for `storage.exclude += note.md`, for `citations.exclude +=
+  docs/adr/note.md`, for an item of the ignore list and a directive in that file, and for a pattern that matches no
+  file. It is true for the same on `old.md`, for one pattern on both, for `old.md` moved byte for byte to `kept.md` and
+  excluded there, for `candidates = "named"` and for a narrower `path` that leave `old.md` out, and for a new prefix. On
+  the small cases above, it is true if and only if one of the three falls for a file that stood.
 - **An accepted finding is told by name.** A commit adds a file that cites an id never granted, and its item in
   `.tessera/ignore.toml`. The part is `ignore += E-CITE-UNKNOWN of ADR-41 in docs/old.md, reason: <the reason>`, `at` the
   item's line. An item whose count goes from 1 to 2 gives the same part, ending `(count 1 to 2)`. An item removed, a
@@ -19566,9 +19573,11 @@ The Action's `judge` step runs on the merge commit of a pull request whose tree 
 - A path or a pattern that holds `%`, a line break, `::` or `,` is escaped as GitHub's workflow commands ask, so it opens
   no second command and changes no field.
 - **A red check says "look".** The Action's output `look` is `stops judging 1 thing: citations.exclude`. With 60 parts
-  it is `stops judging 60 things: ` and the key of the first. It is set where the step fails too. A second cause follows
-  after `; `. It is one line of at most 100 characters that holds a number, a key or a path, and no reason and no
-  pattern. It is empty where neither cause holds, and on every event but a pull request.
+  it is `stops judging 60 things: ` and the key of the first. It counts the parts whose `judged_before` is true, and no
+  other: a pull request that adds `docs/adr/note.md` and excludes it has the warning, an empty `look` and no red job. It
+  is set where the step fails too. A second cause follows after `; `. It is one line of at most 100 characters that
+  holds a number, a key or a path, and no reason and no pattern. It is empty where neither cause holds, and on every
+  event but a pull request.
 - The workflow that UG-11.1 documents, run on that pull request, ends with `tessera` green and one red job, named by the
   output. The page of that job holds the notice `Look before you approve`, whose text says that nothing is broken,
   repeats the output, and names the tab **Files changed**. Where the output is empty, the job is skipped. This part is

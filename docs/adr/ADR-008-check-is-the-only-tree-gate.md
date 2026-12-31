@@ -123,7 +123,13 @@ with, including on the commits that change the configuration itself.
 - **What a change stops judging is told, never refused** (AC-draft-2b4b1f-1). `check` and the commit hook print one
   notice, before the findings, on every tree but the Default branch's: `tessr: notice[config]: this change stops judging:
   citations.exclude += drafts/** (3 files); registries.adr.check_links = false (12 files)`. It has no `next:` and changes no exit code. `--json` carries
-  it as `configuration.loosens`, each part with its key, its value, its files and the place where it is written.
+  it as `configuration.loosens`, each part with its key, its value, its files, the place where it is written and
+  `judged_before`.
+  - **`judged_before` says that the branch left judged it**: a file that stood in the commit where the branch left the
+    Default branch, and that the configuration there judged, is judged less by this part. A file is known by its path,
+    at the one that it had where its storage moves, and a file moved byte for byte is the one that stood (ADR-5.2). An
+    accepted finding and a directive bear on the file that holds them. A part that names no file, such as a prefix,
+    bears on every file: it is true. So a note excluded in the change that adds it is told, and has it false.
   - **The promise**: where `check` prints no such notice, every file that the configuration before the change judges is
     judged by the new one as much, by every arm, and so is every path where no file stands yet. Where a Registry
     *lives* is no part of it: the stamp says `relocates <key>`. Nor are the two keys that say how far back history is

@@ -736,8 +736,8 @@ then say so in one line, and refuse nothing for it:
 
 `tessr: notice[config]: this change stops judging: citations.exclude += drafts/** (3 files); registries.decisions.check_links = false (12 files)`
 
-On a pull request, the shipped Action shows the same text to the reviewer, in the files changed, and a red check whose
-name says it (UG-11.2.1).
+On a pull request, the shipped Action shows the same text to the reviewer, in the files changed, and, where the
+branch you left judged some of it, a red check whose name says it (UG-11.2.1).
 
 These are told:
 
@@ -758,7 +758,9 @@ taken off `cited_from`, `headings` closed, or `enforce` raised to `"all"` (UGD-1
 **Where nothing is told, nothing is judged less**: every file that was judged is still judged as much. A pattern that a
 move of its folder only rewrote is not told, and neither is a file that leaves a list for one that judges it more.
 
-`--json` lists the parts as `configuration.loosens`, one `{"key", "change", "files", "at"}` each.
+`--json` lists the parts as `configuration.loosens`, one `{"key", "change", "files", "at", "judged_before"}` each. The
+last is `true` where the part leaves out something that the branch you left judged, and `false` where it bears only on
+files that your change adds, such as a note added and excluded together.
 
 If your team wants a second person for each of these changes, give `.tessera/` an owner in your forge, such as a line of
 `CODEOWNERS`.
