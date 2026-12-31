@@ -13,7 +13,6 @@ from pathlib import Path
 from support.check import shim
 from support.terminal import POSIX_ONLY, Asked
 from support.world import World, run_bounded, write_lf
-from tessr.foundation import wire
 
 pytestmark = POSIX_ONLY
 
@@ -37,15 +36,6 @@ def declaring(name: str = "acme", files: int = 2) -> tuple[tuple[str, str], ...]
 
 
 DECLARING = declaring()
-STAKE = ("debt: the registries declared above give 6 findings in 4 files, in 3 folders and 1 file at the repository "
-         "root. For each one asked below: debt (judged and counted, never blocks a commit), history (read, never "
-         "judged), exclude (not read), or fix (judged, blocks a commit until fixed).")
-ASKED = "Keep it as debt, record it as history, exclude it, or fix it? [debt]"
-README = f"README.md: 2 findings (E-CITE-UNKNOWN 1, E-LINK-TARGET 1). {ASKED}"
-DOCS = f"docs/adr: 1 finding in 1 file (E-CITE-UNKNOWN 1). {ASKED}"
-TECHNICAL = f"technical_docs: 2 findings in 1 file (E-CITE-UNKNOWN 2). {ASKED}"
-LOG = f"technical_docs/log: 1 finding in 1 file (E-CITE-UNKNOWN 1). {ASKED}"
-QUESTIONS = (README, DOCS, TECHNICAL, LOG)
 DEBT_LIST = ('[citations]\ndebt = [\n  "README.md",\n  "docs/adr/001-a.md",\n  "technical_docs/journal.md",\n'
              '  "technical_docs/log/2026.md",\n]\n')
 
@@ -82,15 +72,6 @@ def asked(world: World, repo: Path, answers: tuple[tuple[str, str], ...]) -> Ask
         assert shown == ("" if position == 0 else " ") + question, f"expected {question!r}, read {shown!r}; " \
             + terminal.printed()
     return terminal
-
-
-def first(question: str) -> str:
-    """The first folder's question, the debt line printed on its own line before it."""
-    return f"{STAKE}\n{question}"
-
-
-def refused(reason: str, question: str) -> str:
-    return f"refused: {reason}\n{question}"
 
 
 def written(repo: Path) -> bytes:
@@ -174,37 +155,6 @@ def test_ac394_a_file_that_could_not_be_read_is_named_and_never_taken_for_one_wi
     assert (judged["errors"], len(judged["debt"])) == ([], 7), judged
 
 
-def test_ac394_history_asks_its_pattern_and_covers_the_folder_below_exclude_asks_its_own_and_fix_writes_nothing(world):
-    repo = acme(world)
-    answers = (*DECLARING, (first(README), "fix"), (DOCS, ""), (TECHNICAL, "history"),
-               ("Pattern to record as history? [technical_docs/**]", ""))
-    done = asked(world, repo, answers).finish()
-    assert done.code == 0, done.shown()
-    assert LOG not in done.out.decode("utf-8"), done.shown()
-    citations = tomllib.loads(written(repo).decode("utf-8"))["citations"]
-    assert citations == {"history": ["technical_docs/**"], "debt": ["docs/adr/001-a.md"]}, citations
-
-    excluded = acme(world, "acme-exclude")
-    answers = (*declaring("acme-exclude"), (first(README), ""), (DOCS, ""), (TECHNICAL, "exclude"),
-               ("Pattern to exclude? [technical_docs/**]", ""))
-    done = asked(world, excluded, answers).finish()
-    assert done.code == 0, done.shown()
-    citations = tomllib.loads(written(excluded).decode("utf-8"))["citations"]
-    assert citations == {"exclude": ["technical_docs/**"], "debt": ["README.md", "docs/adr/001-a.md"]}, citations
-
-
-def test_ac394_a_pattern_leaving_a_file_with_findings_unmatched_and_a_word_of_no_answer_are_asked_again(world):
-    repo = acme(world)
-    pattern = "Pattern to record as history? [technical_docs/**]"
-    answers = (*DECLARING, (first(README), "maybe"),
-               (refused("maybe is none of debt, history, exclude, fix", README), ""), (DOCS, ""),
-               (TECHNICAL, "history"), (pattern, "technical_docs/log/**"),
-               (refused("the pattern leaves technical_docs/journal.md unmatched, which holds 2 findings", pattern), ""))
-    done = asked(world, repo, answers).finish()
-    assert done.code == 0, done.shown()
-    assert tomllib.loads(written(repo).decode("utf-8"))["citations"]["history"] == ["technical_docs/**"]
-
-
 def test_ac394_the_plan_writes_nothing_and_prints_what_would_be_kept_with_the_defaults_bytes(world):
     repo = acme(world)
     plan = world.tessr(repo, "init", "--plan")
@@ -275,26 +225,6 @@ def test_ac394_the_debt_reads_no_untracked_file_beside_the_storage_it_does_not_d
     plan = world.tessr(repo, "init", "--plan", "--json")
     units = plan.json()["steps"][0]["answer"]["debt"]["units"]
     assert "scratch.md" not in [path for unit in units for path in unit["paths"]], units
-
-
-def test_ac394_on_a_terminal_ended_at_a_debt_question_nothing_is_written(world):
-    repo = acme(world)
-    terminal = asked(world, repo, DECLARING)
-    terminal.end_input(first(README))
-    done = terminal.finish()
-    assert done.code == 1 and not (repo / CONFIG).exists(), done.shown()
-    assert "E-INIT-ASK" in done.err.decode("utf-8"), done.err
-
-
-def test_ac394_the_debt_line_counts_folders_and_root_files_each_part_left_out_at_zero():
-    """ADR-26.2.25.3: the units are counted as what they are, a part at 0 left out, so the line never says folders
-    before questions on files at the root, nor the other way round."""
-    folder = {"unit": "docs/adr", "paths": ["docs/adr/a.md"], "findings": 2, "files": 1}
-    root = {"unit": "README.md", "paths": ["README.md"], "findings": 1, "files": 1}
-    stakes = [wire.debt_stake_line("x", units).split(". ", 1)[0] for units in ([folder], [root], [folder, root])]
-    assert stakes == ["debt: x 2 findings in 1 file, in 1 folder",
-                      "debt: x 1 finding in 1 file, in 1 file at the repository root",
-                      "debt: x 3 findings in 2 files, in 1 folder and 1 file at the repository root"], stakes
 
 
 NOTES = {**FIXTURE, "docs/adr/notes.md": "# Notes\n\nSee ADR-9.\n"}

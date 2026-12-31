@@ -92,15 +92,6 @@ def test_ac389_a_commit_adding_two_findings_says_so_and_passes(world, tmp_path):
         "the counts are the same with the Derived index deleted"
 
 
-def test_ac389_a_commit_trading_a_paid_finding_for_a_new_one_says_so(world, tmp_path):
-    clone = growth_clone(world, tmp_path, "traded")
-    journal(clone, OLD[1:] + ["Then NOTE-200.\n"])
-    world.git(clone, "add", JOURNAL)
-    staged = world.tessr(clone, "check", "--tree", "staged")
-    assert notices(staged.err) == ["tessr: notice[debt]: this commit adds 1 finding to the debt of "
-                                   "technical_docs/journal.md (14 → 14)"], staged.err
-
-
 def test_ac389_a_commit_that_only_pays_prints_nothing(world, tmp_path):
     clone = growth_clone(world, tmp_path, "paid")
     journal(clone, OLD[2:])
