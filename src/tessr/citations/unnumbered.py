@@ -80,8 +80,8 @@ def added(state: DesiredState, compared: Compared | None, registry: Registry, me
 
 @dataclass(frozen=True)
 class _Asking:
-    """What the lines of one Registry's files say: `text` its configuration, `standing` each file of its storage with whether
-    it is an Entry's, `landed` the Registry as the Default branch declares it, None where it declares none, and `moves` whether
+    """What the lines of one Registry's files say: `text` its configuration, `standing` each document that it reads with
+    whether it is an Entry's, final or Provisional, `landed` the Registry as the Default branch declares it, None where it declares none, and `moves` whether
     what the Default branch says of its storage keeps an adoption waiting (`storage_changes`)."""
 
     registry: Registry
@@ -148,6 +148,9 @@ def questions(state: DesiredState, landed: DesiredState | None, judgement: Judge
     of the others, as `--json` lists it: `landed` is the configuration of the Default branch, None where nothing reads it."""
     registry = judgement.registry
     standing = {member: False for member in judgement.candidates}
+    if not registry.is_file:
+        standing.update((member, True) for member in judgement.tree.files(registry.path)
+                        if registry.contains(member) and registry.draft_of(member) is not None)
     standing.update((entry.path, True) for entry in judgement.entries.values() if entry.resolves and entry.path)
     text = (state.source or b"").decode("utf-8")
     there = landed.registries.get(registry.key) if landed is not None else None

@@ -4,15 +4,14 @@ configuration file writes them."""
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ..foundation import deal, toml
 from ..foundation.errors import key_in_next, pattern_in_next
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
-from .config import CANDIDATES_NAMED, Registry, state_from
-from .template import NUMBERED
+from .config import state_from
 
 NAMED_AT_MOST = 3
 """The most files that one line names."""
@@ -64,72 +63,53 @@ def _strings(patterns: list[str]) -> str:
     return EACH if EACH in written else ", ".join(written)
 
 
-def _where(place: Place) -> str:
-    return f"at the top of {REGISTRIES_FILE}" if place.table is None else f"under [{key_in_next(place.table)}] in {REGISTRIES_FILE}"
-
-
 @dataclass(frozen=True)
 class _Storage:
-    """The storage table of one Registry, as the file writes it."""
+    """The storage table of the Registry `key` as the file writes it, for a sentence that names the keys `names`: `home`, where
+    `path` stands, None where `path` or one of them is not written plainly, so that each is named in full."""
 
-    text: str
     key: str
-    declared: Mapping[str, object]
+    home: Place | None
+
+    @staticmethod
+    def read(text: str, key: str, declared: Mapping[str, object], names: list[str]) -> _Storage:
+        storage = f"registries.{key}.storage"
+        home = _places(text, storage, "path")
+        plain = len(home) == 1 and all(len(_places(text, storage, name)) == (name in declared) for name in names)
+        return _Storage(key, home[0] if plain else None)
+
+    def named(self, name: str) -> str:
+        """The key `name` as the table writes it, or in full."""
+        if self.home is None:
+            return f"registries.{key_in_next(self.key)}.storage.{name}"
+        if self.home.braces:
+            return f"the {name} of {key_in_next(self.home.key)}"
+        return key_in_next(self.home.key.removesuffix("path") + name)
+
+    def begun(self, name: str, items: str) -> str:
+        """The words that write the list `name`, which the file does not hold."""
+        if self.home is None:
+            return f"set {self.named(name)} to [{items}]"
+        if self.home.braces:
+            return f"add {name} = [{items}] inside the braces of {key_in_next(self.home.key)}"
+        return f"add {self.named(name)} = [{items}]"
 
     @property
-    def name(self) -> str:
-        return f"registries.{self.key}.storage"
-
-    def full(self, name: str) -> str:
-        return f"registries.{key_in_next(self.key)}.storage.{name}"
-
-    def place(self, name: str) -> Place | None:
-        """Where the key `name` stands, or, of one that the file does not hold, where `path` does; None where the file does
-        not write it plainly."""
-        found = _places(self.text, self.name, name)
-        if len(found) != (name in self.declared):
-            return None
-        if found:
-            return found[0]
-        beside = _places(self.text, self.name, "path")
-        if len(beside) != 1:
-            return None
-        path = beside[0]
-        return path if path.braces else Place(path.table, path.key.removesuffix("path") + name)
-
-    def added(self, name: str, value: str) -> str:
-        """The words that write the key `name`, which the file does not hold, with `value`."""
-        place = self.place(name)
-        if place is None:
-            return self.set(name, value)
-        if place.braces:
-            return f"add {name} = {value} inside the braces of {key_in_next(place.key)} {_where(place)}"
-        return f"add {key_in_next(place.key)} = {value} {_where(place)}"
-
-    def set(self, name: str, value: str) -> str:
-        """The words that give the key `name` the value `value`, whether the file holds it or not."""
-        place = self.place(name)
-        if place is None:
-            return f"set {self.full(name)} to {value} in {REGISTRIES_FILE}"
-        return f"set {f'the {name} of ' if place.braces else ''}{key_in_next(place.key)} to {value} {_where(place)}"
-
-    def listed(self, name: str, act: str, patterns: str) -> str:
-        """The words that add `patterns` to the list `name` that the file holds, or take them out of it."""
-        place = self.place(name)
-        if place is None:
-            return f"{act.format(patterns)} {self.full(name)} in {REGISTRIES_FILE}"
-        return f"{act.format(patterns)} {f'the {name} of ' if place.braces else ''}{key_in_next(place.key)} {_where(place)}"
+    def where(self) -> str:
+        if self.home is None:
+            return f"in {REGISTRIES_FILE}"
+        return f"at the top of {REGISTRIES_FILE}" if self.home.table is None \
+            else f"under [{key_in_next(self.home.table)}] in {REGISTRIES_FILE}"
 
 
-def _patterns(registry: Registry, names: list[str], entries: list[str]) -> str | None:
-    """The patterns that take out the files at `names` and no other of the storage: their one folder where it holds no
-    Entry, else each of up to `NAMED_AT_MOST`; None for more."""
-    folders = {name.rpartition("/")[0] for name in names}
-    if len(names) > 1 and len(folders) == 1 and "" not in folders:
-        [folder] = folders
-        if not any(entry.startswith(f"{folder}/") for entry in entries):
-            return _string(f"{wildmatch.literal(folder)}/**")
-    return _strings(list(map(wildmatch.literal, names))) if len(names) <= NAMED_AT_MOST else None
+def _patterns(names: list[str], kept: set[str]) -> str:
+    """The patterns that take out the files at `names` and none of `kept`: their one folder, where it holds none of `kept`,
+    else each of up to `NAMED_AT_MOST`."""
+    folder = names[0].rpartition("/")[0]
+    if len(names) > 1 and folder and all(name.startswith(f"{folder}/") for name in names) \
+            and not any(name.startswith(f"{folder}/") for name in kept):
+        return _string(f"{wildmatch.literal(folder)}/**")
+    return _strings(list(map(wildmatch.literal, names))) if len(names) <= NAMED_AT_MOST else EACH
 
 
 @deal.pre(lambda text, key, asked, standing: bool(asked) and set(asked) <= {path for path, entry in standing.items() if not entry},
@@ -137,23 +117,18 @@ def _patterns(registry: Registry, names: list[str], entries: list[str]) -> str |
 @deal.post(lambda result: REGISTRIES_FILE in result, message="the words name the file to write")
 def words(text: str, key: str, asked: list[str], standing: Mapping[str, bool]) -> str:
     """How the configuration `text` is changed so that the files `asked` are no candidates of the Registry `key`, and no
-    other file of `standing` leaves it, each file of the storage with whether it is an Entry's."""
+    other document of `standing` leaves it: each out of `include` where it is listed, and into `exclude`. `standing` holds each
+    document that the Registry reads, with whether it is an Entry's."""
     document = toml.loads(text)
-    registry = state_from({REGISTRIES_FILE: document}, None, None).registries[key]
-    storage = _Storage(text, key, document["registries"][key]["storage"])
-    included = [path for path in asked if registry.included(path) and not registry.template_names(path)]
-    others = [registry.locator(path) for path in asked if path not in included]
-    entries = [registry.locator(path) for path, entry in standing.items() if entry]
+    registry, declared = state_from({REGISTRIES_FILE: document}, None, None).registries[key], document["registries"][key]["storage"]
+    names, include = list(map(registry.locator, asked)), set(declared.get("include", ()))
+    listed = [name for name in names if name in include]
+    storage = _Storage.read(text, key, declared, ["exclude", *(["include"] if listed else [])])
+    patterns = _patterns(names, {*map(registry.locator, standing), *include} - set(names))
     said = []
-    if included:
-        said.append(storage.listed("include", "take {} out of", _strings([registry.locator(path) for path in included])))
-    if others:
-        patterns = _patterns(registry, others, entries)
-        numbered: Callable[[str], bool] = lambda name: registry.template.parse(name).kind == NUMBERED
-        if patterns is None and all(map(numbered, entries)) and not any(map(numbered, others)):
-            said.append(storage.set("candidates", f'"{CANDIDATES_NAMED}"'))
-        elif "exclude" in storage.declared:
-            said.append(storage.listed("exclude", "add {} to", patterns or EACH))
-        else:
-            said.append(storage.added("exclude", f"[{patterns or EACH}]"))
-    return " and ".join(said)
+    if len(listed) > NAMED_AT_MOST:
+        said.append(f"take those that {storage.named('include')} lists out of it")
+    elif listed:
+        said.append(f"take {_strings(listed)} out of {storage.named('include')}")
+    said.append(f"add {patterns} to {storage.named('exclude')}" if "exclude" in declared else storage.begun("exclude", patterns))
+    return f"{' and '.join(said)} {storage.where}"
