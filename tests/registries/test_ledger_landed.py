@@ -88,8 +88,8 @@ def rewound(world, rewind: bool = True, to: int = 4, **options) -> Rewound:
 def gone(number: int, removed: str, path: str) -> str:
     """The `next:` for a number whose file the commit `removed` took away: the line that keeps it, or the file back."""
     return then(number, f'land the line that keeps {number} from every document: [registries.adr.reused] {number} = '
-                f'"{removed}" in {CONFIG}; if you want it back: git restore --source={removed}^ -- {path} && tessr adopt '
-                f"{path} --plan", "it was written by hand and is gone for good")
+                f'"{removed}" in {CONFIG}; if you want it back: put back the text that this prints, then adopt it: '
+                f"git show {removed}^:{path}", "it was written by hand and is gone for good")
 
 
 def then(number: int, claim: str = f"claim it: {CLAIM}", written: str = "it is a record written by hand") -> str:
