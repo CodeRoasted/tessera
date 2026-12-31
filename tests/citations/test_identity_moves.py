@@ -255,14 +255,15 @@ def test_ac278_and_ac39_a_dropped_section_is_refused_in_the_one_shape_and_offere
 
 def test_ac278_a_move_is_keyed_by_titles_whichever_commit_makes_the_step(world):
     """Branch `again`, forked from `main`, makes `move`'s change in a commit of its own, its moves file holding the
-    line: its Citation of `SPEC-1.4.1` is `E-CITE-STALE`. Where `4.1` was renamed in place before it broke, or `5.3`
-    bears another title, the same line covers nothing: `E-CITE-IDENTITY`."""
+    line: its Citation of `SPEC-1.4.1` is `E-CITE-STALE`. Where the Citation was written for a `4.1` of another title, or
+    `5.3` bears another title, the same line covers nothing: `E-CITE-IDENTITY`."""
     repo = forked(world)
     for branch, steps in (
             ("again", [({SPEC: MOVED, MOVES: MOVE_LINE["SPEC-1.5.3"]}, "the same restructure, made on its own")]),
-            ("renamed-first", [({SPEC: SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Naming rules")},
-                                "4.1 renamed in place"),
-                               ({SPEC: MOVED, MOVES: MOVE_LINE["SPEC-1.5.3"]}, "then broken, 5.3 added")]),
+            ("written-for-another", [({SPEC: SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Naming rules"),
+                                       "docs/plan.md": PLAN.replace("for naming", "for its rules")},
+                                      "4.1 has another title, and the plan cites that"),
+                                     ({SPEC: MOVED, MOVES: MOVE_LINE["SPEC-1.5.3"]}, "then broken, 5.3 added")]),
             ("retitled-target", [({SPEC: MOVED.replace("### 5.3 Registries", "### 5.3 Declarations"),
                                    MOVES: MOVE_LINE["SPEC-1.5.3"]}, "5.3 titled otherwise")])):
         world.git(repo, "checkout", "-q", "-b", branch, "main")
@@ -273,7 +274,7 @@ def test_ac278_a_move_is_keyed_by_titles_whichever_commit_makes_the_step(world):
         moved = check(world, repo, tree)
         assert (moved.code, errors(moved)) == (1, [("E-CITE-STALE", CITED_AT)]), f"--tree {tree}: {moved.err}"
         assert "expected SPEC-1.5.3, found SPEC-1.4.1." in moved.err, moved.err
-    world.git(repo, "checkout", "-q", "renamed-first")
+    world.git(repo, "checkout", "-q", "written-for-another")
     other_title = check(world, repo, "HEAD")
     assert errors(other_title) == [("E-CITE-IDENTITY", CITED_AT)], \
         f"a line keyed by Registry form covers no break of the node titled Naming rules: {other_title.err}"
@@ -391,18 +392,18 @@ def test_ac276_sync_rewrites_a_stale_citation_and_one_a_move_moved_as_fix_does(w
     world.git(repo, "checkout", "-q", "other")
     world.git(repo, "merge", "-q", "--no-ff", "-m", "merge main", "main")
     commit(world, repo, {"docs/dec/DEC-3.md": (repo / "docs/dec/DEC-3.md").read_text("utf-8").replace(
-        "## Decision", "## Outcome")}, "rename Decision in place")
+        "## Decision", "## Outcome\n\n### Decision")}, "put Decision under a heading")
     refused = check(world, repo)
     assert errors(refused) == [("E-CITE-STALE", OTHER_AT), ("E-CITE-STALE", "docs/plan.md:5:6")], refused.err
     renumbered = copy_of(world, repo, "renumbered")
     planned = world.tessr(copy_of(world, repo, "planned"), "sync", "--plan")
     assert (planned.code, [line for line in planned.out.splitlines() if line.startswith("would ")]) == (0, [
         "would rewrite stale SPEC-1.4.1 -> SPEC-1.5.3 at docs/other.md:1:13",
-        "would rewrite stale DEC-3.decision -> DEC-3.outcome at docs/plan.md:5:6"]), planned.out + planned.err
+        "would rewrite stale DEC-3.decision -> DEC-3.outcome.decision at docs/plan.md:5:6"]), planned.out + planned.err
     text = world.tessr(copy_of(world, repo, "text"), "sync")
     assert (text.code, text.out.splitlines()) == (0, [
         "rewrote stale SPEC-1.4.1 -> SPEC-1.5.3 at docs/other.md:1:13",
-        "rewrote stale DEC-3.decision -> DEC-3.outcome at docs/plan.md:5:6",
+        "rewrote stale DEC-3.decision -> DEC-3.outcome.decision at docs/plan.md:5:6",
         'next: git add docs/other.md docs/plan.md && git commit -m "Record what tessr sync wrote"'
         ' -- docs/other.md docs/plan.md; land that commit on '
         "main (merge or cherry-pick)"]), text.out + text.err
@@ -415,52 +416,52 @@ def test_ac276_sync_rewrites_a_stale_citation_and_one_a_move_moved_as_fix_does(w
         "sync's rewrites differ from tessr fix's"
     assert (repo / OTHER).read_text("utf-8") == "Other cites SPEC-1.5.3 here.\n"
     expected = [{"path": OTHER, "line": 1, "column": 13, "from": "SPEC-1.4.1", "to": "SPEC-1.5.3"},
-                {"path": "docs/plan.md", "line": 5, "column": 6, "from": "DEC-3.decision", "to": "DEC-3.outcome"}]
+                {"path": "docs/plan.md", "line": 5, "column": 6, "from": "DEC-3.decision", "to": "DEC-3.outcome.decision"}]
     assert synced.json()["stale"] == expected, synced.out
     assert check(world, repo).code == 0
 
 
 @pytest.mark.parametrize("act", ["sync", "fix"])
-def test_ac276_the_next_of_a_rewrite_stages_the_unstaged_rename_it_follows_so_pasted_whole_it_commits_a_clean_tree(
+def test_ac276_the_next_of_a_rewrite_stages_the_unstaged_move_it_follows_so_pasted_whole_it_commits_a_clean_tree(
         world, act):
-    """DEC-3's `Decision` renamed in place to `Outcome` in the working tree, not staged: the rewrite of
-    `DEC-3.decision` to `DEC-3.outcome` follows that change, so the `next:` of the act that writes it stages DEC-3's
+    """DEC-3's `Decision` put under a new heading, `Outcome`, in the working tree, not staged: the rewrite of
+    `DEC-3.decision` to `DEC-3.outcome.decision` follows that change, so the `next:` of the act that writes it stages DEC-3's
     file with the rewritten one, and `sync`'s says in words what the commit holds. Run, then committed, it leaves the
     working tree clean and a commit whose own tree `check` judges with no finding: a `next:` that staged the rewritten
-    file alone would commit `DEC-3.outcome` beside a DEC-3 that still says `Decision`, which the commit hook refuses
+    file alone would commit `DEC-3.outcome.decision` beside a DEC-3 with no `Outcome`, which the commit hook refuses
     `E-CITE-SECTION`."""
     repo = fixture(world)
-    write_lf(repo / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome"))
+    write_lf(repo / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome\n\n### Decision"))
     answer = world.tessr(repo, act, "--json")
     assert answer.code == 0, answer.out + answer.err
     line = answer.json()["next"]
     staged = "git add docs/dec/DEC-3.md docs/plan.md"
     assert line == (f"{staged}; commit that with your change to docs/dec/DEC-3.md" if act == "sync" else staged), \
-        f"{act}'s next, given DEC-3's rename unstaged: {line!r}"
-    pasted = f'{staged} && git commit -q -m "Rename the decision"'
+        f"{act}'s next, given DEC-3's move unstaged: {line!r}"
+    pasted = f'{staged} && git commit -q -m "Move the decision"'
     ran = run_bounded(["sh", "-c", pasted], cwd=repo, env=world.env, capture_output=True, encoding="utf-8")
     assert ran.returncode == 0, f"{pasted}\n{ran.stdout}{ran.stderr}"
-    assert world.git(repo, "show", "HEAD:docs/plan.md").count("DEC-3.outcome") == 1, "the rewrite is committed"
+    assert world.git(repo, "show", "HEAD:docs/plan.md").count("DEC-3.outcome.decision") == 1, "the rewrite is committed"
     assert world.git(repo, "status", "--porcelain") == "", f"the {act}'s next left changes out of its commit"
     assert coded(world, repo, "HEAD") == (0, []), "the commit's own tree refuses a Citation"
 
 
 @pytest.mark.parametrize("act", ["sync", "fix"])
-def test_ac276_the_next_of_a_rewrite_names_no_rename_already_staged(world, tmp_path, act):
-    """DEC-3's `Decision` renamed in place to `Outcome` and staged: the index holds the change the rewrite follows, so
+def test_ac276_the_next_of_a_rewrite_names_no_move_already_staged(world, tmp_path, act):
+    """DEC-3's `Decision` put under a new heading, `Outcome`, and staged: the index holds the change the rewrite follows, so
     the `next:` stages the rewritten file alone, never DEC-3's again. The rewritten Citation reads only beside the staged
-    rename: `sync`'s line says so, and the hook takes the two together (AC-275)."""
+    move: `sync`'s line says so, and the hook takes the two together (AC-275)."""
     repo = fixture(world)
     assert world.tessr(repo, "setup", "hooks").code == 0
-    write_lf(repo / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome"))
+    write_lf(repo / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome\n\n### Decision"))
     world.git(repo, "add", "docs/dec/DEC-3.md")
     answer = world.tessr(repo, act, "--json")
     assert answer.code == 0, answer.out + answer.err
     line = answer.json()["next"]
     staged = "git add docs/plan.md"
     assert line == (f"{staged}; commit that with your change to docs/dec/DEC-3.md" if act == "sync" else staged), \
-        f"{act}'s next, given DEC-3's rename staged: {line!r}"
-    ran = run_bounded(["sh", "-c", f'{staged} && git commit -m "Rename the decision"'], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
+        f"{act}'s next, given DEC-3's move staged: {line!r}"
+    ran = run_bounded(["sh", "-c", f'{staged} && git commit -m "Move the decision"'], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
                       encoding="utf-8")
     assert ran.returncode == 0, f"{line}\n{ran.stdout}{ran.stderr}"
     assert world.git(repo, "show", "--format=", "--name-only", "HEAD").splitlines() == ["docs/dec/DEC-3.md", "docs/plan.md"]

@@ -13,7 +13,7 @@ of two file registries (tests/support/filehistory.py), the memoized reading agai
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import astuple, replace
 from types import SimpleNamespace
 
 from support.filehistory import NAMES, NOTES, VERSIONS, file_history
@@ -131,9 +131,7 @@ def test_the_keys_folded_over_every_first_parent_version_equal_their_union_read_
 
 def facts_value(found) -> dict:
     """`node_facts`' answer as a `node-facts` or `row-facts` record holds it."""
-    return {"nodes": None if found is None else [[fact.address, fact.slot, fact.title, fact.body, fact.empty,
-                                                  fact.masked, fact.line, fact.unlabelled, fact.rooted_body,
-                                                  fact.rooted_line, fact.rooted_unlabelled] for fact in found]}
+    return {"nodes": None if found is None else [list(astuple(fact)) for fact in found]}
 
 
 def test_every_versions_row_facts_read_through_their_record_equal_their_direct_reading(world, monkeypatch, tmp_path):

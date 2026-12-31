@@ -4,6 +4,7 @@ repository whose history is part of the fixture, built here from scripted commit
 from __future__ import annotations
 
 import json
+from dataclasses import astuple
 import re
 import shutil
 from pathlib import Path
@@ -309,10 +310,10 @@ def stale_then_renumber(world, repo: Path, expected: str, location: str) -> None
     assert world.tessr(repo, "fix", "--plan", "--json").json()["fix_plan"]["diff"] == ""
 
 
-def test_ac55a_default_form_rename_is_stale(world):
+def test_ac55a_a_section_put_under_a_heading_is_stale_in_the_default_form(world):
     repo = fixture(world)
-    commit(world, repo, {"docs/dec/DEC-3.md": DEC_DOC.replace("## Decision", "## Outcome")}, "rename Decision")
-    stale_then_renumber(world, repo, "DEC-3.outcome", "docs/plan.md:5:6")
+    commit(world, repo, {"docs/dec/DEC-3.md": DEC_DOC.replace("## Decision", "## Outcome\n\n### Decision")}, "move Decision")
+    stale_then_renumber(world, repo, "DEC-3.outcome.decision", "docs/plan.md:5:6")
 
 
 def test_ac55b_renumbered_section_is_stale(world):
@@ -541,7 +542,7 @@ def test_ac60_messages(world):
     assert on_commit.err.splitlines()[1] == ("  next: if the section moved: tessr fix renumber --plan SPEC-1.4.1=<its new "
                                              "address>; if it is the same section renamed: tessr fix confirm --plan "
                                              "SPEC-1.4.1; if it was taken out: take this citation out")
-    write(full, {"docs/dec/DEC-3.md": DEC_DOC.replace("## Decision", "## Outcome").replace(
+    write(full, {"docs/dec/DEC-3.md": DEC_DOC.replace("## Decision", "## Outcome\n\n### Decision").replace(
         "\n## Record {#d4}\n\nAnchored body.\n", "")})
     world.git(full, "add", "-A")
     staged = validate(world, full, "staged")
@@ -550,8 +551,8 @@ def test_ac60_messages(world):
     assert removed[at].startswith("tessr: error[E-CITE-IDENTITY]: docs/plan.md:5:25: DEC-3.d4 cites "), staged.err
     assert removed[at + 1] == ("  next: if the section moved: tessr fix renumber --plan DEC-3.d4=<its new address>; "
                                "if it was taken out: take this citation out"), "a removed node cannot be confirmed"
-    assert ('docs/plan.md:5:6: DEC-3.decision cites "Decision", which your change renames in place to "Outcome" at '
-            'DEC-3.outcome; expected DEC-3.outcome, found DEC-3.decision.') in staged.err, staged.err
+    assert ('docs/plan.md:5:6: DEC-3.decision cites "Decision", which your change moves unchanged to '
+            'DEC-3.outcome.decision; expected DEC-3.outcome.decision, found DEC-3.decision.') in staged.err, staged.err
     assert "  next: tessr fix\n" in staged.err
     for item in staged.err.splitlines()[::2]:
         assert SHAPE.match(item), item
@@ -570,10 +571,10 @@ STRIP_CLEAN = "sed -e 's/[[:space:]]*$//'"
 
 
 def _d1_origin(world) -> Path:
-    """DEC-3 adopted, a plan citing DEC-3.decision, then a commit renaming that heading with its body unchanged."""
+    """DEC-3 adopted, a plan citing DEC-3.decision, then a commit putting that section under a heading."""
     origin = local_repo_with(world, {"docs/dec/DEC-3.md": D1_DEC}, name="origin")
     commit(world, origin, {"docs/plan.md": D1_PLAN}, "plan")
-    commit(world, origin, {"docs/dec/DEC-3.md": D1_DEC.replace("## Decision", "## Verdict")}, "retitle")
+    commit(world, origin, {"docs/dec/DEC-3.md": D1_DEC.replace("## Decision", "## Verdict\n\n### Decision")}, "move")
     return origin
 
 
@@ -646,9 +647,7 @@ def _records_honest(repo: Path) -> list[str]:
         data = run_bounded(["git", "cat-file", "blob", key["blob"]], cwd=repo, capture_output=True,
                            check=True).stdout
         found = node_facts(git, data, key["entry"], by_prefix[key["entry"].split("-")[0]])
-        expected = None if found is None else [[fact.address, fact.slot, fact.title, fact.body, fact.empty,
-                                                fact.masked, fact.line, fact.unlabelled, fact.rooted_body,
-                                                fact.rooted_line, fact.rooted_unlabelled] for fact in found]
+        expected = None if found is None else [list(astuple(fact)) for fact in found]
         if record["value"]["nodes"] != expected:
             wrong.append(f"node-facts {key['blob']} {key['entry']}: {record['value']['nodes']} != {expected}")
     for record in records(repo, "citations"):
@@ -679,7 +678,7 @@ def test_ac184_one_commit_one_verdict(world, tmp_path, attributes):
 
     baseline = validate(world, fresh, "HEAD", env)
     assert baseline.code == 1 and errors(baseline) == [("E-CITE-STALE", "docs/plan.md:3:5")], baseline.err
-    assert "DEC-3.verdict" in baseline.err, baseline.err
+    assert "expected DEC-3.verdict.decision," in baseline.err, baseline.err
 
     before = _objects(after_worktree)
     worktree = validate(world, after_worktree, "worktree", env)
@@ -766,7 +765,7 @@ def test_ac184_fix_refuses_a_file_whose_conversion_is_more_than_line_endings(wor
         return
     assert result.code == 0, result.err
     plan = after[clone / "docs/plan.md"]
-    assert plan == disk[clone / "docs/plan.md"].replace(b"DEC-3.decision", b"DEC-3.verdict"), plan
+    assert plan == disk[clone / "docs/plan.md"].replace(b"DEC-3.decision", b"DEC-3.verdict.decision"), plan
     assert plan.count(b"\r\n") == plan.count(b"\n") == 3, plan
 
 
