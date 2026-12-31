@@ -29,7 +29,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Collection, Iterable
 
 from ..config.config import REGISTRIES_FILE, RESERVED_FOLDERS, UNREGISTERED, Registry, registries_at_many, relocated
-from ..config.template import NUMBERED, REFUSED, BoundTemplate, number_in
+from ..config.template import NUMBERED, REFUSED, number_in
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, row_keys
 from ..foundation import clonefiles, leftout, wire
 from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, is_utf8, operand
@@ -902,11 +902,10 @@ def reformed_declarations(git: Git, registry: Registry, tree: Tree) -> list[Regi
     return out
 
 
-def former_template(git: Git, registry: Registry, tree: Tree) -> BoundTemplate | None:
-    """The file-name template of the last directory declaration of the registry on the first-parent history of the
-    judged tree's commit: the template that numbered the locators a file registry's ledger still records as files
-    ("bound (other kind)")."""
-    return next((former.template for former in former_declarations(git, registry, tree) if not former.is_file), None)
+def former_directory(git: Git, registry: Registry, tree: Tree) -> Registry | None:
+    """The last directory declaration of the registry on the first-parent history of the judged tree's commit: the one that
+    read the numbers of the locators a file registry's ledger still records as files ("bound (other kind)")."""
+    return next((former for former in former_declarations(git, registry, tree) if not former.is_file), None)
 
 
 def _vacated(git: Git, registry: Registry, head: LedgerHead | None, judgement: Judgement,
@@ -1142,7 +1141,7 @@ def _rows_as_recorded(registry: Registry, head: LedgerHead | None) -> RowTable:
 def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex,
                 default: str | None) -> Judgement:
     """A file registry judged in `tree`. A locator of the other storage kind binds by the number the former directory
-    declaration's template reads in it (bound, other kind); a clone whose history does not reach that
+    declaration reads in it (`Registry.bears`) (bound, other kind); a clone whose history does not reach that
     declaration cannot read it, and the Entry is `shallow`, never unbound (ADR-8.2, AC-40)."""
     files = tree.files(registry.path)
     judgement = Judgement(registry, head, tree)
@@ -1156,23 +1155,22 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
     rows = tuple(row for row in head.rows if row.state not in VACATED) if head is not None else ()
     _vacated(git, registry, head, judgement, index)
     absent: list[tuple[Row, str]] = []
-    template: list[BoundTemplate | None] = []
+    directory: list[Registry | None] = []
     for row in rows:
         entry_id = registry.entry_id(row.number)
         if row.number in head.shielded:
             judgement.entries[row.number] = _shielded(row, entry_id)
             continue
         if not row.locator.startswith(LOCATOR_MARK):
-            if not template:
-                template.append(former_template(git, registry, tree))
-            if template[0] is None and row.state != RETIRED:
+            if not directory:
+                directory.append(former_directory(git, registry, tree))
+            if directory[0] is None and row.state != RETIRED:
                 reason = history_gap(git, tree.commit, registry.horizon)
                 if reason is not None:
                     judgement.shallow_reason = reason
                     judgement.entries[row.number] = EntryState(row, entry_id, SHALLOW, None)
                     continue
-            outcome = template[0].parse(row.locator) if template[0] is not None else None
-            stated = outcome is not None and outcome.kind == NUMBERED and outcome.number == row.number
+            stated = directory[0] is not None and directory[0].bears(row.locator) == row.number
             written = keys.get(entry_id) if stated else None
             bound = registry.path if written is not None else None
             state = RETIRED if row.state == RETIRED else (OTHER_KIND if bound is not None else UNBOUND)
