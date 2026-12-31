@@ -15,6 +15,10 @@ inputs:
     description: What findings do to the job, fail (the default) or report; a run that cannot judge always fails.
     required: false
     default: fail
+outputs:
+  look:
+    description: On a pull request, what a reviewer is asked to look at, the name of a job that fails to say so; else empty.
+    value: ${{ steps.judge.outputs.look }}
 runs:
   using: composite
   steps:
@@ -43,6 +47,7 @@ runs:
         TESSERA_REMOTE: ${{ inputs.remote }}
       run: bash "$TESSERA_ACTION_PATH/ci/action.sh" ledgers
     - name: judge
+      id: judge
       shell: bash
       env:
         TESSERA_ACTION_PATH: ${{ github.action_path }}
