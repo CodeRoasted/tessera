@@ -266,6 +266,91 @@ def test_a_told_check_names_the_address_where_the_section_last_stood(world):
     assert here.tessr("check", "--was", old).code == 0
 
 
+def test_a_line_left_at_an_older_address_is_answered_by_the_address_where_the_section_is(world):
+    # refs: AC-57
+    """The section is retitled where it stands. The line that has that Address already is neither written nor named, and the
+    command run again changes nothing."""
+    before, there, after = moved_then(("Omega", "a1", "Text one."))
+    repo = cited(world, before, "DEC-1.alpha", registries=PLAIN)
+    changed(world, repo, there)
+    write_lf(repo / "later.md", "It is DEC-1.a1.\n")
+    world.commit_all(repo, "cite it where it is")
+    changed(world, repo, after)
+    assert codes(world, repo) == dict.fromkeys(("DEC-1.alpha", "DEC-1.a1"), "E-CITE-IDENTITY")
+    done = world.tessr(repo, "fix", "renumber", "DEC-1.a1=DEC-1.a1", "--json")
+    assert done.code == 0, done.out + done.err
+    assert [(one["path"], one["from"], one["to"]) for one in done.json()["rewrites"]] == [(NOTES, "DEC-1.alpha", "DEC-1.a1")]
+    assert "later.md" not in done.out + done.err
+
+    def held() -> list[bytes]:
+        return [(repo / path).read_bytes() for path in (NOTES, "later.md", FIRST, MOVES)]
+    written = held()
+    assert written[:2] == [b"Line 1 is for DEC-1.a1.\n\n", b"It is DEC-1.a1.\n"]
+    assert codes(world, repo, "worktree") == {}
+    again = world.tessr(repo, "fix", "renumber", "DEC-1.a1=DEC-1.a1", "--json")
+    assert (again.code, again.json()["error"]["code"], again.json()["error"]["next"]) == (
+        1, "E-CLI-USAGE", "tessr check --tree worktree"), again.out
+    assert held() == written
+
+
+def test_a_section_sent_to_another_is_not_said_to_be_where_it_was(world):
+    # refs: AC-57
+    """A line of the Moves file sends the section to `Beta`: the pair that says it stands where it was is in conflict with it."""
+    before, there, after = moved_then(("Omega", "a1", "Text one."))
+    repo = cited(world, before, "DEC-1.alpha", registries=PLAIN)
+    changed(world, repo, there)
+    changed(world, repo, after)
+    cites = (repo / NOTES).read_bytes()
+    sent = world.tessr(repo, "fix", "renumber", "DEC-1.a1=DEC-1.beta")
+    assert sent.code == 0, sent.out + sent.err
+    (repo / NOTES).write_bytes(cites)
+    line = (repo / MOVES).read_bytes()
+    refused = world.tessr(repo, "fix", "renumber", "DEC-1.a1=DEC-1.a1", "--json")
+    assert refused.code == 1 and refused.json()["error"]["code"] == "E-MOVES-CONFLICT", refused.out
+    assert ((repo / NOTES).read_bytes(), (repo / MOVES).read_bytes()) == (cites, line)
+
+
+@pytest.mark.parametrize("cites", ["It is {}.\n", "- {}\n- DEC-1.beta\n"], ids=["a line", "rows"])
+@pytest.mark.parametrize("taken", [True, False], ids=["taken", "empty"])
+def test_a_told_check_is_answered_for_a_section_retitled_where_it_stands(world, taken, cites):
+    # refs: AC-57, AC-640
+    """`main` moves the cited section, and gives its Address to another or to none. The branch is rebased, cites the section
+    where it is, and retitles it there. The command printed is run to its end, `<its new address>` being where it is."""
+    beta = ("Beta", "beta", "Text two.")
+
+    def page(title: str) -> str:
+        return anchored(*[("Other", "alpha", "Text three.")] * taken, (title, "a1", "Text one."), beta)
+    here = desk(world)
+    here.land({DEC_1: anchored(("Alpha", "alpha", "Text one."), beta)})
+    old = here.topic({NOTES: cites.format("DEC-1.alpha")})
+    here.land({DEC_1: page("Alpha")})
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    here.commit({"later.md": "It is DEC-1.a1.\n"})
+    here.commit({DEC_1: page("Omega")})
+    asked = [one for one in here.tessr("check", "--was", old, "--json").json()["errors"] if one["location"].startswith(NOTES)]
+    assert [one["code"] for one in asked] == ["E-CITE-IDENTITY"] and 'cites "Alpha"' in asked[0]["message"], asked
+    [argv] = re.findall(r"tessr (fix renumber --was \w+ --plan \S+?=)<its new address>", asked[0]["next"])
+    assert argv.endswith(" DEC-1.a1="), asked
+    apply = f"{argv.replace(' --plan', '')}DEC-1.a1".split()
+    for told in (f"{argv}DEC-1.a1".split(), apply):
+        done = here.tessr(*told, "--json")
+        assert done.code == 0, done.out + done.err
+        assert [(one["path"], one["from"], one["to"]) for one in done.json()["rewrites"]] == [(NOTES, "DEC-1.alpha", "DEC-1.a1")]
+
+    def held() -> list[str]:
+        return [here.read(path) for path in (NOTES, "later.md", DEC_1, MOVES)]
+    written = held()
+    assert written[:2] == [cites.format("DEC-1.a1"), "It is DEC-1.a1.\n"]
+    judged = [here.verdict("--tree", "worktree", *was) for was in ((), ("--was", old))]
+    again = here.tessr(*apply, "--json")
+    assert (again.code, again.json()["error"]["code"], again.json()["error"]["next"]) == (
+        1, "E-CLI-USAGE", "tessr check --tree worktree"), again.out
+    assert held() == written
+    here.commit({})
+    judged += [here.verdict("--tree", "HEAD", *was) for was in ((), ("--was", old))]
+    assert judged == [[]] * 4
+
+
 def test_an_address_is_another_when_only_the_case_of_a_letter_differs(world):
     # refs: AC-378, ADR-6.2
     """The page takes a second section at `d4` in the commit that retitles the one at `D4`: the question is about the title."""

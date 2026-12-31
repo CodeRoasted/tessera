@@ -99,6 +99,25 @@ def test_renumber_rewrites_a_released_ids_citations_and_records_the_released_lin
         "an identical released line counts once: the pair applied again adds no line"
 
 
+def test_a_released_id_and_a_section_retitled_where_it_stands_are_answered_in_one_command(world):
+    # refs: AC-57, AC-273
+    """The released pair goes its own way; the pair that names one Address twice is judged as in any repository."""
+    _, b, _, _, _ = released_twice(world)
+    world.git(b, "mv", STATED, RENAMED)
+    ok(world.tessr(b, "adopt", RENAMED), "adopt")
+    write_lf(b / "docs/plan.md", "It is DEC-3.decision.\n")
+    world.commit_all(b, "adopt DEC-2's document again, and cite it")
+    text = (b / RENAMED).read_text("utf-8")
+    assert text.count("## Decision\n") == 1, text
+    for heading in ("Decision {#d1}", "Choice {#d1}"):
+        write_lf(b / RENAMED, text.replace("## Decision\n", f"## {heading}\n"))
+        world.commit_all(b, heading)
+    done = ok(world.tessr(b, "fix", "renumber", "DEC-2=DEC-3", "DEC-3.d1=DEC-3.d1", "--json"), "renumber").json()
+    assert [(one["path"], one["from"], one["to"]) for one in done["rewrites"]] == [
+        (RENAMED, "DEC-2", "DEC-3"), ("docs/plan.md", "DEC-3.decision", "DEC-3.d1")], done
+    ok(world.tessr(b, "check", "--tree", "worktree"), "check")
+
+
 def test_renumber_refuses_before_writing_when_a_released_line_gives_the_id_another_target(world):
     """The released pair's line is compared by its released id alone with the lines the file holds."""
     _, b = adopted_again(world)

@@ -396,8 +396,10 @@ def test_ac58_refusals_of_the_new_verbs(world):
         assert world.git(repo, "rev-parse", "refs/tessera/alloc/spec") == head
         assert world.git(repo, "status", "--porcelain", "--untracked-files=all") == status, f"{argv} wrote"
         assert not (repo / ".tessera/moves").exists(), f"{argv} wrote the moves file"
-    same = world.tessr(repo, "fix", "renumber", "--plan", "SPEC-1.4.1=SPEC-1.4.1")
-    assert "tessr fix confirm SPEC-1.4.1" in same.err, same.err
+    for told in ((), ("--was", "HEAD")):
+        same = world.tessr(repo, "fix", "renumber", *told, "--plan", "SPEC-1.4.1=SPEC-1.4.1", "--json")
+        assert (same.code, same.json()["error"]["code"], same.json()["error"]["next"]) == (
+            1, "E-CLI-USAGE", "tessr check --tree worktree"), same.out
     unstated = world.tessr(repo, "fix", "renumber", "--plan", "SPEC-1.4.1=SPEC-draft-a1b2c3-9.1", "--json")
     assert (unstated.code, unstated.json()["error"]["code"], unstated.json()["error"]["location"]) == (
         1, "E-RENUMBER-TARGET", "SPEC-draft-a1b2c3-9.1"), unstated.out
