@@ -240,6 +240,36 @@ def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | 
     return Asks(at, place) if shared else Stands(place, moved, answered)
 
 
+def _namesakes(written: Version, address: str, other: Version) -> list[Section] | None:
+    """The sections of `other` that have the title of the one section at `address` in `written`; None where nothing says."""
+    if isinstance(other.page, _Told):
+        return None
+    here = written.beside(other)
+    titles = [here[place].title for place in _places(here, address)]
+    return [section for section in other.beside(written) if section.title == titles[0]] if len(titles) == 1 and titles[0] else None
+
+
+def _alike(written: Version, address: str, other: Version) -> bool:
+    """Whether one section alone of `other` has the title of the one at `address` in `written`, and its text."""
+    texts = [section.text for section in _namesakes(written, address, other) or ()]
+    return texts != [] and texts == [section.text for section in written.page if section.address == address]
+
+
+@deal.ensure(lambda written, fork, after, address, result: result == 0 or all(
+    _namesakes(written, address, version) == [] for version in (*([] if fork is None else [fork]), *after[:result])),
+             message="a version is passed over only where it is read and lacks the title, as the page at the fork does")
+@deal.ensure(lambda written, fork, after, address, result: result == 0 or _alike(written, address, after[result]),
+             message="an old line enters late only where one section alone has the title it was written for, and its text")
+def enters(written: Version, fork: Version | None, after: Sequence[Version], address: str) -> int:
+    """The place in `after`, the versions since the rewritten commit that brought the bytes of an old line, of the one that a
+    Citation of `address` written in `written` is first compared with. `fork`, the page where the old work and the new part, None
+    for none; a page that was not read is an `Untold`."""
+    if fork is not None and _namesakes(written, address, fork) != []:
+        return 0
+    first = next((at for at, version in enumerate(after) if _namesakes(written, address, version) != []), 0)
+    return first if first and _alike(written, address, after[first]) else 0
+
+
 def vouched(page: Page, parents: Iterable[tuple[Page | None, Callable[[], bool]]]) -> bool:
     """Whether an answer counts at the merge whose page is `page`; of each parent that holds the citing line, its page and whether it
     asks."""

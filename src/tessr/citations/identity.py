@@ -2859,18 +2859,27 @@ class CitationJudge:
         return replace(origin, entering=told.step(line.tip), made=not told.squash)
 
     def _entering(self, entry: _Entry, origin: _Origin, address: str) -> _Origin:
-        """`origin`, of a line of an old tip, from the first step on whose page tells where the section it cites is: a rewrite can
-        bring the line's bytes in one commit and the section in a later one (ADR-6.2). Unchanged where no step tells."""
-        route = self._route(entry, origin.introduced, origin, address) if origin.introduced is not None else None
-        if route is None or route.origin is None:
+        """`origin`, of a line of an old tip, from the step on that its section enters by (`meaning.enters`)."""
+        tip, introduced = entry.timeline.tip, origin.introduced
+        route = self._route(entry, introduced, origin, address) if introduced is not None else None
+        fork = self.history.fork(tip, introduced) if route is not None and not route.apart else None
+        if fork is None:
             return origin
+        parted, labels = self.history.first_parent(tip)[fork], {label for label, *_ in origin.steps}
+        state, owner = entry.timeline.owned_at(parted)
+        base = [] if state is None else [_Step(parted, state[1], self._reader(owner, self._declared_by(entry, parted)))]
         written, *chain = route.chain
-        labels = {label for label, *_ in origin.steps}
-        for at, (step, _) in enumerate(zip((step for step in chain if step.label in labels), origin.steps)):
-            pair = self._versions(entry, self._readable(entry, (written, step)))
-            if len(pair) == 2 and isinstance(meaning.follow(pair, address), meaning.Stands):
-                return replace(origin, steps=origin.steps[at:])
-        return origin
+        steps = [step for step in chain if step.label in labels][:len(origin.steps)]
+        page = None if state is None else self._version_beside(entry, base[0], written)
+        after = [self._version_beside(entry, step, written) for step in steps]
+        at = meaning.enters(self._version(entry, written, (*base, *steps)), page, after, address)
+        return replace(origin, steps=origin.steps[at:]) if at else origin
+
+    def _version_beside(self, entry: _Entry, step: _Step, written: _Step) -> meaning.Version:
+        """The version that `step` makes, beside `written`; not told where a reader fails on it."""
+        with leftout.passing():
+            return self._version(entry, step, (written,))
+        return meaning.Version(meaning.Untold())
 
     def _start(self, entry: _Entry, origin: _Origin, address: str
                ) -> tuple[tuple[str, str] | None, list[tuple[str, tuple[str, str], Registry]], Registry]:
@@ -3279,17 +3288,16 @@ class CitationJudge:
         return out
 
     def _versions(self, entry: _Entry, steps: Sequence[_Step]) -> list[meaning.Version]:
-        forms = [form_key(step.reader.form, step.reader.slugs) for step in steps]
-        out = []
-        for place, step in enumerate(steps):
-            if step.document is None:
-                out.append(meaning.Version(meaning.Untold()))
-                continue
-            others = {forms[at]: steps[at] for at in (place - 1, place + 1)
-                      if 0 <= at < len(steps) and forms[at] != forms[place] and steps[at].document is not None}
-            out.append(meaning.Version(self._page(entry, step), form=forms[place], titles={
-                form: self._titles_beside(entry, step, other.reader) for form, other in others.items()}))
-        return out
+        return [self._version(entry, step, steps[max(place - 1, 0):place + 2]) for place, step in enumerate(steps)]
+
+    def _version(self, entry: _Entry, step: _Step, beside: Iterable[_Step]) -> meaning.Version:
+        """The version that `step` makes, its titles under the form of each of `beside` that declares another one."""
+        if step.document is None:
+            return meaning.Version(meaning.Untold())
+        form = form_key(step.reader.form, step.reader.slugs)
+        others = {form_key(other.reader.form, other.reader.slugs): other for other in beside if other.document is not None}
+        return meaning.Version(self._page(entry, step), form=form, titles={
+            key: self._titles_beside(entry, step, other.reader) for key, other in others.items() if key != form})
 
     def _nodes_of(self, entry: _Entry, step: _Step) -> list[NodeFacts]:
         return self.read_facts(step.document, entry.entry_id, step.reader) or _NO_NODES
