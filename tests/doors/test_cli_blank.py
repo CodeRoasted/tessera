@@ -106,8 +106,8 @@ def said(tmp_path, monkeypatch):
 
 def test_every_command_that_writes_refuses_a_blank_in_each_place_a_value_goes(said):
     # refs: AC-draft-48361a-1, AC-268
-    """The same line with an option the command does not have is refused for that option: that defect comes first. With a
-    second blank before it or after it, the first on the line is named."""
+    """The same line with an option the command does not have is refused for that option, and a missing operand is
+    named: those defects come first. With a second blank before it or after it, the first on the line is named."""
     written = [(command, line) for command in sorted(LINES.keys() - READING) for line in LINES[command]]
     wrong, hidden, second = {}, {}, {}
     for command, line in written:
@@ -123,9 +123,11 @@ def test_every_command_that_writes_refuses_a_blank_in_each_place_a_value_goes(sa
         for first, both in ((BLANK, (*line, *other)), ("<y>", (*other, *line))):
             if "--" not in line and said(*command.split(), *both) != (1, "", refusal(location, first)):
                 second[" ".join((location, *both))] = first
+    missing = said("mint", BLANK)[2]
     assert wrong == {}, f"{len(wrong)} of {len(written)} command lines are not refused for their blank"
     assert hidden == {}, f"{len(hidden)} of {len(written)} hide the unknown option"
     assert second == {}, f"{len(second)} command lines of two blanks do not name the first"
+    assert missing.startswith("tessr: error[E-CLI-USAGE]: tessr mint: an operand is missing; "), missing
 
 
 def test_a_command_that_only_reads_takes_a_blank_as_any_text(said, monkeypatch):
