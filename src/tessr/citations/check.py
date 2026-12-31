@@ -989,8 +989,8 @@ def _default_configuration(git: Git, cache: dict, view: Callable[[DesiredState],
     except TesseraError as exc:
         return None, None, exc.diagnostics, False, None
     tree = open_tree(git, DEFAULT, state.coordinate)
+    seen = view(state) if gate else None  # AC-653
     try:
-        seen = view(state) if gate else None
         back = horizon.default_refusal(git, state, seen.refs, seen.view, _source_text(state.source)) \
             if seen is not None else None
     except TesseraError as exc:
