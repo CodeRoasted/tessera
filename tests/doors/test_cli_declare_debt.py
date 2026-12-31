@@ -1,10 +1,11 @@
-"""AC-395: `tessr setup declare` computes the debt it brings, asks per folder or takes `--debt`, `--history`,
-`--exclude` and `--fix`, refuses `E-DECLARE-ASK` with no terminal, and lands in one commit (ADR-26.2.25.2 to .4)."""
+"""AC-395: `tessr setup declare` keeps as debt what its declaration brings, with no question and no option for it, and lands
+in one commit (ADR-26.2.25.2 to .4). The lines it prints are proven on every small tree in `tests/config/test_debt_kept.py`."""
 
 from __future__ import annotations
 
 import json
 import tomllib
+from itertools import combinations, product
 from pathlib import Path
 
 from support.check import shim
@@ -12,6 +13,7 @@ from support.paste import judge, paste_defects
 from support.terminal import POSIX_ONLY, Asked
 from support.world import run_bounded, write_lf
 from tessr.config.config import SCHEMA_VERSION
+from tessr.doors import cli
 
 pytestmark = POSIX_ONLY
 
@@ -67,6 +69,77 @@ def declaring_clone(world, tmp_path: Path, name: str, remote: Path | None = None
 
 def citations(clone: Path) -> dict:
     return tomllib.loads((clone / CONFIG).read_text("utf-8")).get("citations", {})
+
+
+KEPT = ["  by code: E-CITE-UNKNOWN 2", "  by folder: root files 1, docs/guides 1"]
+SAID = [GROWTH, "debt: 2 findings in 2 files, kept as debt: counted, never blocking", *KEPT,
+        "  to pay it: tessr check --debt lists each finding with what to do",
+        "  to leave a folder out, or to keep it as history (read, never judged): add a pattern to citations.exclude or "
+        "citations.history in .tessera/registries.toml"]
+PLANNED = [GROWTH, "debt: 2 findings in 2 files, would be kept as debt: counted, never blocking", *KEPT]
+
+
+def committed(world, clone: Path, tmp_path: Path, message: str = "Declare specs"):
+    """The configuration staged, and the commit of it alone, through the commit hook."""
+    world.git(clone, "add", CONFIG)
+    return run_bounded(["git", "commit", "-q", "-m", message], cwd=clone, env={**world.env, **shim(tmp_path)},
+                       capture_output=True, encoding="utf-8")
+
+
+def test_ac395_a_declaration_asks_nothing_and_the_commit_it_names_passes(world, tmp_path):
+    """Without a terminal, then at one; and there, with the pattern that the run names added by hand before the commit."""
+    clone = declaring_clone(world, tmp_path, "unasked")
+    ran = world.tessr(clone, *DECLARE)
+    assert ran.code == 0, ran.out + ran.err
+    lines = ran.out.splitlines()
+    assert lines[lines.index(GROWTH):][:len(SAID)] == SAID, ran.out
+    assert citations(clone) == {"debt": ["README.md", "docs/guides/a.md", "notes.md"]}, citations(clone)
+    assert world.git(clone, "status", "--porcelain") == "M .tessera/registries.toml", "one file written"
+
+    other = declaring_clone(world, tmp_path, "unasked-terminal", world.git(clone, "remote", "get-url", "origin"))
+    terminal = Asked(world, other, *DECLARE)
+    terminal.no_more()
+    done = terminal.finish()
+    assert (done.code, done.out.decode("utf-8")) == (0, ran.out), done.shown()
+    assert (other / CONFIG).read_bytes() == (clone / CONFIG).read_bytes()
+
+    passed = committed(world, clone, tmp_path)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    judged = world.tessr(clone, "check", "--tree", "HEAD", "--json").json()
+    assert judged["errors"] == [] and sorted(
+        (item["location"].split(":")[0], item["found"]) for item in judged["debt"] if item["code"] == "E-CITE-UNKNOWN") == [
+            ("README.md", "SPEC-3"), ("docs/guides/a.md", "SPEC-4"), ("notes.md", "SPEC-5")], judged
+
+    write_lf(other / CONFIG, (other / CONFIG).read_text("utf-8").replace(
+        "[citations]\n", '[citations]\nhistory = ["docs/guides/**"]\n'))
+    passed = committed(world, other, tmp_path)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    judged = world.tessr(other, "check", "--tree", "HEAD", "--json").json()
+    assert {item["location"].split(":")[0] for item in judged["debt"]} == {"README.md", "notes.md"}, judged
+
+
+OPTIONS = {"--debt": "README.md", "--fix": "README.md", "--history": "docs/**", "--exclude": "docs/**"}
+DROPPED = ("run it again without --debt, --fix, --history and --exclude: each file that holds a finding is kept as debt; to "
+           "leave a folder out, or to keep it as history (read, never judged), then add a pattern to citations.exclude or "
+           "citations.history in .tessera/registries.toml")
+
+
+def test_ac395_a_script_that_types_an_option_of_an_earlier_build_is_refused_before_anything_is_written(
+        world, tmp_path, monkeypatch, capsys):
+    """Each choice of the four options, in each form, on a folder not declared, on one that is, and with `--global`."""
+    clone = declaring_clone(world, tmp_path, "scripted")
+    before = (clone / CONFIG).read_bytes()
+    monkeypatch.chdir(clone)
+    for folder, chosen, joined, extra in product(
+            (("docs/specs", "--prefix", "SPEC"), ("docs/adr",), ("docs/names.md", "--global")),
+            [some for size in range(1, 5) for some in combinations(OPTIONS, size)], (False, True), ((), ("--plan",))):
+        typed = [word for option in chosen
+                 for word in ([f"{option}={OPTIONS[option]}"] if joined else [option, OPTIONS[option]])]
+        argv = ["setup", "declare", *folder, *typed, *extra]
+        code = cli.main([*argv, "--json"])
+        error = json.loads(capsys.readouterr().out)["error"]
+        assert (code, error["code"], error["next"]) == (1, "E-CLI-USAGE", DROPPED), (argv, error)
+    assert (clone / CONFIG).read_bytes() == before and world.git(clone, "status", "--porcelain") == ""
 
 
 def test_ac395_with_no_terminal_an_unanswered_folder_is_refused_and_the_printed_answer_lands_in_one_commit(
@@ -150,7 +223,7 @@ def test_ac395_an_input_ended_after_the_first_answer_writes_nothing_and_refuses_
     assert (clone / CONFIG).read_bytes() == before, "an ended input wrote the configuration"
 
 
-def test_ac395_the_plan_writes_nothing_and_prints_the_diff_the_growth_the_debt_line_and_the_questions(world, tmp_path):
+def test_ac395_the_plan_writes_nothing_and_prints_the_diff_the_growth_and_what_would_be_kept(world, tmp_path):
     clone = declaring_clone(world, tmp_path, "plan")
     before = (clone / CONFIG).read_bytes()
     plan = world.tessr(clone, *DECLARE, "--plan")
@@ -159,16 +232,15 @@ def test_ac395_the_plan_writes_nothing_and_prints_the_diff_the_growth_the_debt_l
     lines = plan.out.splitlines()
     assert lines[0].startswith("would declare specs at docs/specs"), plan.out
     assert '+  "README.md",' in lines and '+  "docs/guides/a.md",' in lines, plan.out
-    at = lines.index(GROWTH)
-    assert lines[at:at + 4] == [GROWTH, STAKE, README, GUIDES], plan.out
+    assert lines[lines.index(GROWTH):][:len(PLANNED)] == PLANNED and "to pay it" not in plan.out, plan.out
     payload = world.tessr(clone, *DECLARE, "--plan", "--json").json()
-    assert [unit["unit"] for unit in payload["debt"]["units"]] == ["README.md", "docs/guides"], payload["debt"]
+    assert [unit["unit"] for unit in payload["debt"]["units"]] == [".", "docs/guides"], payload["debt"]
     assert payload["grown"] == [{"path": "notes.md", "added": 1, "before": 1, "after": 2}], payload["grown"]
 
 
 def test_ac395_a_second_declaration_beside_the_first_ones_debt_entries_is_not_mixed(world, tmp_path):
     clone = declaring_clone(world, tmp_path, "second")
-    assert world.tessr(clone, *DECLARE, "--debt", "README.md", "--debt", "docs/guides").code == 0
+    assert world.tessr(clone, *DECLARE).code == 0
     (clone / "docs/runbooks").mkdir(parents=True)
     write_lf(clone / "docs/runbooks/one.md", "# One\n")
     second = world.tessr(clone, "setup", "declare", "docs/runbooks", "--prefix", "RUN", "--json")
@@ -231,9 +303,9 @@ def test_ac395_run_again_with_an_answer_it_names_the_hand_edit_of_the_list(world
                                              for item in payload["debt"]], payload["debt"]
 
 
-def test_ac395_a_debt_file_inside_the_declared_folder_is_named_after_its_question(world, tmp_path):
+def test_ac395_a_debt_file_inside_the_declared_folder_is_named_after_what_is_kept(world, tmp_path):
     """ADR-26.2.24.7: `setup declare` says what `init` says of a file of a unit that stays an unregistered candidate of
-    the Registry it declares: the line follows the unit's question in the plan."""
+    the Registry it declares: the line follows those of the debt, in a plan too."""
     remote = world.seeded_remote(REGISTRIES, {**FILES, "docs/specs/auth.md": "# Auth\n\nSee SPEC-7.\n"})
     clone = declaring_clone(world, tmp_path, "inside", remote)
     plan = world.tessr(clone, *DECLARE, "--plan")
@@ -241,9 +313,8 @@ def test_ac395_a_debt_file_inside_the_declared_folder_is_named_after_its_questio
     candidate = ("docs/specs/auth.md is a candidate of registry specs that debt does not cover, so every commit that "
                  "changes it is refused; if it is a record, adopt it once the declaration lands: tessr adopt "
                  "docs/specs/auth.md --plan; if it is not: exclude it in registries.specs.storage.exclude")
-    question = f"docs/specs: 1 finding in 1 file (E-CITE-UNKNOWN 1). {ASKED}"
-    assert plan.code == 0 and question in lines and lines[lines.index(question) + 1] == candidate, \
-        plan.out + plan.err
+    folders = "  by folder: root files 1, docs/guides 1, docs/specs 1"
+    assert plan.code == 0 and folders in lines and lines[lines.index(folders) + 1] == candidate, plan.out + plan.err
 
 
 FIRST = {"text/0001-one.md": "# One\n", "text/0002-two.md": "# Two\n",
@@ -252,16 +323,13 @@ FIRST = {"text/0001-one.md": "# One\n", "text/0002-two.md": "# Two\n",
 """rust-lang/rfcs's and swiftlang/swift-evolution's day one, small: a remote holding no configuration, the records in
 `text`, and two files outside it that each hold a link to a file no tree holds, findings that exist before any
 declaration."""
-FIRST_ASK = ("tessr: error[E-DECLARE-ASK]: text: declaring rfcs gives findings in 2 folders whose outcome its owner "
-             "decides, and no terminal is here to ask")
 
 
-def test_ac395_the_first_declaration_asks_the_findings_no_configuration_judged_so_check_passes_after_the_adoption(
+def test_ac395_the_first_declaration_keeps_the_findings_no_configuration_judged_so_check_passes_after_the_adoption(
         world, tmp_path):
-    """ADR-26.2.25.2: while the default branch holds no configuration, `setup declare` asks about every debt finding
-    of the check the declaration would give, its Registry's or not, as `init`'s draft does: none of them was
-    classified when it arose, since no configuration judged it. Answered, the declaration lands, the Ledger's creation
-    adopts the records, and `check` exits 0 on the very next run."""
+    """ADR-26.2.25.2: while the default branch holds no configuration, `setup declare` keeps every debt finding of the check
+    the declaration would give, its Registry's or not, as `init`'s draft does. The declaration lands, the Ledger's
+    creation adopts the records, and `check` exits 0 on the very next run."""
     seed = world.repo("first-seed")
     for rel, text in FIRST.items():
         (seed / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -273,25 +341,14 @@ def test_ac395_the_first_declaration_asks_the_findings_no_configuration_judged_s
     world.record_default(seed, remote)
     clone = world.clone(remote, "first")
     declare = ("setup", "declare", "text", "--key", "rfcs", "--prefix", "RFC")
-    planned = world.tessr(clone, *declare, "--plan", "--json")
-    assert planned.code == 0, planned.out + planned.err
-    units = [(unit["unit"], unit["codes"]) for unit in planned.json()["debt"]["units"]]
-    assert units == [("README.md", {"E-LINK-TARGET": 1}), ("process", {"E-LINK-TARGET": 1})], (
-        f"the plan of the first declaration must ask about the findings outside the folder it declares, found the "
-        f"units {units}\n{planned.out}")
-    refused = world.tessr(clone, *declare)
-    assert refused.code == 1 and refused.err.startswith(FIRST_ASK), (
-        f"with no terminal, the first declaration must refuse E-DECLARE-ASK for the two units it leaves unanswered, "
-        f"exit {refused.code}\n{refused.out}{refused.err}")
-    assert not (clone / CONFIG).exists(), "a refused declaration wrote the configuration"
-    answered = world.tessr(clone, *declare, "--debt", "README.md", "--debt", "process")
-    assert answered.code == 0, answered.out + answered.err
+    declared = world.tessr(clone, *declare)
+    assert declared.code == 0, declared.out + declared.err
     assert citations(clone)["debt"] == ["README.md", "process/guide.md"], citations(clone)
     (clone / "guides").mkdir()
     write_lf(clone / "guides/one.md", "# One\n")
     second = world.tessr(clone, "setup", "declare", "guides", "--prefix", "GUIDE", "--plan", "--json")
     assert second.code == 0 and second.json()["debt"]["units"] == [], (
-        f"a second declaration before the landing must not ask again about the files the first one wrote into "
+        f"a second declaration before the landing must not keep again the files the first one wrote into "
         f"citations.debt\n{second.out}{second.err}")
     landed = run_bounded(["sh", "-c", 'git add .tessera/registries.toml && git commit -q -m "Declare Tessera registries" '
                           "&& git push -q origin main && tessr init"], cwd=clone,
@@ -299,13 +356,13 @@ def test_ac395_the_first_declaration_asks_the_findings_no_configuration_judged_s
     assert landed.returncode == 0, landed.stdout + landed.stderr
     assert world.tessr(clone, "resolve", "RFC-2").code == 0, "the Ledger's creation did not adopt the records"
     checked = world.tessr(clone, "check")
-    assert checked.code == 0, (f"check right after a clean adoption must pass, every finding answered at the "
+    assert checked.code == 0, (f"check right after a clean adoption must pass, every finding kept at the "
                                f"declaration; exit {checked.code}\n{checked.out}{checked.err}")
 
 
-def test_ac395_once_a_configuration_landed_a_finding_outside_the_declared_registry_is_not_asked(world, tmp_path):
-    """ADR-26.2.25.2: once the default branch holds a configuration, `setup declare` asks only about its own
-    Registry's findings; a dead link written in another folder of the working tree is not its to ask."""
+def test_ac395_once_a_configuration_landed_a_finding_outside_the_declared_registry_is_not_kept(world, tmp_path):
+    """ADR-26.2.25.2: once the default branch holds a configuration, `setup declare` keeps its own
+    Registry's findings alone; a dead link written in another folder of the working tree is not its to keep."""
     clone = declaring_clone(world, tmp_path, "landed-other")
     (clone / "docs/other").mkdir()
     write_lf(clone / "docs/other/page.md", "Read [the rules](rules.md).\n")
@@ -315,8 +372,8 @@ def test_ac395_once_a_configuration_landed_a_finding_outside_the_declared_regist
     planned = world.tessr(clone, *DECLARE, "--plan", "--json")
     assert planned.code == 0, planned.out + planned.err
     units = [unit["unit"] for unit in planned.json()["debt"]["units"]]
-    assert units == ["README.md", "docs/guides"], (
-        f"the declaration of specs must ask only about the findings it brings, found the units {units}")
+    assert units == [".", "docs/guides"], (
+        f"the declaration of specs must keep only the findings it brings, found the units {units}")
 
 
 NESTED = {"README.md": "# Proposals\n\nSee [the old page](old.md).\n", "docs/0001-one.md": "# One\n\nSee [gone](gone.md).\n",
@@ -351,13 +408,13 @@ def citations_table(clone: Path) -> str:
     return text[start:] if end < 0 else text[start:end + 1]
 
 
-def declared_in_order(world, tmp_path: Path, name: str, first: tuple[str, ...], answers: tuple[str, ...],
-                      second: tuple[str, ...], paid: str) -> Path:
-    """The two declarations of `NESTED` in one order: the first answered `answers`, which lists `paid` as debt, the
+def declared_in_order(world, tmp_path: Path, name: str, first: tuple[str, ...], second: tuple[str, ...],
+                      paid: str) -> Path:
+    """The two declarations of `NESTED` in one order: the first, which lists `paid` as debt, the
     second paying `paid` with its `check_links = false`; the second's plan, its `--json` and its write each drop the
     entry, and the commit its `next:` names passes the gate and the commit hook."""
     clone = nested_clone(world, name)
-    declared = world.tessr(clone, *first, *answers)
+    declared = world.tessr(clone, *first)
     assert declared.code == 0, declared.out + declared.err
     assert citations(clone)["debt"] == ["README.md", paid], citations(clone)
     before = (clone / CONFIG).read_bytes()
@@ -389,10 +446,8 @@ def test_ac395_a_declaration_drops_each_debt_entry_it_pays_in_either_order(world
     """ADR-8.2, *a declaration drops the entries it pays*: a Registry nested in another's folder, declared second, writes
     `check_links = false` over its folder, so the first declaration's debt entry of a file there holds no finding the
     gate judges; the second declaration drops it in the same diff, and both orders write the same `[citations]`."""
-    outer_first = declared_in_order(world, tmp_path, "outer-first", OUTER,
-                                     ("--debt", "README.md", "--debt", "docs/inner"), INNER, "docs/inner/0001-x.md")
-    inner_first = declared_in_order(world, tmp_path, "inner-first", INNER, ("--debt", "README.md", "--debt", "docs"),
-                                    OUTER, "docs/0001-one.md")
+    outer_first = declared_in_order(world, tmp_path, "outer-first", OUTER, INNER, "docs/inner/0001-x.md")
+    inner_first = declared_in_order(world, tmp_path, "inner-first", INNER, OUTER, "docs/0001-one.md")
     assert citations_table(outer_first) == citations_table(inner_first) == '[citations]\ndebt = [\n  "README.md",\n]\n\n', (
         f"both orders must leave the same [citations] table, byte for byte, its one debt entry README.md\n"
         f"{citations_table(outer_first)!r}\n{citations_table(inner_first)!r}")
@@ -415,14 +470,19 @@ def test_ac395_a_history_answer_drops_the_landed_debt_entry_it_covers(world, tmp
     assert staged.code == 0, staged.out + staged.err
 
 
-def test_ac395_an_entry_naming_no_file_is_kept_whatever_pattern_matches_it(world, tmp_path):
-    """ADR-8.2: an entry found `no such file` is a choice, a move to write or an entry to remove by hand, so the
-    declaration keeps it, even when its own `--history` answer matches the path."""
-    landed = REGISTRIES.replace('debt = ["notes.md"]', 'debt = ["docs/guides/moved.md", "notes.md"]')
-    clone = declaring_clone(world, tmp_path, "history-gone", world.seeded_remote(landed, FILES))
-    ran = world.tessr(clone, *DECLARE, "--history", "docs/guides/**", "--debt", "README.md", "--json")
+def test_ac395_a_declaration_keeps_each_entry_that_a_pattern_covers_and_its_commit_passes(world, tmp_path):
+    """ADR-8.2: an entry that a pattern covers is no fault, its file there or gone, so a declaration leaves it, as it leaves
+    an entry that names no file: that one is a move to write or an entry to remove, by hand."""
+    # refs: AC-392
+    landed = REGISTRIES.replace('debt = ["notes.md"]', 'history = ["docs/guides/**"]\nexclude = ["old/**"]\n'
+                                'debt = ["docs/guides/gone.md", "docs/guides/old.md", "notes.md", "old/a.md"]')
+    remote = world.seeded_remote(landed, {**FILES, "docs/guides/old.md": "See [gone](gone.md).\n", "old/a.md": "SPEC-9.\n"})
+    clone = declaring_clone(world, tmp_path, "covered", remote)
+    ran = world.tessr(clone, *DECLARE, "--json")
     assert ran.code == 0 and ran.json()["debt_dropped"] == [], ran.out + ran.err
-    assert "docs/guides/moved.md" in citations(clone)["debt"], citations(clone)
+    assert citations(clone)["debt"] == ["README.md", "docs/guides/gone.md", "docs/guides/old.md", "notes.md", "old/a.md"]
+    passed = committed(world, clone, tmp_path)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
 
 
 def history_remote(world, name: str, duplicate: bool = False) -> Path:
@@ -530,7 +590,7 @@ def test_ac395_a_declaration_judges_its_debt_with_the_reused_table_it_writes(wor
     as_json = world.tessr(clone, *REUSED_DECLARE, "--plan", "--json")
     assert as_json.code == 0, as_json.out + as_json.err
     payload = as_json.json()
-    assert payload["debt"] == {"computed": True, "reason": None, "units": []}, (
+    assert payload["debt"] == {"computed": True, "reason": None, "units": [], "unread": []}, (
         f"the debt must be computed with the reused table the declaration writes\n{payload['debt']}")
     assert payload["debt_dropped"] == ["docs/rfcs/0001-one.md"], payload["debt_dropped"]
     planned = world.tessr(clone, *REUSED_DECLARE, "--plan")
@@ -650,12 +710,11 @@ def test_ac395_a_stop_wrapping_two_findings_names_the_first_counts_the_other_and
     assert debt["wrapped_next"] == f"{command} --plan --json", debt
 
 
-def test_ac395_the_reused_table_stays_last_when_an_answer_adds_the_citations_table(world, tmp_path):
-    """What is judged is what is written, in its layout: the `[citations]` table an answer adds to a configuration
+def test_ac395_the_reused_table_stays_last_when_the_debt_adds_the_citations_table(world, tmp_path):
+    """What is judged is what is written, in its layout: the `[citations]` table that the debt adds to a configuration
     that lacks one comes before the `reused` table, which the declaration writes last."""
     clone = world.clone(history_remote(world, "reused-last"), "reused-last")
-    ran = world.tessr(clone, "setup", "declare", "text", "--key", "rfcs", "--prefix", "RFC", "--reused", "RFC-5",
-                      "--debt", "README.md")
+    ran = world.tessr(clone, "setup", "declare", "text", "--key", "rfcs", "--prefix", "RFC", "--reused", "RFC-5")
     assert ran.code == 0, ran.out + ran.err
     text = (clone / CONFIG).read_text("utf-8")
     tables = [line for line in text.splitlines() if line.startswith("[")]

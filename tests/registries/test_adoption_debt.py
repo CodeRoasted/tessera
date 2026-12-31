@@ -1,5 +1,5 @@
-"""AC-391 (ADR-26.2.25.6): `tessr status` shows the debt and how it moved since each file first became debt, derived from
-the default branch's first-parent history and never stored."""
+"""AC-391 (ADR-26.2.25.6): `tessr status` counts the debt of the default branch, and says so where no check can judge its
+commit."""
 
 from __future__ import annotations
 
@@ -75,28 +75,24 @@ def debt_line(out: str) -> list[str]:
     return [line for line in out.splitlines() if line.startswith("debt:")]
 
 
-def test_ac391_status_counts_the_debt_since_each_file_first_became_debt(world):
-    remote, clone, commits = history(world, "adoption")
+def test_ac391_status_counts_the_debt_of_the_default_branch(world):
+    remote, clone, _ = history(world, "adoption")
     out, _ = status(world, clone)
-    assert debt_line(out) == ["debt: 2 findings in 2 files (+0 since adoption)"], out
-    commits.append(landed(world, clone, "a.md grows, b.md cites NOTE-8", {"a.md": "See NOTE-9.\nAgain NOTE-9.\n",
-                                                                          "b.md": "See NOTE-8.\n"}))
+    assert debt_line(out) == ["debt: 2 findings in 2 files"], out
+    grown = landed(world, clone, "a.md grows", {"a.md": "See NOTE-9.\nAgain NOTE-9.\n"})
     out, payload = status(world, clone)
-    assert debt_line(out) == ["debt: 3 findings in 2 files (+1 since adoption)"], out
-    assert out.splitlines()[-1] == debt_line(out)[0], f"the debt line stands last, the fixture holding no notice: {out}"
-    assert payload["debt"] == {"judged": True, "findings": 3, "files": 2, "since_adoption": 1, "commit": commits[3],
-                               "by_file": [
-        {"path": "a.md", "findings": 2, "adopted": commits[1], "at_adoption": 1, "unknown": None},
-        {"path": "b.md", "findings": 1, "adopted": commits[2], "at_adoption": 1, "unknown": None}]}, payload["debt"]
+    assert out.splitlines()[-1] == "debt: 3 findings in 2 files", f"it stands last, the fixture holding no notice: {out}"
+    assert payload["debt"] == {"judged": True, "findings": 3, "files": 2, "commit": grown, "by_file": [
+        {"path": "a.md", "findings": 2}, {"path": "b.md", "findings": 1}]}, payload["debt"]
     remove_tree(index_root(clone))
     assert status(world, clone)[0] == out, "deleting the Derived index changes no byte"
-    landed(world, clone, "a.md unlisted", debt=["b.md"])
-    landed(world, clone, "a.md listed again", debt=["a.md", "b.md"])
-    _, payload = status(world, clone)
-    assert payload["debt"]["by_file"][0] == {"path": "a.md", "findings": 2, "adopted": commits[1], "at_adoption": 1,
-                                             "unknown": None}
-    landed(world, clone, "a.md paid", {"a.md": "Nothing cited.\n"})
-    assert debt_line(status(world, clone)[0]) == ["debt: 1 finding in 2 files (-1 since adoption)"]
+    assert debt_line(status(world, shallow_clone(world, remote, "shallow", 2))[0]) == ["debt: 3 findings in 2 files"]
+    config = (clone / CONFIG).read_text("utf-8")
+    (clone / CONFIG).write_bytes(config.replace("history = []", 'history = ["b.md"]').encode("utf-8"))
+    landed(world, clone, "b.md is history")
+    out, payload = status(world, clone)
+    assert debt_line(out) == ["debt: 2 findings in 1 file"], out
+    assert payload["debt"]["by_file"] == [{"path": "a.md", "findings": 2}], payload["debt"]
 
 
 def test_ac391_a_debt_file_moved_whole_keeps_its_adoption(world):
@@ -214,8 +210,5 @@ def test_ac391_a_default_branch_commit_no_check_judges_lists_the_files_alone(wor
     assert (judged.code, codes) == (2, ["E-CHECK-LEDGER"]), f"the premise: exit {judged.code}, {codes}"
     assert debt_line(out) == ["debt: 2 files listed, findings unknown (tessr check --tree default cannot judge the "
                               "default branch's commit)"], out
-    debt = payload["debt"]
-    assert (debt["judged"], debt["findings"], debt["since_adoption"]) == (False, None, None), debt
-    assert [item["findings"] for item in debt["by_file"]] == [None, None], debt["by_file"]
-    assert not [line for line in out.splitlines() if "since adoption" in line or " findings in " in line], \
-        f"no count of findings nothing judged, no signed count:\n{out}"
+    assert {**payload["debt"], "commit": None} == {"judged": False, "findings": None, "files": 2, "commit": None, "by_file": [
+        {"path": "a.md", "findings": None}, {"path": "b.md", "findings": None}]}, payload["debt"]
