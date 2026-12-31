@@ -96,7 +96,7 @@ printf '# DEC-1 — Use Postgres\n\n## Outcome\n\n### Decision\n\n- Store jobs i
 
 ```
 $ tessr check 2>&1 | grep -A1 E-CITE-STALE
-tessr: error[E-CITE-STALE]: docs/decisions/DEC-2.md:3:48: DEC-1.decision cites "Decision", which your change moves unchanged to DEC-1.outcome.decision; expected DEC-1.outcome.decision, found DEC-1.decision.
+tessr: error[E-CITE-STALE]: docs/decisions/DEC-2.md:3:48: DEC-1.decision cites "Decision", which your change moves to DEC-1.outcome.decision; expected DEC-1.outcome.decision, found DEC-1.decision.
   next: tessr fix
 ```
 

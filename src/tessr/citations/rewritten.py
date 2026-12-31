@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from ..documents.markdown import split_lines
-from ..foundation.errors import Diagnostic, fail, literal, title_in_next
+from ..foundation.errors import Diagnostic, fail, literal, operand, title_in_next
 from ..foundation.gitio import Git, path_line, squash_waiting
 from ..foundation.numbers import number_of
 from ..registries.trees import BlobTree, CommitTree, Tree, parse_raw
@@ -687,7 +687,8 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
 
 @dataclass(frozen=True)
 class Question:
-    """A finding only an old commit gives: which section the line means. `meaning`, the title it had in the old commit;
+    """A finding only an old commit gives: which section the line means. `stood`, the Address where that section last stood,
+    which a repair by hand takes; `meaning`, the title it had in the old commit;
     `now`, the title its Address holds in the rewritten work, None where it holds nothing; `plain`, the `next:` of the
     finding the line has when read from the rewritten work alone, None for none; `position`, the Address the finding
     names where a list position gives it."""
@@ -696,6 +697,7 @@ class Question:
     path: str
     line: int
     address: str
+    stood: str
     tip: str
     meaning: str
     now: str | None
@@ -729,8 +731,8 @@ class Question:
         elif self.finding.code == "E-CITE-DROPPED":
             repair = "correct or remove " + ("the citation" if lines == 1 or self.now is None else "them")
         else:
-            repair = (f"tessr fix renumber --plan {self.address}={NEW_ADDRESS}" if told.squash
-                      else f"tessr fix renumber --was {was} --plan {self.address}={NEW_ADDRESS}")
+            repair = (f"tessr fix renumber --plan {operand(self.stood)}={NEW_ADDRESS}" if told.squash
+                      else f"tessr fix renumber --was {was} --plan {operand(self.stood)}={NEW_ADDRESS}")
         if self.now is None:
             return f"if the section moved: {repair}" if self.finding.code == "E-CITE-IDENTITY" else repair
         keep = keep if self.plain is None else self.plain

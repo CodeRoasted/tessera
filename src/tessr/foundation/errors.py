@@ -724,7 +724,7 @@ CATALOG: dict[str, Code] = {
     "E-RENUMBER-SOURCE": Code(
         EXIT_REFUSED,
         (
-         "In tessr fix renumber, a source has no Citation refused for a broken line of descent, or is a "
+         "In tessr fix renumber, no Citation is refused for a line of descent broken at a source, or a source is a "
          "released id whose last document the target is not."),
         "docs/user-guide/008-citing.md#4-when-a-cited-heading-is-reworded-or-moved"),
     "E-READDRESS-TARGET": Code(
@@ -758,8 +758,8 @@ CATALOG: dict[str, Code] = {
     "E-CONFIRM-STATE": Code(
         EXIT_REFUSED,
         (
-         "In tessr fix confirm, an Address does not resolve in the working tree, or none of its citations "
-         "is refused for a broken line of descent or a history the build cannot read."),
+         "In tessr fix confirm, an Address does not resolve in the working tree, or no Citation is "
+         "refused for a line of descent broken there or for a history the build cannot read."),
         "docs/user-guide/008-citing.md#4-when-a-cited-heading-is-reworded-or-moved"),
     "E-GIT-VERSION": Code(
         EXIT_ENVIRONMENT,

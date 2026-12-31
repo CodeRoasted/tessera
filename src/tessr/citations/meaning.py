@@ -105,12 +105,11 @@ class Answered:
 
 @dataclass(frozen=True)
 class Stands:
-    """The section's place in the last version, the version at which it last changed its Address, None if never, whether its text
-    stayed as it was there, and each question answered on the way."""
+    """The section's place in the last version, the version at which it last changed its Address, None if never, and each
+    question answered on the way."""
 
     place: int
     moved: int | None = None
-    unchanged: bool = False
     answered: tuple[Answered, ...] = ()
 
 
@@ -197,7 +196,7 @@ def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | 
         if not held:
             return Absent("the page held no section at the Address")
         place = held[0] if len(held) == 1 else None
-    moved, unchanged = None, False
+    moved: int | None = None
     answered: tuple[Answered, ...] = ()
     while place is None or at + 1 < len(versions):
         there = None if place is None else step(versions[at].beside(versions[at + 1]), versions[at + 1].beside(versions[at]), place)
@@ -213,10 +212,10 @@ def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | 
                 return Left(there, answered)
         now = versions[to].page[there]
         if now.address != (address if place is None else versions[at].page[place].address):
-            moved, unchanged = to, place is not None and versions[at].page[place].text == now.text
+            moved = to
         at, place = to, there
     shared = len(_places(versions[at].page, versions[at].page[place].address)) > 1
-    return Asks(at, place) if shared else Stands(place, moved, unchanged, answered)
+    return Asks(at, place) if shared else Stands(place, moved, answered)
 
 
 def vouched(page: Page, parents: Iterable[tuple[Page | None, Callable[[], bool]]]) -> bool:

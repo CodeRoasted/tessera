@@ -5094,7 +5094,7 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
                     judge_tree: Callable[[Registry, Tree], Judgement], routed: list[Citation],
                     located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
                     behind: list[Citation] | None = None, rewriting: Rewriting | None = None,
-                    withheld: set[tuple[str, str]] | None = None, lost: dict[Citation, Diagnostic] | None = None
+                    withheld: set[tuple[str, str]] | None = None
                     ) -> tuple[list[Diagnostic], dict[Citation, list[Diagnostic]]]:
     """The refusals the identity of cited sections gives the `ROUTED` citations of `table` (`entry_verdict`):
     `E-CITE-SECTION` for an address no node of the judged tree holds and that did not resolve where its line was
@@ -5103,28 +5103,22 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
     the verdicts after it in order, its `E-CITE-STALE` rewrite `tessr fix`'s, and what an ignore entry accepting the
     `E-CITE-FROM` leaves shown. `located`: the identity baselines the request has located (`identity.CitationJudge`);
     `rewriting`, the old tips of a work git rewrote, whose lines are read where they were written (ADR-6.2). `withheld`
-    gains each citation, its path and its Address, that has no verdict since a file its history needs was not read. `lost`:
-    the refusal of each Citation whose Address no node of a refused form holds, which stands unless its section is one of two
-    that share an Address (AC-378)."""
-    behind, lost = behind or [], lost or {}
-    if not routed and not behind and not lost:
+    gains each citation, its path and its Address, that has no verdict since a file its history needs was not read."""
+    behind = behind or []
+    if not routed and not behind:
         return [], {}
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
-    keep = {*routed, *behind, *lost}
+    keep = {*routed, *behind}
     judge_ = identity.CitationJudge(git, index, state, heads, judge_tree, located, rewriting)
     report = judge_.judge(tree, table.restricted(lambda citation: citation in keep))
     out = list(report.errors)
-    shared = {verdict.citation: verdict.diagnostic for verdict in report.verdicts if verdict.shared}
-    out += [shared.get(citation, refused) for citation, refused in lost.items()]
     if withheld is not None and not leftout.complete():
         withheld |= {(citation.path, citation.address)
-                     for citation in keep - lost.keys() - {item.citation for item in report.verdicts}}
+                     for citation in keep - {item.citation for item in report.verdicts}}
     after: dict[Citation, list[Diagnostic]] = {}
     outside = set(behind)
     read: dict[str, Sections] = {}
     for verdict in report.verdicts:
-        if verdict.citation in lost:
-            continue
         found: list[Diagnostic] = []
         if verdict.kind == identity.OUTSIDE:
             parsed = grammar.parse(verdict.citation.address)
@@ -5216,7 +5210,6 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
     vacancies: dict[str, str | None] = {}
     nears: dict[tuple[str, int], tuple[dict[str, Any], ...]] = {}
     behind: dict[Citation, int] = {}
-    lost: dict[Citation, Diagnostic] = {}
     lasting = tree.kind in ("index", "commit") if lasting is None else lasting
     provisional = any(grammar.provisional_prefix(citation.address.split(".", 1)[0]) is not None
                       or stated_unknown(citation, prefixes, judgements, drafted) for citation in table.citations)
@@ -5322,11 +5315,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
                     behind[citation] = len(out)
                 out.append(from_error(citation, registry, *outside[citation][1:]))
         elif parsed.entry_id in unaddressable:
-            form = unaddressable[parsed.entry_id]
-            if form.held(citation.address) == 0 and skipped is None:
-                lost[citation] = form.error(citation, parsed.entry_id)
-            else:
-                out.append(form.error(citation, parsed.entry_id))
+            out.append(unaddressable[parsed.entry_id].error(citation, parsed.entry_id))
         else:
             out.append(_section_error(citation, parsed.entry_id, Sections(()), True, table.read_whole(citation), git))
     if named is not None:
@@ -5337,7 +5326,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
 
         out += name_verdicts(table, named, lasting, chain)
     judged, after = routed_verdicts(git, index, state, heads, tree, table, judgements, judge_tree, routed, located,
-                                    list(behind), rewriting, withheld, lost) if skipped is None else ([], {})
+                                    list(behind), rewriting, withheld) if skipped is None else ([], {})
     if skipped is not None:
         skipped |= {(citation.path, citation.address) for citation in [*routed, *behind]}
     for citation, then in after.items():
