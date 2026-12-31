@@ -56,7 +56,8 @@ def test_one_commit_excludes_files_and_breaks_one_and_the_notice_says_it(world):
     for tree in ("staged", "worktree"):
         found = work.check(tree)
         assert (found.code, found.errors, found.notice("config")) == (0, [], notice), found.said
-        assert found.said.splitlines()[0] == notice[0], "before the verdict"
+        printed = found.said.splitlines()
+        assert "0 findings" in printed[0] and notice[0] in printed[1:-1], "the verdict, then the notice, then the stamp"
     line = work.config().split("\n").index('exclude = ["old/**", "drafts/**"]') + 1
     first = found.answer["configuration"]["loosens"][0]
     assert {"key": "citations.exclude", "change": "+= drafts/**", "files": ["drafts/a.md", "drafts/b.md", "drafts/c.md"],
