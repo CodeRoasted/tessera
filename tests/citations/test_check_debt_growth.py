@@ -260,6 +260,29 @@ def test_ac389_a_file_that_was_not_read_whole_before_or_after_a_change_is_never_
     assert named == sorted(named), "one line per file, in path order, whichever of the two notices it gets"
 
 
+def test_ac389_a_file_uncovered_and_mended_in_one_change_is_told_and_never_counted(world):
+    # refs: AC-389
+    """The three texts not read whole, each under `exclude` and under `history` at the base, beside one that is read there."""
+    files = {f"{key}/{was}.md": was for key in ("exclude", "history") for was in ("binary", "conflict", "deep", "two")}
+    covering = 'exclude = ["exclude/**"]\nhistory = ["history/**"]\n'
+    listed = "debt = [" + ", ".join(f'"{path}"' for path in files) + "]\n"
+    clone = world.clone(world.seeded_remote(REGISTRIES.replace(f'debt = ["{JOURNAL}"]\n', covering + listed), {
+        "docs/notes/NOTE-1.md": NOTE_1, **{path: BEFORE[was] for path, was in files.items()}}), "covered")
+    assert world.tessr(clone, "setup", "converge").code == 0
+    config = clone / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8").replace(covering, ""))
+    for path in files:
+        write_lf(clone / path, BEFORE["two"])
+    world.git(clone, "add", "-A")
+    judged = world.tessr(clone, "check", "--tree", "staged", "--json").json()
+    unread = [path for path, was in files.items() if was != "two"]
+    assert (judged["errors"], judged["debt_grown"].get("unread")) == ([], unread), judged["debt_grown"]
+    assert [(item["path"], item["before"], item["after"]) for item in judged["debt_grown"]["files"]] == [
+        ("exclude/two.md", 0, 2), ("history/two.md", 0, 2)], judged["debt_grown"]
+    said = notices(world.tessr(clone, "check", "--tree", "staged").err)
+    assert [line for line in said if "could not be read" in line] == [UNKNOWN.format(path=path) for path in unread], said
+
+
 def test_ac389_the_commit_that_mends_a_debt_file_says_that_its_growth_is_unknown(world, tmp_path):
     # refs: AC-389
     clone = growth_clone(world, tmp_path, "mended")
