@@ -21,16 +21,17 @@ import sys
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, NoReturn
+from types import TracebackType
+from typing import Any, Callable, NoReturn, TextIO
 
 from .. import product_version, quantity
-from ..foundation import denied, cloneowner
+from ..foundation import cloneowner, deal, denied
 from ..foundation.errors import TesseraError, json_escaped, visible
 from ..foundation.gitio import Git
 from ..foundation.lock import exclusive, open_lock
 from ..foundation.logstamp import stamp
 from ..foundation.opened import is_root, make_folder, open_private, spot
-from ..foundation.runtime import BINARY, rename, write_all
+from ..foundation.runtime import BINARY, is_terminal, rename, write_all
 from ..foundation.wire import build_digest
 
 LOG_LIMIT = 1 << 20
@@ -43,7 +44,7 @@ ANSWERED, CANCELLED, REFUSED, FAILED = "answered", "cancelled", "refused", "fail
 OUTCOMES = (ANSWERED, CANCELLED, REFUSED, FAILED)
 """The outcomes of a request, in the order the `exit` line counts them."""
 INTERRUPTED = 130
-"""The exit status of a door an interrupt stops (UGD-5, what it records)."""
+"""The exit status of a door an interrupt stops (UGD-5, what it records), and of a command stopped at its question."""
 PIPE_READ = 4096
 """The bytes the main thread reads from its wake pipe at once (`Interrupt.serve`): what one read can drain of it."""
 
@@ -285,30 +286,45 @@ class Interrupt:
 
 
 class Answers:
-    """The lines a command reads from a person at a terminal, one per question (`tessr init`'s, the typed key of
-    `ledger reset` and `ledger purge`), each read so that an interrupt always ends the wait. A blocking read in the main
-    thread does not: a SIGINT that lands after Python last looked for one and before the read blocks is taken by the
-    C-level handler, and the read then waits for a line that never comes. So, as `Interrupt` does for a door, the
-    read runs on a thread of its own and the main thread waits on a pipe the signal's C-level handler writes a byte to
-    (`signal.set_wakeup_fd`), before or after the reader blocks; the interrupt is then raised in the main thread as
-    `KeyboardInterrupt`, between two statements, where the command ends with `INTERRUPTED` and writes nothing.
+    """Every question a command asks a person at a terminal: `line` prints it on `to` and reads its answer, so whoever asks
+    has this module loaded first. As a context, it ends the command with `INTERRUPTED` at an interrupt, on a line of its own:
+    Python drops an interrupt raised while it imports, and one outside a `try` ends in a traceback.
 
-    The handler and the wake-up descriptor are installed for the wait alone: outside it, an interrupt is Python's own,
-    `KeyboardInterrupt` where the main thread runs. A SIGINT the process inherited ignored (`nohup`, a background job)
-    stays ignored, and the wait with it. The reader reads standard input's descriptor, never `sys.stdin`'s buffer: a
-    reader still blocked when the process ends holds no lock the interpreter's shutdown takes. What one read brings
-    past a line's end is kept for the next question. Used in the main thread."""
+    Each answer is read so that an interrupt always ends the wait. A blocking read in the main thread does not: a SIGINT
+    that lands after Python last looked for one and before the read blocks is taken by the C-level handler, and the read
+    then waits for a line that never comes. So, as `Interrupt` does for a door, the read runs on a thread of its own and
+    the main thread waits on a pipe the signal's C-level handler writes a byte to (`signal.set_wakeup_fd`), before or
+    after the reader blocks; the interrupt is then raised in the main thread as `KeyboardInterrupt`, between two
+    statements.
 
-    def __init__(self) -> None:
+    The handler and the wake-up descriptor are installed for the question and its wait alone: outside them, an interrupt
+    is Python's own, `KeyboardInterrupt` where the main thread runs. A SIGINT the process inherited ignored (`nohup`, a
+    background job) stays ignored, and the wait with it. The reader reads standard input's descriptor, never
+    `sys.stdin`'s buffer: a reader still blocked when the process ends holds no lock the interpreter's shutdown takes.
+    What one read brings past a line's end is kept for the next question. Used in the main thread."""
+
+    def __init__(self, to: TextIO | None = None) -> None:
+        self.to = to
         self.pending = b""
         self.ended = False
 
-    def line(self) -> str:
-        """The next line typed, its line ending kept, decoded as standard input decodes; `""` at the end of input.
-        `KeyboardInterrupt` when an interrupt came while it was awaited: the reader is left waiting, its pipe open, for a
-        process that ends."""
+    def __enter__(self) -> Answers:
+        return self
+
+    def __exit__(self, kind: type[BaseException] | None, exc: BaseException | None, trace: TracebackType | None) -> None:
+        if kind is KeyboardInterrupt:
+            print(file=self.to)
+            raise SystemExit(INTERRUPTED) from None
+
+    @deal.pre(lambda self, question="": bool(question) or not is_terminal(sys.stdin),
+              message="a person at a terminal is asked by the one who reads the answer")
+    def line(self, question: str = "") -> str:
+        """The next line typed after `question` is printed, its line ending kept, decoded as standard input decodes; `""` at
+        the end of input. `KeyboardInterrupt` when an interrupt came since just before the question: the
+        reader is left waiting, its pipe open, for a process that ends."""
         previous: Any = signal.getsignal(signal.SIGINT)
         if previous is signal.SIG_IGN:
+            self._ask(question)
             return self._decoded(self._raw_line())
         received: list[int] = []
         woken, wake = os.pipe()
@@ -329,6 +345,7 @@ class Answers:
         previous_fd = signal.set_wakeup_fd(wake, warn_on_full_buffer=False)
         try:
             signal.signal(signal.SIGINT, lambda signum, frame: received.append(signum))
+            self._ask(question)
             thread.start()
             while not outcome and not received:
                 os.read(woken, PIPE_READ)
@@ -343,6 +360,10 @@ class Answers:
         if isinstance(outcome[0], BaseException):
             raise outcome[0]
         return self._decoded(outcome[0])
+
+    def _ask(self, question: str) -> None:
+        if question:
+            print(question, end="", file=self.to, flush=True)
 
     @staticmethod
     def _decoded(raw: bytes) -> str:
