@@ -9939,6 +9939,12 @@ On a fixture whose default branch declares `notes` binding `NOTE-1` and lists `c
 - with `technical_docs/**` landed in `citations.history`, the journal still listed, a commit that takes the pattern out
   prints `adds 14 findings to the debt of technical_docs/journal.md (0 → 14)`; so it does with `citations.exclude`. A commit
   that lists a file that no list named prints no such line for it;
+- on a branch that adds that pattern in a commit of its own, not landed, a later commit that declares a second Registry
+  prints no such line;
+- with a NUL byte committed in the journal, the commit that takes it out prints `tessr: notice[debt]:
+  technical_docs/journal.md could not be read whole before this change, so what it adds to the debt is unknown`, and its
+  `debt_grown` holds `"files": []` and `"unread": ["technical_docs/journal.md"]`. The commit that brings the byte, or a
+  merge conflict, back is refused, and prints no `notice[debt]`;
 - a commit that renames a section of `NOTE-1` the journal cites by that section's old Address, in another file, prints
   the notice for the journal under `--changed` exactly as the full check prints it;
 - the notice's counts are the same whether the clone's Derived index is deleted or not, and no file under `.tessera/`

@@ -4111,8 +4111,6 @@ inside its title is printed as a single one.
 What stood before a declaration is kept as debt, with no question (RUL-168.4). A debt finding is judged and counted and
 never blocks, and debt that grows is said (ADR-7.2, ADR-8.2). This section is the command line's side of it. The commit
 Tessera never reads behind is named the horizon, so that history names the folder outcome alone (RUL-169.2, ADR-6.2).
-Sections 2.25.2, 2.25.3, 2.25.4 and 2.25.6 are decided on 2026-12-30 and not built, nor is `line` in `debt_grown`; the
-rest is built.
 
 #### 2.25.1. The configuration: schema 14
 
@@ -4155,8 +4153,9 @@ rest is built.
     that check, its Registry's or not. A dead link in a root `README.md` stood before any declaration. Without this, three
     of five public repositories declared so had `tessr check` exit 1 on the first run.
 - **A file already debt.** `setup declare` prints `adds <a> findings to the debt of <path> (<b> → <c>)`, in the commit
-  notice's form (ADR-8.2). An entry that the declaration pays leaves the list in the same diff, and the run prints
-  `dropped debt: <path> (no finding left)`, as `setup detect` does (ADR-8.2, *a declaration drops the entries it pays*).
+  notice's form (ADR-8.2), but for a file not read whole. An entry that the declaration pays leaves the list in the same
+  diff, and the run prints `dropped debt: <path> (no finding left)`, as `setup detect` does (ADR-8.2, *a declaration
+  drops the entries it pays*).
 - **Another outcome is an edit of the configuration**, by hand: a pattern in `citations.history` or `citations.exclude`,
   in the declaration's own commit or later (ADR-8.2). The entries that it covers may stay: they
   count nothing and refuse nothing. To have a file block again, its line is taken out of `citations.debt`.
@@ -4267,8 +4266,8 @@ rest is built.
 - **`--json`** adds `"debt"`, every debt finding of the run, under `--changed` those in the files the change holds, each
   an item of `errors`' shape, in `check`'s order, present whenever `citations.debt` lists a file, with or without
   `--debt`; and `"debt_grown"`, `{"base", "files"}`, `base` the base commit's 40 hex digits and `files` one `{"path",
-  "line", "added", "before", "after"}` per notice line, `line` that of the first finding added, present whenever there is a
-  base and `citations.debt` lists a file.
+  "line", "added", "before", "after"}` per file that grows, `line` that of the first finding added, present whenever there
+  is a base and `citations.debt` lists a file. `"unread"` joins them where the base holds files not read whole: their paths.
 - **History has one word everywhere**: the line `history: <n> citations in <m> files, <k> do not resolve (tessr check --json
   lists them)`, `--json`'s `history`, `brief`'s `· history` and its JSON field `"history"`, that field of each Citation the
   Knowledge graph lists (ADR-30.2.1, UG-21), and the `verdict` `history` in the plan of `tessr retire --name --release`.

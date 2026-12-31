@@ -834,7 +834,7 @@ with, including on the commits that change the configuration itself.
     paid file stays listed, and the next regression in it never blocks, new debt in a file that holds none, which
     RUL-168.2 refuses.
     - **No entry is stale while a pattern covers its path**, the file there or gone: one that `citations.exclude` or
-      `citations.history` matches, read from the tree's own configuration as the entry is (decided, not built; AC-392).
+      `citations.history` matches, read from the tree's own configuration as the entry is (AC-392).
       The pattern wins (ADR-7.2). So a person who keeps a folder as history after an adoption adds one line and commits.
       The day the pattern goes, the notice of growth tells the findings that come back (below).
       *Refused, as it was*, the line that an adoption prints led to a commit that the hook stops, one more command away
@@ -914,17 +914,18 @@ with, including on the commits that change the configuration itself.
   - **The base** of a Judged tree is the commit `--changed` measures it against: `HEAD` for the working tree and the
     staged tree, the first parent for `<rev>` and for `--tree default`; there is none on an unborn branch or for a
     root commit. The stamp already names it, so the notice below adds no input to the answer.
-  - **Debt that grows is said, never refused.** With a base, for each debt file, `check` judges the file in the
-    Judged tree and in the base, each by the configuration that it holds, with one Ledger view (decided, not built). So
-    a file grows with its text, and also when a pattern of `citations.exclude` or `citations.history` that covered it
-    goes, since it held no debt there. A file that none of the base's three lists named is left out: the change lists
-    it, and that is what the reader is told. Where the base's configuration cannot be read, as in a schema bump or a
-    repair, the Judged tree's judges both. The findings a file adds are the multiset difference of their identities
-    (ADR-7.2), the Judged tree's less the base's, each counted as often as it occurs; a path the base does not hold
-    counts none there, a file moved whole the old path's. Where a file adds at least one, `check` prints on standard
-    error, after the findings and the unfinished notices, one line per file in path order. Standard error, because the
-    notice speaks of findings and goes where they go, as `notice[unfinished]` does; every notice about no finding goes
-    to standard output (UG-19.4):
+  - **Debt that grows is said, never refused.** With a base, for each debt file, `check` judges the file in the Judged
+    tree and in the base, each by the configuration that it holds, with one Ledger view. So a file grows with its text,
+    and also when a pattern of `citations.exclude` or `citations.history` that covered it goes. A file that none of the
+    base's three lists named is left out: the change lists it. Where the base's configuration cannot be read, as in a
+    schema bump or a repair, the Judged tree's judges both. A file that `check` cannot read whole is never counted: the
+    Judged tree's is refused, and the base's told, `<path> could not be read whole before this change, so what it adds
+    to the debt is unknown`. The findings a file adds are the multiset difference of their identities (ADR-7.2), the
+    Judged tree's less the base's, each counted as often as it occurs; a path the base does not hold counts none there,
+    a file moved whole the old path's. Where a file adds at least one, `check` prints on standard error, after the
+    findings and the unfinished notices, one line per file in path order. Standard error, because the notice speaks of
+    findings and goes where they go, as `notice[unfinished]` does; every notice about no finding goes to standard output
+    (UG-19.4):
 
     ```
     tessr: notice[debt]: this commit adds 2 findings to the debt of technical_docs/journal.md (14 → 16)

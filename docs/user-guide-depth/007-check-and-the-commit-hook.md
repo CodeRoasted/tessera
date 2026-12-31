@@ -1627,7 +1627,8 @@ Elsewhere:
   the run, under `--changed` those in the files your commit changes. Each is an item of `errors`' shape, in `check`'s
   order.
 - `--json` holds `debt_grown`, `{"base", "files"}`, whenever the tree has a base and `citations.debt` lists a file
-  (UGD-7.3). Each of `files` is `{"path", "line", "added", "before", "after"}`, `line` the first finding added.
+  (UGD-7.3). Each of `files` is `{"path", "line", "added", "before", "after"}`, `line` the first finding added. `unread`,
+  present where there is one, lists the files that could not be read whole in the base.
 - The language server shows a debt finding as a diagnostic of severity Information, with the finding's code (UGD-5).
 - The GitHub Action never counts one (UG-11).
 
@@ -2608,7 +2609,8 @@ it. So it takes everything that is staged, and would end that merge under its ow
 The findings a file adds are counted by identity, the ignore list's (section 3.7), against the commit's base. The base is
 the first parent for a commit, and `HEAD` for the staged or working tree. Lines are not part of the identity, so moving
 lines adds nothing, and a file moved whole is compared with its old path. When a pattern that covered a listed file goes,
-the findings that come back are counted as added.
+the findings that come back are counted as added. A file that could not be read whole before the change gets a line that
+says so, in place of a count.
 
 Where a debt file adds at least one finding, `check` and the hook print one line per file, in path order, on standard
 error after the findings. On the same commit, `tessr check --tree <commit>` names it:
