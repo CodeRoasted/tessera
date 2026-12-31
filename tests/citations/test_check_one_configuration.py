@@ -222,3 +222,29 @@ def test_a_prefix_changes_in_the_commit_that_moves_the_storage(world):
     work.land()
     work.run("setup", "converge")
     assert (work.check("default").code, "docs/dec/one.md" in work.run("resolve", "REC-1", "--tree", "default")) == (0, True)
+
+
+def test_one_commit_declares_moves_and_excludes_at_once(world):
+    # refs: AC-343, ADR-8.2
+    work = Branch(world, REGISTRIES, {**FILES, "scripts/fixture.py": "CITED = 'MEMO-9999'\n"})
+    work.git("checkout", "-q", "main")
+    work.git("mv", "docs/adr", "docs/decisions")
+    text = REGISTRIES.replace('"old/**"', '"old/**", "scripts/**"') \
+        .replace("[registries.adr]", '[links]\nuntracked = ["https://example.org/**"]\n\n[registries.adr]') \
+        .replace('path = "docs/adr"\n', 'path = "docs/decisions"\nexclude = ["raw/**"]\n') + """
+[registries.notes]
+prefix = "MEMO"
+title = "Notes"
+counter_start = 1
+
+[registries.notes.storage]
+kind = "directory"
+path = "docs/notes"
+"""
+    found = work.configure(text).put({"docs/notes/MEMO-1.md": "# MEMO-1 — Note\n"}).check()
+    assert (found.code, found.errors) == (0, []), found.said
+    assert work.commit()[0] == 0
+    work.git("push", "-q", "origin", "main")
+    work.run("setup", "converge")
+    assert work.check("default").code == 0
+    assert "docs/decisions/DEC-1.md" in work.run("resolve", "DEC-1") and "docs/notes/MEMO-1.md" in work.run("resolve", "MEMO-1")
