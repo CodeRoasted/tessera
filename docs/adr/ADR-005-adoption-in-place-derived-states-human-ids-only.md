@@ -680,9 +680,11 @@ guessing which file a vanished one became.
       Entry has had, or put at another Entry's name. So rename first, land, then rewrite;
     - two documents with no title, or with one title, that exchange names and are both edited;
     - a copy of the newest version left at the place of a document that was moved and edited: the number stays there;
-    - a page left at the place, under the document's own title, only to say where it went: the number stays on that page,
-      and `check` offers the moved document a second one. Under another title, "Moved", `check` asks, and offers the
-      relink;
+    - a page left at the place, under the document's own title, only to say where it went: the number stays on that page.
+      The line at the moved document, which offers it a number, then begins `if it is ADR-5, moved: give
+      docs/adr/old.md another title, then: tessr check`, and that `check` asks and offers the relink. It begins so where
+      the file has ADR-5's text or title and ADR-5's place, settled by its title, holds another text. In the seven
+      public sets, no page did this: the 11 that point to a new place have no title;
     - a line that its author wrote, then left while the files changed under it, or took back;
     - an older version that its author takes for the document, beside a newer one: the number stays at the newer;
     - a new document written in an Entry's file: `notice[title]` alone tells it (below);

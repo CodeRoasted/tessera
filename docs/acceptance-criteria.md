@@ -19830,7 +19830,9 @@ the name line of AC-draft-90a03e-1.
 - **While it stands,** no notice names `DEC-5`, and no `tessr sync` run in that working tree records a place for it.
 - **A document with no title** reads `DEC-5 began "<its first line>"`, cut after 60 characters with `…`.
 - **What asks nothing.** An empty file; a text that `main` holds at two paths, filled in and copied again at `third.md`,
-  whose `next:` is its adoption alone; a copy, while `old.md` holds its newest text or title. A file whose text two
+  whose `next:` is its adoption alone; a copy, while `old.md` holds its newest text or title. Where `old.md` holds
+  another text under that title, the line at the copy begins `if it is DEC-5, moved: give docs/adr/old.md another title,
+  then: tessr check`. Done, the question stands at the copy, with its relink. A file whose text two
   Entries have is offered to those two alone, never to a third whose file is gone.
 - **A number given on a branch that has not landed** changes no finding of `main`, nor of another branch: the question
   stands there as if it had never been given.
