@@ -21,7 +21,10 @@ REDECLARABLE = ("storage", "document", "rows", "shape", "check_links")
 """The keys of a Registry's table that a redeclaration changes (ADR-8.2)."""
 FORM_TABLES = ("document", "rows")
 """A registry's tables that declare its forms (ADR-8.2): its Document form and its Row form."""
-PLACING_KEYS = ("path", "kind", "file_name", "candidates")
+PLACE_KEYS = ("path", "kind", "file_name")
+"""The keys of a storage that say where an Entry stands: an adoption beside a change of one waits for its landing
+(ADR-26.2.21)."""
+PLACING_KEYS = (*PLACE_KEYS, "candidates")
 """The keys of a storage that a relocation changes (UGD-7.1)."""
 
 

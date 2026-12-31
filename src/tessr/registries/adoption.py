@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Callable, Collection, Iterable, Iterator, Mapping
 
+from ..config.changes import PLACE_KEYS
 from ..config.config import CANDIDATES_NUMBERED, NEVER_ENTRIES, REGISTRIES_FILE, ROOT, DesiredState, Registry
 from ..config.declare import declaring_next, undeclarable
 from ..config.detect import stated_number
@@ -312,11 +313,6 @@ def owning_registry(state: DesiredState, path: str) -> Registry | None:
                default=None)
 
 
-PLACING_KEYS = ("path", "kind", "file_name")
-"""The keys of a storage that say where an Entry stands: an adoption beside a change of one waits for its landing
-(ADR-26.2.21)."""
-
-
 TAKING_KEYS = ("candidates", "exclude", "include")
 """The keys of a storage that say which of its files are candidates."""
 
@@ -328,7 +324,7 @@ def served(landed: Registry, written: Registry, member: str) -> bool:
 
 
 def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: list[str],
-                    names: tuple[str, ...] = PLACING_KEYS) -> list[str]:
+                    names: tuple[str, ...] = PLACE_KEYS) -> list[str]:
     """The dotted keys `registries.<key>.storage.<name>` of each registry of `keys` whose value differs between the
     Desired state's configuration and the working tree's (`desired`, `worktree`, each the registries file read as
     plain TOML), in byte order: what an adoption would read otherwise once that change lands (ADR-26.2.21)."""

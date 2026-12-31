@@ -10,7 +10,7 @@ from functools import cached_property
 from typing import Any
 
 from ..config import judging
-from ..config.changes import Documents
+from ..config.changes import PLACE_KEYS, Documents
 from ..config.config import (SCHEMA_VERSION, Compared, DesiredState, REGISTRIES_FILE, ROOT, as_this_schema, document_defects, format_context,
                              history_context, state_from, validate_documents)
 from ..config.positions import key_line
@@ -24,7 +24,6 @@ from .directives import Directive
 
 KEPT_BY_DEFAULTS = ("prefix", "title", "counter_start", "rows")
 """The keys of a Registry that have no default."""
-PLACED_BY_DEFAULTS = ("path", "kind", "file_name")
 
 
 def _read(git: Git, commit: str, path: str) -> bytes | None:
@@ -51,7 +50,7 @@ def _defaults(documents: Documents) -> Documents:
     """The Registries of `documents`, each key at its default."""
     document = documents[REGISTRIES_FILE]
     registries = {key: {**{name: declared[name] for name in KEPT_BY_DEFAULTS if name in declared},
-                        "storage": {name: declared["storage"][name] for name in PLACED_BY_DEFAULTS
+                        "storage": {name: declared["storage"][name] for name in PLACE_KEYS
                                     if name in declared["storage"]}}
                   for key, declared in document.get("registries", {}).items()}
     return {REGISTRIES_FILE: {**{name: document[name] for name in ("schema", "project", "allocator", "global")
