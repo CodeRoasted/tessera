@@ -169,10 +169,9 @@ def removed_number_error(registry: Registry, number: int, path: str, gone: Remov
             f"; if it is that row, edited: write it as this prints it, adopt it, then edit it again: "
             f"git show {operand(gone.commit)}^:{operand(registry.path)}" if gone.commit else "")
     else:
-        aside = f"edited-{entry_id}"
         steps = new_record(registry, path, tracked) + (
-            f"; if it is that document, edited: adopt it as it was, then edit it again: mkdir {aside} && mv {operand(path)} {aside}/ && git restore "
-            f"--source={operand(gone.commit)}^ -- {operand(place)} && {adoption(place)}" if gone.commit else "")
+            f"; if it is that document, edited: put back the text that this prints, adopt it, then edit it again: "
+            f"git show {operand(gone.commit)}^:{operand(place)}" if gone.commit else "")
     return _error("E-ADOPT-NUMBER-TAKEN", path,
                   f"{entry_id} is {place}, which {by}; a removed number is never given again",
                   "that document as it was", "another text", steps)
@@ -184,7 +183,7 @@ def removed_ways(registry: Registry, number: int, commit: str, gone: Removal) ->
     place = registry.repo_path(gone.locator)
     return (f"if it was written by hand and is gone for good, land the line that keeps {number} from every document: "
             f"[registries.{key_in_next(registry.key)}.reused] {number} = {toml_in_next(commit, 'the commit named above')} in {REGISTRIES_FILE}; if you want it back: "
-            f"git restore --source={operand(gone.commit)}^ -- {operand(place)} && {adoption(place)}")
+            f"put back the text that this prints, then adopt it: git show {operand(gone.commit)}^:{operand(place)}")
 
 
 def place_twice(registry: Registry, path: str, other: str) -> TesseraError:
