@@ -1394,8 +1394,12 @@ Decided on 2026-12-30, not built: an answer goes from the version that asks to t
   none, and different targets are `E-MOVES-CONFLICT` at both; so is, before any write, the command whose line would make
   one. Two `confirm` lines are never in conflict. A `section` or `confirm` line whose `<body>` field is there and empty is
   `E-MOVES-LINE`.
-- **`fix renumber`** of the refused Address rewrites every refused Citation, and `check` exits 0. With the working tree
-  relocating a Registry, `fix confirm` judges with that configuration, as `fix renumber` does.
+- **A break at another Address.** A commit puts the cited section `Alpha` at `DEC-1.a1`, by an Anchor, and a later one
+  retitles it. `check` refuses the Citation of `DEC-1.alpha`, and both commands of its `next:` name `DEC-1.a1`. `tessr
+  fix confirm DEC-1.a1`, then `tessr fix`, and `check` exits 0. With the section taken out in place of the retitle, `tessr
+  fix renumber DEC-1.a1=-` makes it `E-CITE-DROPPED`. For `DEC-1.alpha`, `fix renumber` is `E-RENUMBER-SOURCE`.
+- **`fix renumber`** of the Address that the question names rewrites each Citation asked about, and `check` exits
+  0. With the working tree relocating a Registry, `fix confirm` judges with that configuration, as `fix renumber` does.
 
 ## AC-58 — Refusals of the new verbs
 
@@ -2461,10 +2465,9 @@ elsewhere:
   `E-CITE-HISTORY` at that Citation, its message naming P and B and `at <B12>, SPEC-1.2 holds "Errors"`, its `next`
   `if it meant "Errors": tessr fix confirm SPEC-1.2; else cite the section it meant`, never resolving and never
   `E-CITE-SECTION`; `tessr fix confirm SPEC-1.2` appends `confirm\tSPEC-1.2\tErrors\tErrors\t<body>` to `.tessera/moves`,
-  `<body>` the body hash of `## 2. Errors` at B, writes no Ledger commit, and the Citation then resolves; the same line
-  with another body covers nothing, and the Citation stays `E-CITE-HISTORY`; with `## 2. Errors` retitled and
-  rewritten after B, the confirmed Citation is
-  `E-CITE-IDENTITY`; a Citation of `SPEC-1.2` written after B is judged as before; `tessr fix confirm SPEC-1.2 SPEC-1.1`
+  `<body>` the body hash of `## 2. Errors` now, writes no Ledger commit, and the Citation then resolves, with any other
+  hash in `<body>` too; with `## 2. Errors` retitled in a commit after that line, it is `E-CITE-IDENTITY`; a Citation
+  of `SPEC-1.2` written after B is judged as before; `tessr fix confirm SPEC-1.2 SPEC-1.1`
   appends two lines, in that order, and writes no Ledger commit; `tessr fix confirm SPEC-1.2 SPEC-1.9`, `SPEC-1.9`
   resolving nowhere, exits 1 with `E-CONFIRM-STATE` naming `SPEC-1.9` and leaves the moves file byte-unchanged, and
   `tessr fix confirm SPEC-1.2 SPEC-1.2` exits 1 with `E-CLI-USAGE`; an ignore entry naming `E-CITE-HISTORY` with that
@@ -2490,7 +2493,7 @@ elsewhere:
   SPEC-1.2 holds "Errors"`, read at the file's name at B, never `holds no section`. With the rename at B's child
   made with an edit instead, in one step, and relinked: the boundary is that step, R, the message
   `SPEC-1.2 was written at commit <P12>, before commit <R12>, where the history Tessera follows for SPEC-1 starts; at
-  <R12>, SPEC-1.2 holds "Errors"`, and the line `tessr fix confirm SPEC-1.2` appends carries the body at R. A Citation
+  <R12>, SPEC-1.2 holds "Errors"`, and `tessr fix confirm SPEC-1.2` makes it resolve. A Citation
   of `SPEC-1.2` written after B and before R is never `E-CITE-HISTORY`: it resolves while `## 2. Errors` keeps its
   title at R, and is `E-CITE-IDENTITY` once it is retitled there.
 - **a boundary in your change.** With the bump from schema 8 to this build's schema staged, not committed, `check --tree
@@ -9722,9 +9725,10 @@ On a fixture registry `adr` whose Document form labels headings by number with `
   headings labelled `2` in `ADR-1`, titled `Errors` and `Limits`, and a line written there cites `ADR-1.2`. Once `Limits`
   is labelled `3`, that Citation is `E-CITE-HISTORY`, its message holding `where two sections held ADR-1.2`, and `tessr fix
   confirm ADR-1.2` makes `check` exit 0. A Citation of `ADR-1.2` written before that commit, when `Errors` stood there
-  alone, resolves. One whose section `Errors` moves from `2` to `3`, a label that `Limits` holds too, is `E-CITE-IDENTITY`,
-  its `next:` opening `repair the form at docs/adr/ADR-1.md:`, and `tessr fix` leaves it; `Limits` labelled `4`, it is
-  `E-CITE-STALE`, expecting `ADR-1.3`;
+  alone, resolves. One whose section `Errors` moves from `2` to `3`, a label that `Limits` holds too, is `E-CITE-SECTION`
+  as any Citation of an Address that no heading holds; with a new heading labelled `2` as well, it is `E-CITE-IDENTITY`,
+  its `next:` opening `repair the form at docs/adr/ADR-1.md:`. The language server refuses the same Citations, and
+  `tessr fix` leaves both; `Limits` labelled `4`, each is `E-CITE-STALE`, expecting `ADR-1.3`;
 - once the heading is labelled `9`, `ADR-1.9` resolves; once it is labelled `3`, `ADR-1.9` is `E-CITE-SECTION`
   without the clause;
 - the finding count with the form refused is the count without it plus one per Citation this criterion names;
@@ -17818,7 +17822,7 @@ On the fixture of AC-640, the four hooks installed:
   of the Anchor below before the last of them:
 
   ```
-  tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of <O sha12> moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+  tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of <O sha12> moved to DEC-1.2; expected DEC-1.2, found DEC-1.1.
     next: if you meant "Alpha.": tessr fix --was <O sha12>; if you meant "New.": nothing to do
   tessr: the rebase is made, and no later check repeats this: settle it before you push
   ```
@@ -17850,6 +17854,10 @@ On the fixture of AC-640, the four hooks installed:
 - where `main` ended `- Alpha.` with `tessr fix renumber DEC-1.1=-` and `- New.` holds its place, the finding is
   `E-CITE-DROPPED`, its `next:` `if you meant "Alpha.": correct or remove the citation; if you meant "New.": nothing to
   do`;
+- **a row older than the amended commit.** `DEC-1` lists `Alpha.`, `Beta.`, `Gamma.` and `Delta.`, and `notes.md` holds the
+  rows `- DEC-1.2` and `- DEC-1.4`. One commit takes `Gamma.` out, the next writes the second row `- DEC-1.3`, and an amend
+  of it with `--no-verify` exchanges `Beta.` and `Delta.`. The hook prints a finding for each of the two rows, and `tessr
+  fix --was <O sha12>` writes `- DEC-1.3` and `- DEC-1.2`;
 - nothing is printed by an amend that adds a row alike where every cited title is unchanged;
 - but for that notice, nothing is printed by a rebase or an amend that moves no Citation, by one whose only findings
   `tessr check --tree HEAD` gives too, by an amend of the first commit, and in a repository whose `HEAD` holds no
@@ -17877,7 +17885,7 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
 - `git commit` exits 1, makes no commit, and prints `check`'s output, which holds:
 
   ```
-  tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your squash of <O sha12> moves unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+  tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your squash of <O sha12> moves to DEC-1.2; expected DEC-1.2, found DEC-1.1.
     next: if you meant "Alpha.": tessr fix; if you meant "New.": mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)"; then commit the squash
   ```
 
