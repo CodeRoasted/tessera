@@ -8,74 +8,133 @@ import tomllib
 from typing import Any
 
 FILE = re.escape(".tessera/registries.toml")
-PLACED = re.compile(rf"(add|set|take) (.*) (?:under \[([^\]]+)\] in|at the top of) {FILE}", re.S)
-IN_FULL = re.compile(rf"add (.*) to (registries\.[\w.-]+) in {FILE}|set (registries\.[\w.-]+) to (.*) in {FILE}", re.S)
+STRING = r'(?:"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\')'
+ITEMS = rf"{STRING}(?:, {STRING})*|the path of each"
+KEY = r"(?:the [\w-]+ of )?[\w.-]+"
+WHERE = re.compile(rf"(?P<acts>.*?) (?:under \[(?P<table>[^\]]+)\] in|(?P<top>at the top of)|in) {FILE}", re.S)
+ACT = re.compile(rf"take (?P<out>{ITEMS}) out of (?P<from>{KEY})|take those that (?P<lists>{KEY}) lists out of it"
+                 rf"|add (?P<new>{KEY}) = \[(?P<value>{ITEMS})\](?: inside the braces of (?P<braces>[\w.-]+))?"
+                 rf"|add (?P<into>{ITEMS}) to (?P<to>{KEY})|set (?P<set>{KEY}) to (?P<whole>\[(?:{ITEMS})\]|{STRING})")
 HEADER = re.compile(r"\s*\[.*\]\s*(#.*)?$")
+IN_A_LIST = re.compile(rf"(?P<item>{STRING})(?P<after>\s*,[ \t]*)?|#[^\n]*|(?P<end>\])|[^\"'#\]]")
+
+
+def acts(sentence: str) -> tuple[list[dict[str, str | None]], str | None, bool]:
+    """What `sentence` tells to do, in its order; the table that it names, None at the top; and whether it names no place,
+    so that each key is named in full."""
+    said = WHERE.fullmatch(sentence)
+    assert said, f"no file is said here: {sentence!r}"
+    told, at, words = [], 0, said["acts"]
+    while True:
+        act = ACT.match(words, at)
+        assert act, f"no act is read at {words[at:]!r} in {sentence!r}"
+        told.append(act.groupdict())
+        at = act.end()
+        if at == len(words):
+            return told, said["table"], not (said["table"] or said["top"])
+        assert words.startswith(" and ", at), f"no act is read at {words[at:]!r} in {sentence!r}"
+        at += len(" and ")
+
+
+def strings(items: str, each: tuple[str, ...]) -> list[str]:
+    return list(each) if items == "the path of each" else tomllib.loads(f"it = [{items}]")["it"]
+
+
+def spelled(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def taken(act: dict[str, str | None], listed: list[str], each: tuple[str, ...]) -> set[str]:
+    """The items of `listed` that `act` takes out."""
+    out = {*each} & {*listed} if act["lists"] else {*strings(act["out"], each)}
+    assert out and out <= {*listed}, f"{sorted(out)} is not in the list {listed}"
+    return out
 
 
 def excluded(text: str, sentence: str, each: tuple[str, ...] = ()) -> str:
-    """`text`, a configuration, once `sentence` is done where it says; `each`, the patterns of a line that leaves them to the
-    reader. Comments and every other line stay as they are."""
-    said = PLACED.fullmatch(listing(sentence, each))
-    assert said, f"no place is said here: {sentence!r}"
-    act, what, table = said.groups()
+    """`text`, a configuration, once `sentence` is done where it says; `each`, the paths of the files that it is about, for
+    words that leave them to the reader. Comments and every other line stay as they are."""
+    told, table, in_full = acts(sentence)
+    assert not in_full, f"no place is said here: {sentence!r}"
+    for act in told:
+        text = placed(text, act, table, each)
+    return text
+
+
+def placed(text: str, act: dict[str, str | None], table: str | None, each: tuple[str, ...]) -> str:
     lines = text.split("\n")
-    start = 0 if table is None else 1 + next(
-        at for at, line in enumerate(lines) if re.fullmatch(rf"\s*\[{re.escape(table)}\]\s*(#.*)?", line))
-    end = next((at for at in range(start, len(lines)) if HEADER.fullmatch(lines[at])), len(lines))
+    first = 0 if table is None else 1 + next(
+        (at for at, line in enumerate(lines) if re.fullmatch(rf"\s*\[{re.escape(table)}\]\s*(#.*)?", line)), len(lines))
+    assert first <= len(lines), f"no line is [{table}]"
+    last = next((at for at in range(first, len(lines)) if HEADER.fullmatch(lines[at])), len(lines))
 
-    def written(key: str) -> int | None:
-        return next((at for at in range(start, end) if re.match(rf"\s*{re.escape(key)}\s*=", lines[at])), None)
+    def line_of(key: str) -> int:
+        found = [at for at in range(first, last) if re.match(rf"\s*{re.escape(key)}\s*=", lines[at])]
+        assert len(found) == 1, f"{key} is on {len(found)} lines of [{table}]"
+        return found[0]
 
-    def opened(at: int, key: str, items: str) -> None:
-        found = re.search(rf"(?<![\w.-]){re.escape(key)}\s*=\s*\[", lines[at])
-        lines[at] = f"{lines[at][:found.end()]}{items}, {lines[at][found.end():]}"
+    def opened(key: str) -> tuple[str, str]:
+        """The file up to the first character of the list `key`, and from there on."""
+        inner = re.fullmatch(r"the (\S+) of (\S+)", key)
+        at = line_of(inner[2] if inner else key)
+        found = re.search(rf"(?<![\w.\"'-]){re.escape(inner[1] if inner else key)}\s*=\s*\[", lines[at])
+        assert found, f"{key} is no list on its line"
+        return "\n".join([*lines[:at], lines[at][:found.end()]]), "\n".join([lines[at][found.end():], *lines[at + 1:]])
 
-    if act == "take":
-        item, key = re.fullmatch(r"(\S+) out of (\S+)", what, re.S).groups()
-        at = written(key)
-        assert item in lines[at]
-        lines[at] = lines[at].replace(f"{item}, ", "").replace(f", {item}", "").replace(item, "")
-    elif act == "set":
-        inner, key, value = re.fullmatch(r"(?:the (\S+) of )?(\S+) to (.*)", what, re.S).groups()
-        at = written(key)
-        if inner and not re.search(rf"[{{,]\s*{inner}\s*=", lines[at]):
-            lines[at] = f", {inner} = {value} }}".join(lines[at].rsplit(" }", 1))
-        elif at is None:
-            lines.insert(start, f"{key} = {value}")
+    def added(key: str, value: str, braces: str | None) -> str:
+        if braces:
+            at = line_of(braces)
+            lines[at] = f", {key} = {value} }}".join(lines[at].rsplit(" }", 1))
         else:
-            lines[at] = re.sub(rf'((?<![\w.-]){re.escape(inner or key)}\s*=\s*)"[^"]*"', lambda was: was[1] + value, lines[at], count=1)
-    elif braces := re.fullmatch(r"(.*) inside the braces of (\S+)", what, re.S):
-        at = written(braces[2])
-        lines[at] = f", {braces[1]} }}".join(lines[at].rsplit(" }", 1))
-    elif listed := re.fullmatch(r"(.*) to (?:the (\S+) of )?(\S+)", what, re.S):
-        opened(written(listed[3]), listed[2] or listed[3], listed[1])
-    else:
-        lines.insert(start, what)
-    return "\n".join(lines)
+            lines.insert(first, f"{key} = {value}")
+        return "\n".join(lines)
+
+    if act["new"]:
+        return added(act["new"], f"[{', '.join(map(spelled, strings(act['value'], each)))}]", act["braces"])
+    if act["set"]:
+        inner = re.fullmatch(r"the (\S+) of (\S+)", act["set"])
+        key, braces = (inner[1], inner[2]) if inner else (act["set"], None)
+        value = re.compile(rf"(?<![\w.\"'-])({re.escape(key)}\s*=\s*)(?:{STRING}|\[[^\]]*\])")
+        there = [at for at in range(first, last) if value.search(lines[at]) and not lines[at].lstrip().startswith("#")]
+        if not there:
+            return added(key, act["whole"], braces)
+        lines[there[0]] = value.sub(lambda was: was[1] + act["whole"], lines[there[0]], count=1)
+        return "\n".join(lines)
+    if act["into"]:
+        before, after = opened(act["to"])
+        return f"{before}{', '.join(map(spelled, strings(act['into'], each)))}, {after}"
+    before, after = opened(act["from"] or act["lists"])
+    parts, at = [], 0
+    while not (part := IN_A_LIST.match(after, at))["end"]:
+        parts.append((tomllib.loads(f"it = {part['item']}")["it"] if part["item"] else None, part[0]))
+        at = part.end()
+    out = taken(act, [item for item, _ in parts if item is not None], each)
+    return before + "".join(written for item, written in parts if item not in out) + after[at:]
 
 
 def followed(text: str, sentence: str, each: tuple[str, ...] = ()) -> dict[str, Any]:
-    """The configuration read once `sentence` is done: at its place, or, where it names the key in full, by a reader who
-    finds that key himself."""
-    full = IN_FULL.fullmatch(listing(sentence, each))
-    if full is None:
+    """The configuration read once `sentence` is done: at its place, or, where it names the keys in full, by a reader who
+    finds them himself."""
+    told, _, in_full = acts(sentence)
+    if not in_full:
         return tomllib.loads(excluded(text, sentence, each))
-    items, added, key, value = full.groups()
     document = tomllib.loads(text)
-    *tables, name = (added or key).split(".")
-    table = document
-    for each_table in tables:
-        table = table[each_table]
-    if added:
-        table[name] = [*tomllib.loads(f"it = [{items}]")["it"], *table[name]]
-    else:
-        table[name] = tomllib.loads(f"it = {value}")["it"]
+    for act in told:
+        key = act["from"] or act["lists"] or act["to"] or act["set"]
+        assert key and key.startswith("registries."), f"no place is said here: {sentence!r}"
+        *tables, name = key.split(".")
+        table = document
+        for each_table in tables:
+            table = table[each_table]
+        if act["set"]:
+            whole = act["whole"]
+            table[name] = strings(whole[1:-1], each) if whole.startswith("[") else tomllib.loads(f"it = {whole}")["it"]
+        elif act["to"]:
+            table[name] = [*strings(act["into"], each), *table[name]]
+        else:
+            out = taken(act, table[name], each)
+            table[name] = [item for item in table[name] if item not in out]
     return document
-
-
-def listing(sentence: str, each: tuple[str, ...]) -> str:
-    return sentence.replace("the path of each", ", ".join(f'"{pattern}"' for pattern in each))
 
 
 def exclusion(next_line: str) -> str:
