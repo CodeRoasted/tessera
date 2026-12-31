@@ -6025,9 +6025,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
-    covered = covered_debt(tree, listed_debt)
     kept += stale_debt(tree, listed_debt, [*(debt or []), *kept], changed,
-                       unread | covered | leftout.files().keys() | {path for path, _ in (*(skipped or ()), *withheld)})
+                       unread | covered_debt(tree, {path for path, _, _ in listed_debt}) | leftout.files().keys() | {path for path, _ in (*(skipped or ()), *withheld)})
     if beneath is not None:
         waived = {entry.location: entry.path for entry in lists.judged}
         waived.update((_debt_at(line, column), path) for path, line, column in listed_debt)
@@ -6035,7 +6034,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             git, index, cache, view, beneath, lists, base, files, touched, judging_branch(), first, refreshed, history))
     grown = None
     if only is None and not editor and debt is not None:
-        uncounted = unread | covered
+        uncounted = unread | covered_debt(tree, {error.path for error in debt})
         grown = debt_growth(git, index, cache, view, reach, tree, state, bump,
                             [error for error in debt if error.path not in uncounted], tokens, fetched, coordinate, history)
     if touched is not None and debt is not None:
@@ -6453,14 +6452,15 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
             if path in head_blobs and len(by_blob.get(head_blobs[path], [])) == 1}
 
 
-def covered_debt(tree: Tree, listed: list[tuple[str, int, int]]) -> set[str]:
-    """The entries of `listed`, `tree`'s own `citations.debt`, that a pattern of the same configuration covers: each counts
-    nothing and is no fault, its file there or gone (ADR-8.2)."""
-    if not listed:
+def covered_debt(tree: Tree, paths: set[str]) -> set[str]:
+    """The files of `paths`, listed in `citations.debt` by `tree` or by the default branch, that a pattern of `tree`'s own
+    configuration covers: each counts nothing and is no fault, its file there or gone (ADR-8.2)."""
+    source = tree.read(REGISTRIES_FILE) if paths else None
+    if source is None:
         return set()
-    documents = {REGISTRIES_FILE: toml.loads(tree.read(REGISTRIES_FILE).decode("utf-8"))}
+    documents = {REGISTRIES_FILE: toml.loads(source.decode("utf-8"))}
     patterns = (*_patterns(documents, "citations", "exclude"), *_patterns(documents, "citations", "history"))
-    return {path for path, _, _ in listed if wildmatch.first(patterns, path) is not None}
+    return {path for path in paths if wildmatch.first(patterns, path) is not None}
 
 
 def stale_debt(tree: Tree, listed: list[tuple[str, int, int]], judged: list[Diagnostic],
