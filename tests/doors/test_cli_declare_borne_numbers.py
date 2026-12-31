@@ -97,6 +97,19 @@ def test_detect_asks_it_of_a_registry_that_declares_no_answer_and_of_no_other(wo
     assert "Take each number" not in words(again) and (repo / CONFIG).read_bytes() == before, words(again)
 
 
+@pytest.mark.parametrize("command", ["declare", "detect"])
+def test_an_input_that_ends_at_the_question_on_the_names_is_refused_with_the_question_and_writes_nothing(world, command):
+    # refs: AC-673
+    repo = project(world, BACKSTAGE)
+    if command == "detect":
+        world.write_config(repo, DECLARED, remote="")
+        world.commit_all(repo, "declared with no word on the names")
+    said = at_a_console(world, repo, *(DECLARE if command == "declare" else ("setup", "detect")), typed="")
+    assert said.code == 1 and "error[E-DECLARE-ASK]: docs/adr: " in said.err, words(said)
+    assert "expected an answer to " + QUESTION.format("DOC").removesuffix(". [y/N]") in said.err, words(said)
+    assert world.git(repo, "status", "--porcelain") == "", words(said)
+
+
 def test_a_run_that_nobody_answers_takes_no_number_and_says_what_it_read(world):
     # refs: AC-673
     repo = project(world, BACKSTAGE)

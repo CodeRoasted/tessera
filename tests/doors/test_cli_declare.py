@@ -886,19 +886,6 @@ def test_ac416_a_global_registry_declared_or_a_taken_prefix_is_refused_writing_n
     assert tree_state(world, repo) == landed and before != landed, "a refusal wrote"
 
 
-@pytest.mark.parametrize("option", ["--debt", "--fix", "--history", "--exclude"])
-def test_adr26_2_25_3_global_refuses_a_debt_option_before_writing_anything(world, tmp_path, option):
-    """ADR-26.2.25.3: `setup declare <file> --global` takes no debt option: given one, it is refused `E-CLI-USAGE`,
-    its `next:` the command without it, and no file is written or created."""
-    repo = project(world, tmp_path)
-    before = tree_state(world, repo)
-    result = declare(world, repo, tmp_path, LEXICON, "--global", "--key", "names", option, "docs/adr")
-    assert refused(result, "E-CLI-USAGE") == "drop them: tessr setup declare docs/lexicon.md --global --key names", \
-        shown(result)
-    assert f"found {option} docs/adr." in result.err, shown(result)
-    assert tree_state(world, repo) == before and not (repo / LEXICON).exists(), "a refused declaration wrote"
-
-
 NO_CONFIGURATION = ("tessr: error[E-CONFIG-SOURCE]: docs/lexicon.md: a Global registry is declared into a "
                     "configuration that declares a Registry, and none exists here; expected .tessera/registries.toml "
                     "declaring a Registry, on the default branch or in your working tree, found none.\n"

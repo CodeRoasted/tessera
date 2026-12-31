@@ -383,8 +383,7 @@ KINDS = {
     "code": {"tessr check --code"},
     "files": {"tessr adopt paths", "tessr relink path", "tessr check --propose", "tessr check --path", "tessr mint --in",
               "tessr registry move --path", "tessr setup agents --edit", "tessr setup agents --leave",
-              "tessr setup declare --debt", "tessr setup declare --fix", "tessr setup declare --history",
-              "tessr setup declare --exclude", "tessr setup declare --record", "tessr kb export --policy",
+              "tessr setup declare --record", "tessr kb export --policy",
               "tessr kb export --out", "tessr kb text file", "tessr kb verify file",
               "tessr kb verify --trust", "tessr kb import file", "tessr kb merge --out"},
     "folders": {"tessr setup declare path", "tessr kb import --kb", "tessr system mcp --kb", "tessr kb merge folder",
@@ -435,10 +434,7 @@ CLOSED = {
 SHELL_PATHS = {("adopt", ""): "files", ("adopt", "a.md", ""): "files", ("relink", "ADR-1", ""): "files",
                ("check", "--propose", ""): "files", ("mint", "lexicon", "x", "--in", ""): "files",
                ("registry", "move", "adr", "--path", ""): "files", ("check", "--path", ""): "files",
-               ("setup", "declare", ""): "folders", ("setup", "declare", "docs/adr", "--debt", ""): "files",
-               ("setup", "declare", "docs/adr", "--fix", ""): "files",
-               ("setup", "declare", "docs/adr", "--history", ""): "files",
-               ("setup", "declare", "docs/adr", "--exclude", ""): "files"}
+               ("setup", "declare", ""): "folders"}
 NOTHING_WORDS = [("mint", "adr", ""), ("retire", "ADR-1", "--reason", ""), ("status", "adr", "--offset", ""),
                  ("ledger", "reset", "adr", "--confirm", ""), ("ledger", "reset", "adr", "--digest", ""),
                  ("ledger", "reset", "adr", "--include", ""), ("ledger", "reset", "adr", "--floor", ""),

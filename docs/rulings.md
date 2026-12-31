@@ -1522,7 +1522,7 @@ section "Two towers".
 
 **Informs:** RUL-164; RUL-166.
 
-## RUL-168 — Debt: at adoption the user decides, per folder, exclude, history, debt or normal; debt is judged, measured and never blocks, and its growth is never silent
+## RUL-168 — Debt: the user decides, per folder, exclude, history, debt or normal; debt is judged, measured and never blocks, and its growth is never silent
 
 **Date:** 2026-11-18.
 
@@ -1539,21 +1539,21 @@ section "Two towers".
 
    History is today's record, now read and never judged: it produces no finding.
 2. **Debt is held per file or folder.** A finding in a debt file never blocks; a finding in a file that holds no debt blocks as before. Adding a file to debt is an explicit configuration change.
-3. **Debt is never silent.** A commit that adds findings to a debt file says so in a notice; `tessr status` shows the debt and how it moved since the adoption; `tessr check` lists debt apart from errors.
-4. **The debt is computed each time a Registry is declared**, at `tessr init` and `tessr setup declare`, and the user decides there: accept it as debt, record the folder as history, exclude it, or refuse it and fix it.
+3. **Debt is never silent.** A commit that adds findings to a debt file says so in a notice; `tessr status` shows the debt; `tessr check` lists debt apart from errors.
+4. **The debt is computed each time a Registry is declared**, at `tessr init` and `tessr setup declare`, and kept with no question. The user excludes a folder, or records it as history, in the configuration.
 5. **The four outcomes, as the table above, are stated in the User guide** where a user meets them.
 
 **Informs:** RUL-164; RUL-167.
 
-## RUL-169 — Debt is held per file and counted from when each file became debt; the history start is named the horizon; the help prints lowercase examples from the installed manual
+## RUL-169 — Debt is held per file; the history start is named the horizon; the help prints lowercase examples from the installed manual
 
 **Date:** 2026-11-18.
 
 **Decision:**
 
-1. **Debt is held per file.** The owner answers per folder; the answer lists the folder's files as they stand. A file created later is not debt until a configuration change says so.
+1. **Debt is held per file.** A declaration lists the files that hold a finding as they stand. A file created later is not debt until a configuration change says so.
 2. **The commit Tessera never reads behind is the horizon** (`[horizon] start`, `tessr setup horizon`); "history" names only a folder kept in the graph and never judged. RUL-158 and RUL-159 say so in place.
-3. **A file's debt is counted from the commit that first made it debt**; nothing resets that count.
+3. **A file's debt is what it holds now**; no count of its past is kept.
 4. **The examples the help prints are read from the installed package**, from a registry held in Tessera's repository, so the help and the examples a link names are one source.
 5. **The help writes `examples:` and `see:` in lowercase**, as it writes `options:` and `next:`.
 6. **The glossary is declared with `tessr setup declare <file> --global`.**

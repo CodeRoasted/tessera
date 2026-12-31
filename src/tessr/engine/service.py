@@ -65,7 +65,7 @@ from ..foundation.environment import Pauses, Unnamed, author_date, caller, carri
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
                                  branch_in_next, cause_of, declaration, fail, file_in_next, file_operand,
                                  flagged, from_folder, in_next, is_utf8, key_in_next, listed_in_next, literal,
-                                 name_in_next, operand, pattern_in_next, place_in_next, quoted, renaming, sent, visible)
+                                 name_in_next, operand, place_in_next, quoted, renaming, sent, visible)
 from ..foundation.errors import adoption as adopting, command as suggested
 from ..foundation import clonefiles, cloneowner, denied, gitio, hooksfolder, leftout, objectview, ownfiles, toml, wire
 from ..foundation import landing as landings
@@ -656,34 +656,19 @@ class _Unlanded(TesseraError):
     configuration, a stop before which the chain installs the hooks."""
 
 
-def _with_unregistered(unit: owed.Unit, unregistered: dict[str, str]) -> dict[str, Any]:
-    """`unit`'s words, with `"unregistered"`, `{"path", "registry"}` per file of the unit `unregistered` names, in
-    path order, when it holds one (ADR-26.2.24.7)."""
-    held = [{"path": path, "registry": unregistered[path]} for path in unit.paths if path in unregistered]
-    return {**unit.to_json(), **({"unregistered": held} if held else {})}
-
-
 class _Asking(Exception):
     """The question an interactive `init` asks next (ADR-26.2.23): `prompt`, its words with its default in brackets;
     `answered`, the answers given before it that stand; `refused`, why the answer given to it was refused, the reason
-    the terminal prints on its own line, None when it was given none yet; `before`, a line the terminal prints before
-    the question the first time it is asked, the debt line before the first folder's question (ADR-26.2.25.3); `after`,
-    the lines it prints once the question is answered the first time, each file of a debt unit that stays an
-    unregistered candidate (ADR-26.2.24.7)."""
+    the terminal prints on its own line, None when it was given none yet."""
 
-    def __init__(self, prompt: str, answered: int, refused: str | None, before: str | None = None,
-                 after: tuple[str, ...] = ()):
+    def __init__(self, prompt: str, answered: int, refused: str | None):
         super().__init__(prompt)
         self.prompt = prompt
         self.answered = answered
         self.refused = refused
-        self.before = before
-        self.after = after
 
     def to_json(self) -> dict[str, Any]:
-        return {"prompt": self.prompt, "answered": self.answered, "refused": self.refused,
-                **({"before": self.before} if self.before is not None else {}),
-                **({"after": list(self.after)} if self.after else {})}
+        return {"prompt": self.prompt, "answered": self.answered, "refused": self.refused}
 
 
 EVIDENCE_RECORD = "evidence"
@@ -827,22 +812,22 @@ class _Answers:
         """Each question a default answered, as a terminal would ask it, in order: what `init --plan` shows."""
 
     def ask(self, prompt: str, default: str | None, problem: Callable[[str], str | None],
-            before: tuple[str, ...] = (), after: tuple[str, ...] = (), listed: tuple[str, ...] = ()) -> str:
-        """The answer to `prompt`, the lines `listed` under it, each of them and of the others `visible`: under every default, `default`; else the next answer given, trimmed, `default`
-        for an empty one (the empty string where the question has none), which `problem` refuses with its reason or
-        takes (None). With no answer left, or the next one refused, the question is asked (`_Asking`, with the lines
-        `before` and `after` it) and the answers after it are dropped."""
-        prompt, after = "\n".join(map(visible, (prompt, *listed))), tuple(map(visible, after))
+            listed: tuple[str, ...] = ()) -> str:
+        """The answer to `prompt`, the lines `listed` under it, each `visible`: under every default, `default`; else the
+        next answer given, trimmed, `default` for an empty one (the empty string where the question has none), which
+        `problem` refuses with its reason or takes (None). With no answer left, or the next one refused, the question is
+        asked (`_Asking`) and the answers after it are dropped."""
+        prompt = "\n".join(map(visible, (prompt, *listed)))
         if self.given is None and default is not None:
             self.taken.append(prompt)
             return default
         if self.given is None or self.used == len(self.given):
-            raise _Asking(prompt, self.used, None, "\n".join(map(visible, before)) if before else None, after)
+            raise _Asking(prompt, self.used, None)
         typed = self.given[self.used]
         value = typed.strip() if typed != "" else default if default is not None else ""
         why = problem(value)
         if why is not None:
-            raise _Asking(prompt, self.used, why, after=after)
+            raise _Asking(prompt, self.used, why)
         self.used += 1
         return value
 
@@ -2996,40 +2981,18 @@ class Service:
         return {"moves": {"count": len(acts)}} if acts else {}
 
     def _status_debt(self, state: DesiredState, observed: bool) -> dict[str, Any]:
-        """`status`'s debt (ADR-26.2.25.6): the debt findings of each file the default branch's commit C lists in
-        `citations.debt`, judged at C, and how they moved since each file first became debt, D_f
-        (`debt_adoptions`): its debt findings at C less those at D_f, under the path it held there, each commit judged
-        with its own configuration and the Ledger view as last fetched, a Ledger absent from it projected as `check`
-        projects it after the fetch `status` made (`observed`, `_observed`), so the count is the one `check --tree
-        default` lists. A commit no check can judge has no count (`debt_at`, as amended on 2026-12-08): C not judged,
-        `judged` is false and every count of C null; a file whose D_f is beyond this clone's history or not judged
-        has no `at_adoption`, its `unknown` naming which (`"history"`, `"unjudged"`); `since_adoption` is null when C
-        or any file's `at_adoption` is. Derived from the default branch's history on every read, never stored;
-        nothing more is fetched."""
+        """`status`'s debt (ADR-26.2.25.6): the debt findings of each file that the default branch's commit lists and no
+        pattern covers, judged there with its own configuration and the Ledger view as last fetched, a Ledger absent from
+        it projected as `check` projects it after the fetch `status` made (`observed`, `_observed`), so the count is the
+        one `check --tree default` lists. Null where it is not known, the total with it."""
         commit = state.coordinate
-        listed = sorted(state.citation_debt, key=lambda path: path.encode("utf-8", "surrogateescape"))
+        listed = sorted((path for path in state.citation_debt if not state.citation_covered(path)),
+                        key=lambda path: path.encode("utf-8", "surrogateescape"))
         now = checking.debt_at(self.git, self.index, self._cache, self._ledgers_read, commit, listed, observed)
-        adopted = checking.debt_adoptions(self.git, commit)
-        by_commit: dict[str, list[str]] = {}
-        for path in listed:
-            if adopted.get(path) is not None:
-                by_commit.setdefault(adopted[path][0], []).append(adopted[path][1])
-        then = {at: checking.debt_at(self.git, self.index, self._cache, self._ledgers_read, at, paths, observed)
-                for at, paths in by_commit.items()}
-        by_file = []
-        for path in listed:
-            origin = adopted.get(path)
-            counted = then[origin[0]] if origin is not None else None
-            by_file.append({"path": path, "findings": now[path] if now is not None else None,
-                            "adopted": origin[0] if origin else None,
-                            "at_adoption": counted[origin[1]] if counted is not None else None,
-                            "unknown": None if counted is not None else wire.DEBT_UNKNOWN_HISTORY if origin is None
-                            else wire.DEBT_UNKNOWN_UNJUDGED})
-        findings = sum(item["findings"] for item in by_file) if now is not None else None
-        known = findings is not None and all(item["unknown"] is None for item in by_file)
-        return {"judged": now is not None, "findings": findings, "files": len(listed), "commit": commit,
-                "by_file": by_file,
-                "since_adoption": findings - sum(item["at_adoption"] for item in by_file) if known else None}
+        counts = [now[path] for path in listed] if now is not None else [None] * len(listed)
+        return {"judged": now is not None, "findings": None if now is None or None in counts else sum(counts),
+                "files": len(listed), "commit": commit,
+                "by_file": [{"path": path, "findings": count} for path, count in zip(listed, counts)]}
 
     def _age_notices(self, state: DesiredState, view: dict[str, str]) -> list[dict[str, Any]]:
         """The age notices: one per entry of a registry declaring `max_age` that the default branch's
@@ -11185,7 +11148,7 @@ class Service:
             text = self._draft_strict(text, proposals)
         debt = None
         if text is not None and toml.loads(text).get("registries"):
-            text, debt = self._draft_debt(text, decided.branch, given, plan)
+            text, debt = self._draft_debt(text, decided.branch)
         numbering = self._draft_numbering(text) if text is not None and toml.loads(text).get("registries") else []
         told = {"files": [], "preset": preset, "remote": decided.remote, "default_branch": decided.branch,
                 "proposals": proposals, "horizon": decided.horizon, "numbering": numbering,
@@ -11496,45 +11459,34 @@ class Service:
                             "command": declaring.move_command(found, all(name in indexed for name in moved))})
         return None, reports
 
-    def _draft_debt(self, text: str, branch: str, given: _Answers, plan: bool) -> tuple[str, dict[str, Any]]:
-        """The draft's fifth question (ADR-26.2.25.2 to .4): the debt its registries give (`_draft_findings`), asked per
-        unit of `given` in byte order, the debt line before the first, a unit an earlier answer's pattern covers whole
-        not asked; `text` with each answer written (`detect.add_citation_entries`), under `plan` every default taken
-        and a comment above each unit's paths. Also `{"computed", "reason", "units"}`, every unit, in the order asked;
-        `computed` false, with the stop's cause (`wire.debt_unjudged`), when that check cannot judge, and then
-        nothing asked and no list written."""
+    def _draft_debt(self, text: str, branch: str) -> tuple[str, dict[str, Any]]:
+        """`init`'s draft `text` with the debt its registries give listed (`_kept_debt`), and the record of it; `text` as it
+        is, with the stop's cause (`wire.debt_unjudged`), when the check it would give cannot judge."""
         found = self._draft_findings(text, branch)
         if isinstance(found, Diagnostic):
             return text, wire.debt_unjudged(found, wire.INIT_COMMAND)
-        findings, unregistered = found
-        units = owed.units(findings)
-        shown = [_with_unregistered(unit, unregistered) for unit in units]
-        answered = owed.Answered()
-        stake = wire.debt_stake_line(wire.DEBT_INIT_SUBJECT, shown)
-        for unit, words in zip(units, shown):
-            if owed.covered(unit, answered.patterns()):
-                continue
-            answer = given.ask(wire.debt_question(words), wire.DEBT_ANSWER, wire.debt_answer_problem,
-                               (stake,) if unit is units[0] else (), wire.debt_candidate_lines(words)).lower()
-            pattern = None
-            if answer in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):
-                pattern = given.ask(wire.debt_pattern_prompt(words, answer), wire.debt_default_pattern(words),
-                                    lambda value, unit=unit: owed.pattern_problem(value, unit))
-            answered.take(unit, answer, pattern)
-        comments = {unit.paths[0]: wire.debt_plan_comment(words) for unit, words in zip(units, shown)} if plan else None
-        return detect.add_citation_entries(text, answered.lists(), comments), \
-            {"computed": True, "reason": None, "units": shown}
+        return self._kept_debt(text, *found)
+
+    @staticmethod
+    def _kept_debt(text: str, findings: list[tuple[str, str]], unregistered: dict[str, str]) -> tuple[str, dict[str, Any]]:
+        """The configuration `text` with each file of `findings` listed in `citations.debt` (ADR-26.2.25.2), and the debt
+        record, `"unregistered"` naming each of those files that `unregistered` holds, with its Registry."""
+        debt = owed.record(findings)
+        listed = owed.listed(debt)
+        waiting = [{"path": path, "registry": unregistered[path]} for path in listed if path in unregistered]
+        return detect.add_debt(text, listed), {**debt, **({"unregistered": waiting} if waiting else {})}
 
     def _draft_findings(self, text: str, branch: str) -> tuple[list[tuple[str, str]], dict[str, str]] | Diagnostic:
-        """The check the draft `text` would give (ADR-26.2.25.2, `_judged_draft`): each finding debt takes, as
-        `(path, code)`, and each unregistered candidate of a Registry it declares, with that Registry's key
+        """The check the draft `text` would give (ADR-26.2.25.2, `_judged_draft`): each finding debt takes, and each of a file
+        not read whole (`owed.UNREAD`), as `(path, code)`, and each unregistered candidate of a Registry it declares, with that Registry's key
         (`_unregistered`); the first finding that stops the run when it cannot judge."""
         judged = self._judged_draft(text, branch, None)
         if isinstance(judged, Diagnostic):
             return judged
         outcome, state = judged
         return [(error.path, error.code) for error in outcome.errors if error.path is not None
-                and checking.debt_code(error)], self._unregistered(outcome, state, state.registries)
+                and (checking.debt_code(error) or error.code in owed.UNREAD)], \
+            self._unregistered(outcome, state, state.registries)
 
     def _unregistered(self, outcome: checking.Outcome, state: DesiredState, keys: Iterable[str]) -> dict[str, str]:
         """Each file of the working tree that the initialisation `outcome` projects for a directory Registry of `keys`
@@ -11714,8 +11666,8 @@ class Service:
         if found is None or not found.asked:
             return None
         if ended is not None and found.question == f"{ended} [y/N]":
-            raise fail("E-DECLARE-ASK", registry.path, "the input ended before every folder was answered, and nothing was "
-                       "written", f"an answer to {ended.removesuffix('.')}", "the end of input", rerun)
+            raise fail("E-DECLARE-ASK", registry.path, "the input ended before the question about the numbers in the names "
+                       "was answered, and nothing was written", f"an answer to {ended.removesuffix('.')}", "the end of input", rerun)
         return found.taken if answered_yes(answers.ask(found.question, "n", yes_no)) else None
 
     def _left_unnumbered(self, registry: Registry, files: Collection[str], held: dict[int, str],
@@ -12195,25 +12147,18 @@ class Service:
     def _debt_left_empty(self, text: str, drafting: str | None = None) -> list[str]:
         """Each `citations.debt` path the configuration `text` leaves holding no finding the gate judges (ADR-8.2,
         ADR-26.2.21: `detect` and `setup declare` write no change the gate refuses), in the order the list writes
-        them: each entry the working tree judged with `text` finds `E-DEBT-STALE` for a file present that holds none
-        (`checking.NO_DEBT_FOUND`); and each entry naming a file present that `text`'s own `citations.exclude` or
-        `citations.history` matches, `E-DEBT-STALE`'s two other reasons `tessr fix` removes. Those two are read from
-        `text`'s lists, never from the check's: until `text` lands, the default branch's lists judge a finding already
-        there (AC-393), and once they are `text`'s that file is never judged, so its entry is stale whatever it holds,
-        while a pattern the default branch holds and `text` removes leaves the entry needed. A file gone is not one: it
-        is carried over its exact rename (`_debt_renames`), or stays refused; nor is a folder, whose `next:` names its
-        files. `drafting`, the default branch when it holds no configuration, `text` then
+        them: each the working tree judged with `text` finds `E-DEBT-STALE` for a file present that holds none
+        (`checking.NO_DEBT_FOUND`). A file gone is not one: it is carried over its exact rename (`_debt_renames`), or stays
+        refused; nor is a folder, whose `next:` names its files. `drafting`, the default branch when it holds no
+        configuration, `text` then
         judged as `init`'s draft is (`_judged_draft`). None when that check cannot judge."""
         judged = self._judged_draft(text, drafting, None if drafting is not None else True)
         if isinstance(judged, Diagnostic):
             return []
         outcome, _ = judged
-        own = self._worktree_state(text)
         stale = {error.message.split(checking.STALE_LISTED, 1)[0] for error in outcome.errors
                  if error.code == "E-DEBT-STALE" and error.found == checking.NO_DEBT_FOUND}
-        return [path for path in own.citation_debt
-                if path in stale or clonefiles.is_file(self.worktree / path)
-                and (own.citation_excluded(path) or own.in_history(path))]
+        return [path for path in self._worktree_state(text).citation_debt if path in stale]
 
     def _debt_renames(self, state: DesiredState) -> list[tuple[str, str]]:
         """Each `citations.debt` path the working tree no longer holds and holds unchanged at a new path, with that
@@ -12344,8 +12289,7 @@ class Service:
         return self._links_rule(texts[REGISTRIES_FILE], self._undeclared(selected, commit)), reports
 
     def declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None,
-                         plan_only: bool, outcomes: dict[str, list[str]] | None = None,
-                         answers: list[str] | None = None, ended: str | None = None,
+                         plan_only: bool, answers: list[str] | None = None, ended: str | None = None,
                          recorded: list[str] | None = None, reused: list[str] | None = None,
                          candidates: str | None = None) -> dict[str, Any]:
         """`tessr setup declare <path> [--key] [--prefix] [--title] [--plan] [--record]` (ADR-26.2.19): `init`'s draft for the
@@ -12359,8 +12303,7 @@ class Service:
         `hooks`, as `init`'s draft does before the landing (`hooks_install`, ADR-26.2.19).
 
         Refused, before anything is written: `E-DECLARE-PATH` for a path that is no folder a registry may hold;
-        `E-DECLARE-KNOWN` for a folder already declared, its `next` the hand edit of the lists `--debt`, `--history`
-        and `--exclude` answer when given (`_hand_edit`); `E-DECLARE-MIXED` when the working tree's configuration
+        `E-DECLARE-KNOWN` for a folder already declared; `E-DECLARE-MIXED` when the working tree's configuration
         differs from the default branch's, as last fetched, by more than the registries it adds, its `next` naming the
         diff against that branch, and never while that branch holds no configuration, the working tree's file then
         being the whole draft (ADR-26.2.24.2); `E-DECLARE-PREFIX`
@@ -12368,15 +12311,12 @@ class Service:
         defect of the configuration the write would give, as `tessr setup validate --worktree` refuses it. No `next`
         of these names a key or a prefix that is taken (`_Taken`).
 
-        The debt the declaration brings (ADR-26.2.25.2 to .4, `_declared_debt`) is answered per unit by `outcomes`,
-        the command line's `--debt`, `--fix`, `--history` and `--exclude`, then by `answers`, a terminal's, as `init`
-        asks (`_Asking`, answered `{"ask"}`); under `plan_only` every unit left takes its default. With a unit left and
-        no terminal (`answers` None), refused `E-DECLARE-ASK`, nothing written; `ended`, the question a terminal's
-        input ended at, refuses it with the end of input's message, as `init` does (ADR-26.2.25.3). The entries the answers add to the
-        three lists are written with the declaration, in one write: they are the declaration's own, so the configuration
-        in flight they leave is no `E-DECLARE-MIXED` either. In that write, `debt_dropped`, each `citations.debt` entry
-        the check of the configuration written, answers included, finds paid (`_debt_left_empty`, ADR-8.2: a
-        declaration drops the entries it pays) leaves the list, so the commit its `next:` names passes.
+        The debt the declaration brings is listed in `citations.debt` in the same write, with no question (ADR-26.2.25.2,
+        `_declare_debt`): its entries are the declaration's own, so the configuration in flight they leave is no
+        `E-DECLARE-MIXED` either. In that write, `debt_dropped`, each `citations.debt` entry the check of the configuration
+        written finds paid (`_debt_left_empty`, ADR-8.2: a declaration drops the entries it pays) leaves the list, so the
+        commit its `next:` names passes. `answers`, a terminal's so far, answer the other questions, as `init`'s do
+        (`_Asking`, answered `{"ask"}`); `ended`, the question at which its input ended, refuses `E-DECLARE-ASK`.
 
         `recorded`, the command line's `--record`, each a file, relative to the repository root, that holds a number
         two files of the folder state (ADR-26.2.21): it answers that number's question, as a terminal would, so that
@@ -12400,13 +12340,13 @@ class Service:
                        f"{CANDIDATES_NAMED}, {CANDIDATES_NUMBERED} or {CANDIDATES_ALL}", sent(candidates),
                        f"{declaring.rerun(path or ROOT, key, prefix, title)} --candidates {CANDIDATES_NAMED}")
         try:
-            return self._declare_registry(path, key, prefix, title, plan_only, outcomes or {}, answers, ended,
+            return self._declare_registry(path, key, prefix, title, plan_only, answers, ended,
                                           recorded or [], reused or [], candidates)
         except _Asking as exc:
             return {"ask": exc.to_json()}
 
     def _declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None, plan_only: bool,
-                          outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None,
+                          answers: list[str] | None, ended: str | None,
                           recorded: list[str], reused: list[str], candidates: str | None) -> dict[str, Any]:
         self._declarable(path)
         single = path if path and clonefiles.is_file(self.worktree / path) else None
@@ -12440,10 +12380,8 @@ class Service:
         added = sorted(key for key in state.registries if key not in landed)
         owner = next((name for name, registry in state.registries.items()
                       if not registry.is_file and registry.path == path), None)
-        edit = self._hand_edit(outcomes)
         if owner is not None and owner in landed:
-            raise self._known(path, owner, f"{edit}, and commit that change alone on the default branch"
-                              if edit is not None else f"tessr status {operand(owner)}")
+            raise self._known(path, owner, f"tessr status {operand(owner)}")
         changes = [change for change in checking.declaration_changes(committed, {REGISTRIES_FILE: toml.loads(base)},
                                                                      added)
                    if change not in checking.OUTCOME_LISTS] if present and held else []
@@ -12457,8 +12395,7 @@ class Service:
                        f"land it or undo it, and declare again: {declaring.rerun(path, key, prefix, title, key in taken.keys, prefix in taken.prefixes)}",
                        path=REGISTRIES_FILE)
         if owner is not None:
-            landing = self._declaring_next(state, landed, remote, branch, single or path)
-            raise self._known(path, owner, f"{edit}; {landing}" if edit is not None else landing)
+            raise self._known(path, owner, self._declaring_next(state, landed, remote, branch, single or path))
         stated = declaring.root_prefix(self._candidate_paths()) if path == ROOT and single is None else None
         chosen, chosen_prefix, chosen_title = self._declaration(single or path, key, prefix, title, taken, stated)
         self._untaken(taken, chosen, chosen_prefix, single or path, title)
@@ -12477,7 +12414,7 @@ class Service:
         names = detect.NUMBERED_NAMES if candidates == CANDIDATES_NUMBERED else None
         records = {chosen: dict(self._records(given, drafted, recorded, names))}
         if candidates is None:
-            as_typed = (f"{declaring.typed(declaring.rerun(single or path, key, prefix, title), outcomes, recorded)}"
+            as_typed = (f"{declaring.typed(declaring.rerun(single or path, key, prefix, title), recorded)}"
                         + "".join(f" --reused {operand(given)}" for given in reused))
             names = self._names_taken(given, drafted, commit, records=records[chosen], ended=ended,
                                       rerun=f"to answer at a terminal: {as_typed}; to take the numbers: {as_typed} --candidates "
@@ -12485,11 +12422,10 @@ class Service:
         text, first = self._detection(declared, [chosen], text, commit, records, taken={chosen: names})
         proposed = self._worktree_state(text)
         _, reports = self._detection(proposed, [chosen], text, commit, records)
-        rerun = declaring.rerun(single or path, key, prefix, title)
-        command = declaring.typed(rerun, outcomes, recorded)
+        command = declaring.typed(declaring.rerun(single or path, key, prefix, title), recorded)
         given_reused = "".join(f" --reused {operand(given)}" for given in reused)
         typed_candidates = f" --candidates {candidates}" if candidates is not None else ""
-        unanswered = f"{declaring.typed(rerun, {}, recorded)}{given_reused}{typed_candidates}"
+        as_run = f"{command}{given_reused}{typed_candidates}"
         reports = [{**{name: value for name, value in _beside_numberings(report, numberings).items()
                        if name not in ("names", "no_entry")}, "duplicates": found["duplicates"],
                     **{name: found[name] for name in ("entry_folders", "names", "no_entry") if name in found},
@@ -12502,9 +12438,7 @@ class Service:
             if waived else ""
         if table:
             self._worktree_state(text + table)
-        text, debt, grown = self._declare_debt(text, table, chosen, path, unanswered,
-                                                f"{command}{given_reused}{typed_candidates}", plan_only, outcomes,
-                                                answers, held, branch, ended, given)
+        text, debt, grown = self._declare_debt(text, table, chosen, as_run, branch if not held else None)
         dropped = self._debt_left_empty(text + table, branch if not held else None) \
             if toml.loads(text).get("citations", {}).get("debt") else []
         text = detect.drop_citation_entries(text, "debt", set(dropped)) + table
@@ -12521,7 +12455,7 @@ class Service:
                 "horizon": horizon, "default_branch": branch,
                 "declared": {"key": chosen, "prefix": chosen_prefix, "title": chosen_title, "path": path},
                 "debt": debt, "grown": grown, "debt_dropped": dropped,
-                **({"record_next": f"{unanswered} --record <path>"}
+                **({"record_next": f"{as_run} --record <path>"}
                    if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
                 "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch,
                                                                          single or path)}
@@ -12575,7 +12509,7 @@ class Service:
         return [(number, conflicts[number][1]) for number in sorted(numbers)]
 
     def declare_global(self, path: str, key: str | None, prefix: str | None, title: str | None, column: str | None,
-                       plan_only: bool, outcomes: dict[str, list[str]] | None = None) -> dict[str, Any]:
+                       plan_only: bool) -> dict[str, Any]:
         """`tessr setup declare <file> --global [--key] [--prefix] [--title] [--column] [--plan]` (ADR-32.2.12): the
         global registry declared over the declaring file `path`, relative to the repository root. It appends the
         `[global]` and `[global.rows]` tables to the working tree's configuration, `key`, `prefix` and `title`
@@ -12586,8 +12520,7 @@ class Service:
         diff, the file it creates and its bytes (null when it exists), and the `next` that commits and lands the
         configuration, then adopts the file's rows when it holds any (null under `plan_only`, which writes nothing).
 
-        Refused, before anything is written: `E-CLI-USAGE` for a debt option, `outcomes` (ADR-26.2.25.3), which no
-        unit of a Global registry's declaration needs; `E-CONFIG-SOURCE` when neither the default branch, as last
+        Refused, before anything is written: `E-CONFIG-SOURCE` when neither the default branch, as last
         fetched, nor the working tree holds a configuration, which declares a Registry before it declares names
         (ADR-32.2.12); `E-DECLARE-PATH` for a path no declaring file may take, or a file whose
         first table holds no declaring column (`--column` names one of any table); `E-DECLARE-TAKEN` for a global
@@ -12595,12 +12528,6 @@ class Service:
         recorded; `E-DECLARE-MIXED` when the working tree's configuration differs from the default branch's by more
         than the global registry it adds, a draft the default branch does not hold yet adding to it as a second
         declaration adds to a draft (ADR-26.2.23); and every defect of the configuration the write would give."""
-        given = [f"--{answer} {operand(item)}" for answer, items in sorted((outcomes or {}).items()) for item in items]
-        if given:
-            raise fail("E-CLI-USAGE", "tessr setup declare", "--global declares the global registry, whose "
-                       "declaration brings no finding a debt option classifies",
-                       "--global without --debt, --fix, --history or --exclude", " ".join(given),
-                       f"drop them: {declaring.global_command(path, key, prefix, title, column)}")
         why = declaring.undeclarable(path)
         full = self.worktree / path
         if why is None and clonefiles.is_folder(full):
@@ -12712,101 +12639,26 @@ class Service:
                    f"{declaration(path, '--global', '--column <header>')}; if it holds none: add a table whose header row is | Name | Aliases | Meaning | "
                    f"to {file_in_next(path)}")
 
-    def _declare_debt(self, text: str, table: str, key: str, path: str, rerun: str, typed: str, plan_only: bool,
-                      outcomes: dict[str, list[str]], answers: list[str] | None, held: bool, branch: str,
-                      ended: str | None, given: _Answers) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
-        """`setup declare`'s debt (ADR-26.2.25.2 to .4): the findings of `key` in the check `text` would give with
-        `table`, the `reused` table the declaration writes after it, so that what is judged is what is written
-        (`_declared_debt`), the growth of each file already debt, and each other unit answered by `outcomes`, then by
-        `answers`; `text` with the answers written (`detect.add_citation_entries`), `table` not appended: a
-        `[citations]` table that text lacks is added at its end, and the `reused` table stays last. When that check
-        cannot judge, the stop's cause (`wire.debt_unjudged`), `typed` the command as typed. Refuses `E-CLI-USAGE` an answer
-        for a unit that needs none, or a pattern that leaves a file of a unit with findings unmatched, and
-        `E-DECLARE-ASK` a unit left unanswered with no terminal, or, `ended` naming the question, with a terminal whose
-        input ended there (ADR-26.2.25.3). `given`, the terminal's answers, of which the questions asked before
-        (`_records`) took theirs. `rerun`, the command as typed less its debt answers, `--record`, `--reused` and
-        `--candidates` kept (ADR-26.2.25.4): each route these refusals name keeps every option the owner typed."""
-        found = self._declared_debt(text + table, key, branch if not held else None)
+    def _declare_debt(self, text: str, table: str, key: str, command: str, drafting: str | None
+                      ) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
+        """`text`, the working tree's configuration with the declaration of `key`, with the debt it brings listed
+        (`_kept_debt`), the record of it, and the growth of each file already debt; `text` as it is, with the stop's cause
+        (`wire.debt_unjudged`), `command` the run's as typed, when the check it would give cannot judge. `table`, the
+        `reused` table that the declaration writes after it, is judged with it and not appended, so that it stays last."""
+        found = self._declared_debt(text + table, key, drafting)
         if isinstance(found, Diagnostic):
-            return text, wire.debt_unjudged(found, typed), []
-        units, grown, unregistered = found
-        shown = [_with_unregistered(unit, unregistered) for unit in units]
-        by_name = {unit.unit: unit for unit in units}
-        answered = owed.Answered()
-        chosen: dict[str, str] = {}
-        for option, answer in (("--debt", wire.DEBT_ANSWER), ("--fix", wire.FIX_ANSWER)):
-            for name in outcomes.get(answer, []):
-                if name not in by_name:
-                    raise fail("E-CLI-USAGE", option, f"{name} is no folder whose outcome this declaration asks",
-                               "a folder the plan asks about", f'"{name}"',
-                               f"read the folders it asks about: {rerun} --plan")
-                chosen[name] = answer
-        for option, answer in (("--history", wire.HISTORY_ANSWER), ("--exclude", wire.EXCLUDE_ANSWER)):
-            for pattern in outcomes.get(answer, []):
-                why = wildmatch.check(pattern)
-                whole = [] if why is not None else \
-                    [unit for unit in units if any(wildmatch.matches(pattern, item) for item in unit.paths)]
-                why = why or next((owed.pattern_problem(pattern, unit) for unit in whole
-                                   if owed.pattern_problem(pattern, unit) is not None), None)
-                if why is None and not whole:
-                    why = next((owed.pattern_problem(pattern, unit) for unit in units
-                                if pattern.startswith(unit.unit + "/")),
-                               f"the pattern {pattern} answers no folder whose outcome this declaration asks")
-                if why is not None:
-                    raise fail("E-CLI-USAGE", option, why,
-                               "a pattern that matches every file with findings of each folder it answers",
-                               f'"{pattern}"', f"read the folders it asks about: {rerun} --plan")
-                answered.take(whole[0], answer, pattern)
-                for unit in whole:
-                    chosen.setdefault(unit.unit, answer)
-        left = [unit for unit in units if unit.unit not in chosen and not owed.covered(unit, answered.patterns())]
-        if left and answers is None and not plan_only:
-            defaults = " ".join(flagged("--debt", unit.unit) for unit in left)
-            given = "".join(" " + flagged(f"--{answer}", name) for answer in ("debt", "fix")
-                            for name in outcomes.get(answer, []))
-            given += "".join(" " + flagged(f"--{answer}", pattern) for answer in ("history", "exclude")
-                             for pattern in outcomes.get(answer, []))
-            route = (f"to answer at a terminal: {rerun}{given}; to answer in writing, read the findings it brings: "
-                     f"{rerun}{given} --plan, then answer each folder: {rerun}{given} {defaults}")
-            if ended is not None:
-                raise fail("E-DECLARE-ASK", path, "the input ended before every folder was answered, and nothing was "
-                           "written", f"an answer to {ended}", "the end of input", route)
-            raise fail("E-DECLARE-ASK", path,
-                       f"declaring {key} gives findings in {quantity(len(left), 'folder', 'folders')} whose outcome its "
-                       "owner decides, and no terminal is here to ask",
-                       "a terminal, or an answer for each such folder", "neither", route)
-        lines = [wire.debt_growth_line(item) for item in grown]
-        stake = wire.debt_stake_line(f"declaring {key} gives", shown)
-        first = True
-        for unit, words in zip(units, shown):
-            if unit.unit in chosen:
-                if chosen[unit.unit] == wire.DEBT_ANSWER:
-                    answered.take(unit, wire.DEBT_ANSWER, None)
-                continue
-            if owed.covered(unit, answered.patterns()):
-                continue
-            answer = given.ask(wire.debt_question(words), wire.DEBT_ANSWER, wire.debt_answer_problem,
-                               (*lines, stake) if first else (), wire.debt_candidate_lines(words)).lower()
-            first = False
-            pattern = None
-            if answer in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):
-                pattern = given.ask(wire.debt_pattern_prompt(words, answer), wire.debt_default_pattern(words),
-                                    lambda value, unit=unit: owed.pattern_problem(value, unit))
-            answered.take(unit, answer, pattern)
-        return detect.add_citation_entries(text, answered.lists()), \
-            {"computed": True, "reason": None, "units": shown}, grown
+            return text, wire.debt_unjudged(found, command), []
+        findings, unregistered, grown = found
+        return *self._kept_debt(text, findings, unregistered), grown
 
     def _declared_debt(self, text: str, key: str, drafting: str | None
-                       ) -> tuple[list[owed.Unit], list[dict[str, Any]], dict[str, str]] | Diagnostic:
-        """The check `text`, the working tree's configuration with the declaration of `key`, would give
-        (ADR-26.2.25.2): the findings debt takes (C4 and C5, the Provisional id aside) that are `key`'s
-        (`checking.registries_findings`), located in a file neither excluded nor history; those in a file the tree
-        already holds as debt are its growth, one `{"path", "added", "before", "after"}` per file in path order,
-        `before` the debt findings of the file that are not `key`'s; the others, grouped in units (`owed.units`).
-        `drafting`, the default branch when it holds no configuration, the declaration then judged as `init`'s draft
-        is (`_judged_draft`), and its units hold every such finding outside the debt, `key`'s or not, as `init`'s
-        draft asks them: no configuration has judged any, so none was classified when it arose. Also each unregistered
-        candidate of `key` (`_unregistered`). The first finding that stops the run when it cannot judge."""
+                       ) -> tuple[list[tuple[str, str]], dict[str, str], list[dict[str, Any]]] | Diagnostic:
+        """The check `text`, the working tree's configuration with the declaration of `key`, would give (ADR-26.2.25.2), as
+        `(path, code)`: the findings debt takes that are `key`'s (`checking.registries_findings`), or, with `drafting`, the
+        default branch when it holds no configuration, every one, each in a file that the tree does not hold as debt; and
+        each file not read whole, wherever it is (`owed.UNREAD`). Also each unregistered candidate of `key`
+        (`_unregistered`); and `key`'s findings in a file already debt and read whole, its growth, one `{"path", "added", "before",
+        "after"}` per file in path order. The first finding that stops the run when it cannot judge."""
         judged = self._judged_draft(text, drafting, None if drafting is not None else True)
         if isinstance(judged, Diagnostic):
             return judged
@@ -12817,14 +12669,14 @@ class Service:
                     if error.path is not None and checking.debt_code(error)]
         listed = [error for error in findings if own.in_debt(error.path)]
         grown = []
-        for path in sorted({error.path for error in listed if ours(error)},
+        for path in sorted({error.path for error in listed if ours(error)} - checking.unread_files(outcome),
                            key=lambda item: item.encode("utf-8", "surrogateescape")):
             added = sum(1 for error in listed if error.path == path and ours(error))
             before = sum(1 for error in listed if error.path == path and not ours(error))
             grown.append({"path": path, "added": added, "before": before, "after": before + added})
-        return owed.units((error.path, error.code) for error in findings
-                          if (drafting is not None or ours(error)) and not own.in_debt(error.path)), grown, \
-            self._unregistered(outcome, state, [key])
+        kept = [error for error in findings if (drafting is not None or ours(error)) and not own.in_debt(error.path)]
+        unread = [error for error in outcome.errors if error.code in owed.UNREAD]
+        return [(error.path, error.code) for error in [*kept, *unread]], self._unregistered(outcome, state, [key]), grown
 
     def _declarable(self, path: str) -> None:
         """Refuse `E-DECLARE-PATH` a path that is no folder of the working tree a registry may hold (ADR-26.2.19), the
@@ -12851,23 +12703,6 @@ class Service:
         in one process."""
         listed = self.git.check("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout
         return [record.decode("utf-8", "surrogateescape") for record in listed.split(b"\0") if record]
-
-    def _hand_edit(self, outcomes: dict[str, list[str]]) -> str | None:
-        """The hand edit `E-DECLARE-KNOWN` names for a declaration run again with `--debt`, `--history` or `--exclude`
-        (ADR-26.2.19): each list's operands in the order typed, the lists in the order `debt`, `history`, `exclude`, in
-        `.tessera/registries.toml`; a folder given to `--debt` reads `each file of <folder> that holds a finding`, a
-        file or a pattern its quoted value. None when none of the three is given: `--fix` writes nothing."""
-        lists = []
-        for answer in ("debt", "history", "exclude"):
-            items = outcomes.get(answer, [])
-            if items:
-                words = [f"each file of {in_next(item, 'the folder that was typed')} that holds a finding" if answer == "debt" and clonefiles.is_folder(self.worktree / item)
-                         else pattern_in_next(item, item.split("*"), '"<what was typed>"', quotes=True) for item in items]
-                lists.append(f"{' and '.join(words)} to citations.{answer}")
-        if not lists:
-            return None
-        listed = lists[0] if len(lists) == 1 else f"{', '.join(lists[:-1])}, and {lists[-1]},"
-        return f"add {listed} in {REGISTRIES_FILE} by hand"
 
     @staticmethod
     def _known(path: str, owner: str, next_action: str) -> TesseraError:

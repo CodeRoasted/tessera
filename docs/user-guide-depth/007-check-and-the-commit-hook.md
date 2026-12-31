@@ -1575,9 +1575,11 @@ With none left the line reads `debt: 0 findings, not counted in the verdict (tes
 #### 2.4.1. When an item of `citations.debt` is stale
 
 An item of `citations.debt` is refused `E-DEBT-STALE` when it names a file that holds no finding debt takes. That
-happens when none is left, when the file is gone, or when `citations.exclude` or `citations.history` matches the file.
+happens when none is left, or when the file is gone. An item whose path `citations.exclude` or `citations.history`
+matches is never stale: it counts nothing while the pattern stands.
 The finding is located at the item's string in `.tessera/registries.toml`. An item is not stale, here or in the ignore
-list, while its file cannot be read: one that Tessera failed to read, or that `E-CHECK-BINARY` refuses.
+list, while its file cannot be read: one that Tessera failed to read, or that `E-CHECK-BINARY` refuses. Nor is an item
+of `citations.debt` whose file `E-CHECK-DEPTH` or `E-CHECK-CONFLICT` refuses.
 
 - For a file that stands, its `next:` is `tessr fix`, which deletes the item from the list, the one write `tessr fix`
   makes to the configuration: `tessr fix --plan` shows it in its diff, and `fixed:` counts it. For a file gone, the
@@ -1625,7 +1627,8 @@ Elsewhere:
   the run, under `--changed` those in the files your commit changes. Each is an item of `errors`' shape, in `check`'s
   order.
 - `--json` holds `debt_grown`, `{"base", "files"}`, whenever the tree has a base and `citations.debt` lists a file
-  (UGD-7.3).
+  (UGD-7.3). Each of `files` is `{"path", "line", "added", "before", "after"}`, `line` the first finding added. `unread`,
+  present where there is one, lists the files that could not be read whole in the base.
 - The language server shows a debt finding as a diagnostic of severity Information, with the finding's code (UGD-5).
 - The GitHub Action never counts one (UG-11).
 
@@ -2605,7 +2608,9 @@ it. So it takes everything that is staged, and would end that merge under its ow
 
 The findings a file adds are counted by identity, the ignore list's (section 3.7), against the commit's base. The base is
 the first parent for a commit, and `HEAD` for the staged or working tree. Lines are not part of the identity, so moving
-lines adds nothing, and a file moved whole is compared with its old path.
+lines adds nothing, and a file moved whole is compared with its old path. When a pattern that covered a listed file goes,
+the findings that come back are counted as added. A file that could not be read whole before the change gets a line that
+says so, in place of a count.
 
 Where a debt file adds at least one finding, `check` and the hook print one line per file, in path order, on standard
 error after the findings. On the same commit, `tessr check --tree <commit>` names it:

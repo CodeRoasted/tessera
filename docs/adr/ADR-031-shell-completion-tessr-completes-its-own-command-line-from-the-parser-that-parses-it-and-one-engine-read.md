@@ -170,10 +170,6 @@ The operands of the build at this record's base, kind by kind:
   `tessr explain stamp` answers by;
 - `folders`: `setup declare <path>`, `--kb` on `system mcp` and `kb import` (ADR-30.2.7; amended on 2026-12-14), and
   `kb merge <folder>` (ADR-38.2.1; amended on 2026-12-14);
-- `files`, too: `setup declare --debt`, `--fix`, `--history` and `--exclude` (ADR-26.2.25.3; built on 2026-11-20), each
-  naming a folder or a file the declaration brings findings into, or a pattern written from one, so the shell
-  completes the path and the user types any `**`; no engine read, since the folders that need an answer are known only
-  once the debt is computed;
 - `registry`: `status <registry>`, `mint <registry>`, `setup detect <registry>…`, `registry move|migrate
   <registry>`, `ledger reset <registry>`, `setup converge --new-ledger` (ADR-2.2), `find <registry>`;
 - `entry`: `retire <id>`, `relink <id>`, `ledger restore <id>`;

@@ -95,11 +95,15 @@ def test_ac74_a_merge_that_removes_the_one_citation_is_stopped_with_the_stale_en
 
 @pytest.mark.parametrize("key", ["history", "exclude"])
 @pytest.mark.parametrize("accepted", STALE)
-def test_ac74_a_merge_that_brings_a_pattern_over_the_file_is_stopped_with_the_stale_entry(world, accepted, key):
+def test_ac74_a_merge_that_brings_a_pattern_over_the_file_stops_for_an_item_and_not_for_debt(world, accepted, key):
     # refs: ADR-8.2
-    """A file that `citations.exclude` or `citations.history` matches holds no such Citation."""
+    """A file that `citations.exclude` or `citations.history` matches holds no Citation that an item could name; its entry of
+    `citations.debt` counts nothing under the pattern, and is no fault."""
     repo = merging(world, accepted, "E-CITE-STALE", lists=f'{key} = ["{README}"]\n')
-    assert_stopped(world, repo, STALE[accepted])
+    if accepted == "item":
+        assert_stopped(world, repo, STALE[accepted])
+    else:
+        assert_completes(world, repo)
 
 
 @pytest.mark.parametrize("accepted", STALE)

@@ -52,10 +52,6 @@ STRICT = (f'would draft cite_policy = "strict" for adr: the tree holds another n
 """The line AC-351 states for `adr` under `--plan`: the second numbering drafts its cite policy `strict` (ADR-7.2)."""
 REPORTED = ("not declared: ", "would exclude: ", STRICT)
 """The plan's lines naming a folder it does not declare, then the cite policy it drafts, before its debt line."""
-DEBT_STAKE = "debt: the registries declared above give "
-"""The start of the plan's debt line, before one question per folder holding findings (AC-394)."""
-DEBT_ASKED = ". Keep it as debt, record it as history, exclude it, or fix it? [debt]"
-"""The end of each folder's question in the plan, its default `debt`."""
 PADDED_NEXT = (f"if it means ADR-{6}, write ADR-{6}; if it is a fixture, write {IGNORE} <reason> on its line, or list "
                "its file in citations.exclude")
 """The `next:` of each padded id of the script of deliberate fixtures (AC-369)."""
@@ -163,20 +159,11 @@ class Run:
                                                     self.fix_root)).encode("utf-8")
 
 
-def without_unit(draft: str, unit: str) -> str:
-    """`draft` with the lines of `unit` deleted from `[citations] debt`, as its comment says for an answer of history
-    or exclude: the comment naming the unit, and each path below it up to the next comment or the list's end."""
-    out, skipping = [], False
-    for line in draft.splitlines(keepends=True):
-        stripped = line.strip()
-        if stripped.startswith("# "):
-            skipping = stripped.startswith(f"# {unit}: ")
-        elif not stripped.startswith('"'):
-            skipping = False
-        if not skipping:
-            out.append(line)
+def without_folder(draft: str, folder: str) -> str:
+    """`draft` with the files that `folder` holds directly taken out of `[citations] debt`, a line each."""
+    out = [line for line in draft.splitlines(keepends=True) if not re.fullmatch(rf'"{re.escape(folder)}/[^/]+",', line.strip())]
     kept = "".join(out)
-    assert kept != draft, f"the draft holds no debt comment for {unit}:\n{draft}"
+    assert kept != draft, f"the draft keeps no file of {folder} as debt:\n{draft}"
     return kept
 
 
@@ -217,8 +204,8 @@ def run_once(world: World, env: dict[str, str]) -> Run:
         plan_status = world.git(clone, "status", "--porcelain", "--untracked-files=all")
         draft = json.loads(read("init", "--plan", "--json").out)["steps"][0]["answer"]["draft"]
         (clone / ".tessera").mkdir()
-        (clone / CONFIG).write_bytes(without_unit(draft.replace(f'"{shape.HISTORY_DIR}/**"', f'"{WIDENED}"'),
-                                                  shape.HISTORY_ROOT).encode("utf-8"))
+        (clone / CONFIG).write_bytes(without_folder(draft.replace(f'"{shape.HISTORY_DIR}/**"', f'"{WIDENED}"'),
+                                                    shape.HISTORY_ROOT).encode("utf-8"))
         steps = shape.replay(clone, env)
         declaring = world.git(clone, "log", "--first-parent", "--format=%H", f"--grep={DECLARING}", f"{tip}..HEAD")
         drafted = tomllib.loads(world.git(clone, "show", f"{declaring.splitlines()[-1]}:{CONFIG}")
@@ -303,14 +290,13 @@ def test_ac351_the_plan_prints_the_drafts_lines_then_the_bytes_with_the_history_
     assert questions[:3] == ["init would ask, and this plan takes each default in brackets:",
                              "  Project name [docs-repo]", "  Scope [docs-repo] (from origin's URL)"], step.shown()
     lines = [line for line in shown.splitlines() if line not in questions]
-    stake = next((index for index, line in enumerate(lines) if line.startswith(DEBT_STAKE)), len(lines))
+    stake = next((index for index, line in enumerate(lines) if line.startswith("debt: ")), len(lines))
     assert all(line.startswith(REPORTED) for line in lines[:stake]), \
         f"the plan prints its not declared: and would exclude: lines, no drafted line and no next:\n{step.shown()}"
-    asked = lines[stake + 1:]
-    assert stake < len(lines) and asked and all(line.endswith(DEBT_ASKED) for line in asked), \
-        f"then its debt line, and one question per folder holding findings, each with the default debt:\n{step.shown()}"
-    folders = [line.split(": ", 1)[0] for line in asked]
-    assert len(set(folders)) == len(folders) and shape.HISTORY_ROOT in folders, step.shown()
+    kept = len(tomllib.loads(run.draft)["citations"]["debt"])
+    assert len(lines) == stake + 1 and lines[stake].endswith(
+        f" findings in {kept} files, would be kept as debt: counted, never blocking"), \
+        f"then its debt line alone, and no question about a finding:\n{step.shown()}"
     assert run.plan_status == "", f"the plan wrote:\n{run.plan_status}"
     assert run.drafted["citations"]["exclude"] == [WIDENED], run.drafted
     assert not any(path.startswith(shape.HISTORY_ROOT + "/") for path in run.drafted["citations"]["debt"]), run.drafted

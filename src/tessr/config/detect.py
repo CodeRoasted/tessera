@@ -1148,74 +1148,38 @@ def append_citation_excludes(text: str, patterns: list[str]) -> str:
                       "write citations.exclude by hand; report this defect")
 
 
-CITATION_LISTS = ("exclude", "history", "debt")
-"""The outcome lists under `[citations]` (ADR-7.2), in the order a table Tessera writes holds them."""
-
-
-def debt_value(paths: list[str], comments: dict[str, str] | None = None) -> str:
-    """`citations.debt` as Tessera writes it (ADR-26.2.25.1): one path per line, in byte order, inside the brackets,
-    each followed by a comma; `comments`, by path, a comment line written above that path (`init --plan`)."""
+def debt_value(paths: list[str]) -> str:
+    """`citations.debt` as Tessera writes it (ADR-26.2.25.1): one path per line, in byte order, each followed by a comma."""
     ordered = sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
-    lines = []
-    for path in ordered:
-        if comments and path in comments:
-            lines.append(f"  {comments[path]}")
-        lines.append(f"  {toml_string(path)},")
-    return "[\n" + "".join(line + "\n" for line in lines) + "]"
+    return "[\n" + "".join(f"  {toml_string(path)},\n" for path in ordered) + "]"
 
 
-def add_citation_entries(text: str, added: dict[str, list[str]], comments: dict[str, str] | None = None) -> str:
-    """`text` (a registries.toml, its line ends LF) with the entries of `added`, by list name (`CITATION_LISTS`),
-    added to `citations.<name>` (ADR-26.2.25.1, .3 and .4): a pattern appended after the list's own, in the order
-    given, one already listed not written twice; a debt path merged into the list, which is then written one path per
-    line in byte order (`debt_value`, `comments` above the paths they name). A list written in the `[citations]` table
-    or on a dotted `citations.<name>` line has its value rewritten in place, every other byte kept; a list the text
-    lacks is a line after the last key of its `[citations]` table, or a new `[citations]` table at the end, one empty
-    line before it. An inline `citations = { ... }` is refused `E-CONFIG-LAYOUT` before anything is written; the
-    result is read back."""
-    names = [name for name in CITATION_LISTS if added.get(name)]
-    if not names:
+def add_debt(text: str, paths: list[str]) -> str:
+    """`text` (a registries.toml, its line ends LF) with `paths` merged into `citations.debt` (ADR-26.2.25.1). A list written
+    in the `[citations]` table or on a dotted `citations.debt` line has its value rewritten in place, every other byte
+    kept; else it is a line after the last key of the `[citations]` table, or a new table at the end, one empty line before
+    it. An inline `citations = { ... }` is refused `E-CONFIG-LAYOUT` before anything is written; the result is read back."""
+    if not paths:
         return text
     expected = toml.loads(text)
-    lists = expected.setdefault("citations", {})
-    values: dict[str, list[str]] = {}
-    for name in names:
-        held = list(lists.get(name, []))
-        if name == "debt":
-            values[name] = sorted({*held, *added[name]}, key=lambda path: path.encode("utf-8", "surrogateescape"))
-        else:
-            values[name] = held + [pattern for at, pattern in enumerate(added[name])
-                                   if pattern not in held and pattern not in added[name][:at]]
-        lists[name] = values[name]
-    rendered = {name: debt_value(values[name], comments) if name == "debt" else _toml_value(values[name])
-                for name in names}
+    citations = expected.setdefault("citations", {})
+    citations["debt"] = sorted({*citations.get("debt", ()), *paths}, key=lambda path: path.encode("utf-8", "surrogateescape"))
+    value = debt_value(citations["debt"])
     statements = _statements(text)
     for statement in statements:
         if not statement.header and statement.path == ("citations",):
             raise _layout(REGISTRIES_FILE, "citations", "a [citations] table or dotted citations.<name> keys")
-    edits: list[tuple[int, int, str]] = []
-    table_end: int | None = None
-    for statement in statements:
-        if statement.header:
-            if statement.path == ("citations",):
-                table_end = statement.end
-            continue
-        if statement.table == ("citations",):
-            table_end = statement.end
-        if statement.path[:1] == ("citations",) and len(statement.path) == 2 and statement.path[1] in rendered:
-            edits.append((statement.value_start, statement.value_end, rendered.pop(statement.path[1])))
-    if rendered:
-        lines = "".join(f"{name} = {value}\n" for name, value in rendered.items())
-        if table_end is not None:
-            edits.append((table_end, table_end, lines))
-        else:
-            edits.append((len(text), len(text),
-                          ("" if text == "" or text.endswith("\n") else "\n") + f"\n[citations]\n{lines}"))
-    result = text
-    for start, end, replacement in sorted(edits, reverse=True):
-        result = result[:start] + replacement + result[end:]
-    return _read_back(REGISTRIES_FILE, "citations", result, expected, "the entries the answers add",
-                      "write the citations lists by hand; report this defect")
+    held = next((statement for statement in statements if not statement.header and statement.path == ("citations", "debt")), None)
+    ends = [statement.end for statement in statements
+            if (statement.path if statement.header else statement.table) == ("citations",)]
+    if held is not None:
+        result = text[:held.value_start] + value + text[held.value_end:]
+    elif ends:
+        result = f"{text[:ends[-1]]}debt = {value}\n{text[ends[-1]:]}"
+    else:
+        result = text + ("" if text == "" or text.endswith("\n") else "\n") + f"\n[citations]\ndebt = {value}\n"
+    return _read_back(REGISTRIES_FILE, "citations", result, expected, "the files kept as debt",
+                      "write citations.debt by hand; report this defect")
 
 
 def _document_block(key: str, form: DocumentForm) -> str:
