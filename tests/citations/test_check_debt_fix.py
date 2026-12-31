@@ -270,9 +270,9 @@ def test_ac389_no_file_under_tessera_or_git_holds_a_count_of_debt(world, tmp_pat
     write_lf(clone / "debt.md", f"See {ONE}.\nAnd {TWO}.\n")
     world.git(clone, "add", "debt.md")
     staged = world.tessr(clone, "check", "--tree", "staged", "--json").json()
-    assert staged["debt_grown"]["files"] == [{"path": "debt.md", "added": 1, "before": 1, "after": 2}], staged
+    assert staged["debt_grown"]["files"] == [{"path": "debt.md", "line": 2, "added": 1, "before": 1, "after": 2}], staged
     world.tessr(clone, "status")
-    marks = (b'"debt_grown"', b'"since_adoption"', b'"at_adoption"', b'debt.md (1 \xe2\x86\x92 2)')
+    marks = (b'"debt_grown"', b'"by_file"', b'debt.md (1 \xe2\x86\x92 2)')
     holding = [str(path.relative_to(clone)) for root in (clone / ".tessera", clone / ".git") if root.exists()
                for path in root.rglob("*") if path.is_file() and any(mark in path.read_bytes() for mark in marks)]
     assert holding == [], holding
