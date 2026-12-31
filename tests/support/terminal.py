@@ -96,35 +96,49 @@ handler over it, so a command it ran ignored the interrupt a test sent (tests/ha
 `preexec_fn`, which is unsafe in a process that runs threads, as the suite's does."""
 
 
-LATE_INTERRUPT = """\
-import os, signal, sys
+INTERRUPT_AT_THE_QUESTION = """\
+import builtins, os, signal, sys
 signal.signal(signal.SIGINT, signal.default_int_handler)
-from tessr.doors import doorlog
-read = doorlog.Answers._raw_line
-def late(self):
-    os.kill(os.getpid(), signal.SIGINT)
-    return read(self)
-doorlog.Answers._raw_line = late
 from tessr.doors.cli import main
+show, watch, where = builtins.print, sys.monitoring, sys.argv.pop(1)
+
+def interrupt():
+    watch.set_events(watch.DEBUGGER_ID, 0)
+    os.kill(os.getpid(), signal.SIGINT)
+
+def started(code, at):
+    dropped = code.co_filename == "<frozen importlib._bootstrap>" and code.co_name in ("cb", "remove")
+    if dropped or code.co_qualname == "Answers._raw_line":
+        interrupt()
+
+def asking(*words, **how):
+    show(*words, **how)
+    if how.get("end") == "" and how.get("flush"):
+        builtins.print = show
+        if where == "shown":
+            interrupt()
+        watch.set_events(watch.DEBUGGER_ID, watch.events.PY_START)
+
+watch.use_tool_id(watch.DEBUGGER_ID, "interrupt")
+watch.register_callback(watch.DEBUGGER_ID, watch.events.PY_START, started)
+builtins.print = asking
 sys.exit(main(sys.argv[1:]))
 """
-"""`tessr <argv>` run as `python -m tessr` runs it, SIGINT at Python's own handler whoever started the suite, with every
-answer read through `doorlog.Answers` (ADR-26.2.23) sent SIGINT by its own reader thread just before that thread's
-blocking read: the window a read in the main thread misses, a signal the C-level handler takes after Python last looked
-for one and before the read blocks. A question read any other way is not interrupted, and waits for an answer that
-never comes."""
+"""`tessr <argv>` sent one SIGINT between its question and the read of the answer. `shown`: as soon as the question is
+printed. `waiting`: in the first call after it whose exception Python drops, a function that the import system runs as it
+releases a module; where the command imports nothing there, just before the read."""
 
 
-def late_interrupted(*argv: str) -> list[str]:
-    return [sys.executable, "-c", LATE_INTERRUPT, *argv]
+def interrupted_at_the_question(where: str, *argv: str) -> list[str]:
+    return [sys.executable, "-c", INTERRUPT_AT_THE_QUESTION, where, *argv]
 
 
-def interrupted_at_prompt(world: World, cwd: Path, *argv: str) -> Streams:
-    """`tessr <argv>` under `LATE_INTERRUPT`, its standard input a pseudo-terminal that never brings a line, its
+def interrupted_at_prompt(world: World, cwd: Path, *argv: str, launcher: list[str]) -> Streams:
+    """`tessr <argv>` as `launcher` runs it, its standard input a pseudo-terminal that never brings a line, its
     standard output and error pipes: a confirmation's prompt (`ledger reset`, `ledger purge`, `setup clear`) read so
     that the interrupt sent just before its read ends the command."""
     master, slave = os.openpty()
-    proc = subprocess.Popen(late_interrupted(*argv), cwd=cwd, env=world.env, stdin=slave, stdout=subprocess.PIPE,
+    proc = subprocess.Popen(launcher, cwd=cwd, env=world.env, stdin=slave, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE)
     os.close(slave)
     if cwd not in world.clones:
@@ -150,7 +164,7 @@ class Asked:
     the text it expects; one that does not come fails with everything the terminal printed, and standard error."""
 
     def __init__(self, world: World, cwd: Path, *argv: str, launcher: tuple[str, ...] | None = None):
-        """`launcher`, the command line that runs `tessr <argv>` (`late_interrupted`); `FOREGROUND`'s by default."""
+        """`launcher`, the command line that runs `tessr <argv>`; `FOREGROUND`'s by default."""
         import termios
 
         self.master, slave = os.openpty()

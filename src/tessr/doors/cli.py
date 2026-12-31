@@ -11,6 +11,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, replace
+from importlib import import_module
 from pathlib import Path, PurePosixPath
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any, NoReturn
@@ -2043,17 +2044,20 @@ def _stdin_text(command: str, refused: str, next_action: str) -> str:
                    f"an undecodable byte at offset {exc.start}", next_action) from None
 
 
-def _typed_line() -> str | None:
-    """A confirmation's typed line, its line ending dropped (ADR-13), read so that an interrupt always ends
-    the wait (`doorlog.Answers`); None after an interrupt, which ends the command with status 130 on a line of its own,
-    nothing sent."""
+ASKING = ("ledger reset", "ledger purge", "ledger restore", "setup clear", "kb export", "init", "setup agents",
+          "setup declare", "setup converge", "draft stop")
+"""The commands that may ask a person at a terminal: `_run` loads `doorlog` for them before any request, since Python
+drops an interrupt raised while it imports."""
+
+
+def _typed_line(shown: str, question: str) -> str:
+    """The line typed in answer to `question`, asked below `shown`, its line ending dropped (ADR-13); an interrupt from
+    the first byte shown ends the command (`doorlog.Answers`), nothing sent."""
     from .doorlog import Answers
 
-    try:
-        return Answers().line().rstrip("\r\n")
-    except KeyboardInterrupt:
-        print()
-        return None
+    with Answers() as typed:
+        sys.stdout.write(shown)
+        return typed.line(question).rstrip("\r\n")
 
 
 def _reset_body(args: argparse.Namespace, plan: bool, confirm: str | None, digest: str | None) -> dict[str, Any]:
@@ -2064,16 +2068,12 @@ def _reset_body(args: argparse.Namespace, plan: bool, confirm: str | None, diges
 def _prompted_reset(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
     """The interactive confirmation: the plan computed now, then one typed line, sent with that
     plan's digest; the engine judges the line and the digest."""
-    from .doorlog import INTERRUPTED
-
     _, payload = client.request("POST", "/v1/reset", _reset_body(args, True, None, None))
     if "error" in payload:
         return _print(payload, "ledger reset", False, colour)
-    print(_human("ledger reset", payload, colour.out))
-    print(colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this reset: "), end="", flush=True)
-    typed = _typed_line()
-    if typed is None:
-        return INTERRUPTED
+    shown = _human("ledger reset", payload, colour.out)
+    typed = _typed_line(f"{shown}\n",
+                        colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this reset: "))
     _, payload = client.request("POST", "/v1/reset", _reset_body(args, False, typed, payload["digest"]))
     return _print(payload, "ledger reset", False, colour)
 
@@ -2083,12 +2083,11 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
     line, Enter for the default; a refused answer's reason on its own line, then the question again. The answers so
     far go with each request, and the last one writes the draft, or runs the chain over a draft already there, which
     asks nothing. An end of input refuses `E-INIT-ASK`, naming the question it ended at, an interrupt ends with status 130; neither writes anything."""
-    from .doorlog import INTERRUPTED, Answers
+    from .doorlog import Answers
 
     answers: list[str] = []
     body = {"preset": args.preset, "plan": False, "defaults": False, "asks": _asks_word(args, "init")}
-    typed = Answers()
-    try:
+    with Answers() as typed:
         while True:
             _, payload = client.request("POST", "/v1/init", {**body, "answers": answers})
             asked = shown_answer(payload.get("ask"))
@@ -2101,8 +2100,7 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
                 print(f"refused: {asked['refused']}")
             elif asked.get("before") is not None:
                 print(asked["before"])
-            print(f"{asked['prompt']} ", end="", flush=True)
-            line = typed.line()
+            line = typed.line(f"{asked['prompt']} ")
             if line == "":
                 print()
                 refusal = init_ask_refusal(args.preset, _question(asked["prompt"]))
@@ -2110,9 +2108,6 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
                 return refusal.exit_code
             _after_answer(asked)
             answers.append(line.rstrip("\r\n"))
-    except KeyboardInterrupt:
-        print()
-        return INTERRUPTED
 
 
 STARTS = ("init", "setup converge", "draft stop")
@@ -2134,20 +2129,17 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
     `answered`, those to put back as `returned`; any other answer, and the end of the input, send it with nobody to ask
     and the words given so far, which is refused, or by `init` goes on without them. A Ledger declared since is asked of
     apart. An interrupt ends with status 130."""
-    from .doorlog import INTERRUPTED, Answers
+    from .doorlog import Answers
 
-    done = payload.get("steps", [])
-    for step in done:
-        print(_init_step(step, False, colour, args.verbose))
-    sys.stdout.flush()
-    typed, said = Answers(), {"answered": [], "returned": []}
+    unshown = done = payload.get("steps", [])
+    typed, said = Answers(sys.stderr), {"answered": [], "returned": []}
     while "question" in payload:
-        print(f"{visible(payload['question'])} ", end="", file=sys.stderr, flush=True)
-        try:
-            line = typed.line()
-        except KeyboardInterrupt:
-            print(file=sys.stderr)
-            return INTERRUPTED
+        with typed:
+            for step in unshown:
+                print(_init_step(step, False, colour, args.verbose))
+            sys.stdout.flush()
+            unshown = []
+            line = typed.line(f"{visible(payload['question'])} ")
         if line == "":
             print(file=sys.stderr)
         if line.strip().lower() == "y":
@@ -2185,17 +2177,12 @@ def _restore_body(args: argparse.Namespace, plan: bool, confirm: str | None, dig
 def _prompted_restore(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
     """The interactive confirmation (ADR-34.2.3), as a reset's: the plan computed now, then the
     registry's key typed, sent with that plan's digest; the engine judges both."""
-    from .doorlog import INTERRUPTED
-
     _, payload = client.request("POST", "/v1/restore", _restore_body(args, True, None, None))
     if "error" in payload:
         return _print(payload, "ledger restore", False, colour)
-    print(_human("ledger restore", {**payload, "next": []}, colour.out))
-    print(colour.out.span(RED, f"type the registry's key ({visible(payload['registry'])}) to apply this restore: "), end="",
-          flush=True)
-    typed = _typed_line()
-    if typed is None:
-        return INTERRUPTED
+    shown = _human("ledger restore", {**payload, "next": []}, colour.out)
+    typed = _typed_line(f"{shown}\n",
+                        colour.out.span(RED, f"type the registry's key ({visible(payload['registry'])}) to apply this restore: "))
     _, payload = client.request("POST", "/v1/restore", _restore_body(args, False, typed, payload["digest"]))
     return _print(payload, "ledger restore", False, colour)
 
@@ -2215,7 +2202,7 @@ def _asked_agents(client: Client, args: argparse.Namespace, colour: _Colour) -> 
     `Add this to <path>? [Y/n]`, Enter for yes, an answer that is no yes or no refused with its reason and the question
     asked again; then the run with every answer. An end of input refuses `E-AGENTS-ASK`, an interrupt ends with status
     130; neither writes anything."""
-    from .doorlog import INTERRUPTED, Answers
+    from .doorlog import Answers
 
     _, payload = client.request("POST", "/v1/init", _agents_body(args, True, client.worktree))
     if "error" in payload:
@@ -2223,16 +2210,14 @@ def _asked_agents(client: Client, args: argparse.Namespace, colour: _Colour) -> 
     given = {*args.edit, *args.leave}
     edit: list[str] = []
     leave: list[str] = []
-    typed = Answers()
-    try:
+    with Answers() as typed:
         for question in payload["questions"]:
             shown = shown_answer(question)
             if question["path"] in given:
                 continue
             print(shown["diff"], end="")
             while True:
-                print(f"{shown['prompt']} ", end="", flush=True)
-                line = typed.line()
+                line = typed.line(f"{shown['prompt']} ")
                 if line == "":
                     print()
                     refusal = agents_ask_refusal(question["path"], ended=True)
@@ -2244,9 +2229,6 @@ def _asked_agents(client: Client, args: argparse.Namespace, colour: _Colour) -> 
                     break
                 print(f"refused: {why}")
             (edit if answered_yes(answer) else leave).append(question["path"])
-    except KeyboardInterrupt:
-        print()
-        return INTERRUPTED
     _, payload = client.request("POST", "/v1/init", _agents_body(args, False, client.worktree, edit, leave))
     code = _print(payload, "setup agents", False, colour)
     _notice_hook("setup agents", args, payload, client.worktree, colour)
@@ -2266,11 +2248,10 @@ def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) ->
     """`tessr setup declare` on a terminal (ADR-26.2.25.3): each folder whose debt it asks about, as `init` asks it,
     the growth lines and the debt line printed once before the first; an end of input refuses `E-DECLARE-ASK`, an
     interrupt ends with status 130; neither writes anything."""
-    from .doorlog import INTERRUPTED, Answers
+    from .doorlog import Answers
 
     answers: list[str] = []
-    typed = Answers()
-    try:
+    with Answers() as typed:
         while True:
             _, payload = client.request("POST", "/v1/declare", _declare_body(args, client.worktree, answers))
             asked = shown_answer(payload.get("ask"))
@@ -2281,8 +2262,7 @@ def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) ->
                 print(f"refused: {asked['refused']}")
             elif asked.get("before") is not None:
                 print(asked["before"])
-            print(f"{asked['prompt']} ", end="", flush=True)
-            line = typed.line()
+            line = typed.line(f"{asked['prompt']} ")
             if line == "":
                 print()
                 _, payload = client.request("POST", "/v1/declare",
@@ -2290,9 +2270,6 @@ def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) ->
                 return _print(payload, "setup declare", False, colour, args.verbose)
             _after_answer(asked)
             answers.append(line.rstrip("\r\n"))
-    except KeyboardInterrupt:
-        print()
-        return INTERRUPTED
 
 
 def _after_answer(asked: dict[str, Any]) -> None:
@@ -2315,18 +2292,12 @@ def _question(prompt: str) -> str:
 def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
     """The interactive confirmation: the plan computed now, then the typed name; the engine
     judges it and the digest."""
-    from .doorlog import INTERRUPTED
-
     _, payload = client.request("POST", "/v1/purge", _purge_body(args, True, None, None))
     if "error" in payload:
         return _print(payload, "ledger purge", False, colour)
-    print(_human("ledger purge", payload, colour.out))
-    for line in floor_notices(shown_answer(payload), colour.out):
-        print(line)
-    print(colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "), end="", flush=True)
-    typed = _typed_line()
-    if typed is None:
-        return INTERRUPTED
+    shown = "\n".join([_human("ledger purge", payload, colour.out), *floor_notices(shown_answer(payload), colour.out)])
+    typed = _typed_line(f"{shown}\n",
+                        colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "))
     _, payload = client.request("POST", "/v1/purge", _purge_body(args, False, typed, payload["digest"]))
     return _print(payload, "ledger purge", False, colour)
 
@@ -2438,17 +2409,12 @@ def _further(payload: dict[str, Any]) -> list[str]:
 def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
     """The interactive confirmation (ADR-13): the plan computed now, then the project's name typed, sent with that
     plan's digest; the engine judges both."""
-    from .doorlog import INTERRUPTED
-
     _, payload = client.request("POST", "/v1/clear", {"plan": True})
     if "error" in payload or "refusal" in payload or payload["nothing"]:
         return _print(payload, "setup clear", False, colour)
-    print(_human("setup clear", payload, colour.out))
-    print(colour.out.span(RED, f"type the project's name ({visible(payload['project'])}) to apply this clear: "), end="",
-          flush=True)
-    typed = _typed_line()
-    if typed is None:
-        return INTERRUPTED
+    shown = _human("setup clear", payload, colour.out)
+    typed = _typed_line(f"{shown}\n",
+                        colour.out.span(RED, f"type the project's name ({visible(payload['project'])}) to apply this clear: "))
     _, payload = client.request("POST", "/v1/clear", {"plan": False, "confirm": typed, "digest": payload["digest"]})
     return _cleared(client, payload, False, colour)
 
@@ -6020,6 +5986,8 @@ def _run(argv: list[str] | None, clients: list[tuple[str, Client]]) -> int:
             return _engine_status(client, args.json, colour)
         if command == "system engine stop":
             return _stop(client, args.json, colour)
+        if command in ASKING and not (args.json or args.plan) and is_terminal(sys.stdin):
+            import_module(".doorlog", __package__)
         prompted = {"ledger reset": _prompted_reset, "ledger purge": _prompted_purge, "ledger restore": _prompted_restore,
                     "setup clear": _prompted_clear}.get(command)
         if prompted is not None and not args.plan and args.confirm is None and not args.json and is_terminal(sys.stdin) \
