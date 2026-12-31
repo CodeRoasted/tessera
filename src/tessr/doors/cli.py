@@ -3432,10 +3432,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         if not payload["drafted"]:
             return f"unchanged {payload['path']}"
         debt = payload.get("debt")
-        kept = _debt_lines(debt, False)
-        judged = debt is None or debt["computed"]
-        lines = [*(kept if judged else ()), *(f"drafted {path}" for path in payload["files"]), f"default branch: {payload['default_branch']}",
-                 *_newest_horizon(payload)]
+        unjudged_debt = debt is not None and not debt["computed"]
+        lines = [*([] if unjudged_debt else _debt_lines(debt, False)), *(f"drafted {path}" for path in payload["files"]),
+                 f"default branch: {payload['default_branch']}", *_newest_horizon(payload)]
         for proposal in payload["proposals"]:
             if not proposal["declared"]:
                 lines.append(_undeclared_line(proposal))
@@ -3461,7 +3460,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                 lines.append(_strict_line(proposal))
         lines.extend(item["line"] for item in payload.get("held", ()))
         lines.extend(_one_document_lines(payload))
-        lines.extend(() if judged else kept)
+        lines.extend(_debt_lines(debt, False) if unjudged_debt else ())
         lines.extend(_numbering_line(item) for item in payload.get("numbering", ()))
         if payload["next"] is not None:
             lines.extend(_further(payload))
