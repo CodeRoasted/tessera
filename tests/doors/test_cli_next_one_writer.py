@@ -85,6 +85,7 @@ DOORS = {("doors/cli.py", "next"): "the client's painter",
          ("foundation/errors.py", "render"): "a refusal, whose line the painter writes again",
          ("foundation/errors.py", "rendered"): "a refusal, whose line the painter writes again",
          ("doors/mcp.py", "refused_start"): "another door, which writes from the top",
+         ("registries/converge.py", "_unworded"): "a question at a terminal, whose line is an edit of a file and no command",
          ("foundation/wire.py", "hook_guard"): "the shell of a hook that finds no tessr"}
 
 

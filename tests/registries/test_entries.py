@@ -15,11 +15,9 @@ from pathlib import Path
 import pytest
 
 from support.granting import mint_in
-from support.check import shim
 from support.identity import SPEC_DOC, commit, fixture
 from support.paste import paste_defects
-from support.routes import run_route
-from support.world import EXAMPLE_REGISTRIES, FORMS_REGISTRIES, index_root, local_repo_with, run_bounded, write_lf
+from support.world import EXAMPLE_REGISTRIES, FORMS_REGISTRIES, index_root, local_repo_with, write_lf
 from tessr.doors.client import Client
 from tessr.foundation.gitio import Git
 from tessr.foundation.wire import canonical_json
@@ -291,8 +289,8 @@ def test_ac26_state_matrix_committed(world):
     pending = pending_on_other_branch(world, repo)
     write_lf(repo / "docs/dec/a.md", "# a\n\nedited in place\n")
     world.git(repo, "mv", "docs/dec/b.md", "docs/dec/b2.md")
-    world.git(repo, "mv", "docs/dec/c.md", "docs/dec/c2.md")
-    write_lf(repo / "docs/dec/c2.md", "# c\n\nmoved and edited\n")
+    world.git(repo, "mv", "docs/dec/c.md", "docs/dec/c-moved.md")
+    write_lf(repo / "docs/dec/c-moved.md", "# c\n\nmoved and edited\n")
     world.git(repo, "mv", "docs/dec/d.md", "docs/dec/d2.md")
     world.git(repo, "rm", "-q", "docs/dec/e.md")
     world.commit_all(repo, "edit, move, move and edit, move, delete")
@@ -302,7 +300,7 @@ def test_ac26_state_matrix_committed(world):
         found = {entry_id: state(world, repo, entry_id, tree) for entry_id in EXPECTED}
         assert found == EXPECTED, (tree, found)
         assert state(world, repo, pending, tree) == ("E-RESOLVE-PENDING", None)
-    assert unregistered(world, repo) == ["docs/dec/c2.md"]
+    assert unregistered(world, repo) == ["docs/dec/c-moved.md"]
 
 
 def test_ac26_state_matrix_staged(world):
@@ -312,8 +310,8 @@ def test_ac26_state_matrix_staged(world):
     world.git(repo, "mv", "docs/dec/d.md", "docs/dec/d2.md")
     world.commit_all(repo, "a committed move, edited below in the index")
     world.git(repo, "mv", "docs/dec/b.md", "docs/dec/b2.md")
-    world.git(repo, "mv", "docs/dec/c.md", "docs/dec/c2.md")
-    write_lf(repo / "docs/dec/c2.md", "# c\n\nmoved and edited\n")
+    world.git(repo, "mv", "docs/dec/c.md", "docs/dec/c-moved.md")
+    write_lf(repo / "docs/dec/c-moved.md", "# c\n\nmoved and edited\n")
     write_lf(repo / "docs/dec/d2.md", "# d\n\nedited after the move\n")
     world.git(repo, "add", "docs/dec")
     world.git(repo, "rm", "-q", "--cached", "docs/dec/e.md")
@@ -329,8 +327,8 @@ def test_ac26_state_matrix_worktree(world):
     dec = repo / "docs/dec"
     write_lf(dec / "a.md", "# a\n\nedited in place\n")
     (dec / "b.md").rename(dec / "b2.md")
-    (dec / "c.md").rename(dec / "c2.md")
-    write_lf(dec / "c2.md", "# c\n\nmoved and edited\n")
+    (dec / "c.md").rename(dec / "c-moved.md")
+    write_lf(dec / "c-moved.md", "# c\n\nmoved and edited\n")
     world.git(repo, "mv", "docs/dec/d.md", "docs/dec/d2.md")
     world.commit_all(repo, "d moved")
     write_lf(dec / "d2.md", "# d\n\nedited after the move\n")
@@ -338,7 +336,7 @@ def test_ac26_state_matrix_worktree(world):
     found = {entry_id: state(world, repo, entry_id, "worktree") for entry_id in EXPECTED}
     assert found == EXPECTED, found
     assert state(world, repo, pending, "worktree") == ("E-RESOLVE-PENDING", None)
-    assert unregistered(world, repo) == ["docs/dec/c2.md"]
+    assert unregistered(world, repo) == ["docs/dec/c-moved.md"]
 
 
 def test_move_following_sees_the_root_commit_under_log_showroot_false(world):
@@ -900,22 +898,10 @@ def test_ac200_sync_records_the_followed_move_with_its_own_blob(world):
     assert state(world, repo, "DEC-3", "default") == ("bound", FLIPPED)
 
 
-# -- AC-174: adopting under a number the name contradicts -----------------------------------------------------------
+# -- AC-174: a name that the declared template numbers, and a dated one -----------------------------------------------------------
 
 RETRY = "docs/dec/DEC-5-retry-budget.md"
 TITLED = "{PREFIX}-{n}-{title}.md"
-RETRY_KEPT = ("to adopt it as DEC-5, the number its name states: mv -n docs/dec/DEC-5-retry-budget.md docs/dec/DEC-5.md "
-              "&& tessr adopt docs/dec/DEC-5.md --plan")
-"""The first choice of `E-ADOPT-NAME-NUMBER`'s `next:` for `RETRY` while no row holds 5 (ADR-5.2): the rename to the
-declared template's rendering of the number its name states, then the adoption there."""
-EXCLUDE_DEC = "if it is no record: exclude it in registries.dec.storage.exclude"
-
-
-def planned_then_adopted(stdout: str) -> tuple[str, list[str]]:
-    """The first and last two lines of a route that ran an adoption's plan, then the apply it named: the plan's row,
-    its last `next:` and the apply's row, the plan's ledger and configuration lines between them naming commits."""
-    lines = stdout.splitlines()
-    return lines[0], lines[-2:]
 
 
 def contradicted_repo(world, name: str, registries: str = FORMS_REGISTRIES, last: str = "docs/dec/DEC-28.md") -> Path:
@@ -932,47 +918,6 @@ def ledger_heads(world, repo: Path) -> str:
     return world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/")
 
 
-def test_ac174_adopting_under_a_number_the_name_contradicts_is_refused(world):
-    repo = contradicted_repo(world, "repo")
-    before = ledger_heads(world, repo)
-    for plan in ((), ("--plan",)):
-        result = world.tessr(repo, "adopt", RETRY, "docs/dec/notes.md", *plan, "--json")
-        error = result.error()
-        assert (result.code, error["code"], error["location"]) == (1, "E-ADOPT-NAME-NUMBER", RETRY), result.out
-        assert TITLED in error["message"] and "DEC-5" in error["message"] and error["found"] == "5", error
-        assert error["next"] == (f"{RETRY_KEPT}; to number every such file by its name: declare {TITLED} as "
-                                 "registries.dec.storage.file_name, which takes "
-                                 f"effect once .tessera/registries.toml lands on the default branch; {EXCLUDE_DEC}"), error
-        assert ledger_heads(world, repo) == before, f"adopt {plan}: a refused adoption moved a ledger ref"
-    text = world.tessr(repo, "adopt", RETRY, "docs/dec/notes.md")
-    assert text.err.startswith(f"tessr: error[E-ADOPT-NAME-NUMBER]: {RETRY}: the name states DEC-5 under {TITLED}, "
-                               "a template registry dec does not declare; expected no number in the name of a file "
-                               "{PREFIX}-{n}.md does not number, found 5.\n"), text.err
-    whole = world.tessr(repo, "adopt", "docs/dec", "--json")
-    assert (whole.code, whole.error()["code"]) == (1, "E-ADOPT-NAME-NUMBER"), whole.out
-    assert ledger_heads(world, repo) == before
-    alone = world.tessr(repo, "adopt", "docs/dec/notes.md", "--json")
-    assert alone.code == 0 and adopted_ids(alone.json()) == [("DEC-29", "docs/dec/notes.md")], alone.out
-
-
-def test_ac174_check_names_the_rename_the_adoption_needs_and_the_plan_for_a_name_stating_none(world):
-    """`check`'s `E-ENTRY-UNREGISTERED` for `RETRY`, whose name states a number off the declared template,
-    names the rename `E-ADOPT-NAME-NUMBER` names first, then the plan under the new name, and its message says the
-    adoption is for good; `notes.md`, whose name states none, keeps `tessr adopt <path> --plan`."""
-    repo = contradicted_repo(world, "checked")
-    findings = {item["location"]: item for item in world.tessr(repo, "check", "--json").json()["unfinished"]
-                if item["code"] == "E-ENTRY-UNREGISTERED"}
-    assert sorted(findings) == [RETRY, "docs/dec/notes.md"], findings
-    assert findings[RETRY]["next"] == RETRY_KEPT, findings[RETRY]
-    assert findings[RETRY]["message"].endswith("; adopting it gives it a number for good"), findings[RETRY]
-    assert findings["docs/dec/notes.md"]["next"] == "tessr adopt docs/dec/notes.md --plan", findings
-    (repo / "docs/dec/DEC-28.md").unlink()
-    unbound = {item["location"]: item["next"] for item in world.tessr(repo, "check", "--json").json()["unfinished"]
-               if item["code"] == "E-ENTRY-UNREGISTERED"}
-    assert unbound[RETRY] == (f"if it is that entry: tessr relink DEC-28 {RETRY}; if it is a new document: "
-                              f"{RETRY_KEPT.split(': ', 1)[1]}"), unbound
-
-
 def test_ac174_the_declared_template_numbers_it(world):
     registries = FORMS_REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "' + TITLED + '"\n')
     repo = contradicted_repo(world, "titled", registries, "docs/dec/DEC-28-twenty-eight.md")
@@ -980,36 +925,7 @@ def test_ac174_the_declared_template_numbers_it(world):
     assert result.code == 0 and adopted_ids(result.json()) == [("DEC-5", RETRY)], result.out
 
 
-def test_ac174_a_year_is_refused_too(world):
-    repo = local_repo_with(world, {"docs/dec/DEC-28.md": "# Twenty-eight\n"}, name="year")
-    write(repo, {"docs/dec/2024-roadmap.md": "# Roadmap\n"})
-    result = world.tessr(repo, "adopt", "docs/dec/2024-roadmap.md", "--json")
-    error = result.error()
-    assert (result.code, error["code"], error["found"]) == (1, "E-ADOPT-NAME-NUMBER", "2024"), result.out
-    assert "{n}-{title}.md" in error["message"] and "DEC-2024" in error["message"], error
-    assert error["next"] == NO_TEMPLATE_NEXT, error
-
-
-def test_ac174_the_hook_refuses_the_same_way(world, tmp_path):
-    repo = contradicted_repo(world, "hooked")
-    policy = FORMS_REGISTRIES + "\n[policy]\nadopt_on_commit = true\n"
-    world.write_config(repo, policy, remote="")
-    world.git(repo, "add", ".tessera/registries.toml")
-    world.git(repo, "commit", "-q", "-m", "consent to adoption on commit")
-    assert world.tessr(repo, "setup", "hooks").code == 0
-    world.git(repo, "add", RETRY)
-    before = ledger_heads(world, repo)
-    refused = run_bounded(["git", "commit", "-q", "-m", "a contradicted name"], cwd=repo,
-                          env={**world.env, **shim(tmp_path)}, capture_output=True, encoding="utf-8")
-    assert refused.returncode != 0 and f"error[E-ADOPT-NAME-NUMBER]: {RETRY}: " in refused.stderr, refused.stderr
-    assert ledger_heads(world, repo) == before, "a refused hooked adoption moved a ledger head"
-
-
 DATED_DEC = ("docs/dec/2026-08-18-v1.md", "docs/dec/2026-09-01-v2.md")
-ROADMAP = "docs/dec/2024-roadmap.md"
-NO_TEMPLATE_NEXT = ("to adopt it under the counter's next number, its name stating none: mv -n docs/dec/2024-roadmap.md "
-                    f"docs/dec/roadmap.md && tessr adopt docs/dec/roadmap.md --plan; {EXCLUDE_DEC}")
-"""The `next:` of `ROADMAP`, whose number is a year: no template, and the rename to its title alone."""
 
 
 def dated_repo(world, name: str, extra: dict[str, str] | None = None) -> Path:
@@ -1047,84 +963,6 @@ def test_ac174_a_dated_name_is_never_refused_name_number_by_any_template(world):
         assert [row.get("dated") for row in rows] == [True, True], f"{source}: {rows}"
 
 
-def test_ac174_beside_dated_files_a_year_is_refused_naming_no_template(world):
-    repo = dated_repo(world, "roadmap", {ROADMAP: "# Roadmap\n"})
-    result = world.tessr(repo, "adopt", ROADMAP, "--json")
-    error = result.error()
-    assert (result.code, error["code"], error["found"]) == (1, "E-ADOPT-NAME-NUMBER", "2024"), result.out
-    assert error["next"] == NO_TEMPLATE_NEXT, error
-
-
-def test_ac174_a_template_that_would_number_two_files_once_is_not_named(world):
-    repo = contradicted_repo(world, "twice")
-    write(repo, {"docs/dec/DEC-6-a.md": "# A\n", "docs/dec/DEC-6-b.md": "# B\n"})
-    result = world.tessr(repo, "adopt", RETRY, "--json")
-    error = result.error()
-    error = error[0] if isinstance(error, list) else error
-    assert (error["code"], error["location"], error["next"]) == ("E-ADOPT-NAME-NUMBER", RETRY,
-                                                                 f"{RETRY_KEPT}; {EXCLUDE_DEC}"), result.out
-
-
-def test_ac174_a_template_that_would_refuse_a_candidate_is_not_named(world):
-    repo = contradicted_repo(world, "refuses")
-    write(repo, {"docs/dec/DEC-0-zero.md": "# Zero\n"})
-    error = world.tessr(repo, "adopt", RETRY, "--json").error()
-    error = error[0] if isinstance(error, list) else error
-    assert (error["location"], error["next"]) == (RETRY, f"{RETRY_KEPT}; {EXCLUDE_DEC}"), error
-
-
-def test_ac174_the_first_choice_of_the_next_runs_as_printed_and_adopts_the_number_the_name_states(world, tmp_path):
-    repo = contradicted_repo(world, "kept")
-    route = world.tessr(repo, "adopt", RETRY, "--json").error()["next"]
-    ran = run_route(route, lambda command: run_bounded(["sh", "-c", command], cwd=repo,
-                                                       env={**world.env, **shim(tmp_path)}, capture_output=True,
-                                                       encoding="utf-8"))
-    assert (ran.returncode, planned_then_adopted(ran.stdout)) == (0, (
-        "would adopt DEC-5\tdocs/dec/DEC-5.md",
-        ["next: tessr adopt docs/dec/DEC-5.md", "adopted DEC-5\tdocs/dec/DEC-5.md"])), \
-        f"{route}\n{ran.stdout}{ran.stderr}"
-
-
-def test_ac174_a_number_a_row_holds_is_renamed_away_and_adopted_under_the_next_one_never_offered_its_template(
-        world, tmp_path):
-    """The loop of the second quickstart run (ADR-5.2): `check` names, for the unregistered file, the rename the
-    adoption's refusal names first, and `adopt`'s `next:` leads to an adoption, never back to `tessr adopt` of
-    the same file."""
-    repo = local_repo_with(world, {"docs/dec/DEC-5.md": "# Five\n"}, FORMS_REGISTRIES, name="taken")
-    write(repo, {"docs/dec/0005-use-kafka.md": "# Use Kafka\n"})
-    world.git(repo, "add", "docs/dec/0005-use-kafka.md")
-    renamed = ("to adopt it under the counter's next number, its name stating none: git mv docs/dec/0005-use-kafka.md "
-               "docs/dec/use-kafka.md && tessr adopt docs/dec/use-kafka.md --plan")
-    checked = world.tessr(repo, "check", "--json")
-    assert [item["next"] for item in checked.json()["unfinished"] if item["location"] == "docs/dec/0005-use-kafka.md"] \
-        == [renamed], checked.out
-    error = world.tessr(repo, "adopt", "docs/dec/0005-use-kafka.md", "--json").error()
-    assert error["next"] == f"{renamed}; {EXCLUDE_DEC}", error
-    ran = run_route(error["next"], lambda command: run_bounded(["sh", "-c", command], cwd=repo,
-                                                               env={**world.env, **shim(tmp_path)},
-                                                               capture_output=True, encoding="utf-8"))
-    assert (ran.returncode, planned_then_adopted(ran.stdout)) == (0, (
-        "would adopt DEC-6\tdocs/dec/use-kafka.md",
-        ["next: tessr adopt docs/dec/use-kafka.md", "adopted DEC-6\tdocs/dec/use-kafka.md"])), \
-        ran.stdout + ran.stderr
-
-
-def test_ac174_detect_labels_the_file(world):
-    repo = contradicted_repo(world, "detected")
-    result = world.tessr(repo, "setup", "detect", "dec", "--plan", "--json")
-    assert result.code == 0, result.out
-    proposal = next(item for item in result.json()["registries"] if item["registry"] == "dec")
-    assert proposal["file_name"] is None, f"the proposal no longer keeps the default template: {proposal}"
-    files = {row["path"]: row for row in proposal["files"]}
-    assert files[RETRY]["outcome"] == "not-numbered" and files[RETRY]["stated"] == {
-        "template": TITLED, "number": 5, "proposed": "{PREFIX}-{n}.md"}, files
-    assert files["docs/dec/notes.md"]["stated"] is None, files
-    text = world.tessr(repo, "setup", "detect", "dec", "--plan", "--verbose")
-    assert f"  {RETRY}\tnumbered 5 by {TITLED}, not by the proposed {{PREFIX}}-{{n}}.md" in text.out.splitlines(), \
-        text.out
-    assert "a template this registry does not declare" not in text.out + text.err, "AC-385 names both templates"
-
-
 # -- AC-215: a name padded where its candidate is not states its number ---------------------------------------------
 
 SPEC_REGISTRIES = """\
@@ -1147,24 +985,16 @@ PADDED_NAME = "docs/spec/SPEC-006.md"
 PADDED_TWIN = "{PREFIX}-{n:03}.md"
 
 
-def test_ac215_adopt_refuses_a_padded_name_its_twin_numbers(world):
+def test_ac215_a_padded_name_its_twin_numbers_is_taken_at_the_next_number_and_says_the_one_it_holds(world):
     repo = local_repo_with(world, {"docs/spec/SPEC-1-intro.md": "# Intro\n", "docs/spec/SPEC-2-scope.md": "# Scope\n"},
                            SPEC_TITLED, "padded")
-    assert state(world, repo, "SPEC-2", "HEAD") == ("bound", "docs/spec/SPEC-2-scope.md")
     write(repo, {PADDED_NAME: "# Six\n"})
-    before = ledger_heads(world, repo)
-    for plan in ((), ("--plan",)):
-        result = world.tessr(repo, "adopt", PADDED_NAME, *plan, "--json")
-        error = result.error()
-        assert (result.code, error["code"], error["location"]) == (1, "E-ADOPT-NAME-NUMBER", PADDED_NAME), result.out
-        assert PADDED_TWIN in error["message"] and "SPEC-6" in error["message"] and error["found"] == "6", error
-        assert (PADDED_TWIN in error["next"] and "rename" in error["next"]
-                and "registries.spec.storage.exclude" in error["next"]), error
-        assert ledger_heads(world, repo) == before, f"adopt {plan}: a refused adoption moved a ledger ref"
     detected = world.tessr(repo, "setup", "detect", "spec", "--plan", "--verbose")
     assert detected.code == 0 and detected.out.splitlines()[0] == "no change to the configuration", detected.out
-    label = f"  {PADDED_NAME}\tnumbered 6 by {PADDED_TWIN}, not by the proposed {{PREFIX}}-{{n}}-{{title}}.md"
+    label = f"  {PADDED_NAME} (holds 6)\tnumbered 6 by {PADDED_TWIN}, not by the proposed {{PREFIX}}-{{n}}-{{title}}.md"
     assert label in detected.out.splitlines(), detected.out
+    adopted = world.tessr(repo, "adopt", PADDED_NAME)
+    assert adopted.code == 0 and f"adopted SPEC-3\t{PADDED_NAME}\t(not numbered: the name holds 6)" in adopted.out, adopted.out
 
 
 def test_ac215_detect_proposes_the_padded_twin(world):

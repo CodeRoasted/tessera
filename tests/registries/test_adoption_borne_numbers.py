@@ -4,6 +4,8 @@ name bears what is judged in `test_config_borne_numbers.py`, and the rule in `te
 
 from __future__ import annotations
 
+import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -56,6 +58,7 @@ def three(world) -> tuple[Path, Path]:
     ("DOC", "docs", {5: "archive/0005-e.md", 7: "2024-01-12-doc-7.md", 9: "d9-b-report.md", 229: "0229a-t.md",
                      20250131: "20250131-x.md"}, "DOC-20250132")], ids=["one style and another", "any text"])
 def test_each_file_is_adopted_where_it_is_at_the_number_its_name_holds(world, prefix, folder, names, following):
+    # refs: AC-draft-38e81b-3
     files = {f"{folder}/{name}": f"# The document {number}\n" for number, name in names.items()}
     repo = local_repo_with(world, {**files, f"{folder}/README.md": "# About\n"}, DECLARED % (prefix, folder) + NUMBERED)
     assert bound(world, repo, "refs/tessera/alloc/d") == names
@@ -66,6 +69,7 @@ def test_each_file_is_adopted_where_it_is_at_the_number_its_name_holds(world, pr
 
 
 def test_two_names_of_one_number_give_it_to_neither(world):
+    # refs: AC-draft-38e81b-3
     repo = world.repo("two")
     world.write_config(repo, DECLARED % ("DOC", "docs") + NUMBERED, remote="")
     for name in ("0004-x.md", "DOC-004-y.md"):
@@ -77,6 +81,7 @@ def test_two_names_of_one_number_give_it_to_neither(world):
 
 
 def test_a_number_not_read_is_left_aside_and_said_once(world):
+    # refs: AC-draft-38e81b-3
     remote, a = three(world)
     write_lf(a / "docs/adr/plain.md", "# Plain\n")
     write_lf(a / QUEUE, "# Queue\n")
@@ -86,10 +91,10 @@ def test_a_number_not_read_is_left_aside_and_said_once(world):
                                                    f"{{n:03}}-{{title}}.md does not read: {QUEUE} holds 4") in words(said)
     assert f"next: {CHOICE.format(path=QUEUE)}" in words(said), words(said)
     world.git(a, "add", "-A")
-    checked = world.tessr(a, "check")
-    line, = [line for line in words(checked).splitlines() if "E-ENTRY-UNREGISTERED" in line]
-    assert checked.code == 1 and QUEUE in line and line.endswith("; its name holds 4."), words(checked)
-    assert f"next: {CHOICE.format(path=QUEUE)}" in words(checked), words(checked)
+    refusal, = world.tessr(a, "check", "--json").json()["unfinished"]
+    assert (refusal["code"], refusal["location"], refusal["next"]) == (
+        "E-ENTRY-UNREGISTERED", QUEUE, CHOICE.format(path=QUEUE)), refusal
+    assert refusal["message"].endswith("; its name holds 4"), refusal
     for n in range(51):
         write_lf(a / f"docs/adr/DOC-{100 + n}-x.md", f"# {n}\n")
     many = words(world.tessr(a, "adopt", "docs/adr"))
@@ -97,6 +102,7 @@ def test_a_number_not_read_is_left_aside_and_said_once(world):
 
 
 def test_a_file_named_by_its_own_path_is_drafted_with_the_same_words(world):
+    # refs: AC-draft-38e81b-3
     remote, a = three(world)
     write_lf(a / QUEUE, "# Queue\n")
     before = world.git(remote, "rev-parse", ADR)
@@ -106,6 +112,7 @@ def test_a_file_named_by_its_own_path_is_drafted_with_the_same_words(world):
 
 
 def test_a_file_adopted_by_its_own_path_keeps_that_number_when_the_declaration_comes_after(world):
+    # refs: AC-draft-38e81b-3
     """The four words of the name's number, 4, are nobody's then: DOC-5 is the file's."""
     remote, a = three(world)
     write_lf(a / QUEUE, "# Queue\n")
@@ -126,6 +133,7 @@ def test_a_file_adopted_by_its_own_path_keeps_that_number_when_the_declaration_c
 
 
 def test_an_entry_moved_to_another_number_is_refused_and_to_none_stays(world):
+    # refs: AC-draft-38e81b-3
     repo = local_repo_with(world, {"docs/doc003-y.md": "# Y\n"}, DECLARED % ("DOC", "docs") + NUMBERED)
     world.git(repo, "mv", "docs/doc003-y.md", "docs/doc009-y.md")
     said = world.tessr(repo, "check")
@@ -135,6 +143,20 @@ def test_an_entry_moved_to_another_number_is_refused_and_to_none_stays(world):
     assert "docs/queue.md" in ok(world.tessr(repo, "brief", "DOC-3"), "brief").out
 
 
+@pytest.mark.parametrize("name", ["DOC-3.md", "doc003-y.md"], ids=["read by the template", "read by the declaration"])
+def test_a_number_read_in_a_name_is_still_read_once_the_registry_is_one_file(world, name):
+    # refs: AC-draft-38e81b-1
+    repo = local_repo_with(world, {f"docs/adr/{name}": "# Y\n"}, DECLARED % ("DOC", "docs/adr") + NUMBERED)
+    assert bound(world, repo, "refs/tessera/alloc/d") == {3: name}, "the premise"
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('"directory"', '"file"').replace(
+        '"docs/adr"', '"docs/all.md"').replace(NUMBERED, "") + '\n[registries.d.rows]\non = "heading"\nlevel = 2\n'
+        'syntax = "{id} \u2014 {title}"\n')
+    write_lf(repo / "docs/all.md", "# All\n\n## DOC-3 \u2014 Y\n\nIts text.\n")
+    world.git(repo, "rm", "-q", f"docs/adr/{name}")
+    world.commit_all(repo, "one file for all")
+    ok(world.tessr(repo, "check"), "check")
+
+
 @pytest.mark.parametrize(("held", "stored"), [
     (("DOC-004-queue.md",), ""), (("0004-queue.rst",), ""), (("archive/004-queue.md",), 'candidates = "named"\n'),
     (("004-x.md", "004-y.md"), 'exclude = ["004-*.md"]\n'), (("img-4.png",), None),
@@ -142,6 +164,7 @@ def test_an_entry_moved_to_another_number_is_refused_and_to_none_stays(world):
     ids=["a style not read", "not markdown", "outside the naming", "two excluded", "an image", "two files",
          "three files"])
 def test_a_mint_passes_over_a_number_that_a_file_of_the_folder_holds(world, held, stored):
+    # refs: AC-draft-38e81b-2
     remote, a = three(world)
     config = configured(a, STORED, STORED + (stored or ""))
     land(world, a, "a file holds 4", {**config, **{f"docs/adr/{name}": "# Queue\n" for name in held}})
@@ -157,6 +180,7 @@ def test_a_mint_passes_over_a_number_that_a_file_of_the_folder_holds(world, held
 
 @pytest.mark.parametrize("act", ["adoption", "commit hook", "validation", "Local mode"])
 def test_every_act_passes_over_it(world, act):
+    # refs: AC-draft-38e81b-2
     if act == "Local mode":
         a = remote = local_repo_with(world, {"docs/adr/001-a.md": "# A\n", "docs/adr/002-b.md": "# B\n",
                                              "docs/adr/003-c.md": "# C\n", QUEUE: "# Queue\n"}, REGISTRIES)
@@ -184,8 +208,32 @@ def test_every_act_passes_over_it(world, act):
     assert set(bound(world, remote, ADR)) == {1, 2, 3, 5}
 
 
+def test_a_thousand_numbered_files_cost_a_mint_no_git_process(world, tmp_path):
+    # refs: AC-draft-38e81b-2
+    asked = []
+    for count in (20, 1000):
+        seed, remote = world.repo(f"seed-{count}"), world.bare(f"remote-{count}")
+        world.write_config(seed, REGISTRIES)
+        for number in range(1, count + 1):
+            write_lf(seed / f"docs/adr/{number:03}-x.md", f"# X {number}\n")
+        world.commit_all(seed, "numbered files")
+        world.git(seed, "push", "-q", str(remote), "HEAD:main")
+        clone = world.clone(remote, f"clone-{count}")
+        ok(world.tessr(clone, "setup", "converge"), "converge")
+        trace = tmp_path / f"trace-{count}"
+        ok(world.tessr(clone, "system", "engine", "stop"), "stop")
+        said = ok(world.tessr(clone, "mint", "adr", "Queue", env={"GIT_TRACE2_EVENT": str(trace)}), "mint")
+        ok(world.tessr(clone, "system", "engine", "stop"), "stop")
+        assert said.out == f"DOC-{count + 1}\tdocs/adr/{count + 1:03}-queue.md\n"
+        events = map(json.loads, trace.read_text("utf-8").splitlines())
+        asked.append(Counter(event["name"] for event in events if event["event"] == "cmd_name"))
+    assert asked[0]["push"] == 1, "the premise: the trace saw the mint"
+    assert asked[0] == asked[1]
+
+
 @pytest.mark.parametrize(("stored", "greatest"), [("", 5), (NUMBERED, 9)], ids=["the template alone", "numbered"])
 def test_a_number_held_hides_no_landed_one(world, stored, greatest):
+    # refs: AC-draft-38e81b-2
     remote, a = three(world)
     land(world, a, "by hand", {"docs/adr/DOC-004-q.md": "# Q\n", "docs/adr/005-hand.md": "# Hand\n",
                                "docs/adr/doc009-z.md": "# Z\n", **configured(a, STORED, STORED + stored)})
@@ -196,6 +244,7 @@ def test_a_number_held_hides_no_landed_one(world, stored, greatest):
 
 @pytest.mark.parametrize("committed", [True, False], ids=["committed", "not committed"])
 def test_a_file_of_the_branch_holds_its_number_and_stops_no_mint(world, committed):
+    # refs: AC-draft-38e81b-2
     _, a = three(world)
     world.git(a, "switch", "-qc", "work")
     for name in ("004-mine.md", "009-mine.md"):
@@ -209,6 +258,7 @@ def test_a_file_of_the_branch_holds_its_number_and_stops_no_mint(world, committe
 
 @pytest.mark.parametrize("moved", [True, False], ids=["its file lost its name", "it is where it was"])
 def test_a_claim_stands_while_its_file_bears_the_number(world, moved):
+    # refs: AC-draft-38e81b-2
     """Before the push of the adoption of `005-a.md`, `005-b.md` lands beside it."""
     remote, a = intact(world)
     claimed = "docs/adr/005-a.md"
@@ -224,6 +274,7 @@ def test_a_claim_stands_while_its_file_bears_the_number(world, moved):
 
 
 def test_a_file_that_lands_between_the_fetch_and_the_push_holds_its_number(world):
+    # refs: AC-draft-38e81b-2
     remote, a = intact(world)
     fresh = world.clone(remote, "fresh")
     write_lf(a / "docs/adr/0005-queue.rst", "Queue\n")

@@ -85,6 +85,13 @@ def rewound(world, rewind: bool = True, to: int = 4, **options) -> Rewound:
     return case
 
 
+def gone(number: int, removed: str, path: str) -> str:
+    """The `next:` for a number whose file the commit `removed` took away: the line that keeps it, or the file back."""
+    return then(number, f'land the line that keeps {number} from every document: [registries.adr.reused] {number} = '
+                f'"{removed}" in {CONFIG}; if you want it back: git restore --source={removed}^ -- {path} && tessr adopt '
+                f"{path} --plan", "it was written by hand and is gone for good")
+
+
 def then(number: int, claim: str = f"claim it: {CLAIM}", written: str = "it is a record written by hand") -> str:
     return (f"if tessr gave DOC-{number}, if it is a mistake or if you do not know: tessr explain E-ALLOC-LANDED; if "
             f"{written}, {claim}")
@@ -226,7 +233,7 @@ def test_the_landed_number_itself_is_given_to_no_other_document(world, act):
         assert state(world, fresh, case.remote) == before, command
     if act.endswith(".md"):
         planned = ok(world.tessr(fresh, "adopt", f"docs/adr/{act}", "--plan"), "the plan")
-        line = "would adopt DOC-7\tdocs/adr/loose.md" if act == "loose.md" else (
+        line = "would adopt DOC-8\tdocs/adr/loose.md" if act == "loose.md" else (
             "may adopt DOC-7\tdocs/adr/007-other.md\t(above this clone's ledger view at counter 6; it may have been granted)")
         assert [found for found in planned.out.splitlines() if " adopt DOC-" in found] == [line], planned.out
         assert "E-ALLOC-LANDED" not in planned.out + planned.err, planned.out + planned.err
@@ -248,12 +255,10 @@ def test_a_landed_number_that_was_removed_is_refused_until_it_is_declared_reused
     removed = land(world, case.a, "DOC-7 removed")
     case.rewind()
     fresh = case.fresh()
-    entry = f'[registries.adr.reused] 7 = "{removed}"'
-    text = refusal(case.landed, following=then(7, f"land it as reused: {entry} in {CONFIG}", "it was written by hand"))
+    text = refusal(case.landed, following=gone(7, removed, "docs/adr/007-seven.md"))
     said = world.tessr(fresh, "mint", "adr", "x")
     assert refused(said, text) is None, refused(said, text)
-    table, line = entry.split(" ", 1)
-    land(world, fresh, "7 is reused", configured(fresh, "", f"\n{table}\n{line}\n"))
+    land(world, fresh, "7 is reused", configured(fresh, "", f'\n[registries.adr.reused]\n7 = "{removed}"\n'))
     assert mint(world, fresh, "x", "y", "z") == ["DOC-5", "DOC-6", "DOC-8"]
 
 
@@ -318,8 +323,7 @@ def test_a_mistake_deleted_alone_still_refuses(world):
     landed = land(world, a, "a mistake", {"docs/adr/9000-x.md": "# A mistake\n"})
     (a / "docs/adr/9000-x.md").unlink()
     removed = land(world, a, "deleted")
-    reused = f'land it as reused: [registries.adr.reused] 9000 = "{removed}" in {CONFIG}'
-    text = refusal(landed, 9000, following=then(9000, reused, "it was written by hand"))
+    text = refusal(landed, 9000, following=gone(9000, removed, "docs/adr/9000-x.md"))
     said = world.tessr(world.clone(remote, "fresh"), "mint", "adr", "x")
     assert refused(said, text) is None, refused(said, text)
 
@@ -980,15 +984,6 @@ def test_a_shallow_clone_is_refused_at_the_oldest_commit_it_holds(world):
     boundary = land(world, case.a, "a later commit", {"README.md": "Later.\n"})
     said = world.tessr(shallow(world, case.remote), "mint", "adr", "x")
     assert refused(said, refusal(boundary)) is None, refused(said, refusal(boundary))
-
-
-def test_a_number_removed_before_a_shallow_clones_boundary_refuses_nothing(world):
-    # refs: AC-621
-    case = rewound(world, rewind=False)
-    (case.a / "docs/adr/007-seven.md").unlink()
-    land(world, case.a, "DOC-7 removed")
-    case.rewind()
-    assert mint(world, shallow(world, case.remote), "x") == ["DOC-5"]
 
 
 def test_local_mode_reads_the_local_default_branch(world):

@@ -127,7 +127,8 @@ def test_a_draft_takes_a_new_number_where_the_same_validation_adopts_a_file_that
     assert files(held.a) == ["DEC-4"], "the premise: S gave the draft DEC-4"
     world.git(held.b, "switch", "-q", "work")
     ok(world, held.b, "draft", "start")
-    write_lf(held.b / "docs/adr/DEC-4.md", "# The one that states four\n\nWritten by hand.\n")
+    title = (held.a / "docs/adr/DEC-4.md").read_text("utf-8").splitlines()[0]
+    write_lf(held.b / "docs/adr/DEC-4.md", f"{title}\n\nWritten by hand.\n")
     ok(world, held.b, "adopt", "docs/adr/DEC-4.md")
     world.git(held.b, "add", "-A")
     world.git(held.b, "commit", "-q", "--no-verify", "-m", "A file that states its number")

@@ -29,11 +29,12 @@ def removed(world, a: Path, path: str = OLD, text: str = TEXT, beside: dict[str,
 
 
 def below(world) -> tuple[Path, Path, str]:
-    """The remote, clone `a` and the commit that removed DOC-5, once DOC-7 is claimed: the counter is at 7."""
+    """The remote, clone `a` and the commit that removed DOC-5, which landed by hand below the counter, at 7: no act has
+    recorded it since."""
     remote, a = intact(world)
-    commit = removed(world, a, beside={SEVEN: SEVENTH})
+    land(world, a, "DOC-7", {SEVEN: SEVENTH})
     ok(world.tessr(a, "adopt", SEVEN), "the claim of DOC-7")
-    return remote, a, commit
+    return remote, a, removed(world, a)
 
 
 def first_ledger(world) -> tuple[Path, Path]:
@@ -90,6 +91,7 @@ def choice(line: str, *conditions: str) -> list[str]:
 @pytest.mark.parametrize("brought", [OTHER, OLD], ids=["another document", "the same document"])
 @pytest.mark.parametrize("beside", ["alone", "with the greatest", "once the greatest is claimed"])
 def test_a_removed_number_goes_to_its_own_document_alone(world, brought, beside):
+    # refs: AC-draft-38e81b-7
     """DOC-5 was removed, then DOC-7 landed. Alone, DOC-5 is below a landed number, which no act passes (AC-621), its own
     document's included."""
     remote, a = intact(world)
@@ -114,6 +116,7 @@ def test_a_removed_number_goes_to_its_own_document_alone(world, brought, beside)
 
 @pytest.mark.parametrize("way", ["a new record", "that document, edited"])
 def test_each_way_out_of_a_removed_number_runs_as_printed(world, way):
+    # refs: AC-draft-38e81b-7
     """The document is back with one word changed, its title kept."""
     remote, a, commit = below(world)
     edited = TEXT.replace("text", "word")
@@ -121,22 +124,42 @@ def test_each_way_out_of_a_removed_number_runs_as_printed(world, way):
     new, same = choice(refused(world.tessr(a, "adopt", OLD), "E-ADOPT-NUMBER-TAKEN"),
                        "if it is a new record", "if it is that document, edited")
     another = "docs/adr/another.md"
-    assert (new, same) == (f"git mv {OLD} {another} && tessr adopt {another} --plan",
-                           f"mkdir edited-DOC-5 && mv {OLD} edited-DOC-5/ && git restore --source={commit}^ -- {OLD} && "
-                           f"tessr adopt {OLD} --plan, then edit it again")
+    assert (new, same) == (f"mv -n {OLD} {another} && tessr adopt {another} --plan",
+                           f"adopt it as it was, then edit it again: mkdir edited-DOC-5 && mv {OLD} edited-DOC-5/ && git restore --source={commit}^ -- {OLD} && "
+                           f"tessr adopt {OLD} --plan")
     if way == "a new record":
-        world.git(a, "add", OLD)
         typed(world, a, new)
         assert rows(world, remote)[8] == ("active", "another.md") and rows(world, remote)[5][0] == "removed"
     else:
-        typed(world, a, same.removesuffix(", then edit it again"))
+        typed(world, a, same.removeprefix("adopt it as it was, then edit it again: "))
         assert rows(world, remote)[5] == ("active", "005-old.md")
         assert (a / "edited-DOC-5/005-old.md").read_text("utf-8") == edited
         write_lf(a / OLD, edited)
     ok(world.tessr(a, "check"), "check")
 
 
+@pytest.mark.parametrize("above", [True, False], ids=["above the counter", "below it"])
+def test_no_line_that_brings_a_removed_document_back_writes_over_a_file(world, above):
+    # refs: AC-draft-38e81b-7
+    """The author has written the document again at its place, git holds nothing of that text yet, and the line is printed."""
+    if above:
+        remote, a = intact(world)
+        removed(world, a)
+        write_lf(a / OLD, "# Old\n\nWritten again this morning.\n")
+        lines = refused(world.tessr(a, "mint", "adr", "x"), "E-ALLOC-LANDED")
+    else:
+        remote, a, _ = below(world)
+        write_lf(a / OLD, "# Old\n\nWritten again this morning.\n")
+        write_lf(a / OTHER, ANOTHER)
+        lines = refused(world.tessr(a, "adopt", OTHER), "E-ADOPT-NUMBER-TAKEN")
+    back = re.search(r"(?:mkdir [^;]*&& )?git restore [^;]*", lines)[0]
+    run_line(world, a, back.partition(" && tessr ")[0])
+    kept = [path for path in a.rglob("*.md") if "Written again this morning." in path.read_text("utf-8")]
+    assert kept, f"no file holds the author's text once this is run: {back}"
+
+
 def test_the_same_document_returns_at_another_place_and_is_edited_then(world):
+    # refs: AC-draft-38e81b-7
     remote, clone = first_ledger(world)
     write_lf(clone / "docs/adr/002-moved.md", "# 002-two\n\nIts text.\n")
     world.git(clone, "add", "docs/adr/002-moved.md")
@@ -155,6 +178,7 @@ def test_the_same_document_returns_at_another_place_and_is_edited_then(world):
 
 @pytest.mark.parametrize("back", ["its text", "its title", "neither"])
 def test_an_entry_whose_file_is_gone_is_known_by_its_text_or_its_title(world, back):
+    # refs: AC-draft-38e81b-7
     remote, a = intact(world)
     place = "docs/adr/002-two.md"
     text, same = (a / place).read_text("utf-8"), back != "neither"
@@ -197,6 +221,7 @@ syntax = "{id} — {title}"
 
 @pytest.mark.parametrize("brought", ["the same row", "another row"])
 def test_a_removed_row_goes_back_to_its_own_text_alone(world, brought):
+    # refs: AC-draft-38e81b-7
     empty, row = "# Tasks\n", "\n## TK-5 — By hand\n\nIts text.\n"
     remote = world.seeded_remote(TASKED, {"docs/tasks.md": empty})
     a = world.clone(remote, "a")
@@ -209,13 +234,14 @@ def test_a_removed_row_goes_back_to_its_own_text_alone(world, brought):
         assert "TK-5" in ok(said, "the same row").out
         return
     assert refused(said, "E-ADOPT-NUMBER-TAKEN") == (
-        "if it is a new row: change its key, then adopt it; if it is that row, edited: write it as git show "
-        f"{commit}^:docs/tasks.md prints it, adopt it, then edit it again")
+        "if it is a new row: change its key, then adopt it; if it is that row, edited: write it as this prints it, "
+        f"adopt it, then edit it again: git show {commit}^:docs/tasks.md")
 
 
 @pytest.mark.parametrize(("place", "what", "same"), [
     ("DEC-4.md", "neither", False), ("DEC-4.md", "its title", True), ("old/DEC-4.md", "its text", True)])
 def test_a_number_that_another_head_gave_goes_to_the_document_it_records(world, place, what, same):
+    # refs: AC-draft-38e81b-7
     """DEC-4 stands in a head that the Ledger lost, kept under another name; its file never landed."""
     s = stray(world)
     text = "# DEC-4 — Harbour\n\nIts text.\n"
@@ -232,6 +258,7 @@ def test_a_number_that_another_head_gave_goes_to_the_document_it_records(world, 
 
 @pytest.mark.parametrize("act", ["mint", "converge"])
 def test_the_ledger_records_what_was_removed_for_the_first_that_had_it(world, act):
+    # refs: AC-draft-38e81b-8
     """Two documents had DOC-5, one after the other, below the counter."""
     remote, a, commit = below(world)
     removed(world, a, OTHER, ANOTHER)
@@ -250,6 +277,7 @@ def horizon(world, repo: Path) -> Result:
 
 
 def test_the_horizon_frees_no_removed_number(world):
+    # refs: AC-draft-38e81b-8
     remote, a, _ = below(world)
     line = refused(horizon(world, a), "E-HORIZON-REMOVED")
     assert line == "tessr setup converge"
@@ -266,6 +294,7 @@ def test_the_horizon_frees_no_removed_number(world):
 
 @pytest.mark.parametrize("way", ["gone for good", "wanted back"])
 def test_above_the_counter_a_removed_number_stops_the_mint_and_the_horizon_with_the_same_ways_out(world, way):
+    # refs: AC-draft-38e81b-8
     remote, a = intact(world)
     commit = removed(world, a, SEVEN, SEVENTH)
     ways = (f'if it was written by hand and is gone for good, land the line that keeps 7 from every document: '
@@ -288,6 +317,7 @@ def test_above_the_counter_a_removed_number_stops_the_mint_and_the_horizon_with_
 
 @pytest.mark.parametrize("late", [False, True], ids=["excluded before the deletion", "excluded after it"])
 def test_an_excluded_file_that_is_gone_keeps_its_number_and_stops_no_mint(world, late):
+    # refs: AC-draft-38e81b-7
     remote, a = intact(world)
     declared = (a / CONFIG).read_text("utf-8")
     excluded = configured(a, 'file_name = "{n:03}-{title}.md"\n', 'file_name = "{n:03}-{title}.md"\nexclude = ["005-*.md"]\n')
@@ -309,6 +339,7 @@ def test_an_excluded_file_that_is_gone_keeps_its_number_and_stops_no_mint(world,
 
 
 def test_a_cut_clone_gives_no_number(world):
+    # refs: AC-draft-38e81b-8
     remote, a, _ = below(world)
     land(world, a, "a later commit", {"README.md": "Later.\n"})
     cut = world.root / "cut"
@@ -327,6 +358,7 @@ def test_a_cut_clone_gives_no_number(world):
 
 @pytest.mark.parametrize("first", ["the return", "the removal", "no return"])
 def test_a_return_survives_a_reset(world, first):
+    # refs: AC-draft-38e81b-8
     """Two heads after the first Ledger, which records DOC-2 removed: each gives DOC-4, and one has the return before it.
     The reset runs on the head that `first` names, and joins the other."""
     remote, a = first_ledger(world)

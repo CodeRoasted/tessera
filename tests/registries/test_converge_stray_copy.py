@@ -368,7 +368,8 @@ def test_a_lost_ledger_is_not_started_over_its_copy(world, where):
         s.land(HEAD + declared("dec", "DCN") + RULINGS, {}, "Another prefix")
     options = ("--depth=1",) if where == "depth 1" else ()
     repo = cloned(world, s.remote, "new", *options, fetched=False)
-    s.ok(repo, *OTHER)
+    if where != "depth 1":  # a clone cut there gives no number
+        s.ok(repo, *OTHER)
     refused_at(s, repo, RESTARTS, BAK, s.choice("dec-bak", s.head, floor=f" {ABOVE}"))
     before = s.held()
     asked = at_a_console(world, repo, *CONVERGE, typed="y\n")

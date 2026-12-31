@@ -36,17 +36,16 @@ EXEMPTIONS = {
  @ documents/shapes.py: prefix_of = prefix; _sections = facts.registry
  @ doors/cli.py: _links_notice_lines = notice['registry']; _shape_notice_lines = notice['registry']
  @ engine/service.py: command = key; _misnamed = state.names.key | state.registries | key; _global_only =
-   state.names.key; refusal = key; _renumber_target = registry.key; _check_count = reg.key; _move = key; _draft =
-   item['prefix'] | item['registry']; _form_next = proposed.key; _unmixed = change.relocates | change.reforms;
-   _restore = key
+   state.names.key; _renumber_target = registry.key; _check_count = reg.key; _move = key; _draft = item['prefix'] |
+   item['registry']; _form_next = proposed.key; _unmixed = change.relocates | change.reforms; _restore = key
  @ foundation/wire.py: level_next = behind['registry']
  @ kb/policy.py: read = match['prefix']
  @ recovery/purge.py: plan = key; route = key; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
  @ recovery/restore.py: of_entry = registry.key; of_name = registry.key
- @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; _name_number_error =
-   registry.key; foreign_next = registry.key; off_template_error = registry.key; _renaming = registry.prefix
- @ registries/allocator.py: floor_refusal = name | prefix; _partial_next = registry
+ @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; off_template_error =
+   registry.key; _renaming = registry.prefix
+ @ registries/allocator.py: _partial_next = registry
  @ registries/converge.py: _scan_files = registry.key; reused_error = registry.key; prefix_error = key | prefix;
    require_word = key; _ledger_actions = key
  @ registries/drafted.py: errors = line.key
@@ -158,9 +157,6 @@ EXEMPTIONS = {
  @ config/detect.py: toml_string = json.dumps(value, ensure_ascii=False)
  @ doors/client.py: named_clones = clones[:NAMED_CLONES]
  @ foundation/repair.py: bringing = git.promisors() | remotes; _allocator_remote = allocator.get('remote')
- @ registries/adoption.py: plan_adoption = _plans(state, tree, judgements, chosen, errors); plan_unregistered =
-   _plans(state, tree, judgements, chosen, []); _name_number_error = stated.template | renamed(registry, judgement,
-   path, stated)
  @ registries/converge.py: prefix_error = guard.table
 """),
     "a key that is not bare: the schema stops at one it refuses, and tests/config/test_config_strange_values.py holds it":

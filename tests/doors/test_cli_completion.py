@@ -430,7 +430,7 @@ CLOSED = {
     ("system", "hint", "--hook", ""): ["claude-code"],
     ("ledger", "reset", "adr", "--unknown", ""): ["released"],
     ("brief", "ADR-1", "--list", ""): ["cites", "cited-by", "outside-policy"],
-    ("setup", "declare", "docs", "--candidates", ""): ["named", "all"],
+    ("setup", "declare", "docs", "--candidates", ""): ["named", "numbered", "all"],
 }
 SHELL_PATHS = {("adopt", ""): "files", ("adopt", "a.md", ""): "files", ("relink", "ADR-1", ""): "files",
                ("check", "--propose", ""): "files", ("mint", "lexicon", "x", "--in", ""): "files",
