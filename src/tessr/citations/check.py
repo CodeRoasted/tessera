@@ -6288,6 +6288,7 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
     judged whole in the judged tree, as `run` judges every file a list names, and at the base, by the configuration that
     the base holds where the judged tree changes it, a file moved whole read at its old path there; the findings it adds
     are those of `added_findings`. A file that none of the base's three lists names is the change's to list, no growth.
+    One that a pattern of the base covers counts none there, and is still read there, so that one not read whole is told.
     Where the base's configuration cannot be read, as in a schema bump or a repair, `state` judges both. `debt` holds no
     finding of a file that the judged tree does not count: one not read whole, or that a pattern of its own covers.
     `{"base", "files"}`, `files` one `{"path", "line", "added", "before", "after"}` per file that adds one, in path order,
@@ -6326,7 +6327,8 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
     held = [old for old in olds.values() if present[old] is not None]
 
     def listing(judging: DesiredState | None) -> DesiredState | None:
-        return None if judging is None else replace(judging, citation_debt=tuple(held), carried=listing(judging.carried))
+        return None if judging is None else replace(judging, citation_debt=tuple(held), citation_exclude=(),
+                                                    citation_history=(), carried=listing(judging.carried))
 
     before: dict[str, Counter] = {}
     lost: set[str] = set()
@@ -6340,7 +6342,7 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
     for path, old in olds.items():
         if old in lost:
             continue
-        was = before.get(old, Counter())
+        was = Counter() if state.citation_covered(old) else before.get(old, Counter())
         added = added_findings(was, after[path])
         if added:
             grown.append({"path": path, "line": added[0][1], "added": len(added), "before": was.total(),

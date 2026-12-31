@@ -917,8 +917,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "An item of citations.debt names a file that holds no finding counted as debt: none is left, or the "
-         "file does not exist. Remove the item. An item whose path citations.exclude or citations.history matches is "
-         "no fault. An item names a file: one naming a folder is replaced by the path of each of its files that holds a finding."),
+         "file does not exist; one whose path citations.exclude or citations.history matches is no fault. Remove "
+         "the item. One naming a folder is replaced by the path of each of its files that holds a finding."),
         "docs/user-guide/015-configuration.md#1-changing-it"),
     "E-BRIEF-TERM": Code(
         EXIT_REFUSED,
