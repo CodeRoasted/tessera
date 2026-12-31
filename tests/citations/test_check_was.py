@@ -34,6 +34,49 @@ def test_a_rebased_commit_told_its_old_tip_gets_the_verdict_of_the_merge(world, 
     assert as_the_merge(here, old) == expected
 
 
+def page(*sections: tuple[str, str]) -> str:
+    """`DEC-1` in headings: each `(title, text)`."""
+    return "# DEC-1 — Rules\n" + "".join(f"\n## {title}\n\n{text}\n" for title, text in sections)
+
+
+def test_a_line_put_before_the_changes_of_its_section_gets_the_verdict_of_the_merge(world):
+    # refs: AC-640
+    """`topic` gives a section another title, gives it its own back, then cites it. `main` adds a namesake, which takes its
+    Address. The rebase puts the line first: between the two titles, the namesake alone has the title."""
+    here = desk(world)
+    quiet, beta = ("Quiet", "Text of quiet."), ("Beta", "Text two.")
+    here.land({DEC_1: page(quiet, ("Alpha", "Text one."), beta)})
+    old = here.topic({DEC_1: page(quiet, ("Gamma", "Text one."), beta)}, {DEC_1: page(quiet, ("Alpha", "Text one."), beta)},
+                     {NOTES: "It is DEC-1.alpha.\n"})
+    assert here.verdict("--tree", "HEAD") == []
+    main = here.land({DEC_1: page(("Alpha", "Another section."), quiet, ("Alpha", "Text one."), beta)})
+    here.must("switch", "-q", "-C", "topic", main)
+    here.must(*UNHOOKED, "cherry-pick", old, f"{old}~2", f"{old}~1")
+    assert [code for code, *_ in as_the_merge(here, old)] == ["E-CITE-IDENTITY"]
+
+
+CITED, OTHER = ("Alpha", "Text one."), ("Alpha", "Another section.")
+LATER = {
+    "the namesake is left alone": ("alpha", page(CITED), page(OTHER, CITED), page(OTHER, ("Omega", "Text one."))),
+    "a new section has the title and the address": ("1", BEFORE, listing("Omega.", "Beta."), listing("Alpha.", "Omega.", "Beta.")),
+    "a new section has the title": ("1", BEFORE, listing("Omega.", "Beta."), listing("Omega.", "Beta.", "Alpha."))}
+"""The Address cited, the page there, what `main` makes of it, then what the commit after the rebase does."""
+
+
+@pytest.mark.parametrize("cited, before, landed, then", LATER.values(), ids=LATER)
+def test_the_question_of_a_rebase_is_still_asked_after_the_next_commit(world, cited, before, landed, then):
+    # refs: AC-640, ADR-6.2
+    """No commit written after the rebase says what the line meant before it."""
+    here = desk(world)
+    here.land({DEC_1: before, "other.md": "Main moves.\n"})
+    old = here.topic({NOTES: f"It is DEC-1.{cited}.\n"})
+    here.land({DEC_1: landed})
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    assert [code for code, *_ in as_the_merge(here, old)] == ["E-CITE-IDENTITY"]
+    here.commit({DEC_1: then})
+    assert [code for code, *_ in here.told(old)] == ["E-CITE-IDENTITY"]
+
+
 def test_the_finding_names_the_rewrite_and_each_of_the_two_meanings(world):
     # refs: AC-640, ADR-6.2, ADR-26.2.24.7
     here, old = rebased(world)
