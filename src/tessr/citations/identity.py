@@ -1608,8 +1608,8 @@ def body_identity(git: Git, body: bytes) -> str:
 def held_once(nodes: Iterable[Any]) -> list:
     """The nodes whose Address no other one has (ADR-8.2, RUL-167.3): a Citation names one of these."""
     nodes = list(nodes)
-    held = Counter(node.address.lower() for node in nodes)
-    return [node for node in nodes if held[node.address.lower()] == 1]
+    held = Counter(node.address for node in nodes)
+    return [node for node in nodes if held[node.address] == 1]
 
 
 def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
@@ -1666,8 +1666,6 @@ class Verdict:
     """The Address and the title of each section that a line of the moves file answered for on the way."""
     namesakes: tuple[str, ...] = ()
     """The other sections of the judged tree that have the title of the one now at `broken_at`: an answer counts for none."""
-    shared: bool = False
-    """Whether the section is one of two that share an Address in the judged tree, so the form is to be repaired first."""
     copies: Callable[[SectionMove | Confirmation], int] | None = field(default=None, compare=False)
     """For a refusal that a line answers: how many times that line is added to the moves file."""
 
@@ -1762,7 +1760,7 @@ def _record(found: meaning.Stands | meaning.Asks | meaning.Absent) -> list[Any]:
     """What the titles alone tell, as the `lineage` record holds it."""
     match found:
         case meaning.Stands():
-            return ["stands", found.place, found.moved, found.unchanged]
+            return ["stands", found.place, found.moved]
         case meaning.Asks():
             return ["asks", found.version, found.place]
     return ["absent", found.proof]
@@ -2490,7 +2488,7 @@ class CitationJudge:
             return told
         held = entry.nodes.get(told.target)
         return replace(told, diagnostic=rewriting.ask(Question(
-            found, citation.path, citation.line, citation.address, line.tip, told.meaning or "",
+            found, citation.path, citation.line, citation.address, told.broken_at or citation.address, line.tip, told.meaning or "",
             None if now is None else plain.meaning if plain.diagnostic is not None and plain.kind != ASKED else now.title,
             pending.OWN_WORD if plain.kind == ASKED else None if plain.diagnostic is None else plain.diagnostic.next,
             held.address if held is not None and _is_position(held) else None)))
@@ -3017,9 +3015,9 @@ class CitationJudge:
                          if asked.place is not None for node in [self._nodes_of(entry, steps[asked.version])[asked.place]])
         if isinstance(found, meaning.Stands):
             stood = self._nodes_of(entry, steps[-1])[found.place]
-            target, title, moved, unchanged = stood.address, stood.title, found.moved, found.unchanged
+            target, title, moved = stood.address, stood.title, found.moved
         else:
-            target, title, moved, unchanged = found.to, answered[-1][1], found.answered[-1].version, False
+            target, title, moved = found.to, answered[-1][1], found.answered[-1].version
         written = self._node_at(steps[0], entry, address)
         cited = written.title if written is not None else title
         if target == address:
@@ -3038,10 +3036,9 @@ class CitationJudge:
                                     path=citation.path)
             return Verdict(citation, DROPPED, cited, node.title, None, diagnostic, node.address, node.title,
                            broken_body=node.body, answered=answered)
-        how = " unchanged" if unchanged else ""
         why = ", as the moves file records" if asked is not None else ""
         diagnostic = Diagnostic("E-CITE-STALE", citation.location,
-                                f"{address} cites {_quote(cited)}, which {step} {'moves' if under_way else 'moved'}{how} to "
+                                f"{address} cites {_quote(cited)}, which {step} {'moves' if under_way else 'moved'} to "
                                 f"{target}{why}", target, address, STALE_NEXT,
                                 rewrites=(citation.rewritten(target, _follows(entry, steps, at, bool(found.answered))),), path=citation.path)
         stale = Verdict(citation, STALE, cited, title, target, diagnostic, answered=answered)
@@ -3058,8 +3055,7 @@ class CitationJudge:
             return Verdict(citation, IDENTITY, cited, node.title, diagnostic=Diagnostic(
                 "E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(node.title)}; two sections hold {node.address} "
                 "now, so Tessera cannot tell them apart", f"one section at {node.address}", "two",
-                f"repair the form at {place_in_next(sections.refused_form(entry))}, then check again: tessr check", path=citation.path),
-                shared=True)
+                f"repair the form at {place_in_next(sections.refused_form(entry))}, then check again: tessr check", path=citation.path))
         broke = steps[asked.version + 1]
         step, there = self._step_name(broke.label, origin), self._node_at(broke, entry, node.address)
         if there is not None:
@@ -3072,10 +3068,10 @@ class CitationJudge:
         else:
             what = f"{step} removes it and no section is proven to be it"
             held = f"no section at {node.address}"
-        now, namesakes = self._now(entry, address) if node.address == address else (None, ())
-        choice = f"if the section moved: tessr fix renumber --plan {operand(address)}=<its new address>"
+        now, namesakes = self._now(entry, node.address)
+        choice = f"if the section moved: tessr fix renumber --plan {operand(node.address)}=<its new address>"
         if now is not None:
-            choice += f"; if it is the same section renamed: tessr fix confirm --plan {operand(address)}"
+            choice += f"; if it is the same section renamed: tessr fix confirm --plan {operand(node.address)}"
         choice += "; if it was taken out: take this citation out"
         if namesakes:
             choice = f"{another_title(namesakes)} first; then, {choice}"
