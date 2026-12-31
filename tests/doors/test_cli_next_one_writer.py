@@ -149,11 +149,10 @@ def test_a_cd_that_runs_nothing_is_the_start_of_a_line(text, whole):
     assert by_itself(text) is whole
 
 
-NEVER_PRINTED = {"confirm\tx1\tx1\tx1\tx1", "section\tx1\tx1\tx1\tx1x1", "x1\tx1\tx1\tx1", "x1\tx1\tx1\tx1x1", "x1\tx1\tx1x1",
-                 "x1x1\x1b[0m"}
-"""What the collector takes for a `next:` and no door prints as one, since it finds a function by its name alone: the rows of
-the moves file, and the colours of the painter itself. The painter writes words in place of a character that no line can
-show (ADR-26.2.24.14), so any other text that holds one is a defect of the package."""
+NEVER_PRINTED = {"x1x1\x1b[0m"}
+"""What the collector takes for a `next:` and no door prints as one, since it finds a function by its name alone: the colours
+of the painter itself. The painter writes words in place of a character that no line can show (ADR-26.2.24.14), so any
+other text that holds one is a defect of the package."""
 
 
 def whole_lines() -> list[str]:

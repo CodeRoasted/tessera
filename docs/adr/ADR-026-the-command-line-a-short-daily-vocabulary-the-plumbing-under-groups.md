@@ -2537,8 +2537,7 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   - **A move between modes is undone in words**, since the file always stands there: `to undo the change, put
     allocator.remote and project.default_branch back as refs/remotes/origin/main has them` (ADR-8.2).
   - **A command that moves an untracked file** is `mv -n`, which replaces no file. `git mv` refuses by itself. No
-    command that follows it may rely on its exit status, which is 0 on some systems where it moved nothing. The lines
-    that repair git's own store move files by ADR-29.2.5.
+    command that follows it may rely on its exit status, which is 0 on some systems where it moved nothing.
   - **The undo of `setup clear`** applies the clear in reverse, and git refuses it over later work: `if this clear was a
     mistake: git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> --
     .tessera/registries.toml CLAUDE.md llms.txt | git apply --index --whitespace=nowarn && tessr setup hooks`.
@@ -3659,8 +3658,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     which this amendment refuses. No command sends the request again: the engine that writes the line holds no
     command line of the door, and a request of the MCP door or of the editor is no command. So the step is no
     clause of its own. Each route names it last in its words, before its `: `, the route's command still closing
-    the clause, as `E-GIT`'s `see why git cannot read the objects of this clone, then send the request again: git
-    fsck` does; the POSIX route drops its first `then`, so that one `then` names the last step.
+    the clause; the POSIX route drops its first `then`, so that one `then` names the last step.
     - **Not chosen: the line ending on its routes alone.** It would say by its silence that the request is safe to
       send again, where the other form says in words that it is not, and a reader cannot tell that silence from a
       line that leaves the question open.
