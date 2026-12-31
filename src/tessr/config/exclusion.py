@@ -8,17 +8,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ..foundation import deal, toml
-from ..foundation.errors import in_next, key_in_next, pattern_in_next
+from ..foundation.errors import in_next, key_in_next
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
-from .config import ROOT, state_from
+from .config import state_from
 
-NAMED_AT_MOST = 3
-"""The most files that one line names."""
 _HEADER = re.compile(r"\s*\[\s*([A-Za-z0-9_-]+(?:\s*\.\s*[A-Za-z0-9_-]+)*)\s*\]\s*(?:#.*)?")
 _ANY_HEADER = re.compile(r"\s*\[")
 _KEY = re.compile(r"\s*([A-Za-z0-9_-]+(?:\s*\.\s*[A-Za-z0-9_-]+)*)\s*=(.*)")
-_PATTERN_MARKS = str.maketrans("", "", '"*[]\\')
+_PATTERN_MARKS = f"{wildmatch.MARKS}]"
 
 
 @dataclass(frozen=True)
@@ -51,16 +49,27 @@ def _places(text: str, storage: str, name: str) -> list[Place]:
     return found
 
 
-def _string(pattern: str) -> str:
-    """`pattern` as a TOML string, a literal one where it holds a backslash; empty where a stranger's name is not plain."""
-    shown = pattern_in_next(pattern.replace("\\", "\\\\").replace('"', '\\"'), [pattern.translate(_PATTERN_MARKS)], "", quotes=True)
-    return f"'{pattern}'" if shown and "\\" in pattern and "'" not in pattern else shown
+def _string(name: str, marks: str = "") -> str:
+    """`name` as a TOML string: each character that a `next:` may not show (ADR-26.2.24.14) as TOML's own escape, and each
+    of `marks` behind a backslash."""
+    if whole := in_next(name, "", quotes=True):
+        return whole if not set(marks) & set(name) else _escaped(name, marks)
+    return _escaped(name, marks)
 
 
-def _strings(names: list[str]) -> str:
-    """Each of `names`, up to `NAMED_AT_MOST`; empty for more, or where one is not plain."""
-    written = list(map(_string, names))
-    return ", ".join(written) if len(names) <= NAMED_AT_MOST and all(written) else ""
+def _escaped(name: str, marks: str) -> str:
+    written, plain = [], ""
+    for char in name:
+        if char in _PATTERN_MARKS:
+            written.append(("\\\\" if char in marks else "") + char.replace("\\", "\\\\"))
+            plain += "a"
+        elif in_next(f"a{plain}{char}a", ""):
+            written.append(char)
+            plain += char
+        else:
+            written.append(f"\\u{ord(char):04X}" if ord(char) <= 0xFFFF else f"\\U{ord(char):08X}")
+            plain += "a"
+    return f'"{"".join(written)}"'
 
 
 @dataclass(frozen=True)
@@ -102,20 +111,14 @@ class _Storage:
             else f"under [{key_in_next(self.home.table)}] in {REGISTRIES_FILE}"
 
 
-def _patterns(names: list[str], kept: set[str], root: str) -> str:
-    """The patterns that take out the files at `names`, below the storage path `root`, and none of `kept`: their one folder,
-    where it holds none of `kept`, else each name, else the words that ask for each. A name that a pattern reads otherwise is
-    never left to the reader."""
-    folder, literals = names[0].rpartition("/")[0], list(map(wildmatch.literal, names))
+def _patterns(names: list[str], kept: set[str]) -> str:
+    """The patterns that take out the files at `names` and none of `kept`: their one folder, where it holds none of `kept`,
+    else each name."""
+    folder = names[0].rpartition("/")[0]
     if len(names) > 1 and folder and all(name.startswith(f"{folder}/") for name in names) \
-            and not any(name.startswith(f"{folder}/") for name in kept) and (whole := _string(f"{wildmatch.literal(folder)}/**")):
-        return whole
-    if named := _strings(literals):
-        return named
-    escaped = [shown for name, literal in zip(names, literals) if literal != name and (shown := _string(literal))]
-    below = "" if root == ROOT else f" relative to {in_next(root, 'the storage path')}"
-    others = [f"the path of each{' other' if escaped else ''}{below}"] if len(escaped) < len(names) else []
-    return ", ".join([*escaped, *others])
+            and not any(name.startswith(f"{folder}/") for name in kept):
+        return f'{_string(folder, wildmatch.MARKS)[:-1]}/**"'
+    return ", ".join(_string(name, wildmatch.MARKS) for name in names)
 
 
 @deal.pre(lambda text, key, asked, standing: bool(asked) and set(asked) <= {path for path, entry in standing.items() if not entry},
@@ -130,11 +133,9 @@ def words(text: str, key: str, asked: list[str], standing: Mapping[str, bool]) -
     names, include = list(map(registry.locator, asked)), set(declared.get("include", ()))
     listed = [name for name in names if name in include]
     storage = _Storage.read(text, key, declared, ["exclude", *(["include"] if listed else [])])
-    patterns = _patterns(names, {*map(registry.locator, standing), *include} - set(names), registry.path)
+    patterns = _patterns(names, {*map(registry.locator, standing), *include} - set(names))
     said = []
     if listed:
-        taken = _strings(listed)
-        said.append(f"take {taken} out of {storage.named('include')}" if taken else
-                    f"take those that {storage.named('include')} lists out of it")
+        said.append(f"take {', '.join(map(_string, listed))} out of {storage.named('include')}")
     said.append(f"add {patterns} to {storage.named('exclude')}" if "exclude" in declared else storage.begun("exclude", patterns))
     return f"{' and '.join(said)} {storage.where}"

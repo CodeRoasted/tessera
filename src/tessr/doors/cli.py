@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Iterable, NoReturn
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
 from ..foundation import clonefiles, deal, wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, pattern_in_next, plain, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, asked_by, branch_in_next, fail, file_operand, in_next, literal, operand, pattern_in_next, plain, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
@@ -4384,8 +4384,8 @@ def unregistered_notices(items: list[dict[str, Any]], paint: _Paint) -> list[str
     """The notices on the files with no number that a change does not add (ADR-8.2), one for the files of a Registry that one
     `next:` asks about."""
     asked: dict[tuple[str, str], list[str]] = {}
-    for item in items:
-        asked.setdefault((item["registry"], item["next"]), []).append(item["path"])
+    for item, at in zip(items, asked_by([item["next"] for item in items])):
+        asked.setdefault((item["registry"], items[at]["next"]), []).append(item["path"])
     return [f"tessr: {paint.notice('unregistered')}: {quantity(len(paths), 'file', 'files')} of {key} "
             f"{'has' if len(paths) == 1 else 'have'} no number: {', '.join(paths)}\n{paint.next(then, '  ')}"
             for (key, then), paths in asked.items()]

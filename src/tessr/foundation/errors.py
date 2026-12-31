@@ -1797,17 +1797,26 @@ def sent(value: object) -> str:
     return literal(value) if isinstance(value, str) else json.dumps(value)
 
 
-ASKS_OF_ALL = "if all are records of "
-"""How the one line that asks about several files begins (ADR-26.2.24.7)."""
+ASKS_OF_ONE, ASKS_OF_ALL = "if it is a record of ", "if all are records of "
+"""How the line that asks about one file with no number begins, and the one that asks about several (ADR-26.2.24.7)."""
+
+
+def asked_by(nexts: list[str]) -> list[int]:
+    """For each of `nexts`, the place of the one that asks its question: itself, or for a file with no number the one that asks
+    about every such file of the Registry (ADR-26.2.24.7)."""
+    def registry(then: str, head: str) -> str | None:
+        return re.split(r"[:,]", then.removeprefix(head), maxsplit=1)[0] if then.startswith(head) else None
+
+    last = {key: at for at, then in enumerate(nexts) if (key := registry(then, ASKS_OF_ALL)) is not None}
+    return [last.get(key, at) if (key := registry(then, ASKS_OF_ONE)) is not None else at for at, then in enumerate(nexts)]
 
 
 def rendered(errors: dict[str, Any] | list[dict[str, Any]], command: str | None = None) -> str:
     """The wire's errors, one error or a list, rendered in the one message shape, one after another; a line that asks about
     several files is printed once, after the last of them (ADR-26.2.24.7)."""
     listed = errors if isinstance(errors, list) else [errors]
-    last = {error["next"]: at for at, error in enumerate(listed) if error["next"].startswith(ASKS_OF_ALL)}
-    return "\n".join(Diagnostic.from_json(error).render(command, last.get(error["next"], at) != at)
-                     for at, error in enumerate(listed))
+    speaks = asked_by([error["next"] for error in listed])
+    return "\n".join(Diagnostic.from_json(error).render(command, speaks[at] != at) for at, error in enumerate(listed))
 
 
 ENGINE_S_OWN = frozenset({"E-ENGINE-UNREACHABLE", "E-ENGINE-VERSION", "E-ENGINE-LOST", "E-ENGINE-STOP",

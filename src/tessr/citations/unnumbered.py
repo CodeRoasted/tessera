@@ -12,7 +12,7 @@ from ..config.config import Compared, DesiredState, Registry
 from ..config.template import NOT_NUMBERED
 from ..documents.rows import HEADING
 from ..foundation import deal, toml
-from ..foundation.errors import ASKS_OF_ALL, Diagnostic, adoption, file_in_next, in_next, key_in_next
+from ..foundation.errors import ASKS_OF_ALL, ASKS_OF_ONE, Diagnostic, adoption, file_in_next, in_next, key_in_next
 from ..foundation.gitio import Git
 from ..foundation.landing import after_fetch
 from ..registries.adoption import storage_changes, unread_next
@@ -20,8 +20,8 @@ from ..registries.entries import Judgement
 from ..registries.index import DerivedIndex
 from ..registries.trees import CommitTree, Tree
 
-EACH_ALONE = 3
-"""How many refused files of one Registry have a line each: with one more, one line speaks for all of them."""
+NAMED_AT_MOST = 3
+"""The most files that one adoption names: more are named by their folder."""
 SAME_COMMIT = ", in the same commit"
 
 
@@ -81,8 +81,9 @@ def added(state: DesiredState, compared: Compared | None, registry: Registry, me
 @dataclass(frozen=True)
 class _Asking:
     """What the lines of one Registry's files say: `text` its configuration, `standing` each document that it reads with
-    whether it is an Entry's, final or Provisional, `landed` the Registry as the Default branch declares it, None where it declares none, and `moves` whether
-    what the Default branch says of its storage keeps an adoption waiting (`storage_changes`)."""
+    whether it is an Entry's, final or Provisional, `landed` the Registry as the Default branch declares it, None where it
+    declares none, and `moves` whether what the Default branch says of its storage keeps an adoption waiting
+    (`storage_changes`)."""
 
     registry: Registry
     text: str
@@ -105,7 +106,7 @@ class _Asking:
 
     def adopted(self, members: Sequence[str], refused: bool) -> tuple[str, str]:
         """What stands between "a record" and the adoption, and the adoption of `members`: what it waits for."""
-        plan = adoption(*members) if len(members) <= exclusion.NAMED_AT_MOST else adoption(self.registry.path)
+        plan = adoption(*members) if len(members) <= NAMED_AT_MOST else adoption(self.registry.path)
         if refused and self.moves:
             it = file_in_next(members[0]) if len(members) == 1 else "them"
             back = "it" if len(members) == 1 else "them"
@@ -123,7 +124,7 @@ class _Asking:
         if item.error.next != adoption(item.member):
             return f"{item.error.next}; if it is no record {self.record}: {self.excluded([item.member])}{same}"
         waits, plan = self.adopted([item.member], item.refused)
-        return f"if it is a record {self.record}{waits}: {plan}; if it is not: {self.excluded([item.member])}{same}"
+        return f"{ASKS_OF_ONE}{key_in_next(self.registry.key)}{waits}: {plan}; if it is not: {self.excluded([item.member])}{same}"
 
     def all(self, items: Sequence[Unnumbered]) -> str:
         members, refused = [item.member for item in items], items[0].refused
@@ -133,11 +134,11 @@ class _Asking:
                 "if some are: adopt those by name, and exclude the others")
 
     def lines(self, items: Sequence[Unnumbered]) -> dict[str, str]:
-        """The line of each of `items`, all refused or all told, by its location: a name that holds a number has its own."""
-        together = [item for item in items if self.registry.unread(item.member) is None]
-        alone = len(together) == 1 or bool(items) and items[0].refused and len(together) <= EACH_ALONE
-        shared = "" if alone or not together else self.all(together)
-        return {item.location: self.one(item) if alone or item not in together else shared for item in items}
+        """The line of each of `items`, all refused or all told, by its location: of several that ask the same question, the
+        last asks it of all of them."""
+        said = {item.location: self.one(item) for item in items}
+        together = [item for item in items if said[item.location].startswith(ASKS_OF_ONE)]
+        return {**said, together[-1].location: self.all(together)} if len(together) > 1 else said
 
 
 @deal.ensure(lambda _: {error.location for error in _.result[0]} | {item["path"] for item in _.result[1]}
