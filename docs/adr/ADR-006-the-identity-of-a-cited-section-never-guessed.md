@@ -435,7 +435,7 @@ stopped for editing a section nobody cites.
       of the rewritten branches hold such lines` after a rebase. The command is then one `git diff` for each, joined by
       `&&`.
     - The `post-rewrite` hook, the commit hook of a squash and `check` print it, on a pass too, and while the lines of a
-      squash are kept as written (below). The commit hook prints it after a `git reset` too (below).
+      squash are kept as written (below).
   - **The rewritten commits** are the commits of the Judged tree's history that neither O nor the Default branch holds.
     Where the Default branch holds the Judged tree's own commit, they are those that O does not hold. For a squash not
     yet committed, N is the Judged tree itself.
@@ -444,10 +444,9 @@ stopped for editing a section nobody cites.
     the author put back. One changed line is asked about: a committed line that has again the bytes that an earlier
     commit of O's own gave it (above). Git, bringing an old line back, and an author, writing it again, leave the same
     tree. He is asked which section he meant, and to leave the line keeps it.
-  - **O is told, never guessed.** Three things tell it: `--was <commit>`, which a person or the `post-rewrite` hook
-    gives (ADR-26.2.18), the file `SQUASH_MSG`, which `git merge --squash` writes in the worktree's git directory, and,
-    for the commit hook alone, the step back that a `git reset` leaves in the branch's reflog (below). Told nothing,
-    `check` reads N as it stands.
+  - **O is told, never guessed.** Two things tell it: `--was <commit>`, which a person or the `post-rewrite` hook
+    gives (ADR-26.2.18), and the file `SQUASH_MSG`, which `git merge --squash` writes in the worktree's git directory.
+    Told nothing, `check` reads N as it stands.
     - **`SQUASH_MSG`** counts when its first line is `Squashed commit of the following:`, since `git rebase -i` leaves
       another text under that name. The heads of the commits its `commit <id>` lines name are each an O. It is read for
       the staged tree and the working tree, and not while a merge is in progress, nor by the `pre-merge-commit` hook,
@@ -476,104 +475,12 @@ stopped for editing a section nobody cites.
       of a shape in one file, each written by the same commit, they hold one work: the lines are judged, and the finding
       names the first in the order of their ids. Any other shape that two of them hold in one file is told by neither,
       so no order of the tips changes an answer; the notice above says so.
-  - **A commit after a `git reset` is told, never refused.** `git reset --soft HEAD~3`, a new item, a commit: the lines
-    of the old commits and the item now enter together, and no history says that the line came first. The commit hook
-    tells each line that this commit writes, that is one of O's unchanged, and that a check told nothing passes:
-
-    ```
-    tessr: notice[rewrite]: notes.md:1:10: DEC-1.1 cited "Alpha." in 3b39d9071108, which you left, and cites "New." in this commit
-      next: if you meant "Alpha.": write DEC-1.2; if you meant "New.": nothing to do
-    tessr: the commit is not stopped, and no later check repeats this: settle it before your next commit or rebase, which can move the addresses above
-    ```
-
-    - **It never stops the commit.** A squash has a file under which its author says "I meant the new one". A reset
-      leaves none, so a refusal would lock in the author who did. The last line is left out where another finding
-      refuses the commit.
-    - **What it cannot read, it says is not checked, and the commit goes on.** This holds for any error met while the
-      hook looks for the commits left or judges their lines: a reflog the user cannot read, a commit or a file the clone
-      no longer holds, a git command that fails. A clone that keeps no reflog is no error.
-
-      ```
-      tessr: notice[rewrite]: what a git reset may have moved is not checked: .git/logs/HEAD: Permission denied
-        next: if you reset this branch: tessr check --was <the commit you left>
-      ```
-
-      The text after the last colon names what could not be read and the error. Where the two reflogs prove the step
-      back, the `next:` names the commit left. Where the branch's own reflog cannot be read, `<the commit you left>`
-      stays, whatever the reflog of `HEAD` shows: a `git switch` writes the same step there.
-    - **It names what to write in that line, and no command.** `tessr fix --was` reads the whole old work. It would also
-      rewrite a line told by an earlier part and kept, and one not committed yet, which nobody has been asked about.
-      Where no Address is proved, it says `write its new address`, and for a section that was dropped `correct or remove
-      the citation`. Each line has its own choice, so no notice says that a choice takes several.
-    - **The Address it gives is that of this commit.** Written after a further change, it can name another section, and
-      `check` passes it, since the line is new writing. `tessr check --was <O>` gives the Address the section has then.
-    - **The proof is a step back, read in the reflog by its ids alone.** In the reflog of `HEAD`, from its last entry
-      back, a step is passed over when it changes nothing, adds one commit, or replaces the last one. A step from O to
-      an ancestor X of O counts when the reflog of the branch checked out, or of a branch that points at X, holds the
-      same step, and the reading goes on. Any other step ends it. Each head of the commits so left, and that `HEAD` does
-      not hold, is an O.
-      - A `git switch` from O to X writes the same step in the reflog of `HEAD`, and in that of no branch.
-      - An amend, a pull, a merge or a rebase onto other commits is never such a step, since it does not go back.
-      - The words of an entry are not read. They are no interface (ADR-26.2.18).
-    - **After several resets, the last old tip that holds the line tells.** The old tips are read from the last one left
-      back. The first that holds the line, the same bytes at the same place among as many alike, says what it meant, and
-      no older one is asked about it.
-      - The commit that made that tip wrote the line again, so its own hook asked what the line had moved from the older
-        tips. The author has answered: by a repair, and the tip holds other bytes, or by leaving the line. To compare
-        every tip would ask him again at each reset, and cost one reading for each.
-      - Two tips that agree on the section give one answer, and so does this rule. Two that disagree hold the question
-        already asked and its answer.
-      - A line that the last tip had corrected, and that is written again as an older tip held it, is told from that
-        older one.
-    - **Lines alike that no old tip matches are said.** Where one of them has the bytes of a line of an old tip, the
-      notice of the lines alike (above) is due, for the last such tip, under the same condition: an Address they hold
-      has another title now.
-    - **It costs what the commit writes again, never what was left.** Each question is asked only where the one before
-      leaves a doubt. The limits of AC-642, 10 processes and 40, leave no margin on purpose: a build that
-      needs one more changes this decision first.
-      - Does a step go back? The reflogs and the commits are read from the files of the clone, with no git process. Git
-        is asked only where a file cannot be read so, or once where 1,000 commits do not answer. A clone whose refs are
-        a `reftable` keeps no such file, and pays two processes at each commit.
-        - **The order.** Does the step add one commit, or replace the last one? Does it go forward, as a pull does? Does
-          a branch's own reflog hold it? Only then is the commit reset to looked for among the ancestors of the commit
-          left, by their parents alone.
-        - **No date proves that a step did not go back.** A date can order a reading, and end one whose wrong answer
-          only adds a notice. One that is no number git would write shortens no reading.
-        - **The limit.** A commit after a pull of more than 1,000 commits, or after a reset to a commit of another line
-          of history, can start git once more, though nothing went back.
-      - Does this commit add a line that cites a section and that an old tip holds, byte for byte? A commit of other
-        work ends here, for as long as the reflog shows the step.
-      - Has a document moved? Where `.tessera/` and each Registry's storage are the same in the staged tree and in every
-        commit of O's own, no section moved. A reset followed by the same commit ends here.
-      - Only then are the lines judged, once for each old tip that some line is read from. AC-642 gives the
-        counts.
-      - No trace says that a reset is settled. The reflog shows it until a switch, a pull or a rebase, or until git
-        forgets it, so the first two questions have to cost nearly nothing.
-    - **`ORIG_HEAD` is no proof.** After `git reset`, then `git switch main`, it names the commit left, though nothing
-      was reset to `main`. After `git reset --soft HEAD~2`, then `git reset` to unstage, it names X and the old tip is
-      lost.
-    - **No proof, no word**: a detached `HEAD`, a clone that keeps no reflog, and a commit made while a rebase, a merge,
-      a squash, a cherry-pick, a revert or a `git am` is in progress. `tessr check --was <O>` asks.
-    - **What stays silent.**
-      - `git reset main`, once `main` has moved on: `main` is no ancestor of O, so nothing went back.
-      - A line whose last old commit no hook questioned, left in its turn and written again: that commit was made with
-        `--no-verify`, or by a cherry-pick or a merge, when the item had moved already. The last tip says what the line
-        meant there. `tessr check --was <the older tip>` asks.
-      - A line told, then corrected in a later commit that a second reset takes back. The branch still holds the line as
-        the commit that was told wrote it, so no new commit writes it, and an item put back at its place changes
-        nothing. The last tip can be silent too: `tessr check --was <the first tip>`, the commit that the notice named,
-        asks.
-      - Two identical lines of a file, of which the last tip holds one alone, beside the inserted item, and that are
-        both written again. No document moved since that tip, so it settles each line with those bytes, and does not
-        count them. Its own commit had said that they are not checked. `tessr check --was <the first tip>`, which that
-        notice named, finds both.
-      - Rows alike of which one was dropped and another added in the same work: they are as many as before, and a row
-        whose bytes differ is read as the author's writing.
-    - **What it can say too much.** A branch moved by hand with `git branch -f` leaves the same ids as a reset followed
-      by `git switch -c`. So does a reset to the very commit `main` is at, followed by `git switch main`. An amend of the
-      commit reset to reads as a plain commit, since git does not tell the hook. The notice stays true in the three: the
-      line is O's, unchanged, and is written again.
-    - **Each line is told once**, by the commit that writes it, so work cut into several commits is told part by part.
+  - **After a `git reset`, nothing is said** (decided on 2026-12-30, not built: the commit hook still prints a notice).
+    `git reset --soft HEAD~3`, a new item, a commit: the lines of the old commits and the item enter together, no history
+    says that the line came first, and a Citation can change its meaning with no word. The owner accepts it.
+    `tessr check --was <the commit you left>` asks, before the commit with `--tree staged`, or after it.
+    - **Not chosen: the notice.** The commit hook read the reflog, found the commits left, and told what each line had
+      meant. It never stopped a commit, no later check repeated it, and it took seven commits in two days.
   - **No trace is kept.** O is not pushed, no ref names it, and no Ledger, Moves file or clone state records it. Git
     keeps it for as long as the clone's reflog does.
   - **The step has a name.** It is `your rebase of <O sha12>`, `your amend of`, `your squash of`, or `your rewrite of`
@@ -670,9 +577,8 @@ stopped for editing a section nobody cites.
     | a squash committed with `--no-verify` | `tessr check --was <branch>` |
     | a cherry-pick, `git am` | `tessr check --was <the last commit taken>`; for a patch, only where the clone holds that commit |
     | a rebase in a clone with no `post-rewrite` hook | `tessr check --was ORIG_HEAD` |
-    | `git reset` to a commit the branch did not hold, such as `main` once it moved on | `tessr check --tree staged --was ORIG_HEAD`, just after the reset; else with the commit that `git reflog` shows before it |
-    | a commit made with `--no-verify` after a `git reset`, or by hand while a `git am` is stopped | `tessr check --was <the commit left>` |
-    | a line told after a `git reset`, whose correction a second reset took back | `tessr check --was <the commit that the notice named>` |
+    | a `git reset`, then a commit | `tessr check --tree staged --was ORIG_HEAD`, just after the reset; else `tessr check --was <the commit left>`, which `git reflog` shows |
+    | a commit made by hand while a `git am` is stopped | `tessr check --was <the commit left>` |
   - **What no `--was` reaches.** A revert writes lines that a commit of N's own history had removed: no commit is
     missing from that history, so no O brings them, and they mean what their Addresses hold now. A line never committed
     has no commit that says what it meant: carried over a `git pull`, by `git stash` or in the working tree, it means
