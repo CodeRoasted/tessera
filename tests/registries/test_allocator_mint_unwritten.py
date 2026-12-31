@@ -172,10 +172,11 @@ def test_a_batch_writes_each_entry_it_can_and_names_each_it_cannot_and_what_it_w
 
 @pytest.mark.parametrize("at,unwritten", [(3, None), (3, 5), (1, None), (1, 8)],
                          ids=["last", "last-and-first-unwritten", "first", "first-and-second-unwritten"])
-def test_a_batch_that_wins_a_number_whose_path_is_taken_hides_no_other_number(copy, world, at, unwritten):
+def test_a_batch_that_wins_a_number_whose_file_exists_hides_no_other_number(copy, world, at, unwritten):
     # refs: AC-631
-    """Another clone takes some numbers between the fetch and the push, so a folder at one the batch did not expect is met
-    only after the grant: DEC-7 is where the batch's last (`at` 3) or first (`at` 1) Entry goes."""
+    """Another clone takes some numbers between the fetch and the push, so a file at one the batch did not expect is met
+    only after the grant: DEC-7 is where the batch's last (`at` 3) or first (`at` 1) Entry goes, and its file comes once the
+    batch has read the names, by the clone's pre-push hook."""
     pair, titles = copy(), ["One more", "Two more", "Three more"]
     held, first = pair.shared()[ADR], 8 - at
     other = world.clone(pair.remote, "other")
@@ -184,14 +185,16 @@ def test_a_batch_that_wins_a_number_whose_path_is_taken_hides_no_other_number(co
     theirs = pair.shared()[ADR]
     world.git(pair.remote, "update-ref", ADR, held)
     taken = pair.clone / "docs/adr/DEC-7.md"
-    taken.mkdir()
+    hook = pair.clone / ".git/hooks/pre-push"
+    write_lf(hook, "#!/bin/sh\nprintf 'Another text.\\n' > docs/adr/DEC-7.md\n")
+    hook.chmod(0o755)
     pair.faults.arm(pair.clone, "ENOSPC" if unwritten else None, WRITE, name=f"DEC-{unwritten}.md", after_push=True,
                     race=(pair.remote, ADR, theirs))
     minted = pair.run("mint", "adr", titles[0], "--also", titles[1], "--also", titles[2], "--json")
     assert pair.faults.fired() == bool(unwritten)
     pair.faults.disarm()
     assert world.git(pair.remote, "rev-list", "--count", f"{theirs}..{ADR}") == "1"
-    assert taken.is_dir()
+    assert taken.read_text("utf-8") == "Another text.\n"
     written = [number for number in range(first, first + 3) if number not in (7, unwritten)]
     for number in written:
         text = (pair.clone / f"docs/adr/DEC-{number}.md").read_text("utf-8")
