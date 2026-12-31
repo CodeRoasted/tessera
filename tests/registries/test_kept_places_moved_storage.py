@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 import pytest
 
-from support.pull_request import Branch
+from support.pull_request import WAYS, Branch
 from support.world import World, local_repo_with, write_lf
 from tessr.config.config import SCHEMA_VERSION
 from tessr.engine.service import Service
@@ -183,9 +183,10 @@ def leads_to(work: Branch, tree: str = "worktree") -> str:
                 if line.startswith("DEC-1\t"))
 
 
+@pytest.mark.parametrize("way", WAYS)
 @pytest.mark.parametrize("came, exclude", (("on main", ""), ("one commit after", 'exclude = ["dec/**"]\n')),
                          ids=("on main", "after, its folder excluded"))
-def test_the_other_document_is_renamed_as_printed_and_the_entry_lands_where_it_was(world, came, exclude):
+def test_the_other_document_is_renamed_as_printed_and_the_entry_lands_where_it_was(world, came, exclude, way):
     # refs: AC-draft-2b4b1f-4, ADR-5.2
     work = Branch(world, ALPHA, {WAS: TEXTS[OWN], **({PLACE: TEXTS[OTHER]} if came == "on main" else {})}, (WAS,))
     work.configure(UP + exclude)
@@ -204,7 +205,7 @@ def test_the_other_document_is_renamed_as_printed_and_the_entry_lands_where_it_w
     done = work.check()
     assert (done.code, done.errors, [each["path"] for each in done.answer["unregistered"]]) == (0, [], [ELSEWHERE]), done.said
     assert (work.commit()[0], leads_to(work), work.check("HEAD").code) == (0, WAS, 0)
-    work.land()
+    work.land(way)
     assert (work.check("default").code, leads_to(work, "default")) == (0, WAS)
     work.run("sync")
     assert (work.check("default").code, leads_to(work, "default")) == (0, WAS)
