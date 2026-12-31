@@ -2706,6 +2706,11 @@ class Compared:
     landed: DesiredState | None
     """The configuration of the Default branch's tip, None where this build reads none."""
 
+    @property
+    def none_validated(self) -> bool:
+        """Whether no configuration of the Default branch validated before: `state` is then the defaults, read from no file."""
+        return self.held and self.state is not None and self.state.source is None
+
 
 @dataclass(frozen=True)
 class Repair:
@@ -2718,9 +2723,8 @@ class Repair:
 
 
 class DesiredRefused(TesseraError):
-    """The Desired state's configuration, which parses as TOML, refused by validation (ADR-8.2): bytes that are no
-    TOML stay `E-CONFIG-SYNTAX`, which every verb and the commit hook's adoption refuse as before (AC-119). Each defect located
-    `<default ref>:<file>#<key>` with `REPAIR_NEXT`, so that no `next:` names a key the working tree holds right, or,
+    """The Desired state's configuration refused by validation, or no TOML (ADR-8.2, AC-381). Each defect located
+    `<default ref>:<file>#<key>`, or at its line and column, with `REPAIR_NEXT`, so that no `next:` names a key the working tree holds right, or,
     for a file of an older integer schema, a bump in flight, with `bump_next` (RUL-208); it carries the commit refused
     and the default branch located, which a repair is judged against."""
 
@@ -2799,10 +2803,8 @@ def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,
                       path=REGISTRIES_FILE)
         raise DesiredAbsent(absent.diagnostics[0], branch, commit)
     documents, diagnostics = validate_documents(contents, ctx)
-    if diagnostics and any(diagnostic.code == "E-CONFIG-SYNTAX" for diagnostic in diagnostics):
-        raise TesseraError(diagnostics)
     if diagnostics:
-        schema = documents[REGISTRIES_FILE].get("schema")
+        schema = documents.get(REGISTRIES_FILE, {}).get("schema")
         if type(schema) is int and schema > SCHEMA_VERSION:
             raise DesiredNewer(diagnostics, commit, branch, remote, schema)
         raise DesiredRefused(diagnostics, commit, branch, remote,

@@ -317,7 +317,18 @@ PLACING_KEYS = ("path", "kind", "file_name")
 (ADR-26.2.21)."""
 
 
-def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: list[str]) -> list[str]:
+TAKING_KEYS = ("candidates", "exclude", "include")
+"""The keys of a storage that say which of its files are candidates."""
+
+
+def served(landed: Registry, written: Registry, member: str) -> bool:
+    """Whether an adoption beside a change of `TAKING_KEYS` serves the file `member`: one that both configurations take, or
+    that neither does, whose own refusal says why."""
+    return landed.is_file or landed.is_candidate(member) == written.is_candidate(member)
+
+
+def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: list[str],
+                    names: tuple[str, ...] = PLACING_KEYS) -> list[str]:
     """The dotted keys `registries.<key>.storage.<name>` of each registry of `keys` whose value differs between the
     Desired state's configuration and the working tree's (`desired`, `worktree`, each the registries file read as
     plain TOML), in byte order: what an adoption would read otherwise once that change lands (ADR-26.2.21)."""
@@ -327,7 +338,7 @@ def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: lis
         return table if isinstance(table, dict) else {}
 
     return sorted((f"registries.{key}.storage.{name}" for key in keys
-                   for name in PLACING_KEYS
+                   for name in names
                    if storage(desired, key).get(name) != storage(worktree, key).get(name)),
                   key=lambda dotted: dotted.encode("utf-8", "surrogateescape"))
 
@@ -343,12 +354,13 @@ def config_error(argument: str, changes: list[str], landing: Callable[[str], str
 
 
 def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement],
-                  arguments: list[str], created: dict[str, frozenset[str]],
+                  arguments: list[str], created: dict[str, frozenset[str]], written: DesiredState,
                   changes: dict[str, ChangedNames] | None = None) -> tuple[dict[str, AdoptionPlan], list["Withheld"]]:
     """Check every argument (a candidate file, or a storage directory meaning its unregistered candidates)
     and return one plan per registry, and the candidates a directory argument withholds: each whose name holds a number
     that the declaration does not read (`Registry.unread`, ADR-5.2), and each that `changes`, by registry, says is an entry's
-    (`moved_documents`), which only an argument naming its own path adopts, in path order, each once; every refusal is
+    (`moved_documents`), which only an argument naming its own path adopts, in path order, each once, and none that `written`,
+    the working tree's configuration, does not take (`takes`); every refusal is
     reported, and any refusal refuses the whole adoption. A file git follows an entry to while that entry's own document
     stands elsewhere (`ChangedNames.astray`) is no file of that entry.
     `created` holds, per registry whose ledger this invocation's convergence creates, the paths (files or row
@@ -379,7 +391,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                 continue
             prefix = "" if registry.at_root and path in ("", ROOT) else path + "/"
             for candidate in judgements[registry.key].unregistered:
-                if not candidate.startswith(prefix):
+                if not candidate.startswith(prefix) or not takes(written, registry, candidate):
                     continue
                 if candidate in documents:
                     aside[candidate] = documents[candidate]
@@ -552,26 +564,34 @@ def unregistered_candidates(state: DesiredState, judgements: dict[str, Judgement
     return found
 
 
+def takes(state: DesiredState | None, registry: Registry, member: str) -> bool:
+    """Whether the configuration `state` too makes `member`, a candidate of `registry`, one of that Registry's: an adoption
+    grants for good, so the working tree's configuration and the Default branch's both take what it numbers (ADR-26.2.21)."""
+    other = state.registries.get(registry.key) if state is not None else None
+    return other is not None and other.is_file == registry.is_file and (registry.is_file or other.is_candidate(member))
+
+
 def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
-                      in_flight: dict[str, list[str]] | None = None, documents: dict[str, Withheld] | None = None
-                      ) -> tuple[dict[str, AdoptionPlan], list[Withheld]]:
-    """Every candidate `check`'s C3 refuses in `tree` (`unregistered_candidates`): what the commit hook's adoption
-    adopts, less every candidate an existing entry may own, withheld (ADR-5.2): the whole registry while it
+                      in_flight: dict[str, list[str]], documents: dict[str, Withheld],
+                      brings: Callable[[Registry, str], bool]) -> tuple[dict[str, AdoptionPlan], list[Withheld]]:
+    """Every unregistered candidate of `tree` (`unregistered_candidates`) that the commit `brings`, adds or changes, and that
+    its configuration takes too: what the commit hook's adoption adopts, less every candidate an existing entry may own, withheld (ADR-5.2): the whole registry while it
     holds an unbound entry, or while the clone lacks the history that judges it, and each exact move of
     the file of an entry that does not follow it (`Judgement.moved_files`); less every candidate whose name holds a number that the declaration does not read (`Registry.unread`), withheld; less each of `documents`, those that moved where names
     changed hands (`moved_documents`), withheld; less each second document at an entry's place (`Judgement.seconds`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
     configuration changes, withheld with the candidates that configuration gives it, its value (ADR-8.2), each once
     per registry. The withheld candidates come back in path order."""
-    chosen, withheld = _chosen_unregistered(state, judgements, in_flight or {}, documents or {})
+    chosen, withheld = _chosen_unregistered(state, judgements, in_flight, documents, brings)
     return _plans(state, tree, judgements, chosen, []), withheld
 
 
 def adoptable_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
-                           in_flight: Iterable[str], documents: dict[str, Withheld]) -> frozenset[str]:
+                           in_flight: Iterable[str], documents: dict[str, Withheld],
+                           brings: Callable[[Registry, str], bool]) -> frozenset[str]:
     """The candidates `plan_unregistered` would adopt in `tree`: neither withheld, those of the registries `in_flight`
     among them, nor refused where they stand; no row of a file refused elsewhere."""
     out: set[str] = set()
-    for key, members in _chosen_unregistered(state, judgements, {key: [] for key in in_flight}, documents)[0].items():
+    for key, members in _chosen_unregistered(state, judgements, {key: [] for key in in_flight}, documents, brings)[0].items():
         registry, judgement = state.registries[key], judgements[key]
         errors: list[Diagnostic] = []
         placed = {member: member for member in members}
@@ -588,7 +608,8 @@ def adoptable_unregistered(state: DesiredState, tree: Tree, judgements: dict[str
 
 
 def _chosen_unregistered(state: DesiredState, judgements: dict[str, Judgement], in_flight: dict[str, list[str]],
-                         documents: dict[str, Withheld]) -> tuple[dict[str, dict[str, None]], list[Withheld]]:
+                         documents: dict[str, Withheld], brings: Callable[[Registry, str], bool]
+                         ) -> tuple[dict[str, dict[str, None]], list[Withheld]]:
     """`plan_unregistered`'s candidates by registry, those it withholds apart."""
     chosen: dict[str, dict[str, None]] = {}
     withheld: list[Withheld] = []
@@ -601,7 +622,7 @@ def _chosen_unregistered(state: DesiredState, judgements: dict[str, Judgement], 
         unbound = tuple(entry.entry_id for number, entry in sorted(judgement.entries.items())
                         if entry.state == UNBOUND)
         unproven = judgement.shallow_reason or judgement.unproven
-        for member in members:
+        for member in (member for member in members if brings(registry, member)):
             moved = judgement.moved_files.get(member)
             earlier = judgement.earlier_files.get(member)
             stating = judgement.stated_pending.get(member)

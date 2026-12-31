@@ -12,7 +12,7 @@ from ..config.config import Compared, DesiredState, Registry
 from ..config.template import NOT_NUMBERED
 from ..documents.rows import HEADING
 from ..foundation import deal, toml
-from ..foundation.errors import Diagnostic, adoption, file_in_next, in_next, key_in_next
+from ..foundation.errors import ASKS_OF_ALL, Diagnostic, adoption, file_in_next, in_next, key_in_next
 from ..foundation.gitio import Git
 from ..foundation.landing import after_fetch
 from ..registries.adoption import storage_changes, unread_next
@@ -129,7 +129,7 @@ class _Asking:
         members, refused = [item.member for item in items], items[0].refused
         waits, plan = self.adopted(members, refused)
         same = SAME_COMMIT if refused and not self.registry.is_file else ""
-        return (f"if all are records {self.record}{waits}: {plan}; if none is: {self.excluded(members)}{same}; "
+        return (f"{ASKS_OF_ALL}{key_in_next(self.registry.key)}{waits}: {plan}; if none is: {self.excluded(members)}{same}; "
                 "if some are: adopt those by name, and exclude the others")
 
     def lines(self, items: Sequence[Unnumbered]) -> dict[str, str]:

@@ -28,7 +28,7 @@ from ..documents.forms import document_title
 from ..documents.markdown import plain_text
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, read_rows
 from ..foundation import leftout
-from ..foundation.errors import Blank, Diagnostic, adoption, command, literal, pattern_in_next, renaming, title_in_next
+from ..foundation.errors import Blank, Diagnostic, adoption, command, literal, operand, pattern_in_next, renaming, title_in_next
 from ..foundation.gitio import Git, remembered
 from . import moves as moving
 from .index import UNREAD_ROWS, DerivedIndex
@@ -185,6 +185,10 @@ class SecondDocument:
     """Whether the place says a title beside the number, so that the document there needs another name."""
     tracked: bool = True
     """Whether `git mv` renames its file (`in_index`)."""
+    moved: bool = False
+    """Whether a new storage path made this the place of the Entry (`moved_storage`), so that another name is the way out."""
+    gone: bool = False
+    """Whether, there, the Entry's own document is gone, and the file is none that the default branch holds."""
 
     @property
     def entry_id(self) -> str:
@@ -193,10 +197,12 @@ class SecondDocument:
     @property
     def relinks(self) -> bool:
         """Whether its author may say that it is the Entry's document."""
-        return self.standing in (DELETED, GIVEN)
+        return self.gone if self.moved else self.standing in (DELETED, GIVEN)
 
     @property
     def next(self) -> str:
+        if self.moved:
+            return renamed_or_own(self)
         if self.titled:
             return rewritten_or_new(self.registry, self.number, self.member, self.tracked)
         if not self.relinks:
@@ -210,6 +216,19 @@ class SecondDocument:
         return Diagnostic(code, location, f"{self.entry_id} {was}, and the {'row' if self.registry.is_file else 'file'} "
                           "added at its place is another document", f"{self.entry_id}'s document", literal(self.title),
                           self.next, path=path)
+
+
+def renamed_or_own(second: SecondDocument) -> str:
+    """The way out of another document where a new storage path puts an entry: another name, or, where the Entry's own is gone,
+    the word of its author."""
+    folder = second.member.rpartition("/")[0]
+    other = renaming(second.tracked, [second.member, Blank(f"{operand(folder)}/<another name>.md" if folder
+                                                           else "<another name>.md")])
+    if not second.relinks:
+        return other
+    shown = title_in_next(second.was, "")
+    return (f"if it is {second.entry_id}{f', {shown}' if shown else ''}: "
+            f"{command('tessr relink', [second.entry_id, second.member])}; if it is another document: {other}")
 
 
 @dataclass(frozen=True)
@@ -247,8 +266,8 @@ class Retitled:
 
 class _Commits:
     """The documents that commits hold at the places of a registry, each file read once, by the request's object reader,
-    which starts no process. A place is read as the judged tree's configuration gives it, else as the default branch's
-    does, so a change of path, of prefix or of Row form moves no document."""
+    which starts no process. A place is read as the configuration of its own commit gives it, else as the judged tree's or
+    the default branch's does, so a change of path, of prefix or of Row form moves no document."""
 
     def __init__(self, git: Git, index: DerivedIndex, judgement: Judgement, default: str):
         self.git, self.index, self.judgement, self.default = git, index, judgement, default
@@ -256,6 +275,7 @@ class _Commits:
         self._names: dict[str, dict[str, str]] = {}
         self._versions: dict[tuple[str, str], dict[int, tuple[Document, ...]] | Document | None] = {}
         self._before: dict[tuple[str, str, str], list[str]] = {}
+        self._declared: dict[str | None, Registry | None] = {}
 
     @cached_property
     def former(self) -> Registry | None:
@@ -290,10 +310,23 @@ class _Commits:
     def at(self, commit: str, number: int) -> tuple[Document, ...]:
         """The documents `commit` holds at the place of entry `number`: none, one, or two: rows of one id, or what the two
         sides of a merge held where its own version does not read."""
+        own = self.declared(commit)
+        if own is not None:
+            return self._documents_of(own, commit, number)
         found = self._documents_of(self.judgement.registry, commit, number)
         if any(document.title for document in found) or self.former is None:
             return found
         return self._documents_of(self.former, commit, number) or found
+
+    def declared(self, commit: str) -> Registry | None:
+        """The registry as the configuration of `commit` declares it, None where nothing there reads it."""
+        ours = self.judgement.registry
+        source = self.blob(commit, REGISTRIES_FILE)
+        if source not in self._declared:
+            declared = (registries_at_many(self.git, [commit])[commit] or {}).get(ours.key) if source is not None else None
+            self._declared[source] = None if declared is None or declared.is_file != ours.is_file else declared.reading(
+                tuple(prefix for prefix in ours.prefixes if prefix != declared.prefix))
+        return self._declared[source]
 
     def _documents_of(self, registry: Registry, commit: str, number: int) -> tuple[Document, ...]:
         path = self.file_of(registry, number)
@@ -556,10 +589,11 @@ def _suspects(git: Git, index: DerivedIndex, judgement: Judgement, commits: _Com
     registry, head = judgement.registry, judgement.head
     doubled = {row.number for row in judgement.rows.duplicates} if registry.is_file else set()
     judged = {number: entry for number, entry in judgement.entries.items()
-              if number not in doubled and entry.row is not None and says_number_alone(registry, entry.row)}
+              if number not in doubled and number not in judgement.earlier and entry.row is not None
+              and says_number_alone(registry, entry.row)}
     emptied = {} if registry.is_file else {
         number: entry for number, entry in judgement.entries.items()
-        if number not in judged and entry.row is not None and entry.state == BOUND and entry.row.state == ACTIVE
+        if number not in judged and number not in judgement.earlier and entry.row is not None and entry.state == BOUND and entry.row.state == ACTIVE
         and entry.path == registry.repo_path(entry.row.locator) and commits.blob(commits.default, entry.path) is None}
     standing = {number: entry for number, entry in judged.items()
                 if entry.path is not None and entry.state in (BOUND, RETIRED)}

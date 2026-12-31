@@ -8128,7 +8128,7 @@ class Service:
         """Give each `adopt` line of `grants` the candidate it names; one that `adopt` would refuse is refused."""
         members = [grant.name for items in grants.values() for grant in items if grant.kind == movesfile.ADOPT]
         if members:
-            plans, _ = adoption.plan_adoption(state, tree, judgements, members, {})
+            plans, _ = adoption.plan_adoption(state, tree, judgements, members, {}, state)
             found = {candidate.path: candidate for plan in plans.values() for candidate in plan.candidates}
             for items in grants.values():
                 for grant in items:
@@ -8805,7 +8805,7 @@ class Service:
             if plan_only:
                 return self._plan_counting(state, lambda: self.adopt_names(named, True))
             return self.adopt_names(named, False)
-        self._refuse_config_in_flight(state, paths)
+        written = self._refuse_config_in_flight(state, paths)
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         grantless: list[str] = []
         firsts: dict[str, converge.Initial] = {}
@@ -8833,7 +8833,7 @@ class Service:
         recorded = {key: frozenset(state.registries[key].repo_path(row.locator) for row in rows)
                     for key, rows in created.items()}
         judgements = self._judge(state, heads, tree)
-        plans, withheld = adoption.plan_adoption(state, tree, judgements, paths, recorded,
+        plans, withheld = adoption.plan_adoption(state, tree, judgements, paths, recorded, written,
                                                  checking.names_changed(self.git, self.index, state, judgements))
         held = adoption.withheld_json(withheld)
         floors = self._refuse_floors(state, [state.registries[key] for key in sorted(plans)],
@@ -8892,11 +8892,10 @@ class Service:
                 if key in heads and (head := read[heads[key]]) is not None
                 and (refused := allocator.prefix_refusal(key, prefix, table, head)) is not None}
 
-    def _refuse_config_in_flight(self, state: DesiredState, paths: list[str]) -> None:
+    def _refuse_config_in_flight(self, state: DesiredState, paths: list[str]) -> DesiredState:
         """Refuse `E-ADOPT-CONFIG`, before anything is written, each argument naming files of a registry, as the
-        Desired state or the working tree declares it, whose storage table differs between the two (ADR-26.2.21): an
-        adoption grants for good, so it never numbers a file the working tree's configuration excludes or names
-        otherwise; its `next` lands that change first (`_config_landing`), then adopts again."""
+        Desired state or the working tree declares it, that the two place otherwise, or that one of them does not take
+        (ADR-26.2.21): an adoption grants for good, so it never numbers a file the working tree's configuration excludes; its `next` lands that change first (`_config_landing`), then adopts again. Else the working tree's configuration."""
         worktree = validate_worktree(self.git)
         desired = checking.plain_config(self.git, state.coordinate)[REGISTRIES_FILE]
         written = toml.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))
@@ -8905,12 +8904,16 @@ class Service:
             member = path.strip("/")
             owners = {registry.key for registry in (adoption.owning_registry(state, member),
                                                     adoption.owning_registry(worktree, member)) if registry is not None}
-            changes = adoption.storage_changes(desired, written, sorted(key for key in owners if key in state.registries
-                                                                         and key in worktree.registries))
+            both = sorted(key for key in owners if key in state.registries and key in worktree.registries)
+            changes = adoption.storage_changes(desired, written, both) \
+                or [change for key in both if not clonefiles.is_folder(self.worktree / member)
+                    and not adoption.served(state.registries[key], worktree.registries[key], member)
+                    for change in adoption.storage_changes(desired, written, [key], adoption.TAKING_KEYS)]
             if changes:
                 errors.append(adoption.config_error(member, changes, partial(self._config_landing, state), paths))
         if errors:
             raise TesseraError(errors)
+        return worktree
 
     def _config_landing(self, state: DesiredState, then: str) -> str:
         """The act that lands the working tree's configuration change on the default branch (ADR-8.2): its commit when
@@ -9034,7 +9037,7 @@ class Service:
         judgements = self._judge(state, self._view(state), tree)
         changes = checking.names_changed(self.git, self.index, state, judgements)
         plans, withheld = adoption.plan_adoption(state, tree, judgements, [path.strip("/") for path in paths], {},
-                                                 changes)
+                                                 validate_worktree(self.git), changes)
         members = [candidate.path for plan in plans.values() for candidate in plan.candidates
                    if checking.adoptable(state, judgements, candidate.path, changes) is not None]
         drafted = self.adopt_provisional(members, False)
@@ -9056,7 +9059,7 @@ class Service:
         judgements = self._judge(state, heads, tree)
         members = [path.strip("/") for path in paths]
         changes = checking.names_changed(self.git, self.index, state, judgements)
-        adoption.plan_adoption(state, tree, judgements, members, {}, changes)
+        adoption.plan_adoption(state, tree, judgements, members, {}, state, changes)
         for member in members:
             if checking.adoptable(state, judgements, member, changes) is None:
                 raise fail("E-CLI-USAGE", member, "an adopt line names one unregistered file or row",
@@ -9121,9 +9124,11 @@ class Service:
         tree = IndexTree(git, STAGED, head_commit(git))
         tree.prepare(state.registries.values())
         judgements = judge_all(git, state.registries, heads, tree, self.index, state.coordinate)
-        plans, withheld = adoption.plan_unregistered(state, tree, judgements,
-                                                     self._storage_in_flight(state, git, tree, heads),
-                                                     self._moved_documents(state, judgements))
+        staged_state, touched = self._staged_state(tree), checking.touching(git, self.index, tree)
+        plans, withheld = adoption.plan_unregistered(
+            state, tree, judgements, self._storage_in_flight(state, staged_state, git, tree, heads),
+            self._moved_documents(state, judgements),
+            lambda registry, member: adoption.takes(staged_state, registry, member) and touched(registry, member))
         missing = frozenset(key for key in plans if key not in fetched)
         if missing:
             self._converge(state, apply=True, fetched=True, starting=missing)
@@ -9241,31 +9246,27 @@ class Service:
                     "this clone holds", "none, or one naming a branch this clone does not hold",
                     fetch_and_record_next(self.git, remote))
 
-    def _storage_in_flight(self, state: DesiredState, git: Git, tree: IndexTree,
-                           heads: dict[str, ledger.LedgerHead | None]) -> dict[str, list[str]]:
-        """For each registry, by key, declared by the Desired state and by the configuration the commit records, whose
-        `storage` table the two declare otherwise (ADR-8.2), the candidates that configuration gives it in the staged
-        `tree`, read through `git`: the hook's adoption withholds them with the Desired state's own, as `tessr adopt`
-        refuses them `E-ADOPT-CONFIG`. A staged configuration that does not parse changes nothing here, and one that
-        does not validate gives no candidate: `check` refuses the commit for it."""
+    def _staged_state(self, tree: IndexTree) -> DesiredState | None:
+        """The configuration the commit records, None where it does not validate: `check` refuses the commit for it."""
         staged = tree.read_many([REGISTRIES_FILE])[REGISTRIES_FILE]
+        documents, diagnostics = validate_documents({REGISTRIES_FILE: staged}, format_context(self.git)) \
+            if staged is not None else ({}, [])
+        return state_from(documents, None, staged) if documents and not diagnostics else None
+
+    def _storage_in_flight(self, state: DesiredState, staged: DesiredState | None, git: Git, tree: IndexTree,
+                           heads: dict[str, ledger.LedgerHead | None]) -> dict[str, list[str]]:
+        """For each registry, by key, declared by the Desired state and by `staged`, the configuration the commit records, that
+        the two place otherwise (`adoption.storage_changes`), the candidates that `staged` gives it in the staged `tree`,
+        read through `git`: the hook's adoption withholds them with the Desired state's own, as `tessr adopt` refuses them
+        `E-ADOPT-CONFIG`."""
         if staged is None:
             return {}
-        try:
-            written = toml.loads(staged.decode("utf-8"))
-        except (UnicodeDecodeError, toml.TOMLDecodeError):
-            return {}
         desired = checking.plain_config(self.git, state.coordinate)[REGISTRIES_FILE]
-        declared = written.get("registries")
-        changed = [key for key in sorted(state.registries) if isinstance(declared, dict) and key in declared
-                   and adoption.storage_changes(desired, written, [key])]
-        if not changed:
+        written = toml.loads(staged.source.decode("utf-8"))
+        moving = replace(staged, registries={key: registry for key, registry in staged.registries.items()
+                                             if key in state.registries and adoption.storage_changes(desired, written, [key])})
+        if not moving.registries:
             return {}
-        documents, diagnostics = validate_documents({REGISTRIES_FILE: staged}, format_context(self.git))
-        if diagnostics:
-            return {key: [] for key in changed}
-        committed = state_from(documents, None, staged)
-        moving = replace(committed, registries={key: committed.registries[key] for key in changed})
         tree.prepare(moving.registries.values())
         judgements = {key: judge(git, registry, heads[key], tree, self.index, state.coordinate)
                       for key, registry in moving.registries.items()}

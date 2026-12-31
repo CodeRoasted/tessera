@@ -1458,8 +1458,8 @@ class Diagnostic:
             after=data.get("after", ""),
         )
 
-    def render(self, command: str | None = None) -> str:
-        """The one message shape; every suggestion is printed alone on a `did you mean:` line of its own
+    def render(self, command: str | None = None, shared: bool = False) -> str:
+        """The one message shape, without its `next:` where a later finding has the same (`shared`); every suggestion is printed alone on a `did you mean:` line of its own
         (ADR-26.2.24.8), a suggested command first; any other suggestion is printed as `command` then its address, one
         operand (the address alone without a command), and nothing after it, so the item pasted at a prompt runs; the
         line under it (`_named`) holds its title, and `(retired)` for a retired
@@ -1482,7 +1482,8 @@ class Diagnostic:
                 named = visible(_named(item))
                 if named:
                     lines.append(" " * SUGGESTION_INDENT + named)
-        lines.append(f"  next: {self.next}")
+        if not shared:
+            lines.append(f"  next: {self.next}")
         if self.after:
             lines.append(visible(self.after))
         return "\n".join(lines)
@@ -1796,10 +1797,17 @@ def sent(value: object) -> str:
     return literal(value) if isinstance(value, str) else json.dumps(value)
 
 
+ASKS_OF_ALL = "if all are records of "
+"""How the one line that asks about several files begins (ADR-26.2.24.7)."""
+
+
 def rendered(errors: dict[str, Any] | list[dict[str, Any]], command: str | None = None) -> str:
-    """The wire's errors, one error or a list, rendered in the one message shape, one after another."""
-    return "\n".join(Diagnostic.from_json(error).render(command)
-                     for error in (errors if isinstance(errors, list) else [errors]))
+    """The wire's errors, one error or a list, rendered in the one message shape, one after another; a line that asks about
+    several files is printed once, after the last of them (ADR-26.2.24.7)."""
+    listed = errors if isinstance(errors, list) else [errors]
+    last = {error["next"]: at for at, error in enumerate(listed) if error["next"].startswith(ASKS_OF_ALL)}
+    return "\n".join(Diagnostic.from_json(error).render(command, last.get(error["next"], at) != at)
+                     for at, error in enumerate(listed))
 
 
 ENGINE_S_OWN = frozenset({"E-ENGINE-UNREACHABLE", "E-ENGINE-VERSION", "E-ENGINE-LOST", "E-ENGINE-STOP",

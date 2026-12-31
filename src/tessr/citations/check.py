@@ -85,7 +85,7 @@ from ..foundation.runtime import held_clone_id
 from ..foundation.wire import FETCH_NEXT, build_digest, count_next, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
-from ..registries.adoption import (adoptable_unregistered, moved_documents, name_notice, numbered_off_template, off_template, off_template_error, portability_error, removed_number_error,
+from ..registries.adoption import (adoptable_unregistered, moved_documents, takes, name_notice, numbered_off_template, off_template, off_template_error, portability_error, removed_number_error,
                                   renaming_next, storage_changes)
 from ..registries.allocator import LedgerLost
 from ..registries.granting import Given, Places, Removal, following
@@ -2023,8 +2023,10 @@ class Reach:
 
     @property
     def declares(self) -> tuple[str, ...]:
-        """The keys of the registries the judged tree declares and the default branch does not."""
-        change = self.configured[4]
+        """The keys of the registries the judged tree declares and the default branch never did."""
+        state, change = self.configured[1], self.configured[4]
+        if state is not None and state.compared is not None and state.compared.none_validated:
+            return tuple(state.registries)
         return change.declares if isinstance(change, Change) else ()
 
     @property
@@ -3525,12 +3527,35 @@ def adopted_by_the_hook(git: Git, index: DerivedIndex, state: DesiredState, tree
     if (state.coordinate is None or state.repair is not None or worktree_pointers(git)[1] != state.remote
             or state.draft_all or moving.drafting_of(git, tree.read(moving.MOVES_FILE)).on):
         return frozenset()
+    touched, landed = touching(git, index, tree), state.compared.landed if state.compared is not None else state
     desired, judged = plain_config(git, state.coordinate)[REGISTRIES_FILE], tree.read(REGISTRIES_FILE)
     written = toml.loads(judged.decode("utf-8")) if judged is not None else {}
     return adoptable_unregistered(state, tree, judgements, [
         key for key in state.registries if key not in desired.get("registries", {})
         or storage_changes(desired, written, [key]) or _landed_stops(git, index, state, key, heads.get(key))],
-        moved_documents(changes.values()))
+        moved_documents(changes.values()), lambda registry, member: takes(landed, registry, member) and touched(registry, member))
+
+
+def touching(git: Git, index: DerivedIndex, tree: Tree) -> Callable[[Registry, str], bool]:
+    """Whether a commit of `tree` adds or changes a member of a Registry: its file, or, in a File registry, its row."""
+    base = base_commit(git, tree)
+    changed = changed_paths(git, tree, base)
+    before: dict[str, dict[str, bytes]] = {}
+
+    def rows(registry: Registry, data: bytes | None) -> dict[str, bytes]:
+        return {row.key: data[row.start:row.end] for row in index.rows(data, registry).rows} if data is not None else {}
+
+    def touched(registry: Registry, member: str) -> bool:
+        if changed is None or not registry.is_file:
+            return changed is None or member in changed
+        if registry.path not in changed:
+            return False
+        if registry.key not in before:
+            was = rows(registry, CommitTree(git, "base", base).read(registry.path))
+            before[registry.key] = {key: text for key, text in rows(registry, tree.read(registry.path)).items()
+                                    if was.get(key) != text}
+        return registry.locator(member)[1:] in before[registry.key]
+    return touched
 
 
 def _landed_stops(git: Git, index: DerivedIndex, state: DesiredState, key: str, head: ledger.LedgerHead | None) -> bool:
@@ -5141,7 +5166,8 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
         if at_base.read(REGISTRIES_FILE) != source else None
     if own is not None:
         state, viewed = own
-        bump, projection = None, replace(projection, heads={**viewed.heads, **projection.heads})
+        bump, projection = None, replace(projection, heads={
+            **dict.fromkeys(state.ledger_keys()), **viewed.heads, **projection.heads})
         olds = {path: old for path, old in olds.items() if state.in_debt(old) or state.citation_covered(old)}
     present = at_base.read_many(sorted(set(olds.values())))
     held = [old for old in olds.values() if present[old] is not None]
