@@ -816,12 +816,12 @@ def holds_start(git: Git, start: str | None) -> bool:
 
 def history_cut(git: Git, tip: str | None, start: str | None) -> str | None:
     """Why the history from `tip` down to the horizon `start` may stop short (ADR-6.2): `grafts` or `shallow`, None when
-    it is whole. With no horizon, or with no tip, it is the clone's whole history that must be whole (`has_grafts`,
-    `Git.is_shallow`). With one, only the commits of `git rev-list <tip> ^<start>` count (`beyond_horizon`): one a graft
-    names, one listed in `.git/shallow`; and the horizon itself must be held. A replace ref cuts nothing (ADR-5.2). A
-    clone fetched down to the horizon is whole."""
+    it is whole. Only the commits of `git rev-list <tip> ^<start>` count, or of `git rev-list <tip>` with no horizon
+    (`beyond_horizon`): one a graft names, one listed in `.git/shallow`; and a declared horizon must be held. With no tip, it
+    is the clone's whole history that must be whole (`has_grafts`, `Git.is_shallow`). A replace ref cuts nothing (ADR-5.2). A
+    clone fetched down to the horizon is whole, and so is one where the Ledgers' refs alone are cut."""
     whole = "grafts" if has_grafts(git) else ("shallow" if git.is_shallow() else None)
-    if whole is None or tip is None or not holds_start(git, start):
+    if whole is None or tip is None or start is not None and not holds_start(git, start):
         return whole
     walked = beyond_horizon(git, tip, start)
     if walked & git.view().grafted().keys():
@@ -829,9 +829,10 @@ def history_cut(git: Git, tip: str | None, start: str | None) -> str | None:
     return "shallow" if walked & shallow_commits(git) else None
 
 
-def beyond_horizon(git: Git, tip: str, start: str) -> set[str]:
-    """The commits of `git rev-list <tip> ^<start>`: every commit a read from `tip` down to the horizon may reach."""
-    return set(git.check("rev-list", tip, f"^{start}").text.split())
+def beyond_horizon(git: Git, tip: str, start: str | None) -> set[str]:
+    """The commits of `git rev-list <tip> ^<start>`: every commit a read from `tip` down to the horizon may reach, or down to
+    the first commit with no horizon."""
+    return set(git.check("rev-list", tip, *((f"^{start}",) if start is not None else ())).text.split())
 
 
 def shallow_short_of(git: Git, tip: str | None, start: str | None) -> bool:
