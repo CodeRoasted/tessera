@@ -491,8 +491,14 @@ guessing which file a vanished one became.
 - **A relink travels with its branch** (decided on 2026-11-11, from the review of UG-2.1). `relink <id> <path>` writes the
   line `relink\t<id>\t<path>` in the tree's moves file, the Address map of ADR-6.2, and no Ledger.
   - In a tree that holds the line, the Entry is **bound, relinked** at that path, whatever stands at its recorded
-    locator: a person said where the document is, and no file written later takes it back. `relink` to
-    another file is refused `E-RELINK-STATE` only while the Entry is settled where it stands (below).
+    locator: a person said where the document is, and no file written later takes it back.
+  - **Which relink is accepted.** An Entry that has no file in the tree, or is pending, can be relinked to any file that
+    the rule on names allows (below). An Entry that has a file is relinked only where a `next:` that `check` prints
+    names that relink; one that git follows, also to the file where git has it, or to one that holds its text. So ADR-5,
+    retitled and edited in place, is not relinked to a new page. Any other relink is refused `E-RELINK-STATE`. Where
+    ADR-5's place holds neither its newest text nor its newest title, its author can know what no record tells, and the
+    `next:` is `if docs/adr/old.md is not ADR-5's document: take it out of docs/adr, then: tessr relink ADR-5 <path>`.
+    Renamed inside the folder, the page would be followed by git, and ADR-5 with it.
   - `sync` records it, `op` `relink <n>`, once the line is on the default branch's commit, as it records the moves
     proven there: the Ledger's locators describe the default branch, and only what landed reaches them. A recorded
     line is inert, and `sync` deletes it from the working tree when it records it, or meets it already recorded:
@@ -581,23 +587,29 @@ guessing which file a vanished one became.
     |---|---|---|
     | `other.md`, a name that ADR-6 has had, holds a document that is ADR-5's by the record and not ADR-6's | `E-ENTRY-NAME` | `if docs/adr/other.md was renamed: rename it to <a new name>; if its text was written there: give it a title of its own` |
     | `fresh.md`, the place of no Entry, is ADR-5's by the record, or has a name that ADR-5 has had and is no Entry's by the record | `E-ENTRY-UNREGISTERED` | `if it is ADR-5: tessr relink ADR-5 docs/adr/fresh.md; if it is a new document: `, then what it lacks to be one |
-    | `old.md`, the place of no Entry, has a name that an Entry has had, and neither row above applies | `E-ENTRY-UNREGISTERED` | `rename docs/adr/old.md to <a new name>` |
+    | `old.md`, the place of no Entry, has a name that an Entry has had, and neither row above applies | `E-ENTRY-UNREGISTERED` | `if it is a record of adr: rename it to <a new name>; if it is not: add exclude = ["old.md"] under [registries.adr.storage] in .tessera/registries.toml, in the same commit` |
 
     - **What a new document lacks** is a name of its own, `rename it to <a new name>`, where an Entry has had its name;
       and a title of its own, `give it a title of its own, then: tessr adopt <path> --plan`, where it is ADR-5's by
       the record. Where it lacks both, `give it a title of its own, and rename it to <a new name>`.
+    - **A page that only says where the document went** is no record. It stays at the old name, so the links that lead
+      there still serve their reader. The third row says how, and the second ends with the same words after `; if it is
+      no record of adr: `, whatever the page's title. The words are those of every file with no number (ADR-26.2.24), and
+      name the table and the key as that configuration writes them. The exclusion frees no name: no Entry takes it, and
+      the page is asked about again once its pattern goes. It takes no number from its document either: a file that is an
+      Entry's place stays so, excluded or not (ADR-8.2), so the relink comes first.
     - The relink needs no other act: the line is read before the file at ADR-5's place, which then has a row of its own.
       Where only its name says that the file is ADR-5's, and another file stands at ADR-5's place, the line would be an
       old one. The first action is then `rename docs/adr/fresh.md to <a new name>, then: tessr relink ADR-5 <a new name>`.
     - Where the file may be the document of two entries, each has its own `if`.
-    - Each action changes the file or the line that raised the question, so the question is closed by a fact, and an
-      answer never comes back.
+    - Each action changes the file, the line or the exclusion that raised the question, so the question is closed by a
+      fact, and an answer never comes back.
 
     ```
     tessr: error[E-ENTRY-NAME]: docs/adr/other.md: docs/adr/other.md is the name of ADR-6 and holds the document of ADR-5: a name that an entry had is given to no other one; expected the document of ADR-6, or no file, found the document of ADR-5.
       next: if docs/adr/other.md was renamed: rename it to <a new name>; if its text was written there: give it a title of its own
     tessr: error[E-ENTRY-UNREGISTERED]: docs/adr/old.md: the file may be ADR-5's document: ADR-5 was "Cold store", and its file docs/adr/fresh.md holds another text; expected every candidate an entry, found an unregistered file.
-      next: if it is ADR-5: rename docs/adr/old.md to <a new name>, then: tessr relink ADR-5 <a new name>; if it is a new document: rename it to <a new name>
+      next: if it is ADR-5: rename docs/adr/old.md to <a new name>, then: tessr relink ADR-5 <a new name>; if it is a new document: rename it to <a new name>; if it is no record of adr: add exclude = ["old.md"] under [registries.adr.storage] in .tessera/registries.toml, in the same commit
     ```
 
     The message of the third row ends `; ADR-5 has had this name`. What an Entry was is the title of the last text
@@ -654,9 +666,10 @@ guessing which file a vanished one became.
     Entry's next move, takes the Entry to the name that its document took; or that name held no file before the step.
     Else the number stayed where it stands, and each Citation from before the step, of a section whose title differs,
     asks for its `tessr fix confirm`.
-  - **What it guarantees of links.** A path that led to a document of the Registry leads to that Entry for ever, or to
-    nothing, and `check` names a dead link of the Citation scope. So a link that a late branch wrote to a name since
-    left is dead once merged, and never green. **It guarantees nothing of a link whose own path changes:**
+  - **What it guarantees of links.** A path that led to a document of the Registry leads to that Entry for ever, to
+    nothing, or to a page that `exclude` names, which is no Entry, and `check` names a dead link of the Citation scope.
+    So a link that a late branch wrote to a name since left is dead once merged, and never green. **It guarantees
+    nothing of a link whose own path changes:**
     - a relative link in a document that moves. `[night](other.md)` in `old.md` leads to `docs/adr/other.md`; `old.md`
       moved to `api/old.md`, it leads to `docs/adr/api/other.md`, which can be another Entry's document;
     - a link to the folder that a storage left, where a page of another Registry, or of none, can take the path;
@@ -667,6 +680,9 @@ guessing which file a vanished one became.
       Entry has had, or put at another Entry's name. So rename first, land, then rewrite;
     - two documents with no title, or with one title, that exchange names and are both edited;
     - a copy of the newest version left at the place of a document that was moved and edited: the number stays there;
+    - a page left at the place, under the document's own title, only to say where it went: the number stays on that page,
+      and `check` offers the moved document a second one. Under another title, "Moved", `check` asks, and offers the
+      relink;
     - a line that its author wrote, then left while the files changed under it, or took back;
     - an older version that its author takes for the document, beside a newer one: the number stays at the newer;
     - a new document written in an Entry's file: `notice[title]` alone tells it (below);
@@ -680,15 +696,16 @@ guessing which file a vanished one became.
     name. A name that a document had was then given to another one for 12 documents. In 10, the name states a number, which
     is never given twice anyway. The two others are names of drafts, `NNNN-contiguous-collection.md` and `pep-9999.rst`:
     this rule alone asks them for another name. In 11 more, the page at the old name only points to the new one. It is no
-    record, and `storage.exclude` says so.
+    record: `check` prints the exclusion to write, and the page stays.
     Each link by path to a name left is dead, and the author writes it again by hand: no command does. Those outside, in
     another repository or a ticket, lead nowhere. A Citation by id needs nothing. A page that keeps the title of a
     document rewritten in the same branch is asked about: in those histories, all 10 were the document, moved.
-  - **The cost.** The names are read only where the tree has a file that the default branch lacks, or a command is to give
-    a name. The history is that which follows a moved file already, in one `git log` of the storage and of
-    `.tessera/moves`: about half a second for the 10,951 landings of python/peps. The Derived index keeps the answer under
-    the default branch's commit and the Ledger's head, and the next read walks the new landings alone. A warm `check` with
-    no name changed runs no more git processes than without this rule.
+  - **The cost.** The names that no recorded path tells are read only where the judged tree, the default branch's too,
+    has a file that is not where the Ledger records an Entry, or a command is to give a name. The history is that which
+    follows a moved file already, in one `git log` of the storage and of `.tessera/moves`: about half a second for the
+    10,951 landings of python/peps. The Derived index keeps the answer under the default branch's commit and the
+    Ledger's head, and the next read walks the new landings alone. A warm `check` with no name changed runs no more git
+    processes than without this rule.
   - **What is proved.** `models/names-left/NamesLeft.tla` lets an author rename, edit, retitle, write, put over, copy,
     delete, commit and take back a line in every order. Another author can land beside him, and a tree that `check`
     refuses can land. `Number`: in each tree that passes, a number is on its document, but for the limits above. `Link`: no
