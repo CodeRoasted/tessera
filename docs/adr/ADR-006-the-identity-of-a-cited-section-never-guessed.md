@@ -341,8 +341,8 @@ stopped for editing a section nobody cites.
     `- DEC-1.2`, which are the bytes of the row below it: read again as that row, it would be moved a second time, to
     the wrong item. A repair changes the Address, and leaves the rest of the line and its place among the lines like it.
     - A line's shape is its bytes with each Address of a section taken out.
-    - In one file, the lines of one shape are matched in their order with O's, whoever wrote them. A line older than the
-      rewritten work is followed from the commit that wrote it.
+    - In one file, the lines of one shape are matched in their order with O's, whoever wrote them (decided on 2026-12-31,
+      not built). A line older than the rewritten work is followed from the commit that wrote it.
     - Where the other side wrote in that file since the two parted, or the two are not as many, only the lines that the
       rewritten commits brought, or that are not yet committed, are matched, with those that O's own commits wrote: the
       ones that the Judged tree's history does not hold. The file is found under its earlier name where git's blame

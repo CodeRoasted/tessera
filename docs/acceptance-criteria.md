@@ -9726,9 +9726,9 @@ On a fixture registry `adr` whose Document form labels headings by number with `
   is labelled `3`, that Citation is `E-CITE-HISTORY`, its message holding `where two sections held ADR-1.2`, and `tessr fix
   confirm ADR-1.2` makes `check` exit 0. A Citation of `ADR-1.2` written before that commit, when `Errors` stood there
   alone, resolves. One whose section `Errors` moves from `2` to `3`, a label that `Limits` holds too, is `E-CITE-SECTION`
-  as any Citation of an Address that no heading holds; with a new heading labelled `2` as well, it is `E-CITE-IDENTITY`,
-  its `next:` opening `repair the form at docs/adr/ADR-1.md:`. The language server refuses the same Citations, and
-  `tessr fix` leaves both; `Limits` labelled `4`, each is `E-CITE-STALE`, expecting `ADR-1.3`;
+  in `check` and in the language server, as any Citation of an Address that no heading holds; with a new heading labelled
+  `2` as well, it is `E-CITE-IDENTITY`, its `next:` opening `repair the form at docs/adr/ADR-1.md:`. `tessr fix` leaves
+  both; `Limits` labelled `4`, each is `E-CITE-STALE`, expecting `ADR-1.3`;
 - once the heading is labelled `9`, `ADR-1.9` resolves; once it is labelled `3`, `ADR-1.9` is `E-CITE-SECTION`
   without the clause;
 - the finding count with the form refused is the count without it plus one per Citation this criterion names;
@@ -17854,10 +17854,10 @@ On the fixture of AC-640, the four hooks installed:
 - where `main` ended `- Alpha.` with `tessr fix renumber DEC-1.1=-` and `- New.` holds its place, the finding is
   `E-CITE-DROPPED`, its `next:` `if you meant "Alpha.": correct or remove the citation; if you meant "New.": nothing to
   do`;
-- **a row older than the amended commit.** `DEC-1` lists `Alpha.`, `Beta.`, `Gamma.` and `Delta.`, and `notes.md` holds the
-  rows `- DEC-1.2` and `- DEC-1.4`. One commit takes `Gamma.` out, the next writes the second row `- DEC-1.3`, and an amend
-  of it with `--no-verify` exchanges `Beta.` and `Delta.`. The hook prints a finding for each of the two rows, and `tessr
-  fix --was <O sha12>` writes `- DEC-1.3` and `- DEC-1.2`;
+- **a row older than the amended commit** (decided on 2026-12-31, not built). `DEC-1` lists `Alpha.`, `Beta.`, `Gamma.`
+  and `Delta.`, and `notes.md` holds the rows `- DEC-1.2` and `- DEC-1.4`. One commit takes `Gamma.` out, the next
+  writes the second row `- DEC-1.3`, and an amend of it with `--no-verify` exchanges `Beta.` and `Delta.`. The hook
+  prints a finding for each of the two rows, and `tessr fix --was <O sha12>` writes `- DEC-1.3` and `- DEC-1.2`;
 - nothing is printed by an amend that adds a row alike where every cited title is unchanged;
 - but for that notice, nothing is printed by a rebase or an amend that moves no Citation, by one whose only findings
   `tessr check --tree HEAD` gives too, by an amend of the first commit, and in a repository whose `HEAD` holds no
