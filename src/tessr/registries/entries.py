@@ -140,6 +140,9 @@ class Judgement:
     Entry's document*, `kept_places.keep`): unregistered, and its Entry has the state of an empty place."""
     retitled: list[Retitled] = field(default_factory=list)
     """Each Entry that keeps its document under a title the branch changed, by number (`kept_places.keep`)."""
+    emptied: frozenset[int] = frozenset()
+    """The Entries at whose place, which the default branch emptied, the tree holds what may be another document, not judged
+    yet (`kept_places.keep`): `judge` first asks whether the names say more."""
     twins: dict[str, list[Diagnostic]] = field(default_factory=dict)
     """The refusal of the rows of one key, by key, where one of them alone has the title of the Entry's document
     (`kept_places.keep`, ADR-9.2)."""
@@ -315,7 +318,20 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
     """The registry judged in `tree` against `head`, its former prefixes read from that head's `prefixes` record
     but for those it is inert for (ADR-1.2, `Registry.inert`): the judgement's registry reads them as it numbers. Told
     the `default` branch's commit, it asks whose document stands at each place (`kept_places.keep`); a judge of a tree
-    that nobody writes in, that commit's own or an older one's, tells none."""
+    that nobody writes in, that commit's own or an older one's, tells none. A place that the default branch emptied is
+    judged where the names ask nothing of its Entry (ADR-5.2, *Two files for one Entry*): one question, never two."""
+    judgement = _judge(git, registry, head, tree, index, default)
+    if not judgement.emptied:
+        return judgement
+    from .changed_names import changed_names
+    names = changed_names(git, index, judgement, default, "")
+    left = frozenset(number for number in judgement.emptied if not names.tells(number))
+    return _judge(git, registry, head, tree, index, default, left) if left else judgement
+
+
+def _judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex, default: str | None,
+           emptied: frozenset[int] = frozenset()) -> Judgement:
+    """`judge`, the places that the default branch emptied judged for `emptied` alone."""
     if head is not None:
         registry = registry.reading(former_of(registry.prefix, head.prefixes, registry.inert))
     if registry.is_file:
@@ -371,7 +387,7 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
             if judgement.index is not None:
                 for number in _place_of_others(git, judgement, absent, default or landing_commit(tree)):
                     judgement.entries[number] = EntryState(head.row(number), registry.entry_id(number), PENDING, None)
-    keep(git, index, judgement, default, _keys_reader(git, index))
+    keep(git, index, judgement, default, _keys_reader(git, index), emptied)
     resolved = {entry.path for entry in judgement.entries.values() if entry.path is not None}
     judgement.unregistered = [path for path in judgement.candidates if path not in resolved]
     if judgement.index is not None:

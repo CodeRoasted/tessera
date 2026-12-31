@@ -569,6 +569,15 @@ class ChangedNames:
             out.setdefault(number, {self.judgement.entries[number].path}).add(path)
         return {number: frozenset(paths) for number, paths in out.items()}
 
+    def tells(self, number: int) -> bool:
+        """Whether the names already ask or say whose the file at the place of entry `number` is, which the default branch
+        emptied: the entry changed hands, another file may be its document (`questioned`), or its author has answered, the file
+        that the default branch moved the document to being another entry's here."""
+        if number in self.members or number in self.questioned:
+            return True
+        home = self.reading.base.homes.get(number) if self.reading is not None else None
+        return home is not None and any(entry.path == home for other, entry in self.judgement.entries.items() if other != number)
+
     def asked_message(self, path: str) -> str:
         """What the finding of the file at `path`, one of `asked`, says of the entry, for a person who opens both files."""
         entry = self.judgement.entries[self.asked[path]]

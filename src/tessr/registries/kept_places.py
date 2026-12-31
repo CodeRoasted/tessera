@@ -479,10 +479,12 @@ def given_titles(git: Git, index: DerivedIndex, registry: Registry, head: str) -
             for number, titles in stored.items()}
 
 
-def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | None, keys_seen: KeysSeen) -> None:
+def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | None, keys_seen: KeysSeen,
+         emptied: frozenset[int] = frozenset()) -> None:
     """Take from each Entry of `judgement` the second document at its place, against the default branch's commit
-    `default`: `Judgement.seconds`, and the changed titles, `Judgement.retitled`. With no suspect it starts no git
-    process."""
+    `default`: `Judgement.seconds`, and the changed titles, `Judgement.retitled`. A place under a name that says a title, which
+    that branch emptied, is judged for the numbers of `emptied` alone, and any other suspect there is named in
+    `Judgement.emptied`. With no suspect it starts no git process."""
     registry, head, tree = judgement.registry, judgement.head, judgement.tree
     if head is None or head.projected or not head.commit or default is None or tree.commit is None:
         return
@@ -492,6 +494,9 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
     if tree.kind == "commit" and tree.commit == default:
         return
     here, absent = _suspects(git, index, judgement, commits)
+    judgement.emptied = frozenset(number for number in here if number not in emptied
+                                  and not says_number_alone(registry, judgement.entries[number].row))
+    here = {number: document for number, document in here.items() if number not in judgement.emptied}
     if not here and not absent or history_cut(git, tree.commit, registry.horizon) is not None:
         return
     branch = _Branch(git, judgement, commits, here)
