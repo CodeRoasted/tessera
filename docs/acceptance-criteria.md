@@ -19955,29 +19955,27 @@ line:
 - **A file that `include` lists** reads `if it is not: take "index.md" out of include and add exclude = ["index.md"]
   under [registries.adr.storage] in .tessera/registries.toml`. Where one of the two keys is not written plainly, both
   are named in full: `take "index.md" out of registries.adr.storage.include and add "index.md" to
-  registries.adr.storage.exclude in …`. More than three such files read `take those that include lists out of it and add
-  …`.
+  registries.adr.storage.exclude in …`.
 - **Every state of the three keys.** Five files, each absent, an Entry, or with no number, asked about or not, and
   listed in `include` or not; `include` and `exclude` each absent, plain or quoted; `candidates` absent, plain or
-  quoted, at each value; and each way above to write the table. The words are followed literally, and the reader escapes
-  nothing: each path is copied as it stands. Names hold `*`, `?`, `[` and a backslash, two of them beside a name that
-  they would match unescaped. It fails if a file asked about is still a candidate, if another file changes, if the
-  result does not validate, or if another key changed. It fails too if the rule is not seen broken by either act alone,
-  by a folder named over another document of the Registry, by a pattern character left to the reader, and by a path
-  copied from the root of the repository.
+  quoted, at each value; and each way above to write the table. So is it with the storage at the root. The words are
+  followed literally by a reader who only copies. Names hold `*`, `?`, `[` and a backslash, two of them beside a name
+  that they would match unescaped, and `"`, `#`, `;` and two single quotes, which no line shows. It fails if a file
+  asked about is still a candidate, if another file changes, if the result does not validate, or if another key changed.
+  It fails too if the rule is not seen broken by either act alone, by a folder named over another document of the
+  Registry, by a pattern character with no backslash, and by a path that starts at the root of the repository.
 - **Told**, the line is the notice's and says no `, in the same commit`. Where the Default branch's configuration does
   not take the file, it opens `if it is a record of adr, once this has landed: `.
 - **Where `adopt` waits.** Refused beside a change of `path`, `kind` or `file_name`, the first route is `if it is a
   record of adr, land the change of registries.adr.storage without docs/adr/new.md, then add it back: git fetch origin
   && tessr adopt docs/adr/new.md --plan`. Beside a change of `exclude`, `include` or `candidates` alone, it is the first
   above, and the adoption runs.
-- **Several.** Up to three refused files have a line each. A fourth, or two told, take one line, after the last: `if all
-  are records of adr: tessr adopt docs/adr --plan; if none is: add "notes/**" to exclude under […] in
-  .tessera/registries.toml, in the same commit; if some are: adopt those by name, and exclude the others`. The adoption
-  names up to three files, else the folder. The exclusion names their one folder where the Registry reads no other
-  document in it and `include` lists nothing else there; else up to three files; else `add the path of each relative to
-  docs/adr to exclude under […]`. With `docs/adr/n/c[1].md` among them, that reads `add 'n/c\[1].md', the path of each
-  other relative to docs/adr to exclude under […]`. `--json` gives the line at each.
+- **Several.** Two files or more, refused or told, take one line, after the last: `if all are records of adr: tessr
+  adopt docs/adr --plan; if none is: add "notes/**" to exclude under […] in .tessera/registries.toml, in the same
+  commit; if some are: adopt those by name, and exclude the others`. The adoption names up to three files, else the
+  folder. The exclusion names their one folder where the Registry reads no other document in it and `include` lists
+  nothing else there; else each file, whatever their number: `add "a.md", "b.md", "C\u0023.md", "n/c\\[1].md" to exclude
+  under […]`. In `--json`, the `next` of the last file is that line, and each other one asks about its own file.
 - **A file beside an unbound Entry** has the choice of AC-30, then `if it is no record of adr: ` and the exclusion.
 - **A row.** `docs/rulings.md`, its rows the headings of level 2, holds "How to read this page" with no number: the
   second route is `if it is not: write it with no level 2 heading`. In a table, `if it is not: move it to a table
