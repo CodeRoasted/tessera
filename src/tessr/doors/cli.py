@@ -2696,7 +2696,8 @@ def _configured(payload: dict[str, Any]) -> str:
         if "default_schema" in configuration:
             parts.append(f"default branch at schema {configuration['default_schema']}, this tool reads schema "
                          f"{configuration['tool_schema']}")
-        return f"{configuration['tree']} ({'; '.join(parts)}){_differs(configuration)}"
+        changed = f" ({'; '.join(parts)})" if parts else ""
+        return f"{configuration['tree']}{changed}{_differs(configuration)}"
     line = f"default branch at {configuration['commit'][:CONFIGURATION_HEX]}"
     if configuration.get("target") == "worktree":
         line += ", target working tree"

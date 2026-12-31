@@ -971,7 +971,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
     if landed.refused is not None:
         own = replace(own, repair=repairing(git, tree, landed), adopt_on_commit=compared.state is not None
                       and compared.state.adopt_on_commit)
-    return tree, own, [], True, change if change != Change(kind) else None
+    return tree, own, [], True, change if change != Change(kind) or landed.refused is not None else None
 
 
 def _default_configuration(git: Git, cache: dict, view: Callable[[DesiredState], LedgerView], gate: bool

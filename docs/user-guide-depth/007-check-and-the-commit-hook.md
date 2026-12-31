@@ -1411,9 +1411,9 @@ git add . && git commit -q -m "Notes"
 $ tessr check --tree HEAD --code E-ENTRY-UNREGISTERED  # exits 1
 6 findings in 4 files, 2 shown
 tessr: error[E-ENTRY-UNREGISTERED]: docs/b/p.md: the file is a candidate of registry notes and no ledger row resolves to it; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
-  next: tessr adopt docs/b/p.md --plan
+  next: if it is a record of notes: tessr adopt docs/b/p.md --plan; if it is not: add exclude = ["p.md"] under [registries.notes.storage] in .tessera/registries.toml, in the same commit
 tessr: error[E-ENTRY-UNREGISTERED]: docs/b/q.md: the file is a candidate of registry notes and no ledger row resolves to it; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
-  next: tessr adopt docs/b/q.md --plan
+  next: if it is a record of notes: tessr adopt docs/b/q.md --plan; if it is not: add exclude = ["q.md"] under [registries.notes.storage] in .tessera/registries.toml, in the same commit
 by code:
   4  E-CITE-UNKNOWN
   2  E-ENTRY-UNREGISTERED

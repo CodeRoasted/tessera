@@ -30,7 +30,7 @@ git add docs/decisions/expiry.md
 $ tessr check --tree staged  # exits 1
 1 finding in 1 file
 tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/expiry.md: the file is a candidate of registry decisions and no ledger row resolves to it; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
-  next: tessr adopt docs/decisions/expiry.md --plan
+  next: if it is a record of decisions: tessr adopt docs/decisions/expiry.md --plan; if it is not: add exclude = ["expiry.md"] under [registries.decisions.storage] in .tessera/registries.toml, in the same commit
 stamp: staged ce39e0aa111c, 1 path differs (62fff2e6dbd7) · default branch ce39e0aa111c · ledgers 235a1137050f
 ```
 

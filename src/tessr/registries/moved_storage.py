@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..config.config import REGISTRIES_FILE, ROOT, Registry
+from ..config.config import REGISTRIES_FILE, ROOT, Registry, check_storage_path
 from ..documents.rows import LOCATOR_MARK
 from ..foundation import toml
 from ..foundation.gitio import Git
@@ -70,7 +70,8 @@ def _read_folders(git: Git, default: str) -> dict[str, list[list[str]]]:
 
 
 def _paths(source: bytes | None) -> dict[str, str]:
-    """The storage path of each directory Registry that the configuration `source` declares; none where it is no TOML."""
+    """The storage path of each directory Registry that the configuration `source` declares, where a tree can hold it; none
+    where it is no TOML."""
     try:
         declared = toml.loads((source or b"").decode("utf-8")).get("registries", {})
     except (UnicodeDecodeError, toml.TOMLDecodeError):
@@ -78,7 +79,7 @@ def _paths(source: bytes | None) -> dict[str, str]:
     storages = {key: decl.get("storage") for key, decl in declared.items() if isinstance(decl, dict)} \
         if isinstance(declared, dict) else {}
     return {key: storage["path"] for key, storage in storages.items() if isinstance(storage, dict)
-            and storage.get("kind", "directory") == "directory" and isinstance(storage.get("path"), str)}
+            and storage.get("kind", "directory") == "directory" and isinstance(storage.get("path"), str) and check_storage_path(storage["path"]) is None}
 
 
 def _stood(git: Git, index: DerivedIndex, registry: Registry, head: str, rows: list[Row], folder: str, commit: str
