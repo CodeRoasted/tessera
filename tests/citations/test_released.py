@@ -112,6 +112,8 @@ def test_a_released_id_and_a_section_retitled_where_it_stands_are_answered_in_on
     for heading in ("Decision {#d1}", "Choice {#d1}"):
         write_lf(b / RENAMED, text.replace("## Decision\n", f"## {heading}\n"))
         world.commit_all(b, heading)
+    refused = errors(world.tessr(b, "fix", "renumber", "DEC-2=DEC-2", "--json"))
+    assert [(error["code"], error["next"]) for error in refused] == [("E-CLI-USAGE", "tessr check --tree worktree")], refused
     done = ok(world.tessr(b, "fix", "renumber", "DEC-2=DEC-3", "DEC-3.d1=DEC-3.d1", "--json"), "renumber").json()
     assert [(one["path"], one["from"], one["to"]) for one in done["rewrites"]] == [
         (RENAMED, "DEC-2", "DEC-3"), ("docs/plan.md", "DEC-3.decision", "DEC-3.d1")], done
