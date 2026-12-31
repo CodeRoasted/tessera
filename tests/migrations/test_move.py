@@ -539,6 +539,16 @@ def test_ac126_a_section_renamed_and_rewritten_in_the_step_that_changes_the_kind
     assert lines == [f"section\tCRIT-14.beta\tBeta\tCRIT-14.gamma\tGamma\t{body}"], (lines, body)
 
 
+def test_ac126_a_section_rewritten_in_the_step_that_changes_the_kind_keeps_its_citation(world):
+    """Its title stands once before and after, whatever the change of kind and the author did to its text."""
+    repo = kind_and_rename(world, "kind-rewrite", body=True)
+    one = repo / "docs/acceptance-criteria.md"
+    write_lf(one, one.read_text("utf-8").replace("### Gamma\n", "### Beta\n"))
+    world.git(repo, "add", "-A")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "acceptance becomes one file, beta rewritten")
+    assert verdicts(world, repo, "HEAD") == []
+
+
 def test_ac126_a_section_moved_in_the_step_that_changes_the_kind_is_followed_by_r1(world):
     """`## Alpha {#a}` holds `### Alpha detail`; one commit makes `acceptance` one file and renames the anchor `{#a}`
     to `{#first}`: the section, its title and its rooted body unchanged, is followed by R1 to its new Address, and

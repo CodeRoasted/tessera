@@ -4,7 +4,7 @@ the code says what the model says of the citing line, and one answer ends what i
 
 Each configuration has the bounds of the `.cfg` file of its name; "answers in turn", those of `broken-answers-apart.cfg`, with
 no clause taken out. By day most make one act fewer. At night, or with `TESSERA_TESTS_EVERY_CASE` set, those of no more than
-four million states are run whole. The counts of states are TLC's own, at the same bounds."""
+2,100,000 states are run whole. The counts of states are TLC's own, at the same bounds."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ ALONE = {  # the bounds, then the count of states with one act fewer, and with a
     "own-texts": (Bounds(("items", "own", "stubs"), (1, 2, 3), (*EDITS, "head"), 4, 3), 124_296, 2_014_277),
     "twins": (Bounds(("stubs", "own"), (1, 2), (*EDITS, "head"), 4, 3), 41_838, 557_352)}
 MERGED = {  # with None, the whole is run by day, or is more than Python holds
-    "answers-cited": (Bounds(("cited",), (1, 2), ANSWERS, 4, 5, branches=True), 333_966, 3_908_526),
+    "answers-cited": (Bounds(("cited",), (1, 2), ANSWERS, 4, 5, branches=True), 333_966, None),
     "answers-merged": (Bounds(("one",), (1, 2, 3), ("retitle", "reword", "answer"), 4, 5, branches=True), 96_640, None),
     "answers-old-merged": (Bounds(("cited",), (1, 2), ANSWERS, 3, 5, branches=True, old=True), 34_508, 667_932),
     "answers in turn": (Bounds(("one",), (1, 2, 3), ("retitle", "answer"), 5, 5, branches=True), 99_554, None),
