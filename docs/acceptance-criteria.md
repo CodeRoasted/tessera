@@ -19699,6 +19699,11 @@ Decided, not built: the rule on the names of files (ADR-5.2).
   `DEC-6` there, `DEC-5` alone is `E-ENTRY-UNBOUND`. Two `relink` lines that name one file for two entries are
   `E-MOVES-LINE` each, and bind neither: `next: keep the line of the entry whose document docs/adr/fresh.md is, and
   delete the other`.
+- **A line to a name that landed for another.** `DEC-5`, retitled and edited, is relinked to `fresh.md`, and a new page is
+  written at `old.md`. `DEC-6` moves to `fresh.md` on `main`, and the merge keeps the branch's file there. `check` exits 1
+  with `E-MOVES-LINE` at the line, and `next: if docs/adr/fresh.md is DEC-5's document: rename it to <a new name>, then:
+  tessr relink DEC-5 <a new name>; if it is not: delete the line`. After the first action `DEC-5` is at its document, and
+  `DEC-6` alone has a finding, `E-ENTRY-UNBOUND`.
 - **A line takes no other's document.** `DEC-5` is relinked to `fresh.md`, then `DEC-6`'s document stands there. The line
   binds nothing. `tessr relink DEC-5` to a file that has `DEC-6`'s title, and not one of its own, exits 1 with
   `E-RELINK-TARGET`.

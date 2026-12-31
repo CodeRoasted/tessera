@@ -26,9 +26,11 @@
 (* - A document whose text and title both changed since they were recorded, *)
 (*   moved with no line: the record cannot tell it. Once such a tree lands, *)
 (*   nothing more is claimed of that number.                                *)
-(* - Two documents with one title, or with none: nobody here gives a file   *)
+(* - Two numbers with one title, as a number given to a copy makes them:    *)
+(*   nothing is claimed of a document that both know. Nobody here writes    *)
 (*   the title of another. One text under another title.                    *)
 (* - A document written over in its own file: notice[title] tells it.       *)
+(* - An author who means the older of two copies of his document.           *)
 (* - A template that names a file by its number: a new name is always free. *)
 (* - Two other authors, a rebase, and what a branch that is behind is told  *)
 (*   but the merge: here it is asked nothing else before it.                *)
@@ -150,6 +152,10 @@ Adoptable(p) == /\ p \in Free(work, ln)
                 /\ ("adoption asks nothing" \in Broken \/ ~\E n \in Given : Open(work, ln, n) /\ ByRecord(work[p], n))
 
 (* THE AUTHOR. *)
+\* Of two copies of his document, he never means the older one.
+NotOlder(T, p, d) == \/ truth[d] = 0
+                     \/ T[truth[d]].d # d
+                     \/ T[p].t >= T[truth[d]].t
 Put(T, p, c) == [T EXCEPT ![p] = c]
 \* What people know of a file that goes to q, or is written over.
 Goes(p, q) == [d \in Docs |-> IF truth[d] = p THEN q ELSE IF truth[d] = q THEN 0 ELSE truth[d]]
@@ -186,20 +192,23 @@ Delete == /\ Act /\ \E p \in Names : work[p] # None /\ (\A d \in Docs : truth[d]
 \* He takes back what he said, and nothing asked him to.
 Unline == /\ Act /\ \E n \in Nums :
                /\ ln[n] # 0 /\ ln' = [ln EXCEPT ![n] = 0] /\ said' = [said EXCEPT ![n] = 0]
-               /\ truth' = [d \in Docs |-> IF d = mean[n] /\ work[Place(n)].d = d THEN Place(n) ELSE truth[d]]
+               /\ truth' = [d \in Docs |-> IF d = mean[n] /\ work[Place(n)].d = d /\ NotOlder(work, Place(n), d)
+                                             THEN Place(n) ELSE truth[d]]
           /\ UNCHANGED work /\ Same
 
 \* tessr adopt, typed or printed.
 Adopts(p) == /\ Adoptable(p) /\ Nums \ Given # {}
   /\ LET n == CHOOSE k \in Nums \ Given : \A j \in Nums \ Given : k <= j
-         d == {e \in Docs : truth[e] = p /\ \A m \in Given : mean[m] # e} IN
+         \* Of two files alike, the one that gets a number of its own is the copy.
+         twins == {k \in Given : Home(work, ln, k) # 0 /\ Title(work[Home(work, ln, k)]) = Title(work[p])}
+         d == {e \in Docs : truth[e] = p /\ \A k \in twins : mean[k] # e} IN
      /\ led' = [led EXCEPT ![n] = p] /\ know' = [know EXCEPT ![n] = {Title(work[p])}]
      /\ top' = [top EXCEPT ![n] = work[p]]
-     /\ mean' = [mean EXCEPT ![n] = IF d = {} THEN 0 ELSE CHOOSE e \in d : TRUE]
-     \* Of two files alike, the one that gets a number of its own is the copy.
-     /\ truth' = [e \in Docs |-> LET m == {k \in Given : mean[k] = e /\ Home(work, ln, k) # 0} IN
-          IF truth[e] = p /\ \E k \in m : Title(work[Home(work, ln, k)]) = Title(work[p])
-          THEN Home(work, ln, CHOOSE k \in m : TRUE) ELSE truth[e]]
+     \* Past the limit that Known states, a document can get a second number: nothing more is claimed of the first.
+     /\ mean' = [m \in Nums |-> IF m = n THEN IF d = {} THEN 0 ELSE CHOOSE e \in d : TRUE
+                                ELSE IF mean[m] # 0 /\ truth[mean[m]] = p /\ ~ByRecord(work[p], m) THEN 0 ELSE mean[m]]
+     /\ truth' = [e \in Docs |-> LET m == {k \in twins : mean[k] = e} IN
+          IF truth[e] = p /\ m # {} THEN Home(work, ln, CHOOSE k \in m : TRUE) ELSE truth[e]]
   /\ UNCHANGED <<main, work, ln, mln, seed, edge, had, said, hands, branch>>
 Adopt == \E p \in Names : Adopts(p)
 Numbered(p) == \E n \in Given : mean[n] # 0 /\ truth[mean[n]] = p
@@ -229,6 +238,8 @@ Back(n) == /\ mean[n] # 0 /\ truth[mean[n]] = 0 /\ work[Place(n)] = None /\ "not
 BackOver(n) == /\ mean[n] # 0 /\ truth[mean[n]] = 0 /\ UNCHANGED ln
                /\ \E q \in Names : New(q) /\ work' = [work EXCEPT ![q] = work[Place(n)], ![Place(n)] = top[n]]
                                    /\ truth' = [Goes(Place(n), q) EXCEPT ![mean[n]] = Place(n)]
+Told(n) == /\ "a line to another's name is deleted" \notin Broken
+           /\ Own(n, ln[n]) /\ Barred(ln[n], n) /\ ~Anothers(work[ln[n]], n)
 Answer ==
   \/ \E n \in Lost(work, ln) : Back(n) \/ \E p \in Names : Own(n, p) /\ Relink(n, p)
   \/ \E n \in NotRead(work, ln) : BackOver(n) \/ \E p \in Names : Own(n, p) /\ Relink(n, p)
@@ -246,7 +257,9 @@ Answer ==
               \/ /\ ~Taken(p) /\ (\E n \in may : ByRecord(work[p], n)) /\ (\A d \in Docs : truth[d] # p)
                  /\ work' = Put(work, p, None) /\ UNCHANGED <<ln, truth>>
   \* A line is edited, to where its document is now, or deleted. Of two that name one file, that of its document stays.
-  \/ \E n \in Dead(work, ln) : /\ ~(Own(n, ln[n]) /\ \E m \in Given \ {n} : ln[m] = ln[n])
+  \* Where a line names a file that has the name of another number, and its document is there, the file is renamed.
+  \/ \E n \in Dead(work, ln) : Told(n) /\ Relink(n, ln[n])
+  \/ \E n \in Dead(work, ln) : /\ ~Told(n) /\ ~(Own(n, ln[n]) /\ \E m \in Given \ {n} : ln[m] = ln[n])
                                /\ LET p == IF mean[n] = 0 THEN 0 ELSE truth[mean[n]] IN
                                   ln' = [ln EXCEPT ![n] = IF p \notin {0, Place(n), ln[n]} /\ Would(n, p) THEN p ELSE 0]
                                /\ UNCHANGED <<work, truth>>
@@ -273,7 +286,9 @@ Landing(S) ==
   /\ Lands(S, work, AtHome) /\ fork' = work /\ base' = work
   /\ walk' = [n \in Nums |-> IF n \in S THEN AtHome[n] ELSE IF n \in Given THEN Place(n) ELSE 0]
   \* Past the limit that Known states, nothing more is claimed of the number.
-  /\ mean' = [n \in Nums |-> IF mean[n] # 0 /\ n \in S /\ truth[mean[n]] # 0
+  \* Nor of one whose document is gone, and was written over in its own file.
+  /\ mean' = [n \in Nums |-> IF mean[n] # 0 /\ n \in S /\ work[AtHome[n]].d # mean[n] /\ truth[mean[n]] = 0 THEN 0
+                             ELSE IF mean[n] # 0 /\ n \in S /\ truth[mean[n]] # 0
                                /\ Title(work[AtHome[n]]) # Title(work[truth[mean[n]]]) THEN 0 ELSE mean[n]]
   /\ UNCHANGED <<work, ln, led, truth, said, hands, theirs>>
 Land == /\ ~Behind /\ Green(work, ln) /\ (work # main \/ \E n \in Given : ~Landed(n) /\ AtHome[n] # 0)
@@ -283,7 +298,7 @@ Red == /\ reds < Reds /\ reds' = reds + 1 /\ ~Behind /\ ~Green(work, ln) /\ work
        /\ Landing({n \in Given : AtHome[n] # 0 /\ ByRecord(work[AtHome[n]], n)})
 Sync == /\ work = main /\ \E n \in Given : mln[n] # 0
         /\ led' = [n \in Nums |-> Place(n)] /\ mln' = [n \in Nums |-> 0]
-        /\ seed' = [n \in Nums |-> IF n \in Given THEN seed[n] \cup {Place(n)} ELSE {}]
+        /\ seed' = [n \in Nums |-> IF Landed(n) THEN seed[n] \cup {Place(n)} ELSE {}]
         \* The lines that it records go, and the old ones.
         /\ ln' = [n \in Nums |-> IF ln[n] = Place(n) \/ ln[n] \in NamesOf(n) THEN 0 ELSE ln[n]]
         /\ UNCHANGED <<main, work, edge, had, know, top, mean, truth, said, hands, branch>>
@@ -326,7 +341,7 @@ Merge == /\ Behind /\ fork' = main
               /\ \E K \in SUBSET {n \in Nums : ln[n] # 0 /\ mln[n] # 0} :
                    ln' = [n \in Nums |-> IF n \in K THEN 0 ELSE ln[n]]
               /\ truth' = [d \in Docs |->
-                    LET all == {p \in Names : T[p].d = d}
+                    LET all == {p \in Names : T[p].d = d /\ \A q \in Names : T[q].d = d => T[p].t >= T[q].t}
                         lined == {p \in all : \E n \in Given : mean[n] = d /\ p = ln'[n]}
                         its == {p \in all : \E n \in Given : mean[n] = d /\ p = Place(n)}
                         one(S) == CHOOSE p \in S : TRUE IN
@@ -350,10 +365,15 @@ Next == Move \/ Over \/ Edit \/ Write \/ Copy \/ Delete \/ Unline \/ Adopt \/ Re
 Spec == Init /\ [][Next]_vars
 
 (* WHAT IT PROMISES, of each tree that passes. *)
-Known(n) == LET p == truth[mean[n]] IN ByRecord(work[p], n) \/ p = said[n] \/ (~Reads(n) /\ ln[n] = 0)
-Number == Green(work, ln) => \A n \in Given : mean[n] # 0 /\ truth[mean[n]] # 0 /\ Known(n) =>
+\* What the record can tell: a title, unless a number given to a mere copy has it too; or what the author said.
+Known(n) == LET p == truth[mean[n]] IN
+  \/ ByRecord(work[p], n) /\ ~\E m \in Given \ {n} : mean[m] = 0 /\ ByRecord(work[p], m)
+  \/ p = said[n] \/ (~Reads(n) /\ ln[n] = 0)
+\* A number that has not landed, and whose file is gone, stands nowhere.
+Number == Green(work, ln) => \A n \in Given :
             LET h == Home(work, ln, n) IN
-            h = truth[mean[n]] \/ Title(work[h]) = Title(work[truth[mean[n]]])
+            h # 0 /\ mean[n] # 0 /\ truth[mean[n]] # 0 /\ Known(n) =>
+              h = truth[mean[n]] \/ Title(work[h]) = Title(work[truth[mean[n]]])
 Link == Green(work, ln) => \A n \in Given : \A m \in Given \ {n} :
           Home(work, ln, n) \notin had[m] /\ (Home(work, ln, n) # 0 => Home(work, ln, n) # Home(work, ln, m))
 \* The rule finds each name, whenever sync ran.

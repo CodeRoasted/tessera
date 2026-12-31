@@ -532,8 +532,9 @@ guessing which file a vanished one became.
     and inert where its Entry is retired, where the tree lacks its path, and where another line names the same file for
     another Entry: `keep the line of the entry whose document <path> is, and delete the other`. A line to a name that
     another Entry has had, or to a file that is another's by the record, is inert too, and the finding at that file
-    speaks (below); where it has none, the line is `E-MOVES-LINE`. `retire` refuses an Entry its working tree's moves
-    file relinks.
+    speaks (below). Where it has none, the line is `E-MOVES-LINE`. At another's name it still says what no record does, so
+    it is not just deleted: `if <path> is ADR-5's document: rename it to <a new name>, then: tessr relink ADR-5 <a new
+    name>; if it is not: delete the line`. `retire` refuses an Entry its working tree's moves file relinks.
   - `relink` reads its id as the working tree's configuration does, else as the default branch's does, so the command
     that `check` prints runs while a change of prefix has not landed. In the line's path, a row's id under a former
     prefix is the same place (ADR-1.2).
@@ -667,6 +668,7 @@ guessing which file a vanished one became.
     - two documents with no title, or with one title, that exchange names and are both edited;
     - a copy of the newest version left at the place of a document that was moved and edited: the number stays there;
     - a line that its author wrote, then left while the files changed under it, or took back;
+    - an older version that its author takes for the document, beside a newer one: the number stays at the newer;
     - a new document written in an Entry's file: `notice[title]` alone tells it (below);
     - two histories of a Ledger that gave one number to two documents at one path: once a reset has joined them, both
       titles are the Entry's by the record. The plan of the reset names it (ADR-13.2), and nothing else does;
