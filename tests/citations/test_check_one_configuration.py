@@ -71,9 +71,10 @@ def test_one_commit_excludes_files_and_breaks_one_and_the_notice_says_it(world):
 
 def test_a_branch_that_is_behind_changes_nothing_that_landed_since(world):
     # refs: AC-draft-2b4b1f-1, ADR-8.2
-    work = Branch(world, REGISTRIES, FILES)
+    """`main` judges more since the branch left it: read against its tip, the branch would stop judging three files."""
+    work = Branch(world, EXCLUDED, FILES)
     work.git("branch", "behind")
-    assert work.configure(EXCLUDED).commit()[0] == 0
+    assert work.configure(REGISTRIES).commit()[0] == 0
     work.land()
     work.git("checkout", "-q", "behind")
     work.put({"guide.md": "# Guide\n\nDEC-1 holds, still.\n"})
