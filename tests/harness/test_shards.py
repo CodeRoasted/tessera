@@ -14,6 +14,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from support.actions import loaded
+from support.expressions import filled
 from support.order import LONGEST, SLOWEST, WHOLE_FILES
 from support.shards import cut, costly, parsed, slice_of, slow_slices
 from support.world import REPO
@@ -109,3 +111,17 @@ def test_the_workflow_runs_every_part_and_each_ends_before_its_job(leg, job):
     held = [name for name, each in workflow["jobs"].items() if {"SHARDS", "SLOW_SHARDS"} & set(each.get("env", {}))]
     assert not held, f"{held} count the parts apart from the workflow's own SHARDS and SLOW_SHARDS"
     assert int(env["PART_SECONDS"]) <= part["timeout-minutes"] * 60 - 600, "the words come before the job's limit"
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("event, starts, real", [("schedule", None, True), ("workflow_dispatch", "real", True),
+                                                 ("workflow_dispatch", "forked", False), ("pull_request", None, False),
+                                                 ("push", None, False)])
+def test_the_nightly_run_starts_every_process_for_real_and_a_pull_request_does_not(event, starts, real):
+    """What a forked process hides (CONTRIBUTING.md) is seen each night: the harness reads the variable, whose empty
+    text says no."""
+    workflow = loaded((REPO / ".github/workflows/tests.yml").read_text("utf-8"))
+    inputs = {} if starts is None else {"starts": starts}
+    said = filled(workflow["env"]["TESSERA_TESTS_REAL_STARTS"], {"github": {"event_name": event}, "inputs": inputs})
+    assert said == ("1" if real else "")
+    assert not any("TESSERA_TESTS_REAL_STARTS" in str(job) for job in workflow["jobs"].values()), "a job sets it anew"

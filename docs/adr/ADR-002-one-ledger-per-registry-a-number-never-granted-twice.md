@@ -256,7 +256,7 @@ discover it at merge.
       | mints on `a`'s commit of `adr` before `a`'s read-back | landed: a descendant | landed | 1; exit 0 |
       | mints in `tasks` before each of `a`'s pushes | landed at the first | lost eight times | 8; `E-ALLOC-CONTENTION` |
       | the remote refuses `tasks` alone | landed | refused twice, the second refusal's words quoted | 2, the second carrying `tasks` alone; `tasks` not granted |
-      | mints in `tasks` so that its next number's final path is a file of `a`'s tree | landed | refused when built again | 1; `E-SYNC-CONFLICT` |
+      | mints in `tasks` so that its next number's final path is a folder of `a`'s tree | landed | refused when built again | 1; `E-SYNC-CONFLICT` |
       | rewinds a third Ledger between `a`'s fetch and its read-back | landed | landed | 1; `E-ALLOC-REGRESSION` |
       | none; the read-back fails | landed, no file written | landed, no file written | 1; `E-ALLOC-REMOTE` |
 
@@ -1054,10 +1054,9 @@ discover it at merge.
     another file: a Ledger rewound by one grant gives it next. A draft gives no number.
   - **Two causes, one act each.** Nothing in the clone tells a number written by hand from a lost grant, so the `next:`
     puts the condition first. The claim is ADR-26.2.21's. Where the greatest number's file is gone, the second clause is
-    a `reused` line that keeps the number from every document, or the document brought back and adopted (AC-draft-38e81b-8;
-    decided, not built: today the line alone, `land it as reused`). `tessr explain E-ALLOC-LANDED` says how to know:
-    `tessr system fetch`, in the clone of whoever landed the number, is refused `E-ALLOC-REGRESSION` where the Ledger
-    lost grants, and that `next:` repairs it.
+    a `reused` line that keeps the number from every document, or the document brought back and adopted (AC-676). `tessr
+    explain E-ALLOC-LANDED` says how to know: `tessr system fetch`, in the clone of whoever landed the number, is
+    refused `E-ALLOC-REGRESSION` where the Ledger lost grants, and that `next:` repairs it.
   - **A mistake is not claimed**, since a claim is for good: a `9000-…md`, or a bare year, `2024-roadmap.md`. The file
     is listed in `registries.<key>.storage.exclude`, one landing, or deleted and its number then declared `reused`, two.
     A mint passes over the number either way. An Entry's own file, renamed to state another number, is renamed back:
@@ -1070,7 +1069,7 @@ discover it at merge.
     history read is one path-limited `git log`, kept in the derived index by C.
   - **What breaks if this is wrong.** On a throwaway repository, its Ledger rewound past `ADR-3`, landed in
     `003-two.md`, a mint in a fresh clone gave `ADR-3` to `003-another.md` with exit 0.
-- **A number that a document bears is given to no other** (AC-draft-38e81b-2; decided, not built). A document bears the number that
+- **A number that a document bears is given to no other** (AC-671). A document bears the number that
   its Registry's declaration reads in its name (ADR-4.2).
   - **A grant passes over it.** Every act that gives the next number passes over each one that a name holds in the
     Registry's storage, in C or in the working tree. The name may be one that the declaration does not read, or an
@@ -1080,21 +1079,24 @@ discover it at merge.
     Above the counter, the greatest number that landed is claimed first, as above.
   - **The read-back** refuses the act where C no longer holds the document under its number and holds another that bears
     it, or, for a number that no name claimed, one that holds it. A file that lands later comes second.
-  - **A removed number stays with its document, for ever** (RUL-draft-38e81b-6, AC-draft-38e81b-7). ADR-5.2 alone defines the same
+  - **A removed number stays with its document, for ever** (RUL-219, AC-675). ADR-5.2 alone defines the same
     document (*A place keeps its Entry's document*): an Entry whose file is gone comes back at its place with a text or
     a title recorded for it, and a removed number with a text recorded for it. The claim of any other file is refused
     `E-ADOPT-NUMBER-TAKEN`. `exclude` decides what is a candidate, never what was held (RUL-158.1). So a successor takes
     the next number. In a Temporary registry a removal stays final (ADR-16.2).
-  - **What was removed stays known** (AC-draft-38e81b-8). Each commit of the Ledger, and `tessr setup converge`, records as
-    removed, up to the counter, each number that C's history shows borne since the Ledger began, that no file of C bears
-    and that no row holds. It is the first such document's. For a File registry, that history is each version of its
-    file. Above the counter the number stops the grant, unless a `reused` line or an exclusion covers it. The Horizon
-    does not pass a removal that no row and no `reused` line holds (ADR-6.2). Such a line taken out later leaves nothing
-    that shows the number. A clone cut above the start gives no number, `E-RESOLVE-SHALLOW`; the hook refuses its
-    commits already, and a draft needs no history. The numbers of a purged Ledger stay as RUL-158.4 has them.
-  - **One pure function gives numbers** (AC-draft-38e81b-9), `decide`, and a second, `stands`, judges the read-back. Neither reads
-    git or the disk. `decide` alone makes a `Grant`, and `build_child` and `build_initial` refuse an active row, new or
-    returned, that no `Grant` names. A row written as removed needs none, since it gives nothing.
+  - **What was removed stays known** (AC-676). A commit of the Ledger that gives a number, and `tessr setup converge`,
+    records as removed, up to the counter, each number that C's history shows borne since the Ledger began, that no file
+    of C bears and that no row holds. It is the first such document's. No other act records it: nothing is lost before a
+    number is given or the Horizon moves. For a File registry, that history is each version of its file. Above the
+    counter the number stops the grant, unless a `reused` line or an exclusion covers it. The Horizon does not pass a
+    removal that no row and no `reused` line holds (ADR-6.2). Such a line taken out later leaves nothing that shows the
+    number. A clone cut above the start gives no number, `E-RESOLVE-SHALLOW`; the hook refuses its commits already, and
+    a draft needs no history. The numbers of a purged Ledger stay as RUL-158.4 has them.
+  - **One pure function gives numbers** (AC-677), `decide`, and a second, `stands`, judges the read-back. Neither reads
+    git or the disk. A validation asks `decide` twice on one read, for all or nothing: its claims first, then its
+    drafts, on the rows that these claims leave. The drafts count from the counter, or from the greatest landed number
+    above it, which a claim then takes. `decide` alone makes a `Grant`, and `build_child` and `build_initial` refuse an
+    active row, new or returned, that no `Grant` names. A row written as removed needs none, since it gives nothing.
   - **What is checked, and how far.** Every case of three files and three numbers is enumerated, and
     `models/borne-numbers/BorneNumbers.tla` adds time. Its heading says what it leaves out. Both leave out the numbers
     that another head of the Ledger records. Assumed: that git lists C's names as they are, and that the push honours
@@ -1129,7 +1131,7 @@ discover it at merge.
       takes a new one.
     - **A number that a document states** is refused where such a head gave it to another document:
       `E-ADOPT-NUMBER-TAKEN`. The document that had it is adopted under it. That head's record says which one it is, as
-      ADR-5.2 defines it (AC-draft-38e81b-7; decided, not built: today the same path is enough). A clone that does not hold that
+      ADR-5.2 defines it (AC-675). A clone that does not hold that
       head adopts the other one.
     - **A lost Ledger is not put back below such a head.** Where no one head that the clone holds records every number,
       nothing is asked, since another clone would give again what the head put back does not record. The command is
@@ -1377,10 +1379,9 @@ discover it at merge.
   - **A Ledger rewound or replaced on the remote, whose lost numbers left nothing on the Default branch**, in a clone
     that never saw them: never landed, landed as a name of the Global registry, or as a row since removed. The remote is
     the one record of what it granted, and a file that states no number, or is gone with no history read (ADR-5.2),
-    shows none. Nor does a shallow clone show a file removed before its boundary (it will give no number: AC-draft-38e81b-8;
-    decided, not built), nor a moved Registry one removed from its former folder. A clone that saw a lost grant refuses,
-    and a number that landed stops the grant (section 2). A copy of the whole remote put back from an older day takes
-    the Default branch back too, and then a number that had landed shows nowhere either.
+    shows none. Nor does a moved Registry show one removed from its former folder. A clone that saw a lost grant
+    refuses, and a number that landed stops the grant (section 2). A copy of the whole remote put back from an older day
+    takes the Default branch back too, and then a number that had landed shows nowhere either.
   - **A rewound Ledger put back by the printed push, from a clone that was behind.** The push puts back the newest head
     that clone saw, and asks nothing: a fresh clone already grants on the rewound Ledger. What a third clone saw above
     that head is given again, unless it landed.
@@ -1630,10 +1631,10 @@ discover it at merge.
 - AC-460 — A clone that finds no Ledger for a Registry whose history shows it granted numbers refuses before it grants, and names the draft
 - AC-627 — No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
 - AC-621 — No number is given below one that landed above the Ledger's counter
-- AC-draft-38e81b-2 — No grant gives a number that a document of the folder bears or holds in its name
-- AC-draft-38e81b-7 — A removed number belongs to the document that bore it, for ever
-- AC-draft-38e81b-8 — What was removed stays known, whatever the Horizon and the depth of the clone
-- AC-draft-38e81b-9 — One function gives every number, and each small case of it is checked
+- AC-671 — No grant gives a number that a document of the folder bears or holds in its name
+- AC-675 — A removed number belongs to the document that bore it, for ever
+- AC-676 — What was removed stays known, whatever the Horizon and the depth of the clone
+- AC-677 — One function gives every number, and each small case of it is checked
 - AC-628 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
 - AC-625 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
 - AC-626 — A place holds one Entry: no number is given for a path or a row key that the Ledger already holds

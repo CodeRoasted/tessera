@@ -85,36 +85,14 @@ def test_ac187_a_title_rendering_a_device_name_is_refused_before_allocation(worl
     assert minted.code == 0 and minted.json()["path"] == "docs/dec/4/console.md", minted.out
 
 
-def test_ac187_a_locator_equal_to_a_tracked_path_under_folding_is_refused_before_allocation(world):
+def test_ac187_a_tracked_path_equal_under_folding_keeps_its_number_from_the_mint(world):
     files = {f"docs/dec/DEC-{n}.md": f"# DEC-{n} — Entry\n" for n in (1, 2, 3)}
     repo = numbered(world, "{PREFIX}-{n}.md", {**files, "docs/dec/dec-4.md": "# Draft\n"})
-    before = world.git(repo, "rev-parse", REF)
-    refused = world.tessr(repo, "mint", "dec", "Fourth", "--json")
-    errors = errors_of(refused)
-    assert refused.code == 1 and [error["code"] for error in errors] == ["E-MINT-EXISTS"], refused.out
-    assert errors[0]["location"] == "docs/dec/DEC-4.md" and "docs/dec/dec-4.md" in errors[0]["found"], errors[0]
-    assert world.git(repo, "rev-parse", REF) == before, "a refused mint moved the ledger ref"
-    assert sorted(os.listdir(repo / "docs/dec")) == ["DEC-1.md", "DEC-2.md", "DEC-3.md", "dec-4.md"], (
-        f"a refused mint wrote a file: {sorted(os.listdir(repo / 'docs/dec'))}")
-
-
-@CREATABLE_HERE
-def test_ac187_a_tracked_path_under_folding_is_named_before_a_file_at_the_entry_path(world):
-    """Where a disk keeps `DEC-4.md` and `dec-4.md` apart, the entry path's own untracked file and a tracked file equal
-    to it under case folding stand side by side: `mint` and `mint --plan` both name the tracked one, the refusal a
-    case-folding disk gives, where the tracked file is also found at the entry path itself."""
-    files = {f"docs/dec/DEC-{n}.md": f"# DEC-{n} — Entry\n" for n in (1, 2, 3)}
-    repo = numbered(world, "{PREFIX}-{n}.md", {**files, "docs/dec/dec-4.md": "# Draft\n"})
-    (repo / "docs/dec/DEC-4.md").write_bytes(b"# Untracked\n")
-    before = world.git(repo, "rev-parse", REF)
-    for argv in (("mint", "dec", "Fourth", "--json"), ("mint", "dec", "Fourth", "--plan", "--json")):
-        refused = world.tessr(repo, *argv)
-        errors = errors_of(refused)
-        assert refused.code == 1 and [error["code"] for error in errors] == ["E-MINT-EXISTS"], (
-            f"tessr {' '.join(argv)}: {refused.out}")
-        assert errors[0]["location"] == "docs/dec/DEC-4.md" and errors[0]["found"] == "docs/dec/dec-4.md", (
-            f"tessr {' '.join(argv)}: {errors[0]}")
-    assert world.git(repo, "rev-parse", REF) == before, "a refused mint moved the ledger ref"
+    minted = world.tessr(repo, "mint", "dec", "Fourth")
+    assert minted.code == 0 and minted.out.splitlines()[:2] == [
+        "DEC-5\tdocs/dec/DEC-5.md", "DEC-4 is not given: docs/dec/dec-4.md holds it in its name"], minted.out
+    assert sorted(os.listdir(repo / "docs/dec")) == ["DEC-1.md", "DEC-2.md", "DEC-3.md", "DEC-5.md", "dec-4.md"]
+    assert (repo / "docs/dec/dec-4.md").read_text("utf-8") == "# Draft\n"
 
 
 @CREATABLE_HERE

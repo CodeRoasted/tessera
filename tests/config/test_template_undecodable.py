@@ -168,8 +168,7 @@ JUDGE = {
 REFUSED = {
     "adopt a numbered name": Case(holding("docs/adr/DOC-2{}.md"), ("adopt", "docs/adr/DOC-2{}.md"), "E-FORM-PORTABLE",
                                   "docs/adr/DOC-2{}.md"),
-    "adopt the folder of a numbered name": Case(holding("docs/adr/0003-{}.md"), ("adopt", "docs/adr"),
-                                                "E-FORM-PORTABLE", "docs/adr/0003-{}.md"),
+    "adopt the folder": Case(holding("docs/adr/loose-{}.md"), ("adopt", "docs/adr"), "E-FORM-PORTABLE", "docs/adr/loose-{}.md"),
     "adopt into a named storage": Case(holding(DOCUMENT, NAMED), ("adopt", DOCUMENT), "E-FORM-PORTABLE", DOCUMENT),
     "adopt a followed Entry's file": Case(moving(), ("adopt", DOCUMENT), "E-FORM-PORTABLE", DOCUMENT),
     "check a named storage": Case(holding("docs/adr/DOC-7{}.md", NAMED), ("check",), "E-FORM-PORTABLE",

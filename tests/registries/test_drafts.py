@@ -929,14 +929,14 @@ def test_ac275_an_unreachable_remote_or_a_regressed_ledger_grants_nothing(world)
 
 
 def test_ac275_a_taken_final_path_is_found_before_the_push_and_no_later_draft_or_registry_is_granted(world):
-    """The final path of `DEC-draft-<a6>-1`, `docs/adr/DEC-2.md`, is held by another file; the moves file lists
+    """The final path of `DEC-draft-<a6>-1`, `docs/adr/DEC-2.md`, is held by a folder; the moves file lists
     `DEC-draft-<a6>-1` and `CHORE-draft-<a6>-2`. `adr`'s Ledger head is unchanged, so `DEC-draft-<a6>-3` is not
     granted, and `tasks`, whose key sorts after `adr`, is not tried; no moves-file line is deleted."""
     built = drafted(world)
     world, a, remote = built.world, built.a, built.remote
     write_lf(a / "docs/plan.md", f"# Plan\n\nSee {built.d1}.\n")
     write_lf(a / MOVES, f"draft\t{built.d1}\ndraft\t{built.t2}\n")
-    write_lf(a / "docs/adr/DEC-2.md", "# Another file\n")
+    (a / "docs/adr/DEC-2.md").mkdir()
     adr_before, heads, before = built.head(ADR), world.remote_refs(remote), files_of(a)
     result = world.tessr(a, "sync", "--json")
     refused(result, "E-SYNC-CONFLICT")
@@ -944,7 +944,7 @@ def test_ac275_a_taken_final_path_is_found_before_the_push_and_no_later_draft_or
     assert world.remote_refs(remote) == heads, "a refusal found before adr's commit was pushed moved a Ledger head"
     assert files_of(a) == before, "the refused sync wrote the working tree"
 
-    (a / "docs/adr/DEC-2.md").unlink()
+    (a / "docs/adr/DEC-2.md").rmdir()
     again = world.tessr(a, "sync", "--json")
     assert again.code == 0, again.out
     assert granted(again) == [(built.d1, "DEC-2"), (built.d3, "DEC-3"), (built.t2, "CHORE-2")], again.out

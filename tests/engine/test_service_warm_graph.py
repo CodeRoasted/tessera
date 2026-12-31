@@ -17,7 +17,6 @@ interleaving, and whose request orders are drawn from seeded generators."""
 
 from __future__ import annotations
 
-import http.client
 import json
 import os
 import random
@@ -34,6 +33,7 @@ from pathlib import Path
 import pytest
 
 import tessr
+from support.finals import FinalAnswers
 from support.reads import windows_arguments
 from support.refused import CITES, CITES_TEXT, RECORD, refused_repo
 from support.scopes import CITING, names_fixture, scopes_fixture, spelled
@@ -189,7 +189,7 @@ class Door:
                    BUILD_HEADER: build_digest(), "Content-Type": "application/json"}
         if mcp:
             headers.update({DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: CLIENT})
-        conn = http.client.HTTPConnection("127.0.0.1", self.engine.port, timeout=120)
+        conn = FinalAnswers("127.0.0.1", self.engine.port, timeout=120)
         conn.request("POST", path, body=json.dumps(bringing(self.clone, body)).encode("utf-8"), headers=headers)
         response = conn.getresponse()
         data = response.read()

@@ -292,24 +292,6 @@ def test_ac318_detection_proposes_the_template_and_the_next_adopts_numbered_file
     assert "docs/rfcs/loose.md" in next(line for line in ran.splitlines() if line.startswith("adopted RFC-4")), ran
 
 
-def test_ac318_with_a_rename_proposed_the_next_runs_each_rename_line_first_and_the_commit_hook_passes(world, tmp_path):
-    repo = project(world, tmp_path, files={"docs/specs/0001-wire-format.md": "# Wire format\n",
-                                           "docs/specs/0002-auth-handshake.md": "# Auth handshake\n",
-                                           "docs/specs/SPEC-4-retry-budget.md": "# Retry budget\n"})
-    result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
-    assert result.code == 0, shown(result)
-    renames = [line.removeprefix("  rename: ") for line in result.out.splitlines() if line.startswith("  rename: ")]
-    assert renames == ["git mv -- docs/specs/SPEC-4-retry-budget.md docs/specs/0004-retry-budget.md"], shown(result)
-    lead = "next: run each rename: line above; then: "
-    renamed = COMMIT.replace(CONFIG, f"{CONFIG} docs/specs/0004-retry-budget.md") + " docs/specs/SPEC-4-retry-budget.md"
-    assert last_line(result) == f"{lead}{renamed} && {PUSH} && tessr setup converge && tessr adopt docs/specs --plan", shown(result)
-    ran = run_next(world, repo, tmp_path, " && ".join([*renames, last_line(result).removeprefix(lead)]))
-    assert numbers(world, repo, "specs") == ["1", "2", "4"], ran
-    checked = world.tessr(repo, "check")
-    assert checked.code == 0, shown(checked)
-    clean(world, repo)
-
-
 # -- run again ----------------------------------------------------------------------------------------------------
 
 def test_ac318_run_again_it_is_refused_known_with_the_landing_then_the_push_then_status(world, tmp_path):

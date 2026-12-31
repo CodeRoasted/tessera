@@ -7,8 +7,8 @@ name = "tessr"
 version = "0.1.0.dev7+unreleased"
 description = "Tessera: a local, deterministic knowledge base for software projects."
 readme = "docs/pypi/README.md"
-license = "BUSL-1.1 AND MIT-0 AND Unicode-3.0"
-license-files = ["LICENSE", "LICENSES/MIT-0.txt", "LICENSES/Unicode-3.0.txt"]
+license = "BUSL-1.1 AND MIT-0 AND Unicode-3.0 AND MIT"
+license-files = ["LICENSE", "LICENSES/MIT-0.txt", "LICENSES/Unicode-3.0.txt", "src/tessr/foundation/deal/LICENSE"]
 requires-python = ">=3.12"
 dependencies = []
 authors = [{ name = "CodeRoast", email = "contact@coderoast.fr" }]
@@ -41,6 +41,7 @@ include = ["/src", "/pyproject.toml", "/README*", "/docs/pypi/README.md", "/LICE
 testpaths = ["tests"]
 markers = [
     "slow: criteria whose verdict or figure reads time or the CPUs, so they need the machine to themselves; run serially (tools/suite.py)",
+    "real_start: criteria whose verdict reads how a process starts, its time or its memory, so theirs are started for real, as those of `slow` are, where the harness forks every other test's (tests/support/forks.py)",
     "lazy_fetch_deadline: criteria that prove the 5 s deadline of a lazy fetch or of a session's fetch, whose engines keep it; every other test's engines give each the harness's 60 s (tests/support/world.py, LAZY_FETCH_ENV)",
 ]
 
@@ -56,3 +57,6 @@ required-version = "==0.17.3"
 
 [tool.ruff.lint]
 select = ["F", "PLE", "E9", "RUF100"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/tessr/foundation/deal/**" = ["RUF100"] # a copy, byte for byte: its suppressions are for the rules of its own project

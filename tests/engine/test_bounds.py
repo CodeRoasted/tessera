@@ -10,12 +10,12 @@ size from per-unit lengths. `max_bytes` counts the response less its stamp (ADR-
 from __future__ import annotations
 
 import copy
-import http.client
 import json
 
 import pytest
 
 from support.brief import brief_repo, row_table_repo, text
+from support.finals import FinalAnswers
 from support.serving import bringing, credential, serving_endpoint
 from support.world import FORMS_REGISTRIES, clone_of, local_repo_with, write_lf
 
@@ -48,7 +48,7 @@ def post(world, repo, path: str, body: dict) -> tuple[int, bytes]:
     from tessr.foundation.wire import build_digest
 
     info = serving_endpoint(world, repo)
-    conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=120)
+    conn = FinalAnswers("127.0.0.1", info["port"], timeout=120)
     conn.request("POST", path, body=json.dumps(bringing(repo, body, world.variables())).encode("utf-8"), headers={
         **credential(info["key"], clone_of(repo), "POST", path), "X-Tessera-API": str(API_VERSION),
         "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(), "Content-Type": "application/json"})

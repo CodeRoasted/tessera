@@ -6,8 +6,8 @@ The preflight (`tools/suite.py --preflight`, the job `preflight` of .github/work
 red most, before the rest of the suite. Every test marked `reads_repository` or `runs_scripts` is in it by its
 mark. This tool adds others, and orders them all, from three sources:
 
-  * the seconds: what the parts of the whole run ID recorded for each test (its artifacts `ran-part-*`, kept one day, so
-    ID is a green run of the last day: the nightly one, or a dispatch);
+  * the seconds: what the parts of the whole run ID recorded for each test (its artifacts `ran-part-*`, kept a week, so
+    ID is a green run of the last week: the nightly one, or a dispatch);
   * the faults: the campaign that `tools/mutation/` keeps, each planted fault credited to the one test that turned red;
   * the red runs: the tests that failed in the last N failed runs of the workflow `tests`, read from their logs.
 
@@ -84,7 +84,7 @@ def seconds_of(run: str, data: Path) -> tuple[dict[str, float], set[str], set[st
             if path.name.startswith("part-slow"):
                 slow.add(test)
     if not seconds:
-        raise SystemExit(f"preflight_select.py: run {run} has no artifact ran-part-*: name a whole run of the last day")
+        raise SystemExit(f"preflight_select.py: run {run} has no artifact ran-part-*: name a whole run of the last week")
     return dict(seconds), skipped, slow
 
 

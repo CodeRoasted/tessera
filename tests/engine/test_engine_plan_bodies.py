@@ -12,13 +12,13 @@ adopt, under the policy that makes the staged adopt write."""
 
 from __future__ import annotations
 
-import http.client
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from support.finals import FinalAnswers
 from support.names import GLOBAL_REGISTRIES, NAMES_REGISTRIES, names_fixture
 from support.serving import STUB_CLONE, credential, serving_endpoint
 from support.world import clone_of, write_lf
@@ -200,7 +200,7 @@ def _raw(world, repo: Path, path: str, data: bytes) -> tuple[int, dict[str, Any]
     headers = {**credential(info["key"], clone_of(repo), "POST", path), "X-Tessera-API": str(API_VERSION),
                "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(),
                "Content-Type": "application/json"}
-    connection = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=120)
+    connection = FinalAnswers("127.0.0.1", info["port"], timeout=120)
     try:
         connection.request("POST", path, body=data, headers=headers)
         response = connection.getresponse()

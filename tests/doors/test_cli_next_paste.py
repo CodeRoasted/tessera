@@ -846,27 +846,6 @@ def test_the_judge_accepts_nothing_more_beside_a_command_in_parentheses(text):
     assert paste_defects(Template("here", text)) + line_defects(text) != []
 
 
-REPAIR = ("cd /home/ana/shop && git init -q --bare .git/repair && git --git-dir=.git/repair -c "
-          "include.path=/home/ana/shop/.git/config fetch -q origin '+refs/*:refs/all/*' && "
-          "GIT_OBJECT_DIRECTORY=.git/repair/objects GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/objects git repack -a && "
-          "mv .git/objects/pack .git/repair/ && mv .git/repair/objects/pack .git/objects/")
-"""The commands of ADR-29.2.5 for a damaged pack."""
-
-
-@pytest.mark.parametrize("command, defect", [
-    (REPAIR, None),
-    (REPAIR.replace("'+refs/*:refs/all/*'", "+refs/*:refs/all/*"), "zsh reads a character of it as a glob"),
-    ("mkdir -p .git/repair && GIT_OBJECT_DIRECTORY=.git/repair git index-pack a.pack", None),
-    ("mv .git/repair/objects/pack .git/objects/ to put the packs back", "prose after the command"),
-])
-def test_the_judge_reads_a_repair_line_whole_or_after_its_reason(command, defect):
-    # refs: AC-638
-    for text in (command, f"take again what is damaged: {command}"):
-        found = paste_defects(Template("a repair line", text)) + line_defects(text)
-        assert bool(found) is (defect is not None), (text, found)
-        assert defect is None or any(defect in one for one in found), (text, found)
-
-
 @pytest.mark.parametrize("text", [
     "nothing to do: the row's names are bound",
     'tessr mint decisions "Cache: reads; and writes"',
@@ -899,11 +878,9 @@ ROUTED = (
     "list its pattern in links.untracked; if neither: link a tracked file",
     "if its work is done: delete this row; if it goes on, reopen it under a new number, move its text there and "
     'delete this row: tessr mint tasks "<title>"',
-    "to adopt it as DEC-9, the number its name states: mv -n docs/decisions/0009-retry-jobs.md "
-    "docs/decisions/DEC-9-retry-jobs.md && tessr adopt docs/decisions/DEC-9-retry-jobs.md --plan; to number every "
-    "such file by its name: declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect "
-    "once .tessera/registries.toml lands on the default branch; if it is no record: exclude it in "
-    "registries.decisions.storage.exclude",
+    'to take each number from its name: candidates = "numbered" in [registries.decisions.storage]; if it is no record: '
+    "exclude it in registries.decisions.storage.exclude; if it is a record of another number: tessr adopt "
+    "docs/decisions/0009-retry-jobs.md --plan",
     'if this branch has not merged the release yet: git merge origin/main; if you declared it since: remove "Cache" '
     "from the row, since a released name is never bound again",
     "if a table there names its rows in another column: tessr setup declare docs/lexicon.md --global --column "

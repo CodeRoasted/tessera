@@ -46,6 +46,7 @@ from ..foundation.slug import casefold
 from ..foundation.spelling import distance
 from ..foundation.slug import word_character, word_class
 from ..registries import ledger
+from ..registries.deciding import MINT, decide
 from ..registries.granted import committer_day, next_commit_day
 from ..registries.ledger import RELEASED, RETIRED
 from ..registries.names import (Creation, NamesJudgement, creation_bindings, creation_rows, judge_names,
@@ -724,7 +725,8 @@ def creation(git: Git, index, state: DesiredState, tree, floor: int | None, coor
     record = "".join(f'bind "{item.name}" to {registry.entry_id(binding.number)}: {item.counts()} at {coordinate}\n'
                      for item, binding in zip(previews, bound))
     built = ledger.build_initial(git, registry.key, registry.prefix, counter, list(rows), day, bound, record,
-                                 start=state.horizon)
+                                 start=state.horizon, grants=decide({}, {}, floor or 0, (
+                                     MINT, *(row.locator for row in rows))).grants)
     return Creation(registry, counter, rows, bound, day, built, tuple(previews))
 
 

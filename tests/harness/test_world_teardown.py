@@ -375,11 +375,12 @@ def test_a_start_handed_from_its_spawn_record_to_its_own_between_two_reads_is_st
 
 def test_every_sitecustomize_the_tests_write_records_engine_starts():
     """A process imports only the first `sitecustomize` on its path, so one written past `write_sitecustomize` would
-    hide its engines' starts from `stop_all`: no test file names the module's file but the helper's own, and this one."""
+    hide its engines' starts from `stop_all`: no test file names the module's file but the helper's own, `forks.py`,
+    which reads it to know whether a start is the usual one, and this one."""
     tests = Path(support_world.__file__).resolve().parents[1]
     naming = sorted(path.relative_to(tests).as_posix() for path in tests.rglob("*.py")
                     if '"sitecustomize.py"' in path.read_text("utf-8") and path != Path(__file__).resolve())
-    assert naming == ["support/world.py"], naming
+    assert naming == ["support/forks.py", "support/world.py"], naming
 
 
 def test_a_door_its_test_left_running_is_ended_at_teardown(world):

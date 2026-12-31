@@ -23,7 +23,7 @@ from difflib import SequenceMatcher
 from typing import Any
 
 from ..documents.markdown import split_lines
-from ..foundation.errors import TesseraError, fail
+from ..foundation.errors import TesseraError
 from ..foundation.gitio import Found, Git, Pathspec, serve_apart
 from ..registries.trees import IndexTree
 from .citations import Citation
@@ -149,7 +149,8 @@ class WrittenAgain:
                    **{f"{commit}:{folder}": f"{folder} of commit {commit[:12]}" for folder in _above(path)}} if inside else {}
             for step, name in {**way, question: self._reading[question]}.items():
                 if self._fails([step]):
-                    return _absent(name)
+                    return TesseraError(self.git.unreadable(name, "an object of a commit left cannot be read",
+                                                            "every object of that commit", "not in this clone"))
         return None
 
     def _fails(self, questions: list[str]) -> bool:
@@ -318,8 +319,3 @@ def _above(name: str) -> list[str]:
 
 def _root(commit: str) -> str:
     return f"the tree of commit {commit[:12]}"
-
-
-def _absent(what: str) -> TesseraError:
-    return fail("E-GIT", what, "an object of a commit left cannot be read", "every object of that commit",
-                "not in this clone", "git fsck")
