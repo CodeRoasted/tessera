@@ -8,14 +8,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ..foundation import deal, toml
-from ..foundation.errors import key_in_next, pattern_in_next
+from ..foundation.errors import in_next, key_in_next, pattern_in_next
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
-from .config import state_from
+from .config import ROOT, state_from
 
 NAMED_AT_MOST = 3
 """The most files that one line names."""
-EACH = "the path of each"
 _HEADER = re.compile(r"\s*\[\s*([A-Za-z0-9_-]+(?:\s*\.\s*[A-Za-z0-9_-]+)*)\s*\]\s*(?:#.*)?")
 _ANY_HEADER = re.compile(r"\s*\[")
 _KEY = re.compile(r"\s*([A-Za-z0-9_-]+(?:\s*\.\s*[A-Za-z0-9_-]+)*)\s*=(.*)")
@@ -53,14 +52,15 @@ def _places(text: str, storage: str, name: str) -> list[Place]:
 
 
 def _string(pattern: str) -> str:
-    """`pattern` as a TOML string, `EACH` where a stranger's name is not plain."""
-    escaped = pattern.replace("\\", "\\\\").replace('"', '\\"')
-    return pattern_in_next(escaped, [pattern.translate(_PATTERN_MARKS)], EACH, quotes=True)
+    """`pattern` as a TOML string, a literal one where it holds a backslash; empty where a stranger's name is not plain."""
+    shown = pattern_in_next(pattern.replace("\\", "\\\\").replace('"', '\\"'), [pattern.translate(_PATTERN_MARKS)], "", quotes=True)
+    return f"'{pattern}'" if shown and "\\" in pattern and "'" not in pattern else shown
 
 
-def _strings(patterns: list[str]) -> str:
-    written = list(map(_string, patterns))
-    return EACH if EACH in written else ", ".join(written)
+def _strings(names: list[str]) -> str:
+    """Each of `names`, up to `NAMED_AT_MOST`; empty for more, or where one is not plain."""
+    written = list(map(_string, names))
+    return ", ".join(written) if len(names) <= NAMED_AT_MOST and all(written) else ""
 
 
 @dataclass(frozen=True)
@@ -102,14 +102,20 @@ class _Storage:
             else f"under [{key_in_next(self.home.table)}] in {REGISTRIES_FILE}"
 
 
-def _patterns(names: list[str], kept: set[str]) -> str:
-    """The patterns that take out the files at `names` and none of `kept`: their one folder, where it holds none of `kept`,
-    else each of up to `NAMED_AT_MOST`."""
-    folder = names[0].rpartition("/")[0]
+def _patterns(names: list[str], kept: set[str], root: str) -> str:
+    """The patterns that take out the files at `names`, below the storage path `root`, and none of `kept`: their one folder,
+    where it holds none of `kept`, else each name, else the words that ask for each. A name that a pattern reads otherwise is
+    never left to the reader."""
+    folder, literals = names[0].rpartition("/")[0], list(map(wildmatch.literal, names))
     if len(names) > 1 and folder and all(name.startswith(f"{folder}/") for name in names) \
-            and not any(name.startswith(f"{folder}/") for name in kept):
-        return _string(f"{wildmatch.literal(folder)}/**")
-    return _strings(list(map(wildmatch.literal, names))) if len(names) <= NAMED_AT_MOST else EACH
+            and not any(name.startswith(f"{folder}/") for name in kept) and (whole := _string(f"{wildmatch.literal(folder)}/**")):
+        return whole
+    if named := _strings(literals):
+        return named
+    escaped = [shown for name, literal in zip(names, literals) if literal != name and (shown := _string(literal))]
+    below = "" if root == ROOT else f" relative to {in_next(root, 'the storage path')}"
+    others = [f"the path of each{' other' if escaped else ''}{below}"] if len(escaped) < len(names) else []
+    return ", ".join([*escaped, *others])
 
 
 @deal.pre(lambda text, key, asked, standing: bool(asked) and set(asked) <= {path for path, entry in standing.items() if not entry},
@@ -124,11 +130,11 @@ def words(text: str, key: str, asked: list[str], standing: Mapping[str, bool]) -
     names, include = list(map(registry.locator, asked)), set(declared.get("include", ()))
     listed = [name for name in names if name in include]
     storage = _Storage.read(text, key, declared, ["exclude", *(["include"] if listed else [])])
-    patterns = _patterns(names, {*map(registry.locator, standing), *include} - set(names))
+    patterns = _patterns(names, {*map(registry.locator, standing), *include} - set(names), registry.path)
     said = []
-    if len(listed) > NAMED_AT_MOST:
-        said.append(f"take those that {storage.named('include')} lists out of it")
-    elif listed:
-        said.append(f"take {_strings(listed)} out of {storage.named('include')}")
+    if listed:
+        taken = _strings(listed)
+        said.append(f"take {taken} out of {storage.named('include')}" if taken else
+                    f"take those that {storage.named('include')} lists out of it")
     said.append(f"add {patterns} to {storage.named('exclude')}" if "exclude" in declared else storage.begun("exclude", patterns))
     return f"{' and '.join(said)} {storage.where}"
