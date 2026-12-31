@@ -2614,33 +2614,25 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
 - **`retire` of an Entry the working tree's moves file relinks** is refused `E-RETIRE-STATE` with a `next:` that names
   both routes and repeats the command as typed, each operand written as UG-20.1 writes an operand: `to retire it now,
   delete that line of .tessera/moves, then run again: tessr retire ADR-3 --reason obsolete --force; to keep the move,
-  land the line on main, then record it: tessr sync, then retire it: tessr retire ADR-3 --reason obsolete --force`.
-  "Land it first" named neither the landing nor `tessr sync`, which records the relink. The relink line guards the
-  write; it does not decide the retirement. So this refusal comes after every refusal that decides it, `E-RETIRE-BOUND`,
-  `E-RETIRE-BY`, `E-RETIRE-NAME` and the Entry's own state among them (built on 2026-11-18): the command it repeats is
-  then refused by nothing but the line it names. A bare `tessr retire ADR-3` of an Entry the default branch binds is
-  refused `E-RETIRE-BOUND` first, whose `next:` adds `--by` or `--force`, and the command so completed meets this
-  refusal and repeats as typed. **What breaks if this is wrong:** the relink of a bound Entry is the common case of
-  this refusal, and checked first it repeated a bare `tessr retire ADR-3`, which both of its routes then ran into
-  `E-RETIRE-BOUND`: "to retire it now" was false.
-- **`E-INIT-ASK` carries the options given.** Built on 2026-11-18. Its two commands repeat `--preset <name>` when it was given: `to answer
-  at a terminal: tessr init --preset planning; to answer in writing, print the proposal for the repository's owner and
-  save the answers as .tessera/registries.toml: tessr init --preset planning --plan`.
-- **An end of input is not the absence of a terminal.** Built on 2026-11-18. At a terminal, an end of input before the last answer, Ctrl-D,
+  land the line on main, then record it: tessr sync, then retire it: tessr retire ADR-3 --reason obsolete --force`. The
+  relink line guards the write; it does not decide the retirement. So this refusal comes after every refusal that
+  decides it, `E-RETIRE-BOUND`, `E-RETIRE-BY`, `E-RETIRE-NAME` and the Entry's own state among them: the command it
+  repeats is then refused by nothing but the line it names. **What breaks if this is wrong:** checked first, it repeated
+  a bare `tessr retire ADR-3`, which both of its routes then ran into `E-RETIRE-BOUND`.
+- **`E-INIT-ASK` carries the options given.** Its two commands repeat `--preset <name>` when it was given: `to answer at
+  a terminal: tessr init --preset planning; to answer in writing, print the proposal for the repository's owner and save
+  the answers as .tessera/registries.toml: tessr init --preset planning --plan`.
+- **An end of input is not the absence of a terminal.** At a terminal, an end of input before the last answer, Ctrl-D,
   refuses `E-INIT-ASK` with its own message: `the input ended before every question was answered, and nothing was
   written; expected an answer to <the question>, found the end of input.`, the `next:` unchanged. The message "no
   terminal is here to ask them" stays for a standard input that is no terminal.
-- **`init` checks what would refuse before it asks.** Built on 2026-11-18. Every refusal `init`'s draft or mechanics read before the
-  answers, `E-CONFIG-SOURCE` for a remote whose HEAD the clone does not record among them, is given before the first
-  question, so no answer is asked for a run that cannot use it.
-- **`init --plan` is never refused `E-INIT-EMPTY`.** Built on 2026-11-18. It is the written form of the questions, and the terminal asks
-  about a folder `init` does not recognise rather than refuse. When the draft `--defaults` would write declares at
-  least one Registry, `--plan` is unchanged: its `not declared:` lines carry the questions, and its bytes are exactly
-  those `--defaults` writes (ADR-26.2.23). Only when that draft declares no Registry, the case `--defaults` refuses
-  `E-INIT-EMPTY`, does `--plan` print, for each such folder, its question and, in the bytes, its table commented out,
-  with the two other answers as comments. The table is the one `tessr setup declare` writes for that folder,
-  drawn by the same drafting, the shape it proposes included, and the terminal's answer `declare` writes the same
-  table: one answer, one configuration, whichever route gives it:
+- **`init` checks what would refuse before it asks.** Every refusal that `init` can read before the answers is given
+  before the first question.
+- **`init --plan` is never refused `E-INIT-EMPTY`.** It is the written form of the questions. When the draft
+  `--defaults` would write declares at least one Registry, its bytes are exactly those `--defaults` writes
+  (ADR-26.2.23). Else, the case `--defaults` refuses `E-INIT-EMPTY`, it prints, for each folder that `init` does not
+  recognise, its question and, in the bytes, its table commented out, with the two other answers as comments. The table
+  is the one that `tessr setup declare` and the terminal's answer `declare` write for that folder:
 
   ```
   # docs/dn: 2 numbered documents (DN). Declare it, exclude it, or judge it as it stands? [judge]
@@ -2657,13 +2649,11 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   # file_name = "{PREFIX}-{n:03}.md"
   ```
 
-  The table is the one `setup declare` would write for that folder. A draft saved with every such table still
-  commented declares nothing: `tessr init` then refuses `E-INIT-EMPTY`, its `next:` `uncomment the table of each
-  folder to declare in .tessera/registries.toml, then run again: tessr init`.
-- **A terminal session whose answers declare nothing ends `nothing declared`** (built on 2026-11-18), exit 0, with ADR-26.2.23's `next:`,
-  never `E-INIT-EMPTY`, whose `next:` asks the user to declare the folder the user just chose to judge as it stands.
+  A draft saved with every such table still commented declares nothing: `tessr init` then refuses `E-INIT-EMPTY`, its
+  `next:` `uncomment the table of each folder to declare in .tessera/registries.toml, then run again: tessr init`.
+- **A terminal session whose answers declare nothing ends `nothing declared`**, exit 0, with ADR-26.2.23's `next:`.
   `E-INIT-EMPTY` stays the refusal of `--defaults` and of a saved draft that declares nothing.
-- **`E-INIT-EMPTY`'s `next:` names the folders' commands when each runs as printed.** Built on 2026-11-18. When every `not declared:`
+- **`E-INIT-EMPTY`'s `next:` names the folders' commands when each runs as printed.** When every `not declared:`
   line's command holds no placeholder, its key and prefix stated by the folder's names, the `next:` is those commands:
   with one folder, that line's command, `tessr setup declare docs/dn --key dn --prefix DN`; with several, each line's
   command, `;`-separated, in the order the lines print. When any of them holds a placeholder, `--prefix <PREFIX>` for a
@@ -2672,12 +2662,26 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
 - **`brief` and `resolve` of a padded id read it as `check` does.** An argument that would be an Address of a declared
   prefix but for the zeros of its number is refused `E-RESOLVE-ADDRESS` with `<arg> reads as <Address> but for the
   zeros of its number`, and its `did you mean:` names `tessr brief <Address>` with the Entry's title, or its state when
-  it is removed, retired or released; `brief` never answers such an argument `E-BRIEF-TERM`, whose `next:` sent the
-  newcomer to declare a Global registry for `ADR-003`.
+  it is removed, retired or released.
 - **An unknown command gets a "did you mean".** A word that is no command at its position (`tessr mnit`, `tessr setup
   delcare`) is refused `E-CLI-USAGE` as today, and above its `next:` prints `did you mean: tessr mint`, one line per
   command of that position whose name is within an edit distance of 2 (an insertion, a deletion, a substitution or a
   swap of two adjacent letters each counting 1), at most three, nearest first, then by name. With none, no line.
+- **A blank gives nothing** (AC-678). A line writes in angle brackets what only its reader knows, `<path>` or
+  `"<title>"`. An operand, or an option's value, that is still one is refused `E-CLI-USAGE` by every command that
+  writes, before an engine starts or a file is read.
+  - **A blank is the whole argument**: `<`, one character or more, `>`, with no other `<` or `>` between, white space of
+    any kind at its two ends apart.
+  - **The first one on the line is named**, before the parser judges a choice or a number.
+  - **These only read**: `check`, `brief`, `find`, `status`, `explain`, `resolve`, `setup validate`, `kb verify`, `kb
+    text` and `system`. Every other command writes.
+  - **No name is lost**: a declared name begins and ends with a word character (`E-NAME-SHAPE`), so no Ledger holds
+    `<br>`.
+  - **The limit:** a title or a reason that is `<T>`, `<podName>` or `<=>`, whole, is refused: write a word beside it.
+    In 127 public repositories, one title of 140,784 reads so.
+  - **One door, the command line.** The protocol and editor take the text sent.
+  - **What breaks if this is wrong.** `tessr mint adr "<title>"`, pasted as printed, gave ADR-1 for good. **Rejected:**
+    the list of the blanks that Tessera prints, since an agent also writes its own.
 - **What breaks if this is wrong.** A `next:` is the one line an agent obeys without reading further. False, it
   sends the agent to `git diff` on an untracked file, to "land it first" with no command, to a `--plan` that refuses,
   or to declare a Global registry for a padded id, and the agent either stops or invents the step.
@@ -4901,3 +4905,4 @@ which change only where their output is quoted.
 - AC-541 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
 - AC-542 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
 - AC-543 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
+- AC-678 — A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read

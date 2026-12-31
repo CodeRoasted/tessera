@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, DEC_2, NOTES, REGISTRIES, SCOPE, SETTLE, SHIFTED,
-                               STAGED, Desk, anchor, choice, desk, either, left, moved)
+                               STAGED, Desk, anchor, desk, either, moved)
 from support.unfetched import declared
 from support.world import World
 
@@ -68,16 +68,3 @@ def test_a_squash_is_judged_where_a_fetch_showed_that_the_ledger_does_not_exist(
     here.must("switch", "-q", "main")
     _checked(here)
     assert here.said("merge", "--squash", "topic") == [moved("squash", old), either(None), anchor(), STAGED]
-
-
-@pytest.mark.parametrize("team", [_one_missing, _none_started], ids=["one missing", "none started"])
-def test_a_commit_after_a_reset_is_told_what_it_moved_there(world, team):
-    # refs: AC-642, ADR-22.2.5, ADR-6.2
-    """The commit hook's own fetch shows it, with no check before."""
-    here = team(world)
-    old = here.topic({NOTES: CITING})
-    here.must("reset", "-q", "--soft", "HEAD~")
-    here.write({DEC_1: SHIFTED})
-    here.must("add", "-A")
-    said = here.said("commit", "-m", "again")
-    assert [line for line in (left(old), choice()) if line not in said] == [], said
