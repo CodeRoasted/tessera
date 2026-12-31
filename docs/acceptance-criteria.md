@@ -9980,6 +9980,9 @@ citing a never-allocated id twice and `b.md` once:
 - with a third finding written in `a.md` and committed there, the line reads `debt: 4 findings in 2 files`;
 - with `citations.history = ["b.md"]` landed, `b.md` still listed, the line reads `debt: 2 findings in 1 file`, and `by_file`
   holds `a.md` alone;
+- with a NUL byte landed in `b.md`, the line reads `debt: 2 findings in 1 file, findings unknown in 1 file (tessr check
+  --tree default says why)`; in `--json`, the total and `b.md`'s `findings` are null. So it is with a merge conflict
+  landed there;
 - deleting the Derived index changes no byte of `status`'s output, and so it is in a clone fetched with `--depth 2`;
 - with no `citations.debt` on the default branch, `status` prints no `debt:` line and its `--json` no `debt` key;
 - with `notes`' Ledger ref deleted from the clone's view and the remote unreachable, so that `tessr check --tree
@@ -10003,6 +10006,8 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
 - `citations.history = ["b.md"]` added by hand, its entry left in `debt`, passes the hook alone and beside a declaration,
   and so does `citations.exclude`; with `b.md` deleted as well, `tessr check --tree default` still exits 0; with the pattern
   taken out again, `b.md`'s finding is debt as before;
+- with `b.md` nested too deep to be read whole, or holding a merge conflict, and no finding in what is read of it, its
+  entry is not stale;
 - a commit that adds `target.md` alone is refused by the hook with the full check's `E-DEBT-STALE` for `b.md`, located
   at the configuration, and passes once the entry `"b.md"` is removed in it; from a `HEAD` that holds `target.md` and
   the stale entry, a commit that edits `target.md`, or `b.md`, passes the hook;
@@ -10075,11 +10080,13 @@ citing `ADR-9`; `technical_docs/journal.md` citing `ADR-1`, `ADR-7` and `ADR-8`,
   judged): add a pattern to citations.exclude or citations.history in .tessera/registries.toml`;
 - with a `docs/adr/003-c.md` that one earlier commit added and another deleted, and `ADR-3` cited in the journal, the second
   line reads `  by code: E-CITE-REMOVED 1, E-CITE-UNKNOWN 5, E-LINK-TARGET 1`;
-- **a file that could not be read is told apart**: with a `docs/bin.md` that holds a NUL byte, two more lines follow, `not kept
-  as debt: 1 file that tessr check cannot read whole, and refuses: docs/bin.md (E-CHECK-BINARY)` and `  before you commit:
-  tessr check says what to do`. `debt` does not list it, `--json` holds `"unread": [{"path": "docs/bin.md", "code":
-  "E-CHECK-BINARY"}]`, and the hook passes the landing commit once the file is saved as text. A file nested too deep and
-  one that holds a merge conflict are told so too, and with no other finding these two lines stand alone;
+- **a file that could not be read is told apart**: with a `docs/bin.md` that holds a NUL byte, two more lines follow,
+  `to mend: 1 file that tessr check cannot read whole, and refuses: docs/bin.md (E-CHECK-BINARY)` and `  before you
+  commit the configuration: mend each as tessr check says, commit it, then run tessr fix; the findings it then holds are
+  debt`. The list holds it, and `--json` holds `"unread": [{"path": "docs/bin.md", "code": "E-CHECK-BINARY"}]`. That
+  line followed, then the printed `next:`, the hook passes both commits: a citation of `ADR-77` in the mended file is
+  debt, and with no finding there its entry is gone. A file nested too deep and one that holds a merge conflict are told
+  so too, and with no other finding these two lines stand alone;
 - it writes `debt = [`, then the four paths, one per line, in byte order, then `]`, under `[citations]`, the bytes that
   `tessr init --defaults` writes;
 - `tessr init --plan` writes nothing, prints `debt: 6 findings in 4 files, would be kept as debt: counted, never blocking`
@@ -10096,7 +10103,8 @@ citing `ADR-9`; `technical_docs/journal.md` citing `ADR-1`, `ADR-7` and `ADR-8`,
   shallow, so the identity of cited sections cannot be judged; found a shallow clone`, and writes no `debt` list;
   `--plan --json`'s `"debt"` holds `"stop"`, whose `"code"` is `"E-CHECK-SHALLOW"`, and `"wrapped": []`; a stop that wraps
   findings prints AC-395's forms, its command `tessr init --plan --json`;
-- with `docs/adr/notes.md`, citing `ADR-9`, also present, one line follows, in a plan too: `docs/adr/notes.md is a
+- with `docs/adr/notes.md`, citing `ADR-9`, also present, `--json`'s `"debt"` holds `"unregistered": [{"path":
+  "docs/adr/notes.md", "registry": "adr"}]`, and one line follows, in a plan too: `docs/adr/notes.md is a
   candidate of registry adr that debt does not cover, so every commit that changes it is refused; if it is a record,
   adopt it once the declaration lands: tessr adopt docs/adr/notes.md --plan; if it is not: exclude it in
   registries.adr.storage.exclude`.
@@ -10118,6 +10126,7 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   with a declared folder too: `E-CLI-USAGE`, exit 1, nothing written, `next: run it again without --debt, --fix, --history
   and --exclude: each file that holds a finding is kept as debt; to leave a folder out, or to keep it as history (read, never
   judged), then add a pattern to citations.exclude or citations.history in .tessera/registries.toml`;
+- a file outside `docs/specs` that `tessr check` cannot read whole is listed and named as AC-394 says;
 - with the working tree's configuration holding those debt entries and the Registry, a second `setup declare` of another
   folder is not refused `E-DECLARE-MIXED` for them;
 - once the declaration is landed, `"docs/guides/b.md"`, which holds a finding, added by hand to `citations.debt` on `main`

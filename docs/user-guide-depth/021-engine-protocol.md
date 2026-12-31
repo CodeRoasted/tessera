@@ -856,11 +856,12 @@ refs each part removes, the digest), or the applied clear (what it removed, `und
 `answers`, a terminal's answers so far, absent with no terminal. It answers the declaration diff and the per-registry
 coverage (UGD-2), shaped in section 20, or `{"ask"}` while it has a question left (section 20.2).
 
-`/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool}`:
+`/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool, "answers"}`:
 
 - `path` is relative to the repository root;
 - each of `key`, `prefix` and `title` is null for its default;
 - `record`, `reused` and `candidates`, each optional, are what those options name;
+- `answers` holds a terminal's answers so far, null with no terminal;
 - with `--global`, the body adds `"global": true` and `"column"`.
 
 It answers `/v1/detect`'s answer for the Registry declared, without `deferred`, with `"declared": {"key", "prefix",

@@ -35,8 +35,11 @@ docs/decisions: 2 files. Declare it as a registry? [Y/n]
   key [decisions]
   prefix [DEC]
   title [Decisions]
-debt: 4 findings in 3 files, kept as debt: counted, never blocking (tessr check --debt lists them)
-  to leave a folder out, or to keep it as history: citations.exclude or citations.history, in .tessera/registries.toml
+debt: 4 findings in 3 files, kept as debt: counted, never blocking
+  by code: E-CITE-UNKNOWN 3, E-LINK-TARGET 1
+  by folder: root files 3, docs/decisions 1
+  to pay it: tessr check --debt lists each finding with what to do
+  to leave a folder out, or to keep it as history (read, never judged): add a pattern to citations.exclude or citations.history in .tessera/registries.toml
 drafted .tessera/registries.toml
 default branch: main
 drafted decisions at docs/decisions: 2 files, {n:04}-{title}.md
@@ -85,8 +88,9 @@ Answer `y` if a reader of your project would call the first one ADR 2. Enter tak
 take them later. Days such as `20240901-a.md` get the same question, since the next document would then be 20240902.
 
 After its questions about folders, `init` judges your documents with the draft. The findings are your debt (section 2):
-it asks nothing about them, and says how many there are, of which kind and in which folders. A file that it
-could not read is no debt: `init` names it, and your commit passes once it is mended.
+it asks nothing about them, and says how many there are, of which kind and in which folders. A file that it cannot read
+whole gets a line of its own, `to mend:`. Mend it, commit it and run `tessr fix` before you commit the configuration.
+The wrong references it then shows are debt like the others.
 
 Run the `next:` line. Once the configuration is on your Default branch, the second `init` gives each file the number
 its name states, and says how many:

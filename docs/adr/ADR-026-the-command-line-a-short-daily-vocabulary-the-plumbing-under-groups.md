@@ -3162,7 +3162,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     out, since a number is given for good.`: it stays true of a debt file, which the exclusion takes out of the
     Registry's candidates where the move takes it out of the folder, both leaving it unnumbered.
   - **`init` and `setup declare` say the same** for such a file, on one line after their debt lines (section 2.25.3), in a
-    plan too. The unit's `--json` item lists those files under `"unregistered"`, each `{"path", "registry"}`:
+    plan too. In `--json`, `debt` lists those files under `"unregistered"`, only where there is one, each `{"path",
+    "registry"}`:
 
     ```
     doc/adr/legacy-notes.md is a candidate of registry adr that debt does not cover, so every commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr adopt doc/adr/legacy-notes.md --plan; if it is not: exclude it in registries.adr.storage.exclude
@@ -4159,8 +4160,11 @@ rest is built.
 - **Another outcome is an edit of the configuration**, by hand: a pattern in `citations.history` or `citations.exclude`,
   in the declaration's own commit or later (ADR-8.2). The entries that it covers may stay: they
   count nothing and refuse nothing. To have a file block again, its line is taken out of `citations.debt`.
-- **A file that `check` cannot read whole is no debt** (ADR-7.2): `E-CHECK-BINARY`, `E-CHECK-DEPTH`, `E-CHECK-CONFLICT`. It is
-  not listed, and the run names it (section 2.25.3), since `check` refuses it.
+- **A file that `check` cannot read whole is listed too**, wherever it is: `E-CHECK-BINARY`, `E-CHECK-DEPTH`,
+  `E-CHECK-CONFLICT`. It may hold old findings that nobody can count, so none is said absent. `check` still refuses it
+  (ADR-7.2), and the run names it (section 2.25.3). Once it is mended, what it holds is debt. If it holds nothing,
+  `tessr fix` removes its entry (ADR-8.2). *Refused, a file named and not listed*: once mended, its old wrong citations
+  refused the first commit, and no command could keep them as debt.
 - **When it cannot be computed**, because that check cannot judge (exit 2) or its configuration is refused, the run
   prints `debt: not computed: <CODE>: <the finding's message>`, and writes no list for it. The owner lists the files later,
   by an edit of the lists (ADR-8.2).
@@ -4205,22 +4209,25 @@ rest is built.
   - **The wrong citations come first**, whatever their count: `E-CITE-IDENTITY`, `E-CITE-RELEASED`, `E-CITE-REMOVED`,
     `E-CITE-DROPPED`, in that order. Each names a text that changed or went, and among 500 dead links a count would hide
     them. Then every other code, in the order of `check`'s summary (ADR-32.2.10).
-  - **The three folders that hold the most**, `root files` for the root, in that summary's order, then the others as one count.
-- **The files that could not be read whole**, after them, where no finding is kept too: five names at most, then `and <n> more`.
+  - **The three folders that hold the most**, in that summary's order, the root ranked as `.` and printed `root files`,
+    then the others as one count.
+- **The files that could not be read whole**, after them, where no finding is kept too: five at most, then `, and <n>
+  more`.
 
   ```
-  not kept as debt: 1 file that tessr check cannot read whole, and refuses: docs/a.md (E-CHECK-BINARY)
-    before you commit: tessr check says what to do
+  to mend: 1 file that tessr check cannot read whole, and refuses: docs/a.md (E-CHECK-BINARY)
+    before you commit the configuration: mend each as tessr check says, commit it, then run tessr fix; the findings it then holds are debt
   ```
 
-  Without them, the `next:` of a first `init` names a commit that its own hook refuses, and nothing told why.
+  Without them, the `next:` of a first `init` names a commit that its own hook refuses, and nothing told why. That
+  `next:` commits the configuration alone, so the mended files are committed first.
 - **A file that debt does not cover** has one line after them: a kept file that would be an unregistered candidate of a
   Registry the run declares (section 2.24).
 
 #### 2.25.4. The plan, the JSON, and the options that go
 
-- **`--plan`** prints the same lines with `would be kept as debt`, less the three that say what to do, since nothing is
-  written yet to check or to edit; then the bytes or the diff, which hold the list. It writes nothing.
+- **`--plan`** prints the same lines with `would be kept as debt`, less those that say what to do, since nothing is
+  written yet to check, to edit or to mend; then the bytes or the diff, which hold the list. It writes nothing.
 - **`--json`** adds `"debt"`: `{"computed", "reason", "units", "unread"}`, `computed` false with `reason` as above when it
   could not be computed. The lines above are rendered from it. `units` holds one `{"unit", "findings", "files", "codes",
   "paths"}` for each folder that directly holds kept files, `.` for the root, in byte order: `codes` an object of code to
@@ -4231,7 +4238,9 @@ rest is built.
   --history and --exclude: each file that holds a finding is kept as debt; to leave a folder out, or to keep it as history
   (read, never judged), then add a pattern to citations.exclude or citations.history in .tessera/registries.toml`. So a script
   written for an earlier build never declares something else than it asked.
-- **`E-DECLARE-ASK` leaves.** A `setup declare` with no terminal, which it refused, now declares.
+- **`E-DECLARE-ASK` keeps one cause**, an input that ends at the question about the numbers in the names (section 2.21),
+  and `/v1/declare` keeps `answers` for that question. A `setup declare` with no terminal, which it refused, now
+  declares.
 - **The declaration carries its outcomes.** The entries `setup declare` adds to `debt` are the declaration's own: they
   do not make the change in flight `E-DECLARE-MIXED`, its `next:` lands them with the declaration in one commit, and the
   gate reads them from that commit for the declared registries' findings (ADR-8.2).
@@ -4276,8 +4285,13 @@ rest is built.
 - **Where no check can judge C**, its configuration refused or its judgement stopped at a refusal of exit 2
   (`E-CHECK-LEDGER` among them), there is no count, never 0: `debt: <m> files listed, findings unknown (tessr check --tree
   default cannot judge the default branch's commit)`. A 0 would tell the owner that his debt is paid.
+- **Nor is a listed file that `check` cannot read whole counted as 0**: `debt: 630 findings in 120 files, findings
+  unknown in 1 file (tessr check --tree default says why)`, and `debt: findings unknown in 1 file (…)` where no other is
+  listed.
 - **`--json`** adds `"debt"`: `{"judged", "findings", "files", "commit", "by_file"}`, `commit` C's 40 hex digits and `by_file` one
-  `{"path", "findings"}` per listed file in path order. A listed file that a pattern covers is in no count and no list here. Where C is not judged, `judged` is false and each `findings` null.
+  `{"path", "findings"}` per listed file in path order. A listed file that a pattern covers is in no count and no list
+  here. A file's `findings` is null where they are unknown, and the total is null with it. `judged` is false where C is not
+  judged.
 - **No count since the adoption** (RUL-169.3). It needed a judgement of each commit that first listed a file, and was
   unknown after each new schema. A growth is said when it happens, by the commit's notice, and by the
   Action on a pull request (ADR-8.2). **What it loses:** a file that gains one finding a week says so each week, and never the

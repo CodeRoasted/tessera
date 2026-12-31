@@ -1578,7 +1578,8 @@ An item of `citations.debt` is refused `E-DEBT-STALE` when it names a file that 
 happens when none is left, or when the file is gone. An item whose path `citations.exclude` or `citations.history`
 matches is never stale: it counts nothing while the pattern stands.
 The finding is located at the item's string in `.tessera/registries.toml`. An item is not stale, here or in the ignore
-list, while its file cannot be read: one that Tessera failed to read, or that `E-CHECK-BINARY` refuses.
+list, while its file cannot be read: one that Tessera failed to read, or that `E-CHECK-BINARY` refuses. Nor is an item
+of `citations.debt` whose file `E-CHECK-DEPTH` or `E-CHECK-CONFLICT` refuses.
 
 - For a file that stands, its `next:` is `tessr fix`, which deletes the item from the list, the one write `tessr fix`
   makes to the configuration: `tessr fix --plan` shows it in its diff, and `fixed:` counts it. For a file gone, the

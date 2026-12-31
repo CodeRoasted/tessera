@@ -119,9 +119,12 @@ text layout never changes its bytes (UG-19.4). UG-5.4 says where colour applies.
   does not validate, or whose judgement stops with exit 2 (`E-CHECK-LEDGER` among them), has no count, never 0.
 - When C has no count, the line names the files listed and nothing else: `debt: <m> files listed, findings unknown
   (tessr check --tree default cannot judge the default branch's commit)`.
-- `--json` adds `debt`: `{"judged", "findings", "files", "commit", "by_file"}`. `judged` is false when C has no count;
-  `findings` is then null. `commit` is C's 40 hex digits. `by_file` holds one `{"path", "findings"}` per listed file in
-  path order. A listed file that `citations.exclude` or `citations.history` matches is not counted.
+- A listed file that `check` cannot read whole has no count either. The line then ends `, findings unknown in <n> files
+  (tessr check --tree default says why)`.
+- `--json` adds `debt`: `{"judged", "findings", "files", "commit", "by_file"}`. `judged` is false when C has no count.
+  `commit` is C's 40 hex digits. `by_file` holds one `{"path", "findings"}` per listed file in path order. A `findings`
+  that is not known is null, and so is the total then. A listed file that `citations.exclude` or `citations.history`
+  matches is not counted.
 
 In Local mode, after a commit that added two findings to the one debt file, `journal.md`:
 

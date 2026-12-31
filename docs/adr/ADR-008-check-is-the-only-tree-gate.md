@@ -839,8 +839,8 @@ with, including on the commits that change the configuration itself.
       The day the pattern goes, the notice of growth tells the findings that come back (below).
       *Refused, as it was*, the line that an adoption prints led to a commit that the hook stops, one more command away
       from passing.
-    - **No entry is stale for a file that was not read**, nor is an ignore item: ADR-40.2.5 and
-      ADR-40.2.8 say which files.
+    - **No entry is stale for a file that was not read whole**: `E-CHECK-DEPTH`, `E-CHECK-CONFLICT`, or one that
+      ADR-40.2.5 and ADR-40.2.8 name. Nor is an ignore item for those two sections' files.
     - *Amended* (built on 2026-11-30): **an entry is stale when its file holds no finding debt takes, counted or
       not.** A finding of the verdict, a C4 or C5 finding the entry does not count yet, keeps the entry: in a commit
       that is no outcome-only change, as one beside an edit of another file or on a branch ahead of the default
