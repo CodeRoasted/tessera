@@ -22,7 +22,7 @@ from typing import Any, Callable, TypeVar
 
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
 from ..config.declare import KEY
-from ..foundation import acted
+from ..foundation import acted, deal
 from ..foundation.errors import NOWHERE, TesseraError, branch_in_next, fail, in_next, operand, visible
 from ..foundation.gitio import Completed, Git, push_refusal, reads_overlaid
 from ..foundation.runtime import Runtime, said
@@ -513,6 +513,9 @@ class Allocator:
             self._listing = self.fetched_refs()
         return self._listing
 
+    @deal.ensure(lambda self, registry, head, result: result >= (
+        head.counter if head is not None else registry.counter_start - 1),
+        message="a grant counts from no less than the Ledger's own counter")
     def counter(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> int:
         """The counter a grant of `registry` counts from on `head`, None for a Ledger with no commit yet (ADR-2.2, *A grant
         counts from the greatest counter on record*): the Ledger's own, its prefix's floor or the clear's witness's,
@@ -1204,7 +1207,7 @@ class Allocator:
         registry's rows are held by their names."""
         if head.registry not in self.state.registries:
             return None
-        found = Places(head.rows).taken(row for row in new if row.state != ledger.REMOVED)
+        found = Places(head.rows).taken([row for row in new if row.state != ledger.REMOVED])
         if found is None:
             return None
         if taken is None:
@@ -1707,10 +1710,7 @@ class Allocator:
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, None]:
             if head.commit not in self._releasing:
                 return None, None
-            held = head.by_number()
-            rows = [*head.rows, *(ledger.Row(number, ledger.RELEASED, "", "") for number in self._releasing[head.commit][0]
-                                  if number not in held)]
-            return self.child(head, head.counter, sorted(rows, key=lambda row: row.number), "",
+            return self.child(head, head.counter, [], "",
                               f"Release in {head.registry}\n"), None
 
         self._write(dict.fromkeys(self._unsettled, compute), self._ledgers_of(self.listed()))
@@ -2099,7 +2099,7 @@ class Allocator:
         (`_overtaken`); `claimed`, the numbers the documents an adoption records state, none for a number the counter
         gives; `passed`, those the act steps over (`passed`). Refused then where another Entry holds the place of a row it
         adds (`taken_refusal`), `taken` giving the act's own refusal: an act that adds rows to a declared registry names
-        one."""
+        one. A number that the commit releases (`_freed`) has its row, whatever `rows` holds."""
         held = head.by_number()
         new = [row for row in rows if row.number not in held and row.state != ledger.RELEASED]
         given = Given({row.number: row.locator for row in new}, claimed,
@@ -2111,7 +2111,9 @@ class Allocator:
             occupied = self.taken_refusal(head, new, taken)
             if occupied is not None:
                 raise occupied
-        op = self._releasing.get(head.commit, ([], ""))[1] + op
+        freed, releasing = self._releasing.get(head.commit, ((), ""))
+        rows = [*rows, *(ledger.Row(number, ledger.RELEASED, "", "") for number in freed if number not in held)]
+        op = releasing + op
         built = ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
                                    message, prefixes, dates, superseded, names, author, drafts, start, acts)
         if new:

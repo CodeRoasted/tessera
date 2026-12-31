@@ -5077,10 +5077,12 @@ Attribution`. Every path the root `LICENSE` names as an MIT-0 File exists, and e
 directory declares `license: MIT-0` in its front matter.
 `LICENSES/Unicode-3.0.txt`, whose first line is `UNICODE LICENSE V3`, holds the
 Unicode License v3, and every path the root `LICENSE` names as Unicode Data exists and carries that text byte for
-byte, each line behind `# ` (a blank line as `#`). `pyproject.toml` declares `license` `BUSL-1.1 AND MIT-0 AND
-Unicode-3.0` and lists `LICENSE`, `LICENSES/MIT-0.txt` and `LICENSES/Unicode-3.0.txt` as its `license-files`. A copy
-that differs from its source by one byte, a named file without its identifier, or a package whose `license` or
-`license-files` leaves Unicode-3.0 out, fails the check naming the file.
+byte, each line behind `# ` (a blank line as `#`). The directory that the root `LICENSE` names for its deal Files holds
+files, and its own `LICENSE` begins with the line `MIT License` and holds deal's copyright line. `pyproject.toml`
+declares `license` `BUSL-1.1 AND MIT-0 AND Unicode-3.0 AND MIT` and lists `LICENSE`, `LICENSES/MIT-0.txt`,
+`LICENSES/Unicode-3.0.txt` and `src/tessr/foundation/deal/LICENSE` as its `license-files`. A copy that differs from its
+source by one byte, a named file without its identifier or its notice, or a package whose `license` or `license-files`
+leaves Unicode-3.0 or MIT out, fails the check naming the file.
 
 ## AC-240 — A side effect's body waits for the engine's go-ahead, and an engine's stop names its cause
 
@@ -17584,10 +17586,21 @@ an older commit. The wanted ones come from a clone that holds every object.
   taken away as UGD-7.2.11.1 says, `check` answers, or is `E-GIT`.
 - **A clone that borrows from a partial one**, by `git clone --shared`, has no filter in its configuration. An object
   that neither holds is `E-GIT`, with the `next:` of a damaged store.
+- **Each object in turn.** Each object of the clone's store is taken away, then left as an empty file, and the Derived
+  index emptied. `check` of the working tree, of the staged tree and of the Default branch, `brief`, `find` and `status`
+  each answer as with the object, or `E-GIT`, exit 2, whose `found` names the id or quotes git. The fixture is on a
+  branch, with a commit of its own and an edit. So it is, for `check`, with each object of the store of a Scope that it
+  cites.
+- **The one pack of a clone**, damaged near its start, in its middle and near its end, cut to two thirds, deleted with its
+  index left; its index left empty, damaged or deleted; its `multi-pack-index` made of zeros from its middle, then whole:
+  the same commands answer as with the pack, or `E-GIT`. So it is where a `git` first on `PATH` stops with status 139
+  and no word in place of a command that reads that pack, and in a clone whose ids are SHA-256, with an object taken away,
+  then with its one pack cut to two thirds.
 - **Nothing is remembered of it.** Once the object is there, a new engine that keeps the index gives the wanted answers,
   and so does the one that refused.
 - **A ref that git cannot read.** The file of `HEAD`'s branch, of the Default branch, of a Ledger and of a Scope's tip
-  is left empty, then holds a word. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
+  is left empty, then holds a word. `HEAD`, then its branch's file, holds `ref: refs/heads/../../config`, which leads out
+  of the refs. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
   where the staged tree and the working tree hold no configuration file and the commit of `HEAD`, its tree, or its
   `.tessera` tree, was taken away or left as an empty file. A repository with no commit yet, a detached `HEAD` and a
   remote's `HEAD` that names a pruned branch answer as before.
@@ -19711,3 +19724,78 @@ Decided, not built: the native command.
   none. It sends no variable, and writes no file.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
+
+## AC-666 — The package holds a copy of deal, equal to its fork's
+
+- **Equal.** Each file of `src/tessr/foundation/deal/` but `__init__.py` has the digest that the fork's release gives it.
+  One byte changed in one of them fails the test, and so does a file added.
+- **Nothing to install.** The wheel declares no dependency, and holds deal's licence. Its licence expression names MIT.
+- **Nothing left behind.** After `import tessr.foundation.deal`, `sys.excepthook` is the one that stood before.
+- **Always on.** Under `python -O`, and with `NO_COLOR` set, a broken contract still raises.
+- **Threads.** Of 80,000 calls that break a contract, made on 4 threads at once, each raises.
+
+## AC-667 — A contract that breaks is refused as a defect, and no number is given past it
+
+- **In the engine.** With a fault planted under a contract of `foundation`, then of `registries`, the
+  command exits 2 with one `E-ENGINE-INTERNAL`, whose `found` holds the sentence of the contract.
+- **Before the push.** With a fault planted under each contract that a mint, an adoption and a validation meet before
+  their push, every ref of the remote is as before.
+- **After a grant.** With the fault planted where the command prints the answer of a mint that gave `ADR-5`, the refusal
+  says that the mint was done and names `ADR-5`. With the fault in the engine after the push, `found` says that the
+  effect happened.
+- **In the command.** With the contract of `visible` broken in the command alone, the command exits 2 with
+  `E-ENGINE-INTERNAL` and prints no `Traceback`.
+- **In the Prompt hint.** The same fault gives no hint and exit 0.
+
+## AC-668 — The pure core holds on every input up to a stated size
+
+Decided, not built: the enumerations.
+
+Each is judged by a statement of the rule written apart from the code, and fails on the fault named, once planted.
+
+- **The texts of a Ledger, read.** Every line of the fields below, ended by a line feed or not, and every two valid
+  lines. It is read when its form says so, and written back byte for byte. A text that gives one number or one name
+  twice is no Ledger. `<ff>` is the byte 0xFF. The empty field is in each list too.
+
+  | Text | Fields a line | Taken from | Fault |
+  |---|---|---|---|
+  | `entries` | 1 to 5 | `1`, `2`, `01`, `x`, `active`, `released`, `bound`, `a.md`, `<ff>`, 40 `a`, 64 `a`, 40 `A` | a padded number is read |
+  | `names` | 1 to 6 | `N`, `<ff>`, `1`, `2`, `01`, `active`, `retired`, `released`, `bound` | any state is read |
+  | `acts` | 1 to 5 | `1`, `0`, `01`, `N`, `<ff>`, each kind of act, `bind` | a join with a successor is read |
+  | `map` | 1 to 4 | `draft`, `X-draft-a-1`, `X-1`, `X-01`, `1`, `x` | any first word is read |
+
+- **The texts of a Ledger, written.** Every set of at most 2 rows, names or acts, and of at most 3 grants of drafts, is
+  read back as it was, the empty set too. Faults: the acts are written sorted, and a line feed is written for no name.
+- **`following`**: each set of numbers from 1 to 8 passed over, each counter from 0 to 4. The first four given are the
+  next ones left, in order. Faults: one passed over is given, one is skipped, one is given twice.
+- **`Held.passed`**: each set held and each set given of numbers from 1 to 6, each start from 0 to 4. It is every number
+  held between the start and the greatest given that is given to nobody. Faults: one given is counted, none is counted.
+- **`Places.taken`**: at most 2 rows held and 2 new, over 5 spellings of 2 places. It names a new row and the one that
+  holds the same place. Fault: it names another row.
+- **`operand` and `quoted`**: every text of at most 2 characters over ASCII and one character of each Unicode category,
+  and every text of 3 characters over the ASCII signs, the space, `a` and `é`. `sh` and `bash` read back as it was each
+  one that a line can show. Fault: a leading `~` stays bare.
+- **`visible`**: every Unicode character alone, since it treats each character apart. Fault: a format character is
+  shown.
+- **No draw.** None of these tests draws at random, and each prints how many inputs it judged.
+- **The tests that these replace leave with the change that brings these**, 63 cases:
+  `test_every_operand_reads_back_as_the_one_word`,
+  `test_no_command_holds_a_word_that_a_line_cannot_show`,
+  `test_a_helper_of_a_command_gives_one_word_that_a_shell_reads_back`,
+  `test_an_entries_line_that_is_not_a_number_a_state_a_locator_and_a_blob_reads_as_no_ledger`,
+  `test_an_acts_file_that_does_not_parse_is_no_ledger_head` and
+  `test_a_malformed_names_record_reads_as_no_ledger`.
+
+## AC-669 — A mark stands with its check
+
+Decided, not built: the marks.
+
+- **None without.** A function of the package marked `pure`, `deterministic` or `thread_safe` that has no check fails the
+  suite by its name. So does a check whose function lost its mark.
+- **`pure`.** deal's linter reports nothing on the package, and one `print` added to a marked function makes it report.
+  Over the function's enumeration, Python's audit sees no file opened, no folder listed, no program and no socket, and
+  nothing is printed. `os.open`, `Path.read_bytes`, `os.listdir`, a program and a `print`, planted in turn, are each seen.
+- **`deterministic`.** Two processes that differ by hash seed, time zone, locale and folder give one digest of the
+  answers to the whole enumeration. A function that joins a `set` as it comes gives two.
+- **`thread_safe`.** Two calls on one object, under every schedule of bytecodes with at most one switch away from a call
+  that could go on, give what one order of them gives. The same object with its lock taken out fails.

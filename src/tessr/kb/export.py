@@ -29,8 +29,6 @@ from ..foundation.runtime import current_folder, is_terminal, write_atomic
 from ..foundation.wire import POLICY_FILE, REGISTRIES_FILE, answered_yes
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
-INTERRUPTED = 130
-"""The exit status after an interrupt at the question, as at every one of `tessr`."""
 
 
 def stamp(graph: dict[str, Any], view: View, result: Cut) -> dict[str, Any]:
@@ -254,9 +252,9 @@ def sidecar(out: Path) -> Path:
 
 
 def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
-           policy_bytes: Callable[[Path], bytes] = Path.read_bytes, typed: Callable[[], str | None] = str) -> int:
+           policy_bytes: Callable[[Path], bytes] = Path.read_bytes, asked: Callable[[str, str], str] = lambda shown, question: "") -> int:
     """The export, the graph at `args.tree` read by `read`, the policy file by `policy_bytes`, which raises `OSError`
-    where it reads none, and a person's answer by `typed`, None once interrupted; its exit status. Refused in ADR-30.2.8's order: the policy,
+    where it reads none, and a person's answer to a question asked below what it is about by `asked`; its exit status. Refused in ADR-30.2.8's order: the policy,
     then, past `--plan`, which reads every tree, a tree that names no commit, a commit `check` refuses, a repository
     with no fingerprint, an open scope never fetched, a Citation leaving a `block` view, and a residue."""
     policy_path = Path(args.policy)
@@ -307,17 +305,11 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
                       residue_text(places, view.dangling))
     if result.withholds and not args.json:
         asking = is_terminal(sys.stdin) and is_terminal(sys.stdout)
-        told = sys.stdout if asking else sys.stderr
-        told.write(f"tessr: notice[export]: {NOTICE[0]}\n  {NOTICE[1]}\n{unrefused_text(result.unrefused, graph)}")
-        if asking and result.unrefused:
-            try:
-                print("write the file? [y/N] ", end="", flush=True)
-                answer = typed()
-            except KeyboardInterrupt:
-                print()
-                answer = None
-            if answer is None:
-                return INTERRUPTED
+        notice = f"tessr: notice[export]: {NOTICE[0]}\n  {NOTICE[1]}\n{unrefused_text(result.unrefused, graph)}"
+        if not (asking and result.unrefused):
+            (sys.stdout if asking else sys.stderr).write(notice)
+        else:
+            answer = asked(notice, "write the file? [y/N] ")
             if not answered_yes(answer):
                 raise refused("E-KB-CONFIRM", f"view {view.name}", "nobody said yes to the file, so none is written",
                               "y or yes", literal(answer), again(view, args, args.tree))

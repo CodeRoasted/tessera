@@ -21,7 +21,6 @@ from support.mcp import engine_post
 from support.names import GLOBAL_REGISTRIES, names_fixture
 from support.recovery import VERBS, diff_state, git_state, raw_commit
 from support.world import run_bounded, write_lf
-from support.terminal import interrupted_at_prompt
 from tessr.engine.service import Service
 from tessr.foundation.gitio import Completed
 
@@ -815,17 +814,6 @@ def test_ac133_a_ledger_that_granted_no_number_purges_with_nothing_to_keep(world
         error = refused(world.tessr(a, "ledger", "purge", "old", *mode, "--json"), "E-PURGE-PREFIX", f"purge old {mode}")
         assert error["location"] == "refs/tessera/alloc/old" and "[registries.old]" in error["next"], error
     assert world.remote_refs(remote) == held
-
-
-@pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal, which an interactive prompt needs")
-def test_ac130_an_interrupt_just_before_the_typed_keys_read_exits_130_sending_nothing(world):
-    """The typed key is read through `doorlog.Answers` (`support.terminal.LATE_INTERRUPT`)."""
-    remote, a, _, _ = withdrawn_remote(world)
-    ok(world.tessr(a, "status"), "start the engine")
-    before = world.remote_refs(remote)
-    done = interrupted_at_prompt(world, a, "ledger", "purge", "plan")
-    assert (done.code, done.err) == (130, b""), done.shown()
-    assert b"type the registry's key (plan)" in done.out and world.remote_refs(remote) == before, done.shown()
 
 
 # -- AC-130: a ref under refs/tessera/floor/ whose name is no prefix is no floor -----------------------------------

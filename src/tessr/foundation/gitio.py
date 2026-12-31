@@ -27,8 +27,7 @@ from . import environment as environments
 from . import clonefiles, opened
 from .environment import Environment
 from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, literal, operand
-from .runtime import Runtime, read_bytes, read_message_file, remove, remove_tree, unseal, write_atomic
-from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
+from .runtime import read_bytes, read_message_file, remove, remove_tree, unseal, write_atomic
 
 if TYPE_CHECKING:
     from . import objectview
@@ -218,8 +217,6 @@ COMMANDS: dict[str, Runs] = {
 SUBCOMMANDS: dict[str, str] = {name: runs.reach for name, runs in COMMANDS.items()}
 CUTTING = frozenset({"fetch", "gc"})
 """The subcommands that may rewrite `shallow`: the request's view is chosen again after one."""
-SYMREF_DEPTH = 5
-"""How many refs git reads one after another, each naming the next, before it gives up."""
 CLONE_ARGUMENTS = {"diff-index": ("--ignore-submodules=none",)}
 """What a subcommand takes in the clone, against the one setting that changes what it says of the index."""
 ROOT_ARGUMENTS = dict.fromkeys(("diff-files", "diff-index", "status"), ("--ignore-submodules=dirty",))
@@ -1133,8 +1130,10 @@ class Git:
 
     def _fetch_apart(self, wanted: list[str], listed: Callable[[], list[str]]) -> str:
         """`wanted` fetched from each promisor remote until one gives them (`fetch_apart`): "", or what git said of the last
-        failure."""
-        remotes, said = self.promisors() if clonefiles.is_folder(self.store().objects / "pack") else None, ""
+        failure. Root's command, which writes there, is refused a link in the place of the folder of packs (ADR-3.2.2)."""
+        packs = self.store().objects / "pack"
+        clonefiles.refuse_link(packs, "folder")
+        remotes, said = self.promisors() if clonefiles.is_folder(packs) else None, ""
         if not remotes:
             return ""
         more = list(dict.fromkeys([*wanted, *listed()]))
@@ -2076,10 +2075,10 @@ class Git:
         lacked = [oid for oid in _named_objects(said) if oid in lacked][:1] or lacked[:1]
         words = f"git said: {' | '.join(line.strip() for line in said.splitlines() if line.strip())}" if said else ""
         named = f"no object {lacked[0]} that git can read" if lacked else ""
-        return _refused(self.advised(Diagnostic(
-            "E-GIT", location, "the answer needs an object that this repository cannot read",
+        return _refused(self.unreadable(
+            location, "the answer needs an object that this repository cannot read",
             f"object {lacked[0]}" if lacked else "every object that the answer needs",
-            "; ".join(filter(None, (named, words))) or NO_OUTPUT, self.repair(said, lacked))))
+            "; ".join(filter(None, (named, words))) or NO_OUTPUT))
 
     def _denied(self, lacked: list[str]) -> TesseraError | None:
         """The refusal where the system denies the store's files that git could not read (ADR-3.2.2): no damage."""
@@ -2087,17 +2086,16 @@ class Git:
 
         return None if self._of_scope else denied.objects(self, self.objects_dir(), lacked)
 
-    def repair(self, said: str, lacked: list[str]) -> str:
-        """The `next:` that repairs this store (ADR-29.2.5), from what git `said` of its failure and the id in `lacked`, if
-        any, that the store lacks."""
+    def unreadable(self, location: str, message: str, expected: str, found: str) -> Diagnostic:
+        """The refusal where git cannot read this store (`damaged`), as the account of the command is told it. A Scope's store
+        is Tessera's own, and a fetch makes it again."""
+        refusal = damaged(location, message, expected, found)
         if self._of_scope:
-            return f"delete the folder {operand(str(self.worktree))}, then run: tessr system fetch"
-        from . import repair  # a failure's alone
-
-        return repair.store_line(self, said, lacked)
+            refusal = replace(refusal, next=f"delete the folder {operand(str(self.worktree))}, then run: tessr system fetch")
+        return self.advised(refusal)
 
     def advised(self, finding: Diagnostic) -> Diagnostic:
-        """`finding`, its `next:` a `repair`, as the account of the command is told it."""
+        """`finding`, its `next:` the owner's to run (`opened.repair`), as the account of the command is told it."""
         return replace(finding, next=self.for_root(opened.repair(finding.next)))
 
     def for_root(self, line: str) -> str:
@@ -2109,15 +2107,6 @@ class Git:
 
         return remoteowner.Lines(self).given(line)
 
-    def kept_from_promisors(self) -> str | None:
-        """What root is given in place of a line after which git fetches from the promisors by itself, where his `tessr` is
-        refused one; None where he is served, and for whoever else runs the line."""
-        if not opened.is_root() or opened.CLONE.owner != opened.ROOT:
-            return None
-        from . import remoteowner  # root's alone
-
-        return remoteowner.Lines(self).instead(False, None)
-
     def root_s_protocols(self) -> list[str]:
         """The protocols by which root's `tessr` may contact a remote, `file` left out."""
         return self._protocols(("fetch",), self._with_settings(), False).split(":")
@@ -2126,67 +2115,10 @@ class Git:
         """Whether `name` is a full ref name, which git keeps under `refs/`."""
         return name.startswith("refs/") and "\0" not in name and self.run("check-ref-format", name).returncode == 0
 
-    def _target(self, ref: str) -> str:
-        """The ref that `ref` leads to, read as git reads it from the `ref:` line of each file, `SYMREF_DEPTH` refs at
-        most: a line that gives no ref name (`_ref_name`) is a broken line of the ref that holds it."""
-        for _ in range(SYMREF_DEPTH - 1):
-            held = (self.private_file(ref) or b"").decode("utf-8", "replace")
-            named = held.removeprefix("ref:").strip()
-            if not held.startswith("ref:") or not self._ref_name(named):
-                break
-            ref = named
-        return ref
-
-    def _broken(self, asked: str, said: str) -> ReaderFailed:
-        """The request's failure for the ref that `asked` leads to (`_target`), which git cannot read, as a crash leaves it
-        with an empty file. No line names the file of `HEAD`."""
-        ref = self._target(asked)
+    def _broken(self, ref: str, said: str) -> ReaderFailed:
+        """The request's failure for `ref`, which git cannot read, as a crash leaves it with an empty file."""
         found = f"a broken ref; git said: {said}" if said else "a broken ref"
-        broken = Diagnostic("E-GIT", ref, "git cannot read a ref", "the id of an object", found, self._rewritten(ref))
-        return _refused(self.advised(broken))
-
-    def _rewritten(self, ref: str) -> str:
-        """The `next:` that writes the broken `ref` again, its file moved aside first (ADR-29.2.5). Where the reader's
-        shell can hold a variable that leads git elsewhere, the line unsets it, and its git names the folder that holds
-        that file, which such a variable can have made another clone's."""
-        from . import repair  # a failure's alone
-
-        unset, file = repair.Unset.of(self.environment.variables), self.git_path(ref)
-        holder = file.parents[ref.count("/")]
-        leads = repair.at_git_dir(holder) if unset.first else ""
-        if ref == "HEAD" and not self._of_scope:
-            return f"name the branch of this worktree again: {unset.first}git {leads}symbolic-ref HEAD refs/heads/<branch>{unset.last}"
-        find = ""
-        if self._of_scope or ref.startswith((*VIEW_PREFIXES, FETCHED_IDENTITY_PREFIX)):
-            again = "tessr system fetch"
-        elif ref.startswith("refs/remotes/"):
-            remotes = [remote for remote in self._remotes() if ref.startswith(f"refs/remotes/{remote}/")]
-            stands = repair.at_git_dir(holder, Path(os.path.abspath(self.worktree))) if leads else ""
-            again = f"git {stands}fetch {operand(max(remotes, key=len)) if remotes else '<remote>'}"
-        else:
-            known = self._last_known(ref)
-            again = f"git {leads}update-ref {operand(ref)} {known or '<id>'}"
-            if known is None:
-                find = "; <id> the lost commit, listed as `dangling commit` by: git fsck --no-reflogs"
-        if ref == "HEAD" or not clonefiles.stands(file):
-            return f"write the ref again: {unset.first}{again}{find}{unset.last}"
-        return (f"move the ref's file aside, then write the ref again: {unset.first}"
-                f"{repair.aside(self, file, ref.replace('/', '-'))} && {again}{find}{unset.last}")
-
-    def _last_known(self, ref: str) -> str | None:
-        """The id `ref` last named: a Ledger's by its High-water mark, any other by its reflog, else, for the branch of
-        `HEAD`, by `HEAD`'s."""
-        if ref.startswith(LEDGER_PREFIX):
-            mark = (Runtime(self.git_dir()).high_water_read() or {}).get(ref[len(LEDGER_PREFIX):])
-            if mark is not None:
-                return mark["ledger"]
-        known = self._last_logged(ref)
-        return self._last_logged("HEAD") if known is None and self._target("HEAD") == ref else known
-
-    def _last_logged(self, ref: str) -> str | None:
-        """The id that the last line of `ref`'s reflog gives it."""
-        entries = self.reflog(ref)
-        return entries[-1][0] if entries else None
+        return _refused(self.unreadable(ref, "git cannot read a ref", "the id of an object", found))
 
     def reflog(self, ref: str) -> list[tuple[str | None, str]]:
         """The entries of `ref`'s reflog, the oldest first: the id that each gives the ref, None for none, and its words. Read
@@ -2729,7 +2661,21 @@ def _after_request() -> TesseraError:
                 "report this defect with the engine log")
 
 
-READER_NEXT = "see why git cannot read the objects of this clone, then send the request again: git fsck"
+STORE_GUIDE = "docs/user-guide-depth/020-errors-by-code.md#5-gits-store-is-damaged-start-again-in-a-new-clone"
+"""UGD-20.5: what a person does where git's store is damaged."""
+BATCH_READ = ("git cat-file", "a git cat-file --batch read failed",
+              "every question answered in protocol, then exit status 0 within 1 s of its input being closed")
+"""Where a failure of the object reader is, its message, and what was expected."""
+
+
+def damaged(location: str, message: str, expected: str, found: str) -> Diagnostic:
+    """The one refusal where git cannot read its store (ADR-29.2.5). `git fsck` tells its two endings apart: it names damage,
+    or none. Tessera repairs no file of git's."""
+    from .words import page  # a failure's alone
+
+    return Diagnostic("E-GIT", location, message, expected, found,
+                      "see what git cannot read: git fsck; if it names none, run the command again, with your remote in reach; "
+                      f"if it names some or the refusal stays, start again in a new clone: {page(STORE_GUIDE)}")
 
 
 class ReaderFailed(TesseraError):
@@ -2737,11 +2683,8 @@ class ReaderFailed(TesseraError):
     saying how, git's standard error quoted; or `refusal` says what cannot be read (ADR-29.2.5). Every later read of the
     request raises it again, and it replaces the request's answer (`serve`)."""
 
-    def __init__(self, found: str, next_action: str = READER_NEXT, refusal: Diagnostic | None = None):
-        super().__init__(refusal or Diagnostic(
-            "E-GIT", "git cat-file", "a git cat-file --batch read failed",
-            "every question answered in protocol, then exit status 0 within 1 s of its input being closed", found,
-            next_action))
+    def __init__(self, found: str, refusal: Diagnostic | None = None):
+        super().__init__(refusal or damaged(*BATCH_READ, found))
         self.found = found
         self.phase: str | None = None
         self.denied = False
@@ -2752,7 +2695,7 @@ class ReaderFailed(TesseraError):
 
 def _refused(refusal: Diagnostic) -> ReaderFailed:
     """`refusal` as the failure of the request it is met in, recorded there, for its caller to raise."""
-    failure = ReaderFailed(refusal.found, refusal=refusal)
+    failure = ReaderFailed(refusal.found, refusal)
     scope = _SCOPE.get()
     if scope is not None:
         scope.record(failure)
@@ -3211,15 +3154,21 @@ class _Reader:
         try:
             lacked = self._git._lacking(_named_objects(said))[:1]
             refused = self._git._denied(lacked)
-            refusal = refused.diagnostics[0] if refused is not None else self._git.advised(
-                ReaderFailed(f"{reason}; {said}", self._git.repair(said, lacked)).diagnostics[0])
         except (TesseraError, SpawnRefused):
-            refusal, refused = ReaderFailed(f"{reason}; {said}").diagnostics[0], None
-        failure = ReaderFailed(refusal.found, refusal=refusal)
+            refused = None
+        failure = self._unreadable(f"{reason}; {said}") if refused is None else ReaderFailed(
+            refused.diagnostics[0].found, refused.diagnostics[0])
         failure.denied = refused is not None
         self._ended = True
         self._scope.record(failure)
         return failure
+
+    def _unreadable(self, found: str) -> ReaderFailed:
+        """The failure to read this store, in the plain words of `damaged` where git does not start to say what root is told."""
+        try:
+            return ReaderFailed(found, self._git.unreadable(*BATCH_READ, found))
+        except (TesseraError, SpawnRefused):
+            return ReaderFailed(found)
 
     def end(self) -> None:
         """Its input closed, then its exit awaited for `READER_EXIT_SECONDS`: one that exits with a status other than 0
@@ -3252,7 +3201,7 @@ class _Reader:
             self._close_pipes()
             told = said if said == NO_OUTPUT else "git wrote to its standard error"
             if reason is not None and disowned is None:
-                self._scope.record(ReaderFailed(f"{reason}; {said}"))
+                self._scope.record(self._unreadable(f"{reason}; {said}"))
             if late and _LATE_READERS:
                 served = f" serving {self._scope.request}" if self._scope.request is not None else ""
                 _LATE_READERS[0](f"git cat-file --batch{served} had not exited {READER_EXIT_SECONDS:g} s after its input "

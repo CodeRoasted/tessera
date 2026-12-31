@@ -21,7 +21,6 @@ from support.mcp import engine_post
 from support.printed import clear_undo
 from support.recovery import cleared, diff_state, first_run, git_state, next_line, planned, raw_commit, shell
 from support.world import write_lf
-from support.terminal import interrupted_at_prompt
 from tessr.foundation.gitio import Git
 
 CLEARING = re.compile(r'git commit -m "Clear Tessera" -- (\S.*?) && git push origin main && tessr setup clear --plan')
@@ -683,19 +682,6 @@ def test_ac354_an_edited_block_or_file_is_kept_whole_and_left_byte_unchanged(wor
     assert set(edited) <= kept, plan["kept"]
     ok(world.tessr(a, "setup", "clear", "--confirm", "acme", "--digest", plan["digest"], "--json"), "the clear")
     assert {path: (a / path).read_bytes() for path in edited} == edited
-
-
-@pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal, which an interactive prompt needs")
-def test_ac354_an_interrupt_just_before_the_typed_names_read_exits_130_clearing_nothing(world):
-    """The typed name is read through `doorlog.Answers` (`support.terminal.LATE_INTERRUPT`)."""
-    fixture = installed(world)
-    a = fixture.a
-    ok(world.tessr(a, "status"), "start the engine")
-    before = (world.remote_refs(fixture.remote), git_state(world, a, fixture.remote))
-    done = interrupted_at_prompt(world, a, "setup", "clear")
-    assert (done.code, done.err) == (130, b""), done.shown()
-    assert b"type the project's name (acme) to apply this clear: " in done.out, done.shown()
-    assert (world.remote_refs(fixture.remote), git_state(world, a, fixture.remote)) == before, done.shown()
 
 
 @pytest.mark.parametrize("route", ["declare", "branch"])

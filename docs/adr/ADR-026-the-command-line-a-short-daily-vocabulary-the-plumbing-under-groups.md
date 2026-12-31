@@ -3648,8 +3648,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     which this amendment refuses. No command sends the request again: the engine that writes the line holds no
     command line of the door, and a request of the MCP door or of the editor is no command. So the step is no
     clause of its own. Each route names it last in its words, before its `: `, the route's command still closing
-    the clause, as `E-GIT`'s `see why git cannot read the objects of this clone, then send the request again: git
-    fsck` does; the POSIX route drops its first `then`, so that one `then` names the last step.
+    the clause; the POSIX route drops its first `then`, so that one `then` names the last step.
     - **Not chosen: the line ending on its routes alone.** It would say by its silence that the request is safe to
       send again, where the other form says in words that it is not, and a reader cannot tell that silence from a
       line that leaves the question open.

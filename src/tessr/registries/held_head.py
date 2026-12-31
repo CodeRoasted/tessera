@@ -15,7 +15,7 @@ from functools import cached_property
 from typing import Any
 
 from ..config.config import GlobalRegistry, Registry
-from ..foundation import clonefiles, gitio, opened
+from ..foundation import clonefiles, deal, gitio, opened
 from ..foundation.errors import operand
 from ..foundation.gitio import Git
 from ..foundation.runtime import Runtime
@@ -123,6 +123,9 @@ class Held:
         return next((number for head in self.heads for draft, number in head.drafts.items()
                      if declared(draft) == provisional), None)
 
+    @deal.ensure(lambda self, start, given, result: result.isdisjoint(given) and all(
+        number > start and number in self.by_number for number in result),
+        message="a number passed over is above the counter, is recorded by a head that git holds, and is given to nobody")
     def passed(self, start: int, given: Collection[int]) -> frozenset[int]:
         """The numbers that an act which counts from `start`, and which the counter gave `given`, steps over."""
         last = max(given, default=start)

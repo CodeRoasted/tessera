@@ -7,7 +7,6 @@ from __future__ import annotations
 import importlib.machinery
 import json
 import os
-import resource
 import signal
 import subprocess
 import sys
@@ -214,6 +213,8 @@ FORKED = ("usual", "folders that hold no module")
                                    "a folder that cannot be entered"])
 def test_a_start_that_a_fork_would_change_is_real(served, tmp_path, monkeypatch, start):
     """Each of these changes what Python or the system reads as a process starts, and those of `FORKED` change none."""
+    import resource  # here: Windows has none, and it reads this file before it skips
+
     env, limits, handler = dict(served), resource.getrlimit(resource.RLIMIT_NOFILE), signal.getsignal(signal.SIGUSR1)
     cwd = tmp_path / "here"
     cwd.mkdir()
@@ -394,11 +395,38 @@ def read_as_imported(module: str, folder: Path) -> list[str]:
     return proc.stdout.splitlines()
 
 
+KEPT_BY_NOTHING = "tessr/foundation/deal/_state.py reads _Environ.__getitem__"
+"""deal asks for `NO_COLOR`, in a file that is our fork's byte for byte, and `deal/__init__.py` writes over the answer."""
+
+
 @pytest.mark.parametrize("module", forks.IMPORTS.values())
 def test_no_module_reads_as_it_is_imported_what_differs_between_processes(module):
     """A forked process imported these modules in another environment, folder and moment: a value read then would be the
     server's for every test, and right in none. A module reads them as it runs."""
-    assert read_as_imported(module, SRC) == []
+    assert read_as_imported(module, SRC) == [KEPT_BY_NOTHING]
+
+
+BROKEN_CONTRACT = """
+import sys, tessr.doors.cli
+from tessr.foundation import deal
+@deal.pre(lambda x: x > 0, message="more than none")
+def same(x): return x
+def main():
+    try: same(0)
+    except deal.ContractError as broken: print(sys.modules["tessr.foundation.deal._state"].state.color, broken)
+tessr.doors.cli.main = main
+"""
+
+
+@pytest.mark.parametrize("variables", [{}, {"NO_COLOR": "1"}], ids=["unset", "set"])
+def test_what_deal_reads_of_no_color_as_it_is_imported_is_kept_by_nothing(served, tmp_path, monkeypatch, variables):
+    """`KEPT_BY_NOTHING`: the package's own value stands, in a process forked and in one started."""
+    def start(how: str) -> tuple:
+        proc = command(served, tmp_path, TESSR_TEST_DOES=BROKEN_CONTRACT, **variables)
+        assert (proc._forked is not None) is (how == "forked")
+        return ended(proc)
+
+    assert both(monkeypatch, start) == ((0, b"False more than none (where x=0)\n", b""),) * 2
 
 
 def test_a_module_that_reads_them_as_it_is_imported_is_named(tmp_path):

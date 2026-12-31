@@ -138,7 +138,7 @@ When a code starts with `E-ENGINE-`, read what the line names, then do what its 
 file, an owner, a link or a remote, look at that: a new engine changes nothing there. Where it names none, your files
 are not at fault. If that code comes back, run `tessr system engine status`, then `tessr system engine stop`: the next
 command starts a new one. After an answer lost during a write, read `tessr status` before you send the command again.
-`E-ENGINE-INTERNAL` is a defect of `tessr`: report it with the engine's log.
+`E-ENGINE-INTERNAL` is a defect of `tessr`: report it, with the engine's log where the line names `engine`.
 
 If your agent runs commands in a sandbox, know that a command that can reach the engine can have it run a program outside
 the sandbox. On Linux, Claude Code's sandbox gives each command a loopback of its own, so the engine is out of reach. On
