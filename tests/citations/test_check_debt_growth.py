@@ -256,6 +256,8 @@ def test_ac389_a_file_that_was_not_read_whole_before_or_after_a_change_is_never_
     assert {line for line in said if "could not be read" in line} - {UNKNOWN.format(path=path) for path in neither} == {
         UNKNOWN.format(path=path) for path in told}
     assert len([line for line in said if " adds " in line and "unknown" not in line]) == 3, said
+    named = [next(path for path in files if path in line) for line in said]
+    assert named == sorted(named), "one line per file, in path order, whichever of the two notices it gets"
 
 
 def test_ac389_the_commit_that_mends_a_debt_file_says_that_its_growth_is_unknown(world, tmp_path):
