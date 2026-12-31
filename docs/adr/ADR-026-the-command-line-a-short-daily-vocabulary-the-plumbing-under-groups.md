@@ -3012,7 +3012,11 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       exclude …; if some are: adopt those by name, and exclude the others`. The adoption names up to three files, else
       the folder. The exclusion names their one folder, where the Registry reads no other document in it, final,
       Provisional or with no number, and `include` lists nothing else there. Else it names up to three files, else `add
-      the path of each to exclude`. More than three listed files read `take those that include lists out of it`.
+      the path of each relative to docs/adr to exclude`, since a finding shows each path from the root of the
+      repository. For a storage at the root it says `the path of each` alone. A path that holds `*`, `?`, `[` or a
+      backslash is never left to the reader: it is printed first, escaped, and `the path of each other` follows it.
+      `exclude` holds patterns, so `n/c[1].md` copied there matches another name. More than three listed files read
+      `take those that include lists out of it`.
     - **Where `adopt` waits for the change** (section 2.21), its condition says so: `if it is a record of adr, once this
       has landed: tessr adopt …`; for a refused file, `if it is a record of adr, land the change of
       registries.adr.storage without it, then add it back: git fetch origin && tessr adopt …`.

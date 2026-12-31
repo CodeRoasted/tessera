@@ -19959,10 +19959,12 @@ line:
   …`.
 - **Every state of the three keys.** Five files, each absent, an Entry, or with no number, asked about or not, and
   listed in `include` or not; `include` and `exclude` each absent, plain or quoted; `candidates` absent, plain or
-  quoted, at each value; and each way above to write the table. The words are followed literally. It fails if a file
-  asked about is still a candidate, if another file changes, if the result does not validate, or if another key changed.
-  It fails too if the rule is not seen broken by either act alone, and by a folder named over another document of the
-  Registry.
+  quoted, at each value; and each way above to write the table. The words are followed literally, and the reader escapes
+  nothing: each path is copied as it stands. Names hold `*`, `?`, `[` and a backslash, two of them beside a name that
+  they would match unescaped. It fails if a file asked about is still a candidate, if another file changes, if the
+  result does not validate, or if another key changed. It fails too if the rule is not seen broken by either act alone,
+  by a folder named over another document of the Registry, by a pattern character left to the reader, and by a path
+  copied from the root of the repository.
 - **Told**, the line is the notice's and says no `, in the same commit`. Where the Default branch's configuration does
   not take the file, it opens `if it is a record of adr, once this has landed: `.
 - **Where `adopt` waits.** Refused beside a change of `path`, `kind` or `file_name`, the first route is `if it is a
@@ -19973,8 +19975,9 @@ line:
   are records of adr: tessr adopt docs/adr --plan; if none is: add "notes/**" to exclude under […] in
   .tessera/registries.toml, in the same commit; if some are: adopt those by name, and exclude the others`. The adoption
   names up to three files, else the folder. The exclusion names their one folder where the Registry reads no other
-  document in it and `include` lists nothing else there; else up to three files; else `add the path of each to exclude
-  under […]`. `--json` gives the line at each.
+  document in it and `include` lists nothing else there; else up to three files; else `add the path of each relative to
+  docs/adr to exclude under […]`. With `docs/adr/n/c[1].md` among them, that reads `add 'n/c\[1].md', the path of each
+  other relative to docs/adr to exclude under […]`. `--json` gives the line at each.
 - **A file beside an unbound Entry** has the choice of AC-30, then `if it is no record of adr: ` and the exclusion.
 - **A row.** `docs/rulings.md`, its rows the headings of level 2, holds "How to read this page" with no number: the
   second route is `if it is not: write it with no level 2 heading`. In a table, `if it is not: move it to a table
