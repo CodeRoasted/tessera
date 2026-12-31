@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from support.question import at_a_console
-from support.terminal import POSIX_ONLY, Asked
+from support.terminal import POSIX_ONLY, Asked, interrupted_at_the_question
 from support.view import ok
 from support.world import Result, write_lf
 
@@ -202,3 +202,32 @@ def test_a_number_that_the_history_alone_bears_is_said_before_the_numbers_start(
         assert after.code == 0 and "the next number of adr will be" not in words(after), words(after)
     minted = ok(world.tessr(repo, "mint", "adr", "New", "--json"), "mint").json()
     assert minted["id"] == ("DOC-5" if mistake else "DOC-401")
+
+
+ONE_TERMINAL = ("sh", "-c", 'exec "$@" 2>&1', "sh")
+"""Runs a command with its standard error on the terminal too, where a Ledger's question is asked."""
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("where", ["shown", "waiting"])
+@pytest.mark.parametrize("command", ["detect", "converge"])
+def test_an_interrupt_at_a_question_on_the_numbers_exits_130_writing_nothing(world, command, where):
+    # refs: AC-draft-38e81b-4, AC-draft-38e81b-5
+    repo = project(world, {**BACKSTAGE, "docs/adr/DOC-9.md": "# Nine\n"} if command == "converge" else BACKSTAGE)
+    if command == "converge":
+        (repo / "docs/adr/DOC-9.md").unlink()
+        world.commit_all(repo, "9 removed")
+    world.write_config(repo, DECLARED, remote="")
+    world.commit_all(repo, "declared")
+    world.owned.discard(repo)  # the harness gives no word here: the question itself is judged
+    question = QUESTION.format("DOC") if command == "detect" else "Start their numbers here?"
+
+    def state() -> tuple[str, str, bytes]:
+        return world.git(repo, "for-each-ref"), world.git(repo, "status", "--porcelain"), (repo / CONFIG).read_bytes()
+
+    before, argv = state(), ("setup", command)
+    done = Asked(world, repo, *argv, launcher=(*ONE_TERMINAL, *interrupted_at_the_question(where, *argv))).finish()
+    shown = done.out.decode("utf-8")
+    assert done.code == 130 and question in shown and shown.endswith("[y/N] \n"), done.shown()
+    assert command == "detect" or "docs/adr/DOC-9.md stated 9" in shown.split(question)[0], shown
+    assert state() == before, done.shown()
