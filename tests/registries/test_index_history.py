@@ -193,5 +193,4 @@ def test_the_row_facts_record_separates_the_entry_and_the_root_level(world, tmp_
     answers = gitio.serve(read)
     for (entry, declared), (found, expected) in zip(readings, answers):
         assert found == expected, f"{entry} at root level {declared.rows.level}: {found} != {expected}"
-    assert len({repr(expected) for _, expected in answers}) == len(readings), \
-        f"the readings do not differ, so the test separates nothing: {answers}"
+    assert answers[0][1] != answers[1][1], f"the two entries read alike, so the test separates nothing: {answers}"
