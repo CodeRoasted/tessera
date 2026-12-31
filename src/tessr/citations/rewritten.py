@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from ..documents.markdown import split_lines
-from ..foundation.errors import Diagnostic, fail, literal, pattern_in_next, title_in_next
+from ..foundation.errors import Diagnostic, fail, literal, title_in_next
 from ..foundation.gitio import Git, path_line, squash_waiting
 from ..foundation.numbers import number_of
 from ..registries.trees import BlobTree, CommitTree, Tree, parse_raw
@@ -55,15 +55,12 @@ def short(commit: str) -> str:
 class Told:
     """The tips a work had before git rewrote it, none an ancestor of another, and what git did. `kept`: the author of a
     squash keeps its lines as written; `absent`, the commits it lists that the clone does not hold; `works`, how many heads
-    a squash has where they are too many to be judged, and no tip is told (`gitio.Squash`); `left`, the branch
-    went back from the tips by a `git reset`: what they tell is said of each line the next commit writes, and refused
-    for none."""
+    a squash has where they are too many to be judged, and no tip is told (`gitio.Squash`)."""
 
     tips: tuple[str, ...]
     word: str
     kept: bool = False
     absent: tuple[str, ...] = ()
-    left: bool = False
     works: int = 0
 
     @property
@@ -239,9 +236,8 @@ def rewritten_files(git: Git, commit: str, block: list[str]) -> set[str]:
 
 def changed_files(git: Git, tree: Tree, told: Told, default: str | None) -> set[str]:
     """The files a line of the rewritten work can stand in: those the rewritten commits of `tree` change, or, for a
-    squash not committed yet, those `tree` changes, as for the commit after a `git
-    reset`."""
-    if told.squash or told.left:
+    squash not committed yet, those `tree` changes."""
+    if told.squash:
         return uncommitted_files(git, tree)
     return rewritten_files(git, tree.commit, rewritten_block(git, tree.commit, told, default))
 
@@ -705,8 +701,6 @@ class Question:
     now: str | None
     plain: str | None = None
     position: str | None = None
-    fresh: bool = False
-    """Whether the line is not committed yet."""
 
     @property
     def _then(self) -> str:
@@ -726,13 +720,7 @@ class Question:
             if title is not None and not title_in_next(title, "") and literal(title) not in held)
 
     def next(self, told: Told, lines: int, rewritten: int, keep: str) -> str:
-        """The choice when `lines` lines are asked about, `rewritten` of them with a rewrite; after a `git reset`, what to
-        write in this line, and no command, which would take lines nobody asked about."""
-        if told.left:
-            new = self.finding.expected
-            repair = {"E-CITE-STALE": f"write {pattern_in_next(new, new.split('::'), 'the address named above')}",
-                      "E-CITE-DROPPED": "correct or remove the citation"}.get(self.finding.code, "write its new address")
-            return f"if you meant {self._then}: {repair}; if you meant {self._now}: {KEEP_REWRITTEN}"
+        """The choice when `lines` lines are asked about, `rewritten` of them with a rewrite."""
         was = short(self.tip)
         each = f"to repair the citations of {self.address}"
         if self.finding.code == "E-CITE-STALE":
@@ -772,8 +760,6 @@ class Rewriting:
     """Each line that still names the section it named in the old commit, and that `check` refuses told nothing."""
     unproved: set[str] = field(default_factory=set)
     """The Addresses the lines of `alike` cite that hold by a position in a list."""
-    matched: set[tuple[str, int]] = field(default_factory=set)
-    """By path and line, each line found to be one of an old tip."""
     _told: Told | None = None
 
     @property
@@ -819,10 +805,8 @@ class Rewriting:
         what the author does with a line he corrects by hand: `stage` it, for a squash not committed, else `commit` it;
         `alike`; `right`; `kept`, per old tip, how many lines a squash keeps as written; `absent`, the commits it lists
         that the clone lacks; `works`, how many heads it has where none is judged; `positions`, the Addresses a list position gives that a finding names or that the lines of
-        `alike` cite, and `unproved`, these last alone. After a `git reset`, `_left` alone."""
+        `alike` cite, and `unproved`, these last alone."""
         asked = self._asked(errors)
-        if self.told.left:
-            return self._left(asked)
         choices = [question for question in asked if question.now is not None]
         out: dict[str, Any] = {}
         if choices and len({(question.path, question.line) for question in asked}) > 1:
@@ -843,14 +827,3 @@ class Rewriting:
         if self.unproved:
             out["unproved"] = sorted(self.unproved, key=in_number)
         return out
-
-    def _left(self, asked: list[Question]) -> dict[str, Any]:
-        """The lines of the commit a `git reset` left that the next commit writes again and that cite another section
-        there: `left`, each with the title it had, the title it has, its choice, and `position`, the Address its section
-        holds by a place in a list; `alike` and `unproved`; and `matched`, every line that is one of that commit's."""
-        fresh = [question for question in asked if question.fresh and question.now is not None]
-        return {"matched": self.matched, "alike": self.alike, "unproved": sorted(self.unproved, key=in_number),
-                "left": [{"location": question.finding.location, "address": question.address, "meaning": question.meaning,
-                          "now": question.now, "was": question.tip, "next": question.finding.next,
-                          **({"position": question.position} if question.position is not None else {})}
-                         for question in fresh]}

@@ -14,7 +14,6 @@ import stat
 import sys
 import threading
 import time
-import traceback
 from collections import Counter
 from concurrent.futures import Future
 from contextlib import ExitStack, contextmanager, nullcontext
@@ -36,8 +35,7 @@ from ..citations.citations import (Citation, CitationTable, ForeignCitation, Nam
                                    token_pattern, untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
-from ..citations.again import WrittenAgain
-from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, in_number, told_by_hand
+from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, told_by_hand
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
 from ..config import declare as declaring
 from ..documents import address as grammar
@@ -63,7 +61,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.environment import Pauses, Unnamed, author_date, caller, carried
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
-                                 branch_in_next, cause_of, declaration, fail, file_in_next, file_operand,
+                                 branch_in_next, declaration, fail, file_in_next, file_operand,
                                  flagged, from_folder, in_next, is_utf8, key_in_next, listed_in_next, literal,
                                  name_in_next, operand, pattern_in_next, place_in_next, quoted, renaming, sent, visible)
 from ..foundation.errors import adoption as adopting, command as suggested
@@ -3185,8 +3183,7 @@ class Service:
     def check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None = None,
               units: str | None = None, propose: dict[str, Any] | None = None,
               fetched: bool = False, refresh: Refresh | None = None, files: bool = False, first: bool = False,
-              hook: bool = False, history: bool = True, was: Sequence[str] = (),
-              left: Sequence[str] = ()) -> dict[str, Any]:
+              hook: bool = False, history: bool = True, was: Sequence[str] = ()) -> dict[str, Any]:
         """`tessr check [--tree …] [--changed] [--fetched]`: reads the ledgers as last fetched, writes nothing.
         `first`, the request's `"first": true`, which the CLI door's `check` and commit hook send: a tree declaring the
         first configuration while the default branch holds none is judged by its own (ADR-8.2); the editor's
@@ -3224,8 +3221,7 @@ class Service:
         again, as `--fetched` judges it, under the first's stamp, and that second judgement alone is answered,
         `"fetched": "run"`; else the first is. The staged tree's answer carries `sync`, the count of
         `notice[sync]` (ADR-26.2.7), when the default branch states a number above a ledger in the view. `was`
-        (`--was`), the tips the work had before git rewrote it (ADR-8.2, `rewritten`). `left`, the commits the branch was
-        reset from, of which the staged tree's answer says the lines it writes again (`_left`)."""
+        (`--was`), the tips the work had before git rewrote it (ADR-8.2, `rewritten`)."""
         if hook:
             denied.writable(self.git)
         if not hook:
@@ -3233,11 +3229,11 @@ class Service:
                                history, was)
         with hook_reading():
             return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files,
-                               first, history, was, left)
+                               first, history, was)
 
     def _check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None,
                units: str | None, propose: dict[str, Any] | None, fetched: bool, refresh: Refresh | None, files: bool,
-               first: bool, history: bool, was: Sequence[str], left: Sequence[str] = ()) -> dict[str, Any]:
+               first: bool, history: bool, was: Sequence[str]) -> dict[str, Any]:
         if was and (changed or propose is not None):
             given = "--changed" if propose is None else "--propose"
             raise fail("E-CLI-USAGE", "--was", f"{given} compares two trees, which --was would read differently",
@@ -3257,8 +3253,6 @@ class Service:
             raise fail("E-CLI-USAGE", "GIT_INDEX_FILE", "an index file names the staged tree only, by absolute path",
                        "--tree staged with an absolute index path", f"--tree {tree_label}, {index_file}",
                        "run it from the commit hook, which names the index: tessr check --tree staged")
-        if left:
-            gitio.remember_histories()
         git = self.git.with_index(index_file)
         told = told_by_hand(git, was)
 
@@ -3323,14 +3317,6 @@ class Service:
                 outcome["unfinished_files"] = len({path for error in judged.unfinished
                                                    if (path := error.location if error.path is None else error.path)
                                                    != NOWHERE})
-        if left and tree_label == STAGED and "C4" in judged.arms_run and judged.snapshot.tree.commit is not None:
-            said = self._left(git, list(left), judged)
-            if said:
-                own = outcome.get("rewritten", {})
-                outcome["rewritten"] = {**own, **said, "alike": [*own.get("alike", ()), *said.get("alike", ())],
-                                        "positions": sorted({*own.get("positions", ()), *said.get("positions", ())},
-                                                            key=in_number)}
-                outcome["rewritten"] = {name: value for name, value in outcome["rewritten"].items() if value}
         return outcome
 
     def rewritten(self, was: Sequence[str], word: str, refresh: Refresh | None = None) -> dict[str, Any]:
@@ -3373,35 +3359,6 @@ class Service:
         told_so, told_nothing = (checking.run(git, self.index, label, False, self._cache, self._answered_view, reach=reach,
                                               only=files, was=was) for was in (told, NOTHING))
         return told_so, told_nothing
-
-    def _left(self, git: Git, left: list[str], judged: checking.Outcome) -> dict[str, Any]:
-        """What the commit hook says of the lines a commit writes again after a `git reset` from `left`, the last commit
-        left first (ADR-6.2, `again`): `left`, each one that `judged`, the check just made, passes; `alike`; `positions`,
-        the Addresses of either that a list position gives. Whatever fails here is `unread`, with its cause: the check's
-        answer stands, and the commit goes on."""
-        taken = judged.snapshot
-        refused = {error.location for error in (*judged.errors, *(judged.debt or ()))}
-        names = taken.state.names.files if taken.state.names is not None else ()
-        stored = [checking.TESSERA_DIR.rstrip("/"), *("" if registry.path == ROOT else registry.path
-                                                      for registry in taken.state.registries.values()), *names]
-
-        def told(tip: Told, files: frozenset[str]) -> dict[str, Any]:
-            return checking.run(git, self.index, STAGED, False, self._cache, self._ledgers_read, reach=taken.reach,
-                                snapshot=taken, only=files, was=tip).rewritten
-
-        cited = [token for token in judged.tokens.values() if isinstance(token, Citation)]
-        again = WrittenAgain(git, taken.tree, cited, list(dict.fromkeys(stored)), told)
-        try:
-            said = gitio.serve_apart(lambda: again.said(left))
-        except Exception as exc:
-            if not isinstance(exc, (TesseraError, OSError)):
-                print("\n".join(map(visible, traceback.format_exc().splitlines())), file=sys.stderr, flush=True)
-            return {"unread": {"cause": cause_of(again.lost() or exc, self.worktree), "was": left[0]}}
-        lines = [item for item in said.get("left", ()) if item["location"] not in refused]
-        positions = {*said.get("unproved", ()), *(item["position"] for item in lines if "position" in item)}
-        return {name: value for name, value in {
-            "left": [{name: value for name, value in item.items() if name != "position"} for item in lines],
-            "alike": said.get("alike", []), "positions": sorted(positions, key=in_number)}.items() if value}
 
     def fix(self, plan_only: bool, paths: list[str] | None = None, *was: str) -> dict[str, Any]:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole

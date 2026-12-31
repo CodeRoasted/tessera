@@ -590,9 +590,8 @@ With `"list"`, the answer holds one list (section 17).
 
 The request is `{"tree", "changed", "index_file", "fetched", "lazy_fetch"?, "files"?, "first"?, "hook"?,
 "history"?}`, and the further fields of section 16. The commit hook sends `{"tree": "staged", "changed": true, "first":
-true, "hook": true, "index_file", "lazy_fetch": true, "files": true, "left"?}`, `left` the commits the branch was reset
-from, whose moved lines are answered in `"rewritten"` (section 16.3) and never as findings, and the merge hook the same
-with `"history": false`.
+true, "hook": true, "index_file", "lazy_fetch": true, "files": true}`, and the merge hook the same with `"history":
+false`.
 
 - `"hook": true` reads the Desired state as the commit hook does. A remote that does not answer, and that this clone
   holds no ref of, is read as empty when the branch's upstream names it.

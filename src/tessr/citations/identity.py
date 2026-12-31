@@ -1762,7 +1762,7 @@ def _record(found: meaning.Stands | meaning.Asks | meaning.Absent) -> list[Any]:
     """What the titles alone tell, as the `lineage` record holds it."""
     match found:
         case meaning.Stands():
-            return ["stands", found.place, None if found.moved is None else [found.moved.version, found.moved.unchanged]]
+            return ["stands", found.place, found.moved, found.unchanged]
         case meaning.Asks():
             return ["asks", found.version, found.place]
     return ["absent", found.proof]
@@ -1771,9 +1771,9 @@ def _record(found: meaning.Stands | meaning.Asks | meaning.Absent) -> list[Any]:
 def _recorded(record: Sequence[Any]) -> meaning.Stands | meaning.Asks | meaning.Absent:
     match record[0]:
         case "stands":
-            return meaning.Stands(record[1], None if record[2] is None else meaning.Move(*record[2]))
+            return meaning.Stands(*record[1:])
         case "asks":
-            return meaning.Asks(record[1], record[2])
+            return meaning.Asks(*record[1:])
     return meaning.Absent(record[1])
 
 
@@ -2336,11 +2336,9 @@ class CitationJudge:
         """The lines `cited` stand on that are lines of an old tip unchanged (`rewritten.old_lines`)."""
         if not rewriting.told.tips or tree.commit is None:
             return OldLines()
-        old = old_lines(self.git, Attributor(self.git, self.index, self.state.prefixes(), self.shallow), tree,
-                        rewriting.table, rewriting.told, self.state.coordinate,
-                        {citation.path for citation in cited}, self._table_within, self._credited_by_rule)
-        rewriting.matched |= old.lines.keys()
-        return old
+        return old_lines(self.git, Attributor(self.git, self.index, self.state.prefixes(), self.shallow), tree,
+                         rewriting.table, rewriting.told, self.state.coordinate,
+                         {citation.path for citation in cited}, self._table_within, self._credited_by_rule)
 
     def _credited_by_rule(self, tree: Tree, table: CitationTable, lines: dict[str, set[int]]
                           ) -> dict[tuple[str, int], frozenset[str]]:
@@ -2495,7 +2493,7 @@ class CitationJudge:
             found, citation.path, citation.line, citation.address, line.tip, told.meaning or "",
             None if now is None else plain.meaning if plain.diagnostic is not None and plain.kind != ASKED else now.title,
             pending.OWN_WORD if plain.kind == ASKED else None if plain.diagnostic is None else plain.diagnostic.next,
-            held.address if held is not None and _is_position(held) else None, line.entered is None)))
+            held.address if held is not None and _is_position(held) else None)))
 
     def _say_alike(self, alike: list[Alike], judgements: dict[str, Judgement], entries: dict[str, _Entry],
                    rewriting: Rewriting) -> None:
@@ -3015,19 +3013,19 @@ class CitationJudge:
         if isinstance(found, meaning.Asks):
             return self._told_nothing(citation, entry, route, steps, sections) if found.place is None \
                 else self._asked(citation, entry, route, steps, found, origin, sections)
-        answered = tuple((node.address, node.title) for asked in found.answered if asked.place is not None
-                         for node in [self._nodes_of(entry, steps[asked.version])[asked.place]])
+        answered = tuple((node.address, node.title) for asked in (one.asked for one in found.answered)
+                         if asked.place is not None for node in [self._nodes_of(entry, steps[asked.version])[asked.place]])
         if isinstance(found, meaning.Stands):
             stood = self._nodes_of(entry, steps[-1])[found.place]
-            target, title = stood.address, stood.title
+            target, title, moved, unchanged = stood.address, stood.title, found.moved, found.unchanged
         else:
-            target, title = found.to, answered[-1][1]
+            target, title, moved, unchanged = found.to, answered[-1][1], found.answered[-1].version, False
         written = self._node_at(steps[0], entry, address)
         cited = written.title if written is not None else title
         if target == address:
             return Verdict(citation, RESOLVES, cited, title, answered=answered)
-        asked = found.moved.asked
-        at = found.moved.version if asked is None else asked.version + 1
+        asked = next((one.asked for one in found.answered if one.version == moved), None)
+        at = moved if asked is None else asked.version + 1
         label = steps[at].label
         step, under_way = self._step_name(label, origin), label == CHANGE and not (origin.made and origin.enters_by(label))
         if target == DROPPED_TARGET:
@@ -3040,7 +3038,7 @@ class CitationJudge:
                                     path=citation.path)
             return Verdict(citation, DROPPED, cited, node.title, None, diagnostic, node.address, node.title,
                            broken_body=node.body, answered=answered)
-        how = " unchanged" if found.moved.unchanged else ""
+        how = " unchanged" if unchanged else ""
         why = ", as the moves file records" if asked is not None else ""
         diagnostic = Diagnostic("E-CITE-STALE", citation.location,
                                 f"{address} cites {_quote(cited)}, which {step} {'moves' if under_way else 'moved'}{how} to "
@@ -3719,7 +3717,7 @@ class _Sections:
             case meaning.Stands():
                 return self.judge._nodes_of(entry, steps[-1])[found.place].address
             case meaning.Left():
-                return found.to if found.to != DROPPED_TARGET else self._gone(entry, steps, found.moved.asked, address)
+                return found.to if found.to != DROPPED_TARGET else self._gone(entry, steps, found.answered[-1].asked, address)
         return self._gone(entry, steps, found, address)
 
     def _gone(self, entry: _Entry, steps: Sequence[_Step], asked: meaning.Asks, address: str) -> _Gone:
