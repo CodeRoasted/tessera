@@ -45,7 +45,7 @@ def reference(stem: str) -> int | None:
 
 
 def test_every_short_name_bears_the_number_it_holds():
-    # refs: AC-draft-38e81b-1
+    # refs: AC-670
     read = registry("A", NUMBERED)
     stems = ["".join(stem) for size in range(1, 7) for stem in product("Ad01-_. ", repeat=size)]
     wrong = [(stem, found, reference(stem)) for stem in stems if (found := bears(read, f"{stem}.md")) != reference(stem)]
@@ -61,7 +61,7 @@ def test_every_short_name_bears_the_number_it_holds():
     ("notes-2026-08.md", None, None), ("notes.md", None, None), ("QQR-draft-3f9a1c-1.md", None, None),
     ("README.md", None, None)])
 def test_a_name_bears_what_the_declaration_reads(name, by_template, by_number):
-    # refs: AC-draft-38e81b-1
+    # refs: AC-670
     read = [registry("QQR", 'file_name = "{PREFIX}-{n}.md"', *lines) for lines in ((), (NUMBERED,))]
     assert [bears(each, name) for each in read] == [by_template, by_number]
     assert read[1].is_candidate(f"docs/adr/{name}") == (by_number is not None)
@@ -70,14 +70,14 @@ def test_a_name_bears_what_the_declaration_reads(name, by_template, by_number):
 @pytest.mark.parametrize("storages", [['path = "."\n' + NUMBERED], ['path = "docs"\n' + NUMBERED, 'path = "docs/adr"']],
                          ids=["at the root", "around another Registry"])
 def test_it_is_refused_where_every_file_would_be_a_candidate(storages):
-    # refs: AC-draft-38e81b-1
+    # refs: AC-670
     refused = validated("ADR", *storages)[1]
     assert {code for code, _ in refused} == {"E-CONFIG-SEMANTIC"}, refused
     assert refused == validated("ADR", *(storage.replace("numbered", "all") for storage in storages))[1]
 
 
 def test_no_command_reads_a_number_another_way():
-    # refs: AC-draft-38e81b-1
+    # refs: AC-670
     """A call of the declared template's `parse` outside the module of `Registry` is a second reader."""
     calls = [f"{path.name}:{node.lineno}" for path in sorted((SRC / "tessr").rglob("*.py")) if path.name != "config.py"
              for node in ast.walk(ast.parse(path.read_text("utf-8"))) if isinstance(node, ast.Call)

@@ -45,7 +45,7 @@ def giving(view: model.View, op: frozenset[tuple[int, int]]) -> Case:
 
 @pytest.mark.reads_repository
 def test_the_steps_are_those_of_the_model():
-    # refs: AC-draft-38e81b-9
+    # refs: AC-677
     """The model's text changed: port the change to `support/bornemodel.py`, compare its graph with TLC's, then write the
     new digest."""
     assert model.rules() == model.RULES
@@ -57,7 +57,7 @@ def test_the_steps_are_those_of_the_model():
 
 
 def test_each_act_of_the_model_gives_what_the_code_gives():
-    # refs: AC-draft-38e81b-9
+    # refs: AC-677
     """The refused acts too, which the graph does not show."""
     views = {state.at.view for state, _, _ in model.graph() if state.at.got and not state.at.op}
     found = Counter()
@@ -75,7 +75,7 @@ def test_each_act_of_the_model_gives_what_the_code_gives():
 
 
 def test_each_push_of_the_model_writes_the_ledger_the_code_writes():
-    # refs: AC-draft-38e81b-9
+    # refs: AC-677
     git, heads, pushes = Objects(), {}, set()
 
     def rows(held: model.Ledger) -> list[ledger.Row]:
@@ -106,7 +106,7 @@ def test_each_push_of_the_model_writes_the_ledger_the_code_writes():
 
 
 def test_each_read_back_of_the_model_reports_what_the_code_lets_stand():
-    # refs: AC-draft-38e81b-9
+    # refs: AC-677
     """The run keeps the Horizon it began with: `hist` is every removal but those already behind it, recorded since or not."""
     found = Counter()
     for state in {state for state, word, _ in model.graph() if word == "ReadBack"}:

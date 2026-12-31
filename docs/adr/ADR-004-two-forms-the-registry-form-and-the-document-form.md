@@ -304,7 +304,7 @@ Tessera must work on their documents as they are, without guessing.
   stays bound by its recorded locator; its name states no number, so nothing contradicts it. **What breaks if this is
   wrong:** read as numbers, five dated audits are five files stating 2026, and every route that numbers them, a proposal
   or a `next:`, ends in `E-CONVERGE-DUPLICATE` or grants a date as an id for good.
-- **The number a document bears** (AC-draft-38e81b-1) is the one that its Registry's declaration reads in its
+- **The number a document bears** (AC-670) is the one that its Registry's declaration reads in its
   name.
   - **The file-name template reads first**, and names every new document.
   - **`candidates = "numbered"`** (ADR-5.2) then reads any other name that holds a number: the one after the Registry's
@@ -461,7 +461,7 @@ Tessera must work on their documents as they are, without guessing.
   is visible on the plan and costs a rename, while a title served by `brief` with a guessed lead removed is
   a fact about the document nobody reviews. A heading naming another number than the file's keeps its
   text, so the contradiction stays visible in the proposed name.
-- **Why a declaration, and no list of doubtful names** (AC-draft-38e81b-1): `0229a.md` may be 229 or no record. The person who
+- **Why a declaration, and no list of doubtful names** (AC-670): `0229a.md` may be 229 or no record. The person who
   declares the form knows, and no rule on names does. Asked once, the doubt has one place.
 
 - **Portable names**: a Registry valid on Linux must not break a Windows checkout or collide on a
@@ -530,7 +530,7 @@ Tessera must work on their documents as they are, without guessing.
 - AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 - AC-347 — setup detect reads only what a template reads: padding from the number field, no date as a number, no number twice, and no proposal it would refuse
 - AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
-- AC-draft-38e81b-1 — A document bears the number that its Registry's declaration reads in its name
+- AC-670 — A document bears the number that its Registry's declaration reads in its name
 - AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 - AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
 - AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes

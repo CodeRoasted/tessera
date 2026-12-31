@@ -2079,7 +2079,7 @@ marked decided, not built.
   - A proposal is validated before it is written or printed, and a part `setup validate --worktree` would refuse is
     not proposed: an Entry shape with two sections of one title is dropped, its coverage line `shape: not proposed:
     two sections share the title "<title>"`, and `declare` never refuses what it proposed.
-- **A doubt about a name is settled at the declaration, by one question for the folder** (AC-draft-38e81b-4). `init`, `setup
+- **A doubt about a name is settled at the declaration, by one question for the folder** (AC-673). `init`, `setup
   declare` and `setup detect` ask it, and no other command does.
   - **What is asked.** Two files or more hold a number that the proposed template does not read, or the template reads
     dates of eight digits as numbers. The question shows what was read, the dates first, and the next document's number.
@@ -4872,8 +4872,8 @@ which change only where their output is quoted.
 - AC-344 — setup detect refuses a write that would make the working tree's configuration a change the gate refuses
 - AC-348 — A changed configuration names the agent files it leaves stale
 - AC-349 — An Address in a prefix no Registry declares is refused as such, its next line the declaration
-- AC-draft-38e81b-4 — A declaration asks once for a folder whether its names give the numbers, and shows what it read
-- AC-draft-38e81b-5 — Before the first numbers are started, a number that only the history bears is named
+- AC-673 — A declaration asks once for a folder whether its names give the numbers, and shows what it read
+- AC-674 — Before the first numbers are started, a number that only the history bears is named
 - AC-366 — tessr init asks on a terminal: each drafted line is a default the user confirms or changes, every answer is checked where it is given, and the same answers write the same file
 - AC-367 — tessr init with no terminal refuses to decide for the user, --plan prints the proposal and the bytes it would write, and --defaults accepts every default
 - AC-368 — tessr fix and fix --plan print what they rewrite and a count of what they leave, never the findings

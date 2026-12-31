@@ -62,7 +62,7 @@ def names_line(result: Result) -> str:
 
 @pytest.mark.parametrize("typed", ["y\n", "\n"], ids=["y", "Enter"])
 def test_a_declaration_asks_once_whether_the_names_give_the_numbers(world, typed):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, BACKSTAGE)
     said = at_a_console(world, repo, *DECLARE, typed=typed)
     assert said.code == 0 and words(said).count("[y/N]") == 1 and QUESTION.format("DOC") in words(said), words(said)
@@ -73,7 +73,7 @@ def test_a_declaration_asks_once_whether_the_names_give_the_numbers(world, typed
 
 @POSIX_ONLY
 def test_init_asks_the_same_question(world):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, BACKSTAGE)
     terminal, asked = Asked(world, repo, "init"), ""
     while "Take each number" not in asked:
@@ -86,7 +86,7 @@ def test_init_asks_the_same_question(world):
 
 
 def test_detect_asks_it_of_a_registry_that_declares_no_answer_and_of_no_other(world):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, BACKSTAGE)
     world.write_config(repo, DECLARED, remote="")
     world.commit_all(repo, "declared with no word on the names")
@@ -98,7 +98,7 @@ def test_detect_asks_it_of_a_registry_that_declares_no_answer_and_of_no_other(wo
 
 
 def test_a_run_that_nobody_answers_takes_no_number_and_says_what_it_read(world):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, BACKSTAGE)
     said = ok(world.tessr(repo, "init", "--defaults"), "the defaults")
     line = names_line(said)
@@ -108,7 +108,7 @@ def test_a_run_that_nobody_answers_takes_no_number_and_says_what_it_read(world):
 
 
 def test_the_answer_given_on_the_command_line_asks_nothing(world):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, BACKSTAGE)
     said = at_a_console(world, repo, *DECLARE, "--candidates", "numbered", typed="\n")
     assert said.code == 0 and "Take each number" not in words(said), words(said)
@@ -117,7 +117,7 @@ def test_the_answer_given_on_the_command_line_asks_nothing(world):
 
 @pytest.mark.parametrize("typed", ["y\n", "\n"], ids=["y", "Enter"])
 def test_dates_are_asked_about_before_they_become_numbers(world, typed):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, {"docs/adr/20240901-a.md": "# A\n", "docs/adr/20250131-c.md": "# C\n"})
     said = at_a_console(world, repo, *DECLARE, typed=typed)
     assert "20240901-a.md as 20240901" in words(said) and "DOC-20250132" in words(said), words(said)
@@ -128,7 +128,7 @@ def test_dates_are_asked_about_before_they_become_numbers(world, typed):
 @pytest.mark.parametrize("files", [("doc002-x.md",), ("CIP-0001/README.md", "CIP-0001/CIP-0001.md")],
                          ids=["one file", "one number twice"])
 def test_a_folder_that_the_names_do_not_settle_is_not_asked_about(world, files):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, {f"docs/adr/{name}": f"# {name}\n" for name in files})
     said = at_a_console(world, repo, *DECLARE, typed="\n\n")
     assert "Take each number" not in words(said) and files[0] in names_line(said), words(said)
@@ -140,14 +140,14 @@ def test_a_folder_that_the_names_do_not_settle_is_not_asked_about(world, files):
     (("CIP-0001/README.md", "CIP-0002/README.md"), "{PREFIX}-{n:04}/README.md"),
     (("0001/README.md", "0002/README.md"), "{n:04}/README.md")])
 def test_a_folder_of_one_shape_is_proposed_its_template(world, names, template):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, {f"docs/cips/{name}": f"# {name}\n" for name in names})
     said = ok(world.tessr(repo, "setup", "declare", "docs/cips", "--prefix", "CIP"), "declare")
     assert storages(repo)["docs/cips"].get("file_name") == template, words(said)
 
 
 def test_folders_of_one_numbered_document_share_one_line(world):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, {"docs/adr/0001-record-architecture-decisions.md": "# Record\n",
                            "docs/notes/0001-first.md": "# First\n", "docs/plans/0001-a.md": "# A\n"})
     said = ok(world.tessr(repo, "init", "--defaults"), "init")
@@ -158,7 +158,7 @@ def test_folders_of_one_numbered_document_share_one_line(world):
 
 
 def test_the_files_that_hold_a_number_and_get_no_entry_are_said_once(world):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, {f"proposals/{name}": f"# {name}\n" for name in (
         "0001-a.md", "0002-b.md", "0003-c.rst", "0004-d.mediawiki", "archive/0005-e.md")})
     said = ok(world.tessr(repo, "setup", "declare", "proposals", "--prefix", "PRO", "--candidates", "named"), "declare")
@@ -169,7 +169,7 @@ def test_the_files_that_hold_a_number_and_get_no_entry_are_said_once(world):
 
 
 def test_an_agent_is_told_to_ask_whose_a_number_is(world):
-    # refs: AC-draft-38e81b-4
+    # refs: AC-673
     repo = project(world, {"docs/adr/0001-a.md": "# A\n", "docs/adr/0002-b.md": "# B\n"})
     ok(world.tessr(repo, *DECLARE), "declare")
     world.commit_all(repo, "declared")
@@ -181,7 +181,7 @@ def test_an_agent_is_told_to_ask_whose_a_number_is(world):
 
 @pytest.mark.parametrize("mistake", [False, True], ids=["it counts", "it was a mistake"])
 def test_a_number_that_the_history_alone_bears_is_said_before_the_numbers_start(world, mistake):
-    # refs: AC-draft-38e81b-5
+    # refs: AC-674
     repo = project(world, {**{f"docs/adr/000{n}-{t}.md": f"# {t}\n" for n, t in enumerate("abcd", 1)},
                            "docs/adr/0400-x.md": "# X\n"})
     (repo / "docs/adr/0400-x.md").unlink()
@@ -212,7 +212,7 @@ ONE_TERMINAL = ("sh", "-c", 'exec "$@" 2>&1', "sh")
 @pytest.mark.parametrize("where", ["shown", "waiting"])
 @pytest.mark.parametrize("command", ["detect", "converge"])
 def test_an_interrupt_at_a_question_on_the_numbers_exits_130_writing_nothing(world, command, where):
-    # refs: AC-draft-38e81b-4, AC-draft-38e81b-5
+    # refs: AC-673, AC-674
     repo = project(world, {**BACKSTAGE, "docs/adr/DOC-9.md": "# Nine\n"} if command == "converge" else BACKSTAGE)
     if command == "converge":
         (repo / "docs/adr/DOC-9.md").unlink()
