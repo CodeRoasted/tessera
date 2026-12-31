@@ -47,7 +47,8 @@ class Base:
     """Where each entry's document should be: the home of each, by number, the blob of its document, and the numbers that
     the default branch's commit holds. `names`: the file that commit binds each entry to, whosever document stands there;
     of an entry it binds to none, or that git alone follows, its home. `places`: the one place of each entry by the record, the
-    path of the line of that commit that holds, else the Ledger's."""
+    path of the line of that commit that holds, else the Ledger's. `lines`: the path that each line of that commit names,
+    whether it holds or not."""
 
     commit: str
     homes: dict[int, str]
@@ -55,6 +56,7 @@ class Base:
     known: frozenset[int]
     names: dict[int, str]
     places: dict[int, str]
+    lines: dict[int, str]
 
 
 @dataclass(frozen=True)
@@ -575,8 +577,10 @@ class ChangedNames:
         that the default branch moved the document to being another entry's here."""
         if number in self.members or number in self.questioned:
             return True
-        home = self.reading.base.homes.get(number) if self.reading is not None else None
-        return home is not None and any(entry.path == home for other, entry in self.judgement.entries.items() if other != number)
+        if self.reading is None:
+            return False
+        moved = {self.reading.base.names.get(number), self.reading.base.lines.get(number)} - {None}
+        return any(entry.path in moved for other, entry in self.judgement.entries.items() if other != number)
 
     def asked_message(self, path: str) -> str:
         """What the finding of the file at `path`, one of `asked`, says of the entry, for a person who opens both files."""
@@ -886,7 +890,7 @@ def _own_documents(reading: Reading) -> Base:
             homes[number], texts[number] = path, row.blob
             known.add(number)
     names = {**homes, **{number: path for number, path in bound.items() if entries[number].state != FOLLOWED}}
-    return Base(reading.coordinate, homes, texts, frozenset(known), names, places)
+    return Base(reading.coordinate, homes, texts, frozenset(known), names, places, landed.lines)
 
 
 def _numbers(pairs: Iterable[tuple[str, int]]) -> dict[str, frozenset[int]]:
