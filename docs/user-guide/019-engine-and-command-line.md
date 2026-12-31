@@ -120,7 +120,8 @@ your own commands. Each way out below needs none of root's rights, and none dele
 - **Where you may not even read a file that root's git left**, the `next:` line has you copy the whole clone, then work
   in the copy. It holds all that you may read: your commits, branches, tags and stashes, your uncommitted and ignored
   files, your hooks and settings. The line ties your linked worktrees to it. `cp` names each file that it
-  may not read. The next commands say how to fetch a missing object, and `git restore` brings back a committed file.
+  may not read. Where one was an object of git's, the next command leads you to UGD-20.5. `git restore` brings back a
+  committed file.
 - **Where a copy would hide a loss**, the `next:` line says to commit nothing. It names a file that says which branches
   or which numbers your clone holds. Only the account that owns it can give it back to you.
 
@@ -137,7 +138,7 @@ When a code starts with `E-ENGINE-`, read what the line names, then do what its 
 file, an owner, a link or a remote, look at that: a new engine changes nothing there. Where it names none, your files
 are not at fault. If that code comes back, run `tessr system engine status`, then `tessr system engine stop`: the next
 command starts a new one. After an answer lost during a write, read `tessr status` before you send the command again.
-`E-ENGINE-INTERNAL` is a defect of `tessr`: report it with the engine's log.
+`E-ENGINE-INTERNAL` is a defect of `tessr`: report it, with the engine's log where the line names `engine`.
 
 If your agent runs commands in a sandbox, know that a command that can reach the engine can have it run a program outside
 the sandbox. On Linux, Claude Code's sandbox gives each command a loopback of its own, so the engine is out of reach. On

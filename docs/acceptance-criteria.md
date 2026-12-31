@@ -1085,7 +1085,7 @@ again, resolves both, `bound`.
 
 A clone that lacks an object says so too. With the file of `ADR-1` moved in one commit that also flips its line endings,
 and the blob of its earlier version deleted from the object store, `tessr resolve ADR-1` and `tessr check` exit 2 with
-`E-GIT` naming that blob, `next: fetch the object:` then a `git fetch` of it, and no output holds `unbound`.
+`E-GIT` naming that blob, its `next:` that of AC-638, and no output holds `unbound`.
 
 ## AC-42 — Template grammar
 
@@ -5037,10 +5037,12 @@ Attribution`. Every path the root `LICENSE` names as an MIT-0 File exists, and e
 directory declares `license: MIT-0` in its front matter.
 `LICENSES/Unicode-3.0.txt`, whose first line is `UNICODE LICENSE V3`, holds the
 Unicode License v3, and every path the root `LICENSE` names as Unicode Data exists and carries that text byte for
-byte, each line behind `# ` (a blank line as `#`). `pyproject.toml` declares `license` `BUSL-1.1 AND MIT-0 AND
-Unicode-3.0` and lists `LICENSE`, `LICENSES/MIT-0.txt` and `LICENSES/Unicode-3.0.txt` as its `license-files`. A copy
-that differs from its source by one byte, a named file without its identifier, or a package whose `license` or
-`license-files` leaves Unicode-3.0 out, fails the check naming the file.
+byte, each line behind `# ` (a blank line as `#`). The directory that the root `LICENSE` names for its deal Files holds
+files, and its own `LICENSE` begins with the line `MIT License` and holds deal's copyright line. `pyproject.toml`
+declares `license` `BUSL-1.1 AND MIT-0 AND Unicode-3.0 AND MIT` and lists `LICENSE`, `LICENSES/MIT-0.txt`,
+`LICENSES/Unicode-3.0.txt` and `src/tessr/foundation/deal/LICENSE` as its `license-files`. A copy that differs from its
+source by one byte, a named file without its identifier or its notice, or a package whose `license` or `license-files`
+leaves Unicode-3.0 or MIT out, fails the check naming the file.
 
 ## AC-240 — A side effect's body waits for the engine's go-ahead, and an engine's stop names its cause
 
@@ -17369,98 +17371,49 @@ an older commit. The wanted ones come from a clone that holds every object.
   each answer as with the object, or `E-GIT`, exit 2, whose `found` names the id or quotes git. The fixture is on a
   branch, with a commit of its own and an edit. So it is, for `check`, with each object of the store of a Scope that it
   cites. Once the object is there, the same engine gives the wanted answers.
+- **The one pack of a clone**, damaged near its start, in its middle and near its end, cut to two thirds, deleted with its
+  index left; its index left empty, damaged or deleted; its `multi-pack-index` made of zeros from its middle, then whole:
+  the same commands answer as with the pack, or `E-GIT`. So it is where a `git` first on `PATH` stops with status 139
+  and no word in place of a command that reads that pack, and in a clone whose ids are SHA-256, with an object taken away,
+  then with its one pack cut to two thirds.
 - **An object that no remote gives** is `E-GIT` too, in a partial clone whose remote is gone and in a `git clone
   --shared` of a partial clone.
 - **Nothing is remembered of it.** Once the object is there, a new engine that keeps the index gives the wanted answers,
   and so does the one that refused.
 - **A ref that git cannot read.** The file of `HEAD`'s branch, of the Default branch, of a Ledger and of a Scope's tip
-  is left empty, then holds a word. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
+  is left empty, then holds a word. `HEAD`, then its branch's file, holds `ref: refs/heads/../../config`, which leads out
+  of the refs. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
   where the staged tree and the working tree hold no configuration file and the commit of `HEAD`, its tree, or its
   `.tessera` tree, was taken away or left as an empty file. A repository with no commit yet, a detached `HEAD` and a
   remote's `HEAD` that names a pruned branch answer as before.
-- **Each `next:` repairs its case**, run as printed, and the wanted answers follow: for a blob, a tree and a commit in a
-  partial clone and in a whole one, `origin` being a path and a URL; in a `--shared` clone and in one with no remote,
-  with a repository that holds the object in the place that the line says; for an empty file of an object; for a lost
-  tree whose failure names only its commit; in a Scope's store; for each ref above; and for the commit hook, which then
-  says what it said before the loss. The clone's configuration is the same bytes as before.
-  So it is for a blob beside a branch whose commit no repository holds, in a clone of more than 50 old packs, each of
-  which stays. With `origin` a relative path, that line and the damaged pack's below also repair the clone when they are
-  run from a folder below the top, in the main working tree and in a linked one.
-- **A damaged pack is repaired in one turn**, by the line of `next:` run as printed. The pack is the only one of a clone
-  that has a linked worktree and `origin`. It is damaged near its start, in its middle and near its end, cut to two
-  thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle
-  and near its end, then deleted, then left empty with the pack damaged too, where the line says that no list of what
-  the pack held is left. The wanted answers follow, and `git fsck` finds no fault. So they do with a path or a URL in
-  the place of `origin`, with `origin` a relative path, in a SHA-256 clone, in one whose `objects` is a link to another
-  disk, and in a shallow one, which stays shallow.
-  - **In a `--shared` clone whose lender's pack is damaged**, the wanted answers follow, and each file of the lender's
-    git directory holds the same bytes. Once the clone's `objects/info/alternates` is taken away, `git fsck` finds no
-    fault.
-  - **Commits that were never pushed come through** where git can still read them. The clone has some, and what is
-    damaged is an object that `origin` holds, or the index alone. Each of their objects is then in the store.
-  - **No object leaves the store.** Each object that the packs held is in the store after the line. One pack has a
-    `.keep` file, and some objects have no name but in `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, the autostash of
-    a stopped rebase or merge, or nowhere, in the clone and in a linked worktree. Each operation then ends with every
-    change.
-  - **A variable that leads git elsewhere neither stops the line nor harms.** Each of
-    `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`, `GIT_OBJECT_DIRECTORY`,
-    `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE` is exported in turn, with `GIT_DIR` and, but for
-    the last, without it, to a command whose engine was started without them. The line starts with `unset` of those that
-    are set. Run where they are exported, it repairs the clone: the wanted answers follow in a shell without them, each
-    object is kept, and the clone's `config` and refs hold the same bytes. So it does for the line that fetches one
-    object where a ref names another that the store lacks. With none exported, or `GIT_DIR` alone, no line holds
-    `unset`.
-    - Where `GIT_COMMON_DIR` names another clone, whose pack is damaged, the line repairs that one, which keeps a commit
-      that it alone holds.
-    - The lines for a broken branch and for a broken `HEAD` start with the same `unset`. Two clones have a branch of one
-      name at two commits. `GIT_REFERENCE_BACKEND` names the other clone, in a linked worktree and in the main one, then
-      `GIT_COMMON_DIR` does while this clone's branch is broken. Run as printed, the line leaves each `HEAD` and each
-      healthy branch of both clones at its commit. What is still broken then has a line that repairs it.
-    - It is so in bash and zsh. In fish, the line as printed changes no file, and repairs with `set -e` in the place of
-      `unset`, as it says.
-  - **An object that git cannot read and no remote holds**, one that nothing names included, leaves the clone as it was:
-    the line exits with another status than 0, git's words name the object, and each file that was under `objects` holds
-    the same bytes. The line names the page of the guide. Its steps, done as written, end in a clone where `git fsck`
-    finds no fault and each file of the working tree has its bytes.
-  - **An index alone is written again with no fetch**, `origin` being out of reach.
-  - **In a partial clone**, made with `--filter=blob:none` and with `tree:0`, the line moves the pack that has a
-    `.promisor` file, and the wanted answers follow. For a pack that has none, `next:` names the guide alone.
-  - **No fetch is started for an object in a damaged pack.** A partial clone has fetched every blob that it lacked, each
-    in a pack of its own. The `.pack` file of one that `check` reads is then damaged. The request is `E-GIT`, `found`
-    names the blob, and no git process of the request fetches. The line of `next:` moves that pack, and the wanted
-    answers follow.
-  - **Beside a lacking object too, the request ends.** Each object of a small partial clone, a commit among them, is put
-    in a pack of its own and damaged, with another object taken away, or half of them. `check` answers as with every
-    object, or is `E-GIT` with the damaged pack's line, and starts fewer than 20 `git fetch`, those that git starts
-    included. So it is for `check --tree staged` and `status`, with the commit of `HEAD` or one of its trees damaged. So
-    it is in a clone whose working tree holds no configuration file, for `tessr check` and for the commit hook, with the
-    commit of `HEAD`, its tree or its `.tessera` tree damaged.
-  - **No upkeep is started.** In a partial clone of more than 50 packs, one of them damaged, neither a request nor
-    `tessr system fetch` nor a line of `next:` starts `git gc` or `git maintenance`.
-  - **Where git says nothing**, `next:` is the same line. A `git` first on `PATH` stops with status 139 and no word in
-    place of a command that reads the damaged pack.
-  - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
-    fetches, packs and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
-    fails, and each file under `objects` holds the same bytes.
-    - One case is left to the reader: `objects` is a link to another disk, and the line is killed while its first `mv`
-      deletes the packs that it has copied. The next line can then fail. The old packs are whole in `.git/repair/pack`,
-      and the new one in `.git/objects/repair`. `mkdir .git/objects/pack.aside && mv .git/objects/pack
-      .git/objects/pack.aside/ && mv .git/objects/repair .git/objects/pack` then repairs the clone, and each object is
-      kept.
-  - **It can be read**: each command of these lines is git, `cd`, `mkdir`, `mv` or `unset`.
-- **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
-  `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
-  taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
-- **`next:` takes nothing away for good.** After each of these lines, every file that it took out of its place is in the
-  git directory that the worktrees share, with the same bytes, save the index of a whole pack and a Scope's store. No
-  later line changes a file that is kept there:
-  - where the same object's file, ref, multi-pack-index or pack is damaged a second time after its repair, the second
-    line moves it into the folder `<name>.aside-2` or `repair-2`;
-  - where `refs/heads/a/b` and then `refs/heads/a-b` are broken, the two files are in the folders
-    `refs-heads-a-b.aside` and `refs-heads-a-b.aside-2`;
-  - **pasted a second time, no line takes a repair back.** After the line of a broken branch and a commit, the same line
-    stops at its `mkdir`, the branch still at that commit. After the line of a damaged pack and a commit, the same line
-    exits with another status than 0, `git fsck` finds no fault, and `.git/repair/pack` holds the same files.
+- **`next:` leads to a new clone, and Tessera repairs nothing.** Each `E-GIT` above has one `next:`, `see what git
+  cannot read: git fsck; if it names none, run the command again, with your remote in reach; if it names some or the
+  refusal stays, start again in a new clone: <guide>`, the guide's page being its section on a damaged store. In a Scope's store, it is `delete the folder <store>,
+  then run: tessr system fetch`: run so, the wanted answers follow. After each request, every file of the git directory
+  outside `tessera/` holds the same bytes, and only a fetched pack is new.
+- **`git fsck` exits with another status than 0** on each of these damages, and with 0 in a partial clone whose remote is
+  gone, or has lost the object.
+- **Nothing that was never pushed is left behind, and nothing is deleted.** A clone has, never pushed, a branch, a tag, a
+  note, three stashes, a detached `HEAD` with a commit of its own, a file staged then edited, an untracked file, and a
+  linked worktree with a commit of its own, an edited file and a staged one. Each damage above is made in what was pushed, then in the
+  branch's file, then in `HEAD`. The steps of that section, done as written, end in a new clone where `git fsck` finds no
+  fault, each commit, tag, note and stash is there with the same id, and each file has its bytes, the staged ones too. The
+  old folder still holds every file but what a step moved. Where a blob of an unpushed commit is lost, the last whole
+  commit and the files are there.
+- **The High-water marks come too.** The remote's Ledger is then put back to an earlier head. In that new clone, `tessr mint`
+  is `E-ALLOC-REGRESSION` and grants nothing. Once the remote's Ledger is whole, it gives the next number. In Local mode,
+  it gives the next number, and the old clone refuses to mint, `E-ALLOC-ABSENT`.
+- **No fetch is started for an object in a damaged pack.** A partial clone has fetched every blob that it lacked, each in
+  a pack of its own. The `.pack` file of one that `check` reads is then damaged. The request is `E-GIT`, `found` names
+  the blob, and no git process of the request fetches.
+- **Beside a lacking object too, the request ends.** Each object of a small partial clone, a commit among them, is put in a
+  pack of its own and damaged, with another object taken away, or half of them. `check` answers as with every object, or
+  is `E-GIT`, and starts fewer than 20 `git fetch`, those that git starts included. So it is for `check --tree staged` and
+  `status`, with the commit of `HEAD` or one of its trees damaged. So it is in a clone whose working tree holds no
+  configuration file, for `tessr check` and for the commit hook, with the commit of `HEAD`, its tree or its `.tessera`
+  tree damaged.
+- **No upkeep is started.** In a partial clone of more than 50 packs, one of them damaged, neither a request nor `tessr
+  system fetch` starts `git gc` or `git maintenance`.
 - **A damaged `MERGE_HEAD`.** In a merge with a new file and an edit staged, its conflict standing or resolved,
   `MERGE_HEAD` holds `garbage`, or is empty. In each case, `tessr check --tree staged` is `E-GIT` at that file, its
   `next:` `write in .git/MERGE_HEAD, one on a line, the id of each commit that you were merging, which .git/MERGE_MSG
@@ -17468,12 +17421,6 @@ an older commit. The wanted ones come from a clone that holds every object.
   keep every file and let the next commit be no merge: git merge --quit`, the two paths in full. With the id written,
   the conflict resolved and `git commit --no-edit`, the commit has two parents and holds the new file and the edit. With
   `git merge --quit` in its place, `git status` lists what it listed before, and `check` answers.
-- **Each line runs as printed in bash, zsh and fish**, in a clone whose path holds a space, in one whose path holds a
-  `:`, and in a linked worktree of each.
-- **A broken `HEAD`.** `next:` names the file of the branch that the file of `HEAD` names, through another symbolic ref
-  too, and never `HEAD`'s own. Where `HEAD` holds `ref: refs/../config` or `ref: refs/heads/../../config`, it names no
-  file and gives `git symbolic-ref HEAD refs/heads/<branch>`. With no reflog of the branch, the id is the last of
-  `HEAD`'s.
 - **No object command runs in the clone.** A `git` first on `PATH` records each process that Tessera starts, and its git
   directory. In the partial clones above, for the engine and for the client, no object command has the clone's, and
   neither has the `git fetch` of a lacking object, with `GIT_OBJECT_DIRECTORY` or `GIT_COMMON_DIR` of the clone's in the
@@ -17507,12 +17454,11 @@ an older commit. The wanted ones come from a clone that holds every object.
 - **A whole clone with a stale alternate answers as without it.** `objects/info/alternates` names a folder that is gone,
   by its path and by one relative to the store. `check` of each tree, `brief`, `find` and `status` give the same bytes
   as before. So they do with a second pack of the same objects whose index is empty. With the alternate still stale and
-  an object taken away, the request is `E-GIT` and its `next:` repairs the clone.
+  an object taken away, the request is `E-GIT`.
 - **A commit-graph changes no answer, whatever it holds.** The clone's, then that of a repository that it borrows from,
   is left empty, cut to two thirds, made of zeros, whole and by quarters, and has one byte changed at each of 100 places
   spread from its first byte to its last. `check` of each tree, `brief`, `find` and `status` give the same bytes as with
-  none, from an empty Derived index, and so they do once the file is deleted and the index kept. With the clone's pack
-  damaged too, the line of `next:` repairs the clone.
+  none, from an empty Derived index, and so they do once the file is deleted and the index kept.
 - All of it holds with git 2.34.1 and with the newest git.
 
 ## AC-639 — No setting and no replace ref changes what tessr remembers of a git object
@@ -19577,3 +19523,78 @@ Decided, not built: the native command.
   none. It sends no variable, and writes no file.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
+
+## AC-666 — The package holds a copy of deal, equal to its fork's
+
+- **Equal.** Each file of `src/tessr/foundation/deal/` but `__init__.py` has the digest that the fork's release gives it.
+  One byte changed in one of them fails the test, and so does a file added.
+- **Nothing to install.** The wheel declares no dependency, and holds deal's licence. Its licence expression names MIT.
+- **Nothing left behind.** After `import tessr.foundation.deal`, `sys.excepthook` is the one that stood before.
+- **Always on.** Under `python -O`, and with `NO_COLOR` set, a broken contract still raises.
+- **Threads.** Of 80,000 calls that break a contract, made on 4 threads at once, each raises.
+
+## AC-667 — A contract that breaks is refused as a defect, and no number is given past it
+
+- **In the engine.** With a fault planted under a contract of `foundation`, then of `registries`, the
+  command exits 2 with one `E-ENGINE-INTERNAL`, whose `found` holds the sentence of the contract.
+- **Before the push.** With a fault planted under each contract that a mint, an adoption and a validation meet before
+  their push, every ref of the remote is as before.
+- **After a grant.** With the fault planted where the command prints the answer of a mint that gave `ADR-5`, the refusal
+  says that the mint was done and names `ADR-5`. With the fault in the engine after the push, `found` says that the
+  effect happened.
+- **In the command.** With the contract of `visible` broken in the command alone, the command exits 2 with
+  `E-ENGINE-INTERNAL` and prints no `Traceback`.
+- **In the Prompt hint.** The same fault gives no hint and exit 0.
+
+## AC-668 — The pure core holds on every input up to a stated size
+
+Decided, not built: the enumerations.
+
+Each is judged by a statement of the rule written apart from the code, and fails on the fault named, once planted.
+
+- **The texts of a Ledger, read.** Every line of the fields below, ended by a line feed or not, and every two valid
+  lines. It is read when its form says so, and written back byte for byte. A text that gives one number or one name
+  twice is no Ledger. `<ff>` is the byte 0xFF. The empty field is in each list too.
+
+  | Text | Fields a line | Taken from | Fault |
+  |---|---|---|---|
+  | `entries` | 1 to 5 | `1`, `2`, `01`, `x`, `active`, `released`, `bound`, `a.md`, `<ff>`, 40 `a`, 64 `a`, 40 `A` | a padded number is read |
+  | `names` | 1 to 6 | `N`, `<ff>`, `1`, `2`, `01`, `active`, `retired`, `released`, `bound` | any state is read |
+  | `acts` | 1 to 5 | `1`, `0`, `01`, `N`, `<ff>`, each kind of act, `bind` | a join with a successor is read |
+  | `map` | 1 to 4 | `draft`, `X-draft-a-1`, `X-1`, `X-01`, `1`, `x` | any first word is read |
+
+- **The texts of a Ledger, written.** Every set of at most 2 rows, names or acts, and of at most 3 grants of drafts, is
+  read back as it was, the empty set too. Faults: the acts are written sorted, and a line feed is written for no name.
+- **`following`**: each set of numbers from 1 to 8 passed over, each counter from 0 to 4. The first four given are the
+  next ones left, in order. Faults: one passed over is given, one is skipped, one is given twice.
+- **`Held.passed`**: each set held and each set given of numbers from 1 to 6, each start from 0 to 4. It is every number
+  held between the start and the greatest given that is given to nobody. Faults: one given is counted, none is counted.
+- **`Places.taken`**: at most 2 rows held and 2 new, over 5 spellings of 2 places. It names a new row and the one that
+  holds the same place. Fault: it names another row.
+- **`operand` and `quoted`**: every text of at most 2 characters over ASCII and one character of each Unicode category,
+  and every text of 3 characters over the ASCII signs, the space, `a` and `é`. `sh` and `bash` read back as it was each
+  one that a line can show. Fault: a leading `~` stays bare.
+- **`visible`**: every Unicode character alone, since it treats each character apart. Fault: a format character is
+  shown.
+- **No draw.** None of these tests draws at random, and each prints how many inputs it judged.
+- **The tests that these replace leave with the change that brings these**, 63 cases:
+  `test_every_operand_reads_back_as_the_one_word`,
+  `test_no_command_holds_a_word_that_a_line_cannot_show`,
+  `test_a_helper_of_a_command_gives_one_word_that_a_shell_reads_back`,
+  `test_an_entries_line_that_is_not_a_number_a_state_a_locator_and_a_blob_reads_as_no_ledger`,
+  `test_an_acts_file_that_does_not_parse_is_no_ledger_head` and
+  `test_a_malformed_names_record_reads_as_no_ledger`.
+
+## AC-669 — A mark stands with its check
+
+Decided, not built: the marks.
+
+- **None without.** A function of the package marked `pure`, `deterministic` or `thread_safe` that has no check fails the
+  suite by its name. So does a check whose function lost its mark.
+- **`pure`.** deal's linter reports nothing on the package, and one `print` added to a marked function makes it report.
+  Over the function's enumeration, Python's audit sees no file opened, no folder listed, no program and no socket, and
+  nothing is printed. `os.open`, `Path.read_bytes`, `os.listdir`, a program and a `print`, planted in turn, are each seen.
+- **`deterministic`.** Two processes that differ by hash seed, time zone, locale and folder give one digest of the
+  answers to the whole enumeration. A function that joins a `set` as it comes gives two.
+- **`thread_safe`.** Two calls on one object, under every schedule of bytecodes with at most one switch away from a call
+  that could go on, give what one order of them gives. The same object with its lock taken out fails.

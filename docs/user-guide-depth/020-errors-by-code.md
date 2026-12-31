@@ -123,7 +123,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-ROOT-CLONES` | a command that needs a clone, run in a folder that is no Tessera clone, finds several 1 or 2 levels below it (UG-19.5); location = the folder; `found` their paths from the folder in byte order, at most 10, then `(+<k> more)`; `next` `run the command inside the clone it is about, one of: <the same names>` | 1 |
 | `E-ROOT-WIDE` | a command that needs a clone, run in a folder that is no Tessera clone, reads more than 10 000 directory entries searching below it (UG-19.5); location = the folder; nothing is read; `next` `run the command inside the project's clone` | 1 |
 | `E-ROOT-WRITE` | a command other than `brief`, `resolve`, `status`, `check`, `system hint` and `system mcp`, run in a folder that is no Tessera clone, above the one clone it reads (UG-19.5), or a request carrying `X-Tessera-Clone` to an endpoint that is no read (UGD-21); nothing is written; location = the command; `next` `cd <clone> && tessr <the same arguments>`, each quoted for a POSIX shell where it needs it | 1 |
-| `E-GIT` | a git invocation failed for a reason no other code names; git's text is quoted (a refused local-mode Ledger update: as UGD-18 states for a refused push); or the clone lacks a git object, or cannot read a ref, that an answer needs: the object's id, or the ref, is named, and `next:` gives the command that brings it back, or names section 5; or a file of the git directory, such as `SQUASH_MSG`, is a link, a folder or a pipe, or cannot be read: its path is named; or the system denies your account a file or a folder that another account left in your git directory, or a folder of the working tree: `found` names it and its owner, and `next:` puts a copy of your own in its place or, where you may not read it, copies the whole clone, or says to commit nothing where a copy would hide a loss; or a line of `next:` was killed between its two moves: `next:` ends it (UG-19.1) | 2 |
+| `E-GIT` | a git invocation failed for a reason no other code names; git's text is quoted (a refused local-mode Ledger update: as UGD-18 states for a refused push); or the clone lacks a git object, or cannot read a ref, that an answer needs: the object's id, or the ref, is named, and `next:` leads to section 5; or a file of the git directory, such as `SQUASH_MSG`, is a link, a folder or a pipe, or cannot be read: its path is named; or the system denies your account a file or a folder that another account left in your git directory, or a folder of the working tree: `found` names it and its owner, and `next:` puts a copy of your own in its place or, where you may not read it, copies the whole clone, or says to commit nothing where a copy would hide a loss; or a line of `next:` was killed between its two moves: `next:` ends it (UG-19.1) | 2 |
 | `E-ENGINE-UNREACHABLE` | at once, `sudo tessr`, in any clone or knowledge folder: `next` `run it from your own account's shell, without sudo; if this is a shell that sudo opened, leave it first`; or, at once, a command of root's in a clone of another account, or with a Scope's store of one, that root's git configuration does not trust: `found` names the folder and its owner, `next` runs it as that account, and UG-19.1 says what else root can do; or, at once, a command of root's that would contact a remote on this machine, a path or a `file://` address, that root's git configuration does not name: `found` is the path, `next` runs it as another account or, if root trusts each account that can write there, has root name the path (UG-19.1); or, at once, a command of root's in a clone whose path holds a `:`: `next` runs it as the clone's owner or, where root is the owner, asks for another path; or, at once, a command of root's whose `GIT_DIR` or `GIT_WORK_TREE` ties its working tree to another git directory than the one that git finds there: `next` `run it in the clone's working tree, with GIT_DIR and GIT_WORK_TREE unset`; or, at once, a command of root's that meets a link in the clone where it reads or writes, but at a file that Tessera names itself, which no account may link (below): `found` names the link, `next` asks for a folder or a file in its place; or, at once, a command of root's that needs a file which the owner of the clone may not read: `found` names the file and its owner, `next` runs it as the clone's owner; or a file that changed between the moment root's command read it and the one it writes it: nothing is written over it, and `next` runs the command again; or, at once, a command of root's that finds, in the place of the engine's log or of a lock, anything but a regular file with one name: `found` says what stands there, `next` waits until no engine runs in the clone, then moves it out of the way; or, at once, a command of root's that finds, from the current folder up, a `.tessera/kb/` of another account that root does not trust: `found` names the folder and its owner, `next` runs it as that account (UG-19.1); or, at once, a command of root's on a knowledge folder, where the cache folder belongs to another account: `found` names the account, `next` asks for a cache folder of root's; or, at once, a command of root's where Python cannot name a file from an open folder: `next` runs it as an account that is not root; or, at once, the clone's engine runs as another account, or a file under `.git/tessera/` belongs to another account and yours may not open or write it: `found` names the account, `next`, in your own clone, waits for that engine to end and puts a copy of `.git/tessera/` in its place (UG-19.1), else says as which account to run it, or to work in a clone of your own where root owns this one. Where root must have a file of another account's clone repaired, `next` starts with `have <owner> run this: `; or no engine answers within 15 s of the request's first engine start, the time spent waiting for an answer or a stop not counted; `found` names how many engines were started and, when answers came that did not prove the engine's key, how many and from which port; `next` the engine log (UG-19.1); or, at once, this process cannot create a socket: `found` the OS's refusal, `next` what to change; or, at once, a file of the clone's `.git/tessera/` cannot be written, the disk not being full: location = that file, `found` the OS error; or, at once, a file that Tessera names itself (its configuration, `.tessera/moves`, `.gitattributes`, a file `tessr setup agents` manages) is a link, wherever it leads; or a link in the place of a folder above it, or of a folder that the command writes in, ends outside the clone or in its git directory; or a link stands in a knowledge folder of a git working tree, on its path, or on that of a Knowledge base file or a trust file given by its path (KBG-2.1): location = that file or folder, `found` the link and its text, `next` to put the text at that name, or to make the folder one of the clone; nothing of the target is read or shown, nothing is written and no number is taken; or, at once, on Linux and macOS, the `.tessera/kb/` that the command finds from the current folder up, `.tessera/` or the folder that holds it belongs to an account that is neither yours nor root (KBG-3.1): location = the first of them that does, `found` its owner, `next` runs the command elsewhere, or leaves it to a person to name that folder in `TESSR_KB_DIR`; or, at once, the system does not let your account see whether a `.tessera/kb/` stands there: `found` the system's words; or, at once, on a knowledge folder, on Linux and macOS, the cache directory belongs to such an account, or a folder of `tessr`'s in it is not yours: `next` asks for one of yours in `XDG_CACHE_HOME`; or, at once, the system does not tell the path of the current folder, which is gone or, on macOS, lies below a folder closed to your account: `found` the system's words, `next` runs the command elsewhere; or, at once, on Windows, a `..` follows a link in the path of the hooks folder, which Windows and git then take for two: location = that path, `found` the link; or, at once, a directory stands in place of `engine.json`: `next` its removal and, while an engine runs, the step that finds the lock's holder (section 4) | 2 |
 | `E-ENGINE-LOST` | the answer to a side effect was lost after its body was sent, so it may have been served, and the client did not send it again; or the answer to any request was not given within the answer bound; `found` says how the answer was lost, `next` the state to read before sending it again, with `tessr system engine stop` first at the bound (UG-19.1) | 2 |
 | `E-ENGINE-VERSION` | the engine is of another API version or build and did not stop when asked; `next` the step that finds the lock's holder, naming the clone's lock path and no pid (section 4) | 2 |
@@ -131,7 +131,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-CLIENT-STALE` | the client's package changed on disk after the client started, so no engine it can start is of its build; it stopped and started none (UG-19.1); `next`: start the command again | 2 |
 | `E-INSTALL` | a copy of the tessr package with no version metadata: never installed, and not in a source tree whose `pyproject.toml` names tessr; every door refuses it, the command line, the language server and the MCP door alike, located at the package directory, `expected` `an installed package`, `found` `a copy of the package with no metadata`, `next` `install it: pip install <the project directory>; for a checkout you edit: pip install -e <the project directory>` | 2 |
 | `E-ENGINE-EXHAUSTED` | the engine admitted the request, then could not get a descriptor, a thread, a process or the disk space to serve it; `found` the OS error, the phase and the limits, or the file the disk had no room for; `next` how to raise the limits or free them, then to send the request again, or, for a side effect whose operation had begun, to read the state first; never sent again by the client on its own (section 4) | 2 |
-| `E-ENGINE-INTERNAL` | the engine hit an unexpected internal failure, a defect; `found` names the phase, below. When it failed while it read one file of the Judged tree's Citation scope, `check` gives it at that file, `<path>:1:1`, with its other findings, and every other read leaves the file out and names it in `notice[unread]`, with the reason. A command that would rewrite files, or grant a number, after reading the scope is refused with it. An older version of a file that fails so refuses nothing: `notice[unread]` names it `<path> at <commit>`, and says that what it would have shown is not checked; no rewrite that it could change is offered | 2 |
+| `E-ENGINE-INTERNAL` | the engine, or the command itself, hit an unexpected internal failure, a defect; `found` names the phase, below. When it failed while it read one file of the Judged tree's Citation scope, `check` gives it at that file, `<path>:1:1`, with its other findings, and every other read leaves the file out and names it in `notice[unread]`, with the reason. A command that would rewrite files, or grant a number, after reading the scope is refused with it. An older version of a file that fails so refuses nothing: `notice[unread]` names it `<path> at <commit>`, and says that what it would have shown is not checked; no rewrite that it could change is offered | 2 |
 
 `E-ENGINE-INTERNAL` is located at `engine`, its message `the engine failed unexpectedly`, `expected` `a completed
 operation`. Its `found` names the phase that failed, then the trace:
@@ -141,6 +141,12 @@ operation`. Its `found` names the phase that failed, then the trace:
 | A read, or before a side effect began | `a failure in a read, which changed nothing: <trace>` | `report this defect with the engine log` |
 | While a side effect ran | `a failure while <verb> ran (its effect may be partial): <trace>` | `report this defect with the engine log; <verb> is not idempotent, so read the state before retrying: tessr status` |
 | After a side effect completed | `a failure after <verb> completed (its effect happened; the response could not be built): <trace>` | the same |
+
+Where a check of `tessr` on itself fails in the command and not in its engine, the code is located at `tessr`, its message
+`the command failed unexpectedly`. Its `found` is `a contract broken in <module>, line <n>: <what it says>; `, then what
+the engine had answered to the command you typed: `draft stop was done, for ADR-5`, or `the engine had answered no act`.
+A commit's adoption is told as `adopt`. Where an act was answered, its `next` is `report this defect; do not run again an
+act that was done: tessr status && git status`, else `report this defect`.
 
 A read's Derived index records are a cache, not state, so a failed read changed nothing. Before it answers this code for
 a read, or leaves a file out of one, the engine has deleted the Derived index and run the read a second time, once in
@@ -444,88 +450,98 @@ whose engine has no room to start is refused the same way, `before the request w
 A git process that finds the disk full is `E-GIT`, git's words quoted. A file that cannot be written for a number
 already granted is `E-SYNC-CONFLICT` or `E-MINT-WRITE`.
 
-## 5. A damaged pack: get out what git can still read
+## 5. Git's store is damaged: start again in a new clone
 
-Git keeps most of a repository's objects in packs, in the folder `objects/pack` of its git directory. When one is
-damaged, the `next:` of `E-GIT` takes the history again from your remote, and keeps the damaged pack in `.git/repair`,
-or in `.git/repair-2` and so on where an earlier repair left that folder. You need the steps below in four cases:
+A crash or a failing disk can leave a file of `.git` damaged: an object, a pack of objects, or a ref, the file that says
+where a branch stands. `tessr` then says `E-GIT`, names what git cannot read, and gives no other answer. It repairs
+nothing there. `git fsck` lists all that is damaged, and changes nothing. If it lists nothing, no file is damaged: run
+the command again, with your remote in reach. In a partial clone that is still refused, the remote has lost an object:
+clone again from a repository that holds it, such as a colleague's.
 
-- that line stopped at `pack-objects`: an object that you never pushed can no longer be read;
-- that line says that no list of what a pack held is left: the damaged pack is then in `.git/repair/pack` already;
-- no repository holds your history but this one;
-- you work in a partial clone, and the damaged pack holds your own commits.
+**Keep the old folder aside, and delete nothing in it.** Below, `../old` is that folder. For a linked worktree, it is the
+main working tree. Run no `git gc` there.
 
-A clone of a colleague's, or an old copy of your folder, is a quicker way: give its path to the line, in the place of
-the remote. If you have none, copy your folder first, then run these commands from its top. In a linked worktree, read
-`.git` as the folder that `git rev-parse --git-common-dir` prints. `<name>` is the pack that git names, such as
-`pack-24c83f9b543c49efb371a2170ff2b25db0d54404`.
+What only the old folder holds:
 
-Every step writes `.git/repair`. If the line you ran names another folder, use that one. If you ran no line and
-`.git/repair` is there from an earlier repair, use `.git/repair-2`, so that step 1 does not replace what the first one
-kept.
+| What | Step |
+|---|---|
+| The newest Ledger head that `tessr` saw, so that no number is given twice | 2 |
+| Branches, tags, notes and stashes that you never pushed, a detached `HEAD`, with your drafted numbers | 3 |
+| Files that you had not committed, there and in each linked worktree, and what was staged | 5 |
+| With no remote, the ledgers | 6 |
+| Your settings in `.git/config`, your own hooks and `.git/info/exclude` | 7 |
+| The reflogs, and the commits that no branch holds | none: they stay in the old folder |
 
-1. **Move the damaged pack out of the store.** Move the file `.git/objects/pack/multi-pack-index` too, if there is one.
+1. **Clone again beside the old folder**, from your remote or from a colleague's clone:
 
-   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
-
-   ```sh
-   mkdir -p .git/repair/pack
-   mv .git/objects/pack/<name>.* .git/repair/pack/
-   ```
-
-2. **Put in what the line has fetched**, if `.git/repair/objects/pack` exists:
-
-   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+   <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
 
    ```sh
-   mv .git/repair/objects/pack/* .git/objects/pack/
+   git clone <url> new && cd new
    ```
 
-3. **Write again what stands before the damage.** Git prints errors when it reaches it, and keeps what it wrote.
+   If no other repository holds your history, start an empty one: `git init new && cd new`.
+2. **Bring what `tessr` keeps for a clone, before you run it there.** The last line lets git read in the new clone what is
+   damaged in the old folder, so damage in what you had pushed does not matter:
 
-   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+   <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
 
    ```sh
-   git unpack-objects -r < .git/repair/pack/<name>.pack
+   mkdir -p .git/tessera && cp ../old/.git/tessera/high-water.json .git/tessera/
+   echo "$PWD/.git/objects" >> ../old/.git/objects/info/alternates
    ```
 
-4. **Get out the rest, one object at a time.** `git fsck` lists what is missing: `missing blob <id>`, or `invalid sha1
-   pointer <id>` for the commit of a branch. For each, with its type, `blob`, `tree` or `commit`:
+3. **Bring every ref, then each stash and each `HEAD`:**
 
-   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+   <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
 
    ```sh
-   GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/repair git cat-file <type> <id> | git hash-object -w -t <type> --stdin
+   git -C ../old for-each-ref --format='%(refname)' | while read r; do
+     git fetch -q ../old "$r:refs/old/${r#refs/}" || echo "not brought: $r"
+   done
+   (git -C ../old stash list --format=%H
+    git -C ../old worktree list --porcelain | sed -n 's/^HEAD //p') | while read id; do
+     git fetch -q ../old "$id:refs/old/by-id/$id" || echo "not brought: $id"
+   done
    ```
 
-   It prints the same id when the object is saved. Then run `git fsck` again: a saved object can name others. Stop when
-   none of those it lists can be saved.
+   Each is now under `refs/old/`. Take back those you want: `git checkout -B <branch> refs/old/heads/<branch>`, `git tag
+   <tag> refs/old/tags/<tag>`, `git stash apply refs/old/by-id/<id>`. `git -C ../old stash list --format='%H %s'` says
+   which stash has which id.
+4. **For each `not brought`, each `ignoring broken ref`, and where git stops**, look for what `git fsck` says in `../old`, do what the table
+   says, and run step 3 again:
 
-   `git fsck` says nothing of what a rebase, a merge or a cherry-pick in progress has put away. So also list what the
-   damaged pack held and your store lacks, and save each. `<type>` is what `git cat-file -t <id>` prints, after the same
-   variable:
+   | `git fsck` says | Do this |
+   |---|---|
+   | `refs/heads/<branch>: invalid sha1 pointer 0000…` | fetch the commit by its id, `git fetch ../old <id>:refs/old/heads/<branch>`. The last line of `../old/.git/logs/refs/heads/<branch>` gives it, the second id |
+   | `multi-pack-index`, or `invalid sha1 pointer` with a true id for many branches at once | move the file `multi-pack-index`, if there is one, out of `../old/.git/objects/pack`: git does not need it. Then do the next row for a `.pack` that has no `.idx` |
+   | `Packfile index for … hash mismatch`, or a `.pack` stands there with no `.idx` | move the `.idx` out of that folder, if there is one, then write it again: `git -C ../old index-pack <full path of the .pack>`. If git refuses, the pack is damaged too: put the `.idx` back, and go to the last row |
+   | `not a git repository`, though `../old/.git` is there | write `ref: refs/heads/main` in `../old/.git/HEAD`. If no branch was checked out, the last line of `../old/.git/logs/HEAD` gives its commit, the second id: fetch it by that id |
+   | anything else: a commit or a file that you never pushed is lost | fetch the last commit before it, by its id: `git -C ../old log <branch>` lists them. If that one stops too, take the one before |
 
-   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+5. **Copy your files** from the old folder and from each linked worktree: those that you had not committed, and those of a
+   lost commit. This writes each file as it was staged, in a folder beside: `staged/1` for the old folder, then one for each
+   linked worktree, in the order of `git -C ../old worktree list`:
+
+   <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
 
    ```sh
-   git show-index < .git/repair/pack/<name>.idx | cut -d ' ' -f 2 | git cat-file --batch-check | grep 'missing$'
+   git -C ../old worktree list --porcelain | sed -n 's/^worktree //p' | { n=0; while read -r at; do
+     n=$((n+1)); git -C "$at" checkout-index -a --prefix="$PWD/../staged/$n/"
+   done; }
    ```
 
-   If `git fsck` lists nothing missing, go to step 6.
-5. **Commit your files again**, if an object of your branch is still missing. Its commits that were never pushed cannot
-   be made whole, but the files in your folder are as you left them. `origin/main` stands for the last commit you pushed
-   or, with no remote, for the last one that git can still read whole. Run `git status` before you commit:
+   For a file as a lost commit or stash held it, try `git -C ../old show <id>:<path>`.
+6. **With no remote**, bring the ledgers too, since they are nowhere else. The last line has the old clone give no more
+   numbers:
 
-   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+   <!-- replay: not run: a step on a damaged clone, which the replay does not have -->
 
    ```sh
-   git reset --soft origin/main
-   git read-tree origin/main
-   git add -A
-   git commit
-   git reflog expire --stale-fix --all
+   git fetch ../old 'refs/tessera/*:refs/tessera/*'
+   echo "$PWD" > ../old/.git/tessera/left
    ```
 
-   The last command takes the lost commits out of the reflogs, where they would stop `git gc`.
-6. **Delete `.git/repair`**, and `.git/objects/repair` if a stopped line left it, once `git fsck` prints no
-   `missing`, `broken` or `error` line.
+   If the first line stops at a damaged ledger, fetch it by its id as above, to `refs/tessera/alloc/<registry>`: `ledger`
+   in `.git/tessera/high-water.json` is that id.
+7. **Copy your settings and your own hooks, then run `tessr setup hooks` and `tessr check`.**

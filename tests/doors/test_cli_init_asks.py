@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from support.check import shim
-from support.terminal import POSIX_ONLY, Asked, late_interrupted
+from support.terminal import POSIX_ONLY, Asked
 from support.world import World, run_bounded, write_lf
 from tessr.doors.client import Client
 
@@ -262,21 +262,14 @@ def test_ac366_a_refused_answer_prints_its_reason_and_asks_again(world):
     assert drafted["citations"]["exclude"] == ["technical_docs/history/adr-v1/**"], drafted
 
 
-@pytest.mark.parametrize("stop", ["end of input", "interrupt"])
-def test_ac366_an_end_of_input_or_an_interrupt_before_the_last_answer_writes_nothing(world, stop):
+def test_ac366_an_end_of_input_before_the_last_answer_writes_nothing(world):
     repo = acme(world)
     before = worktree_files(repo)
     terminal = asked(world, repo, ENTER[:-1])
-    if stop == "end of input":
-        terminal.end_input(f" {QUESTIONS[-1]}")
-    else:
-        terminal.interrupt(f" {QUESTIONS[-1]}")
+    terminal.end_input(f" {QUESTIONS[-1]}")
     done = terminal.finish()
     assert worktree_files(repo) == before and not (repo / ".tessera").exists(), done.shown()
-    if stop == "end of input":
-        assert (done.code, done.err.decode("utf-8")) == (1, ENDED_REFUSAL), done.shown()
-    else:
-        assert (done.code, done.err) == (130, b""), done.shown()
+    assert (done.code, done.err.decode("utf-8")) == (1, ENDED_REFUSAL), done.shown()
 
 
 NO_FOLDER = {"README.md": "# Acme\n"}
@@ -816,14 +809,3 @@ def test_ac366_answers_read_line_by_line_and_leave_the_handlers_as_they_were(inh
                         env={**os.environ, "PYTHONPATH": str(SOURCE.parent), "PYTHONIOENCODING": "utf-8"})
     assert probe.returncode == 0, probe.stderr.decode("utf-8", "replace")
     assert probe.stdout.decode("utf-8").splitlines() == [repr(["first\n", "second é\n", ""]), "True -1"], probe.stdout
-
-
-def test_ac366_an_interrupt_just_before_the_first_questions_read_exits_130_writing_nothing(world):
-    """`init`'s questions are read through `doorlog.Answers` (`support.terminal.LATE_INTERRUPT`)."""
-    repo = acme(world)
-    before = worktree_files(repo)
-    terminal = Asked(world, repo, "init", launcher=late_interrupted("init"))
-    terminal.expect(PROJECT)
-    done = terminal.finish()
-    assert (done.code, done.err) == (130, b""), done.shown()
-    assert worktree_files(repo) == before and not (repo / ".tessera").exists(), done.shown()

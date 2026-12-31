@@ -39,6 +39,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from typing import Any, Callable, Collection, Iterable
 
+from ..foundation import deal
 from ..config.config import (REGISTRIES_FILE, DesiredState, FormatContext, Registry, declared_registries,
                              history_context, readable_at, registries_at, registries_at_many, relocated)
 from ..config.template import NUMBERED
@@ -49,7 +50,7 @@ from ..documents import rows as rowform
 from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.environment import Remembered
 from ..foundation import leftout, toml
-from ..foundation.errors import NOWHERE, Diagnostic, fail, literal, title_in_next
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, literal, title_in_next
 from ..foundation.gitio import Git, failed
 from ..foundation.numbers import number_of
 from ..foundation.wire import canonical_json
@@ -464,9 +465,9 @@ class Attributor:
             if commit not in self._roots:
                 found = self.git.objects([commit])[0]
                 if found is None or found[1] != "commit":
-                    raise fail("E-GIT", "git cat-file", "a commit git blame named cannot be read", f"commit {commit}",
-                               "no such commit" if found is None else f"a {found[1]}",
-                               "see why git cannot read the objects of this clone: git fsck")
+                    raise TesseraError(self.git.unreadable(
+                        "git cat-file", "a commit git blame named cannot be read", f"commit {commit}",
+                        "no such commit" if found is None else f"a {found[1]}"))
                 header = found[2].split(b"\n\n", 1)[0]
                 self._roots[commit] = not any(line.startswith(b"parent ") for line in header.split(b"\n"))
             return self._roots[commit]
@@ -1576,6 +1577,9 @@ class Granted:
         return all(self._read.get(self._declared(token)) == final for token, final in seen.items())
 
 
+@deal.ensure(lambda _: not _.result.followed or _.result.kind == PAIRED or not _.steps
+             or _.result.address in _.steps[-1][1],
+             message="a section that is followed stands in the last table")
 def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[NodeFacts], bool]],
            sections: tuple[SectionMove, ...], entry_id: str,
            confirmations: tuple[Confirmation, ...], granted: Callable[[str], str]) -> Lineage:

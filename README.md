@@ -159,6 +159,9 @@ What `tessr setup agents` writes into your repository (the instruction block, `l
 `tessera` plugin and its marketplace) and the module that writes it are MIT-0
 ([`LICENSES/MIT-0.txt`](LICENSES/MIT-0.txt)): your copy is yours. The Unicode tables in
 `src/tessr/foundation/unicode15.py` are under the Unicode License v3 ([`LICENSES/Unicode-3.0.txt`](LICENSES/Unicode-3.0.txt)).
+The files of `src/tessr/foundation/deal/` but its `__init__.py` are copied from a modified version of
+[deal](https://github.com/life4/deal), under the MIT License
+([`src/tessr/foundation/deal/LICENSE`](src/tessr/foundation/deal/LICENSE)).
 
 ## Contact
 

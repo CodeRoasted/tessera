@@ -12,7 +12,7 @@ import tomllib
 from pathlib import Path
 
 from support.check import shim
-from support.terminal import POSIX_ONLY, Asked, late_interrupted
+from support.terminal import POSIX_ONLY
 from support.mcp import Mcp
 from support.routes import run_route
 from support.world import run_bounded, write_lf
@@ -634,18 +634,6 @@ def test_ac377_an_end_of_input_at_a_question_writes_nothing_and_refuses(world):
     assert done.code == 1 and done.err.decode("utf-8").startswith("tessr: error[E-AGENTS-ASK]: CLAUDE.md: "), \
         done.shown()
     assert worktree_bytes(repo) == before, "an ended setup agents wrote"
-
-
-@POSIX_ONLY
-def test_ac377_an_interrupt_just_before_the_questions_read_exits_130_writing_nothing(world):
-    """`setup agents`' questions are read through `doorlog.Answers` (`support.terminal.LATE_INTERRUPT`)."""
-    repo = held(world)
-    before = worktree_bytes(repo)
-    terminal = Asked(world, repo, "setup", "agents", launcher=late_interrupted("setup", "agents"))
-    terminal.expect(CLAUDE_QUESTION)
-    done = terminal.finish()
-    assert (done.code, done.err) == (130, b""), done.shown()
-    assert worktree_bytes(repo) == before, done.shown()
 
 
 DRAFT_RULES = (

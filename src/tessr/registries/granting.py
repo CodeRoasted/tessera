@@ -10,6 +10,7 @@ from itertools import count
 from typing import Protocol
 
 from ..config.template import fold_key
+from ..foundation import deal
 from ..foundation.errors import TesseraError
 from .ledger import RELEASED, Row
 
@@ -49,6 +50,20 @@ class LandedNumbers:
                     if number in self.stated and number not in given.gone
                     and not (number in given.claimed and place in self.stated[number])), default=None)
 
+    def _leaves(self, given: Given, counter: int) -> bool:
+        """What ADR-2.2 asks of an act that may give `given`: no number is one that another document of the default branch
+        states, and none is given below the last that landed unless the act accounts for that one."""
+        def accounted(number: int) -> bool:
+            return number in given.gone or number in given.claimed and given.places.get(number) in self.stated.get(number, ())
+
+        numbers = {*given.places, *given.passed}
+        if not all(accounted(number) for number in numbers & self.stated.keys()):
+            return False
+        last = max((*self.stated, *self.removed), default=0)
+        return last <= counter or accounted(last) or all(number <= counter or number > last for number in numbers)
+
+    @deal.ensure(lambda self, given, counter, result: result is not None or self._leaves(given, counter),
+                 message="a number that landed is given to no other document, and none is given below the last that landed")
     def stops(self, given: Given, counter: int) -> int | None:
         """The number that landed for which an act may not give `given` on a Ledger at `counter`, None when it may: the
         greatest above the counter, where one is given at or below it and the act does not claim it where it landed; else
@@ -90,9 +105,11 @@ class LandedAbove(TesseraError):
         self.settled = settled
 
 
+@deal.ensure(lambda counter, passed=(), *, result: result > counter and result not in passed,
+             message="a number given is above the counter, and is none of those passed over")
 def following(counter: int, passed: Collection[int] = ()) -> Iterator[int]:
     """The numbers a grant gives above `counter`, in order, those of `passed` over."""
-    return (number for number in count(counter + 1) if number not in passed)
+    yield from (number for number in count(counter + 1) if number not in passed)
 
 
 @dataclass(frozen=True)
@@ -115,7 +132,16 @@ class Places:
         """The row that holds the place `locator`, None when it is free."""
         return self._held.get(fold_key(locator))
 
-    def taken(self, rows: Iterable[Row]) -> "Taken | None":
+    def _free(self, rows: Collection[Row]) -> bool:
+        places = {fold_key(row.locator) for row in rows}
+        return len(places) == len(rows) and self._held.keys().isdisjoint(places)
+
+    @deal.ensure(lambda self, rows, result: (result is None) == self._free(rows),
+                 message="a place holds one Entry: it is refused when another holds it, and then alone")
+    @deal.ensure(lambda self, rows, result: result is None or result.row in rows
+                 and fold_key(result.row.locator) == fold_key(result.holder.locator),
+                 message="what is refused is a new row, with the row that holds its place")
+    def taken(self, rows: Collection[Row]) -> "Taken | None":
         """The first of `rows`, new rows of one commit, whose place an Entry holds, a row before it in the same commit
         included; None when each place is free."""
         added: dict[str, Row] = {}

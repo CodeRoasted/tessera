@@ -13,6 +13,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable
 
+from . import deal
+
 EXIT_OK = 0
 EXIT_REFUSED = 1
 EXIT_ENVIRONMENT = 2
@@ -438,14 +440,15 @@ CATALOG: dict[str, Code] = {
         EXIT_ENVIRONMENT,
         (
          "A git command failed for a reason no other code names. Git's own words are quoted. Or this clone lacks an "
-         "object, or cannot read a ref, that the answer needs: `next:` gives the command that brings it back; or a file "
-         "of the git directory, such as `SQUASH_MSG`, is a link, a folder or a pipe, or cannot be read: its path is named."),
+         "object, or cannot read a ref, that the answer needs: `next:` leads to the guide's page on a damaged "
+         "store; or a file of the git directory, such as `SQUASH_MSG`, is a link, a folder or a pipe, or cannot be read: "
+         "its path is named."),
         "docs/user-guide/020-errors.md#1-the-shape-of-an-error"),
     "E-ENGINE-INTERNAL": Code(
         EXIT_ENVIRONMENT,
         (
-         "The engine failed unexpectedly: a defect of tessr. Report it with the engine log; if a write was"
-         " running, read the state before retrying."),
+         "The engine or the command failed unexpectedly: a defect of tessr. Report it, with the engine log where"
+         " it is the engine; if a write was running, read the state before retrying."),
         "docs/user-guide/020-errors.md#1-the-shape-of-an-error"),
     "E-INSTALL": Code(
         EXIT_ENVIRONMENT,
@@ -1600,6 +1603,18 @@ UNTYPED = "rename what is written above with an escape, then run the command aga
 """The whole `next:` whose command would hold a name that a line cannot show."""
 
 
+def _seen(text: str) -> bool:
+    """Whether a line shows each character of `text`."""
+    return text.isprintable() or not any(unicodedata.category(char) in _UNSEEN for char in text)
+
+
+def _seen_in_lines(text: str) -> bool:
+    """`_seen` of each line of `text`, its tabs and its ends of line, LF or CR LF, aside."""
+    return _seen(text.replace("\r\n", "\n").removesuffix("\r").replace("\n", "").replace("\t", ""))
+
+
+@deal.ensure(lambda text, lines=False, *, result: _seen_in_lines(result) if lines else _seen(result),
+             message="a line holds no character that a terminal obeys")
 def visible(text: str, lines: bool = False) -> str:
     """`text`, a value that somebody else wrote, a path, a name or git's words, as a line of Tessera's holds it: each character
     of `_UNSEEN` as its escape. `lines`: a text whose own lines and tabs are kept, such as a diff or the fields of an act."""
