@@ -42,7 +42,7 @@ ROAD = "# Roadmap\n\n## ROAD-1 — Start\n\nBegun.\n"
 GLOSS = "| Term | Meaning |\n|---|---|\n| Cache | A copy. |\n"
 UNCLOSED = [pytest.param("```sh\nmake\n", id="code fence"), pytest.param("<!-- a note\n", id="HTML comment"),
             pytest.param("<pre>\nmake\n", id="pre block")]
-KEYLESS = [pytest.param("<T>", id="tag"), pytest.param("<!-- draft -->", id="comment")]
+KEYLESS = [pytest.param("<T></T>", id="tag"), pytest.param("<!-- a --><!-- b -->", id="comment")]
 
 
 def read_or_refused(world, repo, key: str, minted, before: str | None) -> None:
@@ -90,4 +90,4 @@ def test_a_heading_row_whose_title_reads_empty_is_an_entry_or_no_number_is_spent
     # refs: ADR-9.2, AC-63
     repo = landed_repo(world, HEAD + HEADINGS, {"docs/road.md": ROAD})
     before = ledger(world, repo, "road")
-    read_or_refused(world, repo, "road", world.tessr(repo, "mint", "road", "<T>", "--json"), before)
+    read_or_refused(world, repo, "road", world.tessr(repo, "mint", "road", "<T></T>", "--json"), before)
