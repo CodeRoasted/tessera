@@ -19667,6 +19667,67 @@ A Registry has no Ledger. Its folder holds `0001-a.md` to `0004-d.md`, and the D
   as read where the act names it, else as a name that only holds its number: it stops no grant. `stands` gets C's names
   alone.
 
+## AC-draft-495df9-1 — An Entry is judged at its own place, and no other file answers for it
+
+Decided, not built: the rule on the names of files (ADR-5.2).
+
+`main` binds `DEC-5` at `docs/adr/old.md` ("Cold store") and `DEC-6` at `docs/adr/other.md` ("Night shift").
+
+- **A line holds whatever is written later.** `old.md` is renamed `fresh.md`, edited, and `tessr relink DEC-5
+  docs/adr/fresh.md` run, landed or not. A new page is then written at `old.md`. `DEC-5` stays at `fresh.md`, retitled or
+  not, and no `E-MOVES-LINE` names its line. `old.md` alone has a finding, `rename docs/adr/old.md to <a new name>`.
+  `tessr adopt docs/adr/fresh.md` exits 1, and gives no number. With the line deleted by hand once it has landed, the
+  answers are the same.
+- **An old copy closes no question.** `DEC-5`'s newest title on `main` is "Cold room". A branch renames `old.md` to
+  `fresh.md`, edits it with no line, and puts at `old.md` its first version, "Cold store". `fresh.md` has the question of
+  AC-draft-90a03e-2. A copy of that version at `copy.md` changes no finding of another file, there or in any tree of
+  AC-draft-90a03e-1.
+- **The newest version does not read.** A reader fails on the version of `old.md` at `main`'s tip, titled "Cold room".
+  - Edited where it stands, the tree changing no other document of the Registry: `check` exits 0.
+  - Renamed `fresh.md` and edited, with a new page, or the old copy, at `old.md`: `E-ENTRY-UNBOUND` at `old.md`, its
+    message ending `the version of DEC-5 at <commit12> was not read`, with `next: if docs/adr/old.md is DEC-5's document:
+    tessr relink DEC-5 docs/adr/old.md; if it is not: rename it to <a new name>`. After the second action, `DEC-5` has
+    the finding of a file that is gone, whose relink to `fresh.md` passes.
+  - Edited where it stands beside a new page: the same question. After its first action `check` asks no more of
+    `old.md`, and once the line is landed `tessr sync` deletes it.
+- **A reader that fails on the judged tree's own file** gives what AC-654 says: `check` exits 2, `E-ENGINE-INTERNAL` at
+  that file, the hook refuses the commit, `tessr sync` and the adoption of that file are refused, and the adoption of
+  another document goes on.
+- **One file, one number.** `DEC-5` and `DEC-6` have one text. A branch deletes both files and writes that text at
+  `fresh.md`: both are `E-ENTRY-UNBOUND`, neither follows it, and `tessr sync` records no move. Two `relink` lines that
+  name one file for two entries are `E-MOVES-LINE` each, and bind neither.
+- **A line takes no other's document.** `DEC-5` is relinked to `fresh.md`, then `DEC-6`'s document stands there. The line
+  binds nothing. `tessr relink DEC-5` to a file that has `DEC-6`'s title, and not one of its own, exits 1 with
+  `E-RELINK-TARGET`.
+
+## AC-draft-495df9-2 — One function says whose each file is, and each small tree of it is checked
+
+Decided, not built: the rule on the names of files (ADR-5.2).
+
+The function takes the names of each Entry, its place, what the record holds of it, what each file holds, the lines of
+the tree and whether the branch is behind. It gives each file its row of the table of ADR-5.2, or none. It reads no git.
+
+- **Every small tree.** Three entries and four names. Each name holds one of the three documents in its newest version,
+  in an older one or retitled, a new text, a text that two entries have, a file that a reader fails on, or nothing. Each
+  Entry has had its place alone, or one more name, and has a line of the tree or none; its newest version reads or not.
+  In each tree:
+  - no line offers an Entry a file that is another's by the record, and none offers a second number to a document that
+    its own Entry's record or line tells;
+  - no file at a name that an Entry has had is another Entry's place;
+  - a file that a reader fails on is a value of its own type, never an absent file, and never passes;
+  - the answer at a file is the same with an old copy added at a free name, but for the finding of that copy;
+  - each action, applied to the tree, changes the answer at that file.
+- **Every history.** The model `models/names-left/NamesLeft.tla` holds `Number` and `Link` in each `pass-*.cfg`, and
+  `Arrives` in each `live-*.cfg`, whose first line gives its bounds. Each `broken-*.cfg`, one rule taken out, ends in the
+  violation that its first line names. Each tree that the smallest `pass-*.cfg` reaches, given to the function, has the
+  findings of the model.
+- **On real git.** `old.md`, `other.md`, `last.md` and `third.md` each hold one of the three documents of
+  AC-draft-90a03e-1, a new text or nothing: 625 trees, and 256 where two of the documents have one text, staged and
+  committed. Followed to the end by an author who answers each question as it is, each line runs, and each number is on
+  its own document.
+- **One door.** `check`, the hook, `tessr sync`, `adopt`, `relink`, `mint` and `registry move` ask this function, and no
+  other module says that a name is free or whose a file is.
+
 ## AC-draft-90a03e-1 — A file name that an Entry has had is never given to another Entry
 
 Decided, not built: the rule on the names of files (ADR-5.2).
@@ -19773,64 +19834,3 @@ later commit of `main` cites both sections again. Each clause is on that history
 - **Landed with no line and no title.** `check --tree default` refuses the two files as a branch would have been.
 - **The names count from there.** In the first clause, `other.md` is a name of `DEC-5` and no more of `DEC-6`: each may
   leave its name and come back to it, and a new page at either is refused.
-
-## AC-draft-495df9-1 — An Entry is judged at its own place, and no other file answers for it
-
-Decided, not built: the rule on the names of files (ADR-5.2).
-
-`main` binds `DEC-5` at `docs/adr/old.md` ("Cold store") and `DEC-6` at `docs/adr/other.md` ("Night shift").
-
-- **A line holds whatever is written later.** `old.md` is renamed `fresh.md`, edited, and `tessr relink DEC-5
-  docs/adr/fresh.md` run, landed or not. A new page is then written at `old.md`. `DEC-5` stays at `fresh.md`, retitled or
-  not, and no `E-MOVES-LINE` names its line. `old.md` alone has a finding, `rename docs/adr/old.md to <a new name>`.
-  `tessr adopt docs/adr/fresh.md` exits 1, and gives no number. With the line deleted by hand once it has landed, the
-  answers are the same.
-- **An old copy closes no question.** `DEC-5`'s newest title on `main` is "Cold room". A branch renames `old.md` to
-  `fresh.md`, edits it with no line, and puts at `old.md` its first version, "Cold store". `fresh.md` has the question of
-  AC-draft-90a03e-2. A copy of that version at `copy.md` changes no finding of another file, there or in any tree of
-  AC-draft-90a03e-1.
-- **The newest version does not read.** A reader fails on the version of `old.md` at `main`'s tip, titled "Cold room".
-  - Edited where it stands, the tree changing no other document of the Registry: `check` exits 0.
-  - Renamed `fresh.md` and edited, with a new page, or the old copy, at `old.md`: `E-ENTRY-UNBOUND` at `old.md`, its
-    message ending `the version of DEC-5 at <commit12> was not read`, with `next: if docs/adr/old.md is DEC-5's document:
-    tessr relink DEC-5 docs/adr/old.md; if it is not: rename it to <a new name>`. After the second action, `DEC-5` has
-    the finding of a file that is gone, whose relink to `fresh.md` passes.
-  - Edited where it stands beside a new page: the same question. After its first action `check` asks no more of
-    `old.md`, and once the line is landed `tessr sync` deletes it.
-- **A reader that fails on the judged tree's own file** gives what AC-654 says: `check` exits 2, `E-ENGINE-INTERNAL` at
-  that file, the hook refuses the commit, `tessr sync` and the adoption of that file are refused, and the adoption of
-  another document goes on.
-- **One file, one number.** `DEC-5` and `DEC-6` have one text. A branch deletes both files and writes that text at
-  `fresh.md`: both are `E-ENTRY-UNBOUND`, neither follows it, and `tessr sync` records no move. Two `relink` lines that
-  name one file for two entries are `E-MOVES-LINE` each, and bind neither.
-- **A line takes no other's document.** `DEC-5` is relinked to `fresh.md`, then `DEC-6`'s document stands there. The line
-  binds nothing. `tessr relink DEC-5` to a file that has `DEC-6`'s title, and not one of its own, exits 1 with
-  `E-RELINK-TARGET`.
-
-## AC-draft-495df9-2 — One function says whose each file is, and each small tree of it is checked
-
-Decided, not built: the rule on the names of files (ADR-5.2).
-
-The function takes the names of each Entry, its place, what the record holds of it, what each file holds, the lines of
-the tree and whether the branch is behind. It gives each file its row of the table of ADR-5.2, or none. It reads no git.
-
-- **Every small tree.** Three entries and four names. Each name holds one of the three documents in its newest version,
-  in an older one or retitled, a new text, a text that two entries have, a file that a reader fails on, or nothing. Each
-  Entry has had its place alone, or one more name, and has a line of the tree or none; its newest version reads or not.
-  In each tree:
-  - no line offers an Entry a file that is another's by the record, and none offers a second number to a document that
-    its own Entry's record or line tells;
-  - no file at a name that an Entry has had is another Entry's place;
-  - a file that a reader fails on is a value of its own type, never an absent file, and never passes;
-  - the answer at a file is the same with an old copy added at a free name, but for the finding of that copy;
-  - each action, applied to the tree, changes the answer at that file.
-- **Every history.** The model `models/names-left/NamesLeft.tla` holds `Number` and `Link` in each `pass-*.cfg`, and
-  `Arrives` in each `live-*.cfg`, whose first line gives its bounds. Each `broken-*.cfg`, one rule taken out, ends in the
-  violation that its first line names. Each tree that the smallest `pass-*.cfg` reaches, given to the function, has the
-  findings of the model.
-- **On real git.** `old.md`, `other.md`, `last.md` and `third.md` each hold one of the three documents of
-  AC-draft-90a03e-1, a new text or nothing: 625 trees, and 256 where two of the documents have one text, staged and
-  committed. Followed to the end by an author who answers each question as it is, each line runs, and each number is on
-  its own document.
-- **One door.** `check`, the hook, `tessr sync`, `adopt`, `relink`, `mint` and `registry move` ask this function, and no
-  other module says that a name is free or whose a file is.

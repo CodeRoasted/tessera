@@ -1141,11 +1141,11 @@ guessing which file a vanished one became.
 - AC-26 — State matrix
 - AC-27 — No inference
 - AC-28 — Relink
+- AC-draft-495df9-1 — An Entry is judged at its own place, and no other file answers for it
+- AC-draft-495df9-2 — One function says whose each file is, and each small tree of it is checked
 - AC-draft-90a03e-1 — A file name that an Entry has had is never given to another Entry
 - AC-draft-90a03e-2 — Two files that can be one Entry's document are asked about once, and a branch that is behind merges first
 - AC-draft-90a03e-3 — Names that an earlier build let change hands stand as the Ledger records them, and each Citation from before keeps its meaning or is questioned
-- AC-draft-495df9-1 — An Entry is judged at its own place, and no other file answers for it
-- AC-draft-495df9-2 — One function says whose each file is, and each small tree of it is checked
 - AC-29 — Retire
 - AC-210 — Supersession recorded on retire, and corrected by a later retire --by
 - AC-211 — Supersession followed by every read
