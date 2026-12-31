@@ -2201,9 +2201,9 @@ commit is decided apart; section 2.24.6 lists where these rules meet it.
 RUL-167.2. The guarantee: **a printed line, run as printed, never makes the state worse, and gets on.** An agent obeys
 the `next:` without reading further, and may run it later than it was printed.
 
-- **Tessera prints its own commands and git's reads.** What changes the reader's files, commits, branches or remote is
-  said in words, with the files' names: `next: commit .tessera/registries.toml, then push main to origin, then: git
-  fetch origin && tessr init`. One exception: a ref of Tessera's own (below).
+- **Tessera prints its own commands, git's reads, and git's writes of Tessera's own refs.** What changes the reader's
+  files, commits, branches or remote is said in words, with the files' names: `next: commit .tessera/registries.toml,
+  then push main to origin, then: git fetch origin && tessr init`.
   - **Why.** A printed `git commit` must know the folder of its reader, what others staged, a merge begun since, a
     marked file, the shell, and what changed since it was printed. Words leave that to who sees it when he acts.
   - **What it costs.** The reader types the commit. One who commits with `git add -A` takes in what else he changed: no
@@ -2277,11 +2277,11 @@ the `next:` without reading further, and may run it later than it was printed.
     operation, and where a file they would write holds work, or a mark that hides it from git. Work is what no commit
     holds: a change, staged or not, a new file, an ignored one. The line for a mark is `take the mark --skip-worktree
     off CLAUDE.md, then run it again: <the command as typed>`.
-  - **A ref of Tessera's own is not the reader's, and its line is a command**: a Ledger, a reset ref or a floor put
-    back, or a misplaced copy deleted (ADR-1.2). `git push --force-with-lease=<ref>:<commit read> origin <commit>:<ref>`
-    brings back only what the clone holds; nothing stands after the `:` where the remote holds no such ref. A ref that
-    moved since makes git refuse it, so run late or twice it destroys nothing. In Local mode it is `git update-ref <ref>
-    <commit> <commit read>`. An owner's act asks first, by the words of ADR-2.2.
+  - **A write of Tessera's own refs** puts back a Ledger, a reset ref or a floor, or deletes a misplaced copy
+    (ADR-1.2). `git push --force-with-lease=<ref>:<commit read> origin <commit>:<ref>` brings back only what the clone
+    holds; nothing stands after the `:` where the remote holds no such ref. A ref that moved since makes git refuse it,
+    so run late or twice it destroys nothing. In Local mode it is `git update-ref <ref> <commit> <commit read>`. An
+    owner's act asks first, by the words of ADR-2.2.
 - **A route's line is made from the state, never from the command that ran.** One function reads what the clone holds
   and gives the first row that is true. `tessr init`, `setup declare`, `setup converge`, `setup agents`, `sync`, the
   commit hook's notices and each refusal that waits for a landing print its answer, so the same state has the same line,

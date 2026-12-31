@@ -52,9 +52,9 @@ How to read a `next:` line:
 - a `<…>` in a command, or `"<title>"`, is a value only you know: write it before you run the command.
 
 Tessera prints no command of git that changes your files, your commits or your branches. It says those acts in words,
-and you choose how to do them. One git command that writes is printed, for a ref of Tessera's own: the `git push` that puts
-a lost ledger back, or takes a wrong copy of one away. Git refuses it if that ref moved since. A `did you mean:` line
-names what you may have meant. Nothing was run for it.
+and you choose how to do them. The git commands that it prints read, fetch, or write a ref of Tessera's own: they put a
+lost ledger back, or take a wrong copy of one away. Git refuses such a write if that ref moved since. A `did you
+mean:` line names what you may have meant. Nothing was run for it.
 
 To see the findings again without committing, run `tessr check --tree staged`. A plain `tessr check` judges your
 working tree: every file git tracks, and every file of a Registry's folder. It does not read another new file before you
