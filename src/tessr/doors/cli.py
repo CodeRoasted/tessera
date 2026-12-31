@@ -11,6 +11,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, replace
+from importlib import import_module
 from pathlib import Path, PurePosixPath
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any, NoReturn
@@ -2043,12 +2044,19 @@ def _stdin_text(command: str, refused: str, next_action: str) -> str:
                    f"an undecodable byte at offset {exc.start}", next_action) from None
 
 
-def _typed_line(question: str) -> str:
-    """The line typed in answer to `question`, its line ending dropped (ADR-13); an interrupt ends the command
-    (`doorlog.Answers`), nothing sent."""
+ASKING = ("ledger reset", "ledger purge", "ledger restore", "setup clear", "kb export", "init", "setup agents",
+          "setup declare", "setup converge", "draft stop")
+"""The commands that may ask a person at a terminal: `_run` loads `doorlog` for them before any request, since Python
+drops an interrupt raised while it imports."""
+
+
+def _typed_line(shown: str, question: str) -> str:
+    """The line typed in answer to `question`, asked below `shown`, its line ending dropped (ADR-13); an interrupt from
+    the first byte shown ends the command (`doorlog.Answers`), nothing sent."""
     from .doorlog import Answers
 
     with Answers() as typed:
+        sys.stdout.write(shown)
         return typed.line(question).rstrip("\r\n")
 
 
@@ -2063,8 +2071,9 @@ def _prompted_reset(client: Client, args: argparse.Namespace, colour: _Colour) -
     _, payload = client.request("POST", "/v1/reset", _reset_body(args, True, None, None))
     if "error" in payload:
         return _print(payload, "ledger reset", False, colour)
-    print(_human("ledger reset", payload, colour.out))
-    typed = _typed_line(colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this reset: "))
+    shown = _human("ledger reset", payload, colour.out)
+    typed = _typed_line(f"{shown}\n",
+                        colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this reset: "))
     _, payload = client.request("POST", "/v1/reset", _reset_body(args, False, typed, payload["digest"]))
     return _print(payload, "ledger reset", False, colour)
 
@@ -2122,13 +2131,14 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
     apart. An interrupt ends with status 130."""
     from .doorlog import Answers
 
-    done = payload.get("steps", [])
-    for step in done:
-        print(_init_step(step, False, colour, args.verbose))
-    sys.stdout.flush()
+    unshown = done = payload.get("steps", [])
     typed, said = Answers(sys.stderr), {"answered": [], "returned": []}
     while "question" in payload:
         with typed:
+            for step in unshown:
+                print(_init_step(step, False, colour, args.verbose))
+            sys.stdout.flush()
+            unshown = []
             line = typed.line(f"{visible(payload['question'])} ")
         if line == "":
             print(file=sys.stderr)
@@ -2170,8 +2180,9 @@ def _prompted_restore(client: Client, args: argparse.Namespace, colour: _Colour)
     _, payload = client.request("POST", "/v1/restore", _restore_body(args, True, None, None))
     if "error" in payload:
         return _print(payload, "ledger restore", False, colour)
-    print(_human("ledger restore", {**payload, "next": []}, colour.out))
-    typed = _typed_line(colour.out.span(RED, f"type the registry's key ({visible(payload['registry'])}) to apply this restore: "))
+    shown = _human("ledger restore", {**payload, "next": []}, colour.out)
+    typed = _typed_line(f"{shown}\n",
+                        colour.out.span(RED, f"type the registry's key ({visible(payload['registry'])}) to apply this restore: "))
     _, payload = client.request("POST", "/v1/restore", _restore_body(args, False, typed, payload["digest"]))
     return _print(payload, "ledger restore", False, colour)
 
@@ -2284,10 +2295,9 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
     _, payload = client.request("POST", "/v1/purge", _purge_body(args, True, None, None))
     if "error" in payload:
         return _print(payload, "ledger purge", False, colour)
-    print(_human("ledger purge", payload, colour.out))
-    for line in floor_notices(shown_answer(payload), colour.out):
-        print(line)
-    typed = _typed_line(colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "))
+    shown = "\n".join([_human("ledger purge", payload, colour.out), *floor_notices(shown_answer(payload), colour.out)])
+    typed = _typed_line(f"{shown}\n",
+                        colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "))
     _, payload = client.request("POST", "/v1/purge", _purge_body(args, False, typed, payload["digest"]))
     return _print(payload, "ledger purge", False, colour)
 
@@ -2402,8 +2412,9 @@ def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -
     _, payload = client.request("POST", "/v1/clear", {"plan": True})
     if "error" in payload or "refusal" in payload or payload["nothing"]:
         return _print(payload, "setup clear", False, colour)
-    print(_human("setup clear", payload, colour.out))
-    typed = _typed_line(colour.out.span(RED, f"type the project's name ({visible(payload['project'])}) to apply this clear: "))
+    shown = _human("setup clear", payload, colour.out)
+    typed = _typed_line(f"{shown}\n",
+                        colour.out.span(RED, f"type the project's name ({visible(payload['project'])}) to apply this clear: "))
     _, payload = client.request("POST", "/v1/clear", {"plan": False, "confirm": typed, "digest": payload["digest"]})
     return _cleared(client, payload, False, colour)
 
@@ -5975,6 +5986,8 @@ def _run(argv: list[str] | None, clients: list[tuple[str, Client]]) -> int:
             return _engine_status(client, args.json, colour)
         if command == "system engine stop":
             return _stop(client, args.json, colour)
+        if command in ASKING and not (args.json or args.plan) and is_terminal(sys.stdin):
+            import_module(".doorlog", __package__)
         prompted = {"ledger reset": _prompted_reset, "ledger purge": _prompted_purge, "ledger restore": _prompted_restore,
                     "setup clear": _prompted_clear}.get(command)
         if prompted is not None and not args.plan and args.confirm is None and not args.json and is_terminal(sys.stdin) \
