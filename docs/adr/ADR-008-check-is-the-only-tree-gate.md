@@ -1112,6 +1112,7 @@ with, including on the commits that change the configuration itself.
 - AC-173 — The links notice of tessr status
 - AC-178 — move leaves untracked candidates
 - AC-294 — check --changed judges an entry's shape only when its path changed, with the full check's findings, and a change of the configuration as a full check
+- AC-343 — One commit holds any change of the configuration, and a line that waits for a landing says what landing is
 - AC-345 — A Registry that holds no Entry is redeclared in one commit, and adopt waits for the landing
 - AC-350 — The working tree and the staged tree give the same findings on the same bytes, and the working tree prints each unfinished finding it allows
 - AC-370 — A dead link whose target the tree's .gitignore excludes says so, and its next line names links.untracked or tracking the file

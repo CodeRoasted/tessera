@@ -19462,8 +19462,6 @@ Decided, not built: the native command.
 
 ## AC-draft-2b4b1f-1 — What a change stops judging is told in one notice, exact on files, and a silent change judges no less
 
-Decided, not built.
-
 Terms: the *base* is the merge base of the judged tree and the Default branch. The *notice* is the line
 `tessr: notice[config]: this change stops judging: <part>; <part>…`, and `loosens` the list
 `configuration.loosens` of `check --json`, one item for each part: `key`, `change`, `files`, `at`, its file and line,
@@ -19477,7 +19475,7 @@ and `judged_before`.
   working tree and `check --tree <commit>` print it too. `check --tree default` prints none, before and after the
   landing. A branch that does not touch the configuration prints none, whatever landed since it forked.
 - **A silent key cannot be read by a verdict.** The arms of `check` take a type of the configuration that has no field
-  for a silent key (ADR-8.2), and the type checker refuses an arm that reads one. Each key of the JSON schema is a field
+  for a silent key (`ADR-8.2`), and the type checker refuses an arm that reads one. Each key of the JSON schema is a field
   of that type, or in the short list of the silent ones and of those that another gate judges. It fails if a key is in
   neither or in both. `project.slugs`, `id_width`, `id_separator` and `cite_separator` are told when they change: on a
   tree where `DEC-0041-é` is `E-CITE-PADDED` under `ascii`, the change to `unicode` is told.
@@ -19519,8 +19517,6 @@ and `judged_before`.
 
 ## AC-draft-2b4b1f-2 — The Action shows on the pull request itself what the change stops judging
 
-Decided, not built.
-
 The Action's `judge` step runs on the merge commit of a pull request whose tree adds `"drafts/**"` to
 `citations.exclude`, matched by three files, and breaks nothing else.
 
@@ -19541,7 +19537,7 @@ The Action's `judge` step runs on the merge commit of a pull request whose tree 
   is set where the step fails too. A second cause follows after `; `. It is one line of at most 100 characters that
   holds a number, a key or a path, and no reason and no pattern. It is empty where neither cause holds, and on every
   event but a pull request.
-- The workflow that UG-11.1 documents, run on that pull request, ends with `tessera` green and one red job, named by the
+- The workflow that `UG-11.1` documents, run on that pull request, ends with `tessera` green and one red job, named by the
   output. The page of that job holds the notice `Look before you approve`, whose text says that nothing is broken,
   repeats the output, and names the tab **Files changed**. Where the output is empty, the job is skipped. This part is
   seen on GitHub, once for each change of it.
@@ -19550,8 +19546,6 @@ The Action's `judge` step runs on the merge commit of a pull request whose tree 
   branch has neither.
 
 ## AC-draft-2b4b1f-3 — A file with no number is refused where the change adds it, and told everywhere else
-
-Decided, not built.
 
 On a fixture with a remote, `dec` is declared at `docs/dec`, its Ledger holding `DEC-1`. The Default branch holds
 `docs/dec/DEC-1.md`, `docs/other/guide.md` and `docs/other/plan.md`. On another branch, one commit sets `path = "docs"`,
@@ -19588,8 +19582,6 @@ AC-draft-9b013e-1. "Refused" is `E-ENTRY-UNREGISTERED`, exit 1.
   that the commit declares exit 2, `E-CHECK-LEDGER`, as in AC-134.
 
 ## AC-draft-2b4b1f-4 — A new storage path moves an Entry's place, and never gives its number to another document
-
-Decided, not built.
 
 `DEC-1` "Alpha" stands at `docs/dec/a.md`, its Ledger row holding `a.md`. `docs/a.md` is another document, "Other". Each
 clause sets `path = "docs"` in `[registries.dec.storage]`, and runs `tessr check --tree staged`, `check --tree HEAD` and
@@ -19934,8 +19926,6 @@ In a repository with `adr` declared, a Global registry, and no engine running, a
 - **The other doors.** The engine takes a mint whose title is `<title>` from a client that is no command line.
 
 ## AC-draft-9b013e-1 — The line of a file with no number asks whether it is a record, and says where the exclusion is written
-
-Decided, not built.
 
 `adr` is declared at `docs/adr`, its table `[registries.adr.storage]` holding no `exclude`. A branch adds
 `docs/adr/meeting-notes.md`, which states no id. `tessr check --tree staged` and the commit hook refuse it, with this
