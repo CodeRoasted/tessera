@@ -19872,8 +19872,6 @@ Decided, not built: the marks.
 
 ## AC-draft-38e81b-1 — A document bears the number that its Registry's declaration reads in its name
 
-Decided, not built: its tests.
-
 - **The template first.** Under `file_name = "{PREFIX}-{n}.md"` and no `candidates`, `ADR-7.md` bears 7, and
   `adr002-x.md` and `0229a.md` bear none.
 - **Any name that holds a number.** With `candidates = "numbered"` beside it, `ADR-7.md` still bears 7. `adr002-x.md`,
@@ -19894,8 +19892,6 @@ Decided, not built: its tests.
   refused `E-CONFIG-SEMANTIC` as `"all"` is.
 
 ## AC-draft-38e81b-2 — No grant gives a number that a document of the folder bears or holds in its name
-
-Decided, not built: its tests.
 
 - **The case met first.** `docs/adr`, declared `{n:04}-{title}.md`, holds `0001-a.md`, `0002-b.md` and `0003-c.md`,
   adopted, and `ADR-004-queue.md`. `tessr mint adr "Search"` gives `ADR-5`, exit 0, and says once `ADR-4 is not given:
@@ -19923,8 +19919,6 @@ Decided, not built: its tests.
   started before, and prints the same bytes.
 
 ## AC-draft-38e81b-3 — A numbered file is adopted where it is, at its number, and a number not read is never taken away in silence
-
-Decided, not built: its tests.
 
 - **In place.** `BEPs`, prefix `BEP`, `candidates = "numbered"`, holds `BEP1.md`, `BEP-3.md`, `BEP20.md`, `BEP-225.md`
   and `README.md`. The first convergence adopts `BEP-1`, `BEP-3`, `BEP-20` and `BEP-225`, and `git status` lists no
@@ -19955,8 +19949,6 @@ Decided, not built: its tests.
   Moved to `ADR-005-queue.md`, it is refused `E-ENTRY-NAME`.
 
 ## AC-draft-38e81b-4 — A declaration asks once for a folder whether its names give the numbers, and shows what it read
-
-Decided, not built: its tests.
 
 - **The question.** Over `adr002-x.md`, `adr003-y.md` and `adr005-z.md`, `tessr init` at a terminal asks `docs/adr: 3
   files hold a number that {PREFIX}-{n}.md does not read: adr002-x.md as 2, adr003-y.md as 3, adr005-z.md as 5. Take
@@ -19991,8 +19983,6 @@ Decided, not built: its tests.
 
 ## AC-draft-38e81b-5 — Before the first numbers are started, a number that only the history bears is named
 
-Decided, not built: its tests.
-
 A Registry has no Ledger. Its folder holds `0001-a.md` to `0004-d.md`, and the Default branch's history removed
 `0400-x.md`.
 
@@ -20004,8 +19994,6 @@ A Registry has no Ledger. Its folder holds `0001-a.md` to `0004-d.md`, and the D
 - **Nothing otherwise.** Where the greatest number stands in the tree, no line is printed.
 
 ## AC-draft-38e81b-7 — A removed number belongs to the document that bore it, for ever
-
-Decided, not built: its tests.
 
 - **A removed number is given to no other document.** `005-old.md`, written by hand, landed and was removed, then
   `007-seven.md` landed. `005-other.md` is refused `E-ADOPT-NUMBER-TAKEN`, and nothing is adopted, whether it is adopted
@@ -20043,8 +20031,6 @@ Decided, not built: its tests.
 
 ## AC-draft-38e81b-8 — What was removed stays known, whatever the Horizon and the depth of the clone
 
-Decided, not built: its tests.
-
 - **The Ledger holds it.** `005-old.md` landed by hand at counter 7 and was removed. The next mint gives `ADR-8` and
   records `ADR-5` removed, with its text and that commit. `tessr setup converge` alone records it too. Where
   `005-one.md` landed, was removed, and `005-two.md` did the same, the row is `005-one.md`'s.
@@ -20069,8 +20055,6 @@ Decided, not built: its tests.
   removed.
 
 ## AC-draft-38e81b-9 — One function gives every number, and each small case of it is checked
-
-Decided, not built: its tests.
 
 - **Every small case.** `decide` is called on each case of three files and three numbers. Each name holds no number, or
   one that the declaration reads, that it does not read, or that stands in a file it leaves out. Each number has no row,

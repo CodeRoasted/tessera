@@ -205,6 +205,11 @@ MARK = "Zqx"
 """What every random name holds, so that no word of it goes unseen."""
 
 
+NUMBERED = ('to take each number from its name: candidates = "numbered" in [registries.dec.storage]; if it is no record: exclude '
+            "it in registries.dec.storage.exclude; if it is a record of another number: ")
+"""The two choices before the command, for a name that holds a number which the template does not read."""
+
+
 def test_a_random_name_is_one_word_of_the_command_that_takes_it_or_no_word_of_it(world, tmp_path):
     # refs: AC-647, ADR-26.2.24.14
     """Each is a document of the Registry's folder that is no Entry. `check` tells to adopt it, or that its name is one that
@@ -230,7 +235,7 @@ def test_a_random_name_is_one_word_of_the_command_that_takes_it_or_no_word_of_it
     empty.mkdir()
     for shell in SHELLS:
         for name, step in commands.items():
-            assert words_in(shell, step, empty) == [["tessr", "adopt", name, "--plan"]], (shell, step)
+            assert words_in(shell, step.removeprefix(NUMBERED), empty) == [["tessr", "adopt", name, "--plan"]], (shell, step)
 
 
 def test_a_document_whose_name_holds_a_line_feed_is_refused_as_any_other_that_no_system_shares(world):

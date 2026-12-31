@@ -32,12 +32,14 @@ def judged(every) -> int:
 
 @pytest.mark.parametrize(("files", "numbers", "count"), [(3, 2, 842_168), (2, 3, 757_600)])
 def test_every_case_gives_a_number_to_the_one_document_it_belongs_to(files, numbers, count):
+    # refs: AC-draft-38e81b-9
     assert judged(cases(files, numbers)) == count
 
 
 @NIGHT
 @pytest.mark.parametrize("first", readings(3), ids=lambda held: "no number" if held is None else f"{held[0]}{held[1]}")
 def test_every_case_of_three_files_and_three_numbers(first):
+    # refs: AC-draft-38e81b-9
     counts = {(READ, 1): 3_078_900, (READ, 2): 3_019_700, (READ, 3): 2_883_780}
     assert judged(cases(3, 3, first)) == counts.get(first, 1_202_440), "17,399,460 in all"
 
@@ -48,6 +50,7 @@ def test_every_case_of_three_files_and_three_numbers(first):
     pytest.param(Case({}, {}, 1, ("mint", "new"), (3,)), False, id="it landed and was removed"),
     pytest.param(Case({}, {}, 1, ("mint", "new"), (3,), (3,)), True, id="it was removed and is kept")])
 def test_a_number_that_landed_above_the_counter_since_stops_the_read_back(since, holds):
+    # refs: AC-draft-38e81b-9
     """The steps of the model have no name that states a number above the next one."""
     before = Case({}, {}, 0, ("mint", "new"))
     grants = decided(before).grants
@@ -73,6 +76,7 @@ def head(git: Objects, *states: str) -> ledger.LedgerHead:
     pytest.param(("removed",), ("active",), Case({"1.md": (READ, 1)}, {1: "ended"}, 1, ("path", "1.md"),
                                                  rec={1: ("1.md", {"1.md": "text"})}), id="a removed row that is active again")])
 def test_a_row_is_written_for_the_grant_that_names_it_alone(before, after, case):
+    # refs: AC-draft-38e81b-9
     git = Objects()
     held, grants = head(git, *before), decided(case).grants
 
@@ -88,6 +92,7 @@ def test_a_row_is_written_for_the_grant_that_names_it_alone(before, after, case)
 
 
 def test_the_first_ledger_writes_the_rows_of_its_grants_alone():
+    # refs: AC-draft-38e81b-9
     git, grants = Objects(), decided(Case({"1.md": (READ, 1)}, {}, 0, ("folder",))).grants
     built = ledger.build_initial(git, "adr", "ADR", 1, rows("active"), DAY, grants=grants)
     built.write(git)
@@ -97,6 +102,7 @@ def test_the_first_ledger_writes_the_rows_of_its_grants_alone():
 
 
 def test_one_module_makes_a_grant():
+    # refs: AC-draft-38e81b-9
     """A `Grant` made elsewhere is a number that no rule judged."""
     assert [grant.number for grant in decided(Case({"q": (HELD, 1)}, {}, 0, ("mint", "new"))).grants] == [2]
     makers = {path.stem for path in (SRC / "tessr").rglob("*.py") for node in ast.walk(ast.parse(path.read_text("utf-8")))
