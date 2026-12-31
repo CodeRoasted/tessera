@@ -12121,11 +12121,21 @@ class Service:
         text = detect.drop_citation_entries(text, "debt", set(dropped))
         if text != before and not plan_only:
             self._write_configuration(raw, detect.with_ending(text, ending))
-        diff = detect.unified_diff(REGISTRIES_FILE, before, text)
+        diff, written = detect.unified_diff(REGISTRIES_FILE, before, text), text != before and not plan_only
         configuration = {"source": WORKTREE, **({"declared_from": commit} if commit is not None else {})}
-        return {"plan": plan_only, "diff": diff, "written": text != before and not plan_only,
-                "registries": reports, "configuration": configuration,
+        return {"plan": plan_only, "diff": diff, "written": written,
+                "registries": reports, "configuration": configuration, "next": self._detected_next(reports) if written else None,
                 "debt_renames": [{"from": old, "to": new} for old, new in carried], "debt_dropped": dropped}
+
+    def _detected_next(self, reports: list[dict[str, Any]]) -> str | None:
+        """The commit that lands the whole proposal that `detect` wrote (AC-344); None before the first landing, whose line is
+        `init`'s, and where a form change has a migration, which makes its own commit."""
+        from ..migrations import migrate as migration
+
+        if self._unlanded() or any(report.get("form_next") not in (None, migration.FORM_CHANGE_NEXT) for report in reports):
+            return None
+        _, _, branch, remote = locate_coordinate(self.git)
+        return self._landing_then("Change Tessera registries", remote, branch, "")
 
     def _debt_left_empty(self, text: str, drafting: str | None = None) -> list[str]:
         """Each `citations.debt` path the configuration `text` leaves holding no finding the gate judges (ADR-8.2,
