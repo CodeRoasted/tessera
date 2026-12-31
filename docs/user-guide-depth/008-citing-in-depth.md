@@ -1290,10 +1290,12 @@ Each of these writes your lines again, in commits whose history no longer holds 
 
 A line is one of O's by its place among the lines alike, never by its bytes alone, since the repair of `- DEC-1.1`
 writes the bytes of the row `- DEC-1.2`. Two lines are alike here when they differ only in the Addresses of sections
-they hold. In one file, the lines alike that the rewritten commits brought are matched in order with those that O's own
-commits wrote, and a line is O's when its bytes are its match's. When the two are not as many, because you added or
-dropped a line alike, no line of that shape is matched there, and each is read as your new writing. One dropped and one
-added leave as many: the question can then come for a line you have just written.
+they hold. In one file, the lines alike are matched in order with O's, those older than your branch too, and a line is O's
+when its bytes are its match's. When the other side wrote in that file, or the two are not as many, only the lines alike
+that the rewritten commits brought are matched, with those that O's own commits wrote. An older row beside them can then
+be wrong with nothing said: compare the list yourself. When these are not as many either, because you added or dropped a
+line alike, no line of that shape is matched there, and each is read as your new writing. One dropped and one added leave
+as many: the question can then come for a line you have just written.
 
 A rebase drops a merge, and `git rebase -i` any commit you take out. What that merge or commit had corrected comes back
 as it was. So a line that O does not hold is looked for in the earlier commits of the old work, in the same file under
@@ -1545,7 +1547,7 @@ Take a Citation of Address A with meaning m, a title, in a Judged tree T.
 | followed, Address changed | it is followed, and its Address in T is A′ ≠ A | red, `E-CITE-STALE`, with the exact fix: `tessr fix` rewrites A to A′ |
 | followed to the Entry | a section move ends at the Entry E | red, `E-CITE-STALE`, with the exact fix: rewrite A to E |
 | dropped | a section move ends at `-` | red, `E-CITE-DROPPED`, naming the title the Citation meant; no rewrite is offered |
-| asked | at one step nothing tells where the section is, and no answer or section move covers the step; or its Address in T is shared with another section | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4; where the page holds the title several times, `next:` first asks to give the other section another title, and where two sections share the Address, to repair the form |
+| asked | at one step nothing tells where the section is, and no answer or section move covers the step; or its Address in T is shared with another section, while one section holds A | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4, both commands taking the Address where the section last stood; where the page holds the title several times, `next:` first asks to give the other section another title, and where two sections share the Address, to repair the form |
 | the page or the section not told | nothing tells which file was the document where the line was written (section 3.2.3), or two sections held A there | red, `E-CITE-HISTORY` |
 | not placed | the line is one of `HEAD`'s in which Addresses alone changed, and it reads neither as it did nor as repaired, or its list reads as neither or both (section 3.2.8) | red, `E-CITE-STALE`, asking which section you mean; `tessr fix` leaves the line |
 
@@ -1591,7 +1593,8 @@ Tessera says nothing in these cases, and the Citation can be wrong:
 - **Another section takes the cited title in the same step**, and the cited one has it no more. The title is the meaning,
   so the Citation goes with the title. Where the page holds the title twice, that is a section which takes the title
   and the text. One step is a commit, a branch merged into `main`, and `main` merged into your branch: swap two titles in
-  two commits, and whoever merges them sees one swap.
+  two commits, and whoever merges them sees one swap. Two sections with the same title and the same text that change
+  places leave the page as it was, so there is nothing to see.
 - **The page changes after your answer, before you commit it.** Commit the answer with the change that it answers for.
 - **The page changes before the line has its first commit.** Nothing records what stood at the Address when you typed it.
   Commit the line, then change the page.

@@ -1252,7 +1252,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       `next:`, and no other finding, then one line:
 
       ```
-      tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+      tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved to DEC-1.2; expected DEC-1.2, found DEC-1.1.
         next: if you meant "Alpha.": tessr fix --was 27c950ae529a; if you meant "New.": nothing to do
       tessr: the rebase is made, and no later check repeats this: settle it before you push
       ```
