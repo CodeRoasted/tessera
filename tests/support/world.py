@@ -947,8 +947,10 @@ def _unfinished(argv: tuple[str, ...]) -> bool:
 
 
 DEBT_GROWN = re.compile(r"^tessr: notice\[debt\]: (this commit|the working tree|commit [0-9a-f]{12}) adds \d+ findings? "
-                        r"to the debt of .+ \(\d+ → \d+\)$")
-"""A debt file a judged tree's debt grows in (ADR-8.2): printed by `tessr check` on standard error, after the findings,
+                        r"to the debt of .+ \(\d+ → \d+\)$|"
+                        r"^tessr: notice\[debt\]: .+ could not be read whole before this change, so what it adds to the debt "
+                        r"is unknown$")
+"""A debt file a judged tree's debt grows in, or whose growth is unknown (ADR-8.2): printed by `tessr check` on standard error, after the findings,
 the unfinished notices and the debt list, one line per file."""
 
 EXPORT_NOTICE = re.compile(r"^tessr: notice\[export\]: .+$|^withheld titles, addresses and files the text may still show:$|^  \S.*$")

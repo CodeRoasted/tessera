@@ -219,6 +219,10 @@ def test_ac395_a_file_added_to_the_debt_by_hand_once_the_declaration_landed_pass
         assert ran.code == 0, ran.out + ran.err
     write_lf(clone / CONFIG, (clone / CONFIG).read_text("utf-8").replace(
         '"docs/guides/a.md",', '"docs/guides/a.md",\n  "docs/guides/b.md",'))
+    world.git(clone, "add", "-A")
+    whole = world.tessr(clone, "check", "--tree", "staged", "--json").json()
+    assert (whole["errors"], "docs/guides/b.md" in {item["location"].split(":")[0] for item in whole["debt"]}) == ([], True), \
+        "the full check, which reads the file that this commit does not touch"
     passed = committed(world, clone, tmp_path, "Keep docs/guides/b.md as debt")
     assert passed.returncode == 0, passed.stdout + passed.stderr
     world.git(clone, "push", "-q", "origin", "main")
