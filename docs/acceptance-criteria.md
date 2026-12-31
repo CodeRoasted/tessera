@@ -1984,12 +1984,16 @@ On a fixture where one Address has 250 citers, with `max_results = 100`:
 `citers` returns the first 100 in canonical order and a Truncation record `{"field": "citers",
 "total": 250, "offset": 0, "returned": 100, "next_offset": 100}`; offset 200 returns 50 items and
 no record for `citers`; the 250 items read over offsets 0, 100, 200 equal the unbounded list.
-On a Global entry with 250 case variants, `brief` returns 100 of them under `coverage.case_variants` and a
-Truncation record `{"field": "coverage.case_variants", "total": 250, "offset": 0, "returned": 100, "next_offset":
-100}`; `brief` with `list` = `"coverage.case_variants"` and `offset` 100, then 200, returns the brief's coordinate and
-node line and that list alone, and the 250 items read so equal the unbounded list; `coverage.equal_titles` is read the
-same way. `brief` with `offset` and no `list`, or `list` with `short` true, is a tool result with
-`isError: true`, `E-CLI-USAGE` at `brief.offset` or `brief.list`, and sends nothing to the engine.
+On a tree with 60 refused findings and 90 files told (AC-draft-2b4b1f-3), at `max_bytes = 1048576`, `check` returns the
+60 `errors`, 40 items of `unregistered` and the one record `{"field": "unregistered", "total": 150, "offset": 60,
+"returned": 40, "next_offset": 100}`; offset 100 returns no error, the other 50, and no record. With 300 files told and
+the default bounds, it is never refused `E-MCP-BOUND`, and following `next_offset` reads each file once. On a Global
+entry with 250 case variants, `brief` returns 100 of them under `coverage.case_variants` and a Truncation record
+`{"field": "coverage.case_variants", "total": 250, "offset": 0, "returned": 100, "next_offset": 100}`; `brief` with
+`list` = `"coverage.case_variants"` and `offset` 100, then 200, returns the brief's coordinate and node line and that
+list alone, and the 250 items read so equal the unbounded list; `coverage.equal_titles` is read the same way. `brief`
+with `offset` and no `list`, or `list` with `short` true, is a tool result with `isError: true`, `E-CLI-USAGE` at
+`brief.offset` or `brief.list`, and sends nothing to the engine.
 
 ## AC-96 — The size bound
 
