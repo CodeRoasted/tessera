@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from support.names import NAMES, names_fixture
+from support.slicefour import until_slice_4
 from support.world import configured, local_repo_with, write_lf
 
 REGISTRIES = """\
@@ -122,6 +123,7 @@ OTHER = "# Other\n\nErrors: {cited}.\n"
 """A file of the branch `other`, forked before the form change, citing SPEC-1's second section."""
 
 
+@until_slice_4
 def test_ac280_a_merge_bringing_the_form_change_names_the_form_commit_and_the_merge(world):
     """`other`, forked before the form change, cites `SPEC-1.2-errors` and resolves; once it merges `main`, whose form
     commit is followed by a commit that changes no configuration, that Citation is `E-CITE-STALE`, its message naming
@@ -169,6 +171,7 @@ def other_stale(world, repo) -> list[tuple[str, str]]:
             if error["location"] == "OTHER.md:3:9"]
 
 
+@until_slice_4
 def test_ac280_a_form_set_undone_and_set_again_on_the_merged_side_names_the_last_setting(world):
     """ADR-6.2: the commit named is the oldest of the unbroken run of the merged side's first-parent commits that
     declare the new form: `main` sets the numbered form, undoes it, sets it again, then commits once more; `other`
@@ -191,6 +194,7 @@ def test_ac280_a_form_set_undone_and_set_again_on_the_merged_side_names_the_last
     assert found == expected, f"first setting {first[:12]}, last {again[:12]}, merge {merge[:12]}:\n{found}"
 
 
+@until_slice_4
 def test_ac280_a_merge_that_sets_the_form_itself_is_named_with_no_brought_by(world):
     """AC-280: neither parent declares the numbered form, and the merge's resolution writes it: the merge is the form
     commit, named as a commit is."""

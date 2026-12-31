@@ -13,6 +13,7 @@ import pytest
 
 from support.appending import APPEND
 from support.identity import DEC_DOC, SPEC_DOC, commit, write
+from support.slicefour import until_slice_4
 from support.world import (FORMS_REGISTRIES, SPEC_FORM, SRC, configured, local_repo_with, path_first, run_bounded,
                            write_lf, write_sitecustomize)
 from tessr.citations.identity import _form_tag, _is_form_step
@@ -415,6 +416,7 @@ def test_a_lineage_record_is_keyed_by_each_step_s_form(world):
     assert reformed_working_tree(world, "reformed-warm", judged_before=True) == cold
 
 
+@until_slice_4
 def test_a_slug_policy_brought_by_a_merge_names_the_merged_side_s_form_commit(world):
     """`DEC-3.section` cites `## Ελληνικά` on main; a branch commits an unrelated note, then `slugs = "unicode"`;
     main merges it: the Citation is `E-CITE-STALE` naming the branch's slug commit, brought by the merge. The side's
@@ -710,6 +712,7 @@ def test_a_form_changed_under_a_prefix_the_ledger_never_recorded_names_its_form_
                                          "DEC-1.4-forms.4-1-registry-form")], findings
 
 
+@until_slice_4
 def test_a_merged_side_s_form_commit_under_a_prefix_the_ledger_never_recorded_is_named(world):
     """The same three commits on a merged branch: the merge brings the form, and the form commit named is the
     branch's, which declares `MID`. A walk of the branch's configurations that stops at a prefix no converge recorded

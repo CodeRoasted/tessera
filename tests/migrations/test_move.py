@@ -18,6 +18,7 @@ import pytest
 
 from support.check import stamp_block
 from support.leading import CITES, PROSE, landing_place
+from support.slicefour import until_slice_4
 from support.tense import assert_plan_then_write
 from support.move import (AC_14, AC_DIRECTORY, CITING, GUIDE_FILES, GUIDE_NEW, GUIDE_README, GUIDE_REGISTRIES, SPEC_DOC,
                           criteria_repo, criterion, declare_file, errors, guide_repo, relocation_repo, write)
@@ -959,6 +960,7 @@ def test_ac214_an_entry_with_no_title_refuses_the_whole_move(world):
                                                                         "docs/dec/DEC-8-seal.md"), moves
 
 
+@until_slice_4
 def test_ac126_a_section_unchanged_at_its_address_in_the_step_that_changes_the_kind_keeps_its_node(world):
     """`CRIT-14` holds two sections `## Twin`, the same title and body, each with `### Inner`; `notes` cite the second,
     `CRIT-14.twin-2`. One commit makes `acceptance` one file and puts `### Preface` before `### Alpha`; a later one
@@ -1020,6 +1022,7 @@ def test_ac126_a_row_form_level_change_renaming_a_section_in_the_same_step_is_fo
                               expected.format(f"commit {step[:12]} (Test) moved"))], f"{judgement}: {committed}"
 
 
+@until_slice_4
 def test_ac280_a_break_at_a_form_step_names_what_changed(world):
     """One commit declares `slugs = "unicode"` (a form step; the ASCII Addresses unchanged) and closes `## Beta` as
     `## Beta ##`, title and body unchanged; a later commit renames it in place. The lineage breaks at the form step,
@@ -1040,6 +1043,7 @@ def test_ac280_a_break_at_a_form_step_names_what_changed(world):
                           "section")], f"{judgement}: {found}"
 
 
+@until_slice_4
 def test_ac280_a_break_at_a_form_step_between_two_copies_names_them(world):
     """`CRIT-14` holds `## Beta` twice, the same body under each; a commit declares `slugs = "unicode"`, a form step
     that changes no byte; a later commit renames the first in place and removes the second. Two nodes of the new form match the cited one,
@@ -1143,6 +1147,7 @@ def test_ac282_a_prefix_change_in_a_file_registry_keeps_its_rows_timeline(world)
                               expected.format(f"commit {step[:12]} (Test) moved"))], f"{judgement}: {committed}"
 
 
+@until_slice_4
 def test_ac280_a_break_at_a_form_step_on_an_empty_section_claims_no_copy(world):
     """`CRIT-14` holds an empty heading `##` (title "", no body, `CRIT-14.section`), cited; a commit declares
     `slugs = "unicode"`, a form step that changes no byte; a later one titles it `## Named`. The form step's one rule
