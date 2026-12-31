@@ -292,7 +292,8 @@ Each bounded list is cut to the items at positions `offset` to `offset + R - 1` 
 unbounded answer has. `offset` is an integer ≥ 0, default 0.
 
 - For `cites`, `citers`, `check` and `list`, it applies to the endpoint's one list. That of `check` is `errors`, then
-  `unregistered`: the record of `unregistered` counts its `total`, `offset` and `next_offset` from the first error.
+  `unregistered`, with at most one record: its `field` is the list that holds the item at `next_offset`, and its
+  `total`, `offset` and `next_offset` count both lists, from the first error.
 - `brief` takes it only with `list`, which names one of its lists:
   - `coverage.case_variants` or `coverage.equal_titles`, which no other tool returns;
   - `cites`;
