@@ -2870,12 +2870,16 @@ class CitationJudge:
         base = [] if state is None else [_Step(parted, state[1], self._reader(owner, self._declared_by(entry, parted)))]
         written, *chain = route.chain
         steps = [step for step in chain if step.label in labels][:len(origin.steps)]
-        if len(self._readable(entry, (written, *base))) == len(base):
-            return origin  # the page at the fork was not read: nothing says that it lacked the title
-        after = self._readable(entry, (written, *steps))[1:]
-        at = meaning.enters(self._version(entry, written, (*base, *after)), self._version(entry, base[0], (written,)) if base else None,
-                            [self._version(entry, step, (written,)) for step in after], address)
-        return replace(origin, steps=origin.steps[steps.index(after[at]):]) if at else origin
+        page = None if state is None else self._version_beside(entry, base[0], written)
+        after = [self._version_beside(entry, step, written) for step in steps]
+        at = meaning.enters(self._version(entry, written, (*base, *steps)), page, after, address)
+        return replace(origin, steps=origin.steps[at:]) if at else origin
+
+    def _version_beside(self, entry: _Entry, step: _Step, written: _Step) -> meaning.Version:
+        """The version that `step` makes, beside `written`; not told where a reader fails on it."""
+        with leftout.passing():
+            return self._version(entry, step, (written,))
+        return meaning.Version(meaning.Untold())
 
     def _start(self, entry: _Entry, origin: _Origin, address: str
                ) -> tuple[tuple[str, str] | None, list[tuple[str, tuple[str, str], Registry]], Registry]:

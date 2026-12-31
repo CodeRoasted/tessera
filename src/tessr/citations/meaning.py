@@ -240,25 +240,34 @@ def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | 
     return Asks(at, place) if shared else Stands(place, moved, answered)
 
 
-def _titled(written: Version, address: str, other: Version) -> bool:
-    """Whether `other` holds the title that the one section at `address` has in `written`."""
+def _namesakes(written: Version, address: str, other: Version) -> list[Section] | None:
+    """The sections of `other` that have the title of the one section at `address` in `written`; None where nothing says."""
+    if isinstance(other.page, _Told):
+        return None
     here = written.beside(other)
     titles = [here[place].title for place in _places(here, address)]
-    return len(titles) == 1 and titles[0] != "" and any(section.title == titles[0] for section in other.beside(written))
+    return [section for section in other.beside(written) if section.title == titles[0]] if len(titles) == 1 and titles[0] else None
 
 
-@deal.ensure(lambda written, fork, after, address, result: result == 0 or _titled(written, address, after[result]),
-             message="an old line enters late only where the title it was written for stands")
-@deal.ensure(lambda written, fork, after, address, result: result == 0 or not any(
-    _titled(written, address, version) for version in (*([] if fork is None else [fork]), *after[:result])),
-             message="no version is passed over once the title was there, at the fork or since")
+def _alike(written: Version, address: str, other: Version) -> bool:
+    """Whether one section alone of `other` has the title of the one at `address` in `written`, and its text."""
+    texts = [section.text for section in _namesakes(written, address, other) or ()]
+    return texts != [] and texts == [section.text for section in written.page if section.address == address]
+
+
+@deal.ensure(lambda written, fork, after, address, result: result == 0 or all(
+    _namesakes(written, address, version) == [] for version in (*([] if fork is None else [fork]), *after[:result])),
+             message="a version is passed over only where it is read and lacks the title, as the page at the fork does")
+@deal.ensure(lambda written, fork, after, address, result: result == 0 or _alike(written, address, after[result]),
+             message="an old line enters late only where one section alone has the title it was written for, and its text")
 def enters(written: Version, fork: Version | None, after: Sequence[Version], address: str) -> int:
     """The place in `after`, the versions since the rewritten commit that brought the bytes of an old line, of the one that a
     Citation of `address` written in `written` is first compared with. `fork`, the page where the old work and the new part, None
-    for none: a title that it lacks came with the old work, and a rewrite can bring it after the line."""
-    if fork is not None and _titled(written, address, fork):
+    for none; a page that was not read is an `Untold`."""
+    if fork is not None and _namesakes(written, address, fork) != []:
         return 0
-    return next((at for at, version in enumerate(after) if _titled(written, address, version)), 0)
+    first = next((at for at, version in enumerate(after) if _namesakes(written, address, version) != []), 0)
+    return first if first and _alike(written, address, after[first]) else 0
 
 
 def vouched(page: Page, parents: Iterable[tuple[Page | None, Callable[[], bool]]]) -> bool:
