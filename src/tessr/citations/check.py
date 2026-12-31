@@ -1,10 +1,8 @@
 """`tessr check`: the gate. Six arms over one judged tree, every defect reported,
 one verdict per citation, never a warning.
 
-- **C1 configuration**: the judged tree's `.tessera/` files (for `--tree default`, the desired state), then
-  the desired state the other arms judge with (the default branch's configuration governs; a
-  configuration change takes effect once it lands). A defect that leaves the configuration unreadable (a
-  syntax error, a schema defect, an absent file) stops the run after C1.
+- **C1 configuration**: the judged tree's `.tessera/` files, which are what the other arms judge it with (ADR-8.2):
+  any defect stops the run after C1.
 - **Full history is required**: in a shallow repository (git's own test) the run exits 2
   (`E-CHECK-SHALLOW`) before any arm, for every tree, so the verdict never depends on which citations need history.
   A repository that is not shallow but holds `info/grafts` is judged, and C2 and C4 refuse what the grafts hide.
@@ -35,11 +33,9 @@ one verdict per citation, never a warning.
   raised to its size at the baseline under `enforce = "new"`, and the entry count (`E-SHAPE-SECTION`, `E-SHAPE-FIELD`,
   `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT`).
 
-The ignore list (`ignore`): the default branch's list intersected with the judged tree's (the judged tree's
-own when the tree differs from the default branch's commit only at the list) removes the findings its entries name
-from the errors, each listed with its reason; an entry of the
-judged tree's list whose finding the tree holds fewer times than its count is `E-IGNORE-STALE`. The judged tree's
-list is validated with C1.
+The ignore list (`ignore`), the judged tree's own, validated with C1, removes the findings its entries name from the
+errors, each listed with its reason; an entry whose finding the tree holds fewer times than its count is
+`E-IGNORE-STALE`.
 
 `--changed` gives the full verdict's errors less the old ones (ADR-8.2): those located in no changed file that the
 check of the base, `HEAD` (the staged and working trees) or the first parent (a commit), gives too. It judges what the
@@ -65,7 +61,7 @@ from ..config.config import (CANDIDATES_NUMBERED, GlobalRegistry, REGISTRIES_FIL
                              in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
                              worktree_files,
                              readable_at, reads_schema, registries_at, rules_changed_since, state_from, unreadable, validate_documents, validate_worktree, worktree_pointers)
-from ..config import detect, wildmatch
+from ..config import detect, judging, wildmatch
 from ..config.changes import TREE_SOURCE, Change, Documents, changed, flat, registries_of
 from ..config.debt import UNREAD
 from ..config.template import NUMBERED, REFUSED, Folded
@@ -106,7 +102,7 @@ from ..registries.kept_places import LastTitles, Retitled, SecondDocument, in_in
 from ..registries.mapped import with_drafts
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
                                 name_errors, name_key, named_by_number, projected_only)
-from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, by_prefix, head_commit, merge_heads, open_tree,
+from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, head_commit, merge_heads, open_tree,
                                 parse_raw, shallow_short_of, WorktreeTree)
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
 from .compared import compared_with, loosened
@@ -458,7 +454,7 @@ def worktree_differ(git: Git, tree: Tree, state: DesiredState | None) -> dict[st
     """The working tree's paths that differ from `HEAD`, each with its blob id (the zero id for a path the tree holds
     no file of), as `stamp` digests them. The working tree is read once, here (ADR-26.2.8): the tracked
     paths are the index the tree lists and the modified paths it reads (`git diff-files`), the untracked ones its
-    listing of `.tessera/` and of `state`'s Registries' storage, the paths `untracked_read` names, and each blob is
+    listing of `.tessera/` and of `state`'s Registries' storage, and each blob is
     the id of the bytes the tree reads and keeps, so every judgement of the tree judges the bytes this stamp names,
     never the disk again. An editor buffer counts where the judgement reads its path: a tracked one, one of those
     untracked files, the path `check --propose` writes. A path whose bytes equal `HEAD`'s, a file only touched or a
@@ -499,14 +495,6 @@ def unwritten(git: Git, tree: Tree, state: DesiredState | None, coordinate: dict
         return True
     fresh = open_tree(git, tree.label, "")
     return stamp(git, fresh, state) == coordinate and fresh.index_entries() == tree.index_entries()
-
-
-def untracked_read(state: DesiredState | None, untracked: Iterable[str]) -> set[str]:
-    """Those of the working tree's `untracked` paths the judgement reads: the files of `.tessera/` and the
-    candidates of the Registries' storage of `state`, the configuration that judges the tree; of `.tessera/` alone
-    when none does. The stamp counts these, and the list-only rule compares them."""
-    return {path for under in by_prefix(judged_folders(state), ((path, None) for path in untracked)).values()
-            for path in under}
 
 
 def judged_folders(state: DesiredState | None) -> list[str]:
@@ -616,11 +604,6 @@ def _tree_config(git: Git, tree: Tree) -> tuple[dict[str, bytes], list[Diagnosti
                                f"the configuration file is absent from the {tree.label} tree", "a file", "nothing",
                                f"restore {REGISTRIES_FILE} in the judged tree", path=REGISTRIES_FILE)]
     return {REGISTRIES_FILE: data}, []
-
-
-COORDINATE_TABLES = ("allocator", "project", "scopes")
-"""The tables a fetch reads during a schema bump in flight from the bump's own configuration (RUL-208): the Coordinate
-and the foreign scopes. A bump that changes one is refused `E-CHECK-BUMP` (`_bump_changes`)."""
 
 
 COORDINATE_TABLES = ("allocator", "project", "scopes")
@@ -4651,6 +4634,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
 
     arms += list(ARMS[1:])
     allows_unfinished = tree.kind == "worktree" and proposed is None
+    given = judging.arms_read(state)
     adopted = (proposed is not None or allows_unfinished) and state.adopt_on_commit and not change.bumps
     changes = names_changed(git, index, state, judgements)
     hooked = adopted_by_the_hook(git, index, state, tree, judgements, heads, changes) if adopted and proposed is None else None
@@ -4691,8 +4675,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     retitled = [item.to_json(state.default_ref) for key in state.registries
                 for item in told_titles(judgements[key], changes[key])
                 if changed is None or judgements[key].entries[item.number].path in changed]
-    for key, registry in state.registries.items():
-        found, broken = entry_errors(state, registry, judgements[key], tree, index, relinking, changes[key])
+    for key, registry in given.registries.items():
+        found, broken = entry_errors(given, registry, judgements[key], tree, index, relinking, changes[key])
         if key in change.reforms:
             found = migrating_labels(git, cache, registry, tree, found)
         unaddressable.update(broken)
@@ -4753,8 +4737,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         """C6's findings of the entries and the drafts of `files`, of every one when None: a change turns the shape of the
         entries of the files judged whole alone, so selecting before judging gives what filtering after it gives
         (ADR-8.2)."""
-        return [error for key, registry in state.registries.items()
-                for error in shape_errors(git, index, state, registry, judgements[key], tree, heads[key],
+        return [error for key, registry in given.registries.items()
+                for error in shape_errors(git, index, given, registry, judgements[key], tree, heads[key],
                                           lambda entry: files is None or entry.path in files)] \
             + [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
                for error in drafted().shaped(entry_id) if files is None or error.path in files]
@@ -4813,7 +4797,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     skipped: set[tuple[str, str]] | None = None if history else set()
 
     withheld: set[tuple[str, str]] = set()
-    errors += citation_verdicts(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted,
+    errors += citation_verdicts(git, index, given, heads, tree, table, judgements, unaddressable, judge_tree, drafted,
                                 lasting=True, named=named, branch=lambda: judging_branch() is not None, fetched=fetched,
                                 located={(tree.kind, tree.commit): located}, ignoring=bool(lists.applies),
                                 skipped=skipped, rewriting=rewriting, withheld=withheld)
@@ -4830,12 +4814,12 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     errors += [fetch_dependent(lambda fetched: lookalike_error(state, judgements, named, table, lookalike, fetched,
                                                                targets, tree.label), fetched) for lookalike in table.padded]
     errors = withheld_rewrites(errors, targets)
-    left_out = unjudged(state)
-    links = judge_links(index, git, tree, table, lambda path: not left_out(path), state.untracked_pattern, changed)
+    left_out = unjudged(given)
+    links = judge_links(index, git, tree, table, lambda path: not left_out(path), given.untracked_pattern, changed)
     errors += links.errors
     listed = None
     if state.declares_history:
-        would = citation_verdicts(git, index, state, heads, tree, historic, judgements, unaddressable, judge_tree,
+        would = citation_verdicts(git, index, given, heads, tree, historic, judgements, unaddressable, judge_tree,
                                   drafted, historic=True, lasting=not allows_unfinished, named=named, fetched=fetched,
                                   located={(tree.kind, tree.commit): located}, skipped=None if history else set())
         would += [former_error(state, citation, lambda: drafted().granted, named) for citation in historic.former]
