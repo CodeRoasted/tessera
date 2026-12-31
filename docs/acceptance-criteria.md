@@ -1361,7 +1361,7 @@ A second `Overview` added under a cited one whose text does not change in that c
 
 ## AC-57 — One answer is enough, and outlives a history rewritten
 
-Decided on 2026-12-30, not built: an answer goes from the step that asks to the first version that holds it.
+Decided on 2026-12-30, not built: an answer goes from the version that asks to the first one that brings it.
 
 - **The line.** `tessr fix confirm SPEC-2.4.1` after a retitle appends exactly
   `confirm\tSPEC-2.4.1\tRegistry form\tNaming\t<body>` to `.tessera/moves`, `<body>` being the body hash of the section before
@@ -1375,6 +1375,12 @@ Decided on 2026-12-30, not built: an answer goes from the step that asks to the 
   commit gives that Address to another section titled `Context`, and a new line cites it. A commit replaces it by an
   unrelated `Background`: `E-CITE-IDENTITY`, the texts being alike or not. `tessr fix confirm` appends a line, the same
   one where the texts are alike, and `check` exits 0.
+- **An answer committed alone.** A commit retitles the section, the next one holds the answer and nothing else, a third
+  takes the section out, and a fourth puts another one with its title at that Address: `E-CITE-IDENTITY`.
+- **At a merge.** `main` retitles the section, and `check` refuses it. A branch made from it answers, and is merged: `check`
+  exits 0. Then, before that merge, `main` gives the section its old title back and puts another one with the new title at
+  its Address: the merge is `E-CITE-IDENTITY`. Two branches that each hold the line once, merged by git into two lines, answer nothing
+  more than one of them did.
 - **It answers for everybody.** Another branch, older than the retitle, cites the section. Once it merges the change and
   its line, `check` exits 0 there. The line reverted with its commit, the Citation is `E-CITE-IDENTITY` again.
 - **It outlives the landing.** On a branch, a cited section is edited, retitled and confirmed, then edited again, in one
@@ -19883,12 +19889,13 @@ Decided, not built: the function, its test, and the job that runs the model.
 - **Every small step.** For each two pages of up to 3 sections, of 3 titles or none and 2 texts, and each cited section of
   the first, its answer is that of a statement of the rule written apart from the code.
 - **Every small set of answers.** So it is for each three versions of a page of up to 2 sections, of 2 titles and 1 text, where
-  each version adds one answer at most, over 2 Addresses and those titles; and of two versions, the second adding two.
+  each version adds one answer at most, over 2 Addresses and those titles, the second being a merge that asks or not, or
+  holding its answer twice; and of two versions, the second adding two.
 - **Every small folder.** So it is of the search of the page, for each 4 files, each this Entry's, another's or nobody's.
 - **It fails on a broken code.** Each of these, put in the code, turns it red: the title counted in one of the two pages
   alone; a retitle followed by its text; a title held twice followed though its text changed, or though another section is
   the same; an answer that speaks of a later step, or that is taken where the title stands twice; the same answer given
-  twice counted once; two answers not read one after the other; a page not told read as absent; nobody's file taken by its name.
+  twice counted once; an answer taken at a merge whose parent asks; two answers not read one after the other; a page not told read as absent; nobody's file taken by its name.
 - **The model.** The folder `models/one-title` states the rule, and the first line of each configuration file says what its
   run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states it states; each `broken-*.cfg` and
   `found-*.cfg` ends with the violation it states.

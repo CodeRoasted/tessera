@@ -728,21 +728,24 @@ stopped for editing a section nobody cites.
   Address with this title is the one that stands here now. `tessr fix confirm <addresses>` appends
   `confirm\t<address>\t<from-title>\t<to-title>\t<body>` to `.tessera/moves`; `tessr fix renumber` appends a `section` line
   where the Address is another (below). It writes no Ledger and needs no remote, and it answers for every tree that holds it.
-  - **It speaks of two versions of the page**: the one that asks, and the first one after it that holds the answer. The
-    Citation goes on from there. So one line answers a retitle, and a section taken out and put back.
+  - **It goes from the version that asks to the first one that brings it**, and the Citation goes on from there. A version is
+    a commit of the first-parent history that changes the page or the Moves file, or a step of the Judged tree. The one that
+    asks is the last before the step that does not tell. So one line answers a retitle, and a section taken out and put back.
   - **It counts only where the page holds its new title once.** Where two sections share it, give the other one another
     title, then answer: so every question has an answer that a person can give. To retitle the cited one instead would send
     its Citation to the other, if both changes are one step.
-  - **It says nothing of a later step.** A version that already held the line, before the step, takes nothing from it. When
-    the same question comes back, years later, it is asked again, and the same line is written once more: a version brings
-    a line when it holds it more times than each version since the one that asks. The Judged tree holds it too, so a
-    revert takes the answer back.
+  - **A version brings a line** when it holds it more times than the version that asks and each one since, and no more than
+    the Judged tree holds. So an answer says nothing of a later step: when the same question comes back, years later, it is
+    asked again, and the same line is written once more. A revert takes an answer back.
   - **The lines that one version brings are read one after the other.** `Two` to `Three`, then `Three` to `Four`, answer the
-    one step from `Two` to `Four` that a squash makes of a branch.
+    one step from `Two` to `Four` that a squash makes of a branch. Where they lead to two sections, that version does not
+    answer, and a later one can.
+  - **What a merge brings was answered on a branch**, or is two lines that git's union added up. So each parent that holds
+    the citing line is judged too: the merge asks if one of them asks, unless another one, whose page is the page of the
+    merge, does not. That last case is the branch that answers a question of `main`.
   - **`<body>` is not compared.** It is the body hash before the step, as 0.1.0.dev7 wrote it. So the lines of dev7 stay
     read, and dev7 reads the new ones. It can still ask, where one line answers several steps.
-  - **Two silences come with it**, both in the guide: the page changes after the answer and before its commit; two
-    branches are merged while the check of one still asks, and an answer that either holds ends the question.
+  - **One silence comes with it**, in the guide: the page changes after the answer and before its commit.
   - **What breaks if this is wrong.** Three other keys fail in the model. The two titles alone answer for ever. An answer taken where
     the title stands twice, merged with a branch that put a namesake above, gives the Citation to the namesake. With
     the text before the step, a stub's `To be written.` comes back and is answered by an old line; and a branch that edits a

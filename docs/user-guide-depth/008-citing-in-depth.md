@@ -1561,14 +1561,19 @@ Take a Citation of Address A with meaning m, a title, in a Judged tree T.
 <addresses>` writes a `confirm` line in the Moves file, `.tessera/moves`, for all the addresses you give: A, the title
 before the step, the title now, and the body hash before the step.
 
-- **It speaks of two versions**: the one that asks, and the first one after it that holds the answer. The Citation goes on
-  from there.
-- **It says nothing of a later step.** If another section takes the same title at A years later, you are asked again.
-  The same line is then written once more. Do not take out a line that stands twice.
+- **It goes from the version that asks to the first one that brings it**, and the Citation goes on from there. A version is a
+  commit of the first-parent history that changes the page or the Moves file, or a step of T. The one that asks is the last
+  before the step that does not tell.
+- **A version brings a line** when it holds it more times than the version that asks and each one since, and no more than T
+  holds. So an answer says nothing of a later step: if another section takes the same title at A years later, you are asked
+  again, and the same line is written once more. Do not take out a line that stands twice.
+- **Where a merge needs an answer, it asks if one of its parents asks**: the answer was given for another change. Only
+  a parent that has the page of the merge, and that does not ask, settles it: so a branch can answer a question of `main`.
+  Else, answer on the branch that asks, or after the merge.
 - It holds for every Citation of A, in every tree that holds the line, whoever wrote the Citation. It names no commit,
   so it outlives a rebase, a squash and a later edit of the section.
 - The answers that one version brings are read one after the other: `Two` to `Three`, then `Three` to `Four`, cover one
-  step from `Two` to `Four`.
+  step from `Two` to `Four`. Where they lead to two sections, that version does not answer.
 - **It counts only where the page holds the title once.** When two sections share the title that you confirm, `tessr fix
   confirm` refuses: first give the other section another title. Do not retitle the cited one: in the same commit, its
   Citation would go to the other. If you cannot edit that page, rewrite the citing line (section 3.2.1).
@@ -1578,7 +1583,6 @@ before the step, the title now, and the body hash before the step.
 A′, t′, body before the step) for the Address A that held the node before the step. The section is then the node of A′
 whose title is t′. When A′ is the Entry, it ends at the Entry. When A′ is `-`, it ends dropped.
 
-- Where the answers and the moves that one version brings lead to two sections, you are asked.
 - A move is keyed by its addresses and titles, never by a commit, and is read as an answer is: from the step that breaks
   to the first version that holds the line. It changes nothing in a tree that holds no such step.
 - Only T's own Moves file counts. A move on another branch covers nothing here until T merges it.
@@ -1596,12 +1600,11 @@ Tessera says nothing in these cases, and the Citation can be wrong:
   and the text. One step is a commit, a branch merged into `main`, and `main` merged into your branch: swap two titles in
   two commits, and whoever merges them sees one swap.
 - **The page changes after your answer, before you commit it.** Commit the answer with the change that it answers for.
-- **Two branches are merged while the check of one still asks.** An answer that either holds for the same section can end
-  the question, though it was given for another change. Merge what `check` passes.
 - **The page changes before the line has its first commit.** Nothing records what stood at the Address when you typed it.
   Commit the line, then change the page.
 - **A rebase, a squash or a reset that nobody tells to `check`.** A line then means what its Address holds in the new
-  commit (section 3.2.2.1).
+  commit (section 3.2.2.1), and an answer of the branch holds for `main`, even if the branch still asked. Squash what `check`
+  passes.
 - **A document cites one of its own sections while it is a draft**, and the section moves before the draft has its number.
   A Citation of a draft is not judged. Read those lines before you validate the draft.
 - **An old commit gave one Address to two sections**, in a form that `check` refuses today (`E-FORM-LABEL`, UGD-8.1). The

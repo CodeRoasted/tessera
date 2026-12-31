@@ -23,6 +23,8 @@
 (* - QuietMerge. Where both sides of a merge hold the line and neither is   *)
 (*   asked, the merge asks nothing. It holds with one title once:           *)
 (*   found-asked-at-the-merge.cfg shows where it does not.                  *)
+(* - AnswerLands. Where a branch answers a question of the other one, and   *)
+(*   brings nothing else, the merge asks nothing.                           *)
 (*                                                                          *)
 (* THE LIMITS. All but the last are let in by their names in Limits.        *)
 (* - "exchanged in one step", the one silence that the owner accepts. In    *)
@@ -35,21 +37,21 @@
 (*   before any commit: nothing records what stood between.                 *)
 (* - "an answer not committed first". The page changes after the answer and *)
 (*   before its commit: the same.                                           *)
-(* - "a branch that asks is merged". An answer that either branch holds     *)
-(*   can end its question, for another change than the one it was given for.*)
 (* - A line that cites a draft is not judged until the draft has a number.  *)
 (*                                                                          *)
 (* WHAT IT TAKES FOR GRANTED.                                               *)
 (* - Git names the commit that wrote a line, and tells the check the old    *)
 (*   commit of a rebase or a squash. A merge gives each part the text of    *)
 (*   the side that changed it. Two sides that both change the page are not  *)
-(*   merged here.                                                           *)
+(*   merged here. A line of the moves file that both wrote stands once in   *)
+(*   the merge, or twice: git does both.                                    *)
 (* - What the Ledger records is true: the texts and the titles of the page, *)
 (*   and which file was the draft.                                          *)
 (* - The number leads to the right page now, or the check refuses for that  *)
 (*   (Bound), and each step of the history follows the page rightly. The    *)
 (*   other page stays at its name: names that change hands are ADR-5.2's.   *)
-(* - A person who answers a question answers it rightly.                    *)
+(* - A person who answers a question answers it rightly, once the merge is  *)
+(*   made or before it.                                                     *)
 (*                                                                          *)
 (* WHAT IT DOES NOT CHECK.                                                  *)
 (* - The code. A test puts every small page to the pure function that       *)
@@ -190,8 +192,10 @@ Pages(t, tip) ==
                                  /\ (n = line[in].at \/ (old.files[n] = Doc(line[in]) /\ old.files[line[in].at] = Nil))}
       From(i) == [j \in 1..i |-> Doc(line[i + 1 - j])]
       Said(i) == [j \in 1..i |-> line[i + 1 - j].answers]
-      Whole(i) == [told |-> "found", docs |-> From(i), said |-> Said(i)]
-      After(kind, doc, i) == [told |-> kind, docs |-> <<doc>> \o From(i), said |-> <<old.answers>> \o Said(i)]
+      Made(i) == [j \in 1..i |-> chain[i + 1 - j]]
+      Whole(i) == [told |-> "found", docs |-> From(i), said |-> Said(i), made |-> Made(i)]
+      After(kind, doc, i) == [told |-> kind, docs |-> <<doc>> \o From(i), said |-> <<old.answers>> \o Said(i),
+                              made |-> <<by>> \o Made(i)]
   IN IF in <= last /\ chain[in] = by THEN Whole(in)
      ELSE IF stood.kind = "found" THEN After("found", stood.doc, IF in <= last THEN in ELSE last)
      ELSE IF in <= last /\ Cardinality(came) = 1 THEN After("found", old.files[CHOOSE n \in came : TRUE], in)
@@ -224,7 +228,8 @@ Next1(old, new, k) ==
 (* Clause 3: the answers of the moves file. An answer speaks of two versions: the one that asks, and the first one that holds the
    answer. So it says nothing of a version that already held it, years later. The answers that one version brings are read one
    after the other, and one counts only where the page holds its new title once. `Said(said, i, s)` is what version s holds, the last version too, and none before it since version i. *)
-Said(said, i, s) == (said[s] \cap said[Len(said)]) \ UNION {said[j] : j \in i..s - 1}
+Copies(answers, a) == {b \in answers : [b EXCEPT !.n = 1] = [a EXCEPT !.n = 1]}
+Said(said, i, s) == {a \in said[s] \ UNION {said[j] : j \in i..s - 1} : Copies(said[s], a) \subseteq said[Len(said)]}
 RECURSIVE Led(_, _)
 Led(answers, nodes) ==
   LET more == TLCEval(nodes \cup {<<a.at, a.to>> : a \in {b \in answers : <<b.addr, b.from>> \in nodes}})
@@ -235,10 +240,24 @@ Ends(answers, node, doc) ==
   IN {m \in (IF Broken = "answers are not read one after the other" THEN first ELSE Led(answers, first)) : At(doc, m[1]).title = m[2] /\ Once(m[2])}
 (* Where the answers put the section `node` of version i: a version and an address, or nothing. *)
 Nowhere == [at |-> 0, by |-> 0]
-Told(docs, said, i, node, text) ==
-  LET n    == Len(docs)
+
+(* An answer that a merge brings was given on a branch. So the parents that hold the line are judged too: the merge asks if one
+   of them does, unless another one, whose page is the page of the merge, does not. *)
+RECURSIVE Judge(_, _)
+Vouched(c, cited) ==
+  \/ c = 0 \/ Broken = "the parents of a merge are not judged"
+  \/ commits[c].second = 0
+  \/ LET held  == {p \in {commits[c].first, commits[c].second} : commits[p].tree.line = cited}
+         quiet == TLCEval({p \in held : Judge(commits[p].tree, p).kind = "silent"})
+     IN \/ quiet = held
+        \/ Broken # "one parent that asks is enough" /\ \E p \in quiet : Doc(commits[p].tree) = Doc(commits[c].tree)
+
+Told(pages, cited, i, node, text) ==
+  LET docs == pages.docs
+      said == pages.said
+      n    == Len(docs)
       ends == [s \in i + 1..n |-> Ends(Said(said, i, s), node, docs[s])]
-      good == {s \in i + 1..n : Cardinality(ends[s]) = 1}
+      good == {s \in i + 1..n : Cardinality(ends[s]) = 1 /\ Vouched(pages.made[s], cited)}
       ever == Ends(IF Broken = "the text before is the key" THEN {a \in said[n] : a.addr # node[1] \/ a.from # node[2] \/ a.text = text}
                    ELSE said[n], node, docs[i + 1])
   IN IF Broken \in {"an answer is for ever", "the text before is the key"}
@@ -258,20 +277,20 @@ Taken(old, new, was, is) ==
 (* From version to version, from the section at k of version i: where it ends, or 0 and the version that asks; and whether the
    accepted silence was met. *)
 RECURSIVE Walk(_, _, _, _, _)
-Walk(docs, said, i, k, taken) ==
-  IF i = Len(docs) THEN [to |-> k, at |-> i, from |-> k, taken |-> taken]
-  ELSE LET s == TLCEval(At(docs[i], k))
-           j == TLCEval(Next1(docs[i], docs[i + 1], k))
-           t == TLCEval(Told(docs, said, i, <<k, s.title>>, s.text))
-       IN IF j # 0 THEN Walk(docs, said, i + 1, j, taken \/ Taken(docs[i], docs[i + 1], s, At(docs[i + 1], j)))
-          ELSE IF t.at # 0 THEN Walk(docs, said, t.by, t.at, taken)
+Walk(pages, cited, i, k, taken) ==
+  IF i = Len(pages.docs) THEN [to |-> k, at |-> i, from |-> k, taken |-> taken]
+  ELSE LET s == TLCEval(At(pages.docs[i], k))
+           j == TLCEval(Next1(pages.docs[i], pages.docs[i + 1], k))
+           t == TLCEval(Told(pages, cited, i, <<k, s.title>>, s.text))
+       IN IF j # 0 THEN Walk(pages, cited, i + 1, j, taken \/ Taken(pages.docs[i], pages.docs[i + 1], s, At(pages.docs[i + 1], j)))
+          ELSE IF t.at # 0 THEN Walk(pages, cited, t.by, t.at, taken)
           ELSE [to |-> 0, at |-> i, from |-> k, taken |-> taken]
 
 (* A page that is not told: the answer names the address and the title that it holds now, both twice. *)
-Start(pages, k) ==
+Start(pages, cited, k) ==
   IF pages.told # "not told" THEN [at |-> k, by |-> 1]
   ELSE LET n    == Len(pages.docs)
-           good == {s \in 2..n : \E a \in Said(pages.said, 1, s) :
+           good == {s \in 2..n : Vouched(pages.made[s], cited) /\ \E a \in Said(pages.said, 1, s) :
                                     a.addr = k /\ a.at = k /\ a.from = a.to /\ At(pages.docs[s], k).title = a.to
                                     /\ Cardinality(With(pages.docs[s], a.to)) = 1}
        IN IF good = {} THEN Nowhere ELSE [at |-> k, by |-> CHOOSE s \in good : \A z \in good : s <= z]
@@ -288,8 +307,8 @@ Judge(t, tip) ==
       last  == TLCEval(Reach(line, 1))
       chain == <<0>> \o Chain(tip)
       pages == TLCEval(Pages(t, tip))
-      start == TLCEval(Start(pages, k))
-      done  == TLCEval(Walk(pages.docs, pages.said, start.by, start.at, FALSE))
+      start == TLCEval(Start(pages, t.line, k))
+      done  == TLCEval(Walk(pages, t.line, start.by, start.at, FALSE))
       Plain == IF now = None THEN Asked("none") ELSE Silent("absent")
   IN IF ~Bound(t, tip) THEN Asked("unbound")
      ELSE IF t.line.by = 0 THEN IF now = None THEN Asked("none") ELSE Silent("new")
@@ -316,8 +335,8 @@ Named ==
      ELSE [tree EXCEPT !.files[tree.at].secs = [i \in 1..Len(doc.secs) |-> IF i \in others THEN [doc.secs[i] EXCEPT !.title = 30 + doc.secs[i].id] ELSE doc.secs[i]]]
 Given(t) ==
   LET pages == TLCEval(Pages(t, Tip))
-      start == TLCEval(Start(pages, t.line.addr))
-      done  == TLCEval(Walk(pages.docs, pages.said, start.by, start.at, FALSE))
+      start == TLCEval(Start(pages, t.line, t.line.addr))
+      done  == TLCEval(Walk(pages, t.line, start.by, start.at, FALSE))
       title == At(Doc(t), Here).title
       was   == At(pages.docs[done.at], done.from)
       a     == IF start.at = 0 THEN [addr |-> t.line.addr, from |-> title, at |-> Here, to |-> title, text |-> 0]
@@ -430,26 +449,30 @@ Joined ==
       pages == IF Part(mine) = Part(base) THEN theirs ELSE mine
   IN [files |-> pages.files, at |-> pages.at, relinks |-> mine.relinks \cup theirs.relinks, answers |-> mine.answers \cup theirs.answers,
       line |-> IF mine.line = base.line THEN theirs.line ELSE mine.line]
-(* Not merged here: a branch where the accepted silence was met, which goes with it; and one that still asks, where either holds
-   an answer. *)
+(* Not merged here: a branch where the accepted silence was met, which goes with it. *)
 Mergeable(c) ==
   LET t == commits[c].tree
-      j == TLCEval(Judge(t, c))
-  IN t.line.addr = 0 \/ t.at = Draft \/ "exchanged in one step" \in Limits
-     \/ /\ ~j.taken
-        /\ commits[Tip].tree.answers \cup commits[heads[Other]].tree.answers = {} \/ j.kind = "silent" \/ "a branch that asks is merged" \in Limits
+  IN t.line.addr = 0 \/ t.at = Draft \/ "exchanged in one step" \in Limits \/ ~Judge(t, c).taken
+(* git merges the moves file by union: a line that both sides wrote stands once in the merge, or twice. *)
+Added ==
+  LET base   == commits[Fork].tree.answers
+      theirs == commits[heads[Other]].tree.answers
+      N(set, a) == Cardinality(Copies(set, a))
+  IN UNION {{[a EXCEPT !.n = n] : n \in 1..N(tree.answers, a) + N(theirs, a) - N(base, a)} : a \in tree.answers \cup theirs}
 Land(kind) ==
   LET base == commits[Fork].tree
       theirs == commits[heads[Other]].tree
       c == Len(commits) + 1
       told == kind = "merge" \/ "a rewrite is not told" \notin Limits
       carried == Joined.line # NoLine /\ Joined.line.by \notin Above(Tip)
-      t == IF told \/ ~carried THEN Joined ELSE [Joined EXCEPT !.line.by = c]
+      T(all) == [Joined EXCEPT !.answers = all, !.line.by = IF told \/ ~carried THEN @ ELSE c]
   IN /\ Branches /\ Clean /\ Len(commits) < MaxCommits /\ Fork # heads[Other] /\ Mergeable(Tip) /\ Mergeable(heads[Other])
      /\ Part(tree) = Part(base) \/ Part(theirs) = Part(base)
      /\ tree.line = base.line \/ theirs.line = base.line
-     /\ commits' = Append(commits, [tree |-> t, first |-> Tip, second |-> IF told THEN heads[Other] ELSE 0])
-     /\ heads' = [heads EXCEPT ![on] = c] /\ tree' = t
+     /\ \E all \in {Joined.answers, Added} :
+          /\ commits' = Append(commits, [tree |-> T(all), first |-> Tip, second |-> IF told THEN heads[Other] ELSE 0])
+          /\ tree' = T(all)
+     /\ heads' = [heads EXCEPT ![on] = c]
      /\ UNCHANGED <<on, record, meant, acts>>
 
 (* `git merge --ff-only`: the branch had nothing of its own. *)
@@ -472,6 +495,15 @@ OneCommand       == Judged /\ Answer.kind = "asked" /\ Answer.why # "unbound" /\
                       LET t == TLCEval(Answered)
                           j == TLCEval(Judge(t, Tip))
                       IN j.why = "unbound" \/ (j.kind = "silent" /\ At(Doc(t), t.line.addr).id = meant)
+
+(* Where a branch brings an answer alone, to a question of the other one, the merge asks nothing: the title stands once there. *)
+AnswerLands ==
+  LET m == commits[Tip] IN
+    Clean /\ m.second # 0 =>
+      LET ours == commits[m.first].tree
+          t    == commits[m.second].tree
+      IN Judged /\ m.first \in Above(m.second) /\ t.answers # ours.answers /\ t.line = tree.line /\ Doc(t) = Doc(tree) /\ Doc(ours) = Doc(tree) /\ Judge(t, m.second).kind = "silent"
+            /\ Cardinality(With(Doc(tree), At(Doc(tree), tree.line.addr).title)) = 1 => Answer.kind # "asked"
 
 (* Where the two sides of a merge hold the line, and neither is asked, the merge asks nothing. *)
 Quiet(c) == LET t == commits[c].tree IN t.line.addr # 0 /\ t.at # Draft /\ Judge(t, c).kind = "silent"
