@@ -17584,13 +17584,15 @@ an older commit. The wanted ones come from a clone that holds every object.
 - **The one pack of a clone**, damaged near its start, in its middle and near its end, cut to two thirds, deleted with its
   index left; its index left empty, damaged or deleted; its `multi-pack-index` made of zeros from its middle, then whole:
   the same commands answer as with the pack, or `E-GIT`. So it is where a `git` first on `PATH` stops with status 139
-  and no word in place of a command that reads that pack.
+  and no word in place of a command that reads that pack, and in a clone whose ids are SHA-256, with an object taken away,
+  then with its one pack cut to two thirds.
 - **An object that no remote gives** is `E-GIT` too, in a partial clone whose remote is gone and in a `git clone
   --shared` of a partial clone.
 - **Nothing is remembered of it.** Once the object is there, a new engine that keeps the index gives the wanted answers,
   and so does the one that refused.
 - **A ref that git cannot read.** The file of `HEAD`'s branch, of the Default branch, of a Ledger and of a Scope's tip
-  is left empty, then holds a word. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
+  is left empty, then holds a word. `HEAD`, then its branch's file, holds `ref: refs/heads/../../config`, which leads out
+  of the refs. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
   where the staged tree and the working tree hold no configuration file and the commit of `HEAD`, its tree, or its
   `.tessera` tree, was taken away or left as an empty file. A repository with no commit yet, a detached `HEAD` and a
   remote's `HEAD` that names a pruned branch answer as before.
