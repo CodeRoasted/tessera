@@ -59,7 +59,7 @@ def counted(number: int, noun: str) -> str:
 
 def loosened_part(part: dict) -> str:
     """One part of what the change stops judging, as `check` prints it."""
-    said, files = f"{part['key']} {part['change']}", part.get("files")
+    said, files = part["key"] + ("" if part["change"].startswith(":") else " ") + part["change"], part.get("files")
     return said if files is None or part["key"] in NAMED_IN_THEIR_WORDS else f"{said} ({counted(len(files), 'file')})"
 
 

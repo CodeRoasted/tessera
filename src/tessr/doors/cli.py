@@ -5347,7 +5347,8 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
             if "first" in payload and payload["exit"] == EXIT_OK:
                 print(first_config_notice(payload["first"], colour.out))
             for notice in [*loosened_notices(payload, colour.out),
-                           *unregistered_notices(payload.get("unregistered", []), colour.out)]:
+                           *unregistered_notices(payload.get("unregistered", []), colour.out)] \
+                    if command == "check" else []:
                 print(notice)
             for item in payload.get("name_notices", []):
                 print("tessr: " + "\n".join(name_notice_lines(item, colour.out)))

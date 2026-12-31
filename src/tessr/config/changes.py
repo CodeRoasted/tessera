@@ -9,7 +9,7 @@ from typing import Any
 
 from ..foundation import deal
 from ..foundation.wire import CONFIGURATION_VERBS, REGISTRIES_FILE
-from .config import CANDIDATES_ALL, DIRECTORY, GLOBAL_KEY, GLOBAL_PREFIX, SCHEMA_VERSION
+from .config import CANDIDATES_ALL, DIRECTORY, GLOBAL_KEY, GLOBAL_PREFIX, REWRITTEN_LISTS, SCHEMA_VERSION, rewrite_prefix
 from .template import DEFAULT_TEMPLATE
 
 Documents = dict[str, dict[str, Any]]
@@ -109,6 +109,20 @@ def relocated_keys(was: Documents, now: Documents) -> list[str]:
     return sorted(key for key in before.keys() & after.keys() if _replaced(before[key], after[key]))
 
 
+def storage_moves(was: Documents, now: Documents) -> tuple[tuple[str, str], ...]:
+    """Each storage path that `now` changes, with the new one."""
+    before, after = storages(was), storages(now)
+    places = [(before[key].get("path"), after[key].get("path")) for key in sorted(before.keys() & after.keys())]
+    return tuple((old, new) for old, new in places if old and new and old != new)
+
+
+def item_moved(item: str, moves: tuple[tuple[str, str], ...]) -> str:
+    """The item of a list of `REWRITTEN_LISTS` as the storage moves rewrite it (UGD-7.1)."""
+    for old, new in moves:
+        item = rewrite_prefix(item, old, new)
+    return item
+
+
 def _kind(declaration: dict[str, Any]) -> Any:
     storage = declaration.get("storage")
     return storage.get("kind") if isinstance(storage, dict) else None
@@ -159,6 +173,9 @@ def changed(tree: str, was: Documents, now: Documents, holds_entry: Callable[[st
     relocates = [key for key in relocated_keys(was, now) if key not in redeclared]
     reforms = {key for key in kept - redeclared if _reformed(before[key], after[key])}
     old, new = flat(was[REGISTRIES_FILE]), flat(now[REGISTRIES_FILE])
+    for name in REWRITTEN_LISTS:
+        if isinstance(items := old.get(("citations", name)), list):
+            old["citations", name] = [item_moved(item, storage_moves(was, now)) for item in items]
     others = {_dotted(path) for path in old.keys() | new.keys() if old.get(path) != new.get(path)}
     whole = {("registries", key) for key in declares | removes} | {("schema",)}
     if global_key(now) in declares or global_key(was) in removes:

@@ -11,8 +11,9 @@ from ..documents.shapes import tightens
 from ..foundation import deal
 from ..foundation.slug import DEFAULT_POLICY
 from . import wildmatch
-from .config import (CANDIDATES_ALL, CANDIDATES_NAMED, CANDIDATES_NUMBERED, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, RELAXED, ROOT,
-                     STRICT, DesiredState, rewrite_prefix)
+from .changes import item_moved, storage_moves
+from .config import (CANDIDATES_ALL, CANDIDATES_NAMED, CANDIDATES_NUMBERED, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, REGISTRIES_FILE,
+                     RELAXED, ROOT, STRICT, DesiredState, rewrite_prefix)
 
 LISTS = (("citations", "exclude"), ("citations", "history"), ("citations", "debt"))
 """The lists that take files out of what is judged, from the one that judges least to the one that judges most."""
@@ -70,11 +71,6 @@ class _Moves:
             if origin != path and stood(origin):
                 return origin
         return self.files.get(path, path)
-
-    def rewritten(self, item: str) -> str:
-        for before, after in self.storages:
-            item = rewrite_prefix(item, before, after)
-        return item
 
 
 def _table(document: Any, *names: str) -> Table:
@@ -147,14 +143,23 @@ def _keys(was: Table, now: Table) -> Iterator[Less]:
             yield Less(base, "removed")
 
 
+def _listed(name: str, item: str, path: str) -> bool:
+    return path == item if name == "debt" else wildmatch.matches(item, path)
+
+
+def _taken(now: Table, path: str) -> tuple[tuple[str, str], str] | None:
+    """The first item of `LISTS` that takes the file at `path`, with its list."""
+    return next((((table, name), item) for table, name in LISTS for item in _items(_table(now, table), name)
+                 if _listed(name, item, path)), None)
+
+
 def _taken_by_citations(was: Table, now: Table, moves: _Moves, files: tuple[str, ...]) -> Iterator[Less]:
     judged_as_little: set[Any] = set()
     for table, name in LISTS:
-        judged_as_little |= {each for item in _items(_table(was, table), name) for each in (item, moves.rewritten(item))}
+        judged_as_little |= {each for item in _items(_table(was, table), name) for each in (item, item_moved(item, moves.storages))}
         for item in _items(_table(now, table), name):
             if item not in judged_as_little:
-                yield Less((table, name), f"+= {item}", tuple(
-                    path for path in files if (path == item if name == "debt" else wildmatch.matches(item, path))), item=item)
+                yield Less((table, name), f"+= {item}", tuple(path for path in files if _listed(name, item, path)), item=item)
 
 
 def _taken_by_storage(was: Table, now: Table, after: DesiredState, files: tuple[str, ...],
@@ -222,10 +227,15 @@ def judged_less(was: Table, now: Table, before: DesiredState | None, after: Desi
                   if key in _table(was, "registries") and _table(was, "registries", key, "storage") != new.get("storage")]
     else:
         left: dict[str, list[str]] = {}
+        entered: dict[tuple[tuple[str, str], str], list[str]] = {}
         for path in less.keys() - told:
+            if falls("citations")(path) and (list_item := _taken(now, path)) is not None:
+                entered.setdefault(list_item, []).append(path)
+                continue
             holder = _holder(before, origin(path)) or _holder(after, path)
             if holder is None or holder in _table(now, "registries"):
                 left.setdefault(holder or "", []).append(path)
+        named += [Less(at, f": {item}", tuple(sorted(paths)), item=item) for (at, item), paths in sorted(entered.items())]
         named += [Less(("registries", key, "storage") if key else ("citations",), "changed", tuple(sorted(paths)))
                   for key, paths in sorted(left.items())]
     return tuple(replace(part, judged_before=part.files is None or any(path in less and stood(origin(path)) for path in part.files))
@@ -233,9 +243,7 @@ def judged_less(was: Table, now: Table, before: DesiredState | None, after: Desi
 
 
 def moves_of(was: Table, now: Table, moved: Mapping[str, str] | None) -> _Moves:
-    places = [(_table(old, "storage").get("path"), _table(now, "registries", key, "storage").get("path"))
-              for key, old in sorted(_table(was, "registries").items())]
-    return _Moves(tuple((before, after) for before, after in places if before and after and before != after), moved or {})
+    return _Moves(storage_moves({REGISTRIES_FILE: was}, {REGISTRIES_FILE: now}), moved or {})
 
 
 @deal.ensure(lambda _: set(_.result) == {key for key, registry in _.after.registries.items() if registry.is_candidate(_.path)},

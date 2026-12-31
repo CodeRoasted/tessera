@@ -465,7 +465,7 @@ IGNORE_LIST_KEY, DIRECTIVE_KEY = "ignore", "tessr:ignore"
 
 def loosened_part(part: dict[str, Any]) -> str:
     """One part of `configuration.loosens` as `notice[config]` prints it (UGD-7.1.11)."""
-    said = f"{part['key']} {part['change']}"
+    said = part["key"] + ("" if part["change"].startswith(":") else " ") + part["change"]
     return said if part["files"] is None or part["key"] in (IGNORE_LIST_KEY, DIRECTIVE_KEY) \
         else f"{said} ({quantity(len(part['files']), 'file', 'files')})"
 
