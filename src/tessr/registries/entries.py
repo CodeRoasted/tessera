@@ -370,7 +370,7 @@ def _judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, in
             absent.append(row)
     if head is not None and not head.projected and head.commit:
         judgement.index = index
-        absent += _at_earlier_places(git, index, judgement, default or landing_commit(tree))
+        absent += _at_earlier_places(git, index, judgement, default or landing_commit(tree)) if not tree.scope else []
         judgement.elsewhere = _given_elsewhere(git, judgement, default or landing_commit(tree))
         for number in judgement.elsewhere:
             judgement.entries[number] = EntryState(head.row(number), registry.entry_id(number), PENDING, None)
@@ -408,7 +408,8 @@ def _judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, in
 
 def _at_earlier_places(git: Git, index: DerivedIndex, judgement: Judgement, default: str | None) -> list[Row]:
     """The rows of the entries that a new storage path moved away from their document (`moved_storage.earlier`), taken from the
-    place that it gives them, but for each whose document stays, which is bound there."""
+    place that it gives them, but for each whose document stays, which is bound there. A Scope's store holds its tip alone,
+    so its history says nothing of one (ADR-33.2.4)."""
     registry, recorded = judgement.registry, judgement.recorded
     judgement.earlier = moved_storage.earlier(
         git, index, judgement, default, lambda row, blob: _its_own(recorded, row, blob),
