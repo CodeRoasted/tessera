@@ -4,8 +4,8 @@ of the model is put to the same function in `test_identity_title_model_steps.py`
 
 from __future__ import annotations
 
-from functools import cache
-from itertools import product
+from functools import cache, partial
+from itertools import pairwise, product
 
 import pytest
 
@@ -73,6 +73,76 @@ def test_every_small_history_that_leaves_the_page_ends_where_the_rule_says():
 def test_every_small_history_whose_first_page_nothing_tells_is_asked_or_answered():
     # refs: AC-draft-5e7241-2
     assert agreed(small.untold()) == 56_644
+
+
+def test_two_sections_that_share_an_address_are_asked_about_where_it_is_cited_and_where_it_ends():
+    # refs: AC-draft-5e7241-2
+    count = 0
+    for versions, number in small.sharing():
+        held = [k for k, one in enumerate(versions[0].page) if one.address == number]
+        expected = small.said(versions, held[0] if len(held) == 1 else None, number) if held else ("absent",)
+        assert meanings.told(as_code(versions), number) == expected, (versions, number)
+        count += 1
+    assert count == 21 ** 3 * 17 * 2
+
+
+def test_two_versions_of_two_forms_are_compared_by_the_titles_that_both_leave():
+    # refs: AC-draft-5e7241-2, AC-280
+    """One of the two forms reads `D1. ` as a label; the pages of two versions, in either order."""
+    headings, count = ("D1. A", "D2. A", "A", "D1. B"), 0
+    pages = [held for size in (1, 2) for held in product(headings, repeat=size)]
+
+    def bare(heading: str) -> str:
+        return heading.rpartition(". ")[2]
+
+    def version(held: tuple[str, ...], form: str, other: str, answers=()):
+        own = [bare(one) if form == "labels" else one for one in held]
+        page = tuple(meanings.section(k, title, "x") for k, title in enumerate(own, 1))
+        return meanings.version(page, answers, form=form, titles={other: tuple(map(bare, held))})
+    for old, new in product(pages, repeat=2):
+        for forms in (("plain", "labels"), ("labels", "plain")):
+            before, after = (tuple(small.S(bare(one), "x", k) for k, one in enumerate(held, 1)) for held in (old, new))
+            for k in range(len(old)):
+                there = small.next_place(before, after, k)
+                got = meanings.told([version(old, *forms), version(new, *reversed(forms))], k + 1)
+                assert got == (("asks", 0, k) if there is None else ("stands", there)), (old, new, forms, k)
+                count += 1
+                if there is None:
+                    answers_by_the_titles_of_each_version(version(old, *forms), partial(version, new, *reversed(forms)), k)
+    assert count == 2 * 20 * (4 + 2 * 16)
+
+
+def answers_by_the_titles_of_each_version(asks, bringing, k: int) -> None:
+    """A line gives the two titles as each version's own form reads them, never as the two forms leave them."""
+    was, brings = asks.page[k], bringing()
+    theirs = [one.title for one in brings.page]
+    others = {title for one in (asks, brings) for held in one.titles.values() for title in held}
+    for place, title in product(range(len(theirs)), {*theirs, *others}):
+        for source in {was.title, *others}:
+            line = meanings.answer(k + 1, source, place + 1, title)
+            got = meanings.told([asks, bringing(answers=[line])], k + 1)
+            answers = source == was.title and theirs.count(title) == 1 and theirs[place] == title
+            assert got == (("stands", place) if answers else ("asks", 0, k)), (asks, brings, line)
+
+
+def test_the_answer_names_the_version_where_the_section_last_changed_its_address():
+    # refs: AC-draft-5e7241-2
+    """`Stands.moved`, by which the message names a commit: None where the Address never changed."""
+    seen = set()
+    for held in product(small.TINY, repeat=4):
+        for start in range(len(held[0])):
+            places = [start]
+            for old, new in pairwise(held):
+                if (there := small.next_place(old, new, places[-1])) is None:
+                    break
+                places.append(there)
+            if len(places) < len(held):
+                continue
+            moved = max((n for n in range(1, len(places)) if places[n] != places[n - 1]), default=None)
+            got = meanings.core().follow(tuple(as_code([small.V(one) for one in held])), meanings.address(start + 1))
+            assert (got.place, got.moved) == (places[-1], moved), (held, start)
+            seen.add(moved)
+    assert seen == {None, 1, 2, 3}
 
 
 def agreed(every) -> int:

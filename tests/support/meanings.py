@@ -2,16 +2,18 @@
 followed by its title*). The contract gives the rule, `Absent`, and that the function reads no git, no disk and no clock.
 The module, `tessr.citations.meaning`, and the names below are chosen here, in this one file: no test calls it another way.
 
-- `Section(address, title, text)`: `title` as the rule compares it, its link destinations masked, read through the Ledger's
-  `map`, without its label, `""` for none; `text` the body hash. A page is the tuple of its sections, in order.
+- `Section(address, title, text)`: `title` as the version's own form reads it, its link destinations masked, read through the
+  Ledger's `map`, without its label, `""` for none; `text` the body hash. A page is the tuple of its sections, in order.
 - `Answer(address, title, to, now, body)`: a `confirm` line, `to` its Address again, or a `section` line, `to` another
   Address of the page, the Entry's id, an Address of another Entry or `-`. `body` tells two lines apart, and no more.
-- `Version(page, answers, vouched)`: the lines that its Moves file holds, one written twice held twice; `vouched`, None but
-  at a merge, where it is asked once an answer of that version is needed, and never else.
+- `Version(page, answers, vouched, form, titles)`: the lines that its Moves file holds, one written twice held twice;
+  `vouched`, None but at a merge, where it is asked once an answer of that version is needed, and never else; `form`, a name
+  of the Document form that the version declares; `titles`, for the form of each neighbour that declares another, the title
+  of each section of the page without what either form reads as a label.
 - `step(old, new, place)`: the place in `new` of the section at `place` in `old`, None where nothing tells.
-- `follow(versions, address)`: `Stands(place)`, its place in the last page; `Asks(version, place)`, the version that asks and
-  its place there, None where the page is not told; `Left(to)`, where a `section` line ends it out of the page; or an
-  `Absent`. The page of the first version alone can be an `Absent` or an `Untold`.
+- `follow(versions, address)`: `Stands(place, moved)`, its place in the last page, and the version at which it last changed its
+  Address, None if it never did; `Asks(version, place)`, the version that asks and its place there, None where the page or
+  the section is not told; `Left(to)`, where a `section` line ends it out of the page; or an `Absent`. The page of the first version alone can be an `Absent` or an `Untold`.
 - `page(files, came)`: which file of an old commit was the page, `files` each with whose the record says it is, `came` those
   that a merge brought in: `Found(path)`, `Absent(proof)` or `Untold(files)`.
 - `vouched(page, parents)`: whether an answer counts at the merge whose page is `page`. `parents`: for each parent that
@@ -49,8 +51,9 @@ def answer(number: int, title: str, to: int | str, now: str, body: str = "") -> 
     return core().Answer(address(number), title, address(to), now, body)
 
 
-def version(page: Any, answers: Iterable[Any] = (), vouched: Callable[[], bool] | None = None) -> Any:
-    return core().Version(page, tuple(answers), vouched)
+def version(page: Any, answers: Iterable[Any] = (), vouched: Callable[[], bool] | None = None, form: str = "",
+            titles: Mapping[str, tuple[str, ...]] | None = None) -> Any:
+    return core().Version(page, tuple(answers), vouched, form, titles or {})
 
 
 def told(versions: Sequence[Any], number: int) -> tuple:

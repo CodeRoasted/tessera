@@ -59,12 +59,17 @@ def next_place(old: tuple[S, ...], new: tuple[S, ...], k: int) -> int | None:
     return None
 
 
+def shared(page: tuple[S, ...], k: int) -> bool:
+    """Whether another section has the Address of the section at place `k`."""
+    return sum(one.address == page[k].address for one in page) > 1
+
+
 def said(versions: list[V], k: int | None, number: int = 1) -> tuple:
     """What `support.meanings.told` answers of the section at place `k` of the first version; where that one is not told, of the
     Citation of `number`."""
-    if len(versions) == 1:
-        return ("stands", k) if k is not None else ("asks", 0, None)
     first = versions[0].page
+    if len(versions) == 1:
+        return ("asks", 0, k) if k is None or shared(first, k) else ("stands", k)
 
     def rest(n: int, at: int) -> tuple:
         word, *more = said(versions[n:], at)
@@ -129,6 +134,16 @@ def leaving() -> Iterator[tuple[list[V], int]]:
             for one in LEAVING:
                 yield [V(p), V(q, (one,))], k
                 yield from (([V(p), V(q, (one, other))], k) for other in (*LINES, *LEAVING) if other != one)
+
+
+def sharing() -> Iterator[tuple[list[V], int]]:
+    """Two versions whose sections can share an Address, the second with one answer at most, then a third with none; for each Address."""
+    held = [S(title, "x", address) for title, address in product("AB", (1, 2))]
+    some = [page for size in range(3) for page in product(held, repeat=size)]
+    for p, q, r in product(some, repeat=3):
+        for x in [(), *((line,) for line in LINES)]:
+            for number in (1, 2):
+                yield [V(p), V(q, x), V(r, x)], number
 
 
 def untold() -> Iterator[tuple[list[V], int]]:

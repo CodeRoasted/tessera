@@ -24,7 +24,7 @@ EDITS = ("insert", "remove", "retitle", "reword")
 ANSWERS = ("insert", "retitle", "answer")
 ALONE = {  # the bounds, then the count of states with one act fewer, and with all of them
     "answers": (Bounds(("stubs",), (1, 2, 3), (*EDITS, "back", "answer"), 4, 3, old=True), 66_282, 1_009_126),
-    "answers-not-told": (Bounds(("stubs",), (1, 3), ("insert", "head", "answer"), 6, 3, ("a", "b")), 61_734, 159_140),
+    "answers-not-told": (Bounds(("stubs",), (1, 3), ("insert", "head", "answer"), 6, 3, ("a", "b")), 61_548, 158_330),
     "drafts": (Bounds(("stubs",), (1, 2, 3), (*EDITS, "head"), 4, 3, ("a", "b"), drafted=True), 47_776, 860_122),
     "known": (Bounds(("stubs",), (1, 3), ("insert", "remove", "retitle", "head"), 4, 3, ("a", "b"), stranger="known"),
               23_364, 316_340),
@@ -79,7 +79,7 @@ class Code:
         commits = self.state.commits
         if not commit or not commits[commit - 1].second:
             return None
-        parents = [(self.page(commits[p - 1].tree.doc), lambda p=p: self.says(commits[p - 1].tree, p)[0] != SILENT)
+        parents = [(self.page(commits[p - 1].tree.doc), lambda p=p: self.says(commits[p - 1].tree, p)[0] == ASKED)
                    for p in self.of.held(commit, line)]
         return lambda: meanings.core().vouched(self.page(commits[commit - 1].tree.doc), parents)
 
@@ -142,14 +142,12 @@ def test_the_code_keeps_each_promise_of_the_model_in_every_state(bounds, states)
         if not tree.line.addr or tree.at == DRAFT or question in met:
             continue
         met.add(question)
-        code, expected = Code(bounds, state), model.judge(bounds, state, as_read=True)
+        code, expected = Code(bounds, state), model.judge(bounds, state)
         kind, to = said = code.says(tree, state.tip)
         assert said == (expected.kind, expected.to), state
         found[kind] += 1
         spot = model.here(state)
-        if model.judge(bounds, state)[:2] != said:
-            found["bytes alike"] += 1
-        elif not expected.taken and kind != ASKED:
+        if not expected.taken and kind != ASKED:
             assert spot == (to or tree.line.addr), state
         if kind == ASKED and spot and not expected.taken and "answer" in bounds.kinds and (after := code.answered()):
             assert code.says(after, state.tip) == (SILENT, 0), state

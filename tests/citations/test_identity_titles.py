@@ -276,6 +276,44 @@ def test_a_section_edited_in_the_commit_that_declares_its_label_is_followed(worl
         address: ("E-CITE-STALE", new) for address, new in expected.items()}
 
 
+def test_two_sections_that_shared_an_address_are_asked_about_and_the_line_older_than_that_is_not(world):
+    # refs: AC-378
+    def page(errors: int, limits: int) -> str:
+        return (f"# First\n\n## 1. Context\n\nBody.\n\n## {errors}. Errors\n\nText one.\n\n"
+                f"## {limits}. Limits\n\nText two.\n")
+
+    def landed(text: str) -> None:
+        """What git takes with no hook."""
+        write_lf(repo / FIRST, text)
+        world.git(repo, "add", "-A")
+        world.git(repo, "commit", "-q", "--no-verify", "-m", "change the page")
+
+    def judged() -> list[dict]:
+        listed = world.tessr(repo, "check", "--tree", "HEAD", "--json").json()["errors"]
+        return [error for error in listed if error["location"].startswith(NOTES)]
+    repo = cited(world, page(2, 3), "DEC-1.2")
+    notes = (repo / NOTES).read_text("utf-8")
+    write_lf(repo / NOTES, notes + "Written beside two: DEC-1.2.\n")
+    landed(page(2, 2))
+    landed(page(2, 3))
+    [found] = judged()
+    assert (found["code"], found["location"]) == ("E-CITE-HISTORY", f"{NOTES}:3:21"), found
+    assert "where two sections held DEC-1.2" in found["message"], found
+    confirm(world, repo, "DEC-1.2")
+    world.commit_all(repo, "answer")
+    assert judged() == []
+
+    landed(page(3, 3))
+    both = judged()
+    assert [error["code"] for error in both] == ["E-CITE-IDENTITY"] * 2, both
+    assert all(error["next"].startswith(f"repair the form at {FIRST}:") for error in both), both
+    cites = (repo / NOTES).read_bytes()
+    world.tessr(repo, "fix")
+    assert (repo / NOTES).read_bytes() == cites
+    landed(page(3, 4))
+    assert [(error["code"], error["expected"]) for error in judged()] == [("E-CITE-STALE", "DEC-1.3")] * 2
+
+
 @pytest.mark.parametrize("ending", ["\r\n", "\r"], ids=["CR LF", "bare CR"])
 def test_line_endings_are_no_change_of_a_text(world, ending):
     # refs: AC-185

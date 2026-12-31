@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 from support.world import REPO
 
-RULES = "41700a53e67d3351625c142ffad784af09bfb2f1fd263b6bf9635c4e8ea57a97"
+RULES = "e29eca1e534a6d37d04eeef81b017e8c7bbba9c29a6f7d770ea804f0362530c2"
 DRAFT = "draft"
 FOUND, ABSENT, UNTOLD = "found", "absent", "not told"
 OURS, ANOTHERS, NOBODYS = "ours", "another's", "nobody's"
@@ -241,11 +241,10 @@ def seen(doc: Doc) -> tuple[tuple[int, int], ...]:
     return tuple((s.title, s.text) for s in doc.secs)
 
 
-def onward(old: Doc | None, new: Doc, k: int, as_read: bool = False) -> int:
-    """`as_read` compares two pages by what a reader can read of their sections, where the model compares the whole."""
+def onward(old: Doc | None, new: Doc, k: int) -> int:
     if old is None or at(old, k) is None:  # it never held a section
         return k if old == new else 0
-    if seen(old) == seen(new) if as_read else old == new:
+    if seen(old) == seen(new):
         return k
     s, n = at(old, k), at(new, k)
     stands = titled(new, s.title)
@@ -276,8 +275,8 @@ def ends(answers: set[Answer], node: tuple[int, int], doc: Doc) -> set[int]:
 class Judge:
     """The model's `Judge` over the commits of one state."""
 
-    def __init__(self, b: Bounds, commits: tuple[Commit, ...], record: Record, as_read: bool = False):
-        self.b, self.commits, self.record, self.as_read = b, commits, record, as_read
+    def __init__(self, b: Bounds, commits: tuple[Commit, ...], record: Record):
+        self.b, self.commits, self.record = b, commits, record
 
     def held(self, c: int, cited: Line) -> list[int]:
         """The parents of the merge `c` that hold the line; none for a commit that is no merge."""
@@ -286,8 +285,8 @@ class Judge:
 
     def vouched(self, c: int, cited: Line) -> bool:
         held = self.held(c, cited)
-        quiet = [p for p in held if self(self.commits[p - 1].tree, p).kind == SILENT]
-        return quiet == held or any(self.commits[p - 1].tree.doc == self.commits[c - 1].tree.doc for p in quiet)
+        quiet = [p for p in held if self(self.commits[p - 1].tree, p).kind != ASKED]
+        return quiet == held or any(seen(self.commits[p - 1].tree.doc) == seen(self.commits[c - 1].tree.doc) for p in quiet)
 
     def told(self, found: Pages, cited: Line, i: int, node: tuple[int, int]) -> tuple[int, int]:
         for s in range(i + 1, len(found.docs)):
@@ -336,7 +335,7 @@ class Judge:
         taken = False
         while 0 <= i < len(found.docs) - 1:
             old, new = found.docs[i], found.docs[i + 1]
-            there = onward(old, new, k, self.as_read)
+            there = onward(old, new, k)
             if there:
                 taken = taken or self.takes(old, new, at(old, k), at(new, there))
                 i, k = i + 1, there
@@ -355,12 +354,13 @@ class Judge:
             return any(s.id == one and s.title == was.title and (not text or s.text == was.text) for s in doc.secs)
         return was is not None and was.id == self.meant != now.id and now.title == was.title and (
             not same(old, now.id, False) and not same(new, self.meant, False)
-            or now.text == was.text and not same(old, now.id, True) and not same(new, self.meant, True))
+            or now.text == was.text and not same(old, now.id, True) and not same(new, self.meant, True)
+            or seen(old) == seen(new))
 
 
-def judge(b: Bounds, s: State, tree: Tree | None = None, as_read: bool = False) -> Verdict:
+def judge(b: Bounds, s: State, tree: Tree | None = None) -> Verdict:
     """What the rule says of the tree of `s`, or of `tree` in its place."""
-    one = Judge(b, s.commits, s.record, as_read)
+    one = Judge(b, s.commits, s.record)
     one.meant = s.meant
     return one(tree or s.tree, s.tip)
 
@@ -388,7 +388,7 @@ def answered(b: Bounds, s: State) -> Tree:
     was = at(known.docs[done.at], done.place) if done.at >= 0 and known.docs[done.at] else None
     line = ((t.line.addr, title, spot, title, 0) if done.at < 0
             else (done.place, was.title, spot, title, was.text) if was else (done.place, 0, spot, title, 99))
-    held = {a.n for a in t.answers.union(*known.said) if a[:5] == line}
+    held = {a.n for a in t.answers.union(*known.said[max(done.at, 0):]) if a[:5] == line}
     return t._replace(answers=t.answers | {Answer(*line, n) for n in range(1, len(held) + 2)},
                       line=t.line if spot == t.line.addr else Line(spot))
 
