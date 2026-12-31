@@ -313,15 +313,15 @@ def test_no_line_of_two_that_conflict_is_an_answer(world):
 
 def test_one_page_read_in_two_forms_is_two_histories(world):
     # refs: AC-280, ADR-6.2
-    """The label and the Anchor of each section are crossed: `DEC-1.D1` is `One` by its label, `Two` by its Anchor. Two branches
-    hold the same texts, each in its form, and one engine judges both."""
+    """The label and the Anchor of each section are crossed: `DEC-1.D1` is `One` by its label, `Two` by its Anchor. `main` holds
+    the texts in one form; then, begun again from its first commit, the same texts in the other. One index serves both."""
     def page(title: str) -> str:
         return f"# First\n\n## D1. {title} {{#D2}}\n\nText one.\n\n## D2. Two {{#D1}}\n\nText two.\n"
     repo = local_repo_with(world, {FIRST: page("One")}, PLAIN, adopt=("docs/dec",))
-    found = {}
+    first, found = world.git(repo, "rev-parse", "HEAD").strip(), {}
     labelled = NUMBERED.replace('shape = "number"', 'shape = "code"')
-    for form in (PLAIN, labelled):
-        world.git(repo, "switch", "-q", "-c", f"side-{len(found)}", "main")
+    for form in (labelled, PLAIN):
+        world.git(repo, "reset", "-q", "--hard", first)
         world.write_config(repo, form, remote="")
         for path, text in ((NOTES, "It is DEC-1.D1.\n"), (FIRST, page("Uno"))):
             write_lf(repo / path, text)
