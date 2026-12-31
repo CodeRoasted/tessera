@@ -142,6 +142,19 @@ def test_ac395_a_file_not_read_whole_is_listed_and_named_wherever_it_is_and_land
         (item["location"].split(":")[0], item["found"]) for item in judged["debt"]}, judged
 
 
+def test_ac395_a_debt_file_not_read_whole_is_told_no_growth(world, tmp_path):
+    # refs: AC-395, AC-389
+    """Three that are debt already and cite the Registry declared, beside `notes.md`, whose growth is told."""
+    texts = {"deep.md": "> " * 40 + "One.\n\nSPEC-6.\n", "merge.md": "<<<<<<< a\nSPEC-6.\n=======\nTwo.\n>>>>>>> b\n",
+             "raw.md": "SPEC-6.\n\0\n"}
+    listed = ", ".join(f'"{path}"' for path in sorted([*texts, "notes.md"]))
+    remote = world.seeded_remote(REGISTRIES.replace('debt = ["notes.md"]', f"debt = [{listed}]"), {**FILES, **texts})
+    clone = declaring_clone(world, tmp_path, "unread-growth", remote)
+    planned = world.tessr(clone, *DECLARE, "--plan", "--json").json()
+    assert planned["grown"] == [{"path": "notes.md", "added": 1, "before": 1, "after": 2}], planned["grown"]
+    assert [item["path"] for item in planned["debt"]["unread"]] == sorted(texts), planned["debt"]
+
+
 OPTIONS = {"--debt": "README.md", "--fix": "README.md", "--history": "docs/**", "--exclude": "docs/**"}
 DROPPED = ("run it again without --debt, --fix, --history and --exclude: each file that holds a finding is kept as debt; to "
            "leave a folder out, or to keep it as history (read, never judged), then add a pattern to citations.exclude or "
