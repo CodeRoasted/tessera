@@ -1886,7 +1886,7 @@ def test_check_judges_file_registries(world):
                                                   ("E-CITE-STALE", "docs/plan.md:1:5"),
                                                   ("E-CITE-SECTION", "docs/plan.md:1:29"),
                                                   ("E-ENTRY-UNREGISTERED", "docs/wip.md:15:4")]), staged.err
-    assert "your change moves unchanged to WIP-1.state.status" in staged.err, staged.err
+    assert "your change moves to WIP-1.state.status" in staged.err, staged.err
     worktree = check(world, repo, "--tree", "worktree")
     assert ("E-ENTRY-UNREGISTERED", "docs/wip.md:15:4") not in located(worktree), "the working tree allows unregistered rows"
 
@@ -1928,7 +1928,7 @@ def test_identity_follows_a_heading_row_across_commits(world):
     world.commit_all(repo, "reorder the rows")
     result = check(world, repo, "--tree", "HEAD")
     assert (result.code, located(result)) == (1, [("E-CITE-STALE", "docs/plan.md:1:5")]), result.err
-    assert f"which commit {moved[:12]} (Test) moved unchanged to WIP-1.state.status" in result.err, result.err
+    assert f"which commit {moved[:12]} (Test) moved to WIP-1.state.status" in result.err, result.err
 
 
 SCHEMA_LINE = re.compile(r"^schema = \d+$", re.MULTILINE)

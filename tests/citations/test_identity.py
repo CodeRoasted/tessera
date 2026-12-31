@@ -551,7 +551,7 @@ def test_ac60_messages(world):
     assert removed[at].startswith("tessr: error[E-CITE-IDENTITY]: docs/plan.md:5:25: DEC-3.d4 cites "), staged.err
     assert removed[at + 1] == ("  next: if the section moved: tessr fix renumber --plan DEC-3.d4=<its new address>; "
                                "if it was taken out: take this citation out"), "a removed node cannot be confirmed"
-    assert ('docs/plan.md:5:6: DEC-3.decision cites "Decision", which your change moves unchanged to '
+    assert ('docs/plan.md:5:6: DEC-3.decision cites "Decision", which your change moves to '
             'DEC-3.outcome.decision; expected DEC-3.outcome.decision, found DEC-3.decision.') in staged.err, staged.err
     assert "  next: tessr fix\n" in staged.err
     for item in staged.err.splitlines()[::2]:

@@ -332,13 +332,14 @@ def test_two_sections_that_shared_an_address_are_asked_about_and_the_line_older_
     world.commit_all(repo, "answer")
     assert judged() == []
 
-    landed(page(3, 3))
-    both = judged()
-    assert [error["code"] for error in both] == ["E-CITE-IDENTITY"] * 2, both
-    assert all(error["next"].startswith(f"repair the form at {FIRST}:") for error in both), both
     cites = (repo / NOTES).read_bytes()
-    world.tessr(repo, "fix")
-    assert (repo / NOTES).read_bytes() == cites
+    for text, code in ((page(3, 3), "E-CITE-SECTION"), (page(3, 3) + "\n## 2. New\n\nText three.\n", "E-CITE-IDENTITY")):
+        landed(text)
+        both = judged()
+        assert [error["code"] for error in both] == [code] * 2, both
+        assert all(error["next"].startswith(f"repair the form at {FIRST}:") for error in both), both
+        world.tessr(repo, "fix")
+        assert (repo / NOTES).read_bytes() == cites
     landed(page(3, 4))
     assert [(error["code"], error["expected"]) for error in judged()] == [("E-CITE-STALE", "DEC-1.3")] * 2
 

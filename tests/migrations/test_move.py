@@ -545,7 +545,7 @@ def test_ac126_a_section_rewritten_in_the_step_that_changes_the_kind_keeps_its_c
 def test_ac126_a_section_moved_in_the_step_that_changes_the_kind_is_followed_by_r1(world):
     """`## Alpha {#a}` holds `### Alpha detail`; one commit makes `acceptance` one file and renames the anchor `{#a}`
     to `{#first}`: the section, its title and its rooted body unchanged, is followed by R1 to its new Address, and
-    `CRIT-14.a` is `E-CITE-STALE`, "moved unchanged to CRIT-14.first". Compared as written, its body shifted by the
+    `CRIT-14.a` is `E-CITE-STALE`, "moved to CRIT-14.first". Compared as written, its body shifted by the
     change of kind would match no node, and the Citation would break."""
     alpha = AC_14.replace("Alpha body.\n", "Alpha body.\n\n### Alpha detail\n\nMore.\n")
     repo = criteria_repo(world, "kind-anchor", {"docs/acceptance/CRIT-14.md": alpha})
@@ -559,7 +559,7 @@ def test_ac126_a_section_moved_in_the_step_that_changes_the_kind_is_followed_by_
     world.git(repo, "commit", "-q", "--no-verify", "-m", "acceptance becomes one file, its anchor renamed")
     step = world.git(repo, "rev-parse", "HEAD")
     assert verdicts(world, repo, "HEAD") == [
-        ("E-CITE-STALE", "notes.md:3:5", f'CRIT-14.a cites "Alpha", which commit {step[:12]} (Test) moved unchanged to '
+        ("E-CITE-STALE", "notes.md:3:5", f'CRIT-14.a cites "Alpha", which commit {step[:12]} (Test) moved to '
                                          "CRIT-14.first")]
 
 
@@ -964,7 +964,7 @@ def test_ac126_a_section_unchanged_at_its_address_in_the_step_that_changes_the_k
     `CRIT-14.twin-2`. One commit makes `acceptance` one file and puts `### Preface` before `### Alpha`; a later one
     renames the first twin in place, so the second's Address becomes `CRIT-14.twin`. In the change of kind the second
     twin, its rooted body unchanged, stays the node at its Address, and the Citation is `E-CITE-STALE`, "moved
-    unchanged to CRIT-14.twin". Compared as written, its body shifted by the change of kind, it is no node unchanged
+    to CRIT-14.twin". Compared as written, its body shifted by the change of kind, it is no node unchanged
     at its Address: R1 then finds two copies, and the slot it held, shifted by the preface, holds another node, so
     the lineage would break there."""
     twins = AC_14 + "\n## Twin\n\nSame.\n\n### Inner\n\nIn.\n\n## Twin\n\nSame.\n\n### Inner\n\nIn.\n"
@@ -982,7 +982,7 @@ def test_ac126_a_section_unchanged_at_its_address_in_the_step_that_changes_the_k
     write_lf(one, one.read_text("utf-8").replace("### Twin\n", "### Twin one\n", 1))
     step = world.commit_all(repo, "the first twin renamed in place")
     assert [verdict for verdict in verdicts(world, repo, "HEAD") if verdict[1].startswith("twins.md")] == [
-        ("E-CITE-STALE", "twins.md:3:5", f'CRIT-14.twin-2 cites "Twin", which commit {step[:12]} (Test) moved unchanged '
+        ("E-CITE-STALE", "twins.md:3:5", f'CRIT-14.twin-2 cites "Twin", which commit {step[:12]} (Test) moved '
                                          "to CRIT-14.twin")]
 
 
@@ -1010,7 +1010,7 @@ def test_ac126_a_row_form_level_change_renaming_a_section_in_the_same_step_is_fo
     rows = demoted(text[text.index("## CRIT-1 "):]).replace("#### Beta\n", "#### Outcome\n\n##### Beta\n", 1)
     write_lf(one, "# Acceptance criteria\n\n## All\n\n" + rows)
     world.git(repo, "add", "-A")
-    expected = 'CRIT-14.beta cites "Beta", which {} unchanged to CRIT-14.outcome.beta'
+    expected = 'CRIT-14.beta cites "Beta", which {} to CRIT-14.outcome.beta'
     staged = [v for v in verdicts(world, repo, "staged") if v[1] == "notes.md:3:16"]
     assert staged == [("E-CITE-STALE", "notes.md:3:16", expected.format("your change moves"))], staged
     step = world.commit_all(repo, "rows a level down, beta put under a heading")
@@ -1106,7 +1106,7 @@ def test_ac126_a_row_syntax_change_renaming_a_section_in_the_same_step_is_follow
     write_lf(one, re.sub(r"(?m)^## (CRIT-\d+) — ", r"## \1: ", one.read_text("utf-8")).replace(
         "### Beta\n", "### Outcome\n\n#### Beta\n", 1))
     world.git(repo, "add", "-A")
-    expected = 'CRIT-14.beta cites "Beta", which {} unchanged to CRIT-14.outcome.beta'
+    expected = 'CRIT-14.beta cites "Beta", which {} to CRIT-14.outcome.beta'
     staged = [v for v in verdicts(world, repo, "staged") if v[1] == "notes.md:3:16"]
     assert staged == [("E-CITE-STALE", "notes.md:3:16", expected.format("your change moves"))], staged
     step = world.commit_all(repo, "the row syntax changed, beta put under a heading")
@@ -1133,7 +1133,7 @@ def test_ac282_a_prefix_change_in_a_file_registry_keeps_its_rows_timeline(world)
     write_lf(one, re.sub(r"(?m)^(#+) CRIT-", r"\1 REQ-", one.read_text("utf-8")).replace(
         "### Beta\n", "### Outcome\n\n#### Beta\n", 1))
     world.git(repo, "add", "-A")
-    expected = 'REQ-14.beta cites "Beta", which {} unchanged to REQ-14.outcome.beta'
+    expected = 'REQ-14.beta cites "Beta", which {} to REQ-14.outcome.beta'
     staged = [v for v in verdicts(world, repo, "staged") if v[1] == "early.md:3:5"]
     assert staged == [("E-CITE-STALE", "early.md:3:5", expected.format("your change moves"))], staged
     step = world.commit_all(repo, "prefix REQ, beta put under a heading")
@@ -1188,7 +1188,7 @@ def test_ac282_a_row_id_rewritten_in_a_former_prefix_keeps_its_rows_timeline(wor
     for judgement in ("cold", "warm"):
         found = [v for v in verdicts(world, repo, "HEAD") if v[1] == "early.md:3:5"]
         assert found == [("E-CITE-STALE", "early.md:3:5", f'REQ-14.beta cites "Beta", which commit {step[:12]} (Test) '
-                          'moved unchanged to REQ-14.outcome.beta')], f"{judgement}: {found}"
+                          'moved to REQ-14.outcome.beta')], f"{judgement}: {found}"
 
 
 def file_registry_committed(world, name: str) -> Path:
@@ -1226,7 +1226,7 @@ def test_ac282_a_prefix_no_converge_recorded_keeps_its_rows_timeline(world):
     step = world.commit_all(repo, "prefix REQ, beta put under a heading")
     found = [v for v in verdicts(world, repo, "HEAD") if v[1] == "early.md:3:5"]
     assert found == [("E-CITE-STALE", "early.md:3:5", f'REQ-14.beta cites "Beta", which commit {step[:12]} (Test) '
-                      'moved unchanged to REQ-14.outcome.beta')], found
+                      'moved to REQ-14.outcome.beta')], found
 
 
 def test_ac282_a_branch_s_row_in_a_former_prefix_is_its_entry_s_by_number(world):
@@ -1295,7 +1295,7 @@ def test_ac282_a_row_form_change_crossed_finds_a_row_written_in_a_former_prefix(
     step = world.commit_all(repo, "rows a level down, beta put under a heading")
     found = [v for v in verdicts(world, repo, "HEAD") if v[1] == "early.md:3:5"]
     assert found == [("E-CITE-STALE", "early.md:3:5", f'REQ-14.beta cites "Beta", which commit {step[:12]} (Test) '
-                      'moved unchanged to REQ-14.outcome.beta')], found
+                      'moved to REQ-14.outcome.beta')], found
 
 
 # -- AC-290: a plan says would, a write says what it did ---------------------------------------------------------
