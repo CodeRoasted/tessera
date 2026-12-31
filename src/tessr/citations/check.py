@@ -112,7 +112,7 @@ from .directives import FIXTURE_CLAUSE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NE
 from .held import Held
 from .links import Untracked, judge_links, unjudged
 from .rewritten import Rewriting, Told
-from .unnumbered import Unnumbered, added, asked_of, questions, states_no_number, stood_before
+from .unnumbered import OF_SEVERAL_UNBOUND, OF_THE_UNBOUND, Unnumbered, added, asked_of, questions, states_no_number, stood_before
 from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
                          superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_found, vacant_next)
@@ -2478,11 +2478,11 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if not entries:
             return adopt
         if len(entries) == 1 and judgement.lines.get(entries[0].row.number, member) != member:
-            return f"if it is that entry: {moving.LINE_ELSEWHERE_NEXT}; if it is a new document: {adopt}"
+            return f"{OF_THE_UNBOUND}{moving.LINE_ELSEWHERE_NEXT}; if it is a new document: {adopt}"
         if len(entries) == 1:
-            return f"if it is that entry: {command('tessr relink', [entries[0].entry_id, member])}; if it is a new document: {adopt}"
+            return f"{OF_THE_UNBOUND}{command('tessr relink', [entries[0].entry_id, member])}; if it is a new document: {adopt}"
         listed = ", ".join(entry.entry_id for entry in entries)
-        return (f"if it is one of the unbound entries {listed}: {command('tessr relink', [Blank('<its id>'), member])}; if it is a new document: "
+        return (f"{OF_SEVERAL_UNBOUND}{listed}: {command('tessr relink', [Blank('<its id>'), member])}; if it is a new document: "
                 f"{adopt}")
 
     places = Places(entry.row for entry in judgement.entries.values() if entry.state == REMOVED)

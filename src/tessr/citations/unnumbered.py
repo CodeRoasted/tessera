@@ -23,6 +23,8 @@ from ..registries.trees import CommitTree, Tree
 NAMED_AT_MOST = 3
 """The most files that one adoption names: more are named by their folder."""
 SAME_COMMIT = ", in the same commit"
+OF_THE_UNBOUND, OF_SEVERAL_UNBOUND = "if it is that entry: ", "if it is one of the unbound entries "
+"""How the choice of a file beside the unbound Entries of its Registry begins (ADR-26.2.24.7)."""
 
 
 @dataclass(frozen=True)
@@ -44,10 +46,11 @@ def states_no_number(registry: Registry, judgement: Judgement, member: str) -> b
 
 
 def asked_of(registry: Registry, judgement: Judgement, member: str, error: Diagnostic) -> bool:
-    """Whether `error`, the finding on the candidate `member`, leaves open that it is no record: it states no number, and no
-    other proof says whose document it is."""
+    """Whether `error`, the finding on the candidate `member`, leaves open that it is no record: it states no number, and
+    nothing but an unbound Entry of its Registry says whose document it may be (ADR-26.2.24.7)."""
     return states_no_number(registry, judgement, member) and member not in judgement.moved_files \
-        and member not in judgement.seconds and (error.next == adoption(member) or error.next.startswith("if "))
+        and member not in judgement.seconds \
+        and (error.next == adoption(member) or error.next.startswith((OF_THE_UNBOUND, OF_SEVERAL_UNBOUND)))
 
 
 def stood_before(git: Git, index: DerivedIndex, tree: Tree, compared: Compared | None) -> Callable[[Registry, str], bool]:
