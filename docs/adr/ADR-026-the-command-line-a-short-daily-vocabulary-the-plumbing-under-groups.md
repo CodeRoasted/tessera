@@ -2998,12 +2998,16 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       .tessera/registries.toml` with no table. A file that `include` lists reads `take "index.md" out of include under
       […]`. The item is the file's path below the storage path, as a pattern that matches it alone. `, in the same
       commit` goes where the file is refused.
+    - **Where the key is not written plainly, it is named in full**: `set registries.adr.storage.exclude to ["x.md"] in
+      .tessera/registries.toml`, or `add "x.md" to registries.adr.storage.exclude in …` where the list exists. Written
+      plainly means that the lines of the file hold `path` once, and the asked key as often as a TOML reader finds it,
+      each a bare key under a bare header. Comments, blanks round `=` and a list on several lines change nothing.
     - **Several files take one line**: those that the notice tells, and more than three refused in one Registry, whose
       line stands under the last. `if all are records of adr: tessr adopt docs/adr --plan; if none is: add "notes/**" to
       exclude …; if some are: adopt those by name, and exclude the others`. The adoption names up to three files, else
       the folder. The exclusion names the one folder that holds them all where it holds no Entry, else up to three
-      files, else `add candidates = "named"` where the template names every Entry's file, else `add the path of each to
-      exclude`.
+      files, else `set candidates to "named"` where the template names every Entry's file, else `add the path of each to
+      exclude`. `set` is right whether the key is there or not.
     - **Where `adopt` waits for the change** (section 2.21), its condition says so: `if it is a record of adr, once this
       has landed: tessr adopt …`; for a refused file, `if it is a record of adr, land the change of
       registries.adr.storage without it, then add it back: git fetch origin && tessr adopt …`.

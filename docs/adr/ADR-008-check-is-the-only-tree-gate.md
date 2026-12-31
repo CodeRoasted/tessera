@@ -108,8 +108,8 @@ with, including on the commits that change the configuration itself.
       Citation of such a scope is unverified (ADR-33.2.9), and the notice below names the scope.
     - *What a number is*: a Registry's key is permanent, a prefix that another Ledger records is refused
       `E-CONVERGE-PREFIX`, and a Registry whose Ledger holds an active row is not taken away (section 2.6 of ADR-23).
-    - *How far back history is read*, `horizon.start` and `identity.baseline`: verified before the tree is judged with
-      them (ADR-6.2).
+    - *How far back history is read*, `horizon.start`, `identity.baseline` and the `identity.vouched` that waives the
+      check of a first baseline: verified before the tree is judged with them (ADR-6.2).
     - *Every act*: `mint`, `adopt`, `sync`, `retire` and convergence read the Desired state alone (ADR-1.2), its
       storage, first numbers, `reused` and `policy` among it.
   - **What the tree changes** is read against the commit where it left the Default branch: the merge base of the two,
@@ -121,10 +121,10 @@ with, including on the commits that change the configuration itself.
     to say which key is read where, what may stand beside it, and in which order a refused commit is split. A branch
     could then pass and turn the Default branch red at the merge, wherever one of those rules missed a case.
 - **What a change stops judging is told, never refused** (AC-draft-2b4b1f-1). `check` and the commit hook print one
-  notice, before the findings, on every tree but the Default branch's: `tessr: notice[config]: this change stops judging:
-  citations.exclude += drafts/** (3 files); registries.adr.check_links = false (12 files)`. It has no `next:` and changes no exit code. `--json` carries
-  it as `configuration.loosens`, each part with its key, its value, its files, the place where it is written and
-  `judged_before`.
+  notice, on standard output after the verdict (ADR-26.2.13), on every tree but the Default branch's: `tessr:
+  notice[config]: this change stops judging: citations.exclude += drafts/** (3 files); registries.adr.check_links =
+  false (12 files)`. It has no `next:` and changes no exit code. `--json` carries it as `configuration.loosens`, each
+  part with its key, its value, its files, the place where it is written and `judged_before`.
   - **`judged_before` says that the branch left judged it**: a file that stood in the commit where the branch left the
     Default branch, and that the configuration there judged, is judged less by this part. A file is known by its path,
     at the one that it had where its storage moves, and a file moved byte for byte is the one that stood (ADR-5.2). An
@@ -132,13 +132,16 @@ with, including on the commits that change the configuration itself.
     bears on every file: it is true. So a note excluded in the change that adds it is told, and has it false.
   - **The promise**: where `check` prints no such notice, every file that the configuration before the change judges is
     judged by the new one as much, by every arm, and so is every path where no file stands yet. Where a Registry
-    *lives* is no part of it: the stamp says `relocates <key>`. Nor are the two keys that say how far back history is
+    *lives* is no part of it: the stamp says `relocates <key>`. Nor are the keys that say how far back history is
     read: each has its own gate (above).
   - **A key is told unless it is known to judge no less.** Every key of the schema has one class:
-    - *silent*, since no verdict can read it: `schema`, `project.name`, `policy.*`, `mcp.*`, the titles, the
-      descriptions and `max_age`. The arms receive the configuration in a type that does not have these keys, so an arm
-      that reads one does not build. A key that the type has is told when it changes, unless a class below says less;
-    - *judged elsewhere*, by the first and the fourth items of the list above, and silent here;
+    - *silent*, since no verdict reads it: `project.name`, `policy.*`, `mcp.*`, the titles, the descriptions and
+      `max_age`. The arms are given a value of the configuration that does not hold these keys. No type checker runs
+      here, so nothing refuses an arm that is given the whole configuration: the tests change each silent key and
+      compare that value, then the findings of one tree. A key that the value holds is told when it changes, unless a
+      class below says less;
+    - *judged elsewhere*, and silent here: the first and the fourth items of the list above, and `schema` (the bump,
+      below);
     - *told when an item is added*: `citations.exclude`, `citations.history`, `citations.debt`, `links.untracked` and a
       Registry's `storage.exclude`. An item that moves to a list which judges more is silent: from `exclude` to
       `history`, or from either to `debt`;
@@ -146,7 +149,8 @@ with, including on the commits that change the configuration itself.
     - *told in one direction*: `check_links` set to `false`, `cite_policy` from `"strict"` to `"relaxed"`,
       `candidates = "named"`;
     - *told when it changes at all*: a prefix, a Document form, a Row form, `id_width`, `id_separator`,
-      `cite_separator`, `project.slugs`, `lifetime`, `reused`, `counter_start`, `project.scope`, a scope's table, a
+      `cite_separator`, `project.slugs`, `lifetime`, `reused`, `counter_start`, `project.scope`, a scope's table,
+      `global.key`, since the names are then read in another Ledger, a
       Registry or `[global]` taken away;
     - *a shape*: silent when it only tightens (below), else told;
     - *the rest of `storage`* is told by its files: those of the tree that were judged, at the path they had, and are
@@ -1094,7 +1098,7 @@ with, including on the commits that change the configuration itself.
 - AC-76 — No Ledger, no verdict
 - AC-draft-2b4b1f-1 — What a change stops judging is told in one notice, exact on files, and a silent change judges no less
 - AC-draft-2b4b1f-3 — A file with no number is refused where the change adds it, and told everywhere else
-- AC-draft-2b4b1f-4 — A new storage path never gives the place of an Entry to a file that stood there before
+- AC-draft-2b4b1f-4 — A new storage path moves an Entry's place, and never gives its number to another document
 - AC-119 — Judging a schema bump
 - AC-537 — The fetch during a schema bump in flight
 - AC-615 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number

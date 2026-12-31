@@ -17,19 +17,20 @@ command or tree; and `notice[sync]` (AC-288), printed by the same two on any bra
 and `notice[unfinished]` (AC-350), printed by `tessr check` on the working tree, and by no other tree; and
 `notice[debt]` (AC-389), printed by `tessr check` and the commit hook on a tree that has a base, on standard error with
 the findings, as `notice[unfinished]` is. `notice[config]: this change …` (AC-draft-2b4b1f-1, AC-draft-2b4b1f-3)
-is printed by `tessr check` in every tree but the Default branch's and by the commit hook, on standard output. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-628) and
-`notice[ledger]: <key>: this clone holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
-tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]: <key>: this clone holds no
-ledger of <key>: its numbers here only count the rows` (AC-660) by each command that gives such a number in
-text or finds none, and `… this answer reads the files alone, …` of the same criterion by `tessr check`, and `… this
-clone's ledger of <key> holds no number for …` by `tessr find` and `tessr status <key>`, each by no other;
-`notice[ledger]: <key>: … passed over: …` (AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`,
-their plans and the commit hook's adoption, and by no other command; `notice[ledger]` with the refusal of a missing
-Ledger by `tessr init` alone (AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge`
-alone (AC-460); and `notice[export]` (AC-645) by `tessr kb export` alone, before it writes the file of a view that
-withholds something, on standard output at a terminal and on standard error elsewhere. No notice changes an exit code,
-and every notice but `notice[unfinished]` carries no error code: `notice[unfinished]` names, by its code, the finding a
-commit of the same bytes refuses.
+is printed by `tessr check` in every tree but the Default branch's and by the commit hook, on standard output.
+`notice[unregistered]` (AC-draft-2b4b1f-3) is printed by the same two, in every tree, on standard output.
+`notice[ledger]: <key>: this clone's view of the ledger …` (AC-628) and `notice[ledger]: <key>: this clone holds no
+ledger of <key>, though …` (AC-460) are printed by `tessr check` in every tree, by the commit hook and by `tessr
+status`, and by no other command; `notice[ledger]: <key>: this clone holds no ledger of <key>: its numbers here only
+count the rows` (AC-660) by each command that gives such a number in text or finds none, and `… this answer reads the
+files alone, …` of the same criterion by `tessr check`, and `… this clone's ledger of <key> holds no number for …` by
+`tessr find` and `tessr status <key>`, each by no other; `notice[ledger]: <key>: … passed over: …` (AC-636) by `tessr
+mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's adoption, and by no other
+command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone (AC-627), and `notice[ledger]:
+<key>: a new ledger, though …` by `tessr setup converge` alone (AC-460); and `notice[export]` (AC-645) by `tessr kb
+export` alone, before it writes the file of a view that withholds something, on standard output at a terminal and on
+standard error elsewhere. No notice changes an exit code, and every notice but `notice[unfinished]` carries no error
+code: `notice[unfinished]` names, by its code, the finding a commit of the same bytes refuses.
 
 ## AC-3 — One configuration file
 
@@ -19470,14 +19471,16 @@ and `judged_before`.
 - **It says what the change stops judging, and refuses nothing.** On a fixture whose Default branch is green, a staged
   tree adds `"drafts/**"` to `citations.exclude`, which three tracked files match, and sets
   `registries.adr.check_links = false`. One of the three cites an id never granted, in the same commit.
-  `tessr check --tree staged` exits 0 and prints the notice before its verdict, with no `next:`. Its parts are
-  `citations.exclude += drafts/** (3 files)` and `registries.adr.check_links = false (<n> files)`. The commit hook, the
-  working tree and `check --tree <commit>` print it too. `check --tree default` prints none, before and after the
-  landing. A branch that does not touch the configuration prints none, whatever landed since it forked.
-- **A silent key cannot be read by a verdict.** The arms of `check` take a type of the configuration that has no field
-  for a silent key (`ADR-8.2`), and the type checker refuses an arm that reads one. Each key of the JSON schema is a field
-  of that type, or in the short list of the silent ones and of those that another gate judges. It fails if a key is in
-  neither or in both. `project.slugs`, `id_width`, `id_separator` and `cite_separator` are told when they change: on a
+  `tessr check --tree staged` exits 0. Its first line is its verdict, and the notice comes after it on standard output,
+  with no `next:`. Its parts are `citations.exclude += drafts/** (3 files)` and `registries.adr.check_links = false (<n>
+  files)`. The commit hook, the working tree and `check --tree <commit>` print it too. `check --tree default` prints
+  none, before and after the landing. A branch that does not touch the configuration prints none, whatever landed since
+  it forked.
+- **What the arms are given holds no silent key.** `judging.arms_read(state)` is what the arms of `check` receive. It
+  fails if that value changes when a silent key (`ADR-8.2`) changes alone, or if a key of the JSON schema is neither
+  changed by the test nor listed as judged by another gate. Nothing refuses an arm that is given the whole
+  configuration: one that reads a silent key fails here only if it loses a finding of the wrong tree below.
+  `project.slugs`, `id_width`, `id_separator` and `cite_separator` are told when they change: on a
   tree where `DEC-0041-é` is `E-CITE-PADDED` under `ascii`, the change to `unicode` is told.
 - **Silent only where nothing is judged less, on every small case.** The universe is each pair of 232 configurations of
   one directory Registry, over `citations.exclude`, `history` and `debt`, and the storage's `path`, `exclude`,
@@ -19597,7 +19600,8 @@ the commit hook.
 - **A file that stayed.** With no other document, `docs/dec/a.md` where it was: exit 0 under `path = "docs"`, `DEC-1` at
   that file, and `E-ENTRY-UNBOUND` under `path = "docs/other"`.
 - **The way out.** That `git mv` done, `check` exits 0 and tells the renamed file. `DEC-1` answers `docs/dec/a.md` on
-  the branch, on the Default branch once landed, and after `tessr sync`, with the exclusion and without it.
+  the branch; on the Default branch once landed by a merge, a squash or a rebase, before `tessr sync`; and after it;
+  with the exclusion and without it. It fails if the number follows that rename.
 - **With the Entry's document gone.** `docs/dec/a.md` deleted in the same change, they refuse the same, and the `next:`
   offers `tessr relink DEC-1 docs/a.md` too, only where the Default branch held no file at `docs/a.md`.
 - **An honest move passes.** `git mv -f docs/dec/a.md docs/a.md`, its bytes kept, or edited under the same title: exit 0,
@@ -19944,6 +19948,10 @@ line:
   with a list already there, `add "meeting-notes.md" to exclude under […]`. The names are `a.md`, `img/two.md`,
   `a[1]*.md`, `say "hi".md` and `it's [x].md`. Each time the file parses, that file alone is no candidate any more, and
   no other key changed.
+- **A comment changes no word**: after the header, after the key, or inside a list on several lines. With a quoted
+  header, `["registries"."adr".storage]`, or a quoted key, `"exclude" = […]`, the key is named in full: `set
+  registries.adr.storage.exclude to ["a.md"] in .tessera/registries.toml`, or `add "a.md" to
+  registries.adr.storage.exclude in .tessera/registries.toml` where the list is there.
 - **A file that `include` lists** reads `if it is not: take "index.md" out of include under [registries.adr.storage]`.
 - **Told**, the line is the notice's and says no `, in the same commit`. Where the Default branch's configuration does
   not take the file, it opens `if it is a record of adr, once this has landed: `.
@@ -19955,8 +19963,9 @@ line:
   are records of adr: tessr adopt docs/adr --plan; if none is: add "notes/**" to exclude under […] in
   .tessera/registries.toml, in the same commit; if some are: adopt those by name, and exclude the others`. The adoption
   names up to three files, else the folder. The exclusion names their one folder where it holds no Entry; else up to
-  three files; else `add candidates = "named" under […]` where the template names every Entry's file; else `add the path
-  of each to exclude under […]`. `--json` gives the line at each.
+  three files; else `set candidates to "named" under […]` where the template names every Entry's file, words
+  that also hold where `candidates = "all"` is written; else `add the path of each to exclude under […]`. `--json` gives
+  the line at each.
 - **A file beside an unbound Entry** has the choice of AC-30, then `if it is no record of adr: ` and the exclusion.
 - **A row.** `docs/rulings.md`, its rows the headings of level 2, holds "How to read this page" with no number: the
   second route is `if it is not: write it with no level 2 heading`. In a table, `if it is not: move it to a table

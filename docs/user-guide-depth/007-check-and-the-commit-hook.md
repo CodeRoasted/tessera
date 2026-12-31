@@ -747,7 +747,7 @@ These are told:
 - `check_links = false`, `cite_policy` changed to `"relaxed"`, and `candidates = "named"`;
 - a shape that does more than tighten;
 - any change to a prefix, a Document form, a Row form, `id_width`, `id_separator`, `cite_separator`, `project.slugs`,
-  `lifetime`, `reused`, `counter_start`, `project.scope` or a Scope, and a Registry that you remove;
+  `lifetime`, `reused`, `counter_start`, `project.scope`, a Scope or `global.key`, and a Registry that you remove;
 - a new storage under which files are judged less;
 - an item added to the ignore list, or whose count rises, with its reason (section 3.7);
 - a `tessr:ignore` that you write, with its reason (UG-8.7).
@@ -1214,11 +1214,13 @@ the fields of the Coordinate stamp that `check`, `brief`, `resolve` and `tessr s
 2. one message per finding, on standard error;
 3. the unfinished notices, when the working tree holds unfinished findings, on standard error;
 4. the debt findings, under `--debt`, on standard error;
-5. on standard output, the lines between the verdict and the stamp: `ignored[…]`, the fix plan, `not run:`, `history:`,
+5. on standard output, what the change does to the judgement, `notice[config]` and `notice[unregistered]` among the
+   notices, each with its `next:` where it has one;
+6. on standard output, the lines between these and the stamp: `ignored[…]`, the fix plan, `not run:`, `history:`,
    `untracked links:`, `debt:`, and, with two findings or more, the summary, `by code:` and `by folder:`;
-6. the stamp, the last line of standard output.
+7. the stamp, the last line of standard output.
 
-The lines of step 5 keep their text and their order whatever the options. Every line ends in LF and none holds trailing
+The lines of step 6 keep their text and their order whatever the options. Every line ends in LF and none holds trailing
 whitespace.
 
 The verdict is written before any finding reaches standard error, so a terminal that shows both streams shows it first.
@@ -2146,8 +2148,8 @@ passes it, and names the files that wait for a number (section 1.6.2).
 - When `check` exits 1 or 2, it prints `check`'s output. That is `check`'s standard output and standard error together,
   on standard output, unchanged but for its trailing newlines, which become one.
 - On a pass, it prints no finding, only the lines of each `notice[draft]`, `notice[move]`,
-  `notice[moves]`, `notice[sync]`, `notice[config]`, `notice[name]`, `notice[title]`, `notice[debt]`, `notice[rewrite]`
-  and `notice[squash]`. Git then prints its own summary of the commit.
+  `notice[moves]`, `notice[sync]`, `notice[config]`, `notice[unregistered]`, `notice[name]`, `notice[title]`,
+  `notice[debt]`, `notice[rewrite]` and `notice[squash]`. Git then prints its own summary of the commit.
 
 On a terminal it colours that output as `check` does, and in a pipe it prints the plain bytes (UG-5.4).
 
