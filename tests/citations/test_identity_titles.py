@@ -1,0 +1,291 @@
+"""A Citation means a title (ADR-6.2, AC-54 to AC-57, AC-280): what git, the Moves file and the commands bring to the rule.
+Which section a page's next version holds, and which answer counts, is on every small input in
+`test_identity_title_every_case.py`; a scene is here for the wiring alone."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from support.landedrepo import DECISIONS, FIRST, MOVES, document, write
+from support.world import local_repo_with, run_bounded, write_lf
+
+NOTES = "notes.md"
+NUMBERED = 'schema = 15\n\n[project]\nname = "titles"\n\n' + DECISIONS
+PLAIN = NUMBERED.partition("[registries.dec.document]")[0]
+"""The same Registry in the Default form."""
+
+
+def findings(world, repo: Path, tree: str = "HEAD") -> dict[str, dict]:
+    """Each finding of `check` by the Address it is of; one for each, since every line of the notes cites one."""
+    judged = world.tessr(repo, "check", "--tree", tree, "--json")
+    assert judged.code in (0, 1) and "error" not in judged.json(), judged.out + judged.err
+    listed = judged.json().get("errors", [])
+    found = {error["message"].split(" ", 1)[0]: error for error in listed}
+    assert len(found) == len(listed), listed
+    return found
+
+
+def codes(world, repo: Path, tree: str = "HEAD") -> dict[str, str]:
+    return {address: error["code"] for address, error in findings(world, repo, tree).items()}
+
+
+def cited(world, text: str, *addresses: str, registries: str = NUMBERED) -> Path:
+    """One document, then a commit that cites each of `addresses` on a line of its own, `check` silent."""
+    repo = local_repo_with(world, {FIRST: text}, registries, adopt=("docs/dec",))
+    write_lf(repo / NOTES, "".join(f"Line {n} is for {address}.\n\n" for n, address in enumerate(addresses, 1)))
+    world.commit_all(repo, "cite")
+    assert codes(world, repo) == {}
+    return repo
+
+
+def changed(world, repo: Path, text: str, message: str = "change the page") -> str:
+    write_lf(repo / FIRST, text)
+    return world.commit_all(repo, message)
+
+
+def confirm(world, repo: Path, address: str) -> list[str]:
+    """The lines of the Moves file once `address` is confirmed."""
+    done = world.tessr(repo, "fix", "confirm", address)
+    assert done.code == 0, done.out + done.err
+    return (repo / MOVES).read_text("utf-8").splitlines()
+
+
+def anchored(*sections: tuple[str, str, str]) -> str:
+    """A document whose sections keep their Addresses: each `(title, Anchor, body)`."""
+    return "# First\n" + "".join(f"\n## {title} {{#{anchor}}}\n\n{body}\n" for title, anchor, body in sections)
+
+
+ONE, TWO, THREE = (("One", "Text one."), ("Two", "Text two."), ("Three", "Text three."))
+
+
+@pytest.mark.parametrize("tree", ["staged", "HEAD"])
+def test_a_new_title_is_asked_and_one_answer_ends_it(world, tree):
+    # refs: AC-54, AC-57
+    """The text is kept, and the title is new. The text alone changed asks nothing."""
+    repo = cited(world, document(ONE, TWO), "DEC-1.1", "DEC-1.2")
+    changed(world, repo, document(("One", "Another text."), TWO), "the text alone")
+    assert codes(world, repo) == {}
+    write_lf(repo / FIRST, document(("Naming", "Another text."), TWO))
+    world.git(repo, "add", "-A")
+    if tree == "HEAD":
+        world.commit_all(repo, "the title alone")
+    found = findings(world, repo, tree)
+    assert {address: error["code"] for address, error in found.items()} == {"DEC-1.1": "E-CITE-IDENTITY"}
+    error = found["DEC-1.1"]
+    assert 'cites "One"' in error["message"] and '"Naming"' in error["message"], error
+    assert all(way in error["next"] for way in ("tessr fix renumber", "tessr fix confirm", "take this citation out")), error
+
+    def held() -> tuple:
+        return (repo / ".git/index").read_bytes(), world.git(repo, "for-each-ref"), (repo / MOVES).exists()
+    before = held()
+    plan = world.tessr(repo, "fix", "confirm", "DEC-1.1", "--plan")
+    assert plan.code == 0 and held() == before, plan.out + plan.err
+    [line] = confirm(world, repo, "DEC-1.1")
+    assert re.fullmatch(r"confirm\tDEC-1\.1\tOne\tNaming\t[0-9a-f]{40}", line), line
+    assert f"would append to {MOVES}: {line}" in plan.out.splitlines()
+    assert held()[:2] == before[:2], "an answer moves no ref and stages nothing"
+    assert codes(world, repo, "worktree") == {}
+
+
+def test_a_section_that_moved_is_followed_by_its_title_whatever_became_of_its_text(world):
+    # refs: AC-55
+    repo = cited(world, document(ONE, TWO), "DEC-1.1", "DEC-1.2")
+    changed(world, repo, document(("New", "New text."), ("One", "Another text."), TWO))
+    assert codes(world, repo) == {"DEC-1.1": "E-CITE-STALE", "DEC-1.2": "E-CITE-STALE"}
+    done = world.tessr(repo, "fix")
+    assert done.code == 0, done.out + done.err
+    assert (repo / NOTES).read_text("utf-8") == "Line 1 is for DEC-1.2.\n\nLine 2 is for DEC-1.3.\n\n"
+    assert codes(world, repo, "worktree") == {}
+
+
+def test_a_label_is_no_part_of_a_title_and_a_number_without_its_mark_is(world):
+    # refs: AC-55
+    """In the Default form, each number grows by one and each text changes."""
+    def page(one: int, text: str) -> str:
+        titles = (f"{one}. Errors", f"{one}.1. Scope", f"{one}) Names", f"{one} ways to fail")
+        return "# First\n" + "".join(f"\n## {title}\n\n{text} {n}.\n" for n, title in enumerate(titles))
+    addresses = ("DEC-1.2-errors", "DEC-1.2-1-scope", "DEC-1.2-names", "DEC-1.2-ways-to-fail")
+    repo = cited(world, page(2, "Text"), *addresses, registries=PLAIN)
+    changed(world, repo, page(3, "Another text"))
+    found = findings(world, repo)
+    assert {address: error["code"] for address, error in found.items()} == {
+        **dict.fromkeys(addresses[:3], "E-CITE-STALE"), addresses[3]: "E-CITE-IDENTITY"}
+    assert [found[address]["expected"] for address in addresses[:3]] == ["DEC-1.3-errors", "DEC-1.3-1-scope", "DEC-1.3-names"]
+
+
+def test_a_title_that_the_page_holds_twice_is_asked_until_the_other_section_has_another(world):
+    # refs: AC-56
+    first, second = ("Overview", "Text one."), ("Overview", "Text two.")
+    repo = cited(world, document(first, second, THREE), "DEC-1.1")
+    changed(world, repo, document(first, second, ("Three", "Another text.")), "another section")
+    assert codes(world, repo) == {}
+    edited = ("Overview", "Another text.")
+    changed(world, repo, document(edited, second, THREE), "the text of the first")
+    found = findings(world, repo)
+    assert {address: error["code"] for address, error in found.items()} == {"DEC-1.1": "E-CITE-IDENTITY"}
+    way = found["DEC-1.1"]["next"]
+    assert "DEC-1.2" in way and way.index("another title") < way.index("tessr fix confirm"), way
+    refused = world.tessr(repo, "fix", "confirm", "DEC-1.1", "--json")
+    assert refused.code == 1 and refused.json()["error"]["code"] == "E-CONFIRM-STATE", refused.out
+    assert refused.json()["error"]["next"] == "give DEC-1.2 another title, then: tessr fix confirm DEC-1.1"
+    assert not (repo / MOVES).exists()
+    write_lf(repo / FIRST, document(edited, ("Scope", "Text two."), THREE))
+    confirm(world, repo, "DEC-1.1")
+    assert codes(world, repo, "worktree") == {}
+
+
+def test_two_retitles_take_one_answer(world):
+    # refs: AC-57
+    repo = cited(world, document(ONE, TWO), "DEC-1.1")
+    for title in ("Uno", "Eins"):
+        changed(world, repo, document((title, "Text one."), TWO), title)
+    [line] = confirm(world, repo, "DEC-1.1")
+    assert line.split("\t")[:4] == ["confirm", "DEC-1.1", "One", "Eins"], line
+    assert codes(world, repo, "worktree") == {}
+
+
+def test_the_same_answer_is_given_again_years_later(world):
+    # refs: AC-57
+    """The line that the Moves file holds answers its own step; the same question, asked again, takes the same line again,
+    and `tessr sync` keeps both."""
+    repo = cited(world, anchored(("One", "a", "Text one.")), "DEC-1.a", registries=PLAIN)
+    changed(world, repo, anchored(("Uno", "a", "Text one.")), "retitle")
+    [line] = confirm(world, repo, "DEC-1.a")
+    world.commit_all(repo, "answer")
+    changed(world, repo, anchored(("One", "a", "Text one.")), "its old title again")
+    assert codes(world, repo) == {"DEC-1.a": "E-CITE-IDENTITY"}
+    back = confirm(world, repo, "DEC-1.a")
+    world.commit_all(repo, "answer again")
+    changed(world, repo, anchored(("Uno", "a", "Text one.")), "the same retitle")
+    assert codes(world, repo) == {"DEC-1.a": "E-CITE-IDENTITY"}
+    assert confirm(world, repo, "DEC-1.a") == [*back, line]
+    world.commit_all(repo, "the same answer")
+    done = world.tessr(repo, "sync")
+    assert done.code == 0, done.out + done.err
+    assert (repo / MOVES).read_text("utf-8").splitlines() == [*back, line]
+    assert codes(world, repo, "worktree") == {}
+
+
+def test_a_branch_that_answers_a_question_of_main_ends_it_once_merged(world):
+    # refs: AC-57
+    """Then `main` gives the title back, and puts another section with the new title at that Address: the same merge asks."""
+    one = ("One", "a", "Text one.")
+    repo = cited(world, anchored(one), "DEC-1.a", registries=PLAIN)
+    asks = changed(world, repo, anchored(("Uno", "a", "Text one.")), "retitle")
+    assert codes(world, repo) == {"DEC-1.a": "E-CITE-IDENTITY"}
+    world.git(repo, "switch", "-q", "-c", "answer")
+    confirm(world, repo, "DEC-1.a")
+    world.commit_all(repo, "answer")
+    world.git(repo, "switch", "-q", "main")
+    world.git(repo, "merge", "-q", "--no-ff", "--no-verify", "-m", "merge the answer", "answer")
+    assert codes(world, repo) == {}
+    world.git(repo, "switch", "-q", "-c", "later", asks)
+    changed(world, repo, anchored(one), "its old title")
+    changed(world, repo, anchored(("Uno", "a", "Of another section.")), "another section")
+    world.git(repo, "merge", "-q", "--no-ff", "--no-verify", "-m", "merge the answer", "answer")
+    assert codes(world, repo) == {"DEC-1.a": "E-CITE-IDENTITY"}
+
+
+def test_an_answer_does_not_count_where_the_merge_holds_the_new_title_twice(world):
+    # refs: AC-56, AC-57
+    repo = cited(world, anchored(("One", "a", "Text one."), ("Two", "b", "Text two.")), "DEC-1.a", registries=PLAIN)
+    world.git(repo, "switch", "-q", "-c", "topic")
+    changed(world, repo, anchored(("Uno", "a", "Text one."), ("Two", "b", "Text two.")), "retitle")
+    confirm(world, repo, "DEC-1.a")
+    world.commit_all(repo, "answer")
+    assert codes(world, repo) == {}
+    world.git(repo, "switch", "-q", "main")
+    changed(world, repo, anchored(("One", "a", "Text one."), ("Two", "b", "Text two."), ("Uno", "c", "Of another.")), "a namesake")
+    assert codes(world, repo) == {}
+    world.git(repo, "merge", "-q", "--no-ff", "--no-verify", "-m", "land", "topic")
+    assert codes(world, repo) == {"DEC-1.a": "E-CITE-IDENTITY"}
+
+
+@pytest.mark.parametrize(("ours", "theirs", "merged"), [("xAL", "xLB", "xALLB"), ("xL", "xL", "xL")], ids=["twice", "once"])
+def test_git_s_union_keeps_a_line_of_both_sides_once_or_twice(tmp_path, ours, theirs, merged):
+    # refs: AC-57
+    """What the model takes for granted of git, and why a merge's own answers are asked of its parents."""
+    for name, lines in (("base", "x"), ("ours", ours), ("theirs", theirs)):
+        write_lf(tmp_path / name, "".join(f"{line}\n" for line in lines))
+    done = run_bounded(["git", "merge-file", "-p", "--union", "ours", "base", "theirs"], cwd=tmp_path, capture_output=True, check=True)
+    assert done.stdout.decode().split() == list(merged)
+
+
+BRANCHES = {
+    "edited, retitled, answered, edited": [("One", "Edited."), ("Uno", "Edited."), None, ("Uno", "Edited again.")],
+    "retitled and answered twice": [("Uno", "Text one."), None, ("Eins", "Text one."), None]}
+
+
+@pytest.mark.parametrize("steps", BRANCHES.values(), ids=BRANCHES)
+def test_an_answer_of_a_branch_holds_however_the_branch_lands(world, steps):
+    # refs: AC-57
+    repo = cited(world, document(ONE, TWO), "DEC-1.1")
+    fork = world.git(repo, "rev-parse", "HEAD")
+    write(repo, {"other.md": "Main moves.\n"})
+    main = world.commit_all(repo, "main moves")
+    world.git(repo, "switch", "-q", "-c", "topic", fork)
+    for step in steps:
+        if step is None:
+            confirm(world, repo, "DEC-1.1")
+            world.commit_all(repo, "answer")
+        else:
+            changed(world, repo, document(step, TWO), f"{step}")
+    told = world.tessr(repo, "check", "--tree", "HEAD")
+    assert (told.code, "notice[move]" in told.out + told.err) == (0, False), told.out + told.err
+    given = (repo / MOVES).read_bytes()
+    assert world.tessr(repo, "sync").code == 0 and (repo / MOVES).read_bytes() == given
+
+    landings = {"merge": [("merge", "-q", "--no-ff", "--no-verify", "-m", "land", "topic")],
+                "squash": [("merge", "-q", "--squash", "topic"), ("commit", "-q", "--no-verify", "-m", "land")],
+                "rebase": [("reset", "-q", "--hard", "topic"), ("rebase", "-q", main)]}
+    found = {}
+    for how, commands in landings.items():
+        world.git(repo, "switch", "-q", "-c", how, main)
+        for command in commands:
+            world.git(repo, *command)
+        assert world.git(repo, "show", "HEAD:other.md") == "Main moves."
+        found[how] = codes(world, repo)
+    assert found == dict.fromkeys(landings, {})
+
+
+@pytest.mark.parametrize("behind", [False, True], ids=["staged", "merged by a branch behind"])
+def test_a_section_edited_in_the_commit_that_declares_its_label_is_followed(world, behind):
+    # refs: AC-280, AC-55
+    page = "# First\n\n## 1. Frames\n\nx\n\n## 2. Errors\n\n{}\n"
+    repo = cited(world, page.format("y"), "DEC-1.2-errors", registries=PLAIN)
+    if behind:
+        world.git(repo, "switch", "-q", "-c", "behind")
+        write(repo, {"late.md": "This line is for DEC-1.1-frames.\n"})
+        world.commit_all(repo, "cite on the branch")
+        world.git(repo, "switch", "-q", "main")
+    world.write_config(repo, NUMBERED, remote="")
+    write_lf(repo / FIRST, page.format("Another text."))
+    world.git(repo, "add", "-A")
+    expected = {"DEC-1.2-errors": "DEC-1.2"}
+    if behind:
+        assert world.tessr(repo, "fix").code == 0
+        world.commit_all(repo, "declare the labels")
+        world.git(repo, "switch", "-q", "behind")
+        world.git(repo, "merge", "-q", "--no-verify", "-m", "take main in", "main")
+        expected = {"DEC-1.1-frames": "DEC-1.1"}
+    found = findings(world, repo, "HEAD" if behind else "staged")
+    assert {address: (error["code"], error["expected"]) for address, error in found.items()} == {
+        address: ("E-CITE-STALE", new) for address, new in expected.items()}
+
+
+@pytest.mark.parametrize("ending", ["\r\n", "\r"], ids=["CR LF", "bare CR"])
+def test_line_endings_are_no_change_of_a_text(world, ending):
+    # refs: AC-185
+    """Two sections share a title, so their texts are compared."""
+    first, second = ("Overview", "Text one.\nAnd more."), ("Overview", "Text two.")
+    repo = cited(world, document(first, second), "DEC-1.1")
+    world.git(repo, "config", "core.autocrlf", "false")
+    write(repo, {FIRST: document(first, second).replace("\n", ending).encode()})
+    world.commit_all(repo, "flip the line endings")
+    assert codes(world, repo) == {}
+    write(repo, {FIRST: document(("Overview", "Text one!\nAnd more."), second).encode()})
+    world.commit_all(repo, "back, with another character")
+    assert codes(world, repo) == {"DEC-1.1": "E-CITE-IDENTITY"}

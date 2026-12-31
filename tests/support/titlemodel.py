@@ -1,6 +1,6 @@
 """The machine of `models/one-title/OneTitle.tla`, with no rule taken out and no limit let in, in Python: `graph` gives each
 state that `Next` reaches within the bounds, and `judge` is the model's `Judge`. TLC 1.7.4 gives the same count of distinct
-states for each `Bounds` of `test_meaning_model_steps.py`; `RULES` is the text it was compared at. The names are the
+states for each `Bounds` of `test_identity_title_model_steps.py`; `RULES` is the text it was compared at. The names are the
 model's. What no check can read, which section is which (`id`), is in the states, so a promise can be asked of the code."""
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """A Citation means a title: the one function that says where a cited section is now, on every input up to a stated size,
 beside the rule said apart from it (ADR-6.2; `support/titlecases.py`). Nothing is drawn, and no process starts. The machine
-of the model is put to the same function in `test_meaning_model_steps.py`."""
+of the model is put to the same function in `test_identity_title_model_steps.py`."""
 
 from __future__ import annotations
 
