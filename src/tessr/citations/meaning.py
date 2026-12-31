@@ -125,6 +125,14 @@ def _places(page: Page, address: str) -> list[int]:
     return [place for place, section in enumerate(page) if section.address == address]
 
 
+def _alone(title: str, *pages: Page) -> bool:
+    return title != "" and all([section.title for section in page].count(title) == 1 for page in pages)
+
+
+@deal.ensure(lambda old, new, place, result: result is not None or not _alone(old[place].title, old, new),
+             message="a title that stands once on each side tells")
+@deal.ensure(lambda old, new, place, result: result is None or _alone(old[place].title, old, new) or old[place] == new[result],
+             message="a section with a namesake is followed only where its address and its text are kept")
 @deal.ensure(lambda old, new, place, result: result is None or old[place].title == new[result].title,
              message="a section that a step follows keeps its title")
 def step(old: Page, new: Page, place: int) -> int | None:
@@ -182,9 +190,23 @@ def _answered(versions: Sequence[Version], asked: Asks, address: str) -> tuple[i
     return None
 
 
+def _written(versions: Sequence[Version], address: str) -> list[str]:
+    """The titles that `address` holds where the line was written."""
+    first = versions[0].page
+    return [] if isinstance(first, _Told) else [section.title for section in first if section.address == address]
+
+
+@deal.ensure(lambda versions, address, result: len(_written(versions, address)) != 1
+             or any((version.page, version.form) != (versions[0].page, versions[0].form) for version in versions)
+             or result == Stands(_places(versions[0].page, address)[0]),
+             message="nothing is asked, and nothing moves, where no version changes the page")
+@deal.ensure(lambda versions, address, result: not isinstance(result, Stands) or result.answered != ()
+             or len({version.form for version in versions}) > 1
+             or _written(versions, address) == [versions[-1].page[result.place].title],
+             message="a citation that no answer leads means the title it was written for")
 @deal.ensure(lambda versions, address, result: not isinstance(result, Stands)
              or len(_places(versions[-1].page, versions[-1].page[result.place].address)) == 1,
-             message="a Citation that stands is at an Address that one section holds")
+             message="a citation that stands is at an address that one section holds")
 def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | Absent:
     """What a Citation of `address`, written in the first of `versions`, means in the last one."""
     first = versions[0].page
@@ -194,7 +216,7 @@ def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | 
     if not isinstance(first, Untold):
         held = _places(first, address)
         if not held:
-            return Absent("the page held no section at the Address")
+            return Absent("the page held no section at the address")
         place = held[0] if len(held) == 1 else None
     moved: int | None = None
     answered: tuple[Answered, ...] = ()

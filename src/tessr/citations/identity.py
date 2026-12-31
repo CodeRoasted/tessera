@@ -27,6 +27,7 @@ table routes here, and `renumber` and `confirm` call it too."""
 from __future__ import annotations
 
 import bisect
+import contextlib
 import contextvars
 import hashlib
 import os
@@ -2857,6 +2858,20 @@ class CitationJudge:
             origin = self._entered_at(entry, line.wrote, point)
         return replace(origin, entering=told.step(line.tip), made=not told.squash)
 
+    def _entering(self, entry: _Entry, origin: _Origin, address: str) -> _Origin:
+        """`origin`, of a line of an old tip, from the first step on whose page tells where the section it cites is: a rewrite can
+        bring the line's bytes in one commit and the section in a later one (ADR-6.2). Unchanged where no step tells."""
+        route = self._route(entry, origin.introduced, origin, address) if origin.introduced is not None else None
+        if route is None or route.origin is None:
+            return origin
+        written, *chain = route.chain
+        labels = {label for label, *_ in origin.steps}
+        for at, (step, _) in enumerate(zip((step for step in chain if step.label in labels), origin.steps)):
+            pair = self._versions(entry, self._readable(entry, (written, step)))
+            if len(pair) == 2 and isinstance(meaning.follow(pair, address), meaning.Stands):
+                return replace(origin, steps=origin.steps[at:])
+        return origin
+
     def _start(self, entry: _Entry, origin: _Origin, address: str
                ) -> tuple[tuple[str, str] | None, list[tuple[str, tuple[str, str], Registry]], Registry]:
         """The entry's (path, document id) in the introducing commit, the steps (label, state after, its declaration)
@@ -3002,6 +3017,8 @@ class CitationJudge:
         if introducing(attribution) != attribution and self.state.in_history(citation.path):
             return Verdict(citation, OUTSIDE)
         whole = leftout.whole()
+        if origin is not None and origin.entering:
+            origin = self._entering(entry, origin, address)
         route = self._route(entry, introducing(attribution), origin, address, verified)
         if route is None:
             return Verdict(citation, OUTSIDE)
@@ -3251,10 +3268,11 @@ class CitationJudge:
                        for place, (step, version) in enumerate(zip(steps, versions))]
 
     def _readable(self, entry: _Entry, steps: Iterable[_Step]) -> list[_Step]:
-        """`steps` less the versions a reader fails on: such a one is no version, and the next is compared with the one before."""
-        out = []
+        """`steps` less the later versions a reader fails on: such a one is no version, and the next is compared with the one before.
+        The first is where the line was written: where it is not read, nothing is answered (ADR-40.2.5)."""
+        out: list[_Step] = []
         for step in steps:
-            with leftout.passing():
+            with leftout.passing() if out else contextlib.nullcontext():
                 if step.document is not None:
                     self._read_page(entry, step)
                 out.append(step)
