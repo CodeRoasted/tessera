@@ -19952,7 +19952,17 @@ line:
   header, `["registries"."adr".storage]`, or a quoted key, `"exclude" = […]`, the key is named in full: `set
   registries.adr.storage.exclude to ["a.md"] in .tessera/registries.toml`, or `add "a.md" to
   registries.adr.storage.exclude in .tessera/registries.toml` where the list is there.
-- **A file that `include` lists** reads `if it is not: take "index.md" out of include under [registries.adr.storage]`.
+- **A file that `include` lists** reads `if it is not: take "index.md" out of include and add exclude = ["index.md"]
+  under [registries.adr.storage] in .tessera/registries.toml`. Where one of the two keys is not written plainly, both
+  are named in full: `take "index.md" out of registries.adr.storage.include and add "index.md" to
+  registries.adr.storage.exclude in …`. More than three such files read `take those that include lists out of it and add
+  …`.
+- **Every state of the three keys.** Five files, each absent, an Entry, or with no number, asked about or not, and
+  listed in `include` or not; `include` and `exclude` each absent, plain or quoted; `candidates` absent, plain or
+  quoted, at each value; and each way above to write the table. The words are followed literally. It fails if a file
+  asked about is still a candidate, if another file changes, if the result does not validate, or if another key changed.
+  It fails too if the rule is not seen broken by either act alone, and by a folder named over another document of the
+  Registry.
 - **Told**, the line is the notice's and says no `, in the same commit`. Where the Default branch's configuration does
   not take the file, it opens `if it is a record of adr, once this has landed: `.
 - **Where `adopt` waits.** Refused beside a change of `path`, `kind` or `file_name`, the first route is `if it is a
@@ -19962,10 +19972,9 @@ line:
 - **Several.** Up to three refused files have a line each. A fourth, or two told, take one line, after the last: `if all
   are records of adr: tessr adopt docs/adr --plan; if none is: add "notes/**" to exclude under […] in
   .tessera/registries.toml, in the same commit; if some are: adopt those by name, and exclude the others`. The adoption
-  names up to three files, else the folder. The exclusion names their one folder where it holds no Entry; else up to
-  three files; else `set candidates to "named" under […]` where the template names every Entry's file, words
-  that also hold where `candidates = "all"` is written; else `add the path of each to exclude under […]`. `--json` gives
-  the line at each.
+  names up to three files, else the folder. The exclusion names their one folder where the Registry reads no other
+  document in it and `include` lists nothing else there; else up to three files; else `add the path of each to exclude
+  under […]`. `--json` gives the line at each.
 - **A file beside an unbound Entry** has the choice of AC-30, then `if it is no record of adr: ` and the exclusion.
 - **A row.** `docs/rulings.md`, its rows the headings of level 2, holds "How to read this page" with no number: the
   second route is `if it is not: write it with no level 2 heading`. In a table, `if it is not: move it to a table

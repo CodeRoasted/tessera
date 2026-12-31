@@ -2991,23 +2991,28 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       next: if it is a record of adr: tessr adopt docs/adr/meeting-notes.md --plan; if it is not: add exclude = ["meeting-notes.md"] under [registries.adr.storage] in .tessera/registries.toml, in the same commit
     ```
 
+    - **One rule for the exclusion: out of `include` where it is listed, and into `exclude`.** Both acts stand in one
+      sentence: `take "index.md" out of include and add exclude = ["index.md"] under [registries.adr.storage] in …`. The
+      first alone leaves a candidate where `candidates` takes the file all the same. The second alone is refused, since
+      no path may stand in both (section 2.26.3). `candidates` is never named: `include` wins over it.
     - **The exclusion is said where it is written.** The words name the table that holds the storage's `path`, and the
       key as that table writes it: `add "meeting-notes.md" to exclude under [registries.adr.storage]` where the list
       exists; `add storage.exclude = ["meeting-notes.md"] under [registries.adr]` with dotted keys; `add exclude =
       ["meeting-notes.md"] inside the braces of storage under [registries.adr]` for an inline table; `at the top of
-      .tessera/registries.toml` with no table. A file that `include` lists reads `take "index.md" out of include under
-      […]`. The item is the file's path below the storage path, as a pattern that matches it alone. `, in the same
-      commit` goes where the file is refused.
+      .tessera/registries.toml` with no table. `include` is named in the same way, `the include of storage` for an
+      inline table. In `exclude`, the item is the file's path below the storage path, as a pattern that matches it
+      alone. `, in the same commit` goes where the file is refused.
     - **Where the key is not written plainly, it is named in full**: `set registries.adr.storage.exclude to ["x.md"] in
-      .tessera/registries.toml`, or `add "x.md" to registries.adr.storage.exclude in …` where the list exists. Written
-      plainly means that the lines of the file hold `path` once, and the asked key as often as a TOML reader finds it,
-      each a bare key under a bare header. Comments, blanks round `=` and a list on several lines change nothing.
+      .tessera/registries.toml`, or `add "x.md" to registries.adr.storage.exclude in …` where the list exists. So is
+      `include`, in the same sentence: `take "x.md" out of registries.adr.storage.include and …`. Written plainly means
+      that the lines of the file hold `path` once, and each key that the sentence names as often as a TOML reader finds
+      it, each a bare key under a bare header. Comments, blanks round `=` and a list on several lines change nothing.
     - **Several files take one line**: those that the notice tells, and more than three refused in one Registry, whose
       line stands under the last. `if all are records of adr: tessr adopt docs/adr --plan; if none is: add "notes/**" to
       exclude …; if some are: adopt those by name, and exclude the others`. The adoption names up to three files, else
-      the folder. The exclusion names the one folder that holds them all where it holds no Entry, else up to three
-      files, else `set candidates to "named"` where the template names every Entry's file, else `add the path of each to
-      exclude`. `set` is right whether the key is there or not.
+      the folder. The exclusion names their one folder, where the Registry reads no other document in it, final,
+      Provisional or with no number, and `include` lists nothing else there. Else it names up to three files, else `add
+      the path of each to exclude`. More than three listed files read `take those that include lists out of it`.
     - **Where `adopt` waits for the change** (section 2.21), its condition says so: `if it is a record of adr, once this
       has landed: tessr adopt …`; for a refused file, `if it is a record of adr, land the change of
       registries.adr.storage without it, then add it back: git fetch origin && tessr adopt …`.
