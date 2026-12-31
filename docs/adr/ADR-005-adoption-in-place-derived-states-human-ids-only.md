@@ -38,17 +38,14 @@ guessing which file a vanished one became.
     pattern. **What breaks if this is wrong:** told to remove its pattern and land that change to adopt it, the
     owner of a `README.md` does so, and the adoption is refused again, by the rule: a `next:` that leads to a
     second refusal is no action that fixes the finding.
-  - **Why a candidate rule, and no `next:` that excludes the file.** `exclude` is part of the storage, which
-    takes effect once it lands: a commit that adds the pattern and the file together is refused, the file still
-    a candidate of the storage the Default branch declares, so one `README.md` would take two landings; and a
-    pattern the drafts wrote would reach only the registries drafted after it. The rule reaches every Registry,
-    changes no configuration, and leaves no `next:` to follow.
+  - **Why a candidate rule, and no `next:` that excludes the file.** A pattern the drafts wrote would reach only the
+    registries drafted after it. The rule reaches every Registry and changes no configuration.
   - **Why these four.** They are the names the drafts already leave out. No name is added without a case.
-  - *Amended* on 2026-12-10 (ADR-26.2.26.4): **a path the storage's `include` lists is a
-    candidate, whatever its name.** The drafts list a file of the four names there only when it holds labelled
-    sections under its Registry's Document form and another file cites or links it, and print a `held:` line where
-    only one of the two holds. The rule stands for every file `include` does not list. **What breaks if this is
-    wrong:** a design document named `index.md` stays without an Address and without a finding, as an adoption run of 2026-12-10 measured.
+  - **A path the storage's `include` lists is a candidate, whatever its name** (ADR-26.2.26.4). The drafts list a file
+    of the four names there only when it holds labelled sections under its Registry's Document form and another file
+    cites or links it, and print a `held:` line where only one of the two holds. The rule stands for every file
+    `include` does not list. **What breaks if this is wrong:** a design document named `index.md` stays without an
+    Address and without a finding.
   - **What breaks if this is wrong.** A record written as `index.md` in a Registry's folder gets no number and no
     finding; its adoption by name says why, and how. The rule only removes a refusal, so a clone on an older
     build still refuses such a file: the hooks and the CI of a repository move to the build together.
@@ -478,8 +475,8 @@ guessing which file a vanished one became.
   - **retired**: a tombstone; citations resolve as retired, with the Entry's successor when the Ledger records
     one. A retired Entry does not follow a move: its file at another path is an unregistered candidate, which `check`
     names as that Entry's file, moved, when git proves the move by the rule above;
-  - **unregistered**: a candidate file no row resolves to; allowed while drafting, refused at
-    commit.
+  - **unregistered**: a candidate file no row resolves to; allowed while drafting, refused
+    where the change adds it (ADR-8.2).
 - **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id", which keeps every
   Citation through a refactor, and gives a number back to the landed document that states it, ADR-2.2); `retire <id>`
   (the number is never given to another while its Ledger stands, ADR-2.2, the file is not touched, and only
@@ -816,11 +813,11 @@ guessing which file a vanished one became.
 - **A place keeps its Entry's document.** Two branches can each write `COIN-3`: one minted it, the other counted the
   rows and typed it. Whichever lands second must not take the number. The rule judges the places that say only the
   number: a file that a `file_name` with no `{title}` names, and a row keyed by its id. Any other name says the title
-  too, so a second document does not land on it by accident. Where the default branch holds no file at the place, the
-  rule judges it whatever its name (AC-675): a text written there after a deletion is the Entry's by its text or its
-  title alone. One question is enough: while *Two files for one Entry* asks about the file that the Entry's document was
-  moved to, the place it left is not judged. Where this tree lacks that file, or nothing is asked about it, the place is
-  judged.
+  too, so a second document does not land on it by accident. Where the default branch holds no file at the place, or a
+  new storage path gives the place, the rule judges it whatever its name (AC-675): a text written there after a deletion
+  is the Entry's by its text or its title alone. One question is enough: while *Two files for one Entry* asks about the
+  file that the Entry's document was moved to, the place it left is not judged. Where this tree lacks that file, or
+  nothing is asked about it, the place is judged.
   - **The rule.** (1) A document that the branch has from the default branch, from its fork or by a merge, is the
     Entry's: left as it was, whatever the default branch made of it since, or edited in any way. (2) A document that the
     branch added there itself is the Entry's when it has the text or the title recorded for the number, or had one of
@@ -836,9 +833,17 @@ guessing which file a vanished one became.
     the branch added itself, under the text or the title it has in the judged tree. What the default branch has held is
     read in its first-parent history. At a merge the walk follows the parent whose text the result kept, else the one
     whose title it kept, else each parent that holds the place. A document that the branch deletes and writes again is
-    an edit, which is what its squash shows. The place is read in each commit as the judged tree's configuration gives
-    it, else as the default branch's does, so a change of path, of prefix or of row form takes no document from its
-    number.
+    an edit, which is what its squash shows. A change of prefix or of row form takes no document from its number: the
+    place is read under the judged tree's, else under the default branch's.
+  - **A new storage path moves the place, never the document** (AC-draft-2b4b1f-4). The default branch's document of the
+    Entry is the one that its own configuration binds. Any file that the judged tree holds at the place its new path
+    gives is one that the branch added there, whatever its name and whenever it came, and rule (2) judges it.
+    The Entry is followed from the default branch's document, never from another file at the new place: a file that
+    stayed where it was is still the Entry's, excluded or not, while the new path holds it, and the Entry is unbound
+    where it does not. A second document there keeps no number: `next: git mv docs/a.md docs/<another name>.md`. The
+    relink is offered beside it only where the Entry's document is gone and the default branch held no file there.
+    - **What breaks if this is wrong.** `DEC-1` becomes the text at `docs/a.md`, and `sync` records it for good. With
+      `exclude = ["dec/**"]` beside the path, no finding names either file.
   - **The Entry's state** is the one it has with the place empty: retired; unbound, where the judged tree's history on
     the default branch holds its document, or where that branch deleted it; else pending. The branch's own commits that
     held another document there count for nothing. So a file that follows a second document by an exact move is not the
@@ -862,26 +867,13 @@ guessing which file a vanished one became.
     from the default branch gets no notice, even where the default branch has changed its own since. The notice names
     the title a reader can find: the one that the default branch holds at the place, else the last one it held there,
     each `was "<title>" on <default branch>`. Only where that branch never held the document does it name the first
-    title recorded, `was given to "<title>"`. Where the default branch holds the document, the notice is one line:
-
-    ```
-    tessr: notice[title]: COIN-3 was "Gamma" on origin/main and is "Delta" here; if this is another document, it needs a number of its own
-    ```
-
-    Elsewhere it has two lines, the second a choice between the relink line and a number of its own:
-
-    ```
-    tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here: once a squash or an amend of yours erases the first title, check asks whose document it is
-      next: if it is still that document: tessr relink COIN-3 docs/coins.md#COIN-3; if it is another: move its text into the row that this writes, delete it here, and change each citation of COIN-3 that means it: tessr mint coins Renamed
-    ```
+    title recorded, `was given to "<title>"`. Where the default branch holds the document, the notice is one
+    line. Elsewhere it has two, the second a choice between the relink line and a number of its own (UGD-9.1.3 shows
+    both).
 
     The author may run the first action at once or wait for the question. A squash by the host asks nothing: the default
     branch then holds the document. The line answers the question and hides no title: in a tree that holds it, a title
     that is none of the recorded ones is told in one line, with no `next:`.
-
-    ```
-    tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here; if this is another document, it needs a number of its own
-    ```
 
     A retired Entry's notice is always one line, with no `next:`: `relink` is refused for a retired Entry.
 
@@ -893,11 +885,7 @@ guessing which file a vanished one became.
     Entry's file: a retired page over an active one, a page copied as the start of another, two titles exchanged. An
     honest act leaves each of these trees, so none is refused. The file of an active Entry, under any `file_name`, that
     has on the branch the title of another Entry's document, and had another title on the default branch, gets the one
-    line. It names that Entry, and its `--json` item holds `"of": <id>`:
-
-    ```
-    tessr: notice[title]: DEC-6 was "Night shift" on origin/main and is "Cold store" here, the title of DEC-5; if this is another document, it needs a number of its own
-    ```
+    line. It names that Entry, and its `--json` item holds `"of": <id>`.
   - **What an adoption records.** `tessr adopt`, the hook's adoption and a validated drafted one write, for each number,
     the title of its document in the Ledger commit, as a mint does: one `op` line `title <n> <title>`. A document with
     no title has no line. The creation of a Ledger writes none: the default branch holds its documents.

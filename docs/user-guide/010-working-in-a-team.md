@@ -144,10 +144,10 @@ goes.
 
 ## 3. The Default branch decides
 
-The configuration that judges your branch is the Default branch's, as your clone last fetched it. Your branch's own
-counts only for the one change it brings.
+Every command that gives or records a number reads the configuration of the Default branch, as your clone last fetched
+it. `tessr check` reads your branch's own, and tells what your change of it stops judging (UG-7).
 
-So a new Registry exists once its declaration is on your Default branch. To change the configuration:
+So a new Registry gives numbers once its declaration is on your Default branch. To change the configuration:
 
 1. edit `.tessera/registries.toml` on a branch, and check it with `tessr setup validate --worktree`;
 2. land it, through a pull request when the branch is protected;

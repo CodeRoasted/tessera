@@ -96,7 +96,7 @@ $ tessr setup detect decisions --plan | grep 'shape rule'
   shape rule headings: refuses no entry
 ```
 
-and, once the configuration has landed, `check` refuses the document that does not fit:
+and `check` refuses the document that does not fit:
 
 <!-- replay
 git add .tessera && git commit -q -m "Tighten the shape" && git push -q origin main

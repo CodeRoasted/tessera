@@ -145,17 +145,11 @@
     changed declaring row (section 2.8) already built for retired names; until a use states the need, it is a rule
     no one asked for, whose rollout could not grandfather (section 5).
   - Each declaring file is markdown with row tables as UG-12.1 defines them, whose header holds the `Name` column.
-  - **Declaring the Global registry is a declaration in ADR-8.2's sense.** A tree whose configuration differs from the
-    Desired state only by the `[global]` table it adds, and by registries it adds, edits or removes (section 2.6), is
-    judged by C2 to C4 with its own configuration. The Global registry is then judged as its initialisation: its
+  - **Declaring the Global registry is a declaration in ADR-8.2's sense.** A tree that adds the `[global]` table is judged with its
+    own configuration, as every tree is. The Global registry is then judged as its initialisation: its
     Ledger's creation, which binds every Registry the tree declares and every declaring row its declaring files hold
     that the tree accepts (section 2.6). So a declaring row in that tree resolves, and
-    only a row the tree refuses keeps its own finding. Any other configuration change alongside is refused
-    `E-CHECK-DECLARE`, and a schema bump that changes the `[global]` table is refused `E-CHECK-BUMP` (ADR-8.2). Every
-    other change to `[global]` is judged by the Desired state, as every configuration change is (UGD-7.1). **What
-    breaks without this rule**: the commit that adds `[global]` with written rows is judged by a configuration that
-    has no Global registry, so it passes, and the default branch is red with `E-NAME-UNREGISTERED` from the merge
-    until someone adopts the rows. That is the false green the declaration rule exists to remove.
+    only a row the tree refuses keeps its own finding.
   - **The schema.** `[global]` arrived with schema 8, and schema 9 makes it one table, in the one configuration
     file (ADR-1). The keys of this record still to build, `names` and `description` (section 2.6), join schema 9 in
     the slice that builds them, with registries as entries. A key that validates and does nothing is never
@@ -1122,23 +1116,11 @@ order:
   - **A creation that binds no Registry.** No project holding a Registry could add the Global registry green: every
     Registry's title is `E-NAME-UNREGISTERED` in the declaring commit, and no act can bind it before a Ledger
     exists. Every project that has a Registry is such a project.
-- **Editing or removing a Registry is judged by its own configuration, its Ledger act before it lands.** UGD-7.1
-  judges every other configuration change by the configuration it replaces, which still declares the old names, so
-  such a commit would pass whatever it does to them. So the declaration rule (ADR-8.2) widens. A tree whose
-  configuration differs from the Desired state only by registries it adds, registries it removes (each its
-  `[registries.<key>]` table, its `storage` table included), and the `title`, `names` and `description` of
-  registries it keeps, and by the `[global]` table when the Desired state has none, is judged by C2 to C4 with its own
-  configuration, in every project. Its stamp's configuration line names each part present,
-  `configuration: <tree> (declares <key>…; edits <key>…; removes <key>…)`, and `--json`'s `configuration` gains
-  `"edits"` and `"removes"` beside `"declares"`. Any other change alongside is refused `E-CHECK-DECLARE`, as before.
-  **The parts compose**: a commit that adds `log` and retitles `dec` is one declaration, its stamp
-  `(declares log; edits dec)`, and every act before it lands reads that one configuration, `adopt` for `log`'s names
-  as `retire --name --by` for `dec`'s title. **Why**: each part's names are judged against the same Ledger whether
-  the commit holds one part or three, so judging them together judges nothing less, and a limit would refuse a
-  commit no defect is found in. **What breaks if a declaration had to be one part**: a title change would be a
-  declaration alone and "another change" beside a new Registry, a verdict that depends on what else the commit
-  holds; refused `E-CHECK-DECLARE`, the commit is split for no defect; judged by the configuration it replaces, its
-  retitle passes unjudged, the defect this widening exists to remove.
+- **Editing or removing a Registry is judged by the tree's own configuration, its Ledger act before it lands**
+  (ADR-8.2). The stamp's configuration line names each part present, `configuration: <tree> (declares <key>…; edits
+  <key>…; removes <key>…)`, and `--json`'s `configuration` holds `"declares"`, `"edits"` and `"removes"`. **The parts
+  compose**: a commit that adds `log` and retitles `dec` has the stamp `(declares log; edits dec)`, and every act before
+  it lands reads that one configuration, `adopt` for `log`'s names as `retire --name --by` for `dec`'s title.
   Where the Global registry is declared, each part has its act, before the commit lands, on a Ledger the Desired state
   declares:
   - **A title changed**: `tessr retire --name "<old>" --by "<new>"` (section 2.4), which binds the new title to the

@@ -4406,7 +4406,7 @@ def config_notice(repair: dict[str, Any], paint: _Paint) -> str:
 
 
 def outcome_notice(held: dict[str, Any], paint: _Paint) -> str:
-    """The outcome notice of `check` and of the commit hook (UGD-7.1.10.1), printed before the findings it explains: the
+    """The outcome notice of `check` and of the commit hook (ADR-8.2), printed before the findings it explains: the
     judged tree changes the outcome lists `held` names beside other files, so the Default branch's lists judge it, and
     each finding they leave stands, until the configuration lands alone; its `next:` that landing."""
     return (f"tessr: {paint.notice('config')}: this change edits {' and '.join(held['lists'])} beside other files, "

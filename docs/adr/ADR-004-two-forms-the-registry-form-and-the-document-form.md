@@ -147,31 +147,15 @@ Tessera must work on their documents as they are, without guessing.
       as they do. Without a dash the width is read too (ADR-7.2): where a dashed id is read whatever its padding, a
       change of `id_width` on such a Registry changes which of its tokens are citations, and it lands with the
       rewrite of the tokens it leaves behind, which no command of Tessera plans.
-    - **Read from the Desired state, the default branch's configuration.** `id_width`, `id_separator` and
-      `cite_separator` are read as `cite_policy` and every key that loosens judging are (ADR-8.2): from the default
-      branch, but for a Registry the Judged tree declares, whose keys come with its declaration. One change is read
-      from the Judged tree, as ADR-8.2 reads a tightening: `cite_separator = "either"` where the Desired state holds
-      `"written"`, which reads every token the Desired state reads and more. The keys are no structure in ADR-8.2's
-      sense: identity is the number, so neither key changes what an Address is, only how its id is written and which
-      tokens are read.
-      - **The order that passes**, for a Registry that changes its separator: `cite_separator = "either"` first, read
-        from the branch, so that every token of both spellings is judged there; then `id_separator`, with the rewrite
-        of the tokens, which under `"either"` changes nothing that is read; then `cite_separator = "written"`, a
-        loosening, which lands alone (ADR-8.2) and takes the other spelling out of the reading once it has landed.
-      - **What breaks if this is wrong.** Read from the Judged tree, a branch drops its own findings by declaring a
-        key: a dashed `ADR-99` refused `E-CITE-UNKNOWN` cites nothing once the branch writes `id_separator = ""`, a
-        token `E0999` nothing once it writes `id_width = 5`, and the branch is green with no finding. It would be the
-        one change of what is read that leaves nothing behind it, where a prefix changed leaves `E-CITE-STALE` on
-        each old token and a form changed the rewrites of its moved citations (ADR-8.2). Read from the Desired state
-        with no exception, `"either"` lands judged under `"written"`, and each token of the other spelling is judged
-        first on the default branch, red there for findings no pull request showed.
-      - **Accepted.** A change out of this order, `id_separator` and the rewrite of its tokens in one commit, is
-        judged under the old reading: its rewritten tokens are read nowhere on the branch, and their findings stand
-        first on the default branch; in a File registry the rows whose ids it rewrites are not read as its entries
-        on the branch either. A width change on a Registry read without a dash has no such order, since `"either"`
-        reads a token without a dash at the exact digits too: the tokens its rewrite writes are judged first on the
-        default branch. Both changes are rare, made once by a team that migrates its spelling, and their failure is a
-        finding, never a silence.
+    - **Read from the Judged tree, and told.** `id_width`, `id_separator` and `cite_separator` are read as every key is
+      (ADR-8.2). Identity is the number, so none changes what an Address is, only how its id is written and which tokens
+      are read. A change of any of them is told as what the change stops judging, but for `cite_separator` from
+      `"written"` to `"either"`, which reads every token it read and more. One commit may change the separator or the
+      width and rewrite the tokens.
+      - **What breaks if this is wrong.** Read from the Default branch, `"either"` lands judged under `"written"`: each
+        token of the other spelling is judged first on the Default branch, red there for findings that no pull request
+        showed. Read from the tree and not told, a branch drops its own findings by one key: a dashed `ADR-99` refused
+        `E-CITE-UNKNOWN` cites nothing once the branch writes `id_separator = ""`.
     - **The drafts propose it from the tree.** `init` and `setup declare` write `id_separator = ""` for a Registry
       when, among the tokens of its prefix in the Citation scope, more are written without a separator than with the
       dash, whatever their digits. They print `ids: written without a separator, as <an id>: <p> of <t> tokens of
@@ -375,7 +359,7 @@ Tessera must work on their documents as they are, without guessing.
     that reads `kinds` to learn which Addresses exist meets every Address the form serves. With no declared form the
     item stays `{"form": "default"}`, every node's.
   - **One schema bump.** The identity fields and `unlabelled` are values and a key an earlier build refuses, so they
-    arrive together with the next schema, whose bump lands alone (ADR-1.2).
+    arrive together with the next schema (ADR-1.2).
   - **What breaks if this is wrong.** A convention that holds the Entry's id, the commonest way to make a decision
     citable across files, cannot be declared, and every Citation written to it is refused with a `next:` that asks
     the team to rewrite a true Citation. Read loosely, a label that names another Entry's id would give a node two
