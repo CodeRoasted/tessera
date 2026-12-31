@@ -1385,7 +1385,7 @@ section "Two towers".
 1. **History wins.** A number a registry's folder once held stays taken.
 2. **One horizon for the repository**, declared in the configuration. No history read of Tessera looks behind it. It is not the identity baseline, which only makes `check` faster and never changes a verdict. There is no per-registry start: the registries cite each other, so they share one past.
 3. **The start only moves forward.** A move to a commit that does not descend from the current start is refused.
-4. **A registry's numbers never restart.** Once its Ledger exists, no act frees a number. Before that, the start only chooses how much of the history is read: a move names, in every registry with no Ledger and every numbered folder not yet declared, the numbers that it leaves unread. A reviewed commit is the confirmation: no number is typed.
+4. **A registry's numbers never restart.** Once its Ledger exists, no act frees a number. Before that, the start only chooses how much of the history is read: a move names, in every registry with no Ledger and every numbered folder not yet declared, the numbers that it leaves unread. A Registry cleared by dev7 counts as having no Ledger. A reviewed commit is the confirmation: no number is typed.
 5. **`--forget-numbers` goes**, and nothing replaces it.
 6. **Built as its own step**, before the repository goes public.
 

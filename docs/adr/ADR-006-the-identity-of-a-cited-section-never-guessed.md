@@ -1336,7 +1336,7 @@ stopped for editing a section nobody cites.
     configuration that the Default branch held (ADR-13.2), and the starts only move forward. A configuration written by
     hand with an older start, or none, is refused `E-CHECK-START`.
   - **Its output names what it leaves unread** (RUL-158.4). `tessr setup horizon`, and `check` and the commit hook on the
-    tree that moves the start, print one `notice[horizon]` for each Registry that has no Ledger yet, and for each numbered
+    tree that moves the start, print one `notice[horizon]` for each Registry that has no Ledger, and for each numbered
     folder that no Registry declares, whose numbers the move leaves behind:
     - `notice[horizon]: <key>: its first ledger will not read <PREFIX>-<a> to <PREFIX>-<b>, stated by <n> files deleted
       behind the horizon <sha12>; an old id outside the repository can then point at a different document`;

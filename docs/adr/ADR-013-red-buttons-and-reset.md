@@ -202,7 +202,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **What breaks if this is wrong.** A clear that deletes the Ledgers loses each retirement and each name, and needs a
     second run after the landing, a lease against a mint that lands meanwhile, and a way back for each of the two.
 - **What an earlier build left is read for ever** (AC-130). No command writes one, but to publish those of Local mode.
-  Builds up to `0.15.0.dev7` could delete a Ledger. Two kinds of record stand in its place, for ever, on the remote, in
+  Builds up to `0.1.0.dev7` could delete a Ledger. Two kinds of record stand in its place, for ever, on the remote, in
   the clone's copy of it, or in a clone in Local mode:
 
   | Record | What it holds |
@@ -218,10 +218,10 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     since the purge forgot who had it. The witness refuses none: the documents of a cleared Registry are adopted under
     the numbers they state.
     - **Stated limit: a number that a clear forgot can go to another document.** A number given before an old clear, and
-      never landed, or whose file was removed behind the Horizon, has no row and no history that Tessera reads. That
-      Registry had no Ledger any more once it was cleared, and RUL-158.4 speaks of one that has. No mint gives it, but
-      a file that states it is adopted, whoever's it is, as in `0.15.0.dev7`. While a clone holds the head that the
-      witness lists, the way back of ADR-34.2.6 brings each row back.
+      never landed, or whose file was removed behind the Horizon, has no row and no history that Tessera reads. A
+      cleared Registry counts as having no Ledger (RUL-158.4), so a move of the Horizon names what it leaves unread
+      there. No mint gives such a number, but a file that states it is adopted, whoever's it is. While a clone holds the
+      head that the witness lists, the way back of ADR-34.2.6 brings each row back.
   - **An old mark is dropped where a record covers it**, so a clone that slept through a purge or a clear is not
     refused. A record covers a mark of a Registry at counter C where a `purged` line of that Registry holds C or more, or
     where the witness lists its Ledger deleted at the mark's head or after it, or lists it deleted and holds C or more
@@ -246,7 +246,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     them, the clone's own are deleted. Until then it counts from its own and the remote's, the greatest. It asks
     nothing, and prints `published floor DEC at 9` and `published the clear's witness`.
   - **The way back** from a purge or a clear, while a clone holds the head, is ADR-34.2.6's.
-  - **Stated limit: a clone of `0.15.0.dev7` at work beside newer ones.** It does not read a floor that the Horizon has
+  - **Stated limit: a clone of `0.1.0.dev7` at work beside newer ones.** It does not read a floor that the Horizon has
     passed. Where no Ledger stands for that prefix, it starts one at 1, and gives the old numbers again. A Ledger that a
     newer clone started stands above the floor from its first commit (ADR-2.2), and both count from it. So take every
     clone to this build before a Registry is declared again on a purged prefix. Between a purge by such a clone and its

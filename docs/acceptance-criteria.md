@@ -2723,7 +2723,8 @@ holds `counter` 7 and one `purged` line, `plan\t<head>\t7\t<P>`, P a commit of t
   given after the purge. `tessr check` finds nothing, each citation of them resolves, a mint gives `PLN-8`, and the plan
   of a reset keeps both.
 - **A clear.** The witness lists the Ledger of `plan` deleted, and `PLN` at 7. With `docs/plan/PLN-3.md` in the tree,
-  `plan` declared again adopts it as `PLN-3`, and the next mint gives `PLN-8`.
+  `plan` declared again adopts it as `PLN-3`, and the next mint gives `PLN-8`. Before that, a move of the Horizon past
+  the removal of `docs/plan/PLN-5.md` names 5 for `docs/plan` (AC-352).
 - **A clone that slept.** A clone whose mark for `plan` is at counter 5 or 7 fetches: the mark is dropped, exit 0, and
   no line names `refs/tessera/alloc/plan`. It is so where the clone holds neither head, where the mark's head is on
   another history of `plan`, and where the witness covers it in place of the floor.
@@ -2750,8 +2751,8 @@ holds `counter` 7 and one `purged` line, `plan\t<head>\t7\t<P>`, P a commit of t
   read, on either side, the run is refused and the clone's own refs stand.
 - **Nothing else writes a record**: after each other clause, the refs under `refs/tessera/floor/` and
   `refs/tessera/cleared*` are those of the fixture.
-- **What nobody can tell.** After an old clear, `docs/plan/PLN-2.md`, another document than the one that `PLN-2` was
-  given to and that never landed, is adopted as `PLN-2`: a stated limit (ADR-13.2). A mint never gives `PLN-2`.
+- **What nobody can tell** (ADR-13.2). After an old clear, `docs/plan/PLN-2.md` is adopted as `PLN-2`, though
+  `PLN-2` was given to another document that never landed.
 
 ## AC-131 — Moving a Registry's files
 
