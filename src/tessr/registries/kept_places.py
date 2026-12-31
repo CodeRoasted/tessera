@@ -226,9 +226,8 @@ def renamed_or_own(second: SecondDocument) -> str:
                                                            else "<another name>.md")])
     if not second.relinks:
         return other
-    shown = title_in_next(second.was, "")
-    return (f"if it is {second.entry_id}{f', {shown}' if shown else ''}: "
-            f"{command('tessr relink', [second.entry_id, second.member])}; if it is another document: {other}")
+    entry_id, shown = second.registry.entry_id(second.number), title_in_next(second.was, "")
+    return (f"if it is {entry_id}{f', {shown}' if shown else ''}: {command('tessr relink', [entry_id, second.member])}; if it is another document: {other}")
 
 
 @dataclass(frozen=True)

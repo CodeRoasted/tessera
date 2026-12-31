@@ -873,12 +873,11 @@ def _debt_to_mend(unread: list[dict[str, str]], plan: bool) -> list[str]:
 
 
 def _debt_candidates(debt: dict[str, Any]) -> list[str]:
-    """The line of each file kept as debt that stays an unregistered candidate of a Registry the run declares, since debt
-    never covers that refusal (ADR-26.2.24.7)."""
-    return [f"{item['path']} is a candidate of registry {item['registry']} that debt does not cover, so every "
-            "commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr "
-            f"{command('adopt', [item['path']], '--plan')}; if it is not: exclude it in "
-            f"registries.{item['registry']}.storage.exclude" for item in debt.get("unregistered", ())]
+    """The line of each file kept as debt that has no number in a Registry the run declares, since debt never covers that
+    (ADR-26.2.24.7)."""
+    return [f"{item['path']} has no number in {item['registry']}, and debt does not cover that; if it is a record of "
+            f"{item['registry']}, once this has landed: {command('tessr adopt', [item['path']], '--plan')}; if it is not: {words}"
+            for item, words in zip(debt.get("unregistered", ()), debt.get("exclusions", ()))]
 
 
 def debt_growth_line(item: dict[str, Any]) -> str:

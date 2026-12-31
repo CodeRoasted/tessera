@@ -97,13 +97,21 @@ class _Storage:
         path = beside[0]
         return path if path.braces else Place(path.table, path.key.removesuffix("path") + name)
 
-    def given(self, name: str, value: str, plain: str, full: str) -> str:
-        """The words that give the key `name` a value: `plain` where the file writes it plainly, else `full`."""
+    def added(self, name: str, value: str) -> str:
+        """The words that write the key `name`, which the file does not hold, with `value`."""
         place = self.place(name)
         if place is None:
-            return f"{full.format(key=self.full(name), value=value)} in {REGISTRIES_FILE}"
-        braces = f"inside the braces of {key_in_next(place.key)} " if place.braces else ""
-        return f"{plain.format(key=name if place.braces else key_in_next(place.key), value=value)} {braces}{_where(place)}"
+            return self.set(name, value)
+        if place.braces:
+            return f"add {name} = {value} inside the braces of {key_in_next(place.key)} {_where(place)}"
+        return f"add {key_in_next(place.key)} = {value} {_where(place)}"
+
+    def set(self, name: str, value: str) -> str:
+        """The words that give the key `name` the value `value`, whether the file holds it or not."""
+        place = self.place(name)
+        if place is None:
+            return f"set {self.full(name)} to {value} in {REGISTRIES_FILE}"
+        return f"set {f'the {name} of ' if place.braces else ''}{key_in_next(place.key)} to {value} {_where(place)}"
 
     def listed(self, name: str, act: str, patterns: str) -> str:
         """The words that add `patterns` to the list `name` that the file holds, or take them out of it."""
@@ -143,9 +151,9 @@ def words(text: str, key: str, asked: list[str], standing: Mapping[str, bool]) -
         patterns = _patterns(registry, others, entries)
         numbered: Callable[[str], bool] = lambda name: registry.template.parse(name).kind == NUMBERED
         if patterns is None and all(map(numbered, entries)) and not any(map(numbered, others)):
-            said.append(storage.given("candidates", f'"{CANDIDATES_NAMED}"', "set {key} to {value}", "set {key} to {value}"))
+            said.append(storage.set("candidates", f'"{CANDIDATES_NAMED}"'))
         elif "exclude" in storage.declared:
             said.append(storage.listed("exclude", "add {} to", patterns or EACH))
         else:
-            said.append(storage.given("exclude", f"[{patterns or EACH}]", "add {key} = {value}", "set {key} to {value}"))
+            said.append(storage.added("exclude", f"[{patterns or EACH}]"))
     return " and ".join(said)

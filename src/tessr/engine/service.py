@@ -11461,11 +11461,15 @@ class Service:
     @staticmethod
     def _kept_debt(text: str, findings: list[tuple[str, str]], unregistered: dict[str, str]) -> tuple[str, dict[str, Any]]:
         """The configuration `text` with each file of `findings` listed in `citations.debt` (ADR-26.2.25.2), and the debt
-        record, `"unregistered"` naming each of those files that `unregistered` holds, with its Registry."""
+        record, `"unregistered"` naming each of those files that `unregistered` holds, with its Registry, and `"exclusions"`
+        where each would be excluded (`exclusion.words`)."""
+        from ..config import exclusion
+
         debt = owed.record(findings)
         listed = owed.listed(debt)
         waiting = [{"path": path, "registry": unregistered[path]} for path in listed if path in unregistered]
-        return detect.add_debt(text, listed), {**debt, **({"unregistered": waiting} if waiting else {})}
+        said = [exclusion.words(text, item["registry"], [item["path"]], {item["path"]: False}) for item in waiting]
+        return detect.add_debt(text, listed), {**debt, **({"unregistered": waiting, "exclusions": said} if waiting else {})}
 
     def _draft_findings(self, text: str, branch: str) -> tuple[list[tuple[str, str]], dict[str, str]] | Diagnostic:
         """The check the draft `text` would give (ADR-26.2.25.2, `_judged_draft`): each finding debt takes, and each of a file
