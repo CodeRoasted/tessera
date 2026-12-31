@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from functools import cache
 from itertools import product
 from types import SimpleNamespace
@@ -41,16 +41,17 @@ FORMS["a table with comments"] = FORMS["a table"].replace("adr.storage]", "adr.s
 FORMS["a quoted header"] = FORMS["a table"].replace("[registries.adr.storage]", '["registries"."adr".storage]')
 
 
-def written(form: str, *keys: str) -> str:
-    """The configuration in `form`, with each of `keys`, a key of its storage and its value, or a comment."""
+def written(form: str, *keys: str, path: str = "docs/adr") -> str:
+    """The configuration in `form` of a storage at `path`, with each of `keys`, a key of it and its value, or a comment."""
+    base = FORMS[form].replace('"docs/adr"', f'"{path}"')
     if form == "an inline table":
-        return FORMS[form].replace(", LIST", "".join(f", {key}" for key in keys))
-    line = next(line for line in FORMS[form].split("\n") if line.endswith("LIST"))
-    return FORMS[form].replace(line, "\n".join(line.replace("LIST", key) for key in keys))
+        return base.replace(", LIST", "".join(f", {key}" for key in keys))
+    line = next(line for line in base.split("\n") if line.endswith("LIST"))
+    return base.replace(line, "\n".join(line.replace("LIST", key) for key in keys))
 
 
 def listing(name: str, *items: str) -> str:
-    return f"{name} = [{', '.join(json.dumps(item) for item in items)}]"
+    return f"{name} = [{', '.join(json.dumps(item, ensure_ascii=False) for item in items)}]"
 
 
 def state(text: str | dict) -> DesiredState:
@@ -94,11 +95,17 @@ def _reading(storage: str) -> tuple[bool, DesiredState]:
     return not defects, state(text)
 
 
-def reading(document: dict) -> tuple[bool, set[str]]:
-    """Whether the storage of `document` validates, and which files of `SMALL`, and `OLD`, are candidates under it."""
-    valid, read = _reading("".join(f"registries.adr.storage.{key} = {json.dumps(value)}\n"
-                                   for key, value in sorted(document["registries"]["adr"]["storage"].items())))
-    return valid, {name for name in (*SMALL, OLD) if read.registries["adr"].is_candidate(UNDER + name)}
+def under(path: str, name: str) -> str:
+    """The file at `name` below the storage at `path`, "." for the root of the repository."""
+    return name if path == "." else f"{path}/{name}"
+
+
+def reading(document: dict, names: Iterable[str]) -> tuple[bool, set[str]]:
+    """Whether the storage of `document` validates, and which of `names`, files of it, are candidates."""
+    storage = document["registries"]["adr"]["storage"]
+    valid, read = _reading("".join(f"registries.adr.storage.{key} = {json.dumps(value, ensure_ascii=False)}\n"
+                                   for key, value in sorted(storage.items())))
+    return valid, {name for name in names if read.registries["adr"].is_candidate(under(storage["path"], name))}
 
 
 def rest(document: dict) -> dict:
@@ -112,25 +119,26 @@ def fault(text: str, words: str, asked: Collection[str], others: Collection[str]
     """What is wrong once `words` are done on `text` for the files `asked`, beside the documents `others`."""
     before = tomllib.loads(text)
     try:
-        after = followed(text, words, tuple(asked))
+        after = followed(text, words)
     except (AssertionError, tomllib.TOMLDecodeError) as unread:
         return f"the words cannot be followed: {unread}"
-    valid, now = reading(after)
+    told = {*others, OLD, *before["registries"]["adr"]["storage"].get("include", ())} - {*asked}
+    valid, now = reading(after, {*told, *asked})
     if not valid:
         return "the result does not validate"
     if rest(before) != rest(after):
         return "another key changed"
     if left := now & {*asked}:
         return f"still a candidate: {sorted(left)}"
-    was = reading(before)[1]
-    told = {*others, OLD, *before["registries"]["adr"]["storage"].get("include", ())} - {*asked}
-    return f"another file changed: {sorted((was ^ now) & told)}" if (was ^ now) & told else None
+    changed = reading(before, told)[1] ^ now
+    return f"another file changed: {sorted(changed)}" if changed else None
 
 
-SMALL = ("a and add b.md", "n/a.md", "n/b.md", "n/c.md")
-"""One file of the folder and three of a folder in it: the fewest that show each broken rule of
-`test_a_broken_exclusion_is_seen`. More than three files asked about are four, not all in one folder; and a folder has two
-asked about beside a third document."""
+SMALL = ("n/c[x].md", "n/cx.md", "n/q?\\z.md")
+"""Three files of one folder: the fewest that show each broken rule of `test_a_broken_exclusion_is_seen`. A folder has two
+files asked about beside a third document, and the first name, a pattern as it stands, matches the second and not itself."""
+STRANGE = "C# and add x; if none is.md"
+"""A file of the storage itself, whose name no `next:` may show, and which reads as words of the line."""
 ENTRY, OTHER, ASKED = "an Entry", "with no number", "asked about"
 
 
@@ -146,13 +154,14 @@ def played(text: str, standing: dict[str, str]) -> tuple[str, str | None] | None
     can be asked, a file with no number being a document of the Registry only where it is a candidate."""
     from tessr.config import exclusion
 
-    valid, held = reading(tomllib.loads(text))
+    document = tomllib.loads(text)
+    path, (valid, held) = document["registries"]["adr"]["storage"]["path"], reading(document, standing)
     assert valid, text
     asked = [name for name in sorted(standing) if standing[name] == ASKED]
     if not asked or any(one != ENTRY and name not in held for name, one in standing.items()):
         return None
-    here = {UNDER + name: one == ENTRY for name, one in standing.items()}
-    words = exclusion.words(text, "adr", [UNDER + name for name in asked], here)
+    here = {under(path, name): one == ENTRY for name, one in standing.items()}
+    words = exclusion.words(text, "adr", [under(path, name) for name in asked], here)
     return words, fault(text, words, asked, standing)
 
 
@@ -162,25 +171,26 @@ def shape(words: str) -> str:
     return re.sub(r'"…"(?:, "…")+', '"…"', each)
 
 
-@pytest.mark.parametrize("keys", ((), (listing("exclude", OLD),), ('candidates = "named"',)))
-def test_the_exclusion_done_by_its_words_takes_out_its_files_and_no_other(keys):
+@pytest.mark.parametrize("form", FORMS)
+def test_the_exclusion_done_by_its_words_takes_out_its_files_and_no_other(form):
     # refs: AC-draft-9b013e-1, AC-draft-2b4b1f-3
-    """Every tree of `SMALL`, each file listed in `include` or not."""
-    asked, wrong, said = 0, [], set()
-    for listed, standing in trees():
-        text = written("a table", *([listing("include", *listed)] if listed else []), *keys)
-        if (done := played(text, standing)) is None:
-            continue
-        asked += 1
-        said.add(shape(done[0]))
-        if done[1]:
-            wrong.append((done[1], done[0], listed, standing))
+    """Every tree of `SMALL`, each file listed in `include` or not, with the list `exclude` there or not, and with the storage
+    at the root of the repository, where `candidates` is `"named"` alone."""
+    asked, wrong, old, named = 0, [], listing("exclude", OLD), 'candidates = "named"'
+    for path, keys in (("docs/adr", ()), ("docs/adr", (old,)), ("docs/adr", (named,)), (".", (named,)), (".", (named, old))):
+        said = set()
+        for listed, standing in trees():
+            text = written(form, *([listing("include", *listed)] if listed else []), *keys, path=path)
+            if (done := played(text, standing)) is None:
+                continue
+            asked += 1
+            said.add(shape(done[0]))
+            if done[1]:
+                wrong.append((done[1], done[0], path, keys, listed, standing))
+        cases = ["listed, and a list", "a list"] if old in keys else ["listed", "no list"]
+        each = [WHERE[form][case].replace('"x.md"', '"…"') for case in cases[:1 if named in keys else 2]]
+        assert wrong or said == {*each, *('"/**"'.join(one.rsplit('"…"', 1)) for one in each)}, (path, keys)
     assert not wrong, f"{len(wrong)} of {asked}\n" + "\n".join(map(str, wrong[:3]))
-    added = 'add {} to exclude' if keys and keys[0].startswith("exclude") else 'add exclude = [{}]'
-    taken = ("", 'take "…" out of include and ', "take those that include lists out of it and ")
-    several = [take + added.format(items) for take in taken for items in ('"…"', '"/**"', "the path of each")]
-    never = {6, 7} | ({0, 1, 2, 5} if 'candidates = "named"' in keys else set())  # four listed; none that include does not list
-    assert said == {f"{each} {HERE}" for at, each in enumerate(several) if at not in never}
 
 
 STORAGE = {"include": (None, "include", '"include"'), "exclude": (None, "exclude", '"exclude"', "empty"),
@@ -193,14 +203,17 @@ STORAGE = {"include": (None, "include", '"include"'), "exclude": (None, "exclude
 def test_the_exclusion_holds_in_every_state_of_the_three_keys(form):
     # refs: AC-draft-9b013e-1
     """A file asked about that `include` lists, one that it does not, and both, beside an Entry and a file with no number
-    that nobody asks about, which `include` lists too, so that every value of `candidates` keeps it a document."""
-    first, second, other, entry = "n/a.md", "a and add b.md", "n/b.md", "n/c.md"
+    that nobody asks about, which `include` lists too, so that every value of `candidates` keeps it a document. With the
+    storage at the root, `candidates` is `"named"` alone."""
+    first, second, other, entry = "n/c[x].md", STRANGE, "n/cx.md", "n/q?\\z.md"
     asked, wrong = 0, []
-    for include, exclude, candidates in product(*STORAGE.values()):
+    for include, exclude, candidates, path in product(*STORAGE.values(), ("docs/adr", ".")):
+        if path == "." and "named" not in (candidates or ""):
+            continue
         keys = [*([listing(include, first, other)] if include else []),
                 *([] if exclude is None else ["exclude = []"] if exclude == "empty" else [listing(exclude, OLD)]),
                 *([candidates] if candidates else [])]
-        text = written(form, *keys)
+        text = written(form, *keys, path=path)
         for group in ((first,), (second,), (first, second)):
             if (done := played(text, {**dict.fromkeys(group, ASKED), other: OTHER, entry: ENTRY})) is None:
                 continue
@@ -209,17 +222,21 @@ def test_the_exclusion_holds_in_every_state_of_the_three_keys(form):
             in_full = form == "a quoted header" or any(f'"{key}"' in (include, exclude) for key in named)
             said = " registries.adr.storage.exclude" in done[0] and " at the top of " not in done[0]
             if done[1] or in_full != said:
-                wrong.append((done[1] or f"named in full: {said}", done[0], keys))
-    assert asked == len(STORAGE["exclude"]) * (3 * 3 + 2 * (7 + 3 + 3))  # "all", or no value, takes a file that is not listed
+                wrong.append((done[1] or f"named in full: {said}", done[0], path, keys))
+    # Without `include`, or for a file that it does not list, "all" or no value takes the files: 3 of 7. At the root, 2 of 7
+    # stand, which take a listed file alone.
+    assert asked == len(STORAGE["exclude"]) * (3 * 3 + 2 * (7 + 3 + 3) + 2 * 2)
     assert not wrong, f"{len(wrong)} of {asked}\n" + "\n".join(map(str, wrong[:3]))
 
 
 BROKEN = {
-    "out of include alone": (["n/a.md"], [], [], f'take "n/a.md" out of include {HERE}', "still a candidate"),
-    "into exclude alone": (["n/a.md"], [], ['candidates = "named"'], f'add exclude = ["n/a.md"] {HERE}', "does not validate"),
-    "candidates for more than three": (["n/a.md"], [], [], f'set candidates to "named" {HERE}', "another key changed"),
-    "a folder over what include lists": (["n/c.md"], [], [], f'add exclude = ["n/**"] {HERE}', "does not validate"),
-    "a folder over another document": ([], ["n/c.md"], [], f'add exclude = ["n/**"] {HERE}', "another file changed"),
+    "out of include alone": (["a.md"], [], ["a.md"], 'take "a.md" out of include', "still a candidate"),
+    "into exclude alone": (["a.md"], [], ["a.md"], 'add exclude = ["a.md"]', "does not validate"),
+    "a folder over what include lists": (["n/c.md"], [], ["n/a.md", "n/b.md"], 'add exclude = ["n/**"]', "does not validate"),
+    "a folder over another document": ([], ["n/cx.md"], ["n/a.md", "n/b.md"], 'add exclude = ["n/**"]', "another file changed"),
+    "a pattern character as it is": ([], [], ["n/c[x].md"], 'add exclude = ["n/c[x].md"]', "still a candidate"),
+    "a pattern character that takes another file": ([], ["n/cx.md"], ["n/c?.md"], 'add exclude = ["n/c?.md"]', "another file changed"),
+    "a path from the root of the repository": ([], [], ["n/cx.md"], 'add exclude = ["docs/adr/n/cx.md"]', "still a candidate"),
 }
 
 
@@ -227,31 +244,25 @@ BROKEN = {
 def test_a_broken_exclusion_is_seen(rule):
     # refs: AC-draft-9b013e-1
     """The judge of the words above, on the words that each broken rule would print."""
-    listed, others, keys, words, seen = BROKEN[rule]
-    asked = SMALL if rule.startswith("candidates") else ["n/a.md", "n/b.md"] if "folder" in rule else ["n/a.md"]
-    text = written("a table", *([listing("include", *listed)] if listed else []), *keys)
-    assert seen in (fault(text, words, asked, others) or "nothing is wrong")
+    listed, others, asked, act, seen = BROKEN[rule]
+    text = written("a table", *([listing("include", *listed)] if listed else []))
+    assert seen in (fault(text, f"{act} {HERE}", asked, others) or "nothing is wrong")
 
 
 def in_place(key: str, at: str) -> dict[str, str]:
     """The words where the table names its keys as `key` does, at the place `at`."""
     include, exclude = (key.format(name) for name in ("include", "exclude"))
     return {"no list": f'add {exclude} = ["x.md"] {at}', "a list": f'add "x.md" to {exclude} {at}',
-            "many": f"add {exclude} = [the path of each] {at}",
             "listed": f'take "x.md" out of {include} and add {exclude} = ["x.md"] {at}',
-            "listed, and a list": f'take "x.md" out of {include} and add "x.md" to {exclude} {at}',
-            "many listed": f"take those that {include} lists out of it and add {exclude} = [the path of each] {at}"}
+            "listed, and a list": f'take "x.md" out of {include} and add "x.md" to {exclude} {at}'}
 
 
 IN_FILE = f"in {REGISTRIES_FILE}"
 STORED = "registries.adr.storage"
 PLAIN = in_place("{}", HERE)
 FULL = {"no list": f'set {STORED}.exclude to ["x.md"] {IN_FILE}', "a list": f'add "x.md" to {STORED}.exclude {IN_FILE}',
-        "many": f"set {STORED}.exclude to [the path of each] {IN_FILE}",
         "listed": f'take "x.md" out of {STORED}.include and set {STORED}.exclude to ["x.md"] {IN_FILE}',
-        "listed, and a list": f'take "x.md" out of {STORED}.include and add "x.md" to {STORED}.exclude {IN_FILE}',
-        "many listed": f"take those that {STORED}.include lists out of it and "
-                       f"set {STORED}.exclude to [the path of each] {IN_FILE}"}
+        "listed, and a list": f'take "x.md" out of {STORED}.include and add "x.md" to {STORED}.exclude {IN_FILE}'}
 BRACES = f"inside the braces of storage under [registries.adr] {IN_FILE}"
 OF_STORAGE = in_place("the {} of storage", f"under [registries.adr] {IN_FILE}")
 WHERE = {
@@ -259,13 +270,12 @@ WHERE = {
     "dotted under the registry": in_place("storage.{}", f"under [registries.adr] {IN_FILE}"),
     "dotted under registries": in_place("adr.storage.{}", f"under [registries] {IN_FILE}"),
     "an inline table": {
-        **OF_STORAGE, "no list": f'add exclude = ["x.md"] {BRACES}', "many": f"add exclude = [the path of each] {BRACES}",
-        "listed": f'take "x.md" out of the include of storage and add exclude = ["x.md"] {BRACES}',
-        "many listed": f"take those that the include of storage lists out of it and add exclude = [the path of each] {BRACES}"},
+        **OF_STORAGE, "no list": f'add exclude = ["x.md"] {BRACES}',
+        "listed": f'take "x.md" out of the include of storage and add exclude = ["x.md"] {BRACES}'},
     "no table": in_place("registries.adr.storage.{}", f"at the top of {REGISTRIES_FILE}"),
 }
 """For each form, the words of each state of the lists, `include` written plainly."""
-MANY = [f"{folder}{at}.md" for folder in ("", "n/") for at in range(4)]
+MANY = sorted(f"{folder}{at}.md" for folder in ("", "n/") for at in range(20))
 
 
 @pytest.mark.parametrize("form", FORMS)
@@ -278,9 +288,11 @@ def test_the_exclusion_names_the_table_and_the_key_as_they_are_written(form):
         return exclusion.words(written(form, *keys), "adr", paths, dict.fromkeys(paths, False) | {"docs/adr/DEC-9.md": True})
 
     one, listed, old = ["x.md"], listing("include", "x.md", "kept.md"), listing("exclude", OLD)
-    assert {"no list": words(one), "a list": words(one, old), "many": words(MANY), "listed": words(one, listed),
-            "listed, and a list": words(one, listed, old), "many listed": words(MANY, listing("include", *MANY))} == WHERE[form]
-    assert words(MANY, 'candidates = "all"') == WHERE[form]["many"]
+    assert {"no list": words(one), "a list": words(one, old), "listed": words(one, listed),
+            "listed, and a list": words(one, listed, old)} == WHERE[form]
+    each = ", ".join(f'"{name}"' for name in MANY)
+    for keys, case in (((), "no list"), ((old, 'candidates = "all"'), "a list"), ((listing("include", *MANY),), "listed")):
+        assert words(MANY, *keys) == WHERE[form][case].replace('"x.md"', each)
     quoted = listed.replace("include", '"include"')
     assert (words(one, quoted), words(one, quoted, old)) == (FULL["listed"], FULL["listed, and a list"])
     assert words(["y.md"], quoted) == WHERE[form]["no list"].replace("x.md", "y.md")
@@ -324,17 +336,40 @@ def test_a_header_shown_in_a_text_is_no_place():
     assert followed(text, words)["registries"]["adr"]["storage"]["exclude"] == ["x.md"]
 
 
-@pytest.mark.parametrize("name", ("a.md", "img/two.md", "a[1]*.md", 'say "hi".md', "it's [x].md", "a b?.md", "back\\slash.md"))
+NAMES = {
+    "a.md": ("a.md", "a.md"), "img/two.md": ("img/two.md", "img/two.md"), "it's [x].md": ("it's [x].md", r"it's \\[x].md"),
+    "a[1]*.md": ("a[1]*.md", r"a\\[1]\\*.md"), "a b?.md": ("a b?.md", r"a b\\?.md"),
+    "back\\slash.md": (r"back\\slash.md", r"back\\\\slash.md"), "C#.md": (r"C\u0023.md", r"C\u0023.md"),
+    'say "hi".md': (r"say \u0022hi\u0022.md", r"say \u0022hi\u0022.md"), "Été, (2) 決定.md": ("Été, (2) 決定.md", "Été, (2) 決定.md"),
+    STRANGE: None, "it''s && b: c.md": None, "a\u200bb.md": None, "🙂.md": None, "a\\*[b]?#.md": None,
+}
+"""Each name as `include` and as `exclude` show it, in their quotes; None where the contract leaves a choice, of the case of
+a digit or of which of two characters is escaped."""
+PLAIN_NAME = re.compile(r"(?!.*(?:''|&&|:(?: |$)))[\w ,.?'/()&:*\[\]-]*")
+"""What an item may show (ADR-26.2.24.14), and the marks of a pattern."""
+
+
+@pytest.mark.parametrize("name", NAMES)
 def test_the_exclusion_of_any_name_takes_out_that_file_alone(name):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-draft-9b013e-1, ADR-26.2.24.14
     from tessr.config import exclusion
 
-    path, others = f"docs/adr/{name}", ("docs/adr/a1x.md", "docs/adr/other.md", "docs/adr/img/three.md")
-    for form, *keys in product(FORMS, ("", listing("exclude", OLD)), ("", listing("include", name))):
-        text = written(form, *filter(None, keys))
-        assert state(text).registries["adr"].is_candidate(path)
-        after = followed(text, exclusion.words(text, "adr", [path], {path: False}))
-        assert [each for each in (path, *others) if state(after).registries["adr"].is_candidate(each)] == list(others), (form, after)
+    others = ("a1x.md", "other.md", "img/three.md")
+    named = 'candidates = "named"'
+    for form, path, old, listed in product(FORMS, ("docs/adr", "."), ("", listing("exclude", OLD)), (False, True)):
+        if path == "." and not listed:
+            continue
+        beside = listing("include", name, *others) if path == "." else listing("include", name) if listed else ""
+        text = written(form, *filter(None, (old, beside, named if path == "." else "")), path=path)
+        files = [under(path, each) for each in (name, *others)]
+        assert all(state(text).registries["adr"].is_candidate(each) for each in files), text
+        words = exclusion.words(text, "adr", files[:1], {files[0]: False})
+        after = state(followed(text, words)).registries["adr"]
+        assert [each for each in files if after.is_candidate(each)] == files[1:], (form, path, words)
+        items = re.findall(r'"((?:[^"\\]|\\.)*)"', words)
+        assert len(items) == (2 if listed else 1), words
+        assert NAMES[name] is None or items == [*NAMES[name]][0 if listed else 1:], words
+        assert all(PLAIN_NAME.fullmatch(re.sub(r"\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8}|\\\\", "a", item)) for item in items), words
 
 
 @pytest.mark.parametrize("name", ("index.md", "README.md"))

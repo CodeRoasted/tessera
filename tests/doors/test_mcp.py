@@ -728,6 +728,23 @@ def test_ac95_the_count_bound_through_the_door(world):
     assert session.close() == 0
 
 
+def test_ac95_a_check_that_tells_many_files_is_read_page_by_page(world):
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    told = [f"docs/dec/notes-{first}{second}.md" for first in letters for second in letters][:300]
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — One\n\nText.\n", **dict.fromkeys(told, "# Notes\n")})
+    declare_mcp(world, repo)
+    session, read, offset = Mcp(world, repo), [], 0
+    while offset is not None:
+        found = session.data("check", {"offset": offset} if offset else {})
+        assert found["exit"] == 0 and found["errors"] == []
+        read += [each["path"] for each in found["unregistered"]]
+        after = [record["next_offset"] for record in found["bounds"]["truncated"]]
+        assert len(after) < 2 and all(each > offset for each in after), (offset, found["bounds"])
+        offset = after[0] if after else None
+    assert read == told
+    assert session.close() == 0
+
+
 NODE_LINE = ("address", "title", "registry", "registry_title", "path", "lines", "state")
 """The brief's node line, written here independently of the engine."""
 
