@@ -1157,8 +1157,8 @@ discover it at merge.
       or a clear recorded does not count: it is judged by its counter, as a stale mark is (ADR-13.2).
     - **A head whose commit the clone holds and whose files it lacks is `E-GIT`** (ADR-29.2.5), named by git's log or
       found by the search, and no number is given: what could not be read is never taken for absent. A clone with a
-      filter is refused before (RUL-62). Completed, it is still refused where no ref of the remote reaches that head any
-      more, and the way out is a new clone.
+      filter is refused before (RUL-62). Where a completed one is still refused, no ref of the remote reaches that head
+      any more, and the way out is a new clone.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for. A copy, next, counts in both.
@@ -1394,7 +1394,7 @@ discover it at merge.
     run has already found stays on record in that clone alone: a lost Ledger is then put back without it, and another
     clone gives it again.
   - **A Ledger head whose files a clone lacked, once a new clone took its place.** What it gave is given again, unless
-    it landed.
+    it landed, or a reset's `--floor` stands above it (UGD-20.5).
   - **A lost head in a shallow clone, where every row that it shares with the Ledger has moved since.** The history
     between the two is cut, and no row of the same number, place and file is left to tie them: `DEC-4` is given twice,
     unless it landed.

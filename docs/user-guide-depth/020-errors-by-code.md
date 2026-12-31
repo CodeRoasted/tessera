@@ -538,3 +538,9 @@ What only the old folder holds:
    If the first line stops at a damaged ledger, fetch it by its id as above, to `refs/tessera/alloc/<registry>`: `ledger`
    in `.git/tessera/high-water.json` is that id.
 7. **Copy your settings and your own hooks, then run `tessr setup hooks` and `tessr check`.**
+
+**One case can still give a number twice.** Someone set a Ledger back by hand on the remote, and in your old clone git
+alone had fetched its last head: `tessr` never read it. Nothing in the new clone shows that head, so its numbers are
+given again, unless they landed. To avoid it, start above every number that was given, 40 here: `tessr ledger reset
+decisions --floor 40 --plan`, then the same command with `--confirm decisions --digest <that plan's digest>` in place of `--plan`
+(UGD-18.9). The next mint gives 41.
