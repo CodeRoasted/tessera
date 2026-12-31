@@ -13,7 +13,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.catfile import GitLog, engine_pid
+from support.catfile import GitLog, engine_pid, is_batch
 from support.hiding import BAD
 from support.hint import unhurried_hint
 from support.identity import PLAN, RETITLED, SPEC_DOC, write
@@ -233,7 +233,9 @@ def recorded(world: World) -> Recorded:
     calls = []
     for call in gitlog.calls(pid):
         given = {name: _lent(value, kept) for name, value in call["env"].items()}
-        calls.append(Call(tuple(call["argv"]), call["cwd"], given, b"".join(gitlog.asked(call["pid"]))))
+        # another process may have the number of a `cat-file` that has ended, as on Windows: its input is no part of it
+        asked = gitlog.asked(call["pid"]) if is_batch(call) else []
+        calls.append(Call(tuple(call["argv"]), call["cwd"], given, b"".join(asked)))
     return Recorded(made, calls, answers)
 
 

@@ -247,6 +247,8 @@ def repository_layout(root: Path) -> tuple[list[str], dict[str, str], dict[str, 
         if len(parts) == 4 and parts[:2] == ("src", "tessr") and parts[3].endswith(".py") and \
                 parts[3] != "__init__.py":
             modules.setdefault(parts[2], set()).add(parts[3][:-len(".py")])
+        elif len(parts) == 5 and parts[:2] == ("src", "tessr") and parts[4] == "__init__.py":
+            modules.setdefault(parts[2], set()).add(parts[3])
     scripts = {PurePosixPath(path).stem for path in paths if path.startswith("tools/measure/")}
     return paths, texts, modules, scripts
 

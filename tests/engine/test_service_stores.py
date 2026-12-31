@@ -418,10 +418,19 @@ NOT_STORES = {
                                        "`git remote`, it decides only whether a log line is written again, never an "
                                        "answer",
     "tessr.doors.client._WSA_IOCTL": "Windows' `WSAIoctl`, loaded at a client's first connection; no git",
+    "tessr.foundation.deal._source.processors": "the readers of a condition's source, each added as the module loads",
+    "tessr.foundation.deal._state.state": "whether contracts are judged, which `deal/__init__.py` sets as it loads, and "
+                                          "what one thread judges, for the time of a call",
     "tessr.foundation.gitio._JOBS": "on Windows, the Job object of each git started in a session of its own and not "
                                     "yet ended: which processes `_end_tree` ends, never an answer",
 }
 """Module-level objects written after import that hold nothing a request computed from git, with the reason."""
+
+GLOBAL_WRITES = {
+    "tessr.foundation.deal._runtime._has_patcher": "whether the audit hook of `deal.has` is set, which no contract here "
+                                                   "uses (ADR-41.2.3)",
+}
+"""The modules whose functions rebind a module's name (`global`), with the reason it is no store."""
 
 PURE_MEMOS = {
     "tessr.product_version": "the version the package's metadata states, read once; no git",
@@ -434,6 +443,7 @@ PURE_MEMOS = {
     "tessr.config.positions.string_positions": "a function of its bytes alone",
     "tessr.engine.bounds.ranges": "the published schema's bounds; no git",
     "tessr.foundation.words.shipped_words": "the package's shipped words file, read once; no git",
+    "tessr.foundation.deal._runtime._validators._get_signature": "a function's own signature; no git",
     "tessr.foundation.gitio._windows_api": "Windows' kernel32 and ntdll, their functions declared once; no git",
 }
 """Memoised functions (`functools.cache`, `lru_cache`): each answer a function of its arguments and of files the
@@ -610,7 +620,7 @@ def test_ac312_the_census_finds_no_store_outside_the_guards_static():
                  for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
                  if isinstance(target, ast.Name)}
         for node in ast.walk(tree):
-            if isinstance(node, ast.Global):
+            if isinstance(node, ast.Global) and module not in GLOBAL_WRITES:
                 found.append(f"{module}: a global statement at line {node.lineno}: {', '.join(node.names)}")
         for function in (node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))):
             for written, line in _module_writes(function, names):
