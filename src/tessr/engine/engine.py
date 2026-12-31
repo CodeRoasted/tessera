@@ -39,7 +39,6 @@ from ..foundation import acted, deal, denied, gitio, leftout
 from ..foundation import runtime as places
 from ..foundation.environment import Caller, Environment, caller, serve_callers
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, recorded, sent, toml_in_next, visible
-from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp, trace, trace_without_text
 from ..foundation.opened import is_root, read
@@ -1304,13 +1303,10 @@ HANDLERS: dict[tuple[str, str], Handler] = {
             "ended": _optional(body, "ended")} if {"answers", "ended"} & body.keys() else {})),
     ("POST", "/v1/declare"): lambda engine, body, door, build: lambda: (
         engine.service.declare_global(str(body.get("path", "")), _optional(body, "key"), _optional(body, "prefix"),
-                                      _optional(body, "title"), _optional(body, "column"), body["plan"],
-                                      {answer: [str(item) for item in body.get(answer, [])]
-                                       for answer in DECLARE_ANSWERS})
+                                      _optional(body, "title"), _optional(body, "column"), body["plan"])
         if body.get("global") is True else engine.service.declare_registry(
             str(body.get("path", "")), _optional(body, "key"), _optional(body, "prefix"), _optional(body, "title"),
-            body["plan"], {answer: [str(item) for item in body.get(answer, [])] for answer in DECLARE_ANSWERS},
-            None if body.get("answers") is None else [str(item) for item in body["answers"]],
+            body["plan"], None if body.get("answers") is None else [str(item) for item in body["answers"]],
             _optional(body, "ended"), [str(item) for item in body.get("record", [])],
             [str(item) for item in body.get("reused", [])], _optional(body, "candidates"))),
     ("POST", "/v1/horizon"): lambda engine, body, door, build: lambda: engine.service.setup_horizon(

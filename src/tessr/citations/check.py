@@ -68,6 +68,7 @@ from ..config.config import (CANDIDATES_ALL, CANDIDATES_NUMBERED, DIRECTORY, DUR
                              readable_at, reads_schema, registries_at, rewrite_prefix, rules_changed_since, state_from, unreadable, untracked_links,
                              validate_documents, validate_worktree, worktree_pointers)
 from ..config import detect, wildmatch
+from ..config.debt import UNREAD
 from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
@@ -75,7 +76,7 @@ from ..documents.markdown import MAX_DEPTH
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
-from ..foundation import clonefiles, leftout, ownfiles, toml
+from ..foundation import clonefiles, deal, leftout, ownfiles, toml
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Blank, Diagnostic,
                                  Rewrite, TesseraError, adoption, branch_in_next, command, file_in_next, files_in_next,
                                  in_next, is_utf8, key_in_next, listed_in_next, literal, name_in_next, operand,
@@ -5943,6 +5944,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     edited.whole |= redeclared
     binary = {refused.path for refused in table.refused
               if refused.code == "E-CHECK-BINARY" and not state.in_history(refused.path)}
+    unread = {item.path for item in (*table.refused, *table.conflicts)}
     if named is not None and not redeclared:
         table = naming.with_names(git, index, table, state.prefixes(), names, changed)
     if changed is not None:
@@ -6023,8 +6025,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
-    kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed,
-                       binary | leftout.files().keys() | {path for path, _ in (*(skipped or ()), *withheld)})
+    kept += stale_debt(tree, listed_debt, [*(debt or []), *kept], changed,
+                       unread | covered_debt(tree, listed_debt) | leftout.files().keys() | {path for path, _ in (*(skipped or ()), *withheld)})
     if beneath is not None:
         waived = {entry.location: entry.path for entry in lists.judged}
         waived.update((_debt_at(line, column), path) for path, line, column in listed_debt)
@@ -6220,17 +6222,15 @@ def debt_identity(error: Diagnostic, tokens: dict[str, Any], path: str) -> tuple
 
 
 def _debt_judgement(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
-                    reach: "Reach | None", tree: Tree, state: DesiredState, bump: Form | None, files: list[str],
+                    projection: Projection | None, tree: Tree, state: DesiredState, bump: Form | None, files: list[str],
                     fetched: bool, observed: bool, history: bool = True) -> Outcome:
-    """The judgement of `files`, each judged whole in `tree` with `state` (`run`'s `only`): against the Ledger view and
-    projection `reach` read, and whether its run's own fetch showed the ledgers were fetched (`Reach.observed`), so a
-    Ledger it projects is projected here too; or, with no `reach`, those `view` reads for `state` on `tree`,
-    `observed` the caller's own fetch."""
-    inner = Reach(git, index, tree.label, cache, view, gate=False, opened=tree, first=True,
-                  observed=reach.observed if reach is not None else observed)
+    """The judgement of `files`, each judged whole in `tree` with `state` (`run`'s `only`), `observed` whether a fetch
+    showed the ledgers were fetched (`Reach.observed`): against the heads of `projection`, the judged tree's, so a Ledger
+    it projects is projected here too; or, with none, those `view` reads for `state` on `tree`."""
+    inner = Reach(git, index, tree.label, cache, view, gate=False, opened=tree, first=True, observed=observed)
     inner.__dict__.update(shallow=False, configured=(tree, state, [], True, bump))
-    if reach is not None:
-        inner.__dict__["projection"] = replace(reach.projection, judgements=None, table=None)
+    if projection is not None:
+        inner.__dict__["projection"] = replace(projection, judgements=None, table=None)
     return run(git, index, tree.label, False, cache, view, fetched=fetched, reach=inner, only=frozenset(files),
                history=history)
 
@@ -6245,30 +6245,62 @@ def _identities(judged: Outcome, files: list[str], renamed: dict[str, str]) -> d
     return out
 
 
+def _held_state(git: Git, view: Callable[[DesiredState], LedgerView], tree: CommitTree, coordinate: str | None,
+                branch: str | None = None) -> tuple[DesiredState, LedgerView] | None:
+    """The state that the configuration held by `tree` declares, read at `coordinate`, and the ledgers `view` reads for it;
+    None when it does not validate under this build, or a Ledger it reads is lost (`LedgerLost`)."""
+    contents, errors = _tree_config(git, tree)
+    documents: dict[str, dict[str, Any]] = {}
+    if not errors:
+        documents, errors = validate_documents(contents, format_context(git))
+    if errors or not documents:
+        return None
+    own = state_from(documents, coordinate, contents[REGISTRIES_FILE], branch)
+    try:
+        viewed = view(own)
+        return reading(git, own, viewed.refs), viewed
+    except LedgerLost:
+        return None
+
+
+@deal.ensure(lambda was, now, result: Counter(found for found, _ in now) - was == Counter(
+    found for found, _ in result), message="what a file adds is the multiset difference of its identities")
+def added_findings(was: Counter, now: list[tuple[tuple[str, str, str], int]]) -> list[tuple[tuple[str, str, str], int]]:
+    """The findings of `now`, each an identity (`debt_identity`) with its line, in line order, that `was` does not hold
+    (ADR-8.2)."""
+    left, added = Counter(was), []
+    for finding, line in now:
+        if left[finding]:
+            left[finding] -= 1
+        else:
+            added.append((finding, line))
+    return added
+
+
 def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
                 reach: "Reach", tree: Tree, state: DesiredState, bump: Form | None, debt: list[Diagnostic],
                 tokens: dict[str, Any], fetched: bool, coordinate: dict[str, Any],
                 history: bool) -> dict[str, Any] | None:
     """Debt that grows (ADR-8.2): with a base (`base_commit`), each debt file holding a debt finding `debt`,
-    judged whole in the judged tree, as `run` judges every file a list names, and at the base, both with the state and
-    Ledger view that judge the judged tree,
-    a file moved whole read at its old path there; the findings it adds are the multiset difference of their
-    identities (`debt_identity`), the judged tree's less the base's. `{"base", "files"}`, `files` one `{"path",
-    "added", "before", "after"}` per file that adds one, in path order; None with no base. Read from the trees on
-    every run, never stored. A judged tree that reads as its base adds none, judged with the same state and view, and
+    judged whole in the judged tree, as `run` judges every file a list names, and at the base, by the configuration that
+    the base holds where the judged tree changes it, a file moved whole read at its old path there; the findings it adds
+    are those of `added_findings`. A file that none of the base's three lists names is the change's to list, no growth.
+    Where the base's configuration cannot be read, as in a schema bump or a repair, `state` judges both. `{"base",
+    "files"}`, `files` one `{"path", "line", "added", "before", "after"}` per file that adds one, in path order; None with
+    no base. Read from the trees on every run, never stored. A judged tree that reads as its base adds none, and
     the base is not judged again: a staged or working tree whose stamp, `coordinate`, counts no path differing from
     `HEAD`, a commit that changes no path of its first parent (`changed_paths`)."""
     base = base_commit(git, tree)
     if base is None:
         return None
-    files = sorted({error.path for error in debt}, key=lambda path: path.encode("utf-8", "surrogateescape"))
     unchanged = coordinate.get("differ") == 0 if tree.kind in ("index", "worktree") \
         else not changed_paths(git, tree, base)
-    if not files or unchanged:
+    if not debt or unchanged:
         return {"base": base, "files": []}
-    after: dict[str, Counter] = {path: Counter() for path in files}
+    after: dict[str, list[tuple[tuple[str, str, str], int]]] = {}
     for error in debt:
-        after[error.path][debt_identity(error, tokens, error.path)] += 1
+        after.setdefault(error.path, []).append((debt_identity(error, tokens, error.path),
+                                                 int(error.location.rsplit(":", 2)[1])))
     source = tree.read(REGISTRIES_FILE)
     try:
         documents = {REGISTRIES_FILE: toml.loads(source.decode("utf-8"))} if source is not None else {}
@@ -6277,108 +6309,53 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
     moved = {new: old for old, new in moved_debt_files(git, tree, plain_config(git, base), documents)} \
         if documents else {}
     at_base = CommitTree(git, "base", base)
-    olds = {path: moved.get(path, path) for path in files}
+    olds = {path: moved.get(path, path)
+            for path in sorted(after, key=lambda path: path.encode("utf-8", "surrogateescape"))}
+    projection = reach.projection
+    own = _held_state(git, reach._view, at_base, state.coordinate, state.default_branch) \
+        if at_base.read(REGISTRIES_FILE) != source else None
+    if own is not None:
+        state, viewed = own
+        bump, projection = None, replace(projection, heads={**viewed.heads, **projection.heads})
+        olds = {path: old for path, old in olds.items() if state.in_debt(old) or state.citation_covered(old)}
     present = at_base.read_many(sorted(set(olds.values())))
-    held = [olds[path] for path in files if present[olds[path]] is not None]
+    held = [old for old in olds.values() if present[old] is not None]
 
     def listing(judging: DesiredState | None) -> DesiredState | None:
         return None if judging is None else replace(judging, citation_debt=tuple(held), carried=listing(judging.carried))
 
     with leftout.of(at_base):
-        before = _identities(_debt_judgement(git, index, cache, view, reach, at_base, listing(state), bump, held,
-                                             fetched, False, history), held,
+        before = _identities(_debt_judgement(git, index, cache, view, projection, at_base, listing(state), bump, held,
+                                             fetched, reach.observed, history), held,
                              {old: new for new, old in olds.items()}) if held else {}
     grown = []
-    for path in files:
-        was, now = before.get(olds[path], Counter()), after[path]
-        added = sum((now - was).values())
+    for path, old in olds.items():
+        was = before.get(old, Counter())
+        added = added_findings(was, after[path])
         if added:
-            grown.append({"path": path, "added": added, "before": sum(was.values()), "after": sum(now.values())})
+            grown.append({"path": path, "line": added[0][1], "added": len(added), "before": was.total(),
+                          "after": len(after[path])})
     return {"base": base, "files": grown}
 
 
 def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], commit: str,
-            paths: list[str], observed: bool) -> dict[str, int] | None:
+            paths: list[str], observed: bool) -> dict[str, int | None] | None:
     """The debt findings located in each of `paths` at `commit`, judged with `commit`'s own configuration and the
     Ledger view `view` reads (ADR-26.2.25.6), a Ledger absent from it projected where `check` projects it: `observed`,
     the caller's own fetch of the ledgers, which is then as `check`'s after its fetch both the observation
-    (`Reach.observed`, ADR-8.2) and the fetch an id above the view is read against (`run`'s `fetched`): a commit's
-    debt as its owner accepted it. None when `check --tree <commit>` would exit 2 there (ADR-26.2.25.6 as amended on
-    2026-12-08): its configuration does not validate under this build, or its judgement stops at a refusal of exit 2,
-    `E-CHECK-LEDGER` among them, or it reads a Ledger the view lost (`LedgerLost`); such a commit has no count, never
-    0."""
+    (`Reach.observed`, ADR-8.2) and the fetch an id above the view is read against (`run`'s `fetched`). A file not read
+    whole has None (`UNREAD`). None when `check --tree <commit>` would exit 2 there: its configuration cannot be read
+    (`_held_state`), or its judgement stops at a refusal of exit 2, `E-CHECK-LEDGER` among them."""
     tree = CommitTree(git, commit, commit)
-    contents, errors = _tree_config(git, tree)
-    documents: dict[str, dict[str, Any]] = {}
-    if not errors:
-        documents, errors = validate_documents(contents, format_context(git))
-    if errors or not documents:
-        return None
-    own = state_from(documents, commit, contents[REGISTRIES_FILE])
-    try:
-        state = reading(git, own, view(own).refs)
-    except LedgerLost:
+    own = _held_state(git, view, tree, commit)
+    if own is None:
         return None
     with leftout.of(tree):
-        judged = _debt_judgement(git, index, cache, view, None, tree, state, None, paths, observed, observed)
+        judged = _debt_judgement(git, index, cache, view, None, tree, own[0], None, paths, observed, observed)
     if judged.findings_exit == EXIT_ENVIRONMENT:
         return None
-    found = _identities(judged, paths, {})
-    return {path: sum(found[path].values()) for path in paths}
-
-
-def _debt_list(data: bytes | None) -> list[str] | None:
-    """The `citations.debt` paths a configuration's bytes list; None when they are no TOML this build reads."""
-    try:
-        listed = toml.loads((data or b"").decode("utf-8")).get("citations", {}).get("debt", [])
-    except (UnicodeDecodeError, toml.TOMLDecodeError, AttributeError):
-        return None
-    return [path for path in listed if isinstance(path, str)] if isinstance(listed, list) else []
-
-
-def debt_adoptions(git: Git, commit: str) -> dict[str, tuple[str, str] | None]:
-    """D_f (ADR-26.2.25.6, RUL-169.3), for each path `commit`'s configuration lists in `citations.debt`: the oldest
-    first-parent commit of the default branch whose configuration lists it while its first parent's does not, with
-    the path the file held there. An entry removed and listed again keeps its first D_f; an entry a commit rewrites
-    from g to f, the debt file moved whole (`moved_debt_files`' rule: g gone, f's bytes g's at the first parent),
-    keeps D_g. None when unknown: listed at a commit whose parents this clone's shallow boundary hides. Derived by one
-    path-limited first-parent log of the configuration and one batch read of its versions; never stored."""
-    shallow = identity.Shallow.read(git).commits
-    logged = [line.split() for line in git.check("log", "--first-parent", "--reverse", "--format=%H %P", commit, "--",
-                                                 REGISTRIES_FILE).text.splitlines() if line]
-    read = git.read_paths([f"{entry[0]}:{REGISTRIES_FILE}" for entry in logged])
-    origin: dict[str, tuple[str, str] | None] = {}
-    first: dict[str, tuple[str, str] | None] = {}
-    for entry in logged:
-        at, parent = entry[0], entry[1] if len(entry) > 1 else None
-        listed = _debt_list(read[f"{at}:{REGISTRIES_FILE}"])
-        if listed is None:
-            continue
-        if at in shallow:
-            origin = {path: first.setdefault(path, None) for path in listed}
-            continue
-        gone = [path for path in origin if path not in listed]
-        added = [path for path in listed if path not in origin]
-        moved: dict[str, str] = {}
-        if gone and added and parent is not None:
-            found = git.read_paths([*(f"{at}:{path}" for path in [*gone, *added]),
-                                    *(f"{parent}:{path}" for path in gone)])
-            for old in gone:
-                was = found[f"{parent}:{old}"]
-                new = next((path for path in added if path not in moved and was is not None
-                            and found[f"{at}:{old}"] is None and found[f"{at}:{path}"] == was), None)
-                if new is not None:
-                    moved[new] = old
-        now: dict[str, tuple[str, str] | None] = {}
-        for path in listed:
-            if path in origin:
-                now[path] = origin[path]
-            elif path in moved:
-                now[path] = origin[moved[path]]
-            else:
-                now[path] = first.setdefault(path, (at, path))
-        origin = now
-    return origin
+    unread = {error.path for error in judged.errors if error.code in UNREAD}
+    return {path: None if path in unread else count.total() for path, count in _identities(judged, paths, {}).items()}
 
 
 def debt_entries(tree: Tree) -> list[tuple[str, int, int]]:
@@ -6421,8 +6398,8 @@ def as_debt(error: Diagnostic, tree: str) -> Diagnostic:
 
 DEBT_NEXT = 'remove {path} from citations.debt in ' + REGISTRIES_FILE
 NO_DEBT_FOUND = "a file with no such finding"
-"""What `E-DEBT-STALE` found for a listed file it holds with no finding counted as debt, neither list matching it
-(ADR-8.2): a case `tessr setup detect` and `tessr setup declare` drop in their write."""
+"""What `E-DEBT-STALE` found for a listed file it holds with no finding counted as debt (ADR-8.2): a case
+`tessr setup detect` and `tessr setup declare` drop in their write."""
 STALE_LISTED = " is listed in citations.debt"
 """What follows the path in `E-DEBT-STALE`'s message."""
 DEBT_MOVED_NEXT = DEBT_NEXT + "; if the file moved, write its new path in place of the old one in the commit that moves it"
@@ -6459,7 +6436,17 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
             if path in head_blobs and len(by_blob.get(head_blobs[path], [])) == 1}
 
 
-def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int]], judged: list[Diagnostic],
+def covered_debt(tree: Tree, listed: list[tuple[str, int, int]]) -> set[str]:
+    """The entries of `listed`, `tree`'s own `citations.debt`, that a pattern of the same configuration covers: each counts
+    nothing and is no fault, its file there or gone (ADR-8.2)."""
+    if not listed:
+        return set()
+    documents = {REGISTRIES_FILE: toml.loads(tree.read(REGISTRIES_FILE).decode("utf-8"))}
+    patterns = (*_patterns(documents, "citations", "exclude"), *_patterns(documents, "citations", "history"))
+    return {path for path, _, _ in listed if wildmatch.first(patterns, path) is not None}
+
+
+def stale_debt(tree: Tree, listed: list[tuple[str, int, int]], judged: list[Diagnostic],
                changed: set[str] | None, skipped: set[str]) -> list[Diagnostic]:
     """`E-DEBT-STALE` (ADR-8.2): each entry of the judged tree's own `citations.debt`, `listed`, naming a file that holds
     no finding debt takes (`debt_code`) among `judged`, the findings the run counts as debt and those of its verdict,
@@ -6468,9 +6455,8 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
     change), and the commit is refused for that finding, never for the entry. Under `--changed`, `changed`, only when
     the change set holds the configuration or the file the entry names: either change can make the entry stale, and
     the run then judges all of that file's findings. No entry is stale whose file is among `skipped`, those that hold a
-    Citation the merge hook gives no verdict, and those with a NUL byte, whose findings nobody read. The reason is the
-    first that holds of: the entry names a folder (`folder_debt_next`), the file is gone, `citations.exclude` or
-    `citations.history` matches it, it holds no such finding. A file gone that the working tree holds unchanged at a new path (`moved_whole`) names `tessr setup
+    Citation the merge hook gives no verdict, those not read whole, and those a pattern covers (`covered_debt`). The reason
+    is the first that holds of: the entry names a folder (`folder_debt_next`), the file is gone, it holds no such finding. A file gone that the working tree holds unchanged at a new path (`moved_whole`) names `tessr setup
     detect`, which carries the entry there. For a file that stands, the removal is a rewrite the engine has proven,
     and it only tightens (ADR-8.2, AC-392): its `next:` is `tessr fix`, and the finding holds the entry's string as
     its one rewrite, which `tessr fix` applies by deleting the entry from the list (`detect.drop_citation_entries`)."""
@@ -6491,12 +6477,10 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
         elif present[path] is None:
             found, next_action = "no such file", DEBT_MOVED_NEXT
         else:
-            found = ("a file citations.exclude matches" if state.citation_excluded(path)
-                     else "a file citations.history matches" if state.in_history(path) else NO_DEBT_FOUND)
             written = detect.toml_string(path)
             out.append(Diagnostic("E-DEBT-STALE", _debt_at(line, column),
                                   f"{path}{STALE_LISTED} and holds no finding counted as debt", "a file that holds debt",
-                                  found, FIX, path=REGISTRIES_FILE,
+                                  NO_DEBT_FOUND, FIX, path=REGISTRIES_FILE,
                                   rewrites=(Rewrite(REGISTRIES_FILE, line, column - 1, column - 1 + len(written),
                                                     written, ""),)))
             continue
