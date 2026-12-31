@@ -95,6 +95,9 @@ env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
   TESSERA_TESTS_REAL_STARTS: ${{ (github.event_name == 'schedule' || inputs.starts == 'real') && '1' || '' }}
+  # The same runs judge the function that gives numbers on 17,399,460 cases, some 5 minutes of one processor in ten
+  # tests; every other run judges 1,599,768 of them.
+  TESSERA_TESTS_EVERY_CASE: ${{ (github.event_name == 'schedule' || inputs.starts == 'real') && '1' || '' }}
   SHARDS: "20"
   SLOW_SHARDS: "4"
   PART_SECONDS: "2400"
