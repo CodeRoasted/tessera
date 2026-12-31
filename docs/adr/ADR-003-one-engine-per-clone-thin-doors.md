@@ -479,8 +479,7 @@ wrong.
 
 - The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_COMMITTER_DATE`,
   since Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. It writes
-  `GIT_DIR` and `GIT_WORK_TREE` as the absolute folders that git found, each only where its caller sets it. So a repair
-  line names what the caller's shell holds, and no more (ADR-29.2.5).
+  `GIT_DIR` and `GIT_WORK_TREE` as the absolute folders that git found, each only where its caller sets it.
 - Where a request holds one of the two, the engine gives git both: with the second alone, a git that starts in that
   folder finds no git directory. The client starts an engine with both.
 - **A `GIT_DIR` that is not the engine's own is refused.** No client sends one, since it asks the engine of the git
@@ -912,9 +911,10 @@ setuid program of root's runs root's commands, whichever account started it.
   - Views alone need no `next`: the account's engine moves aside those that it may not delete (ADR-29.2.5).
 - **Root repairs nothing in the clone of another account.** Root's command can meet damage there, a link in the place of
   a folder or of a file, or a log that is no regular file. Its `next` is then the usual line, after `have <owner> run
-  this: `, the owner being that of the git directory. So it is for each repair of ADR-29.2.5, for a configuration file
-  that is gone, and for a file or a row to be written by hand once its number is granted. In the knowledge folder of
-  another account, the owner is the folder's, and a link there is to become a file `of the knowledge folder`.
+  this: `, the owner being that of the git directory. So it is for the line of a damaged store (ADR-29.2.5), for a
+  configuration file that is gone, and for a file or a row to be written by hand once its number is granted. In the
+  knowledge folder of another account, the owner is the folder's, and a link there is to become a file `of the knowledge
+  folder`.
 - **Elsewhere in the git directory, the account's way out keeps its work.** Root's git makes folders in which the
   account cannot write, such as `objects/3a`, and files that git writes in place, such as `FETCH_HEAD`. The account's
   own `git add` then fails for one id and not for another, and a mint can lose its number.
@@ -990,8 +990,8 @@ setuid program of root's runs root's commands, whichever account started it.
     - where the repository has no remote, its Ledgers, which are nowhere else;
     - what lies under `tessera/`: the High-water marks, the lost Ledger heads found (ADR-2.2), the next provisional
       number and the MCP door's state. The copy draws a clone id of its own (section 2).
-  - **What `cp` leaves out is not lost in silence.** An object that the remote holds comes back by the `next` of
-    ADR-29.2.5, and a Ledger's view by the next fetch. `git restore` brings back a committed file of the working tree.
+  - **What `cp` leaves out is not lost in silence.** A lacking object is `E-GIT`, whose `next` leads to a new
+    clone (ADR-29.2.5). A Ledger's view comes back by the next fetch, and a committed file by `git restore`.
     The rest is in `<clone>`, and its owner alone can read it.
   - **No copy is offered where it would hide a loss.** Without `packed-refs`, git shows a clone with no commit, and one
     with no remote would grant its numbers again. So the look also covers `HEAD`, `config`, `packed-refs`, `index`,

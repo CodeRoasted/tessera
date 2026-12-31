@@ -108,6 +108,10 @@ def nameless() -> int:
     raise AssertionError("every number from 61300 to 61399 is a named account")
 
 
+IDENTITY = "[user]\n\tname = Test\n\temail = test@example.invalid\n"
+"""Who commits. Without it git makes an address of the machine's name, and refuses one that has no domain."""
+
+
 class Accounts:
     """Root and the user, with a home, a scratch folder and a `git` configuration each, one build of `tessr` that both
     may read, and the folder that holds them all."""
@@ -131,9 +135,9 @@ class Accounts:
         for uid in (ROOT, self.user):
             for name in ("home", "tmp", "clones"):
                 (self.root / f"{name}-{uid}").mkdir()
-            write_lf(self.root / f"home-{uid}/.gitconfig", "[user]\n\tname = Test\n\temail = test@example.invalid\n"
+            write_lf(self.root / f"home-{uid}/.gitconfig", IDENTITY +
                      "[init]\n\tdefaultBranch = main\n[protocol \"file\"]\n\tallow = always\n" + UPKEEP_ENDS)
-        write_lf(self.root / ".gitconfig", UPKEEP_ENDS)  # the test's own steps have their home here (`as_root`)
+        write_lf(self.root / ".gitconfig", IDENTITY + UPKEEP_ENDS)  # the test's own steps have their home here (`as_root`)
         self.as_root("chown", "-R", "0:0", str(self.root))
         for name in ("home", "tmp", "clones"):
             self.as_root("chown", "-R", f"{self.user}:{self.user}", str(self.root / f"{name}-{self.user}"))

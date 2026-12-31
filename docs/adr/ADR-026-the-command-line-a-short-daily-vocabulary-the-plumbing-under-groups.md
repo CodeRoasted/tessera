@@ -2526,8 +2526,7 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   - **A move between modes is undone in words**, since the file always stands there: `to undo the change, put
     allocator.remote and project.default_branch back as refs/remotes/origin/main has them` (ADR-8.2).
   - **A command that moves an untracked file** is `mv -n`, which replaces no file. `git mv` refuses by itself. No
-    command that follows it may rely on its exit status, which is 0 on some systems where it moved nothing. The lines
-    that repair git's own store move files by ADR-29.2.5.
+    command that follows it may rely on its exit status, which is 0 on some systems where it moved nothing.
   - **The undo of `setup clear`** applies the clear in reverse, and git refuses it over later work: `if this clear was a
     mistake: git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> --
     .tessera/registries.toml CLAUDE.md llms.txt | git apply --index --whitespace=nowarn && tessr setup hooks`.
@@ -2667,14 +2666,15 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   command of that position whose name is within an edit distance of 2 (an insertion, a deletion, a substitution or a
   swap of two adjacent letters each counting 1), at most three, nearest first, then by name. With none, no line.
 - **A blank gives nothing** (AC-draft-48361a-1). A line writes in angle brackets what only its reader knows, `<path>` or
-  `"<title>"`. An operand, or an option's value, that is still one is refused `E-CLI-USAGE` by every command that writes,
-  `--plan` included, before an engine starts or a file is read. A command that only reads finds nothing by itself.
-  - **A blank is the whole argument**: `<`, one character or more, `>`, with no other `<` or `>` between, spaces at its
-    two ends apart. So `Use <T> in types` is a title.
+  `"<title>"`. An operand, or an option's value, that is still one is refused `E-CLI-USAGE` by every command that
+  writes, before an engine starts or a file is read.
+  - **A blank is the whole argument**: `<`, one character or more, `>`, with no other `<` or `>` between, white space of
+    any kind at its two ends apart.
+  - **The first one on the line is named**, before the parser judges a choice or a number.
   - **These only read**: `check`, `brief`, `find`, `status`, `explain`, `resolve`, `setup validate`, `kb verify`, `kb
     text` and `system`. Every other command writes.
   - **No name is lost**: a declared name begins and ends with a word character (`E-NAME-SHAPE`), so no Ledger holds
-    `<br>`. A document so titled ends by its id.
+    `<br>`.
   - **The limit:** a title or a reason that is `<T>`, `<podName>` or `<=>`, whole, is refused: write a word beside it.
     In 127 public repositories, one title of 140,784 reads so.
   - **One door, the command line.** The protocol and editor take the text sent.
@@ -3652,8 +3652,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     which this amendment refuses. No command sends the request again: the engine that writes the line holds no
     command line of the door, and a request of the MCP door or of the editor is no command. So the step is no
     clause of its own. Each route names it last in its words, before its `: `, the route's command still closing
-    the clause, as `E-GIT`'s `see why git cannot read the objects of this clone, then send the request again: git
-    fsck` does; the POSIX route drops its first `then`, so that one `then` names the last step.
+    the clause; the POSIX route drops its first `then`, so that one `then` names the last step.
     - **Not chosen: the line ending on its routes alone.** It would say by its silence that the request is safe to
       send again, where the other form says in words that it is not, and a reader cannot tell that silence from a
       line that leaves the question open.

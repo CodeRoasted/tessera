@@ -7,7 +7,6 @@ from __future__ import annotations
 import importlib.machinery
 import json
 import os
-import resource
 import signal
 import subprocess
 import sys
@@ -214,6 +213,8 @@ FORKED = ("usual", "folders that hold no module")
                                    "a folder that cannot be entered"])
 def test_a_start_that_a_fork_would_change_is_real(served, tmp_path, monkeypatch, start):
     """Each of these changes what Python or the system reads as a process starts, and those of `FORKED` change none."""
+    import resource  # here: Windows has none, and it reads this file before it skips
+
     env, limits, handler = dict(served), resource.getrlimit(resource.RLIMIT_NOFILE), signal.getsignal(signal.SIGUSR1)
     cwd = tmp_path / "here"
     cwd.mkdir()

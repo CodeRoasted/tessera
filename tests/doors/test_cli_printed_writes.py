@@ -64,24 +64,8 @@ FORMS = {
 }
 """Each command that writes, its one form, and why it destroys no work and takes no file unnamed."""
 
-REPAIR, GITIO, DENIED = "foundation/repair.py", "foundation/gitio.py", "foundation/denied.py"
+GITIO, DENIED = "foundation/gitio.py", "foundation/denied.py"
 HELD = {
-    (REPAIR, ""): {
-        "git init": (r"-q --bare \{\}(?:\{\})?", "the repair's own repository; in one that stands it changes no file"),
-        "git fetch": (r"-q \{\} '\+refs/\*:refs/all/\*'|(?:-q --no-tags|--no-tags --no-write-fetch-head) --no-auto-maintenance \{\}",
-                      "every ref goes into the repair's own repository; an object asked by its id writes no ref"),
-        "git index-pack": (r"\{\}", "it writes the index of a whole pack again"),
-    },
-    (REPAIR, "into_new"): {
-        "mkdir": (r"\{\}", "with no -p it stops the line where the folder stands: test_check_damaged_twice.py"),
-        "mv": (r"\{\} \{\}/", "into the folder that the command before it has made: test_check_damaged_twice.py"),
-    },
-    (REPAIR, "pack_line"): {
-        "git pack-objects": (r"--all --keep-unreachable \{\} < /dev/null", "it writes new files alone"),
-        "mv": (r"\{\} \{\}/?", "into the repair's own folder, where mv refuses a pack that is not empty, then to the name that "
-                               "this move has freed: test_check_damaged_twice.py"),
-    },
-    (REPAIR, "store_line"): {"mv": (r"\{\} \{\}(?:\{\})?", "only where the store has no folder of packs")},
     ("citations/rewritten.py", ""): {
         "mv": (r'"\$\(git rev-parse --git-path SQUASH_MSG\)" "\$\(git rev-parse --git-path MERGE_MSG\)"',
                "two files of git's own: it replaces the list of the files in conflict alone: test_cli_squash_hook.py"),
@@ -89,8 +73,6 @@ HELD = {
     ("foundation/hooksfolder.py", "refusing"): {
         "git config": (r"--show-origin core\.hooksPath", "a name with no value after it: git reads the setting and says which file holds it"),
     },
-    (GITIO, "_rewritten"): {"git symbolic-ref": (r"HEAD refs/heads/<branch>\{\}", "only for a HEAD that git cannot read; it writes "
-                                                                              "no other file")},
     ("foundation/cloneowner.py", "trusting"): {"git config": ("", "where the refusal is located: the name of git's command alone")},
     (DENIED, "_swapped"): {
         "mkdir": (r"tessera\.\{\}\.new", "with no -p it stops the line where the folder stands: test_engine_accounts_copy.py"),
@@ -113,8 +95,8 @@ HELD = {
                    "holds a text: test_cli_linked_storage.py"),
     },
 }
-"""The forms of the lines about git's own files, those that repair its store among them (ADR-29.2.5), each admitted in its module, or its function,
-alone, where it replaces the general one."""
+"""The forms of the lines about git's own files, each admitted in its module, or its function, alone, where it replaces the
+general one. None writes in git's store (ADR-29.2.5)."""
 
 LEDGER = "registries/ledger.py"
 JOINED = {("recovery/clear.py", "_undo", "git push {}"): "one remote, then one refspec for each ref: AC-462 reads the line",
@@ -256,14 +238,6 @@ def test_the_search_finds_each_command_that_destroys_or_takes_too_much(planted, 
 
 
 @pytest.mark.parametrize("name, function, planted", [
-    (REPAIR, "aside", 'f"mv {path} {kept}"'),
-    (REPAIR, "aside", 'f"mv {path} {kept}/"'),
-    (REPAIR, "into_new", 'f"mkdir -p {folder} && mv {path} {folder}/"'),
-    (REPAIR, "into_new", 'f"mkdir {folder} && mv -f {path} {folder}/"'),
-    (REPAIR, "into_new", 'f"mkdir {folder} && mv {path} {folder}"'),
-    (REPAIR, "pack_line", 'f"git {apart}fetch -q {source} \'+refs/*:refs/*\'"'),
-    (REPAIR, "pack_line", 'f"git {leads}pack-objects --all {to} && git {leads}prune-packed"'),
-    (REPAIR, "object_line", 'f"git {leads}pack-objects --all --keep-unreachable {to} < /dev/null"'),
     ("citations/rewritten.py", "", "'mv \"$(git rev-parse --git-path SQUASH_MSG)\" \"$(git rev-parse --git-path MERGE_MSG)\" && '"
                                    "'git commit --no-edit'"),
     ("citations/rewritten.py", "", "'mv \"$(git rev-parse --git-path SQUASH_MSG)\" docs/kept.md'"),
@@ -282,7 +256,7 @@ def test_the_search_finds_each_command_that_destroys_or_takes_too_much(planted, 
     (LEDGER, "foreign_head", 'f"git push {lease} {remote} {gone}"'),
     (LEDGER, "foreign_head", 'f"git update-ref -d {ref} {value}"'),
 ])
-def test_a_form_of_the_repair_lines_is_admitted_in_its_own_place_alone(name, function, planted):
+def test_a_form_about_git_s_own_files_is_admitted_in_its_own_place_alone(name, function, planted):
     # refs: ADR-26.2.24.2, ADR-29.2.5
     assert unjudged({name: f"def {function}():\n    return {planted}\n" if function else f"LINE = {planted}\n"}), "admitted"
 

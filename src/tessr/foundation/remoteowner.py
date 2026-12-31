@@ -202,7 +202,7 @@ _VALUED = frozenset({"-c", "-C"})
 _CONTACTING = frozenset({"fetch", "pull", "push", "ls-remote"})
 _READING_NONE = frozenset({"config", "init", "remote", "version"})
 """The subcommands that need no object of the clone, those that repair its configuration among them."""
-_ENDS = frozenset({"&&", "||", "|", "<", ">"})
+_ENDS = frozenset({"&&", "||", "|", ">"})
 
 
 def _gits(line: str) -> Iterator[list[str]]:

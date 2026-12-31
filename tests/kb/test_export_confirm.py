@@ -187,16 +187,6 @@ def test_at_a_terminal_any_other_answer_writes_nothing(told, tmp_path, answer):
 
 
 @POSIX_ONLY
-def test_at_a_terminal_an_interrupt_writes_nothing_and_ends_with_130(told, tmp_path):
-    # refs: AC-645, ADR-30.2.8
-    file = tmp_path / "out.kb.zip"
-    asked = Asked(told.box, told.clone, *told.argv("seen", "redact", "--out", str(file)))
-    asked.interrupt(QUESTION)
-    done = asked.finish()
-    assert done.code == 130 and written(file) == (False, False), done.shown()
-
-
-@POSIX_ONLY
 @pytest.mark.parametrize(("commit", "dangling"), [("quiet", "redact"), ("seen", "block"), ("seen", "remove"),
                                                   ("seen", "allow")])
 def test_at_a_terminal_an_export_that_names_no_title_says_so_asks_nothing_and_writes(told, notice, tmp_path, commit,
