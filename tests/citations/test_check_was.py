@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pytest
 
+from support.oddfiles import UNREADABLE, failing_reader
 from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, JOBS, NOTES, ROWS, ROWS_STALE, SHIFTED, STALE, desk,
                                either, forked, listing, moved, rebased)
 from support.world import deletable, run_bounded, write_lf
@@ -75,6 +76,31 @@ def test_the_question_of_a_rebase_is_still_asked_after_the_next_commit(world, ci
     assert [code for code, *_ in as_the_merge(here, old)] == ["E-CITE-IDENTITY"]
     here.commit({DEC_1: then})
     assert [code for code, *_ in here.told(old)] == ["E-CITE-IDENTITY"]
+
+
+X, Y, REST = ("Alpha {#x}", "Text one."), ("Alpha {#y}", "Another section."), ("Beta", "Text two.")
+SECTION_AFTER = {
+    "its own section first": ([page(X, REST), page(X, REST, Y)], []),
+    "the namesake first": ([page(REST, Y), page(X, REST, Y)], ["E-CITE-IDENTITY"]),
+    "its own section dropped": ([page(REST, Y)], ["E-CITE-IDENTITY"]),
+    "a page between that cannot be read": ([page(REST) + f"\n{UNREADABLE}\n", page(X, REST)], ["E-CITE-IDENTITY"])}
+"""The pages after the line, and what `check` told the old tip finds."""
+
+
+@pytest.mark.parametrize("pages, codes", SECTION_AFTER.values(), ids=SECTION_AFTER)
+def test_a_line_put_before_its_section_means_it_or_is_asked_about_and_no_repair_moves_it(world, pages, codes):
+    # refs: AC-640, ADR-6.2
+    """`topic` adds a section, the line that cites it, then a namesake of another text."""
+    failing_reader(world)
+    here, line = desk(world), "It is DEC-1.x.\n"
+    here.land({DEC_1: page(REST)})
+    old = here.topic({DEC_1: page(X, REST)}, {NOTES: line}, {DEC_1: page(X, REST, Y)})
+    here.must("switch", "-q", "-C", "topic", here.land({"other.md": "Main moves.\n"}))
+    for files in ({NOTES: line}, *({DEC_1: text} for text in pages)):
+        here.commit(files)
+    assert [code for code, *_ in here.told(old)] == codes
+    planned, done = here.tessr("fix", "--plan", "--was", old), here.tessr("fix", "--was", old)
+    assert "+It is" not in planned.out and here.must("status", "--porcelain") == "", planned.out + done.out
 
 
 def test_the_finding_names_the_rewrite_and_each_of_the_two_meanings(world):

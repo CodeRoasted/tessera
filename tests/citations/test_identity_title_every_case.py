@@ -229,3 +229,54 @@ def test_a_page_absent_or_not_told_has_no_truth_value():
         found = meanings.core().page(files, frozenset())
         with pytest.raises(TypeError):
             bool(found)
+
+
+# -- a line of an old tip, put before its section ----------------------------------------------------------------------------
+
+ONE = (small.H(1, "A", "x"),)
+
+
+@pytest.mark.parametrize("addresses", ["places", "names"])
+@pytest.mark.parametrize(("fork", "bounds"), [((), (3, 0, 0)), ((), (2, 1, 1)), (ONE, (3, 0, 0)), (ONE, (2, 1, 0)), (ONE, (2, 0, 1))],
+                         ids=lambda value: "-".join(map(str, value)) if value and isinstance(value[0], int) else f"{len(value)} at the fork")
+def test_an_old_line_enters_where_its_section_comes_and_no_question_is_lost(fork, bounds, addresses):
+    # refs: AC-640, ADR-6.2
+    """The work's commits, the commits of `main` before it and the commits after it, `bounds` at most, each of one thing: the
+    work's in every order, any of them dropped. A question that entering at the rewritten commit asks is lost where the line then
+    stands on another section than the one it was written for."""
+    names = meanings.core()
+    unread = meanings.version(names.Untold())
+
+    @cache
+    def coded(page: tuple[small.H, ...]):
+        return meanings.version(tuple(meanings.section(held.who if addresses == "names" else place, held.title, held.text)
+                                      for place, held in enumerate(page, 1)))
+    settled = twins = 0
+    for one in small.entering(fork, *bounds):
+        written, base, after = coded(one.written), coded(one.fork), [coded(page) for page in one.after]
+        address, cited = written.page[one.k].address, one.written[one.k]
+        at = names.enters(written, base, after, address)
+        assert at == small.enters(one), one
+        if not at:
+            continue
+        for n in range(at + 1):
+            assert names.enters(written, base, [*after[:n], unread, *after[n + 1:]], address) == 0, (one, n)
+        assert names.enters(written, unread, after, address) == 0, one
+        if not one.fork:
+            assert names.enters(written, None, after, address) == at, one
+        if isinstance(names.follow([written, *after], address), names.Asks) and isinstance(
+                found := names.follow([written, *after[at:]], address), names.Stands):
+            settled += 1
+            if one.after[-1][found.place].who != cited.who:
+                assert any(held.who != cited.who and held[1:] == cited[1:] for held in one.after[at]), f"a question is lost: {one}"
+                twins += 1
+    assert settled > twins > 0, (settled, twins)
+
+
+def test_an_old_line_whose_section_has_no_title_or_shares_its_address_enters_at_the_rewritten_commit():
+    # refs: AC-640, ADR-6.2
+    for held in ((small.S("", "x", 1),), (small.S("A", "x", 1), small.S("B", "x", 1))):
+        page = tuple(map(section, held))
+        for one in page:
+            after = [meanings.version(()), meanings.version((one,))]
+            assert meanings.core().enters(meanings.version(page), meanings.version(()), after, meanings.address(1)) == 0, held

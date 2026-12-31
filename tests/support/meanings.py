@@ -14,6 +14,9 @@ The module, `tessr.citations.meaning`, and the names below are chosen here, in t
 - `follow(versions, address)`: `Stands(place, moved)`, its place in the last page, and the version at which it last changed its
   Address, None if it never did; `Asks(version, place)`, the version that asks and its place there, None where the page or
   the section is not told; `Left(to)`, where a `section` line ends it out of the page; or an `Absent`. The page of the first version alone can be an `Absent` or an `Untold`.
+- `enters(written, fork, after, address)`: the place in `after`, the versions from the rewritten commit that brought an old line
+  on, of the one that the version `written`, where the line was written, is first compared with. `fork`: the version where the old
+  work and the new part, None where the Entry had no page there.
 - `page(files, came)`: which file of an old commit was the page, `files` each with whose the record says it is, `came` those
   that a merge brought in: `Found(path)`, `Absent(proof)` or `Untold(files)`.
 - `vouched(page, parents)`: whether an answer counts at the merge whose page is `page`. `parents`: for each parent that

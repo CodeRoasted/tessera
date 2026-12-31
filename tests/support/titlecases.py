@@ -5,7 +5,7 @@ unless `S.address` says another."""
 from __future__ import annotations
 
 from collections.abc import Iterator
-from itertools import combinations, product
+from itertools import combinations, permutations, product
 from typing import NamedTuple
 
 from support.meanings import OUT
@@ -153,3 +153,99 @@ def untold() -> Iterator[tuple[list[V], int]]:
         for x, y in product(some, repeat=2):
             for number, vouched in product((1, 2), (True, False)):
                 yield [V(None), V(q, x, vouched), V(r, x + y)], number
+
+
+# -- a line of an old tip, whose section enters the rewritten history after it ------------------------------------------------
+
+class H(NamedTuple):
+    """A section with who it is, a number that no act changes."""
+
+    who: int
+    title: str
+    text: str
+
+
+class Entering(NamedTuple):
+    """The page where the line was written and the place there of the section it cites; the page at the fork; and the pages from
+    the rewritten commit that brought the line on."""
+
+    written: tuple[H, ...]
+    k: int
+    fork: tuple[H, ...]
+    after: tuple[tuple[H, ...], ...]
+
+
+def acts(page: tuple[H, ...], who: int) -> Iterator[tuple]:
+    """Every commit that changes one thing of `page`; a section it adds is `who`."""
+    yield from (("add", H(who, title, text), top) for title, text, top in product("AB", "xy", (True, False)))
+    for held in page:
+        yield "drop", held.who
+        yield "retitle", held.who, "B" if held.title == "A" else "A"
+        yield "reword", held.who, "y" if held.text == "x" else "x"
+    if len(page) > 1:
+        yield ("turn",)
+
+
+def acted(page: tuple[H, ...], act: tuple) -> tuple[H, ...] | None:
+    """`page` after `act`; None where it has not the section that `act` changes."""
+    match act:
+        case ("add", section, top):
+            return (section, *page) if top else (*page, section)
+        case ("turn",):
+            return page[::-1]
+    if act[1] not in [held.who for held in page]:
+        return None
+    match act:
+        case ("drop", who):
+            return tuple(held for held in page if held.who != who)
+        case ("retitle", who, title):
+            return tuple(held._replace(title=title) if held.who == who else held for held in page)
+        case (_, who, text):
+            return tuple(held._replace(text=text) if held.who == who else held for held in page)
+
+
+def lines_of_work(page: tuple[H, ...], commits: int, who: int = 10) -> Iterator[tuple[tuple, ...]]:
+    yield ()
+    if commits:
+        for act in acts(page, who):
+            yield from ((act, *rest) for rest in lines_of_work(acted(page, act), commits - 1, who + 1))
+
+
+def entering(fork: tuple[H, ...], commits: int, main: int, later: int) -> set[Entering]:
+    """The work of `commits` commits at most on `fork`, each of one thing, a line written after any of them for any section; then
+    written again on a `main` of `main` commits more: any of the work's commits dropped, the others in any order, the line after
+    any of them, and `later` commits at most after the rewrite."""
+    found = set()
+    bases = {page_of(fork, moved) for moved in lines_of_work(fork, main, 20)}
+    for work in lines_of_work(fork, commits):
+        own = {page_of(fork, work[:n]) for n in range(len(work) + 1)}
+        afters = set()
+        for base, size in product(bases, range(len(work) + 1)):
+            for order in permutations(work, size):
+                chain = [base]
+                for act in order:
+                    if (made := acted(chain[-1], act)) is not None:
+                        chain.append(made)
+                afters.update((*chain[n:], *more) for more in followed(chain[-1], later) for n in range(len(chain)))
+        found.update(Entering(page, k, fork, after) for page in own for k in range(len(page)) for after in afters)
+    return found
+
+
+def page_of(page: tuple[H, ...], work: tuple[tuple, ...]) -> tuple[H, ...]:
+    for act in work:
+        page = acted(page, act)
+    return page
+
+
+def followed(page: tuple[H, ...], commits: int) -> Iterator[tuple[tuple[H, ...], ...]]:
+    """The pages that each work of `commits` commits at most makes of `page`."""
+    for work in lines_of_work(page, commits, 30):
+        yield tuple(page_of(page, work[:n]) for n in range(1, len(work) + 1))
+
+
+def enters(one: Entering) -> int:
+    """Where the line enters, as ADR-6.2 says it (*Its section can come after it*), of pages that are all read."""
+    _, title, text = one.written[one.k]
+    texts = [[held.text for held in page if held.title == title] for page in (one.fork, *one.after)]
+    first = next((n for n, held in enumerate(texts) if held), 0)
+    return first - 1 if first and texts[first] == [text] else 0
