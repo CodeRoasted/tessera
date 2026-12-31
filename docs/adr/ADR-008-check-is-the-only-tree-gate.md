@@ -97,7 +97,8 @@ with, including on the commits that change the configuration itself.
 - **Which configuration: the one that the tree holds** (RUL-77). Every arm judges a tree with that tree's own
   `.tessera/registries.toml`, whatever the tree changes in it. The configuration that judges is a function of the tree
   and of nothing else. So a branch gets the verdict that the Default branch gives once it lands, but for a Registry
-  just declared, which waits for its first Ledger (`E-CHECK-LEDGER`). One commit may hold any change of the configuration
+  just declared, which waits for its first Ledger (`E-CHECK-LEDGER`), and for the stated limit on a candidate with no
+  number (below). One commit may hold any change of the configuration
   beside any other, with the documents they govern, but for a change of the Horizon, which lands alone since it frees
   numbers (ADR-6.2). The ignore list is the tree's own too (ADR-11.2).
   - **What guards the numbers is still read from the Default branch**, in this closed list:
@@ -187,8 +188,9 @@ with, including on the commits that change the configuration itself.
     Entry's place, or whose name the template refuses, keeps its finding. So does a Citation of a number that it states.
   - The commit hook's adoption, where the policy is on, takes the candidates that the commit itself adds or changes, and
     no other: a number is for good, and nobody gets one for a file he did not touch. It withholds those that wait.
-  - **Stated limit.** A branch takes a file away, then puts it back beside the configuration that takes it. It is told
-    there, and refused once a rebase has landed both commits.
+  - **Stated limit.** A branch is judged as one step, and a rebase lands each of its commits. So a file that it adds,
+    then a configuration that takes it, is refused there, though a rebase would have it told: land the file first. One
+    that it takes away, then puts back beside the configuration, is told there, and refused once rebased.
   - **What breaks if this is wrong.** Told once landed, a file added past the hook is forgotten. Refused for a new
     `path`, a page that nobody added turns the Default branch red.
 - **An Entry keeps its document when its storage moves** (AC-draft-2b4b1f-4). The Ledger records its place below the
@@ -839,14 +841,14 @@ with, including on the commits that change the configuration itself.
   commit yet in the same sense, the branch `HEAD` names (ADR-26.2.3), whether or not `HEAD` has commits of its own,
   none of them on the remote, once the remote, asked, answers that it holds no branch (ADR-26.2.3; built on
   2026-11-24, the question on 2026-11-25; AC-421). A candidate
-  that its initialisation does not adopt, an unnumbered document of a drafted folder, is told or refused by `HEAD`'s own
-  history (above), and `tessr adopt` gives it the next number after the landing (UG-2.1). The hook's
-  adoption, a side effect, does nothing until the configuration lands, with a remote as on a branch with no commit
-  yet. Every side effect but a provisional mint still refuses until the configuration lands, its `next:` that
-  table's row for where the user stands, and the editor's reads answer as AC-222 states.
-  **What breaks if this is wrong:** with the hook installed before the first commit, as `tessr init`'s draft
-  installs it (ADR-26.2.3), that commit was refused `E-CONFIG-SOURCE`, and its `next:`, land the configuration,
-  named the commit the hook had just refused: a loop whose one way out, `--no-verify`, skips the gate.
+  that its initialisation does not adopt, an unnumbered document of a drafted folder, is told or refused as above, and
+  `tessr adopt` gives it the next number after the landing (UG-2.1). The hook's adoption, a side effect, does nothing
+  until the configuration lands, with a remote as on a branch with no commit yet. Every side effect but a provisional
+  mint still refuses until the configuration lands, its `next:` that table's row for where the user stands, and the
+  editor's reads answer as AC-222 states. **What breaks if this is wrong:** with the hook installed before the first
+  commit, as `tessr init`'s draft installs it (ADR-26.2.3), that commit was refused `E-CONFIG-SOURCE`, and its `next:`,
+  land the configuration, named the commit the hook had just refused: a loop whose one way out, `--no-verify`, skips the
+  gate.
 - **A commit that holds no configuration, while none has landed, gives the hook nothing to judge** (built on 2026-11-24;
   AC-421). Before its adoption, the commit hook exits 0 and prints nothing when the staged tree holds no
   `.tessera/registries.toml` while the default branch, as last fetched, holds none or has no commit yet: located as
