@@ -407,7 +407,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/restore` | plan | | `tessr ledger restore` |
 | `POST /v1/clear` | plan | | `tessr setup clear` |
 | `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--shape] [--plan] [--verbose]` |
-| `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--debt <folder>]… [--fix <folder>]… [--history <pattern>]… [--exclude <pattern>]… [--record <file>]… [--candidates named\|numbered\|all] [--reused <id>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
+| `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--record <file>]… [--candidates named\|numbered\|all] [--reused <id>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
 | `POST /v1/horizon` | plan | | `tessr setup horizon` |
 | `POST /v1/mint` | plan | | `tessr mint <registry> <title> [--also <title>]… [--provisional] [--alias <name>]… [--in <file>] [--plan]` |
 | `POST /v1/retire` | plan | | `tessr retire` |
@@ -856,13 +856,11 @@ refs each part removes, the digest), or the applied clear (what it removed, `und
 `answers`, a terminal's answers so far, absent with no terminal. It answers the declaration diff and the per-registry
 coverage (UGD-2), shaped in section 20, or `{"ask"}` while it has a question left (section 20.2).
 
-`/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool, "debt", "fix", "history", "exclude", "answers"}`:
+`/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool}`:
 
 - `path` is relative to the repository root;
 - each of `key`, `prefix` and `title` is null for its default;
-- the four outcome lists are as given;
 - `record`, `reused` and `candidates`, each optional, are what those options name;
-- `answers` holds a terminal's answers so far, null with no terminal (`tessr help setup declare`);
 - with `--global`, the body adds `"global": true` and `"column"`.
 
 It answers `/v1/detect`'s answer for the Registry declared, without `deferred`, with `"declared": {"key", "prefix",
