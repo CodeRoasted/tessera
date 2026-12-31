@@ -240,6 +240,27 @@ def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | 
     return Asks(at, place) if shared else Stands(place, moved, answered)
 
 
+def _titled(written: Version, address: str, other: Version) -> bool:
+    """Whether `other` holds the title that the one section at `address` has in `written`."""
+    here = written.beside(other)
+    titles = [here[place].title for place in _places(here, address)]
+    return len(titles) == 1 and titles[0] != "" and any(section.title == titles[0] for section in other.beside(written))
+
+
+@deal.ensure(lambda written, fork, after, address, result: result == 0 or _titled(written, address, after[result]),
+             message="an old line enters late only where the title it was written for stands")
+@deal.ensure(lambda written, fork, after, address, result: result == 0 or not any(
+    _titled(written, address, version) for version in (*([] if fork is None else [fork]), *after[:result])),
+             message="no version is passed over once the title was there, at the fork or since")
+def enters(written: Version, fork: Version | None, after: Sequence[Version], address: str) -> int:
+    """The place in `after`, the versions since the rewritten commit that brought the bytes of an old line, of the one that a
+    Citation of `address` written in `written` is first compared with. `fork`, the page where the old work and the new part, None
+    for none: a title that it lacks came with the old work, and a rewrite can bring it after the line."""
+    if fork is not None and _titled(written, address, fork):
+        return 0
+    return next((at for at, version in enumerate(after) if _titled(written, address, version)), 0)
+
+
 def vouched(page: Page, parents: Iterable[tuple[Page | None, Callable[[], bool]]]) -> bool:
     """Whether an answer counts at the merge whose page is `page`; of each parent that holds the citing line, its page and whether it
     asks."""
