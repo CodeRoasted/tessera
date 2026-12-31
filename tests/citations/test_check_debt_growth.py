@@ -137,6 +137,11 @@ def test_ac389_lines_moved_add_nothing_and_a_file_moved_whole_counts_its_old_pat
     world.git(clone, "add", "-A")
     moved = world.tessr(clone, "check", "--tree", "staged", "--json").json()
     assert (moved["errors"], moved["debt_grown"]["files"]) == ([], []), moved
+    write_lf(clone / "docs/notes/NOTE-1.md", NOTE_1.replace("## 1. Scope", "## 2. Scope"))
+    world.git(clone, "add", "-A")
+    grown = world.tessr(clone, "check", "--tree", "staged", "--json").json()["debt_grown"]["files"]
+    assert [(item["path"], item["added"], item["before"], item["after"]) for item in grown] == [
+        ("technical_docs/log.md", 1, 14, 15)], "the section that the moved file cites is renamed in the same commit"
 
 
 EDITS = {  # name: (text at the base, text of the commit, the line, added, before and after of its growth)
@@ -287,7 +292,7 @@ def test_ac389_a_later_commit_of_a_branch_that_moved_the_lists_tells_no_growth_o
     world.git(clone, "add", "-A")
     judged = world.tessr(clone, "check", "--tree", "staged", "--json").json()
     assert "debt_grown" in judged, judged["errors"]
-    assert judged["debt_grown"]["files"] == [] and judged["debt"], judged["debt_grown"]
+    assert [item["path"] for item in judged["debt_grown"]["files"]] == [] and judged["debt"], judged["debt_grown"]
     world.git(clone, "reset", "-q", "--hard")
     write_lf(clone / "other.md", "Still nothing cited.\n")
     world.git(clone, "add", "-A")
