@@ -4,7 +4,10 @@ path of its base adds none, and the base is not judged again."""
 
 from __future__ import annotations
 
+from itertools import combinations, product
 from pathlib import Path
+
+import pytest
 
 from support.appending import APPEND
 from support.check import shim
@@ -197,6 +200,56 @@ def test_ac389_debt_that_a_configuration_uncovers_is_growth_and_a_file_newly_lis
     assert judged["debt_grown"]["files"] == [
         {"path": path, "line": 2, "added": 2, "before": 0, "after": 2} for path, (was, now) in sorted(moves.items())
         if now == "debt" and was not in ("normal", "debt")]
+
+
+OTHER = """
+[registries.old]
+prefix = "OLD"
+title = "Old notes"
+counter_start = 1
+
+[registries.old.storage]
+kind = "directory"
+path = "docs/old"
+"""
+CITED = ("NOTE-9", "OLD-9", "NOTE-8")
+
+
+@pytest.mark.parametrize("before, after", [(("NOTE", "OLD"), ("NOTE",)), (("NOTE",), ("NOTE", "OLD"))], ids=["removed", "added"])
+def test_ac389_each_side_of_a_change_to_the_registries_is_judged_by_the_registries_it_declares(world, before, after):
+    # refs: AC-389
+    """A commit that removes a Registry, or adds one, over 64 debt files: each goes from one choice of three wrong citations to
+    another. A citation is a finding only where its Registry is declared."""
+    choices = [some for size in range(4) for some in combinations(CITED, size)]
+    files = {f"old/{at:02}.md": pair for at, pair in enumerate(product(choices, choices))}
+
+    def configured(prefixes: tuple[str, ...]) -> str:
+        listed = ", ".join(f'"{path}"' for path in files)
+        return REGISTRIES.replace(f'debt = ["{JOURNAL}"]', f"debt = [{listed}]") + (OTHER if "OLD" in prefixes else "")
+
+    def written(cited: tuple[str, ...]) -> str:
+        return "".join(f"See {name}.\n" for name in cited) or "Nothing cited.\n"
+
+    remote = world.seeded_remote(configured(before), {
+        "docs/notes/NOTE-1.md": NOTE_1, "docs/old/OLD-1.md": "# OLD-1 — First\n",
+        **{path: written(was) for path, (was, _) in files.items()}})
+    clone = world.clone(remote, "registries")
+    assert world.tessr(clone, "setup", "converge").code == 0
+    config, landed = clone / ".tessera/registries.toml", configured(before)
+    text = config.read_text("utf-8")
+    write_lf(config, text.replace(OTHER, "") if "OLD" in before else text + OTHER)
+    assert ("[registries.old]" in config.read_text("utf-8")) == ("OLD" in after), landed
+    for path, (_, now) in files.items():
+        write_lf(clone / path, written(now))
+    world.git(clone, "add", "-A")
+    expected = []
+    for path, (was, now) in files.items():
+        was, found = ([name for name in cited if name.split("-")[0] in prefixes] for cited, prefixes in ((was, before), (now, after)))
+        if new := [name for name in found if name not in was]:
+            expected.append({"path": path, "line": now.index(new[0]) + 1, "added": len(new), "before": len(was),
+                             "after": len(found)})
+    judged = world.tessr(clone, "check", "--tree", "staged", "--json").json()
+    assert judged["debt_grown"]["files"] == expected
 
 
 def test_ac389_a_local_merge_that_brings_findings_to_a_debt_file_says_so(world, tmp_path):

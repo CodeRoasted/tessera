@@ -136,7 +136,7 @@ EXEMPTIONS = {
  @ engine/service.py: _misnamed = given | request.command(key); _also_global = replace(request, also=()).command(key);
    _init_empty_next = proposal['command']; choose = value; _keyed_prefixes = declared[key]; _given_back =
    brought(f'tessr resolve {entry}') | brought(relink); _refuse_dirty = then.partition(AGAIN)[2]; _draft =
-   root['command']; _declare_debt = given; _landing_then = lead | then
+   root['command']; _landing_then = lead | then
  @ foundation/landing.py: land = then; after_fetch = then; after_operation = line
  @ registries/allocator.py: owned = command
  @ registries/ledger.py: undo_first = otherwise | undo
