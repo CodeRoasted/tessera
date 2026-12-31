@@ -131,7 +131,8 @@ class AdoptionPlan:
                       f"{head.commit[:12]}, a ledger head this clone holds, gave the number its name states to another document",
                       f"a number that no ledger head of {self.registry.key} this clone holds gave",
                       f"{self.registry.entry_id(row.number)} recorded at {where}",
-                      taken_next(self.registry, row.number, candidate.path, False, row.state == RELEASED))
+                      taken_next(self.registry, row.number, candidate.path, False, row.state == RELEASED,
+                                 candidate.tracked))
 
     def refused_place(self, head: LedgerHead | None, found: Taken) -> TesseraError:
         """`E-ADOPT-KNOWN` of a candidate whose place another Entry holds (ADR-2.2, *A place holds one Entry*): the very
@@ -254,14 +255,14 @@ def taken_next(registry: Registry, number: int, member: str, unbound: bool, rele
     if registry.is_file:
         return "change the row's id, or adopt it without one"
     if released:
-        return renaming_next(member)
+        return renaming_next(member, tracked)
     return "rename the file to another number, or adopt it without a number in its name"
 
 
-def renaming_next(member: str) -> str:
+def renaming_next(member: str, tracked: bool) -> str:
     """The step a file whose name states a released number needs (AC-273): that number can never be granted
-    again, so the file is renamed to a name stating none, then adopted there, which gives it a new number."""
-    return (f"rename it to a name stating no number, then adopt it there: {renaming(True, [member, NEW_PATH])} && "
+    again, so the file is renamed to a name stating none, then adopted there, which gives it a new number; `tracked`, whether `git mv` renames it (`in_index`)."""
+    return (f"rename it to a name stating no number, then adopt it there: {renaming(tracked, [member, NEW_PATH])} && "
             "tessr adopt <new path> --plan")
 
 

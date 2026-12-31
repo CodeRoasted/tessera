@@ -3362,7 +3362,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if held is not None:
             return held[0]
         if stated is not None:
-            return renaming_next(member) if not registry.is_file and (stated in released or stated in by_number) else adoption(member)
+            return renaming_next(member, in_index(judgement.tree, member)) if not registry.is_file and (stated in released or stated in by_number) else adoption(member)
         adopt, entries = adoption(member), possible(member)
         if not entries:
             return adopt
