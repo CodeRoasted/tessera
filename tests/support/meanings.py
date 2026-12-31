@@ -1,0 +1,81 @@
+"""The names by which the tests call the one function that says what a Citation of a section means (ADR-6.2, *A section is
+followed by its title*). The contract gives the rule, `Absent`, and that the function reads no git, no disk and no clock.
+The module, `tessr.citations.meaning`, and the names below are chosen here, in this one file: no test calls it another way.
+
+- `Section(address, title, text)`: `title` as the rule compares it, its link destinations masked, read through the Ledger's
+  `map`, without its label, `""` for none; `text` the body hash. A page is the tuple of its sections, in order.
+- `Answer(address, title, to, now, body)`: a `confirm` line, `to` its Address again, or a `section` line, `to` another
+  Address of the page, the Entry's id, an Address of another Entry or `-`. `body` tells two lines apart, and no more.
+- `Version(page, answers, vouched)`: the lines that its Moves file holds, one written twice held twice; `vouched`, None but
+  at a merge, where it is asked once an answer of that version is needed, and never else.
+- `step(old, new, place)`: the place in `new` of the section at `place` in `old`, None where nothing tells.
+- `follow(versions, address)`: `Stands(place)`, its place in the last page; `Asks(version, place)`, the version that asks and
+  its place there, None where the page is not told; `Left(to)`, where a `section` line ends it out of the page; or an
+  `Absent`. The page of the first version alone can be an `Absent` or an `Untold`.
+- `page(files, came)`: which file of an old commit was the page, `files` each with whose the record says it is, `came` those
+  that a merge brought in: `Found(path)`, `Absent(proof)` or `Untold(files)`.
+- `vouched(page, parents)`: whether an answer counts at the merge whose page is `page`. `parents`: for each parent that
+  holds the citing line, its page and a callable, whether it is asked.
+- `copies(versions, version, answer)`: how many times the last version must hold `answer` to answer what `version` asks."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from functools import cache
+from importlib import import_module
+from typing import Any
+
+OURS, ANOTHERS, NOBODYS = "ours", "another's", "nobody's"
+ENTRY = "DEC-1"
+OUT = (ENTRY, "DEC-2.1", "-")
+"""Where a `section` line ends a Citation out of its page: at the Entry, in another one, or nowhere."""
+
+
+@cache
+def core() -> Any:
+    return import_module("tessr.citations.meaning")
+
+
+def address(number: int | str) -> str:
+    """The Address of the section `number` of the page; a target out of the page as it is."""
+    return f"{ENTRY}.{number}" if isinstance(number, int) else number
+
+
+def section(number: int, title: str, text: str) -> Any:
+    return core().Section(address(number), title, text)
+
+
+def answer(number: int, title: str, to: int | str, now: str, body: str = "") -> Any:
+    return core().Answer(address(number), title, address(to), now, body)
+
+
+def version(page: Any, answers: Iterable[Any] = (), vouched: Callable[[], bool] | None = None) -> Any:
+    return core().Version(page, tuple(answers), vouched)
+
+
+def told(versions: Sequence[Any], number: int) -> tuple:
+    """`("stands", place)`, `("asks", version, place)`, `("left", to)` or `("absent",)`."""
+    names, found = core(), core().follow(tuple(versions), address(number))
+    match found:
+        case names.Stands():
+            return "stands", found.place
+        case names.Asks():
+            return "asks", found.version, found.place
+        case names.Left():
+            return "left", found.to
+        case names.Absent():
+            return ("absent",)
+    raise AssertionError(f"`follow` answers {found!r}")
+
+
+def page(files: Mapping[str, str], came: Iterable[str] = ()) -> tuple[str, str | None]:
+    """`("found", path)`, `("absent", None)` or `("not told", None)`."""
+    names, found = core(), core().page(files, frozenset(came))
+    match found:
+        case names.Found():
+            return "found", found.path
+        case names.Absent():
+            return "absent", None
+        case names.Untold():
+            return "not told", None
+    raise AssertionError(f"`page` answers {found!r}")

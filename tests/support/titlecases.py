@@ -1,0 +1,140 @@
+"""Every small input of the rule of a cited section, and the rule said apart from the code (ADR-6.2, *A section is followed by
+its title* and *An answer is a line of the tree*). Values only: a page is a tuple of `S`, its place in the page its Address
+unless `S.address` says another."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from itertools import combinations, product
+from typing import NamedTuple
+
+from support.meanings import OUT
+
+
+class S(NamedTuple):
+    title: str
+    text: str
+    address: int
+
+
+class A(NamedTuple):
+    at: int
+    title: str
+    to: int | str
+    now: str
+
+
+class V(NamedTuple):
+    page: tuple[S, ...] | None
+    """None: nothing tells which file was the page."""
+    answers: tuple[A, ...] = ()
+    vouched: bool = True
+
+
+def pages(titles: tuple[str, ...], texts: tuple[str, ...], sections: int) -> list[tuple[S, ...]]:
+    return [tuple(S(title, text, place) for place, (title, text) in enumerate(held, 1))
+            for size in range(sections + 1) for held in product(tuple(product(titles, texts)), repeat=size)]
+
+
+LINES = tuple(A(*line) for line in product((1, 2), "AB", (1, 2), "AB"))
+LEAVING = tuple(A(at, title, to, "") for at, title, to in product((1, 2), "AB", OUT))
+TINY = pages(("A", "B"), ("x",), 2)
+
+
+def next_place(old: tuple[S, ...], new: tuple[S, ...], k: int) -> int | None:
+    """Where the section at place `k` of `old` is in `new`: the table of UGD-8.3.3, row by row."""
+    if old == new:  # the page did not change: a version can hold new answers alone
+        return k
+    title, text, address = old[k]
+
+    def stands(page):
+        return {place for place, held in enumerate(page) if held.title == title}
+
+    def same(page):
+        return {place for place, held in enumerate(page) if held[:2] == (title, text)}
+    if title and stands(old) == {k} and len(stands(new)) == 1:
+        return min(stands(new))
+    if same(old) == {k} and len(same(new)) == 1 and new[min(same(new))].address == address:
+        return min(same(new))
+    return None
+
+
+def said(versions: list[V], k: int | None, number: int = 1) -> tuple:
+    """What `support.meanings.told` answers of the section at place `k` of the first version; where that one is not told, of the
+    Citation of `number`."""
+    if len(versions) == 1:
+        return ("stands", k) if k is not None else ("asks", 0, None)
+    first = versions[0].page
+
+    def rest(n: int, at: int) -> tuple:
+        word, *more = said(versions[n:], at)
+        return (word, more[0] + n, more[1]) if word == "asks" else (word, *more)
+    if k is not None and (there := next_place(first, versions[1].page, k)) is not None:
+        return rest(1, there)
+
+    def times(version: V, line: A) -> int:
+        return sum(held == line for held in version.answers)
+
+    def new_in(n: int) -> set[A]:
+        return {line for line in versions[n].answers if versions[n].vouched and times(versions[n], line) <= times(versions[-1], line)
+                and all(times(before, line) < times(versions[n], line) for before in versions[:n])}
+
+    def chained(node: tuple, lines: frozenset[A]) -> set[tuple]:
+        return {end for line in lines if line[:2] == node for end in {line[2:]} | chained(line[2:], lines - {line})}
+
+    def place(n: int, end: tuple) -> int | str | None:
+        """An Address and the title held there, as a place of version `n`; a target out of the page as it is."""
+        to, title = end
+        if to in OUT:
+            return to
+        held = [at for at, one in enumerate(versions[n].page) if one.title == title]
+        return held[0] if len(held) == 1 and versions[n].page[held[0]].address == to else None
+    for n in range(1, len(versions)):
+        if k is None:
+            found = {place(n, line[2:]) for line in new_in(n) if line[:2] == line[2:] and line.at == number}
+        else:
+            found = {place(n, end) for end in chained((first[k].address, first[k].title), frozenset(new_in(n)))}
+        found -= {None}
+        if len(found) == 1:
+            [end] = found
+            return ("left", end) if end in OUT else rest(n, end)
+    return "asks", 0, k
+
+
+def needed(versions: list[V], n: int, line: A) -> int:
+    """How many times the last version must hold `line` to stand once more than in any version since `n`."""
+    return next(count for count in range(1, 9) if all(version.answers.count(line) < count for version in versions[n:]))
+
+
+def answered(p: tuple[S, ...]) -> Iterator[tuple[list[V], int]]:
+    """Three versions from the page `p`, the second and the third each with one answer at most, that the first held already or not; the second also
+    a merge that no parent vouches for, or holding its answer twice; then two versions, the second with two answers."""
+    some = [(), *((line,) for line in LINES)]
+    for q, r in product(TINY, repeat=2):
+        for k in range(len(p)):
+            for x, y in product(some, repeat=2):
+                for z in dict.fromkeys(((), x)):
+                    yield [V(p, z), V(q, z + x), V(r, z + x + y)], k
+                    yield [V(p, z), V(q, z + x, False), V(r, z + x + y)], k
+                    yield [V(p, z), V(q, z + x + x), V(r, z + x)], k
+    for q in TINY:
+        for k in range(len(p)):
+            yield from (([V(p), V(q, two)], k) for two in combinations(LINES, 2))
+
+
+def leaving() -> Iterator[tuple[list[V], int]]:
+    """Two versions, the second with a line that leads out of the page, alone or beside another."""
+    for p, q in product(TINY, repeat=2):
+        for k in range(len(p)):
+            for one in LEAVING:
+                yield [V(p), V(q, (one,))], k
+                yield from (([V(p), V(q, (one, other))], k) for other in (*LINES, *LEAVING) if other != one)
+
+
+def untold() -> Iterator[tuple[list[V], int]]:
+    """Three versions, nothing telling the page of the first, for each Address."""
+    some = [(), *((line,) for line in LINES)]
+    for q, r in product(TINY, repeat=2):
+        for x, y in product(some, repeat=2):
+            for number, vouched in product((1, 2), (True, False)):
+                yield [V(None), V(q, x, vouched), V(r, x + y)], number

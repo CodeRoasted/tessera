@@ -19949,7 +19949,7 @@ Decided, not built: the search of the page.
 
 ## AC-draft-5e7241-2 — The rule of a cited section is one pure function, checked on every small page, and its model is run
 
-Decided, not built: the function, its test, and the job that runs the model.
+A clause marked `not built` is the job that runs the model.
 
 - **One function.** What `check`, `tessr fix` and the hook say of a cited section comes from one function of values: the
   versions of the page, the lines of the Moves file that each version holds, and the Ledger's `map`. It reads no git, no
@@ -19964,7 +19964,7 @@ Decided, not built: the function, its test, and the job that runs the model.
   alone; a retitle followed by its text; a title held twice followed though its text changed, or though another section is
   the same; an answer that speaks of a later step, or that is taken where the title stands twice; the same answer given
   twice counted once; an answer taken at a merge whose parent asks; two answers not read one after the other; a page not told read as absent; nobody's file taken by its name.
-- **The model.** The folder `models/one-title` states the rule, and the first line of each configuration file says what its
+- **The model** (its job decided on 2026-12-30, not built). The folder `models/one-title` states the rule, and the first line of each configuration file says what its
   run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states it states; each `broken-*.cfg` and
   `found-*.cfg` ends with the violation it states.
 - It starts no process, and takes less than 60 s without the model.
