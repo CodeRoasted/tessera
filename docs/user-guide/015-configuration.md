@@ -82,7 +82,7 @@ file_name = "{PREFIX}-{n:03}-{title}.md"
 | `registries.<key>.storage.kind` | `"directory"`, one file per document, or `"file"`, one row per Entry (UG-12) |
 | `registries.<key>.storage.path` | the folder or the file; `.` for the repository root |
 | `registries.<key>.storage.file_name` | how files are named, default `"{PREFIX}-{n}.md"` (UG-16) |
-| `registries.<key>.storage.exclude` | files of the folder that are no documents |
+| `registries.<key>.storage.exclude` | documents of the folder that are no records of this Registry (section 4) |
 | `registries.<key>.shape` | what each document must hold (UG-14) |
 | `registries.<key>.document` | your own section labels as addresses (UG-16) |
 | `registries.<key>.check_links` | `false` leaves the relative links of this Registry's files unjudged |
@@ -91,7 +91,7 @@ file_name = "{PREFIX}-{n:03}-{title}.md"
 | `links.untracked` | patterns of link targets that only your build writes |
 | `global` | the glossary of declared names (UG-12) |
 | `scopes.<scope>.url` | another repository this one may cite (UG-8) |
-| `policy.adopt_on_commit` | `true` makes the commit hook adopt staged files that have no number |
+| `policy.adopt_on_commit` | `true` makes the commit hook give a number to each staged file that has none and that `exclude` does not list, without asking |
 | `policy.draft` | `"all"` makes every branch draft every act (UG-3) |
 | `mcp` | the agent hosts admitted to the MCP door, and the bounds of its answers (UG-6) |
 | `horizon.start` | the commit behind which Tessera reads nothing (UG-18) |
@@ -106,7 +106,22 @@ package, `tessera-config-<schema>.json`, and each refusal names the key, what wa
 
 A directory Registry's candidates are the `.md` files under its path, at any depth. A file named `README.md`,
 `index.md`, `template.md` or `_template.md` is never one, unless `include` lists it. A candidate with no number is
-refused at the commit until you adopt it or exclude it.
+refused in the change that adds it, until you adopt it or exclude it.
+
+A folder may hold documents that are no records, such as meeting notes. List them in `exclude`, in the same commit as
+the file:
+
+<!-- replay: not run: a configuration the reader writes -->
+
+```toml
+[registries.decisions.storage]
+kind = "directory"
+path = "docs/decisions"
+exclude = ["meeting-notes.md", "notes/**"]
+```
+
+Each item is relative to the Registry's path: a file, or a folder and everything below it with `/**`. The document stays
+where it is, takes no number, and its citations and links are still judged.
 
 `include` in the storage table lists exact paths, relative to the Registry's path, that are candidates whatever their
 name:

@@ -40,7 +40,7 @@ See: [the verdict for each case](../../../../docs/user-guide-depth/008-citing-in
 
 ## 5. The finding says a file has no number
 
-A file sits in a Registry's folder and the Ledger does not know it. When it is a document of yours, give it its number with `tessr adopt`. When it is no document, such as a template you copy new records from, list it in the Registry's `exclude`.
+A file sits in a Registry's folder and the Ledger does not know it. When it is a record of that Registry, give it its number with `tessr adopt`. When it is not, such as meeting notes or a template you copy new records from, add its name to the Registry's `exclude`, in the same commit: it stays in the folder and takes no number. The `next:` line gives both, and the place to write the second.
 
 See: [what adopt numbers and what it refuses](../../../../docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there), [when next: is an adoption](../../../../docs/user-guide/001-start-here.md), [which files a template numbers](../../../../docs/user-guide-depth/016-changing-a-registry-in-depth.md#1-file-names-templates-slugs-and-portable-names).
 

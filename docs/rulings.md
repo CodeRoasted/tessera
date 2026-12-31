@@ -267,7 +267,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** `tessr check` judges a tree: every Address resolves or is refused, the identity of cited sections is judged, an unregistered file is refused at commit, the configuration is valid; a pre-commit hook runs it on the staged tree, and editors receive the same verdicts.
+**Decision:** `tessr check` judges a tree: every Address resolves or is refused, the identity of cited sections is judged, a file without a number that a change adds to a Registry is refused at commit; one that was there before, or that the configuration brings in, is told until adopted, the configuration is valid; a pre-commit hook runs it on the staged tree, and editors receive the same verdicts.
 
 **Informs:** ADR-8 (check, the only tree gate).
 

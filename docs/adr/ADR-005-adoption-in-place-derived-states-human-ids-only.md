@@ -238,12 +238,11 @@ guessing which file a vanished one became.
       any unnumbered file, and its plan line reads `would adopt <id><TAB><path><TAB>(not numbered: the name states
       <ID>)`, as a date's does.
     - **Every report of it says what it states and names both ways out.** C3's `E-ENTRY-UNREGISTERED` at the file
-      ends its message `; the name states <ID>, an id of another numbering`, and its `next:` is `if it is no record
-      of <key>, exclude it (registries.<key>.storage.exclude); if it is: tessr adopt <path> --plan`. `init` prints
-      the file on its own `not adopted:` line with that `next:`, and the `tessr adopt <path>… --plan` of its last
-      line names no folder for it, so no `next:` printed for the file leads back to the adoption of its folder. The
-      coverage of `tessr setup detect` and `tessr setup declare` lists it on its `not numbered` line as `<path>
-      (states <ID>)`.
+      ends its message `; the name states <ID>, an id of another numbering`, and its `next:` is the
+      question of any file with no number (ADR-26.2.24.7). `init` prints the file on its own `not adopted:` line with
+      that `next:`, and the `tessr adopt <path>… --plan` of its last line names no folder for it, so no `next:` printed
+      for the file leads back to the adoption of its folder. The coverage of `tessr setup detect` and `tessr setup
+      declare` lists it on its `not numbered` line as `<path> (states <ID>)`.
     - **Why withheld, and not refused.** Read from the name alone, `part-2.md` or `utf-8.md` states an id as
       `eip-1.md` does, and may be a record of the Registry. Refused, such a record could be adopted only after a
       rename the owner never needed. Withheld, it costs one command naming its path, which every line above prints.
@@ -514,7 +513,7 @@ guessing which file a vanished one became.
     one. A retired Entry does not follow a move: its file at another path is an unregistered candidate, which `check`
     names as that Entry's file, moved, when git proves the move by the rule above;
   - **unregistered**: a candidate file no row resolves to; allowed while drafting, refused
-    where a commit added it (ADR-8.2).
+    where the change adds it (ADR-8.2).
 - **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id", which keeps every
   Citation through a refactor, and gives a number back to the landed document that states it, ADR-2.2); `retire <id>`
   (the number is never given to another unless the Horizon moves past it, ADR-6.2, the file is not touched, and only
@@ -875,9 +874,8 @@ guessing which file a vanished one became.
     gives is one that the branch added there, whatever its name and whenever it came, and rule (2) judges it.
     The Entry is followed from the default branch's document, never from another file at the new place: a file that
     stayed where it was is still the Entry's, excluded or not, while the new path holds it, and the Entry is unbound
-    where it does not. A second document there keeps no number: `next: git mv docs/a.md docs/<another name>.md`, or,
-    where the default branch holds it, its rename lands first. The relink is offered beside it only where the Entry's
-    document is gone and the default branch held no file there.
+    where it does not. A second document there keeps no number: `next: git mv docs/a.md docs/<another name>.md`. The
+    relink is offered beside it only where the Entry's document is gone and the default branch held no file there.
     - **What breaks if this is wrong.** `DEC-1` becomes the text at `docs/a.md`, and `sync` records it for good. With
       `exclude = ["dec/**"]` beside the path, no finding names either file.
   - **The Entry's state** is the one it has with the place empty: retired; unbound, where the judged tree's history on

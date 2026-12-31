@@ -100,10 +100,9 @@ the letters being neither the Registry's prefix nor a Former prefix of it. `eip-
 - `tessr adopt ERCS/eip-1.md --plan` gives it the next number: `would adopt ERC-723<TAB>ERCS/eip-1.md<TAB>(not
   numbered: the name states EIP-1)`.
 - `E-ENTRY-UNREGISTERED` at the file ends its message `; the name states EIP-1, an id of another numbering`, and its
-  `next:` names both ways out: `if it is no record of ercs, exclude it (registries.ercs.storage.exclude); if it is:
-  tessr adopt ERCS/eip-1.md --plan`. `tessr init` prints the file on its own `not adopted:` line with that `next:`,
-  and the coverage of `tessr setup detect` and `tessr setup declare` names it `ERCS/eip-1.md (states EIP-1)` on its
-  `not numbered` line.
+  `next:` asks whether it is a record, and names the adoption and the exclusion (UGD-7.1.6.2). `tessr init` prints the
+  file on its own `not adopted:` line with that `next:`, and the coverage of `tessr setup detect` and `tessr setup
+  declare` names it `ERCS/eip-1.md (states EIP-1)` on its `not numbered` line.
 
 The rule reads the name alone, so `part-2.md` and `utf-8.md` state an id too, and a record named so is adopted by its
 path, never by its folder's.

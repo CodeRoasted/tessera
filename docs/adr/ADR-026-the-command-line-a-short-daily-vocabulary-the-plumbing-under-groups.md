@@ -750,7 +750,8 @@ and the command's own output each say that an agent drafts (ADR-34.2.11.8).
   - Never choose an id yourself: `tessr mint` allocates it and prints it.
   - Cite an entry by writing its id in plain prose, `<PREFIX>-<n>`, or `<PREFIX>-<n>.<section>` for a section; an id in backticks, as here, cites nothing.
   - Before you cite an id, run `tessr brief <id>` and read what it holds.
-  - Run `tessr check` before you commit. When a `tessr` command refuses, do what its `next:` line says.
+  - Run `tessr check` before you commit. When a `tessr` command refuses, do what its `next:` line says. A line that asks (`if …: …; if …: …`) is a choice: take the route that is true, and ask the human when you cannot tell.
+  - A document in a registry's folder that is no record of it, such as meeting notes, goes into that registry's `exclude`, in the same commit: never adopt it to pass the check.
   - Commit the file `tessr mint` writes (an entry file, or the registry file it adds a row to), on your branch; the number is already owned.
   - `tessr status` lists the registries and their counters.
   - `tessr retire`, `tessr ledger reset` and `tessr ledger purge` end or rewrite what others rely on: run them only when the human asks, `ledger reset` and `ledger purge` only with `--plan`, and show the plan to the human, who decides.
@@ -784,7 +785,7 @@ and the command's own output each say that an agent drafts (ADR-34.2.11.8).
 
   ## Check and repair
   - `tessr check` judges your working tree; `tessr check --tree staged` judges what your commit holds, as the commit hook does.
-  - Every finding ends with a `next:` line: do what it says. `tessr fix --plan` shows every finding that has exactly one repair, and `tessr fix` writes them.
+  - Every finding ends with a `next:` line: do what it says, and where it asks, take the route that is true. `tessr fix --plan` shows every finding that has exactly one repair, and `tessr fix` writes them.
 
   ## Ask the human first
   - `tessr retire <id>` ends an entry for good; its number is never reused.
@@ -2027,10 +2028,11 @@ marked decided, not built.
   then `staged .tessera/registries.toml (not committed)`, since it stages what it writes.
 - **`detect` writes its whole proposal at once**, beside whatever change is in flight: one commit may hold a new template,
   a new form, an `exclude` and a shape (ADR-8.2).
-- **`adopt` never numbers a file the working tree's configuration excludes or names otherwise.** `tessr adopt`
-  of a folder whose Registry's `storage` table differs between the working tree and the Desired state refuses
-  `E-ADOPT-CONFIG`, writing nothing, naming the differing keys; its `next:` lands that change first, in the words of
-  ADR-8.2's landing rule. An adoption grants for good, so it waits for the configuration the user wrote.
+- **`adopt` never numbers a file the working tree's configuration excludes or names otherwise.** It numbers a file that
+  the working tree's configuration and the Desired state both take, so one commit may exclude a note and adopt a record.
+  Where the two differ on the storage's `path`, `kind` or `file_name`, or the Desired state does not take the file, it
+  refuses `E-ADOPT-CONFIG`, writing nothing, naming the differing keys; its `next:` lands that change first, in the
+  words of ADR-8.2's landing rule. An adoption grants for good, so it waits for the configuration the user wrote.
 - **A number above the view that a file states is a file to adopt, never "a wrong id".** Built on 2026-11-16 for the
   view notice's words and `tessr sync --plan`'s line, and on 2026-11-17 for the `<claim>` below,
   `E-ENTRY-UNREGISTERED`'s words and the commit's `notice[sync]`. The view notice says
@@ -2946,8 +2948,9 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   file another numbering tool just wrote, adr-tools' `adr new`, is this case; a file a pull brought keeps the fetch. `E-RESOLVE-UNKNOWN`, which `brief` and `resolve` raise, takes
   `tessr system fetch && tessr brief <the Address as typed>` (`resolve` for `resolve`), the command line's read
   fetching as ADR-26.2.8 says, and under a fetch `correct the address`.
-- **`E-ENTRY-UNREGISTERED`: the adoption stays the one action.** Decided on 2026-11-26. A file in a Registry's
-  folder that no Ledger row resolves to keeps `next: tessr adopt <path>`, which gives it a number for good.
+- **`E-ENTRY-UNREGISTERED`: a file with no number is a question.** Decided on 2026-11-26, and changed since: a folder of
+  records also receives documents that are none. Where nothing says that the file is an Entry's document, the `next:`
+  names both ways out, the adoption and the exclusion (AC-draft-9b013e-1).
 
   | The candidate | `next:` | |
   |---|---|---|
@@ -2955,14 +2958,13 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | is a moved Entry's file, by git's proof or by the number its name states | `tessr relink <id> <path>` | as built |
   | states a released number | `rename it to a name stating no number, then adopt it there: git mv <path> <new path> && tessr adopt <new path>` | as built: one route |
   | is a retired Entry's file, moved byte for byte | `git mv <path> <its recorded path>` | built on 2026-11-26: the move back alone; the adoption under a new number leaves the line |
-  | stands in a Registry holding an unbound Entry whose number its name does not state | the named choice of the table below | built on 2026-11-26: its second half reads `if it is a new document, tessr adopt <path>`, so each action follows `if` and the test below reads the line as a choice |
+  | stands in a Registry holding an unbound Entry whose number its name does not state | the named choice of the table below | with a third route, `if it is no record of <key>: ` and the exclusion as the question says it |
   | states a pending Entry's id, in its name or in its first line `# <id> — <title>`, under the title its number was given under | `tessr relink <id> <path>` | an adoption would give the document a second number, or be refused `E-ADOPT-NUMBER-TAKEN` where the name states the number |
   | states a pending Entry's id under another title, or with none | the named choice of the table below: `if it is <id>, "<title it was given under>": tessr relink <id> <path>; if it is a new document: take <id> out of its name and its first line, adopt it with this, then change each citation of <id> that means it: tessr adopt <its path> --plan` | the number may be another clone's, and its document not landed yet |
   | states a pending Entry's id under another title than the one its document has on the Default branch | `take <id> out of its name and its first line, adopt it with this, then change each citation of <id> that means it: tessr adopt <its path> --plan` | the number has landed with its document, so no relink is offered to another |
   | stands at an Entry's place and is another document (ADR-5.2, *A place keeps its Entry's document*) | the named choice of the table below, where the Default branch holds no document at the place and the Entry is not retired; else its second action alone, never a relink | what landed, and what is retired, is no question; before that, the writer alone knows |
   | holds the text of an Entry whose own file holds another (ADR-5.2, *A text left beside its home*), or may be its document as that file may (*Two files for one Entry*) | the named choice of the table below | a document renamed over a stub, and a page rewritten whose old text is kept, leave one tree |
-  | is listed in `citations.debt` | the named choice of the table below | built on 2026-12-01 (the amendment after that table) |
-  | any other | `tessr adopt <path>` | as built |
+  | any other | *the question*, below | a record takes a number, and any other document an exclusion |
 
   - **Another document at a place.** The message is the first below where the Default branch holds the Entry's document,
     the second where it held it and deleted it, the third where it never held it, and the fourth for a retired Entry;
@@ -2991,24 +2993,42 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     was given under. `E-ENTRY-UNBOUND` names a candidate under the same condition, and else writes `<its file>`. Where
     one of the two has no title, the answer is the one the rows above give. A row whose key states no number is outside
     this condition: its key is its text, so a renamed key is a new title (AC-28).
-  - **Why the adoption, which cannot be undone.** The finding is that a file of the folder has no number, and the
-    folder is declared to hold entries: the adoption is the one action that makes the tree say what is declared,
-    and it runs as printed. A grant is Tessera's daily act, never a red button: `tessr mint` grants at every new
-    record, and a number given by mistake is ended by `tessr retire` (UG-9.3). The actions that end or rewrite what
-    others rely on are `retire`, `ledger reset` and `ledger purge` (ADR-13.2), and no `next:` names one alone.
-  - **Why not the move out of the folder.** It clears the finding by taking the document out of what is judged, as
-    `citations.exclude` does, and no command runs it as printed, since the engine knows no destination. Followed
-    without reading, on a finished record, it leaves the record with no number and no finding: nothing asks for
-    it again. A number given to a note is one row, visible for good, that a retirement ends with its reason.
+  - **The question.** For a file, on one line:
+
+    ```
+      next: if it is a record of adr: tessr adopt docs/adr/meeting-notes.md --plan; if it is not: add exclude = ["meeting-notes.md"] under [registries.adr.storage] in .tessera/registries.toml, in the same commit
+    ```
+
+    - **The exclusion is said where it is written.** The words name the table that holds the storage's `path`, and the
+      key as that table writes it: `add "meeting-notes.md" to exclude under [registries.adr.storage]` where the list
+      exists; `add storage.exclude = ["meeting-notes.md"] under [registries.adr]` with dotted keys; `add exclude =
+      ["meeting-notes.md"] inside the braces of storage under [registries.adr]` for an inline table; `at the top of
+      .tessera/registries.toml` with no table. A file that `include` lists reads `take "index.md" out of include under
+      […]`. The item is the file's path below the storage path, as a pattern that matches it alone. `, in the same
+      commit` goes where the file is refused.
+    - **Several files take one line**: those that the notice tells, and more than three refused in one Registry, whose
+      line stands under the last. `if all are records of adr: tessr adopt docs/adr --plan; if none is: add "notes/**" to
+      exclude …; if some are: adopt those by name, and exclude the others`. The adoption names up to three files, else
+      the folder. The exclusion names the one folder that holds them all where it holds no Entry, else up to three
+      files, else `add candidates = "named"` where the template names every Entry's file, else `add the path of each to
+      exclude`.
+    - **Where `adopt` waits for the change** (section 2.21), its condition says so: `if it is a record of adr, once this
+      has landed: tessr adopt …`; for a refused file, `if it is a record of adr, land the change of
+      registries.adr.storage without it, then add it back: git fetch origin && tessr adopt …`.
+    - **A row** is adopted by its Address. `if it is not: write it with no level 2 heading`, the level its Registry
+      reads, or `move it to a table without the column "Term"`. `exclude` is refused on a File registry.
+    - **Why the exclusion, and not the move out of the folder.** The document stays where its reader looks for it, still
+      judged, and the list in the configuration says that it is no record, for the reviewer to read (ADR-8.2).
   - **Why not `tessr mint` from its title.** It grants a number to a new file and leaves the candidate where it
     is: the finding stays, and the text is twice in the folder.
   - **Why not `tessr adopt <path> --provisional`.** It defers the grant to `tessr sync`, which only a branch
     makes later than the commit: on the Default branch the next refusal names `tessr sync`, and the grant
     follows. It adds a sync and a commit to every adoption to spare one row in the rare one.
-  - **Whether the file is an entry is a decision above the finding**, as an id written as an example is. The
-    code's meaning says it, built on 2026-11-26: `A staged tree or a commit holds a file its Registry's template
-    numbers that no Ledger row records. Adopt it, or relink it if it is a moved Entry's file. A file that is no
-    entry does not belong in the folder: move it out, since a number is given for good.`
+  - **Whether the file is an entry is a decision above the finding**, as an id written as an example is. The code's
+    meaning says it: `A staged tree or a commit adds a file to a Registry's folder, or a row to its file, that no Ledger
+    row records. A record: adopt it, for good, or relink it if it is a moved Entry's file. Any other document: list it
+    in exclude, in the Registry's storage table, in the same commit; it stays in the folder. Where a folder mixes both,
+    candidates = "named" takes only the files that the template names.`
   - **The message says the adoption is for good.** Decided and built on 2026-11-26. Wherever the `next:` names `tessr adopt`,
     alone or in the named choice, the message ends `; adopting it gives it a number for good`, before `;
     expected`. The first line then reads `tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/expiry.md: the file
@@ -3035,7 +3055,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       of an adoption being for good. The commit hook's adoption withholds both, its reason `(the file states <id>,
       pending)` and its `--json` item `{"registry", "path", "pending": [<id>]}`. The title is read by one walk of that
       Ledger's commits, for such a candidate alone.
-    - Every other candidate keeps `tessr adopt <path>` alone, with the words that say an adoption is for good,
+    - Every other candidate keeps the question, with the words that say an adoption is for good,
       whatever the Registry holds pending, and the hook adopts it as before. The choice of the table below stays
       that of an unbound Entry.
     - **Why no choice for a file that states no id.** A branch of a busy repository always holds entries pending
@@ -3049,13 +3069,9 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       Entry to it: `DEC-1`, minted and not landed in clone a, became clone b's document, and a's next check asked for it
       back. With the same title in both, it still does. The line is written in the tree's Moves file, which the change's
       review reads, and it records nothing in the Ledger before it lands.
-  - **What breaks if this is wrong.** An agent that writes a scratch file into a Registry's folder and follows
-    `next:` gives it a number on the remote, before any review. That costs one retired row. The other default
-    costs a record that is in no Registry and that no check reports.
-  - **The User guide.** The learning path follows `next:`: the opening of UG-7.1 shows a finished record, written
-    by hand with no number, adopted as its `next:` says; the draft that is no decision yet, moved out of the
-    folder or written as a draft with `tessr mint --provisional`, goes below UG-2.1's Reference mark with the
-    code's meaning. UG-1.3's "do that first" then holds on every page of the path.
+  - **What breaks if this is wrong.** With the adoption alone, a note takes a number for good, and is ended by a
+    retirement. With both, a reader who does not choose may exclude a record, which the pull request then tells
+    (ADR-8.2).
   - *Amended* (decided and built on 2026-11-29): **the adoption a `next:` names is its plan.**
     `E-ENTRY-UNREGISTERED`'s `next:` names `tessr adopt <path> --plan` wherever it names `tessr adopt <path>`: alone,
     after `git mv <path> <new path> && `, as the second action of the named choice, and in the line the amendment of
@@ -3113,57 +3129,17 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-CITE-STALE`, a line of `HEAD` with no other alike that now cites another section of the Entry, where its own has moved (ADR-6.2) | the Address its section has now, a word added to the line | whether an earlier repair or the author wrote that Address is the writer's knowledge; a wrong rewrite moves a right Citation, and passes every check |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
   | `E-CITE-STALE`, `E-CITE-IDENTITY` and `E-CITE-DROPPED`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash, or `correct or remove the citation` for a section that was dropped; what keeps the line, `nothing to do`, or in a squash the `mv` and the commit of ADR-6.2, where no finding of a number's document stands | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. For one line the conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. For several, each says what it takes: `to repair all 3 lines`, `to repair each line that has a rewrite` or `to repair the citations of <address>`, then `to keep all 3 as written, <address> being "<new title>" now`. Where the Address holds nothing now, the first action stands alone, `if the section moved:` before a `tessr fix renumber` |
-  | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
+  | `E-ENTRY-UNREGISTERED`, a file that nothing shows to be an Entry's document | the adoption, the exclusion | whether a document is a record is its author's knowledge; a wrong adoption numbers a note for good, a wrong exclusion leaves a record with no number |
 
-- *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in
-  `citations.debt` names the exclusion beside the adoption.** A candidate that `citations.debt` lists, and that no
-  earlier row of the first table names, takes the named choice of the row above, as `E-FORM-NAME`'s names the
-  exclusion after its rename (ADR-5.2), above the view in no commit included:
+- **`init` and `setup declare` ask it of a debt file.** Debt covers a file's findings, never its missing number.
+  Wherever they print the question of a unit (section 2.25.3), each file of the unit that would be an unregistered
+  candidate of a Registry the run declares gets one line after the question, whatever the answer: in a plan after the
+  question's line, at a terminal once the question is answered the first time. The unit's `--json` item lists those
+  files under `"unregistered"`, each `{"path", "registry"}`, and a terminal's question carries their lines as `"after"`:
 
   ```
-    next: if it is a record: tessr adopt docs/decisions/expiry.md --plan; if it is not: exclude it in registries.decisions.storage.exclude
+  doc/adr/legacy-notes.md has no number in adr, and debt does not cover that; if it is a record of adr, once this has landed: tessr adopt doc/adr/legacy-notes.md --plan; if it is not: add exclude = ["legacy-notes.md"] under [registries.adr.storage] in .tessera/registries.toml
   ```
-
-  - **Why.** A file `init` keeps as debt inside a storage folder is a candidate (section 2.25): debt covers its
-    Citations' findings and never `E-ENTRY-UNREGISTERED`, so every commit that changes it is refused, and the one
-    route the line offered numbers it for good. The ruling of 2026-11-26 above rejected the move out of the folder,
-    which no command runs and which leaves a finished record silent. The exclusion is another act: an edit of the
-    configuration, told on its pull request and read in its review (ADR-8.2), and which the line
-    offers only under its condition. Neither action is the one the order above selects, one granting a number and
-    the other editing the configuration, so the code enters the table.
-  - **Why only a file listed in `citations.debt`.** The list is the owner's own word, given to `init` or `setup
-    declare`, or written by hand, that the file is older material kept as it is: whether it is a record is open,
-    and the engine reads that word. Every other unregistered candidate is a file written into a folder of records
-    since, almost always a record, and the ruling of 2026-11-26 stands for it: its `next:` stays `tessr adopt <path>
-    --plan` alone, the line of a candidate above the view in no commit included.
-  - **The grammar holds.** Split at `; `, the first clause's text after its last `: ` is `tessr adopt <path>
-    --plan`, a command line naming the adoption with `--plan`; the second's, `exclude it in
-    registries.<key>.storage.exclude`, starts with no command word, so that clause is words: it names no command
-    and offers no alternative, holding no `, or ` and opening with no `or `. The test of a named choice as first
-    built, each clause `<prose>: <command>` or prose holding no `: `, reads the second clause as prose after its last
-    `: `; the re-ruled grammar below, under which prose may hold `: `, reads it as words: the test of a named choice
-    reads a choice opening `if it is a record: ` with it, and is proven on this line.
-  - **The rest stands.** The rows with a relink, `tessr sync`, the move back and the rename of a released number
-    keep their lines. The choice beside an unbound Entry keeps its two clauses, the relink or the adoption: a third
-    breaks the form of two. The message keeps `adopting it gives it a number for good`. The code's meaning, which
-    `tessr explain` prints, keeps its last sentence, `A file that is no entry does not belong in the folder: move it
-    out, since a number is given for good.`: it stays true of a debt file, which the exclusion takes out of the
-    Registry's candidates where the move takes it out of the folder, both leaving it unnumbered.
-  - **`init` and `setup declare` say the same** for such a file. Wherever they print the question of a unit
-    (section 2.25.3), each file of the unit that would be an unregistered candidate of a Registry the run declares
-    gets one line after the question, whatever the answer: in a plan after the question's line, at a terminal once the
-    question is answered the first time. The unit's `--json` item lists those files under `"unregistered"`, each
-    `{"path", "registry"}`, and a terminal's question carries their lines as `"after"`:
-
-    ```
-    doc/adr/legacy-notes.md is a candidate of registry adr that debt does not cover, so every commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr adopt doc/adr/legacy-notes.md --plan; if it is not: exclude it in registries.adr.storage.exclude
-    ```
-
-  - **What breaks if this is wrong.** With the adoption alone, a page `init` kept as debt blocks every edit, and an agent that
-    follows the line numbers it for good. Followed without reading, the second clause leaves a finished record with
-    no number and no finding; the notice of ADR-8.2 is the one place that shows it. Widened
-    to every unregistered candidate, the choice would sit on the commonest finding a newcomer meets, a record just
-    written by hand, and an agent that reads past the first condition would exclude it.
 
 - **The other 155**, the table's own texts among them. Each is reduced to one action by the order above, or enters
   the table through this section, with its reason. The order decides most without a judgement: a clause that only names a read (`; to list them:

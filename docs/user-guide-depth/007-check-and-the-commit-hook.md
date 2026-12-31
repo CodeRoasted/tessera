@@ -18,7 +18,7 @@ the configuration your Default branch holds (UG-15.1). Section 1.10 says which o
 |---|---|---|
 | C1 configuration | the configuration (UGD-15) at the Judged tree's `.tessera/` (for `default`, the Desired state), its ignore list included (UGD-7.3) | `E-CONFIG-*`, `E-IGNORE-CODE`, `E-IGNORE-DUPLICATE`; `E-CONVERGE-PREFIX` for a Registry's key renamed (section 1.17) |
 | C2 entries | every Ledger row's state (UGD-9), every file name (UGD-16.1, UGD-9), every form rule (UGD-8.1, UGD-12); the Global registry's entries, names and declaring rows (UGD-12) | `E-ENTRY-UNBOUND`, `E-FORM-NAME`, `E-FORM-PORTABLE`, `E-ENTRY-NAME`, `E-FORM-ANCHOR`, `E-FORM-LABEL`, `E-FORM-ROWS`, `E-NAME-SHAPE`, `E-NAME-DUPLICATE`, `E-NAME-UNBOUND`, `E-NAME-RELEASED`; for a tree that changes the declared registries (section 1.17), `E-CONVERGE-REMOVED` and `E-CONVERGE-PREFIX` |
-| C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12). A file is refused where a commit added it, and told where a configuration brought it in (section 1.6.2). A name is refused in `staged` and in every commit. Both are allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
+| C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12). A file is refused where your change adds it, and told everywhere else (section 1.6.2). A name is refused in `staged` and in every commit. Both are allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
 | C4 citations | every Citation of the scope (UGD-8.2), exactly one verdict each (sections 1.5 and 1.7) | `E-CITE-UNKNOWN`, `E-CITE-PADDED`, `E-CITE-WIDTH`, `E-CITE-SECTION`, `E-CITE-PENDING`, `E-CITE-PROVISIONAL`, `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-HISTORY`, `E-CITE-DROPPED`, `E-RESOLVE-SHALLOW`; `E-CITE-RELEASED`, `E-CITE-REMOVED`, `E-CITE-FROM`; `E-CITE-NAME-RETIRED`; every unresolved git conflict of a markdown file of the scope, `E-CHECK-CONFLICT`; and every markdown file of the scope nested too deep, `E-CHECK-DEPTH`, or holding a NUL byte, `E-CHECK-BINARY` (UGD-8.2.8) |
 | C5 links | every relative markdown link, image and reference definition in a markdown file of the scope, outside code, not in a history file: its target path, and its `#anchor` | `E-LINK-TARGET`, `E-LINK-ANCHOR` |
 | C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, the cap on each heading's own text, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a text unchanged since the baseline is not refused, and a grandfathered Entry is judged by its caps alone (UGD-14.5) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
@@ -364,20 +364,33 @@ keeps its error. So a draft never lands: CI, which checks a commit, refuses a pu
 
 #### 1.6.2. Files that hold no number yet
 
-A file that you add to a Registry's folder is refused, `E-ENTRY-UNREGISTERED`, until `tessr adopt` gives it a number. A
-file that already stood there when a change of the configuration made it part of a Registry is told instead, and refuses
-nothing, on your Default branch either:
+A Registry's folder may also hold documents that are no record, such as meeting notes or a page of images. Each needs
+one of two answers:
+
+- **A record of this Registry**: `tessr adopt docs/decisions/expiry.md --plan` shows the number it would take, for good.
+- **Any other document**: list it in the Registry's `exclude`, in the same commit. It stays in its folder, and its
+  citations and links are still judged.
+
+<!-- replay: not run: a configuration the reader writes -->
+
+```toml
+[registries.decisions.storage]
+kind = "directory"
+path = "docs/decisions"
+exclude = ["meeting-notes.md", "notes/**"]
+```
+
+The paths are relative to the Registry's own (UGD-15). In a folder where most files are no records, `candidates =
+"named"` in that same table takes only the files that the template names (UG-15.4), and you list none.
+
+A file that your change adds is refused until it has one of the two, `E-ENTRY-UNREGISTERED`. A file that was there
+before, or that a change of the configuration brings in, is told and refuses nothing:
 
 `tessr: notice[unregistered]: 2 files of decisions have no number: docs/notes.md, docs/plan.md`
 
-The `next:` is `tessr adopt docs/notes.md docs/plan.md --plan`, or `once it has landed: ` and that command, since `tessr
-adopt` reads the Default branch's configuration. Past three files, the line counts the others, and the `next:` adopts
-the folder. `check` prints it until each file has its number. If one is no record, add it to the Registry's
-`storage.exclude`.
-
-`check` reads your history to tell the two apart, and compares paths alone. So a file that you move or rename is one
-that you add. Do not add a file in the change that makes its folder a Registry's: land it before, or after with its
-number, as the `next:` says. Where the history cannot tell, as behind the Horizon, the file is told.
+The `next:` of both asks the question, and says where in `.tessera/registries.toml` to write the exclusion. `tessr
+adopt` reads your Default branch's configuration, so for a file that a new path brings in, it waits until that has
+landed.
 
 A file is refused wherever it stands when its name states the number of an Entry or one above your clone's view, or when
 it takes an Entry's place (UGD-9.1).
@@ -647,9 +660,10 @@ In CI the Action fetched the ledgers before judging (UGD-11), so a finding read 
 
 #### 1.9.6. What keeps `tessr adopt`
 
-These candidates keep `tessr adopt <path> --plan` as their `next:`:
+The `next:` of these candidates names `tessr adopt <path> --plan`:
 
-- a candidate that states no number: a file the template does not number, or a row keyed by its text;
+- a candidate that states no number, beside the exclusion (section 1.6.2): a file the template does not number, or a
+  row keyed by its text;
 - a number at or below the view's counter;
 - every candidate in Local mode;
 - a Registry with no Ledger in the view, which `E-CHECK-LEDGER` or the projection of section 1.19 decides.
@@ -713,7 +727,7 @@ are now refused there:
 - **A new storage path that gives an Entry's place to another document** (section 1.16.2). The number used to pass to
   that file in silence.
 
-One thing is no longer refused: a file with no number that stood there before the configuration took it (section 1.6.2).
+One thing is no longer refused: a file with no number that your change does not add (section 1.6.2).
 
 ### 1.11. What a change stops judging is told
 
@@ -914,8 +928,7 @@ A tree relocates a Registry when it changes its `storage.path`, `storage.kind`, 
 The new path can give an Entry's place to another document. With `path = "docs"` in place of `docs/decisions`, the
 Locator `a.md` reads as `docs/a.md`. A file there is the Entry's document when it has its text or its title (UGD-9.1).
 Any other is refused `E-ENTRY-UNREGISTERED`, whether it stood there before or came with your change, since the number
-would pass to it. The `next:` renames it: `git mv docs/a.md docs/<another name>.md`. Where your Default branch holds
-that file, it says to land the rename first, alone.
+would pass to it. The `next:` renames it: `git mv docs/a.md docs/<another name>.md`.
 
 The title is all that tells two documents apart: another document with the same title at that place takes the number,
 and nothing says so. Give one of the two another title first.
@@ -2200,8 +2213,9 @@ consent. Turning it on or off never requires reinstalling the hook.
 #### 3.3.1. What it adopts, and what it withholds
 
 When the policy is `true`, the staged adoption adopts, in one `adopt`, the candidates with no number that the commit
-adds or changes, files and rows. A number is for good, so a file that the commit does not touch gets none, though
-`check` tells it (section 1.6.2). It adopts none that an existing Entry may own:
+adds or changes, files and rows. It asks nothing: a meeting note added to the folder takes a number for good, unless the
+same commit lists it in `exclude`. Set it only where every file added there is a record. A file that the commit does not
+touch gets none, though `check` tells it (section 1.6.2). It adopts none that an existing Entry may own:
 
 - every candidate of a Registry holding an unbound Entry, because a file moved and edited in one step is that Entry's to
   `relink`;
@@ -2264,16 +2278,8 @@ with its `E-CONFIG-*` code, exit 1, before `check` runs.
 
 #### 3.4.1. A refused file that is no record yet
 
-The `next:` of `E-ENTRY-UNREGISTERED` is the adoption, and an adoption gives a number for good. Whether the file is a
-record is yours to say. `tessr explain E-ENTRY-UNREGISTERED` names the other case:
-
-```
-$ tessr explain E-ENTRY-UNREGISTERED | sed '1d;$d'
-A staged tree or a commit holds a file its Registry's template numbers that no
-Ledger row records. Adopt it, or relink it if it is a moved Entry's file. A
-file that is no entry does not belong in the folder: move it out, since a
-number is given for good.
-```
+The `next:` of `E-ENTRY-UNREGISTERED` asks whether the file is a record. A document that will never be one goes into
+`exclude`, in the same commit (section 1.6.2). A record that is not ready waits elsewhere.
 
 Keep a document you are still writing outside every Registry's folder. Here `docs/decisions/expiry.md` holds notes on a
 decision not taken yet, and the commit that stages it is refused. You move it out, and the commit is made:

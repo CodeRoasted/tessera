@@ -73,7 +73,7 @@ tessr: notice[unfinished]: E-ENTRY-UNREGISTERED: docs/decisions/expiry.md: the f
 |---|---|---|
 | an id `is above this clone's view` | your clone may be behind: someone may have taken that number since your last fetch. The commit hook fetches once when the commit is refused for nothing else; offline, it cannot | run the whole `next:` line, `tessr system fetch && tessr check --tree staged --fetched`, before you mint anything |
 | an id `was never allocated` | nobody ever took that number: a typo, or a document planned and never created | correct the id. For a planned document, mint first, then cite the id the mint prints |
-| a file has no number (`E-ENTRY-UNREGISTERED`) | a file sits in a Registry's folder and the Ledger does not know it | `tessr adopt <path> --plan`, then the adoption; or list it in the Registry's `exclude` when it is no document |
+| a file has no number (`E-ENTRY-UNREGISTERED`) | a file sits in a Registry's folder and the Ledger does not know it | a record: `tessr adopt <path> --plan`, then the adoption. Any other document, such as meeting notes: add its name to `exclude` in `[registries.<key>.storage]` of `.tessera/registries.toml`, in the same commit (UG-15.4) |
 | `E-CITE-STALE` | a section you cite was renamed or moved, and Tessera knows where | `tessr fix` (UG-8) |
 | `E-CITE-IDENTITY` | a section you cite changed, and Tessera cannot prove where it went | `tessr fix renumber` or `tessr fix confirm` (UG-8) |
 | the document you cite is pending | its number exists and its file is not in your tree | merge your Default branch, or the branch that holds it |
