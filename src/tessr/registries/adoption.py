@@ -166,7 +166,7 @@ def removed_number_error(registry: Registry, number: int, path: str, gone: Remov
     by = f"{gone.commit[:12]} removed" if gone.commit else "was removed"
     if registry.is_file:
         steps = "if it is a new row: change its key, then adopt it" + (
-            f"; if it is that row, edited: write it as this prints it, adopt it, then edit it again: "
+            f"; if it is that row, edited: put back the text that this prints, adopt it, then edit it again: "
             f"git show {operand(gone.commit)}^:{operand(registry.path)}" if gone.commit else "")
     else:
         steps = new_record(registry, path, tracked) + (
