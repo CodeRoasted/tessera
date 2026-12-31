@@ -182,8 +182,8 @@ STANDS = ("normal", "debt", "history", "exclude", "debt+history", "debt+exclude"
 
 
 def test_ac389_debt_that_a_configuration_uncovers_is_growth_and_a_file_newly_listed_is_not(world):
-    """Each of the 36 ways to go from one standing to another, one file each, in one commit of the configuration alone."""
     # refs: AC-389
+    """Each of the 36 ways to go from one standing to another, one file each, in one commit of the configuration alone."""
     moves = {f"old/{was}-{now}.md": (was, now) for was in STANDS for now in STANDS}
 
     def configured(side: int) -> str:

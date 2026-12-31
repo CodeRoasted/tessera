@@ -105,6 +105,8 @@ def test_ac395_a_declaration_asks_nothing_and_the_commit_it_names_passes(world, 
 
     passed = committed(world, clone, tmp_path)
     assert passed.returncode == 0, passed.stdout + passed.stderr
+    grown = [line for line in passed.stderr.splitlines() if "notice[debt]" in line]
+    assert grown == [f"tessr: notice[debt]: this commit {GROWTH}"], f"no line for the files it lists: {passed.stderr}"
     judged = world.tessr(clone, "check", "--tree", "HEAD", "--json").json()
     assert judged["errors"] == [] and sorted(
         (item["location"].split(":")[0], item["found"]) for item in judged["debt"] if item["code"] == "E-CITE-UNKNOWN") == [
@@ -471,9 +473,9 @@ def test_ac395_a_history_answer_drops_the_landed_debt_entry_it_covers(world, tmp
 
 
 def test_ac395_a_declaration_keeps_each_entry_that_a_pattern_covers_and_its_commit_passes(world, tmp_path):
+    # refs: AC-392
     """ADR-8.2: an entry that a pattern covers is no fault, its file there or gone, so a declaration leaves it, as it leaves
     an entry that names no file: that one is a move to write or an entry to remove, by hand."""
-    # refs: AC-392
     landed = REGISTRIES.replace('debt = ["notes.md"]', 'history = ["docs/guides/**"]\nexclude = ["old/**"]\n'
                                 'debt = ["docs/guides/gone.md", "docs/guides/old.md", "notes.md", "old/a.md"]')
     remote = world.seeded_remote(landed, {**FILES, "docs/guides/old.md": "See [gone](gone.md).\n", "old/a.md": "SPEC-9.\n"})
