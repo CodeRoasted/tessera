@@ -340,6 +340,27 @@ def test_ac395_run_again_with_an_answer_it_names_the_hand_edit_of_the_list(world
                                              for item in payload["debt"]], payload["debt"]
 
 
+def test_ac395_a_file_added_to_the_debt_by_hand_once_the_declaration_landed_passes_and_is_debt(world, tmp_path):
+    # refs: AC-395
+    remote = world.seeded_remote(REGISTRIES, {**FILES, "docs/guides/b.md": "See [gone](gone.md).\n"})
+    clone = declaring_clone(world, tmp_path, "by-hand", remote)
+    assert world.tessr(clone, *DECLARE).code == 0
+    assert "docs/guides/b.md" not in citations(clone)["debt"], "the premise: a finding that the declaration does not bring"
+    assert committed(world, clone, tmp_path).returncode == 0
+    world.git(clone, "push", "-q", "origin", "main")
+    for argv in (("setup", "converge"), ("adopt", "docs/specs")):
+        ran = world.tessr(clone, *argv)
+        assert ran.code == 0, ran.out + ran.err
+    write_lf(clone / CONFIG, (clone / CONFIG).read_text("utf-8").replace(
+        '"docs/guides/a.md",', '"docs/guides/a.md",\n  "docs/guides/b.md",'))
+    passed = committed(world, clone, tmp_path, "Keep docs/guides/b.md as debt")
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    world.git(clone, "push", "-q", "origin", "main")
+    judged = world.tessr(clone, "check", "--tree", "default", "--json").json()
+    assert ("docs/guides/b.md", "E-LINK-TARGET") in [(item["location"].split(":")[0], item["code"])
+                                                     for item in judged["debt"]], judged
+
+
 def test_ac395_a_debt_file_inside_the_declared_folder_is_named_after_what_is_kept(world, tmp_path):
     """ADR-26.2.24.7: `setup declare` says what `init` says of a file of a unit that stays an unregistered candidate of
     the Registry it declares: the line follows those of the debt, in a plan too."""
