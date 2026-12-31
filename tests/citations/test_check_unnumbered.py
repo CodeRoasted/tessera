@@ -69,7 +69,7 @@ def test_files_that_a_new_path_brings_in_are_told_until_they_are_adopted(world):
     # Its two routes, now that it landed: the adoption of one, and the exclusion of the others.
     work.run("adopt", "docs/new.md")
     left = work.check()
-    after = excluded(work.config(), exclusion(left.answer["unregistered"][0]["next"]))
+    after = excluded(work.config(), exclusion(left.answer["unregistered"][-1]["next"]))
     work.world.write_config(work.repo, after, remote=None)
     done = work.put({}).check()
     assert (done.code, done.errors, names(done)) == (0, [], []), done.said
@@ -231,21 +231,48 @@ def test_an_adoption_that_waits_says_what_it_waits_for_and_what_it_does_not(worl
         assert work.world.tessr(work.repo, "adopt", LATE, "--plan").code == 0, listed
 
 
-def test_a_fourth_refused_file_takes_one_line_with_the_others(world):
+def lettered(count: int) -> list[str]:
+    """So many files in their order, each name of one length and with no digit, which `check` would ask about."""
+    return [f"docs/dec/notes-{a}{b}.md" for a in "abcdefghijklmnopqrst" for b in "abcdefghij"][:count]
+
+
+def test_two_refused_files_take_one_line_that_the_last_holds(world):
     # refs: AC-draft-9b013e-1
+    """In `--json` each other file asks about itself. The adoption names three files at most, then their folder."""
     work = started(world)
     many = [f"docs/dec/notes/{name}.md" for name in "abcd"]
-    work.put({path: "# Note\n" for path in many[:3]})
-    lines = [line for line in work.check().said.splitlines() if line.startswith("  next: ")]
-    assert lines == ["  next: " + question(path, f'add exclude = ["notes/{path[-4:]}"] {IN_STORAGE}') for path in many[:3]]
-    found = work.put({many[3]: "# Note\n"}).check()
-    said = f"if all are records of dec: tessr adopt docs/dec --plan; if none is: add exclude = [\"notes/**\"] {IN_STORAGE}, " \
-           "in the same commit; if some are: adopt those by name, and exclude the others"
-    assert [line for line in found.said.splitlines() if line.startswith("  next: ")] == ["  next: " + said]
-    assert {error["next"] for error in found.answer["errors"]} == {said}
+    alone = [question(path, f'add exclude = ["notes/{path[-4:]}"] {IN_STORAGE}') for path in many]
+    for count, adopted in ((1, ""), (2, " ".join(many[:2])), (3, " ".join(many[:3])), (4, "docs/dec")):
+        found = work.put({many[count - 1]: "# Note\n"}).check()
+        said = alone[0] if count == 1 else (
+            f'if all are records of dec: tessr adopt {adopted} --plan; if none is: add exclude = ["notes/**"] {IN_STORAGE}, '
+            "in the same commit; if some are: adopt those by name, and exclude the others")
+        assert [line for line in found.said.splitlines() if line.startswith("  next: ")] == ["  next: " + said]
+        assert [error["next"] for error in found.answer["errors"]] == [*alone[:count - 1], said]
     work.world.write_config(work.repo, excluded(work.config(), exclusion(said)), remote=None)
     done = work.put({}).check()
     assert (done.code, names(done)) == (0, []), done.said
+
+
+@pytest.mark.parametrize("landed", (False, True), ids=("refused", "told"))
+def test_the_answer_grows_with_the_files_and_not_with_their_square(world, landed):
+    # refs: AC-draft-9b013e-1
+    """Four times the files make at most four times the bytes: the line that names them all stands once."""
+    work, sizes = started(world), []
+    for count in (20, 80):
+        files = lettered(count)
+        work.put(dict.fromkeys(files, "# Notes\n"))
+        if landed:
+            work.past_the_hook()
+            work.land()
+            work.branch()
+        answer = work.world.tessr(work.repo, "check", "--tree", "default" if landed else "staged", "--json")
+        found = answer.json()["unregistered" if landed else "errors"]
+        assert (answer.code, len(found)) == (0 if landed else 1, count), answer.out[:500]
+        assert all(f'"{path[9:]}"' in found[-1]["next"] for path in files)
+        assert [sum(f'"{path[9:]}"' in each["next"] for each in found) for path in files] == [2] * (count - 1) + [1]
+        sizes.append(len(answer.out))
+    assert sizes[1] <= 4 * sizes[0], sizes
 
 
 ROWS = REGISTRIES + """
@@ -299,7 +326,7 @@ def test_the_meaning_of_the_code_and_the_block_for_agents_name_the_exclusion(wor
     meaning = " ".join(work.run("explain", UNREGISTERED).split())
     assert all(word in meaning for word in ("adopt it, for good", "list it in exclude", 'candidates = "named"'))
     assert "move it out" not in meaning
-    work.run("setup", "agents", "--edit", "AGENTS.md")
+    work.run("setup", "agents")
     block = (work.repo / "AGENTS.md").read_text("utf-8")
     assert "is a choice: take the route that is true, and ask the human when you cannot tell." in block
     assert "goes into that registry's `exclude`, in the same commit: never adopt it to pass the check." in block
