@@ -1398,6 +1398,12 @@ Decided on 2026-12-30, not built: an answer goes from the version that asks to t
   retitles it. `check` refuses the Citation of `DEC-1.alpha`, and both commands of its `next:` name `DEC-1.a1`. `tessr
   fix confirm DEC-1.a1`, then `tessr fix`, and `check` exits 0. With the section taken out in place of the retitle, `tessr
   fix renumber DEC-1.a1=-` makes it `E-CITE-DROPPED`. For `DEC-1.alpha`, `fix renumber` is `E-RENUMBER-SOURCE`.
+- **The same break, told an old tip** (decided on 2026-12-31, not built). `topic`, whose tip is O, cites `DEC-1.alpha`.
+  `main` puts that section at `DEC-1.a1`, and `topic` is rebased, then retitles it there. Whether another section holds
+  `DEC-1.alpha` now or none does, the `next:` of `tessr check --was <O>` names `DEC-1.a1`. `tessr fix renumber --was <O>
+  DEC-1.a1=DEC-1.a1` writes `DEC-1.a1` in the line, and `check` exits 0, told O or not, before the commit and after it. A
+  line that already cites `DEC-1.a1` is not written, nor named as rewritten. Run again, the command is `E-CLI-USAGE` and
+  changes no file. Told nothing, on the fixture above, the same pair answers too.
 - **`fix renumber`** of the Address that the question names rewrites each Citation asked about, and `check` exits
   0. With the working tree relocating a Registry, `fix confirm` judges with that configuration, as `fix renumber` does.
 
@@ -1405,8 +1411,9 @@ Decided on 2026-12-30, not built: an answer goes from the version that asks to t
 
 `fix renumber --plan SPEC-2.4.1=SPEC-2.99` (absent) exits 1 with
 `E-RENUMBER-TARGET`; `fix renumber --plan SPEC-2.3=SPEC-2.5` with no refused Citation of `SPEC-2.3`
-exits 1 with `E-RENUMBER-SOURCE`; `fix renumber --plan SPEC-2.4.1=SPEC-2.4.1`, a pair with no `=`, and two pairs
-with one `<from>` each exit 1 with `E-CLI-USAGE`, the first naming `tessr fix confirm SPEC-2.4.1`; `fix confirm` on an
+exits 1 with `E-RENUMBER-SOURCE`; `fix renumber --plan SPEC-2.4.1=SPEC-2.4.1` where no Citation would change, a pair with
+no `=`, and two pairs with one `<from>` each exit 1 with `E-CLI-USAGE`, the first with `next: tessr check --tree
+worktree`, with `--was` too; `fix confirm` on an
 Address that does not resolve, or whose citations all resolve, exits 1 with `E-CONFIRM-STATE`; the Ledger head,
 the working tree and the moves file are unchanged in each case. `fix renumber --plan SPEC-2.4.1=SPEC-draft-<a6>-9.1`
 with no draft of the working tree stating `SPEC-draft-<a6>-9` exits 1 with `E-RENUMBER-TARGET`, its `found` `no draft
