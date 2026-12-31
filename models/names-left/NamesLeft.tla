@@ -265,7 +265,9 @@ Answer ==
                                /\ UNCHANGED <<work, truth>>
 Reply == /\ ~Behind /\ Answer /\ UNCHANGED hands /\ Same
          /\ said' = [n \in Nums |-> IF ln'[n] # 0 THEN ln'[n]
-                                    ELSE IF mean[n] # 0 /\ truth'[mean[n]] = Place(n) THEN 0 ELSE said[n]]
+                                    \* What he said is over once his document has left that name.
+                                    ELSE IF mean[n] # 0 /\ (truth'[mean[n]] = Place(n) \/ truth'[mean[n]] # said[n])
+                                         THEN 0 ELSE said[n]]
 
 (* THE DEFAULT BRANCH. *)
 \* The numbers of S land with the tree T, each at its file. sync has written the line of a move that one step hides.
