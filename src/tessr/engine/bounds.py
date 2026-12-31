@@ -54,8 +54,8 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "/v1/kinds": (),
 }
 CONTINUES = {"unregistered": "errors"}
-"""A field whose items follow those of another in one list (ADR-12.2): one count, one `offset`, and positions that count
-from the first item of the other."""
+"""A field whose items follow those of another in one list (ADR-12.2): one count, one `offset`, at most one record, and
+positions that count from the first item of the other."""
 WITH_OFFSET = ("/v1/cites", "/v1/citers", "/v1/check", "/v1/list", "/v1/registry")
 OFFSET_ALONE = ("/v1/list", "/v1/registry")
 OWN = ("/v1/find",)
@@ -276,6 +276,8 @@ class _Field:
         before = len(_get(payload, CONTINUES[name]) or ()) if name in CONTINUES else 0
         self.offset = max(offset, before)
         self.total = before + len(items) if items else 0
+        after = next((_get(payload, other) for other, first in CONTINUES.items() if first == name), None)
+        self.whole = self.total + len(after or ())
         window = slice(self.offset - before, max(offset + bounds.max_results - before, 0))
         self.units, self.groups = items[window], self.groups[window]
         measured = (lambda unit: cited_null(measure.of(unit))) if name == "cites" else measure.of
@@ -298,7 +300,7 @@ class _Field:
         following = self.offset + self.kept
         if following >= self.total:
             return None
-        return {"field": self.name, "total": self.total, "offset": self.offset, "returned": self.kept,
+        return {"field": self.name, "total": self.whole, "offset": self.offset, "returned": self.kept,
                 "next_offset": following}
 
     def place(self, payload: dict[str, Any]) -> None:
