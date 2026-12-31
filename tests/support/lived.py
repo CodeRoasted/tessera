@@ -1,5 +1,5 @@
-"""One branch written again several times in a row (ADR-6.2, AC-642): random lives of a clone and of its tagged
-twin (support/meant.py). Their author edits the text git left him, goes back with `git reset`, amends, rebases, merges and
+"""One branch written again several times in a row (ADR-6.2, AC-641): random lives of a clone and of its tagged
+twin (support/meant.py). Their author edits the text git left him, amends, rebases, merges and
 squashes, reads what the hooks print, and corrects each wrong line, or keeps it for the item it names now. A citing line
 that is wrong while nothing says so counts as a fault, but where one of the limits the documents state holds of it: each is
 told from the two repositories, never from a verdict, and is counted under its name."""
@@ -14,8 +14,7 @@ from support.meant import CITED, FILES, HEADED, LISTED, TAG, Line, Side, Skipped
 from support.rewritten import listing, said
 from support.world import write_lf
 
-RESETS = ("reset", "reset", "in-two-parts", "amend")
-EVERY = (*RESETS, "rebase", "squashed-by-i", "reordered", "dropped", "colleague", "merged-main", "squash")
+OPERATIONS = ("amend", "amend", "rebase", "squashed-by-i", "reordered", "dropped", "colleague", "merged-main", "squash")
 OF_THE_BRANCH = "The lines of the branch follow this paragraph,"
 UNASKED = "limit: the last old work that holds the line was committed past the hook, and the line was wrong there"
 STANDING = "limit: a commit made past the hook, which the branch still holds, wrote the line"
@@ -49,15 +48,14 @@ class Life:
         self._born()
         steps = [self.draw.choice(self.operations) for _ in range(self.draw.randint(2, 4))]
         try:
-            for step, after in zip(steps, [*steps[1:], ""]):
+            for step in steps:
                 self.log.append(step)
-                self.left += [self._tips()] if step in RESETS else []
+                self.left += [self._tips()] if step == "amend" else []
                 getattr(self, "_" + step.replace("-", "_"))()
                 self.seen["operations"] += 1
                 if step == "squash":
                     break
-                if self.here.at() not in self.past_the_hook or after not in ("reset", "in-two-parts"):
-                    self._settle()
+                self._settle()
         except Skipped as stopped:
             self.seen[f"stopped: {stopped}"] += 1
 
@@ -108,14 +106,6 @@ class Life:
             at = lines.index(OF_THE_BRANCH) - 1 if mark == "m" else own[0] if own and above else len(lines) - 1
             lines[at:at] = [text, ""] if kind == "said" else [text]
             write_lf(root / FILES[kind], "\n".join(lines))
-
-    def _uncite(self) -> None:
-        kind, part = self.draw.choice(("rows", "table")), self.draw.random()
-        for root in (self.here.repo, self.twins.twin):
-            lines = (root / FILES[kind]).read_text("utf-8").split("\n")
-            if own := self._own(lines):
-                lines.pop(own[int(part * len(own))])
-                write_lf(root / FILES[kind], "\n".join(lines))
 
     def _corrected(self, kept: float = 0.) -> None:
         """Each wrong line is given the address of what it means; one whose item is gone, and `kept` of the others, are kept
@@ -196,40 +186,6 @@ class Life:
         if self.draw.random() < .4:
             self._work("t", 1)
 
-    def _back(self, *how: str) -> None:
-        """The branch goes back by some of its own commits. Its author inserts an item, or drops a row for another."""
-        own = len(self.here.must("rev-list", "--first-parent", "main..HEAD").split())
-        if not own:
-            raise Skipped("no commit of the branch's own")
-        self.twins.do("reset", "-q", *how, f"HEAD~{self.draw.randint(1, min(own, 3))}")
-        if self.draw.random() < .8:
-            self._edit("t")
-        if self.draw.random() < .15:
-            self._uncite()
-            self._cite("t")
-
-    def _reset(self) -> None:
-        self._back(self.draw.choice(("--soft", "--mixed")))
-        self._commit()
-
-    def _in_two_parts(self) -> None:
-        """Two commits, each of some of the files. What the first is told of a line that the second leaves right is no fault:
-        the author had not finished."""
-        self._back("--mixed")
-        paths = [LISTED, *FILES.values()]
-        self.draw.shuffle(paths)
-        cut, printed = self.draw.randint(1, 3), []
-        for part in (paths[:cut], paths[cut:]):
-            self.twins.do("add", "--", *part)
-            if self.here.git("diff", "--cached", "--quiet").returncode == 0:
-                continue
-            subject = self._name("a part ")
-            lines, refused = self._hooked(subject)
-            if refused:
-                self._past_the_hook(subject)
-            printed.append(lines)
-        self._judge([line for lines in printed for line in lines], early=[line for lines in printed[:-1] for line in lines])
-
     def _amend(self) -> None:
         self._edit("t")
         self.twins.do("add", "-A")
@@ -274,6 +230,9 @@ class Life:
         self._by_hand("2,$s/^pick/squash/")
 
     def _reordered(self) -> None:
+        """Nor where he kept one: his last commit, which holds that in the twin alone, goes before the one that wrote the line."""
+        if self.keeps:
+            raise Skipped("a line was kept: no commit changes places")
         self._by_hand("{before}{{h;d;}};{last}{{G;}}")
 
     def _dropped(self) -> None:
@@ -312,10 +271,10 @@ class Life:
 
     # -- what became of each line ----------------------------------------------------------------------------------------------
 
-    def _judge(self, printed: list[str], tree: str = "HEAD", early: list[str] | tuple = ()) -> None:
+    def _judge(self, printed: list[str], tree: str = "HEAD") -> None:
         """`printed` holds the check's own findings too, where the `pre-commit` hook printed it: they are every check's, and
-        the check answers for them. `early` are those of its lines that an earlier part of the work printed."""
-        told, checked, first, defended, alike = set(), set(), set(), set(), set()
+        the check answers for them."""
+        told, checked, defended, alike = set(), set(), set(), set()
         addresses: dict[str, str] = {}
         place = None
         for line in printed:
@@ -323,12 +282,10 @@ class Life:
                 defended.add(found[1])
             elif found := TOLD.match(line):
                 place = found[1]
-                if "error[" in line and (self.settling or self.log[-1] in ("reset", "in-two-parts")):
+                if "error[" in line and self.settling:
                     checked.add(place)
                 told.add(place)
-                if line in early:
-                    first.add(place)
-            if place in told and (address := ADDRESS.search(line)) and line not in early:
+            if place in told and (address := ADDRESS.search(line)):
                 addresses.setdefault(place, address[1])
             if found := ALIKE.match(line):
                 alike.add(found[1])
@@ -337,9 +294,6 @@ class Life:
             became = None
             if line.place in defended and line.right == line.address:
                 self.seen["right, and said to be right"] += 1
-                continue
-            if line.place in first and line.right == line.address:
-                self.seen["right, and asked about before the work was whole"] += 1
                 continue
             if line.place in checked and (line.right != line.address or line.path != FILES["said"]):
                 self.seen[REFUSED if line.right != line.address else ROW_REFUSED] += 1

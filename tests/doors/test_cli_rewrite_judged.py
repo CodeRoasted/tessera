@@ -369,3 +369,17 @@ def test_a_flat_rebase_of_two_merged_branches_is_told_of_the_lines_of_both(world
     lines = here.said("rebase", "main")
     assert lines == [moved("rebase", old), every(old, "DEC-1.1", "New."), moved("rebase", old, at="side.md:1:10"),
                      every(old, "DEC-1.1", "New."), SOME, anchor(), f"tessr: the rebase is made, and {SETTLE}"], lines
+
+
+def test_a_line_committed_again_inside_an_interactive_rebase_is_told_once_at_its_end(world):
+    # refs: AC-641, ADR-6.2, ADR-26.2.18
+    here = desk(world)
+    old = here.topic({"other.md": "Not cited.\n"}, {NOTES: CITING})
+    here.env.update(GIT_EDITOR="true", GIT_SEQUENCE_EDITOR="sed -i.bak -e '2s/^pick/edit/'")
+    here.must("rebase", "-q", "-i", here.at("main"))
+    here.must("reset", "-q", "HEAD~")
+    here.write({NOTES: CITING, DEC_1: SHIFTED})
+    here.must("add", "-A")
+    here.must("commit", "-q", "-m", "again")
+    lines = here.said("rebase", "--continue")
+    assert sum("E-CITE-STALE" in line for line in lines) == 1 and f"your rebase of {old[:12]}" in lines[0], lines
