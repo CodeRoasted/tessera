@@ -109,7 +109,7 @@ def test_a_debt_declared_beside_unnumbered_candidates_judges_the_default_branch(
     branch answers its findings, never `E-ENGINE-INTERNAL`."""
     clone = clone_of(world, {**{path: text for path, text in TEXT.items() if "0003-" not in path},
                              "text/0005-five.md": "# Five\n\nSee RFC-99.\n"}, "debt")
-    declared = world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC", "--debt", "text")
+    declared = world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC")
     assert declared.code == 0, declared.out + declared.err
     world.commit_all(clone, "Declare text")
     world.git(clone, "push", "-q", "origin", "main")

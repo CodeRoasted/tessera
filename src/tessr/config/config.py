@@ -1867,6 +1867,11 @@ class DesiredState:
         """Whether `citations.exclude` puts a repository path outside the citation scope."""
         return wildmatch.first(self.citation_exclude, path) is not None
 
+    def citation_covered(self, path: str) -> bool:
+        """Whether a pattern takes a repository path out of what is judged: an entry of `citations.debt` counts nothing
+        there (ADR-7.2)."""
+        return self.citation_excluded(path) or self.in_history(path)
+
     @property
     def declares_history(self) -> bool:
         return bool(self.citation_history)

@@ -1017,7 +1017,8 @@ exactly. The lists are read in this order:
 3. Else a path `debt` lists is debt.
 4. A file no list names is normal: judged, and a finding blocks the commit.
 
-A `debt` item that `exclude` or `history` also covers holds no debt, and `check` refuses it `E-DEBT-STALE` (UGD-7.2).
+A `debt` item that `exclude` or `history` also covers counts nothing and is no fault. Once the pattern goes, the file is
+debt as before.
 
 #### 2.10.1. A history file
 

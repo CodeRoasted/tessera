@@ -734,6 +734,7 @@ class _Parser(argparse.ArgumentParser):
             read = super().parse_args(args, namespace)
             _refuse_before_action(self)
         except _Unread as unread:
+            _refuse_debt_options(self)
             _refuse_dash_led(self, self.words)
             _refuse_missing(self, self.words)
             _refuse_blank(self)
@@ -844,6 +845,24 @@ def _levels(root: _Parser, words: tuple[str, ...]) -> list[tuple[_Parser, tuple[
             return levels
         levels.append((parser, words[start:at]))
         parser, start = child, at + 1
+
+
+DEBT_OPTIONS = ("--debt", "--fix", "--history", "--exclude")
+"""The options by which `setup declare` took the outcome of a folder in an earlier build (ADR-26.2.25.4)."""
+
+
+def _refuse_debt_options(root: _Parser) -> None:
+    """Refuse a `setup declare` that types one of `DEBT_OPTIONS`, so a script written for an earlier build never declares
+    something else than it asked (ADR-26.2.25.4)."""
+    parser, after = _levels(root, root.words)[-1]
+    options = after[:after.index("--")] if "--" in after else after
+    typed = [word for word in options if word.partition("=")[0] in DEBT_OPTIONS]
+    if parser.location() == "tessr setup declare" and typed:
+        raise fail("E-CLI-USAGE", "tessr setup declare", "no option gives the outcome of a folder: what stood before the "
+                   "declaration is kept as debt", "a declaration without --debt, --fix, --history and --exclude", typed[0],
+                   "run it again without --debt, --fix, --history and --exclude: each file that holds a finding is kept as "
+                   "debt; to leave a folder out, or to keep it as history (read, never judged), then add a pattern to "
+                   f"citations.exclude or citations.history in {REGISTRIES_FILE}")
 
 
 def _refuse_dash_led(root: _Parser, words: tuple[str, ...]) -> None:
@@ -1373,15 +1392,6 @@ def _parser() -> _Parser:
     declared.add_argument("--column", metavar="header", help="with --global: the header cell of the column that holds "
                                                              "the names; default: Name, else Term", kind=NONE)
     declared.add_argument("--plan", action="store_true", help="print the declaration diff, write nothing")
-    declared.add_argument("--debt", action="append", default=[], metavar="folder",
-                          help="keep as debt each file of this folder that brings a finding, written to citations.debt: "
-                               "judged and counted, never blocking", kind=FILES)
-    declared.add_argument("--fix", action="append", default=[], metavar="folder",
-                          help="fix the findings this folder brings: they block a commit until fixed", kind=FILES)
-    declared.add_argument("--history", action="append", default=[], metavar="pattern",
-                          help="record the files the pattern matches as history: read, never judged", kind=FILES)
-    declared.add_argument("--exclude", action="append", default=[], metavar="pattern",
-                          help="exclude the files the pattern matches: not read", kind=FILES)
     declared.add_argument("--record", action="append", default=[], metavar="file",
                           help="of the files that state one number, the record: kept a candidate, the others "
                                "excluded", kind=FILES)
@@ -2101,15 +2111,12 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
             del answers[asked["answered"]:]
             if asked["refused"] is not None:
                 print(f"refused: {asked['refused']}")
-            elif asked.get("before") is not None:
-                print(asked["before"])
             line = typed.line(f"{asked['prompt']} ")
             if line == "":
                 print()
                 refusal = init_ask_refusal(args.preset, _question(asked["prompt"]))
                 print(colour.errors(str(refusal)), file=sys.stderr)
                 return refusal.exit_code
-            _after_answer(asked)
             answers.append(line.rstrip("\r\n"))
 
 
@@ -2245,7 +2252,7 @@ def _declare_body(args: argparse.Namespace, worktree: Path, answers: list[str] |
     """`setup declare`'s request: the folder relative to the repository root, the options as given, a terminal's
     answers so far, None with no terminal (ADR-26.2.25.4), and `ended`, the question its input ended at."""
     return {"path": _path_from_cwd(args.path, worktree), "key": args.key, "prefix": args.prefix, "title": args.title,
-            "plan": args.plan, "debt": args.debt, "fix": args.fix, "history": args.history, "exclude": args.exclude,
+            "plan": args.plan,
             "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "candidates": args.candidates, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
 
 
@@ -2258,7 +2265,7 @@ def _detect_body(args: argparse.Namespace, answers: list[str] | None, ended: str
 def _asked_setup(client: Client, args: argparse.Namespace, colour: _Colour, command: str, path: str,
                  body: Callable[[list[str] | None, str | None], dict[str, Any]]) -> int:
     """`tessr setup declare` or `tessr setup detect` on a terminal (ADR-26.2.21, ADR-26.2.25.3): each question of the
-    engine, as `init` asks it, the growth lines and the debt line printed once before the first folder's; an end of input
+    engine, as `init` asks it; an end of input
     refuses `E-DECLARE-ASK`, an interrupt ends with status 130; neither writes anything."""
     from .doorlog import Answers
 
@@ -2272,24 +2279,12 @@ def _asked_setup(client: Client, args: argparse.Namespace, colour: _Colour, comm
             del answers[asked["answered"]:]
             if asked["refused"] is not None:
                 print(f"refused: {asked['refused']}")
-            elif asked.get("before") is not None:
-                print(asked["before"])
             line = typed.line(f"{asked['prompt']} ")
             if line == "":
                 print()
                 _, payload = client.request("POST", path, body(None, _question(asked["prompt"])))
                 return _print(payload, command, False, colour, args.verbose)
-            _after_answer(asked)
             answers.append(line.rstrip("\r\n"))
-
-
-def _after_answer(asked: dict[str, Any]) -> None:
-    """The lines a question of `init` or `setup declare` prints once it is answered the first time, whatever the
-    answer (ADR-26.2.24.7): each file of its debt unit that stays an unregistered candidate. A question asked again
-    after a refused answer printed them already."""
-    if asked["refused"] is None:
-        for line in asked.get("after", ()):
-            print(line)
 
 
 def _question(prompt: str) -> str:
@@ -3224,25 +3219,18 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
 
 
 def status_debt_line(debt: dict[str, Any]) -> str:
-    """`status`'s one debt line (ADR-26.2.25.6): the debt findings at the default branch's commit, the files listed,
-    and how the findings moved since each file first became debt; with no count where no check can judge (as
-    amended on 2026-12-08): the files listed alone when the default branch's commit is not judged, else for how many
-    files the movement is unknown and why, never a partial sum."""
-    files = quantity(debt["files"], "file", "files")
+    """`status`'s one debt line (ADR-26.2.25.6): the debt findings at the default branch's commit and the files they are
+    counted in, never 0 for what is not known."""
     if not debt["judged"]:
-        return (f"debt: {files} listed, findings unknown (tessr check --tree default cannot judge the default "
-                f"branch's commit)")
-    if debt["since_adoption"] is None:
-        causes = [(sum(1 for item in debt["by_file"] if item["unknown"] == cause), words) for cause, words in (
-            (wire.DEBT_UNKNOWN_HISTORY, "beyond this clone's history"),
-            (wire.DEBT_UNKNOWN_UNJUDGED, "whose adoption commit cannot be judged"))]
-        causes = [(count, words) for count, words in causes if count]
-        unknown = quantity(sum(count for count, _ in causes), "file", "files")
-        why = f", {causes[0][1]}" if len(causes) == 1 else ": " + ", ".join(f"{count} {words}" for count, words in causes)
-        moved = f"since adoption: unknown for {unknown}{why}"
-    else:
-        moved = f"{debt['since_adoption']:+d} since adoption"
-    return f"debt: {quantity(debt['findings'], 'finding', 'findings')} in {files} ({moved})"
+        return (f"debt: {quantity(debt['files'], 'file', 'files')} listed, findings unknown (tessr check --tree default "
+                "cannot judge the default branch's commit)")
+    counted = [item["findings"] for item in debt["by_file"] if item["findings"] is not None]
+    unread = debt["files"] - len(counted)
+    said = [f"{quantity(sum(counted), 'finding', 'findings')} in {quantity(len(counted), 'file', 'files')}"] \
+        if counted or not unread else []
+    if unread:
+        said.append(f"findings unknown in {quantity(unread, 'file', 'files')} (tessr check --tree default says why)")
+    return f"debt: {', '.join(said)}"
 
 
 def _left_line(item: dict[str, Any]) -> str:
@@ -3439,15 +3427,17 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                                *(item["line"] for proposal in payload["proposals"] for item in proposal.get("held", ())),
                                *(item["line"] for item in payload.get("held", ())),
                                *_one_document_lines(payload),
-                               *_debt_questions(payload.get("debt"), wire.DEBT_INIT_SUBJECT),
+                               *_debt_lines(payload.get("debt"), True),
                                *(_numbering_line(item) for item in payload.get("numbering", ())),
                                *([f"would write {REGISTRIES_FILE}:", payload["draft"].removesuffix("\n")]
                                  if payload["draft"] is not None
                                  else [PLAN_NOTHING, paint.next(payload["next"])])])
         if not payload["drafted"]:
             return f"unchanged {payload['path']}"
-        lines = [*(f"drafted {path}" for path in payload["files"]), f"default branch: {payload['default_branch']}",
-                 *_newest_horizon(payload)]
+        debt = payload.get("debt")
+        unjudged_debt = debt is not None and not debt["computed"]
+        lines = [*([] if unjudged_debt else _debt_lines(debt, False)), *(f"drafted {path}" for path in payload["files"]),
+                 f"default branch: {payload['default_branch']}", *_newest_horizon(payload)]
         for proposal in payload["proposals"]:
             if not proposal["declared"]:
                 lines.append(_undeclared_line(proposal))
@@ -3473,8 +3463,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                 lines.append(_strict_line(proposal))
         lines.extend(item["line"] for item in payload.get("held", ()))
         lines.extend(_one_document_lines(payload))
-        if payload.get("debt") is not None and not payload["debt"]["computed"]:
-            lines.extend(_debt_questions(payload["debt"], wire.DEBT_INIT_SUBJECT))
+        lines.extend(_debt_lines(debt, False) if unjudged_debt else ())
         lines.extend(_numbering_line(item) for item in payload.get("numbering", ()))
         if payload["next"] is not None:
             lines.extend(_further(payload))
@@ -3516,9 +3505,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines = [f'{"would declare" if payload["plan"] else "declared"} {declared["key"]} at {declared["path"]}: '
                  f'prefix {declared["prefix"]}, title "{declared["title"]}"', *_newest_horizon(payload),
                  payload["diff"].rstrip("\n"),
-                 *(wire.debt_growth_line(item) for item in payload["grown"])]
-        if payload["plan"] or not payload["debt"]["computed"]:
-            lines.extend(_debt_questions(payload["debt"], f"declaring {declared['key']} gives"))
+                 *(wire.debt_growth_line(item) for item in payload["grown"]),
+                 *_debt_lines(payload["debt"], payload["plan"])]
         lines.extend(f"{'carried' if payload['written'] else 'would carry'} debt: {item['from']} -> {item['to']}"
                      for item in payload.get("debt_renames", ()))
         lines.extend(f"{'dropped' if payload['written'] else 'would drop'} debt: {path} (no finding left)"
@@ -4484,6 +4472,19 @@ def debt_grown_notice(coordinate: dict[str, Any], item: dict[str, Any], paint: _
             f"debt of {item['path']} ({item['before']} → {item['after']})")
 
 
+def debt_unknown_notice(path: str, paint: _Paint) -> str:
+    """One debt file that the base holds not read whole (ADR-8.2): what the judged tree adds to it is told unknown."""
+    return (f"tessr: {paint.notice('debt')}: {path} could not be read whole before this change, so what it adds to the "
+            "debt is unknown")
+
+
+def debt_growth_notices(coordinate: dict[str, Any], grown: dict[str, Any], paint: _Paint) -> list[str]:
+    """The notices of `debt_grown`, one per file in path order (ADR-8.2)."""
+    said = {**{item["path"]: debt_grown_notice(coordinate, item, paint) for item in grown["files"]},
+            **{path: debt_unknown_notice(path, paint) for path in grown.get("unread", ())}}
+    return [said[path] for path in sorted(said, key=lambda path: path.encode("utf-8", "surrogateescape"))]
+
+
 CHECK_SUGGESTS = "tessr brief"
 """The command of each address a finding of `check` suggests (ADR-26.2.24.8): its brief, which shows what that address
 names, so that a `did you mean:` line runs as printed and is read before the citation is rewritten."""
@@ -5087,20 +5088,12 @@ AGENTS_GLOSS = "for coding agents: instructions, skills and the Claude Code plug
 (ADR-26.2.3): the `next:` holds the command alone, runnable as pasted."""
 
 
-def _debt_questions(debt: dict[str, Any] | None, subject: str) -> list[str]:
-    """The debt a plan prints (ADR-26.2.25.4): `debt: not computed: ` and the stop's cause, rendered from the record's
-    `stop`, `wrapped` and `wrapped_next`, when it could not be computed (ADR-26.2.25.2, `wire.debt_unjudged_line`):
-    the stop and what it found, or the finding it wraps, or the first of several, the others counted and routed to;
-    else, when a unit holds a finding, the debt line, then each unit's question with its default, in the order asked,
-    each followed by the line of each of its files that stays an unregistered candidate (ADR-26.2.24.7)."""
+def _debt_lines(debt: dict[str, Any] | None, plan: bool) -> list[str]:
+    """What `init` and `setup declare` print of the debt record `debt` (ADR-26.2.25.3), None where the draft declares
+    nothing; the stop's cause where it could not be computed (ADR-26.2.25.2)."""
     if debt is None:
         return []
-    if not debt["computed"]:
-        return [wire.debt_unjudged_line(debt)]
-    if not debt["units"]:
-        return []
-    return [wire.debt_stake_line(subject, debt["units"]),
-            *(line for unit in debt["units"] for line in (wire.debt_question(unit), *wire.debt_candidate_lines(unit)))]
+    return wire.debt_kept_lines(debt, plan) if debt["computed"] else [wire.debt_unjudged_line(debt)]
 
 
 def _numbering_line(item: dict[str, Any]) -> str:
@@ -5314,9 +5307,9 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                       file=sys.stderr)
             if command == "check" and debt and payload.get("debt"):
                 print(colour.errors("\n".join(debt_notice(error) for error in payload["debt"])), file=sys.stderr)
-            if command == "check" and payload.get("debt_grown", {}).get("files"):
-                print("\n".join(debt_grown_notice(payload["coordinate"], item, colour.err)
-                                for item in payload["debt_grown"]["files"]), file=sys.stderr)
+            if command == "check" and payload.get("debt_grown"):
+                for notice in debt_growth_notices(payload["coordinate"], payload["debt_grown"], colour.err):
+                    print(notice, file=sys.stderr)
             if command == "check":
                 for notice in rewrite_notices(payload.get("rewritten", {}), colour.out):
                     print(notice)

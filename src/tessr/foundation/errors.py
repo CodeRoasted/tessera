@@ -136,8 +136,8 @@ CATALOG: dict[str, Code] = {
     "E-DECLARE-ASK": Code(
         EXIT_REFUSED,
         (
-         "tessr setup declare would bring findings in folders whose outcome no option answers, and has no "
-         "terminal to ask, or its input ended before every folder was answered. Nothing is written."),
+         "The input of tessr setup declare or tessr setup detect ended at the question about the numbers in the "
+         "names. Nothing is written."),
         "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
     "E-DECLARE-RECORD": Code(
         EXIT_REFUSED,
@@ -914,9 +914,9 @@ CATALOG: dict[str, Code] = {
     "E-DEBT-STALE": Code(
         EXIT_REFUSED,
         (
-         "An item of citations.debt names a file that holds no finding counted as debt: none is left, the "
-         "file does not exist, or citations.exclude or citations.history matches it. Remove the item. An item "
-         "names a file: one naming a folder is replaced by the path of each of its files that holds a finding."),
+         "An item of citations.debt names a file that holds no finding counted as debt: none is left, or the "
+         "file does not exist; one whose path citations.exclude or citations.history matches is no fault. Remove "
+         "the item. One naming a folder is replaced by the path of each of its files that holds a finding."),
         "docs/user-guide/015-configuration.md#1-changing-it"),
     "E-BRIEF-TERM": Code(
         EXIT_REFUSED,

@@ -222,6 +222,10 @@ class Asked:
         os.write(self.master, END_OF_INPUT)
         return out
 
+    def no_more(self) -> None:
+        """The end of the input now, after every line typed: a question nobody expects reads it, where it would wait."""
+        os.write(self.master, END_OF_INPUT)
+
     def interrupt(self, prompt: str) -> str:
         out = self.expect(prompt)
         self.proc.send_signal(signal.SIGINT)

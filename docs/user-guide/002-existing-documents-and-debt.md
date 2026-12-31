@@ -1,8 +1,8 @@
 # UG-2 — Documents you already have, and their debt
 
 You installed Tessera in a repository that already holds documents. Tessera takes them where they are: no file is
-renamed or edited. What you decide is which folders are registries, and what to do with the references in them that
-are already broken.
+renamed or edited. You decide which folders are registries. The references that are already broken are kept as debt:
+counted, never blocking.
 
 In depth: UGD-2 (what detection proposes, every line it prints, and which existing files a new Ledger adopts).
 
@@ -35,10 +35,11 @@ docs/decisions: 2 files. Declare it as a registry? [Y/n]
   key [decisions]
   prefix [DEC]
   title [Decisions]
-debt: the registries declared above give 4 findings in 3 files, in 1 folder and 2 files at the repository root. For each one asked below: debt (judged and counted, never blocks a commit), history (read, never judged), exclude (not read), or fix (judged, blocks a commit until fixed).
-README.md: 2 findings (E-CITE-UNKNOWN 1, E-LINK-TARGET 1). Keep it as debt, record it as history, exclude it, or fix it? [debt]
-docs/decisions: 1 finding in 1 file (E-CITE-UNKNOWN 1). Keep it as debt, record it as history, exclude it, or fix it? [debt]
-journal.md: 1 finding (E-CITE-UNKNOWN 1). Keep it as debt, record it as history, exclude it, or fix it? [debt]
+debt: 4 findings in 3 files, kept as debt: counted, never blocking
+  by code: E-CITE-UNKNOWN 3, E-LINK-TARGET 1
+  by folder: root files 3, docs/decisions 1
+  to pay it: tessr check --debt lists each finding with what to do
+  to leave a folder out, or to keep it as history (read, never judged): add a pattern to citations.exclude or citations.history in .tessera/registries.toml
 drafted .tessera/registries.toml
 default branch: main
 drafted decisions at docs/decisions: 2 files, {n:04}-{title}.md
@@ -86,8 +87,10 @@ docs/adr: 3 files hold a number that {PREFIX}-{n}.md does not read: adr002-x.md 
 Answer `y` if a reader of your project would call the first one ADR 2. Enter takes nothing: a `names:` line says how to
 take them later. Days such as `20240901-a.md` get the same question, since the next document would then be 20240902.
 
-After its questions about folders, `init` judges your documents with the draft and asks about each folder that holds
-findings. Those findings are your debt (section 2).
+After its questions about folders, `init` judges your documents with the draft. The findings are your debt (section 2):
+it asks nothing about them, and says how many there are, of which kind and in which folders. A file that it cannot read
+whole gets a line of its own, `to mend:`. Mend it, commit it and run `tessr fix` before you commit the configuration.
+The wrong references it then shows are debt like the others.
 
 Run the `next:` line. Once the configuration is on your Default branch, the second `init` gives each file the number
 its name states, and says how many:
@@ -141,25 +144,25 @@ adopt` numbers each file in the innermost Registry that holds it (UG-15).
 ## 2. What debt is
 
 An old repository cites documents that were never written and links files that are gone. Declaring a Registry makes
-every one of those a finding, and a finding blocks a commit. You do not have to fix them first: in section 1, `init`
-asked about each folder holding findings, and Enter kept each as debt.
+every one of those a finding, and a finding blocks a commit. You do not have to fix them first: `init` and `setup
+declare` keep each file that holds one as debt, and ask nothing.
 
-Each folder takes one of four outcomes:
+A file has one of four outcomes:
 
-| Answer | Citations read | Judged | Blocks a commit | Use it for |
+| Outcome | Citations read | Judged | Blocks a commit | Use it for |
 |---|---|---|---|---|
 | debt | yes | yes | no | documents you mean to correct later |
 | history | yes | no | no | a changelog, a done log: old ids that must stay as written |
-| exclude | no | no | no | fixtures, generated text |
-| fix | yes | yes | yes | documents you correct now |
+| excluded | no | no | no | fixtures, generated text |
+| normal | yes | yes | yes | every other document |
 
-The default is debt for every folder. It hides nothing and blocks nothing, and you can move a folder to history or out
-of scope later.
+Debt is held per file: the declaration writes each file holding a finding into `citations.debt` in
+`.tessera/registries.toml`. While your Default branch holds no configuration, `setup declare` lists every such file, in its
+folder or not, as `init` does.
 
-Debt is held per file: the answer writes each file holding a finding into `citations.debt` in
-`.tessera/registries.toml`. `tessr setup declare` asks the same question when the Registry it declares brings
-findings. While your Default branch holds no configuration, it asks about every finding, in its folder or not, as
-`init` does.
+To give a folder another outcome, edit that file: add a pattern such as `"docs/old/**"` to `citations.history` or
+`citations.exclude`. The folder's files may stay in `citations.debt`, where they no longer count. To have a file block
+again, delete its line there. Do it before you commit the draft, or later in a commit of its own on your Default branch.
 
 ## 3. Living with debt, and paying it down
 
@@ -189,8 +192,7 @@ $ git commit -q -m "Journal" 2>&1 | grep notice
 tessr: notice[debt]: this commit adds 2 findings to the debt of journal.md (1 → 3)
 ```
 
-Once the commit is on your Default branch, `tessr status` counts it too, with how the count moved since each file became
-debt:
+Once the commit is on your Default branch, `tessr status` counts it too:
 
 <!-- replay
 git push -q origin main
@@ -199,10 +201,11 @@ git push -q origin main
 
 ```
 $ tessr status | grep debt
-debt: 6 findings in 3 files (+2 since adoption)
+debt: 6 findings in 3 files
 ```
 
-To pay it down, list it. Each debt finding has the shape of an error, with its own `next:`:
+To pay it down, list it. Begin with `E-CITE-IDENTITY` and `E-CITE-REMOVED`: these citations mislead a reader. Each debt
+finding has the shape of an error, with its own `next:`:
 
 <!-- replay: shows tessr check --debt 2>&1 | sed -n '/journal.md:3/,/next:/p' -->
 
@@ -240,8 +243,8 @@ too. Your commit then changes the configuration, so its hook judges every file, 
 
 A declaration that leaves a debt file with no finding the gate judges drops its item in its own diff, and says so:
 `dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`. That happens when a second `tessr setup
-declare` writes `check_links = false` over a folder holding a file the first one listed, or when its `--history` or
-`--exclude` answer matches a listed file. `tessr setup detect` drops such an item the same way.
+declare` writes `check_links = false` over a folder holding a file the first one listed. `tessr setup detect` drops such
+an item the same way.
 
 ## 4. What debt does not cover
 
