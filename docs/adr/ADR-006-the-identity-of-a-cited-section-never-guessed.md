@@ -567,8 +567,8 @@ stopped for editing a section nobody cites.
     Default branch moved: `- DEC-1.2` there, and `- DEC-1.1` here. The merge holds both rows, and the branch cannot tell
     its own, as it was or as repaired, so `check` asks about the row `- DEC-1.1` (above). Told O, the row `- DEC-1.1` is
     O's by its place among the rows that the rewritten commits brought, and is repaired. The tip is one more thing that
-    git says, so neither answer changes. It can ask about a right row, as any check can, but it writes no
-    other Address in its place.
+    git says, so neither answer changes. The told check can ask about a right row, but it writes no
+    other Address there.
   - **What a finding found can differ.** The rebase meets each commit of N alone, the merge all at once, so the `found`
     of a finding can differ from the merge's. Its code and its expected value are the same, but for a row that one of the
     two asks about.
