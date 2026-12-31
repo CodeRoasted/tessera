@@ -37,16 +37,17 @@ def refusal(location: str, blank: str = BLANK) -> str:
 def test_every_text_up_to_seven_characters_is_judged_a_blank_or_not():
     # refs: AC-draft-48361a-1
     """Every text over `<`, `>`, a space, a letter and a line break. The blanks are built, never judged again: one `<`,
-    one character or more that is neither, one `>`, and spaces around. A text that a line break starts or ends, spaces
-    apart, is left out: the contract says spaces alone."""
-    blanks = {" " * before + "<" + "".join(body) + ">" + " " * after
+    one character or more that is neither, one `>`, and white space around, of any kind."""
+    def spaces(most: int) -> list[str]:
+        return ["".join(kinds) for length in range(most + 1) for kinds in itertools.product(" \n", repeat=length)]
+
+    blanks = {before + "<" + "".join(body) + ">" + after
               for length in range(1, SIZE - 1) for body in itertools.product(" a\n", repeat=length)
-              for before in range(SIZE - 1 - length) for after in range(SIZE - 1 - length - before)}
+              for before in spaces(SIZE - 2 - length) for after in spaces(SIZE - 2 - length - len(before))}
     texts = ["".join(text) for length in range(SIZE + 1) for text in itertools.product("<> a\n", repeat=length)]
-    judged = [text for text in texts if text.strip(" ") == text.strip(" \n")]
-    wrong = [text for text in judged if cli.is_blank(text) is not (text in blanks)]
-    assert wrong == [], f"{len(wrong)} of {len(judged)} texts misjudged: {wrong[:10]}"
-    assert blanks <= set(judged), "a blank that no text of the enumeration is"
+    wrong = [text for text in texts if cli.is_blank(text) is not (text in blanks)]
+    assert wrong == [], f"{len(wrong)} of {len(texts)} texts misjudged: {wrong[:10]}"
+    assert [kind for kind in "\t\r\v\f\u00a0\u2003" if not cli.is_blank(f"{kind}<a>{kind}")] == []
 
 
 def filler(action: argparse.Action) -> list[str]:
@@ -105,9 +106,10 @@ def said(tmp_path, monkeypatch):
 
 def test_every_command_that_writes_refuses_a_blank_in_each_place_a_value_goes(said):
     # refs: AC-draft-48361a-1, AC-268
-    """The same line with an option the command does not have is refused for that option: that defect comes first."""
+    """The same line with an option the command does not have is refused for that option: that defect comes first. With a
+    second blank before it or after it, the first on the line is named."""
     written = [(command, line) for command in sorted(LINES.keys() - READING) for line in LINES[command]]
-    wrong, hidden = {}, {}
+    wrong, hidden, second = {}, {}, {}
     for command, line in written:
         location = f"tessr {command}"
         answer = said(*command.split(), *line)
@@ -117,8 +119,13 @@ def test_every_command_that_writes_refuses_a_blank_in_each_place_a_value_goes(sa
         first = f"tessr: error[E-CLI-USAGE]: {location}: --frob is no option of {location}; "
         if (code, out, err.startswith(first)) != (1, "", True):
             hidden[" ".join((location, "--frob", *line))] = err.partition("\n")[0]
+        other = ("--color", "<y>")
+        for first, both in ((BLANK, (*line, *other)), ("<y>", (*other, *line))):
+            if "--" not in line and said(*command.split(), *both) != (1, "", refusal(location, first)):
+                second[" ".join((location, *both))] = first
     assert wrong == {}, f"{len(wrong)} of {len(written)} command lines are not refused for their blank"
     assert hidden == {}, f"{len(hidden)} of {len(written)} hide the unknown option"
+    assert second == {}, f"{len(second)} command lines of two blanks do not name the first"
 
 
 def test_a_command_that_only_reads_takes_a_blank_as_any_text(said, monkeypatch):
