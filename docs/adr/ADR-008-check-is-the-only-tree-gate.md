@@ -165,22 +165,32 @@ with, including on the commits that change the configuration itself.
   - **What breaks if this is wrong.** An agent that is refused could exclude the file in the same commit, and nobody
     would be told that the judge was changed. A refusal instead would cost two landings for each such change, and stop
     nobody who has the right to write.
-- **A candidate with no number is refused only where the change could have numbered it** (AC-draft-2b4b1f-3). It is
-  `E-ENTRY-UNREGISTERED` in a staged tree and in a commit where the change adds the file and leaves the `storage` of its
-  Registry as the Default branch has it: `tessr adopt` then clears it. Everywhere else it is told, on every run, until it
-  is adopted: `tessr: notice[unregistered]: 2 files of dec have no number: docs/a.md, docs/b.md`.
-  - So a file is told where the Default branch already holds it, on that branch too, and where the change moves,
-    widens or declares the storage that takes it. `adopt` reads the Desired state, so it waits for such a change to land,
-    `E-ADOPT-CONFIG`.
-  - The `next:` is `tessr adopt docs/a.md docs/b.md --plan`, after `once it has landed: ` where `adopt` waits. Past three
-    files, the line names three and counts the others, and its `next:` adopts the folder. `--json` lists them all, under
-    `unregistered`.
+- **A candidate with no number is refused where a commit added it, and told where a configuration brought it in**
+  (AC-draft-2b4b1f-3), until it is adopted. Refused, it is `E-ENTRY-UNREGISTERED`, in a staged tree and in a commit.
+  Told, it changes no exit code: `tessr: notice[unregistered]: 2 files of dec have no number: docs/a.md, docs/b.md`.
+  - **The history says which.** Go back from the judged tree to the last tree where the file was no candidate of that
+    Registry. If a file stood at its path there, it is told; if none did, a commit added it. These trees are the Default
+    branch's first-parent history, each with its own configuration, then the judged tree, one step after the commit
+    where it left that branch; `HEAD`'s history where that branch has no commit. A tree with no configuration takes no
+    file. Paths alone are compared, never texts (RUL-13): a file renamed is added. A row is known by its key.
+  - **What the history cannot say is told, never refused**: no such tree back to the first commit or the Horizon, or,
+    beside the file, a configuration that this build cannot read (ADR-6.2). In a shallow clone, or where git lacks
+    an object, there is no verdict, exit 2, as for any arm.
+  - **A told file's `next:`** is `tessr adopt docs/a.md docs/b.md --plan`, after `once it has landed: ` where the change
+    touches the Registry's `storage`, since `adopt` waits for it, `E-ADOPT-CONFIG`. Past three files, the line names
+    three and counts the others, and its `next:` adopts the folder. `--json` lists them all, under `unregistered`.
+  - **A refused file's `next:`** is its adoption. Where the change touches that `storage`, it is `land the change of
+    registries.dec.storage without docs/new.md, then add it back: git fetch origin && tessr adopt docs/new.md --plan`;
+    or, for a file that the Default branch holds and refuses too, `adopt it first, on a branch that leaves
+    registries.dec.storage as main has it`.
   - **Only a file whose one way out is the adoption is told.** One that states a number an Entry holds, that takes an
     Entry's place, or whose name the template refuses, keeps its finding. So does a Citation of a number that it states.
   - The commit hook's adoption, where the policy is on, takes the candidates that the commit itself adds or changes, and
     no other: a number is for good, and nobody gets one for a file he did not touch. It withholds those that wait.
-  - **What breaks if this is wrong.** Refused where `adopt` refuses it too, the file leaves its author no way out. Told
-    on the branch and refused once landed, it turns the Default branch red with no warning.
+  - **Stated limit.** A branch takes a file away, then puts it back beside the configuration that takes it. It is told
+    there, and refused once a rebase has landed both commits.
+  - **What breaks if this is wrong.** Told once landed, a file added past the hook is forgotten. Refused for a new
+    `path`, a page that nobody added turns the Default branch red.
 - **An Entry keeps its document when its storage moves** (AC-draft-2b4b1f-4). The Ledger records its place below the
   storage path, so `DEC-1`, recorded as `a.md` under `docs/dec`, reads as `docs/a.md` once the path is `docs`. The rule
   on places says whose document stands there (ADR-5.2).
@@ -712,7 +722,7 @@ with, including on the commits that change the configuration itself.
   it binds each declaring row but those that a `draft` line names, which are drafted as beside a Ledger. The projection
   is used only when it decides everything the Judged tree gives that Ledger: convergence would write it without refusal
   (no number found twice, none at or below a floor, no prefix another Ledger records, no name the template refuses), every
-  candidate in the Registry's storage is one of its rows, is a file that the change brings in (above) or is named by a
+  candidate in the Registry's storage is one of its rows, is one with no number (above) or is named by a
   `draft` line of the tree's Moves file (ADR-34.2.9), and every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number
   its history removed included (ADR-5.2; built on 2026-11-16), whose Citation is then judged removed. Every verdict it
   gives on that Registry is then a positive one (an adopted Entry is bound, a Citation of it resolves, its sections are
@@ -829,8 +839,8 @@ with, including on the commits that change the configuration itself.
   commit yet in the same sense, the branch `HEAD` names (ADR-26.2.3), whether or not `HEAD` has commits of its own,
   none of them on the remote, once the remote, asked, answers that it holds no branch (ADR-26.2.3; built on
   2026-11-24, the question on 2026-11-25; AC-421). A candidate
-  that its initialisation does not adopt, an unnumbered document of a drafted folder, is a file that the change brings
-  in: it is told (above), and `tessr adopt` gives it the next number after the landing (UG-2.1). The hook's
+  that its initialisation does not adopt, an unnumbered document of a drafted folder, is told or refused by `HEAD`'s own
+  history (above), and `tessr adopt` gives it the next number after the landing (UG-2.1). The hook's
   adoption, a side effect, does nothing until the configuration lands, with a remote as on a branch with no commit
   yet. Every side effect but a provisional mint still refuses until the configuration lands, its `next:` that
   table's row for where the user stands, and the editor's reads answer as AC-222 states.
@@ -981,13 +991,9 @@ with, including on the commits that change the configuration itself.
     user fixes that case by editing one string (AC-247).
   - *A pattern that would match more is refused*: no command of Tessera loosens the judging by itself. A person who wants
     it edits the pattern in the same commit, and `check` tells it.
-- **The stamp is read, so it is laid out one fact per line** (decided on 2026-11-08). Written as one
-  line, it was 569 bytes on this repository's nine registries that day, grew by 43 bytes and its key per
-  declared Registry, and put the configuration, what a reader needs first after a red, last. As a block it is
-  12 lines of at most 59 bytes there: each part is found by its label, the configuration line is byte for byte
-  the line every other verb prints (one shape to learn, not a `; configuration:` suffix and a line), and two
-  stamps compared line by line show the one Ledger that moved. No consumer parses the text: the hook prints it
-  as it is, and the Action, the doors and the measurement tools read `--json`, which keeps its shape.
+- **The verbose stamp has one fact per line**: each is found by its label, the configuration's is the one that every
+  verb prints, and two stamps compared line by line show the one Ledger that moved. No consumer parses the text: the
+  Action, the doors and the measurement tools read `--json`.
 
 ## 4. Consequences
 
@@ -1083,7 +1089,7 @@ with, including on the commits that change the configuration itself.
 - AC-75 — The hook judges what the commit records
 - AC-76 — No Ledger, no verdict
 - AC-draft-2b4b1f-1 — What a change stops judging is told in one notice, exact on files, and a silent change judges no less
-- AC-draft-2b4b1f-3 — A file that a change brings into a Registry is told until the change lands, then adopted
+- AC-draft-2b4b1f-3 — A file with no number is refused where a commit added it, and told where a configuration brought it in
 - AC-draft-2b4b1f-4 — A new storage path never gives the place of an Entry to a file that stood there before
 - AC-119 — Judging a schema bump
 - AC-537 — The fetch during a schema bump in flight

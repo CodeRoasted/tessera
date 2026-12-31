@@ -514,7 +514,7 @@ guessing which file a vanished one became.
     one. A retired Entry does not follow a move: its file at another path is an unregistered candidate, which `check`
     names as that Entry's file, moved, when git proves the move by the rule above;
   - **unregistered**: a candidate file no row resolves to; allowed while drafting, refused
-    in the commit that adds it, told once landed (ADR-8.2).
+    where a commit added it (ADR-8.2).
 - **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id", which keeps every
   Citation through a refactor, and gives a number back to the landed document that states it, ADR-2.2); `retire <id>`
   (the number is never given to another unless the Horizon moves past it, ADR-6.2, the file is not touched, and only
@@ -872,12 +872,12 @@ guessing which file a vanished one became.
     place is read under the judged tree's, else under the default branch's.
   - **A new storage path moves the place, never the document** (AC-draft-2b4b1f-4). The default branch's document of the
     Entry is the one that its own configuration binds. Any file that the judged tree holds at the place its new path
-    gives is therefore one that the branch added there, whatever its name and whenever it came, and rule (2) judges it.
+    gives is one that the branch added there, whatever its name and whenever it came, and rule (2) judges it.
     The Entry is followed from the default branch's document, never from another file at the new place: a file that
     stayed where it was is still the Entry's, excluded or not, while the new path holds it, and the Entry is unbound
-    where it does not. A second document there is renamed, and keeps no number: `next: git mv docs/a.md docs/<another
-    name>.md`. The relink is offered beside it only where the Entry's document is gone and the default branch held no
-    file there.
+    where it does not. A second document there keeps no number: `next: git mv docs/a.md docs/<another name>.md`, or,
+    where the default branch holds it, its rename lands first. The relink is offered beside it only where the Entry's
+    document is gone and the default branch held no file there.
     - **What breaks if this is wrong.** `DEC-1` becomes the text at `docs/a.md`, and `sync` records it for good. With
       `exclude = ["dec/**"]` beside the path, no finding names either file.
   - **The Entry's state** is the one it has with the place empty: retired; unbound, where the judged tree's history on

@@ -479,10 +479,10 @@ It reads the Default branch's commit, never your working tree. An untracked file
 and every clone writes the same first Ledger, byte for byte. `tessr check` judges a tree against that first Ledger
 before it exists (UGD-7.1).
 
-Commit your documents before `.tessera/`, or with it. Once the declaring commit lands, run `tessr init` again, as its
-`next:` says, and answer `y`: it creates the Ledger from your Default branch (UG-1.2). A numbered file not in that
-commit, or a file the template does not number, is not adopted. Once the Ledger exists, it is an unregistered candidate,
-for `tessr adopt` (UG-2.1).
+Commit your documents before `.tessera/`, or with it where each states its number (UGD-7.1.6.2). Once the declaring
+commit lands, run `tessr init` again, as its `next:` says, and answer `y`: it creates the Ledger from your Default
+branch (UG-1.2). A numbered file not in that commit, or a file the template does not number, is not adopted. Once the
+Ledger exists, it is an unregistered candidate, for `tessr adopt` (UG-2.1).
 
 The numbers the folder's history removed are recorded too, as `removed`. Such a number is never granted again, the
 counter counts it, and `tessr status <registry>` lists it. A Citation of it, or `tessr resolve`, is refused with the

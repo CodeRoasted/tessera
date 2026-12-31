@@ -2919,7 +2919,7 @@ On a fixture whose default branch declares `dec` (prefix `DEC`) only, a commit t
   it exit 1 with `E-CITE-UNKNOWN` at that Citation, never `E-CHECK-LEDGER`: `notes` is declared by this commit, so no
   Ledger of it exists anywhere and the number is decided unknown, a finding `citations.debt` may classify like any
   other;
-- the same commit adding `docs/notes/draft.md`, a name the template does not number, exits 0 and tells the file, as
+- the same commit adding `docs/notes/draft.md`, a name the template does not number, is refused at that file alone, as
   AC-draft-2b4b1f-3 says;
 - on a default branch that already holds `docs/notes/NOTE-1.md`, the unnumbered `docs/notes/auth.md`, and
   `docs/chores.md` with two unnumbered rows, a commit that declares `notes` and `chores` and adds no file exits 0
@@ -19679,32 +19679,46 @@ The Action's `judge` step runs on the merge commit of a pull request whose tree 
 - A pull request that stops judging nothing has no part of this cause, in a warning or in `look`. A push to the Default
   branch has neither.
 
-## AC-draft-2b4b1f-3 — A file with no number is refused only in a change that could have numbered it, and told everywhere else
+## AC-draft-2b4b1f-3 — A file with no number is refused where a commit added it, and told where a configuration brought it in
 
 Decided, not built.
 
 On a fixture with a remote, `dec` is declared at `docs/dec`, its Ledger holding `DEC-1`. The Default branch holds
-`docs/dec/DEC-1.md`, `docs/other/guide.md` and `docs/other/plan.md`. On another branch, one commit sets `path = "docs"`,
-moves `docs/dec/DEC-1.md` to `docs/DEC-1.md`, and adds a new `docs/new.md`. The *notice* is
-`tessr: notice[unregistered]: 3 files of dec have no number: docs/new.md, docs/other/guide.md, docs/other/plan.md`.
+`docs/dec/DEC-1.md`, `docs/other/guide.md` and `docs/other/plan.md`. On another branch, one commit sets `path = "docs"`
+and moves `docs/dec/DEC-1.md` to `docs/DEC-1.md`. The *notice* is
+`tessr: notice[unregistered]: 2 files of dec have no number: docs/other/guide.md, docs/other/plan.md`.
 
 - **It passes, and says so.** The hook and `tessr check --tree staged` exit 0. They print the notice, then
-  `  next: once it has landed: tessr adopt docs/new.md docs/other/guide.md docs/other/plan.md --plan`. `--json` lists
-  them under `unregistered`. `tessr check --tree HEAD` of the merge commit exits 0.
+  `  next: once it has landed: tessr adopt docs/other/guide.md docs/other/plan.md --plan`. `--json` lists them under
+  `unregistered`. `tessr check --tree HEAD` of the merge commit exits 0.
 - **It stays green once landed**, by a merge, a squash and a rebase that keeps two commits. `tessr check --tree default`
-  exits 0 and prints the notice, its `next:` without `once it has landed: `. So does each branch made from it. The
-  command of the `next:`, run without `--plan`, gives each file a number, and the notice is gone.
-- **Refused where `adopt` can number it.** With no change of `storage`, a commit that adds `docs/dec/late.md` is
-  `E-ENTRY-UNREGISTERED`, and `tessr adopt docs/dec/late.md` clears it. Beside the change of path, `late.md` is told.
-- **Nobody is stuck.** For each of: the file added, moved here or already on the Default branch; its Registry declared
-  there, changed in `storage` or declared in this commit; the policy `adopt_on_commit` on or off: where `check` refuses
-  the file, `tessr adopt` of it exits 0 and the next `check` does. It fails if both refuse in one of the 18.
+  exits 0 and prints the notice, its `next:` without `once it has landed: `. So does each branch made from it, one that
+  edits `guide.md` too. The command of the `next:`, run without `--plan`, gives each file a number, and the notice is
+  gone.
+- **A file that a commit adds is refused**, `E-ENTRY-UNREGISTERED` at that file alone: `docs/new.md`, added in that
+  commit, in the branch's commit before it or in the one after, its `next:` `land the change of registries.dec.storage
+  without docs/new.md, then add it back: git fetch origin && tessr adopt docs/new.md --plan`. With no change of
+  `storage`, `docs/dec/late.md` is refused too, and `tessr adopt docs/dec/late.md` clears it.
+- **Landed all the same**, past the hook, `docs/dec/late.md` is refused by `check --tree default` and by the full
+  `check` of each branch made from it, until it is adopted. Beside the change of path, its `next:` is `adopt it first,
+  on a branch that leaves registries.dec.storage as main has it`.
+- **A rename adds a file.** `git mv docs/other/plan.md docs/other/steps.md` beside the change of path is refused at
+  `steps.md`. Landed before that change, the rename leaves `steps.md` told.
+- **What the history cannot say is told.** `docs/dec/late.md`, landed past the hook, is told once the Horizon has moved
+  to that commit or after it. So it is where a later commit landed a configuration that is no TOML, repaired since. In a
+  clone of depth 1, exit 2, `E-CHECK-SHALLOW`.
+- **Every small case.** Each history of five commits or fewer, where the file stands or not and the configuration takes
+  its path or not, for this Registry under two storages, for another, or cannot be read; and each branch of three
+  commits or fewer from a history of three. It fails if the verdict is not that of a specification that carries the
+  file's origin forward; if a Horizon or a configuration made unreadable turns a told file into a refused one; if a
+  branch passes and its merge or its squash does not; or if the `next:` of a refusal, followed, does not end on a
+  number. It fails too if the rule is not seen broken when it looks at the commit that added the file alone.
 - **What else is unregistered is still refused**, landed or not: a file whose name states `DEC-1`, one that takes an
   Entry's place, one that states a number above the clone's view. A Citation of a number that a file told states is
   `E-CITE-UNKNOWN`.
-- **The hook's adoption.** With `policy.adopt_on_commit = true`, the hook prints `withheld` for each of the three beside
-  the change of path, and no Ledger ref moves. After the landing, a commit that touches none of them adopts none, and
-  one that edits `docs/new.md` adopts that file alone.
+- **The hook's adoption.** With `policy.adopt_on_commit = true`, the hook prints `withheld` for both files beside the
+  change of path, and no Ledger ref moves. After the landing, a commit that touches none of them adopts none, and one
+  that edits `docs/other/guide.md` adopts that file alone.
 - **More than three** are counted: `52 files of dec have no number: docs/a.md, docs/b.md, docs/c.md and 49 more`, and the
   `next:` adopts the folder.
 - **Where the number of the initialisation is in doubt, nothing is told.** Two files that state one number in a Registry
@@ -19721,13 +19735,17 @@ the commit hook.
 - **Whenever the other document came.** `docs/a.md` is on the Default branch; or added in the commit that changes the
   path; or added in the branch's commit before it; or in the one after. Each time all three refuse
   `E-ENTRY-UNREGISTERED` at `docs/a.md`, `DEC-1 is "Alpha" on origin/main, and the file added at its place is another
-  document`, with `next: git mv docs/a.md docs/<another name>.md`. `tessr resolve DEC-1` answers `docs/dec/a.md`.
+  document`, with `next: git mv docs/a.md docs/<another name>.md`, or, where the Default branch holds it, `rename
+  docs/a.md first, on a branch that leaves registries.dec.storage as main has it`. `tessr resolve DEC-1` answers
+  `docs/dec/a.md`.
 - **Whatever is excluded.** With `exclude = ["dec/**"]` beside the path, in the same commit or in another, they refuse
   the same. It fails if no finding names either file.
 - **A file that stayed.** With no other document, `docs/dec/a.md` where it was: exit 0 under `path = "docs"`, `DEC-1` at
   that file, and `E-ENTRY-UNBOUND` under `path = "docs/other"`.
-- **The way out.** That `git mv` done, `check` exits 0 and tells the renamed file. `DEC-1` answers `docs/dec/a.md` on the
-  branch, on the Default branch once landed, and after `tessr sync`, with the exclusion and without it.
+- **The way out.** That rename landed first, the change of path passes, and the renamed file is told. After the `git mv`
+  of one that the branch added, the one finding left is that of an added file (AC-draft-2b4b1f-3). `DEC-1` answers
+  `docs/dec/a.md` on the branch, on the Default branch once landed, and after `tessr sync`, with the exclusion and
+  without it.
 - **With the Entry's document gone.** `docs/dec/a.md` deleted in the same change, they refuse the same, and the `next:`
   offers `tessr relink DEC-1 docs/a.md` too, only where the Default branch held no file at `docs/a.md`.
 - **An honest move passes.** `git mv -f docs/dec/a.md docs/a.md`, its bytes kept, or edited under the same title: exit 0,
