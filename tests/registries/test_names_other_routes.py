@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import pytest
 
-from support.exchanged import (ACTS, ADOPTING, ENDS, HOMES, REGISTRIES, SUBJECTS, Names, actions, answered, at, back_in_a_round,
-                               beside, changed_or_right, document, exchanged, hooked, new_text, offers, own, plan, refused,
-                               relink, relinks, with_its_lines)
+from support.asked import no_record
+from support.exchanged import (ACTS, ADOPTING, ENDS, HOMES, REGISTRIES, SUBJECTS, Names, actions, answered, at,
+                               back_in_a_round, beside, changed_or_right, document, exchanged, hooked, item_of, new_text, offers,
+                               own, plan, refused, relink, relinks, unnumbered, with_its_lines)
 
 BACK = f"git mv {at('other')} {at('old')}"
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
@@ -19,7 +20,8 @@ NUMBERED = REGISTRIES + 'file_name = "{PREFIX}-{n}-{title}.md"\n'
 
 def choice(number: int, name: str) -> str:
     """AC-30's `next:` of an unregistered file beside one unbound Entry."""
-    return f"if it is that entry: {relink(number, name)}; if it is a new document: tessr adopt {at(name)} --plan"
+    return f"if it is that entry: {relink(number, name)}; if it is a new document: tessr adopt {at(name)} --plan" \
+        + no_record("adr", item_of(name))
 
 
 def checkout(*paths: str, main: str = "main") -> str:
@@ -172,7 +174,7 @@ def test_two_equal_texts_moved_to_new_names_are_told_apart_by_their_author_alone
     for name in ("first", "second"):
         assert lines.get((UNREGISTERED, at(name))) == (
             f"if it is one of the unbound entries DEC-5, DEC-6: tessr relink <its id> {at(name)}; if it is a new "
-            f"document: {plan(name)}")
+            f"document: {plan(name)}" + no_record("adr", item_of(name)))
 
 
 def test_a_new_file_beside_a_shift_waits_for_its_lines_and_is_then_adopted(world):
@@ -182,7 +184,7 @@ def test_a_new_file_beside_a_shift_waits_for_its_lines_and_is_then_adopted(world
     assert names.lines().get((UNREGISTERED, at("new"))) == relink(5, "other")
     for line in relinks("shift"):
         names.run(line)
-    assert names.lines() == {(UNREGISTERED, at("new")): plan("new")}
+    assert names.lines() == {(UNREGISTERED, at("new")): unnumbered("new")}
 
 
 def test_beside_a_shift_the_file_of_a_pending_entry_keeps_its_own_relink(world):
@@ -337,7 +339,7 @@ def test_a_blank_copied_again_is_never_offered_to_an_unbound_entry_and_is_accept
                   extra={"docs/templates/decision.md": STUB})
     names.holds({"old": new_text("Filled in"), "third": STUB, "last": None})
     lines = names.lines()
-    assert lines.get((UNREGISTERED, at("third"))) == plan("third")
+    assert lines.get((UNREGISTERED, at("third"))) == unnumbered("third")
     for line in (lines.get((UNBOUND, at("last"))), names.ends(7)["DEC-7"][1]):
         assert offers(line) == set() and "tessr relink DEC-7 <its file>" in line, line
     names.run(relink(7, "third"))
@@ -507,7 +509,7 @@ def test_a_new_page_at_a_name_the_branch_saw_freed_is_adopted(world):
     names.on_main(lambda: names.append("other"))
     names.git("checkout", "-q", "-B", "work", "main~1")
     names.holds({"old": new_text("Arrivals")})
-    assert names.lines() == {(UNREGISTERED, at("old")): plan("old")}
+    assert names.lines() == {(UNREGISTERED, at("old")): unnumbered("old")}
     names.run(plan("old"))
     assert (names.errors(), names.ends(5, 6, 7)) == ([], {**ENDS["shift"], "DEC-7": (at("old"), "Arrivals")})
 

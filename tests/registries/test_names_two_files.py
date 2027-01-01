@@ -9,8 +9,9 @@ import json
 
 import pytest
 
-from support.exchanged import (ADOPTING, REGISTRIES, SUBJECTS, UNTITLED, Names, at, beside, document, hooked,
-                               new_text, own, plan, relink, title_of)
+from support.asked import told
+from support.exchanged import (ADOPTING, REGISTRIES, SUBJECTS, UNTITLED, Names, at, beside, document, hooked, new_text,
+                               own, plan, relink, title_of, unnumbered)
 from tessr.foundation.errors import TesseraError
 
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
@@ -120,7 +121,7 @@ def answers(names: Names, asked: str, held: str, own_file: str, page: str) -> di
         names.run(relink(5, asked))
         if page == "renamed":
             [((code, place), line)] = names.lines().items()
-            assert (code, place) == (UNREGISTERED, at("spare")) and line.endswith(plan("spare")), line
+            assert (code, place) == (UNREGISTERED, at("spare")) and plan("spare") in line, line
             names.run(plan("spare"))
             page = "spare"
     else:
@@ -196,7 +197,8 @@ def test_where_neither_file_has_a_title_the_line_holds_and_the_question_stands_a
         f"if it is a new document: {plan('old')}")}
     if own_file == "old":
         names.untyped(5)
-        assert plan("fresh") in names.lines()[UNREGISTERED, at("fresh")], names.lines()
+        assert [(path, plan("fresh") in line) for path, line in told(names.answer())] == [(at("fresh"), True)], \
+            "main holds a file at that name, so the page is told and not refused (ADR-8.2)"
         page = adopted(names, "fresh", "spare")
         assert relink(5, "old") in names.lines()[UNBOUND, at("fresh")], names.lines()
         names.run(relink(5, "old"))
@@ -229,7 +231,7 @@ def test_a_new_page_under_the_documents_title_in_the_entrys_own_file_is_taken_fo
     """A limit: DEC-5's file has DEC-5's title, so nothing says that it is another document."""
     names, asked, held, own_file = asking(world, tree, SAME)
     assert own_file == asked, "the premise: DEC-5 is bound at the new page"
-    assert names.lines() == {(UNREGISTERED, at(asked)): plan(asked)}
+    assert names.lines() == {(UNREGISTERED, at(asked)): unnumbered(asked)}
     assert names.ends(5) == {"DEC-5": (at(held), SUBJECTS[5])}
 
 
@@ -324,7 +326,7 @@ def test_a_new_page_where_the_document_was_is_adopted_alone_once_main_holds_the_
     """The document stands on `main` where it is recorded, and the branch left it so: nothing is asked."""
     names = moved_on_main(world, title, recorded=True)
     names.holds({"old": new_text("Arrivals")})
-    assert names.lines() == {(UNREGISTERED, at("old")): plan("old")}
+    assert names.lines() == {(UNREGISTERED, at("old")): unnumbered("old")}
     names.run(plan("old"))
     ends = {"DEC-5": (at("fresh"), title_of(names.text("fresh"))), **own(_6="other"), "DEC-7": (at("old"), "Arrivals")}
     names.commit("adopted")
@@ -337,7 +339,7 @@ def test_an_empty_file_where_the_document_was_is_no_question(world, text, asks):
     names = moved_on_main(world, "untitled", recorded=True)
     names.append("fresh")
     names.holds({"old": text})
-    assert names.lines() == {(UNREGISTERED, at("old")): beside(5, "fresh", "old") if asks else plan("old")}
+    assert names.lines() == {(UNREGISTERED, at("old")): beside(5, "fresh", "old") if asks else unnumbered("old")}
 
 
 # -- what adopts files by itself ---------------------------------------------------------------------------------------
@@ -379,7 +381,7 @@ def test_a_page_numbered_by_an_answer_that_has_not_landed_hides_the_question_fro
     names.run(plan("spare"))
     names.commit("the page's number, not landed")
     offered = [error["next"] for error in names.errors("default")]
-    assert plan(own_file) not in offered, offered
+    assert unnumbered(own_file) not in offered, offered
 
 
 @pytest.mark.parametrize("given", [False, True], ids=["no-other-branch", "given-there-by-another-branch"])
@@ -482,7 +484,7 @@ def test_a_number_given_at_the_documents_name_is_pending_for_a_third_author_unti
         names.lands("squash", ends)
         third.fetch()
         third.git("merge", "-q", "--no-edit", third.main)
-        assert third.lines("HEAD") == {(UNREGISTERED, at("old")): plan("old")}
+        assert third.lines("HEAD") == {(UNREGISTERED, at("old")): unnumbered("old")}
         third.run(plan("old"))
         third.git("branch", "-q", "-f", "main", third.main)
         settled(third, {**ends, "DEC-8": (at("old"), "Arrivals")})
@@ -491,7 +493,7 @@ def test_a_number_given_at_the_documents_name_is_pending_for_a_third_author_unti
     names.git("branch", "-q", "-D", "work")
     third.renamed([("old", "aside")])
     third.run(relink(5, "fresh"))
-    assert third.lines() == {(UNREGISTERED, at("aside")): plan("aside")}
+    assert third.lines() == {(UNREGISTERED, at("aside")): unnumbered("aside")}
     third.run(plan("aside"))
     ends = {**own(_5="fresh", _6="other"), "DEC-8": (at("aside"), "Arrivals")}
     assert (third.errors(), third.ends(5, 6, 8)) == ([], ends)
@@ -520,7 +522,7 @@ def test_a_page_numbered_on_the_branch_and_changed_there_is_never_offered_a_seco
         names.retitle(name, "Departures")
     names.git("add", "-A")
     lines = names.lines()
-    assert plan(name) not in lines.values(), lines
+    assert unnumbered(name) not in lines.values(), lines
     if name == "page":
         assert lines == {}
         assert names.ends(7)["DEC-7"][0] == at("page")
@@ -539,7 +541,7 @@ def test_a_new_file_at_the_path_of_a_number_that_has_not_landed_reads_as_that_nu
     assert (names.errors(), names.ends(5, 6, 7)) == (
         [], {**own(_5="old", _6="other"), "DEC-7": (at("page"), "Arrivals")})
     names.holds({"page": None, "beside": new_text("Arrivals")})
-    assert names.lines() == {(UNREGISTERED, at("beside")): plan("beside")}, "the pair: at a path of its own it is new"
+    assert names.lines() == {(UNREGISTERED, at("beside")): unnumbered("beside")}, "the pair: at a path of its own it is new"
     names.holds({"beside": None, "page": new_text("Arrivals")})
     names.commit("another page at that name")
     names.world.git(names.repo, "merge", "-q", "--no-edit", "another", check=False)

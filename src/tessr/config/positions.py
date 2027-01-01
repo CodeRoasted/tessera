@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+from ..foundation import deal
+
 Path = tuple[str | int, ...]
 Position = tuple[int, int, int, int]
 
@@ -29,6 +31,13 @@ class _Reader:
         self.at = 0
         self.line_starts = [0] + [match.end() for match in re.finditer("\n", text)]
         self.found: dict[Path, Position] = {}
+        self.keys: dict[Path, int] = {}
+
+    def key_at(self, table: Path, parts: Path, at: int) -> None:
+        """Record the line of the key `parts` of `table`, written at the offset `at`, and of each table it opens."""
+        line = self.where(at)[0]
+        for length in range(1, len(parts) + 1):
+            self.keys.setdefault(table + parts[:length], line)
 
     def where(self, at: int) -> tuple[int, int]:
         low, high = 0, len(self.line_starts) - 1
@@ -129,7 +138,9 @@ class _Reader:
                 self.at += 1
 
     def pair(self, table: Path) -> None:
+        at = self.at
         parts = self.key()
+        self.key_at(table, tuple(parts), at)
         self.blank(False)
         self.at += 1
         self.blank(False)
@@ -166,25 +177,46 @@ def _within(named: Path, arrays: dict[Path, int]) -> Path:
     return out
 
 
-@lru_cache(maxsize=16)
 def string_positions(data: bytes) -> dict[Path, Position]:
     """Where `data`, a document that parses as TOML, writes each of its string values (the module's docstring)."""
+    return _read(data).found
+
+
+@deal.post(lambda result: result >= 1, message="a line of the document")
+def key_line(data: bytes, path: Path, item: str | None = None) -> int:
+    """The line of `data`, a document that parses as TOML, that writes `item` in the list at the key `path`; for no item,
+    that writes this key, or, where the document holds none, the nearest table that would; its first line for none."""
+    read = _read(data)
+    if item is not None:
+        text = read.text.split("\n")
+        for at, (line, start, last, end) in read.found.items():
+            if at[:-1] == path and (line != last or _unescaped(text[line - 1][start:end], False) == item
+                                    or text[line - 1][start:end] == item):
+                return line
+    return next((read.keys[path[:length]] for length in range(len(path), 0, -1) if path[:length] in read.keys), 1)
+
+
+@lru_cache(maxsize=16)
+def _read(data: bytes) -> _Reader:
     reader = _Reader(data.decode("utf-8"))
     table: Path = ()
     arrays: dict[Path, int] = {}
     while True:
         reader.blank(True)
         if reader.at >= len(reader.text):
-            return reader.found
+            return reader
+        at = reader.at
         if reader.text.startswith("[[", reader.at):
             reader.at += 2
             named = _within(tuple(reader.key()), arrays)
             reader.at += 2
             arrays[named] = arrays.get(named, -1) + 1
             table = named + (arrays[named],)
+            reader.key_at((), table, at)
         elif reader.peek() == "[":
             reader.at += 1
             table = _within(tuple(reader.key()), arrays)
+            reader.key_at((), table, at)
             reader.at += 1
         else:
             reader.pair(table)

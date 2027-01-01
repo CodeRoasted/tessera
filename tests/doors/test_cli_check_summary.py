@@ -46,7 +46,8 @@ FIXTURE = {
     "README.md": "# Readme\n\nSee ADR-6.\n",
 }
 UNREGISTERED = {"docs/b/p.md": "# P\n\nBody.\n", "docs/b/q.md": "# Q\n\nBody.\n"}
-"""The two files the notes registry holds unnumbered, committed once its ledger exists."""
+"""The two files the notes registry holds unnumbered, committed once its ledger exists, on a branch: the default branch tells
+such a file, and refuses none (ADR-8.2)."""
 JUDGED = ("--tree", "HEAD")
 """The tree the criteria's six findings are judged in: the commit that holds the fixture."""
 SUMMARY = ["by code:", "  4  E-CITE-UNKNOWN", "  2  E-ENTRY-UNREGISTERED",
@@ -57,6 +58,7 @@ SUMMARY = ["by code:", "  4  E-CITE-UNKNOWN", "  2  E-ENTRY-UNREGISTERED",
 def summary_repo(world: World) -> Path:
     """AC-410's fixture: its findings in the working tree, the notes registry's two files never numbered."""
     repo = local_repo_with(world, FIXTURE, registries=REGISTRIES, adopt=("docs/adr",))
+    world.git(repo, "checkout", "-q", "-b", "work")
     (repo / "docs/b").mkdir(exist_ok=True)
     for rel, text in UNREGISTERED.items():
         write_lf(repo / rel, text)

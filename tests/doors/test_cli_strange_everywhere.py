@@ -9,6 +9,7 @@ import os
 
 import pytest
 
+from support.asked import question
 from support.rewritten import REGISTRIES
 from support.strangers import KINDS, MARK, NAMEABLE, ORDER, WRITTEN, amended, loose, unprinted
 from support.world import World, local_repo_with, run_bounded, write_lf
@@ -231,7 +232,7 @@ HONEST = (
     (("ledger", "purge", "dec", "--plan"), "remove [registries.dec] from the configuration on the default branch first, or reset it and keep "
                                            "it declared"),
     (("setup", "horizon", "v9"), "name a first-parent commit of the default branch: git log --first-parent --format=%H main"),
-    (("check",), "tessr adopt docs/dec/draft.md --plan"),
+    (("check",), question("dec", "docs/dec/draft.md", "draft.md")),
     (("setup", "validate", "--worktree"), "remove colour from [global]"),
     (("setup", "validate", "--worktree"), "remove shade from [registries.dec]"),
 )

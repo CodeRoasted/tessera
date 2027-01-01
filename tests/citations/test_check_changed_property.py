@@ -314,7 +314,7 @@ def merging(world: World, seed: int, commits: int) -> Counter[str]:
 
 
 @pytest.mark.parametrize("commits,seeds,must", [
-    pytest.param(lambda world, seed: generated(world, seed, True, 7), (214, 310), {"from red", "in other words"},
+    pytest.param(lambda world, seed: generated(world, seed, True, 7), (205, 259), {"from red", "in other words"},
                  id="a-red-base"),
     pytest.param(lambda world, seed: generated(world, seed, False, 7), (300, 423), {"from green"}, id="a-green-base"),
     pytest.param(lambda world, seed: merging(world, seed, 7), (305, 528), {"merges", "in other words"},

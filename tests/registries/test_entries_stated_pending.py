@@ -1,7 +1,7 @@
 """AC-30 (ADR-26.2.24.7): a candidate that states a pending Entry's id, by the number in its name or by its first line
 `# <id> — <title>`, is that Entry's: `next: tessr relink <id> <path>` alone, no word of an adoption, and the commit
-hook's adoption withholds it `(the file states <id>, pending)`. Every other candidate keeps `tessr adopt <path>`
-alone, whatever the Registry holds pending."""
+hook's adoption withholds it `(the file states <id>, pending)`. Every other candidate keeps the question of a file with no
+number, whatever the Registry holds pending."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import question
 from support.check import shim
 from support.paste import printed_nexts
 from support.view import ok
@@ -37,6 +38,10 @@ SHARD = "docs/decisions/shard.md"
 CACHE = "docs/decisions/cache.md"
 FOR_GOOD = "; adopting it gives it a number for good"
 REF = "refs/tessera/alloc/decisions"
+
+
+def asks(path: str) -> str:
+    return question("decisions", path, path.rsplit("/", 1)[1])
 
 
 def minted_shard(world, name: str = "repo", registries: str = DECISIONS) -> Path:
@@ -147,9 +152,9 @@ def test_the_choice_names_the_title_that_a_pending_adoption_recorded(world, text
     assert {location: error["next"] for location, error in found.items()} == {path: choice(path, title)}, found
 
 
-def test_ac30_a_file_stating_no_id_keeps_the_adoption_alone_beside_pending_entries(world):
-    """`cache.md`, whose name and first line state no id, keeps `tessr adopt` alone with the words that say it is for
-    good, with DEC-2 pending, and with six entries pending alike; no `next:` offers a relink of an Entry it does not
+def test_ac30_a_file_stating_no_id_keeps_the_question_beside_pending_entries(world):
+    """`cache.md`, whose name and first line state no id, keeps the question, its message saying that an
+    adoption is for good, with DEC-2 pending, and with six entries pending alike; no `next:` offers a relink of an Entry it does not
     state."""
     repo = minted_shard(world)
     write_lf(repo / CACHE, "# Cache\n\nReads are cached.\n")
@@ -161,22 +166,22 @@ def test_ac30_a_file_stating_no_id_keeps_the_adoption_alone_beside_pending_entri
                 assert minted.code == 0, minted.out + minted.err
                 (repo / minted.json()["path"]).unlink()
         found = unregistered(world, repo)
-        assert (found[CACHE]["next"], found[CACHE]["message"].endswith(FOR_GOOD)) == (f"tessr adopt {CACHE} --plan", True), \
+        assert (found[CACHE]["next"], found[CACHE]["message"].endswith(FOR_GOOD)) == (asks(CACHE), True), \
             (pending, found[CACHE])
         relinks = [error["next"] for location, error in found.items() if location != SHARD and "relink" in error["next"]]
         assert relinks == [], (pending, relinks)
 
 
-def test_ac30_a_first_line_that_states_no_id_keeps_the_adoption_the_residue_accepted(world):
+def test_ac30_a_first_line_that_states_no_id_keeps_the_question_the_residue_accepted(world):
     repo = minted_shard(world)
     write_lf(repo / SHARD, "# Shard\n\nThe text, its id line rewritten.\n")
     world.git(repo, "add", SHARD)
     found = unregistered(world, repo)
-    assert found[SHARD]["next"] == f"tessr adopt {SHARD} --plan" and found[SHARD]["message"].endswith(FOR_GOOD), found
+    assert found[SHARD]["next"] == asks(SHARD) and found[SHARD]["message"].endswith(FOR_GOOD), found
 
 
 def test_ac30_the_adoption_a_next_names_is_its_plan_and_the_plan_ends_on_its_apply(world, tmp_path):
-    """ADR-26.2.24.7: the finding's `next:`, pasted whole, runs the plan and grants nothing; the plan ends on its apply,
+    """ADR-26.2.24.7: the first route of the finding's `next:`, pasted whole, runs the plan and grants nothing; the plan ends on its apply,
     `tessr adopt` and the operands from the top, whatever folder it was run in (ADR-26.2.24.2); that line, pasted whole, adopts the file,
     and `tessr check --tree staged` then passes. A plan that adopts nothing prints no apply line."""
     repo = local_repo_with(world, {"docs/decisions/DEC-1-first.md": "# DEC-1 — First\n\nBody.\n"}, DECISIONS, "planned",
@@ -184,7 +189,9 @@ def test_ac30_the_adoption_a_next_names_is_its_plan_and_the_plan_ends_on_its_app
     write_lf(repo / CACHE, "# Cache\n\nReads are cached.\n")
     world.git(repo, "add", CACHE)
     line = unregistered(world, repo)[CACHE]["next"]
-    assert line == f"tessr adopt {CACHE} --plan", line
+    assert line == asks(CACHE), line
+    line = line.split("; ")[0].removeprefix("if it is a record of decisions: ")
+    assert line == f"tessr adopt {CACHE} --plan"
     env = {**world.env, **shim(tmp_path)}
     granted = counter(world, repo)
     planned = run_bounded(["sh", "-c", line], cwd=repo, env=env, capture_output=True, encoding="utf-8")

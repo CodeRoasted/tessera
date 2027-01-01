@@ -144,7 +144,7 @@ def wrong_offers(forest: Forest, key: str, errors: list[dict]) -> list[str]:
 
 
 def adopted_twice(forest: Forest, key: str, errors: list[dict], bound: Callable[[], dict[str, str | None]]) -> list[str]:
-    """Each `next:` of `errors` that is an adoption alone, for a document that has a number: the text `main` holds at an
+    """Each `next:` of `errors` that offers an adoption and no relink, for a document that has a number: the text `main` holds at an
     active Entry's home, while the file that `bound()` gives the Entry holds another. A text two entries have on `main`
     is a blank."""
     documents = forest.documents(key)
@@ -152,7 +152,7 @@ def adopted_twice(forest: Forest, key: str, errors: list[dict], bound: Callable[
                if [*documents.values()].count(text) == 1}
     wrong = []
     for error in errors:
-        if not re.fullmatch(r"tessr adopt \S+ --plan", error["next"]):
+        if "tessr adopt " not in error["next"] or "tessr relink " in error["next"]:
             continue
         text = (forest.repo / error["location"]).read_text("utf-8")
         if text in numbers:

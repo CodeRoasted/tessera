@@ -210,8 +210,8 @@ public repository exists.
     - *Unjudged when undeclared.* A declared scope mistyped, `pubb::ADR-3`, and a scope whose table was never
       added would pass in silence: `E-CITE-SCOPE` is what tells them from another numbering.
     - *As an edge.* Every brief of a citing document would list a node no command can open.
-    - *Declared by the branch that needs it.* A branch would silence its own `E-CITE-SCOPE`: the table waits for
-      the default branch, as every key that loosens judging does (ADR-1.2).
+    - *Declared by the branch that needs it.* A branch that adds the table hides its own `E-CITE-SCOPE`, and
+      ADR-8.2 tells it. A judged scope's Citations are unverified until then.
     - **Accepted.** Nothing judges an id after such a scope: a wrong one is never caught. An Address of a judged
       scope that does not resolve can be written after an unjudged scope instead, and passes: the count and the
       change show it. A scope mistyped before an id with no dash is no token, since `a::b` is ordinary code in a

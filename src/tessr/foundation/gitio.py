@@ -1899,10 +1899,10 @@ class Git:
         return not clonefiles.stands(objects / "info" / "alternates") and not any(
             name.startswith("pack-") and name.endswith(".promisor") for name in packs)
 
-    def merge_base(self, left: str, right: str) -> str | None:
-        """The best common ancestor of two commits; of several, the newest, then the one of the smallest id: git alone
+    def merge_base(self, left: str, right: str, *merged: str) -> str | None:
+        """The best common ancestor of two commits, `right` merged with each of `merged`; of several, the newest, then the one of the smallest id: git alone
         names one or another as a commit-graph comes or goes (ADR-29.2.5). None when they share none."""
-        bases = self.run("merge-base", "--all", left, right).text.split()
+        bases = self.run("merge-base", "--all", left, right, *merged).text.split()
         if len(bases) < 2:
             return bases[0] if bases else None
         dates = {base: committed_at(item[2]) for base, item in zip(bases, self.objects(bases))}
@@ -2036,7 +2036,7 @@ class Git:
     def merge_heads(self) -> tuple[str, ...]:
         """The commits `MERGE_HEAD` names while a merge is in progress, each there; none when none is. One that names no
         commit is damaged: git would end the merge with a commit of one parent."""
-        held = self.private_file("MERGE_HEAD")
+        held = read_private(self.git_dir() / "MERGE_HEAD")
         if held is None:
             return ()
         named = held.decode("ascii", "replace").split()

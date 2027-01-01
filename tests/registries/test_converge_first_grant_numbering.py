@@ -13,6 +13,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
+from support.asked import question, told
 from support.check import shim
 from support.world import run_bounded, write_lf
 
@@ -181,14 +182,17 @@ def test_adr8_a_mint_from_another_clone_before_the_push_leaves_each_candidate_to
     assert taken.code == 1 and "error[E-ADOPT-NUMBER-TAKEN]" in taken.err, shown(taken)
 
 
-def test_adr8_an_unnumbered_candidate_leaves_the_ledger_read_as_it_stands(world):
+def test_adr8_an_unnumbered_candidate_beside_the_initialisation_is_told(world):
+    # refs: ADR-8.2, AC-683
     repo, _ = remote_clone(world, "unnumbered", {**PLAIN, "notes.md": "# Notes\n"})
     world.git(repo, "mv", "notes.md", "records-notes.md")
     redeclared(world, repo)
     write_lf(repo / "records/notes.md", "# Notes\n")
     world.git(repo, "add", "records/notes.md")
-    staged = world.tessr(repo, "check", "--tree", "staged")
-    assert staged.code == 1 and staged.err.count("error[E-ENTRY-UNREGISTERED]") == 4, shown(staged)
+    staged = world.tessr(repo, "check", "--tree", "staged", "--json")
+    answer = staged.json()
+    assert (staged.code, answer["errors"], told(answer)) == (
+        0, [], [("records/notes.md", question("dec", "records/notes.md", "notes.md", refused=False, landed=False))]), shown(staged)
 
 
 def test_adr8_detect_carries_a_debt_path_over_an_exact_rename_and_never_over_an_edited_one(world):

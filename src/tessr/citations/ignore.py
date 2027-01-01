@@ -1,18 +1,15 @@
 """The ignore list (ADR-11): `.tessera/ignore.toml`, the findings a project judges false positives, each
-named by code, path and address, with a count and a reason. Two lists are read, the default branch's and the judged
-tree's: the entries that apply are their intersection (the lower count, the judged tree's reason), or the judged
-tree's own list when the tree differs from the default branch's commit only at that file. `check` ignores each
-matching finding up to the applying count in location order, and refuses an entry of the judged
-tree's list whose finding the tree holds fewer times than its count (`E-IGNORE-STALE`). A list holding any defect
-ignores nothing."""
+named by code, path and address, with a count and a reason. The judged tree's own list is read. `check` ignores each
+matching finding up to its entry's count in location order, and refuses an entry whose finding the tree holds fewer times
+than its count (`E-IGNORE-STALE`). A list holding any defect ignores nothing."""
 
 from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from importlib import resources
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from .. import quantity
 from ..config.config import FormatContext, SchemaValidator, dotted, parse_toml
@@ -31,14 +28,6 @@ IGNORABLE = frozenset({
 ADDRESSED_PREFIX = "E-CITE-"
 DEFAULT_COUNT = 1
 NEVER_FALSE_POSITIVE = frozenset({"E-FORM-PORTABLE"})
-TREE = "tree"
-INTERSECTION = "intersection"
-ENTRY_APPLIES = ("an item applies once it is on the default branch, and only to a finding already there: fix a "
-                 "finding your change brings at its line (a code span or a quotation for a citation), or land the "
-                 "item alone if the finding is on the default branch")
-"""The `next:` of a finding the judged tree's list holds an item for beyond what applies (ADR-11.2): a branch
-never grants itself a silence, so a finding the change brings is fixed at its line. A printed line calls an element of
-the list an item, so that "entry" keeps the one sense Entry declares (ADR-11.2)."""
 _HEADER = re.compile(rb"^[ \t]*\[\[[ \t]*ignore[ \t]*\]\][ \t]*(#.*)?$")
 
 
@@ -146,25 +135,7 @@ def read(data: bytes | None, ctx: FormatContext) -> tuple[tuple[Entry, ...], lis
 Finding = tuple[str, str, str | None]
 
 
-@dataclass(frozen=True)
-class Applying:
-    """What one finding's entry ignores in a judged tree: its count and its reason."""
-
-    count: int
-    reason: str
-
-
-def applying(default: tuple[Entry, ...], judged: tuple[Entry, ...], list_only: bool) -> dict[Finding, Applying]:
-    """The entries that apply: the judged tree's own list for a list-only tree, else the findings both
-    lists hold, with the lower count and the judged tree's reason."""
-    if list_only:
-        return {entry.finding: Applying(entry.count, entry.reason) for entry in judged}
-    counts = {entry.finding: entry.count for entry in default}
-    return {entry.finding: Applying(min(entry.count, counts[entry.finding]), entry.reason)
-            for entry in judged if entry.finding in counts}
-
-
-def ignores(findings: list[Finding], applies: dict[Finding, Applying]) -> list[bool]:
+def ignores(findings: list[Finding], applies: Mapping[Finding, Entry]) -> list[bool]:
     """Whether each of `findings`, given in location order, is ignored: each applying entry ignores its finding up to
     its count, the first ones in that order. `apply` reads it, and so do the LSP door's semantic tokens,
     which mark no refusal the list ignores."""
@@ -179,18 +150,16 @@ def ignores(findings: list[Finding], applies: dict[Finding, Applying]) -> list[b
     return out
 
 
-def apply(errors: list[Diagnostic], tokens: dict[str, Citation], applies: dict[Finding, Applying],
+def apply(errors: list[Diagnostic], tokens: dict[str, Citation], applies: Mapping[Finding, Entry],
           judged: tuple[Entry, ...], judges: Callable[[Entry], bool]) -> tuple[list[Diagnostic], list[Ignored]]:
-    """`errors` (in location order) less the findings `applies` ignores, each up to its count in that order, and the
-    ignored findings. A finding left an error while the judged tree's list (`judged`) holds its entry beyond what
-    applies gets `next:` ENTRY_APPLIES. Each entry of `judged` that `judges` admits, the run having judged every finding
+    """`errors` (in location order) less the findings that `applies` ignores, each up to its count in that order, and the
+    ignored findings. Each entry of `judged` that `judges` admits, the run having judged every finding
     it can name, whose finding the errors, counted before any is ignored, hold fewer times than its count is
     `E-IGNORE-STALE` at its line. `tokens` maps a
     citation's (or a zero-padded lookalike's) location to that token, whose address as written an addressed finding
     names; a finding's path is the one it carries (`Diagnostic.path`), never cut from its location. An entry accepts
     one verdict, not the Citation (ADR-8.2): an ignored finding's `then`, the verdicts after it at its Citation, is
     judged next, as `errors` are, so its first one no entry accepts is shown and counted."""
-    held = {entry.finding: entry.count for entry in judged}
     found: dict[Finding, int] = {}
     used: dict[Finding, int] = {}
     kept: list[Diagnostic] = []
@@ -208,8 +177,6 @@ def apply(errors: list[Diagnostic], tokens: dict[str, Citation], applies: dict[F
             used[finding] = used.get(finding, 0) + 1
             ignored.append(Ignored(error, entry.reason))
             pending.extend(reversed(error.then))
-        elif held.get(finding, 0) > (entry.count if entry is not None else 0):
-            kept.append(replace(error, next=ENTRY_APPLIES))
         else:
             kept.append(error)
     for entry in judged:

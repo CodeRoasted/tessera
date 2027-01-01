@@ -40,7 +40,6 @@ from typing import Any, Callable, Collection, Iterable, Sequence
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, FormatContext, Registry, declared_registries,
                              history_context, readable_at, registries_at, registries_at_many, relocated)
-from ..config.template import NUMBERED
 from ..documents import address as grammar
 from ..documents.forms import form_key, heading_table, node_table
 from ..documents.markdown import canonical_body, masked_form, split_lines
@@ -2794,8 +2793,7 @@ class CitationJudge:
             before = (former.path, row_id(files[former.path], rows[0].key))
         else:
             if registry.is_file or former.template.source != registry.template.source:
-                outcomes = {path: former.read(former.locator(path)) for path in files if former.is_candidate(path)}
-                paths = [path for path, outcome in outcomes.items() if outcome.kind == NUMBERED and outcome.number == number]
+                paths = _numbered(former, files, number)
             else:
                 paths = [former.repo_path(registry.locator(after[0]))]
             if len(paths) != 1 or paths[0] not in files:
@@ -3264,12 +3262,10 @@ class CitationJudge:
                 return None
             document = row_id(blobs[registry.path], older)
         else:
-            matches = [blob for path, blob in blobs.items()
-                       if (outcome := registry.read(registry.locator(path))).kind == NUMBERED
-                       and outcome.number == number]
-            if len(matches) != 1:
+            paths = _numbered(registry, blobs, number)
+            if len(paths) != 1:
                 return None
-            document = matches[0]
+            document = blobs[paths[0]]
         return _Step(commit, document, self._reader(registry, declared))
 
     # -- what the versions say (`meaning`)
@@ -3960,6 +3956,11 @@ def _ledger(head: LedgerHead | None) -> list[Any] | None:
     """What a Ledger says of its Entries: each number's state and place."""
     return None if head is None else [head.commit, head.projected, sorted(head.shielded),
                                       [[row.number, row.state, row.locator, row.blob] for row in head.rows]]
+
+
+def _numbered(registry: Registry, paths: Iterable[str], number: int) -> list[str]:
+    """The files of `paths` that `registry` takes as its documents and numbers `number` (RUL-77)."""
+    return [path for path in paths if registry.is_candidate(path) and registry.bears(registry.locator(path)) == number]
 
 
 def redeclared(former: Registry, registry: Registry) -> bool:

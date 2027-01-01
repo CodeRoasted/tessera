@@ -401,6 +401,9 @@ that ends the change:
 - For a file whose bytes are those of `HEAD`, it is `tessr registry migrate <registry>`, which labels every heading.
 - For a file you changed, or a new one, it is `commit <path> in a commit that leaves out .tessera/registries.toml`.
 
+Where the migration refuses the Registry `E-MIGRATE-STATE`, as beside a change of its `prefix` or `path`, the `next:`
+stays the one that writes the label. Write each label, then run `tessr check` and do what it says.
+
 The migration never writes a file that holds an uncommitted change. So that file's own lines are committed first,
 judged by the form your Default branch declares, and the migration then labels them with the others (UG-16.3).
 
@@ -979,7 +982,7 @@ gone. Then remove its pattern, and land that change on your Default branch.
 
 Block quotes and list items are read up to 32 inside one another. Past that, the rest of the line is read as plain
 text, and `check` refuses the file, `E-CHECK-DEPTH`, at the first such line. Nest it less. A file that is test data, and
-should cite nothing, goes in `citations.exclude`, a change that lands on your Default branch first (UGD-7.1.10.1). A
+should cite nothing, goes in `citations.exclude`, in the same commit (UGD-7.1.11). A
 link destination that `<` and `>` do not enclose holds at most 32 parentheses inside one another, and images
 stand at most 32 inside one another: past that it is no link or no image, and the file is refused in the same way.
 
@@ -1051,14 +1054,8 @@ are judged as a normal file's.
 
 #### 2.10.3. Which commit may list a file as debt
 
-Debt is held per file. It is what the Default branch already holds, or what a declaration brings.
-
-A commit that lists a file in `citations.debt` passes in two cases: its tree differs from your Default branch by the
-three lists alone, or it declares the Registry whose findings the file holds (UGD-7.1). On a branch that holds other
-commits, land the lists first, on the Default branch, then merge them into the branch.
-
-Any other commit is judged with the Default branch's lists. A file it both adds and lists is no debt: its findings
-are errors, and its item is refused `E-DEBT-STALE`. A file you add later is fixed, recorded as history or excluded.
+Debt is held per file. A commit may list a file in `citations.debt` beside anything else, and each finding of the file is
+then debt. `check` tells the item (UGD-7.1.11), and refuses one that names a file with no finding, `E-DEBT-STALE`.
 
 A commit that adds findings to a debt file passes and says so (UGD-7.3).
 
@@ -1083,9 +1080,8 @@ A changelog cites ids that may since have been retired, or never existed.
    history = ["CHANGELOG.md"]
    ```
 
-2. Commit the configuration alone, and land it on your Default branch. Until it lands, every command reads the former
-   configuration (UG-15.1), and `check` on your branch refuses each changelog Citation that leads nowhere. When your
-   Default branch is protected, land the commit through a pull request, then run `git fetch`.
+2. Commit the configuration. The changelog may be in the same commit. `check` says that it stops judging the pattern
+   (UGD-7.1.11).
 3. Write the changelog, and stage it. Here `CHANGELOG.md` reads:
 
    <!-- replay
@@ -1153,10 +1149,8 @@ covers: `--changed` lists the history citations it would judge.
 Revert the configuration commit that declared it, in two moves.
 
 1. Correct each history Citation that does not resolve (`tessr check --json` lists them under `history`), or put the
-   file in `citations.exclude` in the revert's commit. The revert's own pull request passes, since its checks read
-   the configuration of your Default branch, which still declares the history. Once it lands, each history Citation
-   that does not resolve turns your Default branch red, and your required checks refuse every pull request based on
-   it (UG-11).
+   file in `citations.exclude` in the revert's commit. The revert's own pull request is refused for each one that is
+   left.
 2. Revert: `git revert <commit>`, or `git revert -m 1 <commit>` for a merge commit, such as GitHub's default merge of
    a pull request. When your Default branch is protected, land the revert through a pull request.
 
@@ -1388,7 +1382,7 @@ alone is no proof, and neither is the number in it.
 A document that was a draft in that commit is read under the number it has now.
 
 A cited section is followed back across a relocation of its Registry (UG-16.2), at the Entry's path under the
-declaration before it, and across a commit that changed the Document form: a label is no part of a title (section 3.3).
+declaration before it, and across a commit that changed the Document form, or did both: a label is no part of a title (section 3.3).
 
 #### 3.2.4. History this build cannot read
 

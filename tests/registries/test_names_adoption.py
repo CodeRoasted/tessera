@@ -200,10 +200,36 @@ def test_ac438_a_refused_row_keeps_its_finding_and_a_row_added_later_waits_for_a
     write_lf(config, config.read_text("utf-8").replace(f'files = ["{LEXICON}", "{WORDS}"]',
                                                        f'files = ["{LEXICON}", "{WORDS}", "{GLOSSARY}"]'))
     write_lf(repo / GLOSSARY, HEADER + "| Gate |  | a valve |\n")
-    pushed(world, repo, "a third declaring file")
+    world.git(repo, "add", "-A")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "a third declaring file")
+    world.git(repo, "push", "-q", "origin", "main")
     checked = world.tessr(repo, "check", "--tree", "default", "--json")
     assert (checked.code, located(checked)) == (1, [("E-NAME-UNREGISTERED", f"{GLOSSARY}:3:3")]), \
         f"only the creation binds rows: {checked.out}"
+    adopted = world.tessr(repo, "adopt", f"{GLOSSARY}#Gate", "--json")
+    assert (adopted.code, [item["id"] for item in adopted.json()["names"]]) == (0, ["WORD-7"]), adopted.out
+
+
+def test_ac438_the_row_of_a_declaring_file_that_a_change_adds_is_bound_by_the_act_its_refusal_names(world):
+    # refs: AC-438, ADR-26.2.24
+    """The hook refuses the commit that adds the file with its row, so the act its `next:` names must run before it."""
+    repo, _ = declaring(world)
+    declared_past_the_hook(world, repo)
+    converged = world.tessr(repo, "setup", "converge")
+    assert converged.code == 0, converged.out + converged.err
+    write_lf(repo / LEXICON, HEADER + LEXICON_ROWS.replace("| Ledger |  | a duplicate |\n", ""))
+    pushed(world, repo, "the duplicate row removed")
+    config = repo / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8").replace(f'files = ["{LEXICON}", "{WORDS}"]',
+                                                       f'files = ["{LEXICON}", "{WORDS}", "{GLOSSARY}"]'))
+    write_lf(repo / GLOSSARY, HEADER + "| Gate |  | a valve |\n")
+    world.git(repo, "add", "-A")
+    staged = world.tessr(repo, "check", "--tree", "staged", "--json")
+    [error] = staged.json()["errors"]
+    assert (error["code"], error["location"], error["next"]) == (
+        "E-NAME-UNREGISTERED", f"{GLOSSARY}:3:3", f"tessr adopt {GLOSSARY}#Gate --plan"), staged.out
+    planned = world.tessr(repo, *error["next"].split()[1:])
+    assert planned.code == 0, f"the act that the refusal names is refused: {planned.out}{planned.err}"
 
 
 def test_ac438_the_declaring_commit_resolves_its_rows_and_refuses_the_duplicate_alone(world):

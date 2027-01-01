@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import exclusion
 from support.check import shim
 from support.routes import run_route
 from support.world import run_bounded, write_lf
@@ -155,10 +156,10 @@ def test_ac465_a_name_stating_the_prefix_off_the_template_is_refused_with_its_re
     assert "docs/ADR-021-elsewhere.md" not in found, "a file below the depth the template names files at was judged"
     assert found["ADR-019-cache.md"]["code"] == "E-FORM-NAME" and found["ADR-019-cache.md"]["next"] == (
         "to adopt it as ADR-19, the number its name states: git mv ADR-019-cache.md adr-019-cache.md && tessr adopt "
-        "adr-019-cache.md --plan; or exclude it (registries.adr.storage.exclude)"), found
+        f"adr-019-cache.md --plan; if it is no record: {exclusion('adr', 'ADR-019-cache.md', refused=False)}"), found
     assert found["adr_020.md"]["code"] == "E-FORM-NAME" and found["adr_020.md"]["next"] == (
-        "rename it to a name adr-{n:03}-{title}.md names, or to one that states no ADR; or exclude it "
-        "(registries.adr.storage.exclude)"), found
+        "if it is a record: rename it to a name adr-{n:03}-{title}.md names; if it is no record: "
+        + exclusion("adr", "adr_020.md", refused=False)), found
     assert "adr-template.md" not in found, found
     write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + "\n[policy]\nadopt_on_commit = true\n")
     world.git(repo, "add", CONFIG)
@@ -173,7 +174,7 @@ def test_ac465_a_name_stating_the_prefix_off_the_template_is_refused_with_its_re
     write_lf(repo / "ADR-019-again.md", "# Again\n")
     world.git(repo, "add", "ADR-019-again.md")
     taken = staged_findings(world, repo)["ADR-019-again.md"]
-    assert taken["next"].startswith("rename it to a name adr-{n:03}-{title}.md names"), taken
+    assert taken["next"].startswith("if it is a record: rename it to a name adr-{n:03}-{title}.md names"), taken
 
 
 NOTICED = "0018-use-redis.md"
