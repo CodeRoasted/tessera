@@ -1219,9 +1219,13 @@ Each declared-form label refusal (two rules on one node, two nodes with one Addr
 required label, a label on the root title) exits 1 with `E-FORM-LABEL` at its `<path>:<line>:<col>`. A missing required
 label under the rule `token` `" {{#{label}}}"` at `end` has the `next:` `write the label as the syntax named above
 (token) in this heading`, its `found` ending `; the label's syntax is " {{#{label}}}"`, and no `next:` of any
-`E-FORM-LABEL` holds `{{`, `}}` or `{label}`; when the working tree declares that form and the default branch the
-default form, the `next:` is the one the paragraph below names for the file's state, whatever that working tree changes
-outside that Registry; where it fails `tessr setup validate --worktree`, no `next:` holds `tessr registry migrate`.
+`E-FORM-LABEL` holds `{{`, `}}` or `{label}`. When the working tree declares that form and the default branch the
+default form, the `next:` is the one the paragraph below names for the file's state.
+
+Where `tessr registry migrate` refuses that Registry `E-MIGRATE-STATE`, or the working tree fails `tessr setup validate
+--worktree`, it stays the line that writes the label. So it is beside a change of the Registry's `prefix` or `path`, and
+with a landed file of it that has no number. Followed, with each `next:` after it, the commit of the whole change passes
+the hook, and `check --tree default` exits 0 once it has landed.
 
 Under a change of Document form, the two refusals of an uncommitted document name the order of
 commits that ends them. On a fixture whose Registry `decisions` holds `DEC-1.md` with a `## Decision` heading and

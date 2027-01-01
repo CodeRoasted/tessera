@@ -401,6 +401,9 @@ that ends the change:
 - For a file whose bytes are those of `HEAD`, it is `tessr registry migrate <registry>`, which labels every heading.
 - For a file you changed, or a new one, it is `commit <path> in a commit that leaves out .tessera/registries.toml`.
 
+Where the migration refuses the Registry `E-MIGRATE-STATE`, as beside a change of its `prefix` or `path`, the `next:`
+stays the one that writes the label. Write each label, then run `tessr check` and do what it says.
+
 The migration never writes a file that holds an uncommitted change. So that file's own lines are committed first,
 judged by the form your Default branch declares, and the migration then labels them with the others (UG-16.3).
 

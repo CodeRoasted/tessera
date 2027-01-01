@@ -304,11 +304,12 @@ with, including on the commits that change the configuration itself.
     nothing to migrate, so `registry move` never refuses it `E-MIGRATE-STATE` for the files its old folder holds:
     it moves none of them, lists each as `stays: <path> (no entry: adopt it where its registry is, or move it
     yourself)`, and removes the old folder only when it holds no file.
-  - **A Registry whose Ledger has granted no number is judged as its initialisation.** A Ledger has granted no
-    number when no epoch of it records a row and its counter is `counter_start − 1`. A tree that redeclares such a Registry, of a File or a directory storage, the Global
-    registry aside, is judged against the Registry's projection, as an absent Ledger is (below): every candidate of
-    its new storage that its template numbers, adopted at its stated number. The projection is used only when it
-    decides everything, on the conditions an absent Ledger's states; otherwise the Ledger is read as it stands.
+  - **A Registry whose Ledger has granted no number is judged as its initialisation.** A Ledger has granted no number
+    when no epoch of it records a row and its counter is `counter_start − 1`. A tree that redeclares such a Registry, of
+    a File or a directory storage, the Global registry aside, is judged against the Registry's projection, as an absent
+    Ledger is (below): every candidate of its new storage that its template numbers, adopted at its stated number. The
+    projection is used only when it decides everything, on the conditions an absent Ledger's states for a Registry just
+    declared; otherwise the Ledger is read as it stands.
     - **After the landing.** The first convergence of the landed change, by `tessr setup converge` or the first
       side effect, writes the projection as the Ledger's next commit, adopting from the landed commit, as it writes
       an absent Ledger's first commit (ADR-5.2). It is a grant like any other, by compare-and-swap (ADR-2.2). When the
@@ -636,7 +637,7 @@ with, including on the commits that change the configuration itself.
       takes and no entry lists yet, in byte order, each a TOML string; with none, it removes the entry. Under
       `--changed`, a change set holding the configuration judges every file under the folder, as it judges the file
       an entry names, so the commit hook prints the line the full check prints.
-    - *Amended* (decided on 2026-12-01, built on 2026-12-02; AC-392): **a paid entry stays refused, and `tessr fix` removes it.**
+    - **A paid entry stays refused, and `tessr fix` removes it** (AC-392).
       On a first day, debt entries written while drafting were `E-DEBT-STALE` as soon as a change of template gave
       their citations an Entry to resolve to: the owner had paid debt and was refused, one hand edit per entry. The
       refusal stays. An entry left listed over a file that holds no finding makes the next finding in that file debt,
@@ -651,7 +652,7 @@ with, including on the commits that change the configuration itself.
       listed and its next regression never blocks; refused with one hand edit each, the commit that pays debt down is
       the one Tessera makes hardest; with `fix` listing a folder's files, a rewriter accepts debt in place of its
       owner.
-    - *Amended* (built on 2026-12-07; AC-392, AC-395): **a declaration drops the entries it pays, and
+    - (AC-392, AC-395) **A declaration drops the entries it pays, and
       `tessr fix` removes a paid entry before the first landing too.** A Registry nested in another's folder, as
       `proposals/testing` in `proposals` on swiftlang/swift-evolution, is declared by a second `setup declare`. Before
       the first landing, the first declaration lists as debt every file of the tree that holds a finding (ADR-26.2.25.2),
@@ -733,15 +734,16 @@ with, including on the commits that change the configuration itself.
   `counter_start − 1`, the prefix's floor and the highest adopted number; the prefix recorded). For the Global registry,
   it binds each declaring row but those that a `draft` line names, which are drafted as beside a Ledger. The projection
   is used only when it decides everything the Judged tree gives that Ledger: convergence would write it without refusal
-  (no number found twice, none at or below a floor, no prefix another Ledger records, no name the template refuses), every
-  candidate in the Registry's storage is one of its rows, is one with no number (above) or is named by a
-  `draft` line of the tree's Moves file (ADR-34.2.9), and every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number
-  its history removed included (ADR-5.2; built on 2026-11-16), whose Citation is then judged removed. Every verdict it
-  gives on that Registry is then a positive one (an adopted Entry is bound, a Citation of it resolves, its sections are
-  judged as usual), and the Registry's Ledger line names the projection's counter and adopted ids. Otherwise the run
-  exits 2, `E-CHECK-LEDGER`, naming what the projection does not decide. An empty storage with no Citation of the prefix
-  projects the empty Ledger, which is RUL-99's case. `resolve`, `brief` and the language server read the same
-  projection, so a hover never contradicts a diagnostic.
+  (no number found twice, none at or below a floor, no prefix another Ledger records, no name the template refuses),
+  every candidate in the Registry's storage is one of its rows or is named by a `draft` line of the tree's Moves file
+  (ADR-34.2.9), or has no number in a Registry that the Desired state does not declare, where it is told (above), and
+  every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number its history
+  removed included (ADR-5.2), whose Citation is then judged removed. Every verdict it gives on that Registry is then a
+  positive one (an adopted Entry is bound, a Citation of it resolves, its sections are judged as usual), and the
+  Registry's Ledger line names the projection's counter and adopted ids. Otherwise the run exits 2, `E-CHECK-LEDGER`,
+  naming what the projection does not decide. An empty storage with no Citation of the prefix projects the empty Ledger,
+  which is RUL-99's case. `resolve`, `brief` and the language server read the same projection, so a hover never
+  contradicts a diagnostic.
   - **A declaration decides the numbers it never granted** (RUL-175). For a Registry
     the Judged tree declares and the Desired state does not, a Citation of its prefix that names no number of the
     projection, provisional ones aside, is decided: `E-CITE-UNKNOWN`, exit 1, a finding the outcome lists classify as
@@ -790,7 +792,7 @@ with, including on the commits that change the configuration itself.
       its word alone, a CI job that skips the fetch judges green against ledgers it never looked for. With a debt
       Citation kept in, a repository adopted with debt can read no id until its Ledger starts.
 
-- **No finding is hidden behind another** (built on 2026-11-18; RUL-167.3). Every arm still reports every defect, and
+- **No finding is hidden behind another** (RUL-167.3). Every arm still reports every defect, and
   where one finding changes what another can know, the second is reported with that cause in its message, never
   dropped:
   - *A Citation of a section of an Entry whose form is refused.* An Entry refused `E-FORM-LABEL`, `E-FORM-ANCHOR` or
