@@ -106,7 +106,7 @@ report of the push says. It succeeds only when the push exits 0, the reset ref r
 the Ledger reads back at the reset commit or at a commit built on it. Such a commit is another clone's mint that
 landed after your reset and before the read-back, counting from the reset's counter.
 
-A refused push to `refs/tessera/*` quotes git's words the same way for a mint, a publish, a reset and a purge:
+A refused push to `refs/tessera/*` quotes git's words the same way for a mint, a publish and a reset:
 
 1. it takes every line of git's standard error, then each line of its standard output that starts with `!`, a refused
    ref with its reason;
@@ -233,7 +233,7 @@ plan alone says what unblocks the clone:
 
 | Case | `next:` |
 |---|---|
-| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear, `git push <remote> <head>:refs/tessera/alloc/<registry>` |
+| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear by an earlier build, `git push <remote> <head>:refs/tessera/alloc/<registry>` |
 | the remote holds no Ledger, and the `--floor` you gave is not above every other witness | `raise --floor above n, the greatest number this plan reads: tessr ledger reset <registry> --floor <a number above n> --plan`, with the options you typed |
 | no Ledger exists anywhere, or the remote's head is the one parent | `nothing to do` |
 

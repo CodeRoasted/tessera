@@ -416,7 +416,7 @@ working tree and the index included (UG-3.2 shows the refusal):
 
 - an act with `--now`;
 - `tessr sync --digest`;
-- an applied `tessr ledger reset`, `tessr ledger purge` or `tessr setup clear`;
+- an applied `tessr ledger reset` or `tessr setup clear`;
 - an applied `tessr setup converge`, or a `tessr init` that would write in a Ledger already started. A missing Ledger
   never stops `tessr init`: the validation starts it (UGD-17.7).
 

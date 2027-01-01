@@ -48,13 +48,9 @@ See: [the first hour, to back out](../../../../docs/user-guide/001-start-here.md
 
 ## 7. I want to stop using one Registry, and keep the others
 
-Retire each of its entries, then remove its tables from the configuration and land that change. Its numbers and its prefix stay taken. To free the prefix, purge the Registry afterwards: a red button.
+Retire each of its entries, then remove its tables from the configuration and land that change. Its numbers and its prefix stay taken. Declared again under its key, it goes on counting.
 
-```sh
-tessr ledger purge <registry> --plan
-```
-
-See: [when you remove a Registry from the configuration](../../../../docs/user-guide/016-changing-a-registry.md#5-dropping-a-registry), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand), [printing the purge of a Registry no longer declared](../examples/EX-027-tessr-ledger-purge.md#2-print-the-purge-of-a-registry-no-longer-declared-and-its-digest).
+See: [when you remove a Registry from the configuration](../../../../docs/user-guide/016-changing-a-registry.md#5-dropping-a-registry), [why its Ledger stays](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand).
 
 ## 8. How do I remove what `tessr setup agents` wrote?
 
@@ -64,9 +60,9 @@ See: [what setup agents writes](../../../../docs/user-guide/006-your-agent.md), 
 
 ## 9. Are the ledgers removed from my remote too?
 
-A clear removes them. Removing one Registry from the configuration does not: its Ledger stays on the remote until you purge it.
+A clear removes them. Removing one Registry from the configuration does not: its Ledger stays on the remote.
 
-See: [clearing Tessera, and what it removes](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand).
+See: [clearing Tessera, and what it removes](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [why its Ledger stays](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand).
 
 ## 10. I removed Tessera and want to come back. Do I keep my numbers?
 

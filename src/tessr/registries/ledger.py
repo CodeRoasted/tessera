@@ -1630,7 +1630,7 @@ def read_floor(git: Git, commit: str) -> Floor | None:
             raise fail("E-ALLOC-REGRESSION", ref, "the floor is malformed: a purged line names no commit the purge read",
                        "purged lines of four fields, <registry>, <deleted head>, <counter> and <commit>",
                        f"{literal(line)} in {commit}",
-                       f"restore {ref} to a floor commit this build wrote, by a push, or purge again")
+                       f"restore {ref} to a floor commit this build wrote, by a push")
         records.append((parts[0], parts[1], number, parts[3]))
     return Floor(commit, named, given, tuple(records))
 

@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from .client import Client, Located
 
 CONFIGURATION_HEX = 12
-CONFIGURED = frozenset({"adopt", "setup converge", "fix confirm", "system fetch", "ledger reset", "ledger purge",
+CONFIGURED = frozenset({"adopt", "setup converge", "fix confirm", "system fetch", "ledger reset",
                         "resolve", "registry migrate", "registry move", "setup detect", "fix renumber", "fix name",
                         "mint", "retire"})
 """The commands whose text ends with the line of the configuration they read (UGD-7.1), each by its path."""
@@ -389,9 +389,8 @@ COMMANDS = _sections((
             Command("move", "move a registry's files elsewhere, keeping every number", ("Moves a registry's files to a new folder or under a new file-name template,", "keeping every number, and writes the new storage into the working tree's", 'configuration, which takes effect once it lands on the default branch; --plan', 'prints the moves and the configuration diff, and writes nothing.')),
             Command("migrate", "rewrite a registry's documents into the declared form", ("Rewrites a registry's documents into the document form its declaration states,", "keeping every number and every section's address. It reads the configuration", 'of the working tree, whose change takes effect once it lands on the default', 'branch; --plan prints the diff and writes nothing.')),
         ), prints=False),
-        Command("ledger", "reset, purge or restore a ledger, once you type the registry's key", subcommands=(
+        Command("ledger", "reset or restore a ledger, once you type the registry's key", subcommands=(
             Command("reset", "start a registry's bindings over, never giving a number twice", ("Starts a registry's bindings over, from the evidence of every number it ever", 'granted, so that no number is given twice. A reset cannot be undone. --plan', 'prints the reset, its witnesses, its floor and its digest; the reset applies', "only with --confirm, the registry's key typed, and that digest. It reads the", "default branch's configuration. It keeps a retired number retired, and does not", 'take the global registry.')),
-            Command("purge", "delete a registry no longer declared, keeping its floor", ("Deletes the ledger of a registry no longer declared, the global registry's", 'included, and keeps a floor for each of its prefixes, so that no later registry', 'gives one of its numbers again. --plan prints the purge and its digest; it', "applies only with --confirm, the registry's key typed, and that digest.")),
             Command("restore", "return a retired entry, or a retired or released name", ('Returns a retired entry, or a retired or released name, to the holder the', 'ledger always recorded, never to another. --plan prints the act it undoes, the', 'successor it removes, the citations a name makes again and its digest. With', 'neither --plan nor --now it prints the plan and writes its line to', '.tessera/moves, which tessr sync records once it lands; with --now it writes', "the ledger at once, applied only with --confirm, the registry's key typed, and", 'that digest.')),
         ), prints=False),
         Command("kb", "export a knowledge base view; merge, verify, print or import files", subcommands=(
@@ -735,6 +734,7 @@ class _Parser(argparse.ArgumentParser):
             _refuse_before_action(self)
         except _Unread as unread:
             _refuse_debt_options(self)
+            _refuse_purge(self)
             _refuse_dash_led(self, self.words)
             _refuse_missing(self, self.words)
             _refuse_blank(self)
@@ -863,6 +863,15 @@ def _refuse_debt_options(root: _Parser) -> None:
                    "run it again without --debt, --fix, --history and --exclude: each file that holds a finding is kept as "
                    "debt; to leave a folder out, or to keep it as history (read, never judged), then add a pattern to "
                    f"citations.exclude or citations.history in {REGISTRIES_FILE}")
+
+
+def _refuse_purge(root: _Parser) -> None:
+    """Refuse `tessr ledger purge`, a command of an earlier build, whatever follows it (ADR-13.2)."""
+    parser, after = _levels(root, root.words)[-1]
+    if parser.location() == "tessr ledger" and next((word for word in after if not parser.dash_led(word)), None) == "purge":
+        raise fail("E-CLI-USAGE", "tessr ledger purge", "no command deletes a ledger: a registry that leaves the "
+                   "configuration keeps its numbers", "tessr ledger reset or tessr ledger restore", "ledger purge",
+                   "tessr explain E-CONVERGE-REMOVED")
 
 
 def _refuse_dash_led(root: _Parser, words: tuple[str, ...]) -> None:
@@ -1335,11 +1344,6 @@ def _parser() -> _Parser:
                                                              "nothing")
     cleared.add_argument("--confirm", metavar="project", help="the project's name, typed: applies the clear", kind=NONE)
     cleared.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
-    purge = commands["ledger purge"]
-    purge.add_argument("registry", help="the key of the registry no longer declared", kind=NONE)
-    purge.add_argument("--plan", action="store_true", help="print what the purge would do and its digest, write nothing")
-    purge.add_argument("--confirm", metavar="registry", help="the registry's key, typed", kind=NONE)
-    purge.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
     exported = commands["kb export"]
     exported.add_argument("view", help="the view's name, a table [views.<name>] of the policy file", kind=NONE)
     exported.add_argument("--policy", default=POLICY_FILE, metavar="file",
@@ -1794,8 +1798,6 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
         return "POST", "/v1/identity", {}
     if command == "ledger reset":
         return "POST", "/v1/reset", _reset_body(args, args.plan, args.confirm, args.digest)
-    if command == "ledger purge":
-        return "POST", "/v1/purge", _purge_body(args, args.plan, args.confirm, args.digest)
     if command == "ledger restore":
         return "POST", "/v1/restore", _restore_body(args, args.plan, args.confirm, args.digest)
     if command == "setup clear":
@@ -2057,7 +2059,7 @@ def _stdin_text(command: str, refused: str, next_action: str) -> str:
                    f"an undecodable byte at offset {exc.start}", next_action) from None
 
 
-ASKING = ("ledger reset", "ledger purge", "ledger restore", "setup clear", "kb export", "init", "setup agents",
+ASKING = ("ledger reset", "ledger restore", "setup clear", "kb export", "init", "setup agents",
           "setup declare", "setup detect", "setup converge", "draft stop")
 """The commands that may ask a person at a terminal: `_run` loads `doorlog` for them before any request, since Python
 drops an interrupt raised while it imports."""
@@ -2163,10 +2165,6 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
     if "steps" in payload:
         return _init_printed(shown_answer(payload), colour, args.verbose, printed=len(done))
     return _print(payload, command, False, colour, getattr(args, "verbose", False))
-
-
-def _purge_body(args: argparse.Namespace, plan: bool, confirm: str | None, digest: str | None) -> dict[str, Any]:
-    return {"plan": plan, "registry": args.registry, "confirm": confirm, "digest": digest}
 
 
 def _restore_body(args: argparse.Namespace, plan: bool, confirm: str | None, digest: str | None) -> dict[str, Any]:
@@ -2293,61 +2291,6 @@ def _question(prompt: str) -> str:
     of a number two files state lists (ADR-26.2.21), are left out."""
     asked = prompt.split("\n", 1)[0].strip()
     return asked[:asked.rindex(" [")] if asked.endswith("]") and " [" in asked else asked
-
-
-def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
-    """The interactive confirmation: the plan computed now, then the typed name; the engine
-    judges it and the digest."""
-    _, payload = client.request("POST", "/v1/purge", _purge_body(args, True, None, None))
-    if "error" in payload:
-        return _print(payload, "ledger purge", False, colour)
-    shown = "\n".join([_human("ledger purge", payload, colour.out), *floor_notices(shown_answer(payload), colour.out)])
-    typed = _typed_line(f"{shown}\n",
-                        colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "))
-    _, payload = client.request("POST", "/v1/purge", _purge_body(args, False, typed, payload["digest"]))
-    return _print(payload, "ledger purge", False, colour)
-
-
-def _purge_mistaken(payload: dict[str, Any], paint: _Paint) -> str:
-    """The way back from a purge made by mistake, which its plan and its landing both print (ADR-34.2.6)."""
-    return from_top(f"if this purge was a mistake: declare {payload['registry']} again and land it; then, in a clone that "
-                    f"holds this Ledger: {payload['undo']}", paint.top)
-
-
-def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
-    """The plan, or the landed purge, the way back from a purge made by mistake (ADR-34.2.6), then
-    its `next:`, the route that restarts its numbers, last."""
-    name = payload["registry"]
-    if not payload["plan"]:
-        lines = [f"purge {name}: landed", *(f"deleted {ref}" for ref in payload["deleted"])]
-        lines += [f"floor {item['prefix']} at {item['counter']}: {visible(item['ref'])} at {item['commit']}"
-                  for item in payload["floors"]]
-        if payload.get("undo") is not None:
-            lines.append(_purge_mistaken(payload, paint))
-        if payload["next"] is not None:
-            lines.append(paint.next(payload["next"]))
-        return "\n".join(lines)
-    where = f"remote {payload['remote']}" if payload["mode"] == "remote" else "local mode"
-    lines = [f"purge {name} ({where})", f"reads {payload['read']} on the default branch"]
-    item, raised = payload["ledger"], payload["raises"]
-    if item is not None:
-        lines.append(f"delete {visible(item['ref'])} at {item['head']} (counter {item['counter']})")
-    else:
-        lines.append(f"no ledger held: raise the floor to this clone's mark, {raised['head']} at counter "
-                     f"{raised['counter']}")
-    lines += [f"delete {visible(item['ref'])} at {item['commit']} (counter {item['counter']})" for item in payload["resets"]]
-    if payload["granted"] is False:
-        lines.append("no number granted: no floor written")
-    for item in payload["floors"]:
-        held = f"child of {item['parent']} (at {item['was']})" if item["parent"] else "created"
-        lines.append(f"floor {item['prefix']} at {item['counter']}: {visible(item['ref'])}, {held}")
-    lines.append(f"forgets {quantity(len(payload['forgotten']), 'row', 'rows')}"
-                 + (":" if payload["forgotten"] else ""))
-    lines += [f"  {item['id']}\t{item['state']}\t{item['locator']}" for item in payload["forgotten"]]
-    if payload.get("undo") is not None:
-        lines.append(_purge_mistaken(payload, paint))
-    lines.append(f"digest {payload['digest']}")
-    return "\n".join(lines)
 
 
 def _restore_text(payload: dict[str, Any], paint: _Paint) -> str:
@@ -3703,8 +3646,6 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return payload["identity"]
     if command == "ledger reset":
         return _reset_text(payload, paint)
-    if command == "ledger purge":
-        return _purge_text(payload, paint)
     if command == "ledger restore":
         return _restore_text(payload, paint)
     if command == "setup clear":
@@ -5987,7 +5928,7 @@ def _run(argv: list[str] | None, clients: list[tuple[str, Client]]) -> int:
             return _stop(client, args.json, colour)
         if command in ASKING and not (args.json or args.plan) and is_terminal(sys.stdin):
             import_module(".doorlog", __package__)
-        prompted = {"ledger reset": _prompted_reset, "ledger purge": _prompted_purge, "ledger restore": _prompted_restore,
+        prompted = {"ledger reset": _prompted_reset, "ledger restore": _prompted_restore,
                     "setup clear": _prompted_clear}.get(command)
         if prompted is not None and not args.plan and args.confirm is None and not args.json and is_terminal(sys.stdin) \
                 and (command != "ledger restore" or args.now):

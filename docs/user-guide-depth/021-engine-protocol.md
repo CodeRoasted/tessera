@@ -403,7 +403,6 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/confirm` | plan | | `tessr fix confirm` |
 | `POST /v1/fix` | plan | | `tessr fix [<path>…] [--plan]` |
 | `POST /v1/reset` | plan | | `tessr ledger reset` |
-| `POST /v1/purge` | plan | | `tessr ledger purge` |
 | `POST /v1/restore` | plan | | `tessr ledger restore` |
 | `POST /v1/clear` | plan | | `tessr setup clear` |
 | `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--shape] [--plan] [--verbose]` |
@@ -458,8 +457,8 @@ The request has no body, or `{"lazy_fetch": true}` (section 6.2), as `tessr stat
   (UG-12.1).
 - The undeclared refs, each with `is_ledger` and `counter`, null when it is not a Ledger. A Ledger's `status` is
   `undeclared` (no longer declared, its prefixes guarded), `empty` (it owns no number) or `refused` (convergence refuses
-  it, UGD-16.2). `prefixes` holds the prefixes its head records (UGD-17). `next` is `tessr ledger purge <key>` for an
-  `empty` Ledger, null otherwise.
+  it, UGD-16.2). `prefixes` holds the prefixes its head records (UGD-17). `next` is
+  null.
 - `copies`, when a ref holds a copy of another key's Ledger (UGD-16.2), in the order of the refs: `{"registry", "ref",
   "ledger", "counter", "of", "contained"}`. `registry` is the ref's own key, declared or not, `of` the key that the copy
   names, and `contained` whether the Ledger of that key contains the copy, false where a history cut short hides it. No
@@ -825,17 +824,13 @@ or `debt`), and these fields:
 
 Nothing is committed, staged or written to a Ledger.
 
-### 14.6. `POST /v1/reset`, `POST /v1/purge`, `POST /v1/restore` and `POST /v1/clear`
+### 14.6. `POST /v1/reset`, `POST /v1/restore` and `POST /v1/clear`
 
 `/v1/reset` takes `{"registry", "plan": bool, "include": [sha…], "floor"?, "unknown"?, "confirm"?, "digest"?}`. It
-answers the plan, or the applied reset (UGD-18). The plan's `"read"`, as a purge's and a clear's, is the commit of the
+answers the plan, or the applied reset (UGD-18). The plan's `"read"`, as a clear's, is the commit of the
 Default branch it read. Its `"kept_by_path"` holds one `{"id", "number", "path"}` for each number that only its file's
 path states. Its `"kept_twice"`, absent when there is none, holds one `{"id", "number", "path", "titles"}` for each
 number that two histories gave under different titles at one path.
-
-`/v1/purge` takes `{"registry" or "floor", "plan": bool, "forget_numbers": bool, "confirm"?, "digest"?, "forget"?}`. It
-answers the plan (refs deleted, floor refs written, rows forgotten, digest), or the applied purge as read back
-(UG-18.3).
 
 `/v1/restore` takes `{"id" or "name", "plan": bool, "now"?: true, "confirm"?, "digest"?}`. It answers one of:
 
@@ -1007,8 +1002,7 @@ The fingerprint is the id of a commit with no parent, whose tree holds one file 
 hexadecimal. It lives at `refs/tessera/identity` on the remote, or in the clone in Local mode. The first request
 creates it, and a request that loses the race to create it answers the one the remote holds. `tessr system fetch`
 and `tessr sync` fetch it with the ledgers, to `refs/tessera/fetched-identity/<remote>`, and a Scope's fetch brings
-the Scope's own. No other command writes, moves or deletes the ref: a Ledger reset, a purge and `tessr setup clear`
-keep it.
+the Scope's own. No other command writes, moves or deletes the ref: a Ledger reset and `tessr setup clear` keep it.
 
 While you draft, the request creates none: it is refused `E-DRAFT-SHARED` where the repository has none, and answers
 the fingerprint where it has one. A ref that names anything but such a commit is refused `E-ALLOC-REMOTE` and left as

@@ -107,7 +107,6 @@ if TYPE_CHECKING:
     # The migrations, the recovery verbs and `setup agents` are imported by the methods that run them, so an engine
     # start does not load them; these names serve the annotations alone.
     from ..migrations import move as moving
-    from ..recovery import purge as purging
     from ..recovery import reset as resetting
 
 T = TypeVar("T")
@@ -2862,7 +2861,7 @@ class Service:
                 undeclared.append({"registry": key, "ref": ledger.ledger_ref(key), "ledger": head,
                                    "counter": info.counter if info else None, "is_ledger": info is not None,
                                    "status": withdrawal, "prefixes": list(info.prefixes) if info else [],
-                                   "next": f"tessr ledger purge {visible(operand(key))}" if withdrawal == converge.EMPTY else None})
+                                   "next": None})
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
@@ -12878,37 +12877,8 @@ class Service:
         self._take(read)
         return landed
 
-    def purger(self, state: DesiredState) -> purging.Purge:
-        from ..recovery import purge as purging
-
-        return purging.Purge(self.git, self.runtime, state)
-
-    def purge(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger purge <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply, each
-        judging what is declared by the default branch as the remote holds it now (`_default_now`). The git floor is
-        checked before any other git call, as for `reset` (UGD-18)."""
-        from ..recovery import purge as purging
-
-        identity.check_git_version(self.git, purging.GIT_NEEDS)
-        request = purging.request_of(body)
-        _, _, branch, remote = locate_coordinate(self.git)
-        again = f"tessr ledger purge {operand(request.registry)} --plan"
-        read = self._default_now(remote, branch, again)
-        with gitio.overlaid(read):
-            state = self.desired()
-            purger = self.purger(state)
-            if plan_only:
-                return {**purger.plan(request).json, "configuration": self._configuration(state)}
-            self._shared("tessr ledger purge")
-            confirm, digest = body.get("confirm"), body.get("digest")
-            landed = purger.apply(request, None if confirm is None else str(confirm),
-                                  None if digest is None else str(digest))
-        self._take(read)
-        return landed
-
     def _default_now(self, remote: str, branch: str, again: str) -> dict[str, str | None]:
-        """The default branch `branch` of `remote` as the remote holds it now, for a red button, which deletes a Ledger once
-        its Registry is no longer declared, or releases a number once its document no longer states it (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
+        """The default branch `branch` of `remote` as the remote holds it now, for a reset, which releases a number once its document no longer states it (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
         that moves no ref and writes no `FETCH_HEAD`, and answered by the name of its remote-tracking ref, for
         `gitio.overlaid`. The clone's own view may be older than a landing that declares the Registry again or moves its files, and
         nothing is deleted or released on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
@@ -12931,7 +12901,7 @@ class Service:
 
     def _default_tip(self, remote: str, branch: str, again: str) -> str:
         """The commit `branch` stands at on `remote`, whose HEAD must name it, both asked in one `git ls-remote`, before
-        a purge, a clear or a reset reads anything else (ADR-13.2): where the HEAD names another branch than the clone
+        a reset reads anything else (ADR-13.2): where the HEAD names another branch than the clone
         records, or none that the remote holds, the answer of `branch` says nothing of the registries that are declared,
         and the button is refused `E-CONFIG-SOURCE` (`Allocator.refuse_other_default`); a remote that does not answer,
         `E-ALLOC-REMOTE`, its `next:` naming `again`. A High-water file that does not read is refused before the remote

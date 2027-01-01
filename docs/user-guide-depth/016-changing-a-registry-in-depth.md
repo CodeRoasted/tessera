@@ -338,7 +338,7 @@ Ledger stays on your remote, at `refs/tessera/alloc/<key>`. What happens next de
 |---|---|---|
 | holds an active row: an Entry minted or adopted, and not retired | refuses with `E-CONVERGE-REMOVED`, and so does every command that converges (UGD-15) | `undeclared ledger refs/tessera/alloc/decisions at counter 3` |
 | holds rows, and every one is retired, released or removed: the Registry is no longer declared | accepts it, and leaves it untouched | `ledger refs/tessera/alloc/decisions at counter 2, no longer declared (prefixes DEC)` |
-| owns no number | leaves it untouched; its prefix stays taken until you purge it | `undeclared ledger refs/tessera/alloc/design-notes at counter 0`, then `next: tessr ledger purge design-notes` |
+| owns no number | leaves it untouched; its prefix stays taken | `undeclared ledger refs/tessera/alloc/design-notes at counter 0` |
 | names another key than its ref's: a copy of that key's Ledger | leaves it untouched, and goes on | `undeclared ref refs/tessera/alloc/dec-bak: it holds the ledger of dec` |
 | is no Ledger at all | leaves it untouched | `undeclared ref refs/tessera/alloc/junk: not a Tessera ledger, left untouched` |
 
@@ -348,10 +348,10 @@ contain`. Keep such a copy until you know whose numbers it holds. `tessr mint` p
 that its clone has fetched: one pushed since is not seen, which matters only where the Ledger was set back by hand. Two
 more acts wait for a copy: the start of a missing Ledger that it names, and the taking of a prefix that it records.
 
-`tessr ledger purge dec-bak --plan` deletes nothing, and prints the way out. Where nothing would be lost, that is `git
-push --force-with-lease=<ref>:<commit> origin :<ref>`, which git refuses if the ref moved since. No command brings a
-deleted ref back. Another repository's Ledger under its own key is no copy: under a key that you do not declare, it
-stops every command that converges while it holds an active row, until `tessr ledger purge` ends it (UG-18.3).
+Where a copy stops an act, the `next:` of the refusal is the way out. Where nothing would be lost, that is `git push
+--force-with-lease=<ref>:<commit> origin :<ref>`, which git refuses if the ref moved since. No command brings a deleted
+ref back. Another repository's Ledger under its own key is no copy: under a key that you do not declare, it stops every
+command that converges while it holds an active row. UG-18.3 says what its deletion by hand costs.
 
 The refusal of an active row is located at the Ledger's ref. Its `found` lists the active ids, and its `next:` names the
 first of them. Here a mint in `wip` stops on `decisions`, which the configuration no longer declares:
@@ -379,8 +379,6 @@ $ tessr mint wip "Plan"  # exits 1
 tessr: error[E-CONVERGE-REMOVED]: refs/tessera/alloc/decisions: while converging registry decisions (not among your arguments): an undeclared registry still holds an active row; expected [registries.decisions] declared, or every row retired, found DEC-1, DEC-2, DEC-3 active.
   next: restore [registries.decisions] in .tessera/registries.toml, which keeps DEC-1; to remove decisions instead, first end each active Entry on a branch that still declares it: tessr retire DEC-1 --force; land that branch, then record it: tessr sync; once it is recorded, remove [registries.decisions]
 ```
-
-`tessr ledger purge <key>` removes a Ledger that owns no number, with no floor ref left behind (UG-18.3).
 
 A Ledger that owns a number, and whose head records no prefix, is refused with `E-CONVERGE-REMOVED` too, since its
 prefix could not be guarded. Restore the declaration, converge once so that the `record-prefix` action records the
@@ -447,16 +445,15 @@ tessr: error[E-CONVERGE-PREFIX]: registries.records.prefix: the prefix DEC is re
 
 The same guard covers every prefix another Ledger records. That includes the Global registry's prefix and the former
 prefixes of a declared Registry. It also covers a Ledger that owns no number: the refusal then ends `granted no number`.
-A
-Registry may switch back to one of its own former prefixes. To free the prefix of a Registry no longer declared, or of
-an undeclared Ledger that owns no number, purge that Ledger (UG-18.3).
+A Registry may switch back to one of its own former prefixes. The prefix of a Registry no longer declared stays taken:
+give a new Registry another one.
 
 ### 2.4. One prefix, one owner
 
 A Ledger owns a prefix when it granted a number under it, minted or adopted while that prefix was its declared one.
 
 Where two ledgers record one prefix, only an owner counts. A Ledger that records the prefix without owning it is inert
-for that prefix: its Registry is never refused for it, nor told to purge it. A Registry may keep, or take again, a
+for that prefix: its Registry is never refused for it. A Registry may keep, or take again, a
 prefix its own
 Ledger records unless another Ledger owns it.
 

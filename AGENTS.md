@@ -11,7 +11,7 @@ This repository's numbered documents are managed by Tessera (`tessr`).
 - Run `tessr check` before you commit. When a `tessr` command refuses, do what its `next:` line says.
 - Commit the file `tessr mint` writes (an entry file, or the registry file it adds a row to), on your branch; the number is already owned.
 - `tessr status` lists the registries and their counters.
-- `tessr retire`, `tessr ledger reset` and `tessr ledger purge` end or rewrite what others rely on: run them only when the human asks, `ledger reset` and `ledger purge` only with `--plan`, and show the plan to the human, who decides.
+- `tessr retire` and `tessr ledger reset` end or rewrite what others rely on: run them only when the human asks, `ledger reset` only with `--plan`, and show the plan to the human, who decides.
 - Draft, unless the human told you not to: before you mint, adopt, retire, relink or restore anything, run `tessr status`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. While you draft, nothing you run reaches what others share, and `tessr mint` prints a provisional id, `<PREFIX>-draft-<clone>-<k>`: cite it as printed.
 - While you draft, never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
 - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.

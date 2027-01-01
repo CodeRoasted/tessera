@@ -105,7 +105,7 @@ See: [Local mode, and publishing to a remote later](../../../../docs/user-guide/
 
 ## 12. What is a red button, and what does it ask of me?
 
-Four commands are red buttons: a reset, a purge, a clear and `tessr ledger restore --now`. Each prints a plan first, which writes nothing, and applies only once you type the Registry's key, or the project's name, with the digest of the plan you read. A reset cannot be undone; a purge and a clear are put back only while a clone holds what they deleted.
+Three commands are red buttons: a reset, a clear and `tessr ledger restore --now`. Each prints a plan first, which writes nothing, and applies only once you type the Registry's key, or the project's name, with the digest of the plan you read. A reset cannot be undone; a clear is put back only while a clone holds what it deleted.
 
 See: [what every red button asks of you](../../../../docs/user-guide/018-recovery-and-leaving.md#1-what-every-red-button-asks), [seeing what a reset would do, and its digest](../examples/EX-026-tessr-ledger-reset.md#2-see-what-a-reset-would-do-and-its-digest-writing-nothing).
 
@@ -115,15 +115,15 @@ In two cases: an adoption that numbered your documents wrongly, and a Ledger tha
 
 See: [when to reset](../../../../docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories), [where the next number starts](../../../../docs/user-guide-depth/018-reset.md), [seeing what a reset would do](../examples/EX-026-tessr-ledger-reset.md#2-see-what-a-reset-would-do-and-its-digest-writing-nothing).
 
-## 14. I purged the wrong Registry
+## 14. An earlier build purged the wrong Registry
 
-Declare the Registry again and land it, then run the command of the line that begins `if this purge was a mistake`, in the clone that ran it or any clone that still holds the deleted head. Its plan lists every row and ends on what puts the Ledger back. Without such a clone, the rows are gone.
+No command of this build deletes a Ledger. Where an earlier build did, declare the Registry again and land it. In a clone that still holds the deleted Ledger, `tessr check` then names the command that puts it back: its plan lists every row and ends on the push. Without such a clone, the rows are gone, and their numbers stay taken.
 
 ```sh
 tessr ledger reset <registry> --plan --include <deleted head> --floor <recorded counter>
 ```
 
-See: [a purge made by mistake: putting the Ledger back](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand), [backing up the ledgers, and putting one back](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
+See: [what a deleted Ledger costs, and what an earlier build left](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand), [backing up the ledgers, and putting one back](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
 
 ## 15. I cleared Tessera, and regret it
 
@@ -163,7 +163,7 @@ See: [drafting with provisional ids, and their order](../../../../docs/user-guid
 
 ## 19. Can I undo the last command?
 
-No: `tessr` has no undo, and each act has its own way back, or none. A number taken by mistake is never given back: retire it. A restore returns a retirement or a release; a purge and a clear are put back while a clone holds what they deleted; a reset is final. Git undoes what a command wrote into your files, before you commit. Most commands that write take `--plan`, which prints what they would do and writes nothing.
+No: `tessr` has no undo, and each act has its own way back, or none. A number taken by mistake is never given back: retire it. A restore returns a retirement or a release; a clear is put back while a clone holds what it deleted; a reset is final. Git undoes what a command wrote into your files, before you commit. Most commands that write take `--plan`, which prints what they would do and writes nothing.
 
 See: [plan before you change many files](../../../../docs/user-guide/001-start-here.md#4-the-rule-behind-most-surprises), [retiring an Entry](../../../../docs/user-guide/009-moving-replacing-ending.md#3-replacing-a-document), [what every red button asks of you](../../../../docs/user-guide/018-recovery-and-leaving.md#1-what-every-red-button-asks).
 
@@ -191,9 +191,9 @@ See: [what adopt numbers and what it refuses](../../../../docs/user-guide/002-ex
 
 ## 23. Can I close the gaps, or number a Registry again from 1?
 
-No: closing gaps is a non-goal. A number is never given twice, so a gap stays a gap, and a reset only moves forward. The one way to start a Registry's numbers again is to end it whole: retire its entries, remove it, purge it, and move the Horizon past it.
+No: closing gaps is a non-goal. A number is never given twice, so a gap stays a gap, and a reset only moves forward. To start at 1, declare another Registry, with another key and another prefix.
 
-See: [gaps, and why none is closed](../../../../docs/user-guide/010-working-in-a-team.md#2-numbers-do-not-live-on-branches), [restarting the numbers of a purged Registry](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand), [moving the Horizon](../../../../docs/user-guide/018-recovery-and-leaving.md#5-the-horizon).
+See: [gaps, and why none is closed](../../../../docs/user-guide/010-working-in-a-team.md#2-numbers-do-not-live-on-branches), [why no command deletes a Ledger](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand).
 
 ## 24. Can I repair the Ledger by hand?
 
@@ -227,9 +227,9 @@ Fetch them into a namespace of your own: they are ordinary git refs, and any clo
 
 See: [backing up the ledgers](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
 
-## 28. An agent retired, reset or purged something it should not have
+## 28. An agent retired or reset something it should not have
 
-The ways back are the same as for you: a retirement is restored, a purge is put back while a clone holds its head, and a landed reset has none. An agent's instructions tell it to ask you first, and the MCP door cannot write. Nothing else stops an agent that has a shell.
+The ways back are the same as for you: a retirement is restored, and a landed reset has none. An agent's instructions tell it to ask you first, and the MCP door cannot write. Nothing else stops an agent that has a shell.
 
 See: [what setup agents writes, and what an agent asks first](../../../../docs/user-guide/006-your-agent.md), [what the door protects, and what it does not](../../../../docs/user-guide/003-drafts-and-agents.md#2-what-drafting-guarantees-and-what-it-does-not), [what every red button asks of you](../../../../docs/user-guide/018-recovery-and-leaving.md#1-what-every-red-button-asks).
 

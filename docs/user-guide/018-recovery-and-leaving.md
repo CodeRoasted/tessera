@@ -1,7 +1,7 @@
 # UG-18 — Recovery and leaving: the red buttons
 
-Four commands change many numbers at once, or cannot be undone. Tessera calls them red buttons: `tessr ledger reset`,
-`tessr ledger purge`, `tessr ledger restore --now` and `tessr setup clear`. An agent should run none of them unless
+Three commands change many numbers at once, or cannot be undone. Tessera calls them red buttons: `tessr ledger reset`,
+`tessr ledger restore --now` and `tessr setup clear`. An agent should run none of them unless
 you ask.
 
 For an ordinary mistake, a number minted by error or the wrong document retired, read UG-9 first.
@@ -63,16 +63,24 @@ A reset cannot be undone.
 
 ## 3. Deleting a Ledger by hand
 
-<!-- replay: not run: a synopsis; a red button the replay does not press -->
+No command deletes a Ledger. When you remove a Registry from the configuration (UG-16.5), its Ledger stays, and its
+numbers, its key and its prefix stay taken. To start again at 1, declare another key with another prefix.
 
-```
-tessr ledger purge <registry> --plan
-```
+Only a person can delete a Ledger, with git: its `refs/tessera/alloc/<key>` and its `refs/tessera/reset/<key>/` refs, on
+the remote. It costs this:
 
-A purge deletes the Ledger of a Registry whose tables you removed (UG-16), and frees its prefix. Its numbers stay
-taken. A purge made by mistake is put back while a clone still holds what it deleted: declare the Registry again, land
-it, run the commands that end the line the purge printed, which begins `if this purge was a mistake`, then what its plan
-ends on. The line after it, which moves the Horizon, gives the freed numbers out again.
+- each of its numbers can be given again, to another document, and each old Citation then leads there with no warning;
+- each clone that saw the Ledger is refused `E-ALLOC-REGRESSION`, and any of them can put it back with one `y` to `tessr
+  setup converge`. To end that, each person takes a fresh clone.
+
+To erase a name that must not be public, that is not enough. The commits of the Ledger hold each title and each declared
+name. They stay in every clone, in each fork, and on the host until its owner asks for their removal. The history of
+your documents holds the name too, and you rewrite it apart.
+
+An earlier build could delete a Ledger with a purge, and left a floor, `refs/tessera/floor/<PREFIX>`, which keeps its
+numbers taken for ever. A document that states a number at or below the floor is refused `E-ADOPT-FLOOR`. While a clone
+still holds the deleted Ledger, declare the Registry again, land it, and run what the `next:` of that refusal names. If
+no clone holds it, give the document a new number.
 
 ## 4. Restore: returning a retired document or name
 
@@ -145,4 +153,4 @@ them.
 A name once given is never given to another holder, and a number neither, unless you move the Horizon past it (UG-18.5).
 
 More: `tessr explain UC-6` (a mistake in the Ledger, thirty-one questions), `tessr explain UC-7` (leaving Tessera),
-`tessr help ledger reset`, `tessr help ledger purge`, `tessr help setup clear`, `tessr help setup horizon`.
+`tessr help ledger reset`, `tessr help setup clear`, `tessr help setup horizon`.
