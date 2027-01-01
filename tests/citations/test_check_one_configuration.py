@@ -213,19 +213,21 @@ def test_a_repair_is_read_against_the_last_configuration_that_validated(world, b
     assert work.check("default").code == 0
 
 
-def test_a_repair_of_a_bump_is_read_against_the_configuration_of_the_earlier_schema(world):
+@pytest.mark.parametrize("earlier", (SCHEMA_VERSION - 1, SCHEMA_VERSION - 2), ids=("released", "never released"))
+def test_a_repair_of_a_bump_is_read_against_the_configuration_of_the_earlier_schema(world, earlier):
     # refs: AC-draft-2b4b1f-1, AC-381, AC-614
-    """The commit that lands the bump brings a defect: the last configuration that validated is of the schema before it."""
-    older = REGISTRIES.replace(f"schema = {SCHEMA_VERSION}", f"schema = {SCHEMA_VERSION - 1}")
+    """The commit that lands the bump brings a defect: the last configuration that validated, which
+    excludes the drafts, is of the schema before it."""
+    older = EXCLUDED.replace(f"schema = {SCHEMA_VERSION}", f"schema = {earlier}")
     work = Branch(world, REGISTRIES, FILES)
-    for text in (older, REGISTRIES.replace('title = "Decisions"', "title = 7")):
+    for text in (older, EXCLUDED.replace('title = "Decisions"', "title = 7")):
         work.configure(text).past_the_hook()
         work.land()
         work.branch()
-    found = work.configure(REGISTRIES).check()
-    assert (found.code, found.errors, parts(found)) == (0, [], []), found.said
+    found = work.configure(EXCLUDED.replace('"drafts/**"', '"drafts/**", "guide.md"')).check()
+    assert parts(found) == [("citations.exclude", ("guide.md",), True)], found.said
     found = work.configure(EXCLUDED).check()
-    assert parts(found) == [("citations.exclude", ("drafts/a.md", "drafts/b.md", "drafts/c.md"), True)], found.said
+    assert (found.code, found.errors, parts(found)) == (0, [], []), found.said
     assert work.commit()[0] == 0
     work.land()
     assert work.check("default").code == 0
