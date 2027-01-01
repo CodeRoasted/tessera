@@ -2232,6 +2232,7 @@ def main() -> int:
     trace_without_text()
     log = _ServingLog()
     gitio.report_late_readers(LateReaders().ended)
+    places.LEFT_TOLD[:] = [log.write]
     if args.kb is not None:
         places.TREE[:] = [args.tree]
         return serve_knowledge(Path(os.path.abspath(args.kb)), args.ready, log.serving, args.holder and Path(args.holder))

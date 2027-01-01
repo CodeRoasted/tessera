@@ -20,7 +20,7 @@ from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_fo
 from ..foundation import environment as environments
 from ..foundation import clonefiles, gitio, leftout, objectview, toml
 from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
-from ..foundation.runtime import read_bytes, remove, remove_tree, write_atomic
+from ..foundation.runtime import Scratch, discard, read_bytes, remove, remove_tree, write_atomic
 from ..foundation.opened import Misplaced, is_root, make_folder
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
@@ -122,7 +122,7 @@ def forget_failures(git_dir: Path) -> None:
     for name in clonefiles.names(root):
         record = root / name
         if name.endswith(f".git{FORMER_FAILED}") and (not clonefiles.is_folder(record) or clonefiles.is_link(record)):
-            remove(record)
+            discard(Scratch(record), wait=False)
 
 
 def store_git(path: Path, tip: str | None = None) -> Git:

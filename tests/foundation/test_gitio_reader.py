@@ -339,9 +339,11 @@ def held_scratch(monkeypatch, tmp_path) -> list[str]:
 
 
 def told_by(monkeypatch) -> list[str]:
-    """The lines that the engine's log is told of scratch paths; on Windows, another says which git starts."""
+    """The lines that the engine's log is told of scratch paths."""
+    from tessr.foundation import runtime
+
     lines: list[str] = []
-    monkeypatch.setattr(gitio, "_REPORT", [lambda line: lines.append(line) if gitio.SCRATCH_PREFIX in line else None])
+    monkeypatch.setattr(runtime, "LEFT_TOLD", [lines.append])
     return lines
 
 

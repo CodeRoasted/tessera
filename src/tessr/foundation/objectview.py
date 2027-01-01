@@ -20,7 +20,7 @@ from . import clonefiles
 from .errors import fail
 from .gitio import ALTERNATES_ENV, ELSEWHERE, read_private
 from .opened import beyond, is_root, make_folder, spot, stream
-from .runtime import extended, move, remove, remove_tree, rename, unseal_mark, unwritten, write_atomic
+from .runtime import Scratch, discard, extended, move, remove, remove_tree, rename, unseal_mark, unwritten, write_atomic
 
 FOLDER = ("tessera", "view")
 """Where a repository's views lie, under its git directory."""
@@ -105,7 +105,7 @@ def write(path: Path, files: dict[str, bytes], folders: tuple[str, ...] = ("refs
             _lay(made, files, folders)
             rename(made, extended(path))
         except BaseException:
-            _dropped(made)
+            discard(Scratch(made))
             raise
     except OSError as refusal:
         if not clonefiles.is_folder(extended(path)):
@@ -129,11 +129,6 @@ def _lay(made: Path, files: dict[str, bytes], folders: tuple[str, ...]) -> None:
     for name, data in files.items():
         make_folder((made / name).parent, parents=False)
         write_atomic(made / name, data, sync=False)
-
-
-def _dropped(made: Path) -> None:
-    if clonefiles.is_folder(made):
-        remove_tree(made)
 
 
 def current(store: Store, folder: Path | None = None) -> View:
@@ -200,7 +195,7 @@ def clear(git_dir: Path) -> None:
     for name in clonefiles.names(folder.parent):
         aside = folder.with_name(name)
         if _ASIDE.fullmatch(name) and clonefiles.is_folder(aside) and not clonefiles.is_link(aside):
-            remove_tree(aside, quiet=True)
+            discard(Scratch(aside), wait=False)
     if clonefiles.is_link(folder) or clonefiles.is_file(folder):
         remove(folder)
     elif clonefiles.is_folder(folder):
@@ -270,7 +265,7 @@ def fetching(store: Store, view: View, origin: Origin) -> Iterator[Path]:
             raise unwritten(folder / made.name, refusal) from refusal
         yield folder / made.name
     finally:
-        _dropped(made)
+        discard(Scratch(made))
 
 
 def _leading(made: Path, origin: Origin) -> bytes:
