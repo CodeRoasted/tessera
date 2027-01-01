@@ -824,10 +824,9 @@ def _was_reset(git: Git, state: DesiredState, key: str) -> bool:
     return any(ledger.ref_epoch(prefix, name) is not None for prefix in prefixes for name in git.refs(prefix))
 
 
-def _holds_a_number(git: Git, state: DesiredState, key: str, commit: str) -> bool:
-    """Whether the Ledger `key` at `commit`, whose own commits tell of no grant, may have given a number all the same."""
-    head = ledger.read_head(git, commit)
-    return head is not None and (any(row.state != ledger.RELEASED for row in head.rows) or _was_reset(git, state, key))
+def _holds_a_number(git: Git, state: DesiredState, head: ledger.LedgerHead) -> bool:
+    """Whether the Ledger at `head`, whose own commits tell of no grant, may have given a number all the same."""
+    return any(row.state != ledger.RELEASED for row in head.rows) or _was_reset(git, state, head.registry)
 
 
 def grantless_projection(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, tree: Tree,
@@ -855,15 +854,16 @@ def prefix_error(git: Git, state: DesiredState, heads: dict[str, str], key: str,
     """`E-CONVERGE-PREFIX` when the ledger `key` may not take the prefix `prefix` beside the ledgers `heads`, else None;
     `table` is the declaring table, `registries.<key>` unless named (`global` for the global registry). Another ledger
     guards each prefix it owns (`ledger.owned_prefixes`) and, where it owns none and was reset or holds a number all the same,
-    each it records, unless the ledger of `key` records that one too (ADR-1.2). Ownership is read only where another ledger records the prefix."""
+    each it records, unless the ledger of `key` records that one too (ADR-1.2). Ownership is read only where another ledger records the prefix; a ref that holds no ledger guards none."""
     recorded = ledger.recorded_prefixes(git, heads)
-    others = [other for other in sorted(recorded) if other != key and prefix in recorded[other]]
+    others = {other: head for other in sorted(recorded) if other != key and prefix in recorded[other]
+              and (head := ledger.read_head(git, heads[other])) is not None}
     if not others:
         return None
     owned = {other: ledger.owned_prefixes(git, heads[other]) for other in others}
     own = prefix in recorded.get(key, ())
-    guards = [other for other in others if prefix in owned[other]
-              or not own and not owned[other] and _holds_a_number(git, state, other, heads[other])]
+    guards = [other for other, head in others.items() if prefix in owned[other]
+              or not own and not owned[other] and _holds_a_number(git, state, head)]
     if not guards:
         return None
     table = table or f"registries.{key}"
@@ -875,7 +875,7 @@ def prefix_error(git: Git, state: DesiredState, heads: dict[str, str], key: str,
                     f"declare {key} under another prefix, then rewrite each {prefix} token to the id it means",
                     path=NOWHERE)
     owner, ref = guards[0], ledger.ledger_ref(guards[0])
-    head = None if state.declares_ledger(owner) else ledger.read_head(git, heads[owner])
+    head = None if state.declares_ledger(owner) else others[owner]
     by, then = (f"the registry {owner}, whose ledger {ref} granted its ids under it", "choose another prefix") if head is None else (
         f"the registry {owner}, no longer declared, whose ledger {ref} granted its ids",
         f"if it is that registry: declare it again in {declaring_table(owner, head)}; if not: choose another prefix")
