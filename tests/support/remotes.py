@@ -227,9 +227,11 @@ class Throttle(_Listener):
     `pause_after` bytes of one connection have come down. `paused` holds the instant (`time.monotonic()`) each pause
     began, in the order they began; `downs`, each connection's bytes coming down, as `(instant, connection, what,
     bytes)`, `what` being `received` from the server or `sent` to the client, for a failure to say which side fell
-    silent (`silences`)."""
+    silent (`silences`). With `answered`, each connection after that many is held open and given no byte."""
 
-    def __init__(self, upstream: int, chunk: int, every: float, pause_after: int | None = None, pause: float = 0.0):
+    def __init__(self, upstream: int, chunk: int, every: float, pause_after: int | None = None, pause: float = 0.0,
+                 answered: int | None = None):
+        self.answered = answered
         self.upstream, self.chunk, self.every = upstream, chunk, every
         self.pause_after, self.pause = pause_after, pause
         self.paused: list[float] = []
@@ -237,6 +239,8 @@ class Throttle(_Listener):
         super().__init__(self._proxied)
 
     def _proxied(self, conn: socket.socket) -> None:
+        if self.answered is not None and self.connections > self.answered:
+            return
         up = socket.create_connection(("127.0.0.1", self.upstream))
         self.sockets.append(up)
         for sock in (conn, up):

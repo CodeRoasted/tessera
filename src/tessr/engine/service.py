@@ -18,7 +18,7 @@ from collections import Counter
 from concurrent.futures import Future
 from contextlib import ExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
-from functools import cache, partial, wraps
+from functools import partial, wraps
 from dataclasses import dataclass, field, replace
 from itertools import islice
 from datetime import date
@@ -1207,7 +1207,7 @@ def claim_next(claimed: str) -> str:
 
 SUBMODULE = "160000 "
 """How the index's record of a submodule starts. `git mv` alone moves one: its `.gitmodules` and git directory name it too."""
-SYNC_WRITES = ("ledgers", "grants", "bound", "relinks", "landing", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
+SYNC_WRITES = ("ledgers", "grants", "bound", "relinks", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
 """The lists of a sync's plan each of whose items the apply writes."""
 
 
@@ -1255,15 +1255,6 @@ def _undelivered(entry_id: str, path: str, data: bytes, refused: OSError | Mispl
         f'in {path}, the row "{shown}"' if row else f'a file at {path} whose first line is "{shown}"', _met(refused),
         repair(f"fix the cause, then write the row expected above in {file_in_next(path)} by hand" if row
                else f"fix the cause, then write {file_in_next(path)} by hand with the first line expected above"))
-
-
-def _section_left(line: str, moved: dict[str, str]) -> str:
-    """The `section` line `line`, computed before a sync writes, with each stale Address the sync rewrites (`moved`)
-    rewritten in its target's title."""
-    old = "|".join(re.escape(token) for token in sorted(moved, key=len, reverse=True))
-    kind, source, source_title, target, title, body = line.split("\t")
-    title = re.sub(rf"(?<![A-Za-z0-9_-])({old})(?![A-Za-z0-9_-]|\.[A-Za-z0-9])", lambda found: moved[found[1]], title)
-    return "\t".join([kind, source, source_title, target, title, body])
 
 
 def _moves_conflict(line: int, source: str, target: str, verb: str = "renumber") -> TesseraError:
@@ -7209,9 +7200,9 @@ class Service:
         refs = self.allocator(state).local_view() if landed.wrote else fetched
         # note: judged before any number is granted, so what it is refused for refuses the sync whole (ADR-6.2).
         tree, heads, layout = self._act_layout(state, refs, None if made else read)
-        relinks, landing = self._branch_lines(
+        relinks = self._branch_relinks(
             state, heads if refs is fetched else self._granting_heads(state, fetched, tree), tree, layout)
-        if relinks or landing:
+        if relinks:
             self._allow_moves()
         if state.names is not None and self._planned_names(state, self.allocator(state).local_view()):
             # What a name or a grant after it is refused for is found before the first of them is pushed.
@@ -7234,8 +7225,6 @@ class Service:
             if relinks:
                 written |= {movesfile.MOVES_FILE, *self._append_moves([movesfile.relink_line(item["id"], item["path"])
                                                                        for item in relinks])}
-            if landing:
-                written |= {movesfile.MOVES_FILE, *self._append_moves(list(dict.fromkeys(item["line"] + "\n" for item in landing)))}
             moves, removed = self._record_moves(state), self._record_removals(state)
             deleted = self._delete_recorded_relinks(state) + self._delete_inert(state)
             if deleted:
@@ -7244,7 +7233,7 @@ class Service:
             if stopped is not None:
                 written.add(movesfile.MOVES_FILE)
         endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
-        return {"mappings": mappings, **({"known": known} if known else {}), "stale": stale, "relinks": relinks, "landing": landing,
+        return {"mappings": mappings, **({"known": known} if known else {}), "stale": stale, "relinks": relinks,
                 "moves": landed.relinks + moves,
                 "removed": removed, **self._waiting_moves(state, self._view(state)),
                 "acts": landed.acts, "refused": landed.refused, "bound": bound,
@@ -7690,104 +7679,27 @@ class Service:
         return self.adopt_names(list(drafted), False, {locator: provisional for locator, provisional
                                                        in drafted.values()})["names"] if drafted else []
 
-    def _branch_lines(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
-                      layout: _Layout) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
-        """The `relink` lines (`_branch_relinks`) and the landing's lines (`_branch_landing`) a sync writes on a branch
-        other than the default, for its plan and its apply alike, computed before it writes anything (ADR-6.2). The
-        `relink` lines are judged on `tree` as `layout`'s rewrites of Citations and links leave it; the landing's on
-        `tree` with the stale Citations rewritten and the `relink` lines in the moves file, each draft named by its
-        Provisional id, since another clone may take its number before the push: a line that names one is read through
-        the Ledger's `map`. A citing line that rewriting introduces again needs none: the `section` line of a stale
-        Citation it rewrites is judged on `tree` as it stands, its title written as the sync leaves it, and left
-        out where it gives a line of the moves file another target, since the branch then lands without it. Any other
-        landing's line that does so is refused `E-MOVES-CONFLICT`."""
+    def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
+                        layout: _Layout) -> list[dict[str, str]]:
+        """The `relink` lines sync writes on a branch other than the default (ADR-5.2), for its plan and its apply alike,
+        computed before it writes anything: one per entry the working tree `tree`, as `layout`'s rewrites of Citations and links
+        leave it, follows by a proven move that a squash would not follow, to a file that is not the same entry as its file
+        on the default branch or to a path that branch still holds (`check.unfollowed`), so the line lands with it; none on the
+        default branch or a detached `HEAD`."""
         if checking.checked_out_branch(self.git, state) is None:
-            return [], []
+            return []
         edits = _citation_edits(layout.stale)
-        followed = {path: rewrite(tree.shown(path), changes) for path, changes in edits.items()}
         cited = {(citation.path, citation.line, citation.start) for citation, _ in layout.edits.citations}
         cited |= {(link.path, link.destination_line, link.start) for link in layout.edits.links}
         for path, changes in layout.edits.edits.items():
-            # note: a draft's own id stays, so that a `section` line leading to the draft still finds it.
             kept = [change for change in changes if (path, change[0], change[1]) in cited]
             if kept:
                 edits.setdefault(path, []).extend(kept)
         rewritten = {path: rewrite(tree.shown(path), changes) for path, changes in edits.items()}
-        relinks = self._branch_relinks(state, heads, WorktreeTree(self.git, "worktree", tree.commit, rewritten))
-        held = tree.shown(movesfile.MOVES_FILE)
-        moves = {movesfile.MOVES_FILE: movesfile.appended(held, [movesfile.relink_line(item["id"], item["path"])
-                                                                 for item in relinks])} if relinks else {}
-        created = movesfile.MOVES_FILE if relinks and held is None else None
-
-        def judged(overlay: dict[str, bytes]) -> list[dict[str, str]]:
-            return self._branch_landing(state, heads, WorktreeTree(self.git, "worktree", tree.commit,
-                                                                   {**overlay, **moves}, created))
-
-        again = {f"{path}:{line}" for path, line, _ in cited}
-        landing = [item for item in judged(followed) if item["location"] not in again]
-        granted = cache(lambda: drafts.granted_all(state, heads))
-        lines = movesfile.read(tree, state.as_declared).through(granted)
-        if layout.stale:
-            moved = {citation.address: new for citation, new in layout.stale}
-            rewriting = {(citation.address, f"{citation.path}:{citation.line}") for citation, _ in layout.stale}
-            left = [{**item, "line": _section_left(item["line"], moved)} for item in judged({})
-                    if item["kind"] == movesfile.SECTION]
-            landing += [item for item in left if (item["address"], item["location"]) not in rewriting
-                        or self._clash(lines, item["line"], granted) is None]
-            landing = sorted({tuple(item.values()): item for item in landing}.values(),
-                             key=lambda item: (item["address"].encode("utf-8"), item["location"].encode("utf-8")))
-        self._refuse_clash(lines, [item["line"] + "\n" for item in landing], granted, "sync")
-        return relinks, landing
-
-    @staticmethod
-    def _clash(held: movesfile.Moves, line: str, granted: Callable[[], dict[str, str]]
-               ) -> tuple[movesfile.Line, movesfile.SectionMove | movesfile.Confirmation] | None:
-        """The first line of the moves file `held` that the `section` or `confirm` line `line` gives another target
-        (`movesfile.clashes`), and what `line` states; None when there is none. Both are read through the Ledgers' `map`
-        (`granted`, `movesfile.Moves.through`), `held` by its caller."""
-        for _, record in movesfile.parse(line.encode("utf-8")).through(granted).keyed_lines():
-            for other, move in held.keyed_lines():
-                if movesfile.clashes(record, move):
-                    return other, record
-        return None
-
-    def _refuse_clash(self, held: movesfile.Moves, lines: list[str], granted: Callable[[], dict[str, str]],
-                      verb: str) -> None:
-        """Refuse `E-MOVES-CONFLICT` the first of `lines`, the `section` and `confirm` lines `verb` would append to the
-        moves file `held`, that gives a line of it another target (`_clash`)."""
-        for line in lines:
-            clash = self._clash(held, line, granted)
-            if clash is not None:
-                other, record = clash
-                section = isinstance(record, movesfile.SectionMove)
-                raise _moves_conflict(other.number, record.source if section else record.address,
-                                      f'{record.target if section else record.address} titled {literal(record.target_title)}',
-                                      verb)
-
-    def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
-                        tree: WorktreeTree) -> list[dict[str, str]]:
-        """The `relink` lines sync writes on a branch other than the default (ADR-5.2): one per entry the working
-        tree `tree` follows by a proven move that a squash would not follow, to a file that is not the same entry as its
-        file on the default branch or to a path that branch still holds (`check.unfollowed`), so the line lands with it;
-        none on the default branch or a detached `HEAD`."""
-        if checking.checked_out_branch(self.git, state) is None:
-            return []
-        judgements = self._judge(state, heads, tree)
+        judgements = self._judge(state, heads, WorktreeTree(self.git, "worktree", tree.commit, rewritten))
         changes = checking.names_changed(self.git, self.index, state, judgements)
         return [{"id": item["id"], "path": item["path"]}
                 for item in checking.unfollowed(self.git, state, judgements, changes)]
-
-    def _branch_landing(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree | None = None,
-                        resolved: Callable[[identity.Verdict], bool] | None = None) -> list[dict[str, str]]:
-        """The `confirm` and `section` lines a branch's landing needs (ADR-6.2, `check.landing_lines`), judged on the
-        working tree, or on `tree`, against `heads`: none on the default branch or a detached `HEAD`. `resolved`: which
-        of the branch's own verdicts count as resolved, by default those its walk resolves or follows."""
-        if checking.checked_out_branch(self.git, state) is None:
-            return []
-        tree = tree if tree is not None else WorktreeTree(self.git, "worktree", head_commit(self.git))
-        extra = {"resolved": resolved} if resolved is not None else {}
-        return checking.landing_lines(self.git, state, tree, self._judge(state, heads, tree),
-                                      lambda: self._citation_judge(state, heads), **extra)
 
     def _record_moves(self, state: DesiredState) -> list[dict[str, Any]]:
         """Write one `record-move` commit per registry for every move proven on the default branch at the
@@ -8160,7 +8072,7 @@ class Service:
         layout = self._sync_layout(state, tree, judged)
         allocator = layout.allocator
         self._refuse_places(state, allocator, tree, layout, judged)
-        relinks, landing = self._branch_lines(state, judged, tree, layout)
+        relinks = self._branch_relinks(state, judged, tree, layout)
         grants = []
         for key, items in layout.grants.items():
             for grant, (final, number, _) in zip(items, layout.finals[key]):
@@ -8186,7 +8098,7 @@ class Service:
         plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
                 **({"bound": names} if names else {}), **({"known": layout.known} if layout.known else {}),
                 "grants": grants, "gaps": layout.gaps({key: allocator.counter(state.registries[key], judged[key]) for key in layout.finals}),
-                "relinks": relinks, "landing": landing,
+                "relinks": relinks,
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
                 **self._waiting_moves(state, heads),
                 "rewrites": _rewrites_json(layout.edits.citations),

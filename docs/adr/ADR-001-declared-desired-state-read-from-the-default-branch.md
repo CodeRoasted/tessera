@@ -412,16 +412,8 @@ about which registries exist, and so about which numbers they own.
   repository's own history is settled by a one-time pass when such code leaves. What a release has carried is kept as
   the decision on each part says, its schema by a reader (ADR-6.2).
   The code already built for pre-release states leaves, each item with its pass:
-  1. **The fallback for an unproven form step**, `citations/identity.py` (`_read_before`, `_first_form_step`, and
-     the `unproven` loop of `_verdict`). A form step the follower cannot prove breaks there like any step:
-     `E-CITE-IDENTITY` unless a confirmation or a section move covers it (ADR-8.2). **Pass:** none. Counted on
-     the default branch on 2026-11-12: since the first commit of schema 9 (2026-11-07), which is the readable boundary
-     (ADR-6.2), one first-parent commit changes a Document form or a Row form, the Lexicon's conversion (2026-11-08),
-     whose table rows hold no section Address; every earlier step lies before the boundary, where `E-CITE-HISTORY`
-     answers, and since the identity baseline declared at the default branch's tip (ADR-6.2), no step before it is
-     read at all.
-     **If the count is wrong:** a Citation across a step it missed is `E-CITE-IDENTITY`, a loud finding, never a
-     false pass.
+  1. *gone:* the fallback for a change of Document form that proved no section. A section is followed by its title
+     (ADR-6.2).
   2. **The Ledger's `confirms` record**, read by the follower (`citations/identity.py`, `head.confirms`), parsed and
      written by `registries/ledger.py` (`confirms`, `parse_confirms`, `confirms_text`) and carried through a reset
      (`recovery/reset.py`). Confirmations live in the moves file (built on 2026-11-11); this item lands

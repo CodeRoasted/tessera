@@ -88,8 +88,6 @@ _VERSION = re.compile(r"git version (\d+)\.(\d+)(?:\.(\d+))?")
 _HEADER = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) (\d+) (\d+)(?: \d+)?\Z")
 BLAME = ("-c", "diff.algorithm=myers", "-c", "diff.indentHeuristic=true", "blame", "--porcelain",
          "--no-ignore-revs-file", "--no-textconv", "--no-root")
-LANDING = "landing"
-"""The label of a judged tree read over an older commit, where a branch's landing starts (`check.landing_lines`)."""
 STALE_NEXT = "tessr fix"
 SHALLOW_NEXT = "git fetch --unshallow"
 
@@ -1505,6 +1503,11 @@ class _Step:
     document: str | None
     reader: Registry
 
+    @property
+    def form(self) -> str:
+        """The Document form that the version is read in."""
+        return form_key(self.reader.form, self.reader.slugs)
+
 
 _NO_PAGE, _NOT_TOLD = ("", "no document"), ("", "not told")
 """The entry's (path, document id) in a commit that is proven to hold no document of it, and in one where nothing tells."""
@@ -1549,7 +1552,7 @@ def _follows(entry: _Entry, steps: Sequence[_Step], at: int, answered: bool) -> 
     if steps[at].label == CHANGE and entry.timeline.extra:
         before, after = entry.timeline.extra[-1]
         follows += sorted({after[0]} | ({before[0]} if before is not None else set()))
-        if _is_form_step(steps[at - 1].reader, steps[at].reader):
+        if steps[at - 1].form != steps[at].form:
             follows.append(REGISTRIES_FILE)
     if answered:
         follows.append(moving.MOVES_FILE)
@@ -2138,10 +2141,9 @@ class CitationJudge:
 
     # -- the judgement ---------------------------------------------------------------------------------
 
-    def judge(self, tree: Tree, table: CitationTable | None = None, merging: tuple[str, ...] | None = None) -> Report:
-        """The verdict of every cited section of `tree`. `merging`: the commits of the branches a merge brings into the
-        staged or working tree, read as entering it there (`_origin`); by default the `MERGE_HEAD` commits of a merge
-        in progress, and a branch's landing step names its own tip (`check.landing_lines`)."""
+    def judge(self, tree: Tree, table: CitationTable | None = None) -> Report:
+        """The verdict of every cited section of `tree`. The `MERGE_HEAD` commits of a merge in progress are read as entering the
+        staged or working tree there (`_origin`)."""
         table = table if table is not None else self.table(tree)
         cited, judgements = self.candidates(tree, table)
         if not cited:
@@ -2153,8 +2155,7 @@ class CitationJudge:
         head_table = None
         if tree.kind in ("index", "worktree") and tree.commit is not None:
             head_table = self.table(self._beneath_tree(CommitTree, tree.commit))
-        if merging is None:
-            merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
+        merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
         self._merging = merging
         told = self.rewriting.told.tips if self.rewriting is not None else ()
         self._tips = tuple(commit for commit in (tree.commit, *merging, *told) if commit is not None)
@@ -2162,12 +2163,10 @@ class CitationJudge:
         floors = {citation: self._floor_of(tree, citation) for citation in cited}
         attributions: dict[str | None, dict[str, dict[int, str]]] = {}
         attributors: dict[str | None, Attributor] = {}
-        # note: a landing is read over an older commit than `HEAD`, which `merging` names (`check.landing_lines`).
-        tips = merging if tree.label == LANDING else (tree.commit, *merging)
         for floor in sorted(set(floors.values()) - {TREE}, key=lambda floor: floor or ""):
             attributor = Attributor(self.git, self.index, self.state.prefixes(), self.shallow, self._bound(tree, floor),
                                     self.history.descends_from)
-            attributions[floor] = attributor.at_tree(tree, table, head_table, tips,
+            attributions[floor] = attributor.at_tree(tree, table, head_table, (tree.commit, *merging),
                                                       partial(self._floored, tree, floor))
             attributors[floor] = attributor
         self._prefetch(tree, cited, judgements)
@@ -2253,7 +2252,7 @@ class CitationJudge:
         read. Where a version that this takes was not read (`leftout`), what is found is `_unsure`; with no reading, blame's
         finding stands, and a Citation that it finds nothing of is left out, of `attributed` too: nobody knows."""
         tree = sections.tree
-        if tree.commit is None or tree.label == LANDING:
+        if tree.commit is None:
             return attributed, verdicts, {}
         uncommitted = {(citation.path, citation.line) for citation, attribution, _ in attributed
                        if attribution == TREE and floors[citation] != TREE}
@@ -2354,7 +2353,7 @@ class CitationJudge:
                     alike |= {(path, number) for number, _ in held}
         with leftout.of(tree):
             report = CitationJudge(self.git, self.index, self.state, self.heads, self.judge_tree).judge(
-                tree, table.restricted(lambda citation: (citation.path, citation.line) in alike), ())
+                tree, table.restricted(lambda citation: (citation.path, citation.line) in alike))
         out: dict[tuple[str, int], frozenset[str]] = {}
         asked = {(path, line) for (path, line, _), reading in report.readings.items() if reading.question is not None}
         for (path, line, _), reading in report.readings.items():
@@ -2617,8 +2616,7 @@ class CitationJudge:
         if tree.kind in ("index", "worktree"):
             states: list[tuple[tuple[str, str] | None, Registry | None]] = [(tip_state, registry)]
             index_state, index_owner = tip_state, registry
-            # note: a landing makes one step of the branch, so the index is no step between it and the working tree.
-            if tree.kind == "worktree" and tree.label != LANDING:
+            if tree.kind == "worktree":
                 index_state, index_owner = self._state_in(registry, number, self._beneath_tree(IndexTree, tree.commit))
                 states.insert(0, (index_state, index_owner))
             committed = (self._state_in(registry, number, self._beneath_tree(CommitTree, tree.commit))
@@ -3328,10 +3326,9 @@ class CitationJudge:
         """The version that `step` makes, its titles under the form of each of `beside` that declares another one."""
         if step.document is None:
             return meaning.Version(meaning.Untold())
-        form = form_key(step.reader.form, step.reader.slugs)
-        others = {form_key(other.reader.form, other.reader.slugs): other for other in beside if other.document is not None}
-        return meaning.Version(self._page(entry, step), form=form, titles={
-            key: self._titles_beside(entry, step, other.reader) for key, other in others.items() if key != form})
+        others = {other.form: other for other in beside if other.document is not None}
+        return meaning.Version(self._page(entry, step), form=step.form, titles={
+            form: self._titles_beside(entry, step, other.reader) for form, other in others.items() if form != step.form})
 
     def _nodes_of(self, entry: _Entry, step: _Step) -> list[NodeFacts]:
         return _NO_NODES if step.document in _NO_TEXT else self.read_facts(step.document, entry.entry_id, step.reader) or _NO_NODES
@@ -3977,15 +3974,9 @@ def redeclared(former: Registry, registry: Registry) -> bool:
                                            and (former.rows != registry.rows or former.prefix != registry.prefix))
 
 
-def _is_form_step(before: Registry, after: Registry) -> bool:
-    """Whether a step whose two sides are read under `before` and `after` is a form step: two Document forms (ADR-6.2),
-    whatever the storage either declares; a relocation alone or a Row form alone is none."""
-    return form_key(before.form, before.slugs) != form_key(after.form, after.slugs)
-
-
 def _form_tag(registry: Registry) -> str:
-    """What reading a document under `registry` depends on besides its bytes: its Document form and its Row form; with
-    the Document form, every input of `_is_form_step`, so it keys the `lineage` record."""
+    """What reading a document under `registry` depends on besides its bytes, for the key of the `lineage` record: its Document
+    form and its Row form."""
     rows = registry.rows.key_text() if registry.rows is not None else ""
     return f"{form_key(registry.form, registry.slugs, row=registry.is_file)}|{rows}"
 
