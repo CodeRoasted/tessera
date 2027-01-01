@@ -16,7 +16,7 @@ from collections import Counter
 import pytest
 
 from support.interjecting import Interjecting
-from support.recording_git import by_git, recorded, recording, subcommands
+from support.recording_git import by_git, counting, recorded, subcommands
 from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, UNHOOKED, corrected, desk, left, listing, moved
 from support.world import write_lf
 
@@ -39,7 +39,7 @@ def _ordinary(here, before: int) -> Counter:
     for number in range(before):
         here.must("commit", "-q", "--no-verify", "--allow-empty", "-m", f"before {number}")
     log = by_git(here)
-    for number in range(2):  # the first starts the engine
+    for number in range(2):  # the first is not counted
         here.write({f"n{number}.md": CITING})
         here.must("add", "-A")
         write_lf(log, "")
@@ -109,7 +109,7 @@ def after_resets(world, resets: int, kind: str) -> tuple[Counter, int]:
     log = by_git(here, f"{kind}-{resets}")
     here.write({"first.md": "Its reach is DEC-2.reach.\n"})
     here.must("add", "-A")
-    here.must("commit", "-q", "-m", "the engine starts")
+    here.must("commit", "-q", "-m", "not counted")
     items = ["Alpha.", "Beta."]
 
     def work() -> dict[str, str]:
@@ -185,7 +185,7 @@ def test_who_never_rewrites_pays_nothing_whatever_the_reflog_holds(world, life):
             shutil.rmtree(here.repo / ".git/logs")
         life(here)
         log = by_git(here, f"reflog-{kept}")
-        for number in range(2):  # the first starts the engine
+        for number in range(2):  # the first is not counted
             here.write({f"n{number}.md": CITING})
             here.must("add", "-A")
             write_lf(log, "")
@@ -198,8 +198,7 @@ def test_who_never_rewrites_pays_nothing_whatever_the_reflog_holds(world, life):
 
 def relayed(here, *argv: str, prints: int | None = 0) -> tuple[list[bytes], Counter]:
     """What git's `argv` asks the engine through the hooks, and the git processes the engine starts for it."""
-    env, log = recording(here.world, "engine")
-    assert here.tessr("system", "engine", "stop").code == 0
+    env, log = counting(here.world, "engine")
     started = here.world.tessr(here.repo, "check", env=env)
     assert started.code in (0, 1), started.out + started.err
     write_lf(log, "")
@@ -296,8 +295,7 @@ def test_where_every_line_is_the_old_tips_nothing_more_is_read(world):
 
 
 def _recorded(here):
-    env, log = recording(here.world, "engine")
-    assert here.tessr("system", "engine", "stop").code == 0
+    env, log = counting(here.world, "engine")
     assert here.world.tessr(here.repo, "check", env=env).code == 0
     write_lf(log, "")
     return env, log
