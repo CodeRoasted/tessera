@@ -23,8 +23,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     is refused with the same code, never computed on the rest.
 - **Two red buttons**: `tessr ledger reset`, and `tessr ledger restore --now` (ADR-34.2.3). Drafted, a restore is no
   red button: the reviewed commit that lands its line confirms it (ADR-34.2.9). Others wait for evidence.
-- **Tessera deletes no Ledger** (RUL-103, RUL-158.4, RUL-159.1). No command deletes one, and no act frees a number
-  that one gave.
+- **Tessera deletes no Ledger** (RUL-103, RUL-158.4, RUL-159.1). No command deletes one. Once a Ledger exists, no act
+  frees a number that it gave.
   - **A Registry that leaves the configuration keeps its Ledger** (ADR-1.2). Declared again under its key, it goes on
     counting, and its retired ids resolve retired again. Its numbers never restart: a team that wants to start at 1
     declares another key with another prefix, since the same key goes on counting under a new prefix. The Horizon frees
@@ -36,7 +36,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     its prefix (below). Another key over a kept Ledger that gave a number is refused, and gives none (ADR-1.2).
   - **Deleting a Ledger by hand.** Only a person can, with git: its `refs/tessera/alloc/<key>` and its
     `refs/tessera/reset/<key>/` refs, on the remote. No line that `tessr` prints gives that command, `tessr explain`
-    included: this record and the User guide alone say it. The price:
+    included: this record and the User guide alone say it. A copy of a Ledger under another name is not one: the refusal
+    that it causes prints its deletion, and one that stops nothing may stay (ADR-1.2). The price:
     - every number of that Ledger can be given again, to another document, and each Citation of an old one then leads
       there in silence;
     - each clone that saw it is refused `E-ALLOC-REGRESSION`, and any of them can put it back with one `y` to `tessr
@@ -48,7 +49,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       documents' own history holds the name too, and is rewritten apart.
     - **A Registry declared by mistake** needs none of this. Once it has given a number, its key and its prefix stay
       taken: withdraw it, and declare the right one under another key and another prefix. If it gave none, its prefix is
-      free (ADR-1.2).
+      free: declare it under the right key (ADR-1.2).
   - **What breaks if this is wrong.** A deleted Ledger takes with it every retirement, every successor and every name,
     and the numbers that were given and never landed. A record left in its place holds a counter alone. Each reader
     must then judge an old mark by that counter, and a record that is missing, unreadable, lower than a mark or not yet
@@ -189,10 +190,13 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **An installation starts from the last configuration, if there was one.** Where neither the working tree nor the
     Default branch has a configuration, and that branch's first-parent history held one, `tessr init` and `tessr setup
     declare` are refused `E-INIT-EXISTS`, exit 1: `main held a configuration until <12 hex>, and its ledgers go on from
-    it`, `next: read it: git show <C>:.tessera/registries.toml; then put the files of .tessera back as that commit held
-    them`, C the last commit that held it, in full. Putting them back writes in the user's files, so it is said in words
-    (RUL-167.2). Put back, or written by hand, it is changed as any configuration is. Where the clone's history is cut,
-    nothing tells, and the two are refused `E-RESOLVE-SHALLOW`, `next: git fetch --unshallow`.
+    it`, `next: put the files of .tessera back as that commit held them; its configuration is printed by: git show
+    <C>:.tessera/registries.toml`, C the last commit that held it, in full. Putting them back writes in the user's files,
+    so it is said in words (RUL-167.2). Put back, or written by hand, it is changed as any configuration is.
+    - **Where the clone's history is cut** and shows no configuration, the refs tell. Where the remote, or this clone in
+      Local mode, holds none under `refs/tessera/`, no number is there to go on from, and the two answer as in a new
+      repository. Where it holds one or does not answer, they are refused `E-RESOLVE-SHALLOW`, `next: git fetch
+      --unshallow`.
     - **A configuration of an older schema**, put back, is refused `E-CONFIG-SCHEMA` by each command, as in any
       repository that an upgrade reaches (ADR-1.2). The user makes the bump that this refusal names, by hand, in the
       same commit. The Ledgers have no schema of their own to bring up: each registry's key and prefix alone tie it to
@@ -223,11 +227,14 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       there. No mint gives such a number, but a file that states it is adopted, whoever's it is. While a clone holds the
       head that the witness lists, the way back of ADR-34.2.6 brings each row back.
   - **An old mark is dropped where a record covers it**, so a clone that slept through a purge or a clear is not
-    refused. A record covers a mark of a Registry at counter C where a `purged` line of that Registry holds C or more, or
-    where the witness lists its Ledger deleted at the mark's head or after it, or lists it deleted and holds C or more
-    for every prefix that the mark's Ledger records. The line's counter is taken, never the floor's, since the purge of
-    another Registry can raise one prefix's floor alone. The clone need not hold the heads, but for the last case, where
-    the mark's head says which prefixes it recorded.
+    refused. A record covers a mark of a Registry where it lists the Ledger of that Registry deleted at the mark's head or
+    after it, or where, for each prefix that the mark's Ledger records, it holds the mark's counter or more: a `purged`
+    line of that Registry in the prefix's floor, or the prefix's line in a witness that lists that Ledger deleted. The
+    line's counter is taken, never the floor's, since the purge of another Registry can raise one prefix's floor alone.
+    The mark's head says which prefixes its Ledger recorded. Where the clone no longer holds it, or where it records
+    none, only a record that lists that head covers the mark.
+    - **What breaks if this is wrong.** `plan` is purged at `PLN-7`, then starts again under `QRS`. Its Ledger goes back
+      from `QRS-2` to `QRS-1`. The old line drops the mark at 2, and the next mint gives `QRS-2` again.
   - **Any other mark is the mark of a lost Ledger** (ADR-2.2). Where no Ledger stands, `tessr setup converge` asks a
     person, and puts back the head that the clone saw, whether or not the configuration declares the Registry. Where
     another history stands, the reset joins both.
@@ -237,8 +244,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     every command that writes nothing, go on without a word. A name under `floor/` that is no prefix is not read. On
     a disk that folds case, git may keep one file for `floor/pln` and `floor/PLN`: whoever pushes the first by hand can
     hide the second.
-  - **A Ledger that gave numbers never takes a prefix that a floor holds** (`E-CONVERGE-PREFIX`, `next: choose another
-    prefix`), since its own numbers would read as the purged ones.
+  - **A Ledger that gave numbers never takes a prefix that an old record counts**, a floor or the witness
+    (`E-CONVERGE-PREFIX`, `next: choose another prefix`), since its own numbers would read as the old ones.
   - **Records of Local mode are published at the greater counter** when a remote is declared, before any Ledger starts.
     A floor that the remote lacks goes as it stands. Where the remote has one that lacks one of its `purged` lines, a
     child of the remote's goes, without force: the lines of both, the greater counter. The witness is joined so by its
@@ -251,9 +258,14 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     newer clone started stands above the floor from its first commit (ADR-2.2), and both count from it. So take every
     clone to this build before a Registry is declared again on a purged prefix. Between a purge by such a clone and its
     undo, ADR-2.2 has its own limit.
+  - **Stated limit: a count that an earlier build's clear forgot.** That clear deleted each floor that the Horizon had
+    passed, and kept its counter nowhere. So after a purge, a move of the Horizon and a clear, no ref says what `PLN`
+    gave, and its next Ledger starts at 1. No build can read what is gone. The question that precedes each new Ledger
+    says that a new one gives its numbers again, and the owner who remembers `PLN-7` raises `counter_start` first
+    (ADR-2.2).
   - **What is proved.** `models/number-endings` lets clones of an earlier build purge and clear at any moment, and
-    `models/no-ledger-deleted` adds a second key, an upgrade and a Horizon moved before it. Each says in its heading what
-    it leaves out.
+    `models/no-ledger-deleted` adds a second key and prefix, an upgrade, and a Horizon moved before it. Each says in its heading
+    what it leaves out.
   - **What breaks if this is wrong.** With a floor that a later Horizon frees, the ruling is false for the
     repositories that have one. With the records turned into Ledgers once and no longer read, a clone of an earlier build
     that purges afterwards frees the numbers.

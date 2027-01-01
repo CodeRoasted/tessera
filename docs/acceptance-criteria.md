@@ -2676,8 +2676,8 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
   reports nothing for it;
 - an undeclared Ledger that gave no number guards nothing. With a registry `idle` (prefix `IDL`) declared, converged
   with an empty Ledger and then removed, a commit switching `adr` to `IDL` passes `check --tree staged`, and once landed
-  converges with one `record-prefix adr` action. A Ledger gave none when it holds no commit beyond its first, no row and
-  no `refs/tessera/reset/<key>/*` ref. Any other undeclared Ledger refuses that switch, `E-CONVERGE-PREFIX` at
+  converges with one `record-prefix adr` action. An undeclared Ledger guards the prefixes it owns (below) or, if it
+  owns none and was reset (`refs/tessera/reset/<key>/`), all it records. It refuses it, `E-CONVERGE-PREFIX` at
   `registries.adr.prefix`, by `check`, `tessr setup converge` and `tessr mint adr`: `the prefix <PREFIX> is recorded by
   the registry <key>, no longer declared, whose ledger refs/tessera/alloc/<key> granted its ids`, `next: if it is that
   registry: declare it again in [registries.<key>]; if not: choose another prefix`, and no Ledger is written;
@@ -2744,16 +2744,20 @@ holds `counter` 7 and one `purged` line, `plan\t<head>\t7\t<P>`, P a commit of t
   `plan` declared again adopts it as `PLN-3`, and the next mint gives `PLN-8`. Before that, a move of the Horizon past
   the removal of `docs/plan/PLN-5.md` names 5 for `docs/plan` (AC-352).
 - **A clone that slept.** A clone whose mark for `plan` is at counter 5 or 7 fetches: the mark is dropped, exit 0, and
-  no line names `refs/tessera/alloc/plan`. It is so where the clone holds neither head, where the mark's head is on
-  another history of `plan`, and where the witness covers it in place of the floor.
+  no line names `refs/tessera/alloc/plan`. It is so where the clone does not hold the deleted head, where the mark's head
+  is on another history of `plan`, and where the witness covers it in place of the floor. Where the mark's own head is
+  gone from the clone, it is dropped only if a record lists that head.
+- **A Ledger that began after the purge.** `plan` is declared again under `QRS`, and gives `QRS-1` and `QRS-2`. Its ref
+  is then set back to `QRS-1`. In the clone that gave `QRS-2`, the fetch is refused `E-ALLOC-REGRESSION` and no mint
+  gives `QRS-2` again: the floor of `PLN` covers no mark of a Ledger that records `QRS`.
 - **A mark above the record.** With the mark at 9, which no record covers, the fetch is refused `E-ALLOC-REGRESSION`,
   and the mark is kept. Where no Ledger of `plan` stands, `tessr setup converge` asks, and with `y` puts back the head
   at 9, whether the configuration declares `plan` or not. Where another history stands, the `next:` is the plan of a
   reset that joins both. A mark of a Registry that no `purged` line names is not covered, whatever the counter of the
   floor.
 - **A Ledger that gave a number never takes `PLN`.** `adr`, which gave `ADR-1`, changes its prefix to `PLN`: refused
-  `E-CONVERGE-PREFIX` at the floor's ref, its `next:` `choose another prefix`. A Registry that gave none takes it, and
-  its first mint gives `PLN-8`.
+  `E-CONVERGE-PREFIX` at the floor's ref, its `next:` `choose another prefix`. So it is at `refs/tessera/cleared` where
+  the witness alone counts `PLN`. A Registry that gave none takes it, and its first mint gives `PLN-8`.
 - **A record that does not read.** The floor's ref is pushed to a commit that is no floor, then to a floor whose
   `prefix` reads `ADR`; then the witness to a commit with no `counters`. Each time, `tessr setup converge` of a Registry
   that declares `PLN`, a mint and an adoption into it, and a sync that gives it a number, with and without `--plan`, are
@@ -2817,6 +2821,16 @@ whose Ledger also records its former prefix `DEC`:
   `refs/tessera/alloc/adr`; `adr` switching back to `DEC` is accepted;
 - a declared registry `empty` whose Ledger has granted no number, switching to `PLN`, converges with one
   commit recording `PLN` and counter 7, and its first mint returns `PLN-8`.
+
+**A prefix put on the wrong folder.** A registry `wrong` declares `TSK` and converges, with no number given. Its table then
+goes, or takes another prefix, and a new registry `tasks` declares `TSK` on the right folder, in one commit. It converges,
+and its first mint returns `TSK-1`, whether `wrong` is still declared or not.
+
+**The read-back judges the prefix.** `adr` takes the prefix `IDL` of an empty registry `idle`, whose table goes, and gives
+`IDL-1`. A clone that has not fetched that still declares `idle`, and its mint in `idle` reaches the remote just after. The
+mint is refused `E-CONVERGE-PREFIX`, exit 1. It prints no id and writes no file, and its Ledger's last commit releases the
+number. `tessr mint adr` then gives `IDL-2`, and no clone is refused. Where that clone is stopped before the release,
+`adr` and `idle` are the two owners of AC-129.
 
 ## AC-133 — A Ledger that granted no number purges with nothing to keep
 
@@ -6766,7 +6780,7 @@ In a repository with no engine running, on whichever Python version runs the tes
   of `system mcp`, `system engine` and `system index`, one line per action, six spaces, the name padded to the longest
   of them, two spaces and the line its `-h` prints under `actions:`, so that every command with an entry in the examples
   registry is a line of it; no line of it is longer than 79 characters;
-- each of the 19 commands and 34 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
+- each of the 19 commands and 33 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
   the line `tessr help --all` lists for it;
 - `tessr setup`, `tessr registry`, `tessr ledger`, `tessr kb`, `tessr system`, `tessr system engine` and `tessr system
   index`, each alone, print on standard output the bytes the same words followed by `-h` print, exit 0, and start no
@@ -9095,14 +9109,15 @@ and `CLAUDE.md` holds a line of the user's outside Tessera's block.
 - **An installation starts from the last configuration.** Once the clear has landed, `tessr init`, with `--defaults` and
   without, and `tessr setup declare docs/notes --key notes --prefix NOTE`, in either clone and in a new one, are refused
   `E-INIT-EXISTS`, exit 1, and write nothing: `main held a configuration until <12 hex>, and its ledgers go on from it`,
-  `next: read it: git show <C>:.tessera/registries.toml; then put the files of .tessera back as that commit held them`,
-  C the last commit that held it. The `git show` runs as printed, from a subfolder too. Once they are put back and
+  `next: put the files of .tessera back as that commit held them; its configuration is printed by: git show
+  <C>:.tessera/registries.toml`, C the last commit that held it. The `git show` runs as printed, from a subfolder too. Once they are put back and
   landed, `tessr setup converge` has no action on a Ledger. Where that configuration is of an older schema, each command
   then gives the `E-CONFIG-SCHEMA` that it gives in any repository not yet upgraded, and after the bump that this
   refusal names, the rest of this clause holds. Then `ADR-3` is retired, `ADR-4` removed and each name bound, as before;
   `tessr mint adr "Six"` gives `ADR-6`; and `tessr mint plan "Four"` gives `PLN-4`. In a clone of depth 1, both are
-  refused `E-RESOLVE-SHALLOW`, `next: git fetch --unshallow`. In a repository that never held a configuration, both
-  answer as before.
+  refused `E-RESOLVE-SHALLOW`, `next: git fetch --unshallow`, and so where the remote does not answer. In a repository
+  that never held a configuration, both answer as before, in a clone of depth 1 too, since the remote holds no ref of
+  Tessera's (AC-394).
 - **The start never goes back.** Once the clear has landed and before any installation, a branch forked before it, whose
   configuration has its start at an ancestor of S1, is merged into `main`. `tessr check` of the merge and the commit
   hook refuse it `E-CHECK-START`, `found` naming that ancestor and S1, `next: tessr fix`, after which the check passes
