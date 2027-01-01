@@ -493,6 +493,9 @@ def test_init_refuses_the_key_and_the_prefix_that_a_copy_takes(world):
     undeclared(s)
     for key, commit in (("dec-bak", s.head), ("dec", None), ("rulings", None)):
         s.put(key, commit)
+    never = world.git(s.remote, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit-tree", "-m",
+                      "a history that never held a configuration", "main^{tree}")
+    world.git(s.remote, "update-ref", "refs/heads/main", never)
     repo = s.clone("new")
     world.git(repo, "fetch", "-q", "origin", f"+{ALLOC}*:refs/tessera/fetched/origin/*")
     result = at_a_console(world, repo, "init", typed="\n\ny\ndec-bak\nplans\nDEC\nPLAN\n\n\n")
