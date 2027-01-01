@@ -9,6 +9,7 @@ import json
 
 import pytest
 
+from support.asked import told
 from support.exchanged import (ADOPTING, REGISTRIES, SUBJECTS, UNTITLED, Names, at, beside, document, hooked, new_text,
                                own, plan, relink, title_of, unnumbered)
 from tessr.foundation.errors import TesseraError
@@ -196,7 +197,8 @@ def test_where_neither_file_has_a_title_the_line_holds_and_the_question_stands_a
         f"if it is a new document: {plan('old')}")}
     if own_file == "old":
         names.untyped(5)
-        assert plan("fresh") in names.lines()[UNREGISTERED, at("fresh")], names.lines()
+        assert [(path, plan("fresh") in line) for path, line in told(names.answer())] == [(at("fresh"), True)], \
+            "main holds a file at that name, so the page is told and not refused (ADR-8.2)"
         page = adopted(names, "fresh", "spare")
         assert relink(5, "old") in names.lines()[UNBOUND, at("fresh")], names.lines()
         names.run(relink(5, "old"))
