@@ -17324,8 +17324,8 @@ an older commit. The wanted ones come from a clone that holds every object.
   <guide>`.
 - **Each command that gives a number or writes** is refused so there, though nothing it reads is lacking: `tessr mint`,
   `adopt`, `sync`, `fix`, `draft stop --plan` and the plan of a reset. No Ledger ref and no file changes.
-- **A command that only reads**, `brief`, `find` or `status`, answers there as in a whole clone, or is `E-GIT` with that
-  same line. With a damaged pack, its `next:` is that of a damaged store.
+- **A command that only reads**, `brief`, `find` or `status`, answers as in a whole clone, or is `E-GIT` with that same
+  line. With a damaged pack, its `next:` is that of a damaged store.
 - **The line elsewhere.** It works from a linked worktree with a commit of its own. Of two remotes with a filter, the
   next run names the second, and nothing is lacking after both lines. With that remote gone and its filter unset,
   `check` answers, or is `E-GIT`.
