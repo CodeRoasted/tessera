@@ -1572,6 +1572,9 @@ before the step, the title now, and the body hash before the step.
   asks, first merge the Default branch into your branch.
 - It holds for every Citation of A, in every tree that holds the line, whoever wrote the Citation. It names no commit,
   so it outlives a rebase, a squash and a later edit of the section.
+- **One answer serves one question.** When two changes of A are asked about, or one change from two versions, the Citations
+  may mean two sections, and both commands refuse. On each line that means what A holds now, add a word that no such line
+  holds. On each other line, cite the section it meant, or take the Citation out.
 - The answers that one version brings are read one after the other: `Two` to `Three`, then `Three` to `Four`, cover one
   step from `Two` to `Four`. Where they lead to two places, in the page or out of it, that version does not answer.
 - **It counts only where the page holds the title once.** When two sections share the title that you confirm, `tessr fix
