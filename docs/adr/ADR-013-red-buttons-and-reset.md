@@ -197,6 +197,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       Local mode, holds none under `refs/tessera/`, no number is there to go on from, and the two answer as in a new
       repository. Where it holds one or does not answer, they are refused `E-RESOLVE-SHALLOW`, `next: git fetch
       --unshallow`.
+    - **Where the Default branch still holds one**, `tessr init` drafts with no Horizon in a tree that has none. `tessr
+      check` refuses that tree `E-CHECK-START`, `next: tessr fix`, which writes the start back (ADR-6.2).
     - **A configuration of an older schema**, put back, is refused `E-CONFIG-SCHEMA` by each command, as in any
       repository that an upgrade reaches (ADR-1.2). The user makes the bump that this refusal names, by hand, in the
       same commit. The Ledgers have no schema of their own to bring up: each registry's key and prefix alone tie it to
@@ -262,6 +264,9 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     gave, and its next Ledger starts at 1. No build can read what is gone. The question that precedes each new Ledger
     says that a new one gives its numbers again, and the owner who remembers `PLN-7` raises `counter_start` first
     (ADR-2.2).
+  - **Stated limit: after such a clear, a start set back past the gate stays.** The hook and the pull request's check
+    refuse it. Once it has landed, no Ledger records the newer one, and `tessr check --tree default` passes. No number is
+    given again, since an older start reads more history and the witness still counts.
   - **What is proved.** `models/number-endings` lets clones of an earlier build purge and clear at any moment, and
     `models/no-ledger-deleted` adds a second key and prefix, an upgrade, and a Horizon moved before it. Each says in its heading
     what it leaves out.
