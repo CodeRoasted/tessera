@@ -206,18 +206,18 @@ def taken_before(world: World, *, bound: bool) -> Path:
     return repo
 
 
-def test_a_key_taken_before_the_rule_is_given_up_with_its_prefix(world):
+def test_a_key_taken_before_the_rule_is_given_up_and_its_prefix_which_gave_no_number_is_free(world):
     # refs: AC-623, ADR-1.2
     repo = taken_before(world, bound=False)
     redeclared(world, repo, names("dec"), names("names"))
-    assert [error["code"] for error in staged(world, repo)] == ["E-CONVERGE-PREFIX"]
+    assert staged(world, repo) == []
     landed(world, repo)
-    before = world.remote_refs(world.root / "remote.git")
-    converged = world.tessr(repo, "setup", "converge", "--json")
-    assert converged.code == 1 and converged.error()["code"] == "E-CONVERGE-PREFIX", converged.out
-    assert world.remote_refs(world.root / "remote.git") == before
-    redeclared(world, repo, names("names"), names("names", "WORD"))
-    assert first_name(world, repo, "names") == "WORD-1"
+    before = ledger(world, repo, "dec")
+    assert first_name(world, repo, "names") == "NAME-1"
+    assert ledger(world, repo, "dec") == before
+    redeclared(world, repo, OTHER, OTHER + DEC.replace("registries.dec", "registries.more").replace("docs/dec", "docs/more"))
+    [error] = staged(world, repo)
+    assert error["code"] == "E-CHECK-LEDGER" and "E-CONVERGE-PREFIX" in error["found"] and "alloc/dec" in error["found"], error
 
 
 def test_a_ledger_that_binds_a_name_is_the_global_registrys_whatever_it_held_before(world):
