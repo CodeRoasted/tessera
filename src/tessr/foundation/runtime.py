@@ -170,12 +170,18 @@ def is_terminal(stream: Any) -> bool:
     return bool(kernel32.GetConsoleMode(msvcrt.get_osfhandle(stream.fileno()), ctypes.byref(mode)))
 
 
+@deal.ensure(lambda folder, result: folder / HIGH_WATER_FILE not in result, message="the High-water marks survive a clear")
+def forgotten(folder: Path) -> list[Path]:
+    """What a clear deletes of `folder`, a clone's runtime state: all but its High-water marks, which the Ledgers outlive."""
+    return [path for path in folder.iterdir() if path.name != HIGH_WATER_FILE]
+
+
 def forget_all_but_marks(folder: Path) -> None:
-    """Delete everything under `folder`, a clone's runtime state, but its High-water marks, which the Ledgers outlive."""
-    for path in folder.iterdir():
+    """Delete what a clear deletes of `folder` (`forgotten`)."""
+    for path in forgotten(folder):
         if path.is_dir() and not path.is_symlink():
             remove_tree(path)
-        elif path.name != HIGH_WATER_FILE:
+        else:
             remove(path)
 
 

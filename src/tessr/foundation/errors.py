@@ -199,7 +199,7 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "tessr init --preset runs in a repository whose working tree already holds "
-         ".tessera/registries.toml."),
+         ".tessera/registries.toml, or an installation starts where the Default branch once held one."),
         "docs/user-guide/001-start-here.md#2-the-first-minutes"),
     "E-INIT-EMPTY": Code(
         EXIT_REFUSED,

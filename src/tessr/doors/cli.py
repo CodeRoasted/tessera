@@ -2340,22 +2340,6 @@ def _restore_text(payload: dict[str, Any], paint: _Paint) -> str:
     return "\n".join([*lines, *_drafted_lines(payload), *(paint.next(command) for command in payload["next"])])
 
 
-HORIZON_HEX = 12
-FURTHER = "to move it further: tessr setup horizon <commit>"
-
-
-def _newest_horizon(payload: dict[str, Any]) -> list[str]:
-    """A first draft's horizon line (ADR-6.2): the newest `[horizon] start` ever declared, which it wrote."""
-    start = payload.get("horizon")
-    return [] if start is None else [f"horizon: {start[:HORIZON_HEX]}, the newest ever declared on "
-                                     f"{payload['default_branch']}"]
-
-
-def _further(payload: dict[str, Any]) -> list[str]:
-    """What a first draft that wrote a horizon prints before its `next:` (ADR-6.2): how to move it further."""
-    return [] if payload.get("horizon") is None else [FURTHER]
-
-
 def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
     """The plan computed now, then the one question; the engine judges the answer (ADR-13.2)."""
     _, payload = client.request("POST", "/v1/clear", {"plan": True, "question": True})
@@ -3324,7 +3308,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         debt = payload.get("debt")
         unjudged_debt = debt is not None and not debt["computed"]
         lines = [*([] if unjudged_debt else _debt_lines(debt, False)), *(f"drafted {path}" for path in payload["files"]),
-                 f"default branch: {payload['default_branch']}", *_newest_horizon(payload)]
+                 f"default branch: {payload['default_branch']}"]
         for proposal in payload["proposals"]:
             if not proposal["declared"]:
                 lines.append(_undeclared_line(proposal))
@@ -3353,7 +3337,6 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines.extend(_debt_lines(debt, False) if unjudged_debt else ())
         lines.extend(_numbering_line(item) for item in payload.get("numbering", ()))
         if payload["next"] is not None:
-            lines.extend(_further(payload))
             lines.append(paint.next(payload["next"]))
         return "\n".join(lines)
     if command == "setup detect":
@@ -3373,7 +3356,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         unread = any(item["commit"] is not None for item in payload.get("unread_files", ()))
         lines = [horizon_notice(item, paint) for item in payload["frees"]]
         if unread or not lines:
-            lines.append(f"the horizon {payload['start'][:HORIZON_HEX]} " + (
+            lines.append(f"the horizon {payload['start'][:12]} " + (
                 "may leave unread a number that a version not read states" if unread else
                 f"{'would leave' if payload['plan'] else 'leaves'} no number unread"))
         lines.extend(f"{'carried' if payload['written'] else 'would carry'} debt: {item['from']} -> {item['to']}"
@@ -3388,7 +3371,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "setup declare":
         declared = payload["declared"]
         lines = [f'{"would declare" if payload["plan"] else "declared"} {declared["key"]} at {declared["path"]}: '
-                 f'prefix {declared["prefix"]}, title "{declared["title"]}"', *_newest_horizon(payload),
+                 f'prefix {declared["prefix"]}, title "{declared["title"]}"',
                  payload["diff"].rstrip("\n"),
                  *(wire.debt_growth_line(item) for item in payload["grown"]),
                  *_debt_lines(payload["debt"], payload["plan"])]
@@ -3406,7 +3389,6 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         hooks = payload.get("hooks")
         if hooks is not None:
             lines.append(_text("setup hooks", {**hooks, "next": None}, paint))
-        lines.extend(_further(payload))
         if payload["next"] is not None:
             lines.append(paint.next(payload["next"]))
         return "\n".join(lines)
@@ -5045,7 +5027,7 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
         print(colour.errors(rendered(payload["error"], "tessr init")), file=sys.stderr)
         return payload["exit"]
     if landing:
-        print("\n".join([*_further(steps[0]["answer"]), colour.out.next(payload["next"])]))
+        print(colour.out.next(payload["next"]))
         return EXIT_OK
     for item in payload.get("not_adopted", ()):
         if item.get("included"):

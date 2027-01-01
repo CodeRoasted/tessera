@@ -43,9 +43,9 @@ from ..documents import address as grammar
 from ..config import debt as owed, wildmatch
 from ..config import detect
 from ..config.changes import PLACE_KEYS, Change, changed, relocated_keys
-from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, CANDIDATES_NUMBERED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DefaultUnlocated, DesiredAbsent, DesiredElsewhere, DesiredRefused,
+from ..config.config import (ASK_SECONDS, CANDIDATES_ALL, CANDIDATES_NAMED, CANDIDATES_NUMBERED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DefaultUnlocated, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
-                             GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state, fetch_coordinate,
+                             GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, cleared_on, coordinate_state, fetch_coordinate,
                              checked_out, checked_remote, fetch_and_record_next, SET_UP, bringing, declared_line, drafted_line, head_pointers, head_ref, recorded_head, source_ref,
                              hook_reading, remote_empty, unfetched_refusal,
                              worktree_pointers,
@@ -900,8 +900,6 @@ class _Decided:
     """What the questions read of the tree (ADR-26.2.26), which detection and the reports read again, read once."""
     commit: str | None = None
     """The default branch's commit, None while it has none."""
-    horizon: str | None = None
-    """The `[horizon] start` the head holds, the newest ever declared (ADR-6.2), None when none ever was."""
     roots: tuple[dict[str, Any], ...] = ()
     """The reports of the numbered records at the repository root no Registry is drafted at (`_root_reports`), one per
     prefix their names state: none when it holds none, or when their one prefix's Registry is drafted there."""
@@ -10962,6 +10960,7 @@ class Service:
             self._declares_something()
             return {"drafted": False, "path": REGISTRIES_FILE}
         if answers is None and not plan and not defaults:
+            self._draft_header(*self._draft_defaults())
             raise init_ask_refusal(preset)
         given = _Answers(None if plan or defaults else answers)
         decided = self._decide(preset, given)
@@ -10974,7 +10973,7 @@ class Service:
             text, debt = self._draft_debt(text, decided.branch)
         numbering = self._draft_numbering(text) if text is not None and toml.loads(text).get("registries") else []
         told = {"files": [], "preset": preset, "remote": decided.remote, "default_branch": decided.branch,
-                "proposals": proposals, "horizon": decided.horizon, "numbering": numbering,
+                "proposals": proposals, "numbering": numbering,
                 "held": [item.to_json() for item in decided.held],
                 **({"one_document": alone} if (alone := _one_document(decided)) else {}),
                 **({"debt": debt} if debt is not None else {})}
@@ -11083,7 +11082,7 @@ class Service:
         derived_scope = self._derived_scope(remote)
         scope = answers.ask(f"Scope [{derived_scope}] (from {remote}'s URL)", derived_scope, declaring.scope_problem) \
             if derived_scope is not None else None
-        header, branch, checked_out, horizon = self._draft_header(name, remote, scope)
+        header, branch, checked_out = self._draft_header(name, remote, scope)
         if preset is not None:
             header += "\n" + resources.files("tessr.config").joinpath(
                 f"presets/{preset}/{Path(REGISTRIES_FILE).name}").read_text("utf-8")
@@ -11212,7 +11211,7 @@ class Service:
             beside = bool(folders) and not fallback
             declined = declined or not fallback
         return _Decided(header, remote, branch, checked_out, folders, chosen, excluded, declined, fallback,
-                        answers.given is not None, readings, commit, horizon, tuple(roots), frozenset(judged),
+                        answers.given is not None, readings, commit, tuple(roots), frozenset(judged),
                         tuple(single_held), beside)
 
     def _single_documents(self, tracked: list[str], folders: list[str], readings: _Readings
@@ -11391,25 +11390,48 @@ class Service:
         url = self.git.run("config", "--get", f"remote.{remote}.url")
         return declaring.scope_of_url(url.text.strip()) if url.returncode == 0 else None
 
-    def _draft_header(self, name: str, remote: str, scope: str | None = None) -> tuple[str, str, str | None, str | None]:
+    def _draft_header(self, name: str, remote: str, scope: str | None = None) -> tuple[str, str, str | None]:
         """The configuration's `schema` line and its `[project]` and `[allocator]` tables as the draft writes them
         (ADR-26.2.3), for the project `name`, its `scope` when it has one (ADR-33.2.1), and the allocator `remote`,
-        none for Local mode, which names the default branch (`_local_branch`); then `[horizon] start`, the newest
-        ever declared (ADR-6.2, RUL-159.3), when one was. Also the default branch, the branch checked out, None on a
-        detached `HEAD`, and that start."""
-
+        none for Local mode, which names the default branch (`_local_branch`); also the default branch, and the branch
+        checked out, None on a detached `HEAD`. Refused where the default branch held a configuration
+        (`_refuse_installed_before`)."""
         checked_out = self._checked_out()
         branch = recorded_head(self.git, remote) if remote else self._local_branch(checked_out)
+        self._refuse_installed_before(remote, branch)
         template = resources.files("tessr.config").joinpath("draft.toml").read_text("utf-8")
         if remote:
             template = template.replace(DRAFT_BRANCH_LINE, "")
         text = template.replace("__PROJECT__", name).replace("__BRANCH__", branch).replace("__REMOTE__", remote)
         if scope is not None:
             text = text.replace(f'name = "{name}"\n', f'name = "{name}"\nscope = "{scope}"\n', 1)
-        horizon = horizons.history_start(self.git, self.git.resolve(source_ref(branch, remote)))
-        if horizon is not None:
-            text += f'\n[horizon]\nstart = "{horizon}"\n'
-        return text, branch, checked_out, horizon
+        return text, branch, checked_out
+
+    def _refuse_installed_before(self, remote: str, branch: str) -> None:
+        """`E-INIT-EXISTS` where the default branch `branch` holds no configuration and its history held one, which an
+        installation starts from (ADR-13.2); `E-RESOLVE-SHALLOW` where that history is cut and a ref of Tessera's may
+        stand, on `remote` or, in Local mode, here."""
+        commit = self.git.resolve(source_ref(branch, remote))
+        if commit is None or not self._unconfigured(commit):
+            return
+        removed = cleared_on(self.git, remote, branch)
+        if removed is not None:
+            held = self.git.check("rev-parse", "--verify", f"{removed}^1").name
+            raise fail("E-INIT-EXISTS", REGISTRIES_FILE, f"{branch} held a configuration until {removed[:12]}, and its "
+                       "ledgers go on from it", "that configuration, put back", f"no {REGISTRIES_FILE}",
+                       "put the files of .tessera back as that commit held them; its configuration is printed by: "
+                       f"git show {operand(held)}:{REGISTRIES_FILE}")
+        cut = history_cut(self.git, commit, None)
+        if cut is not None and self._holds_tessera_refs(remote):
+            raise TesseraError(shallow_error(REGISTRIES_FILE, f"the last configuration of {branch}", cut))
+
+    def _holds_tessera_refs(self, remote: str) -> bool:
+        """Whether `remote`, or this clone in Local mode, holds a ref of Tessera's; so too of a remote that does not answer."""
+        if not remote:
+            return bool(self.git.refs(checking.TESSERA_REFS))
+        listed = self.git.run_within(ASK_SECONDS, "ls-remote", "--refs", checked_remote(self.git, remote),
+                                     f"{checking.TESSERA_REFS}*")
+        return listed is None or listed.returncode != 0 or bool(listed.text)
 
     def _tracked_paths(self, remote: str, branch: str) -> list[str]:
         """The paths `init` finds folders of documents among (ADR-26.2.21): the files of the default branch `branch`'s
@@ -12113,7 +12135,6 @@ class Service:
             include = ()
         path = path or ROOT
         present = ownfiles.is_file(self.worktree, REGISTRIES_FILE)
-        horizon = None
         if present:
             state = validate_worktree(self.git)
             _, commit, branch, remote = locate_coordinate(self.git)
@@ -12122,7 +12143,7 @@ class Service:
             before = base = detect.as_lf(raw, ending)
         else:
             name, remote = self._draft_defaults()
-            base, branch, _, horizon = self._draft_header(name, remote)
+            base, branch, _ = self._draft_header(name, remote)
             state = DesiredState(None, toml.loads(base)["project"]["name"], branch, remote, {})
             commit = self.git.resolve(source_ref(branch, remote))
             ending, before = "\n", ""
@@ -12194,7 +12215,7 @@ class Service:
         return {"plan": plan_only, "diff": detect.unified_diff(REGISTRIES_FILE, before, text), "written": not plan_only,
                 **({"hooks": hooks} if hooks is not None else {}),
                 "registries": reports, "configuration": {"source": WORKTREE, "declared_from": commit},
-                "horizon": horizon, "default_branch": branch,
+                "default_branch": branch,
                 "declared": {"key": chosen, "prefix": chosen_prefix, "title": chosen_title, "path": path},
                 "debt": debt, "grown": grown, "debt_dropped": dropped,
                 **({"record_next": f"{as_run} --record <path>"}
@@ -12297,7 +12318,7 @@ class Service:
                            "--prefix <PREFIX>; then the global registry: "
                            f"{declaring.global_command(path, key, prefix, title, column)}",
                            path=path)
-            base, branch, _, _ = self._draft_header(name, remote)
+            base, branch, _ = self._draft_header(name, remote)
             state = DesiredState(None, toml.loads(base)["project"]["name"], branch, remote, {})
             ending, before = "\n", ""
         committed = checking.plain_config(self.git, commit) if commit is not None else {REGISTRIES_FILE: {}}
