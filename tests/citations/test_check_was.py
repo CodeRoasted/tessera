@@ -103,6 +103,33 @@ def test_a_line_put_before_its_section_means_it_or_is_asked_about_and_no_repair_
     assert "+It is" not in planned.out and here.must("status", "--porcelain") == "", planned.out + done.out
 
 
+CREATED = {
+    "with its own section": ([page(X, REST), page(X, REST, Y)], []),
+    "its own section next": ([page(REST), page(X, REST), page(X, REST, Y)], []),
+    "with the namesake": ([page(REST, Y), page(X, REST, Y)], ["E-CITE-IDENTITY"]),
+    "with the namesake alone": ([page(REST, Y)], ["E-CITE-IDENTITY"]),
+    "the namesake next": ([page(REST), page(REST, Y), page(X, REST, Y)], ["E-CITE-IDENTITY"])}
+"""What the commits after the line make of a document that the work creates."""
+
+
+@pytest.mark.parametrize("pages, codes", CREATED.values(), ids=CREATED)
+def test_a_line_put_before_the_document_of_its_section_means_it_or_is_asked_about_and_no_repair_moves_it(world, pages, codes):
+    # refs: AC-640, ADR-6.2
+    """As above, neither `main` nor the fork holding the document."""
+    here, line, path = desk(world), "It is DEC-3.x.\n", "docs/dec/DEC-3.md"
+    pages = [text.replace("DEC-1", "DEC-3") for text in (*pages, page(X, REST), page(X, REST, Y))]
+    here.commit({path: pages[-1]})
+    assert here.tessr("adopt", path).code == 0
+    here.must("reset", "-q", "--hard", "origin/main")
+    old = here.topic({path: pages[-2]}, {NOTES: line}, {path: pages[-1]})
+    here.must("switch", "-q", "-C", "topic", here.land({"other.md": "Main moves.\n"}))
+    for files in ({NOTES: line}, *({path: text} for text in pages[:-2])):
+        here.commit(files)
+    assert [code for code, *_ in here.told(old)] == codes
+    done = here.tessr("fix", "--was", old)
+    assert here.read() == line, done.out + done.err
+
+
 def test_the_finding_names_the_rewrite_and_each_of_the_two_meanings(world):
     # refs: AC-640, ADR-6.2, ADR-26.2.24.7
     here, old = rebased(world)
