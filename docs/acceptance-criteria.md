@@ -396,8 +396,8 @@ A file copied to two new paths with its original deleted, and a file at
 
 After a move-and-edit, `relink ADR-5 new.md` makes `ADR-5` bound at `new.md`, and `resolve ADR-5` returns it. Relinking
 a retired Entry, or onto a bound target, is refused. An Entry that has a file is relinked only where a `next:` that
-`check` prints names that relink (ADR-5.2, *Which relink is accepted*), as for a title changed before it landed
-(AC-649); one that git follows, also to the file git follows it to, or to the one that holds its text. A target another
+`check` prints names that relink, as for a title changed before it landed (AC-649); one that git follows, also to the
+file git follows it to, or to the one that holds its text. A target another
 Entry holds is refused `E-RELINK-TARGET` with `found` naming that Entry and its state: `a file of ADR-3 (retired)` for a
 retired Entry's file at its recorded path, `a file of ADR-4 (bound)` for a bound one, and `a row of <id> (<state>)` for
 a row, never `bound to` a retired Entry.
@@ -599,10 +599,9 @@ it. On AC-25's `spec`, with `SPEC-2` at `docs/spec/SPEC-2-two.md` and `SPEC-3` a
 
 A file that holds the text the default branch holds at an Entry's home, and a file the branch did not create, have the
 `next:` of AC-draft-90a03e-2, with an unbound Entry beside them or with none. The act its branch drafted, and the
-finding of another Entry's name (AC-draft-90a03e-1), come before both. The relink or the choice of a pending Entry, or
-of a number whose document landed at another place, comes before the choice of a text left beside its home, or of two
-files for one Entry. Any other candidate that states no number, in a Registry that holds no unbound Entry, has the
-question of AC-685.
+finding of another Entry's name (AC-draft-90a03e-1), come first. The relink or the choice of a pending Entry, or
+of a number whose document landed at another place, comes before the choice of AC-draft-90a03e-2. Any other candidate
+that states no number, in a Registry that holds no unbound Entry, has the question of AC-685.
 
 The `next:` of `E-ENTRY-UNBOUND` names a file after `tessr relink SPEC-3` only where exactly one candidate can be that
 Entry: its name states the number 3, or states none while `SPEC-3` is the one unbound Entry of `spec`. With no such
@@ -11378,16 +11377,14 @@ On a clone of a remote whose `main` holds no `.tessera/`, and at the repository 
 - a file `0018-use-redis.md` staged at the root raises no finding: `tessr check --tree staged` exits 0 and prints
   `tessr: notice[name]: 0018-use-redis.md starts with a number but adr-{n:03}-{title}.md does not name it` and `  next:
   if it is a record of adr: rename it to adr-018-use-redis.md, then: tessr adopt adr-018-use-redis.md --plan; if it is
-  not: add exclude = ["0018-use-redis.md"] under [registries.adr.storage] in .tessera/registries.toml`, as the commit
-  hook does on its pass and `tessr status` once it lands; the first action plans `ADR-18`, and the second ends the
-  notice, the file where it stands;
-  `tessr adopt 0018-use-redis.md` is refused `E-ADOPT-OUTSIDE` with the same literal path; `2024-notes.md` and
+  not: ` and the exclusion, as the commit hook does on its pass and `tessr status` once it lands; the first action plans
+  `ADR-18`; `tessr adopt 0018-use-redis.md` is refused `E-ADOPT-OUTSIDE` with the same literal path; `2024-notes.md` and
   `0019.md` get no notice;
 - a file `01-intro.md` staged at the root, `ADR-1` being `adr-001-use-adrs.md`, raises no finding: `tessr check --tree staged` exits 0 and prints `tessr: notice[name]:
   01-intro.md starts with a number but adr-{n:03}-{title}.md does not name it, and ADR-1 is adr-001-use-adrs.md, so
   adopting it takes another number` and `  next: if it is a record of adr: rename it to <new path>, as
-  adr-{n:03}-{title}.md names a record, then: tessr adopt <new path> --plan; if it is not: ` and the same exclusion of
-  `01-intro.md`, a line the `next:` grammar's test passes, as the commit hook does on its pass and `tessr status` once it lands; `--json`'s item holds `"holder":
+  adr-{n:03}-{title}.md names a record, then: tessr adopt <new path> --plan; if it is not: ` and the exclusion,
+  as the commit hook does on its pass and `tessr status` once it lands; `--json`'s item holds `"holder":
   {"id": "ADR-1", "path": "adr-001-use-adrs.md"}` and `"target": null`, and the item of `0018-use-redis.md` above
   `"holder": null`; with `01-intro.md` in `registries.adr.storage.exclude` it gets no notice; a file
   `03-implementation.md` staged once `adr-003-config-implementation.md` is deleted reads `and ADR-3 is unbound`, its
@@ -19759,7 +19756,7 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
 
 ## AC-draft-495df9-1 — An Entry is judged at its own place, and no other file answers for it
 
-Decided, not built: the rule on the names of files (ADR-5.2).
+Decided, not built.
 
 `main` binds `DEC-5` at `docs/adr/old.md` ("Cold store") and `DEC-6` at `docs/adr/other.md` ("Night shift").
 
@@ -19799,10 +19796,11 @@ Decided, not built: the rule on the names of files (ADR-5.2).
 
 ## AC-draft-495df9-2 — One function says whose each file is, and each small tree of it is checked
 
-Decided, not built: the rule on the names of files (ADR-5.2).
+Decided, not built.
 
 The function takes the names of each Entry, its place, what the record holds of it, what each file holds, the lines of
-the tree and whether the branch is behind. It gives each file its row of the table of ADR-5.2, or none. It reads no git.
+the tree and whether the branch is behind. It gives each file its finding of AC-draft-90a03e-1 or AC-draft-90a03e-2, or
+none. It reads no git.
 
 - **Every small tree.** Three entries and four names. Each name holds one of the three documents in its newest version,
   in an older one or retitled, a new text, a text that two entries have, a file that a reader fails on, or nothing. Each
@@ -19829,7 +19827,7 @@ the tree and whether the branch is behind. It gives each file its row of the tab
 
 ## AC-draft-90a03e-1 — A file name that an Entry has had is never given to another Entry
 
-Decided, not built: the rule on the names of files (ADR-5.2).
+Decided, not built.
 
 `main` binds `DEC-5` at `old.md` ("Cold store"), `DEC-6` at `other.md` ("Night shift") and `DEC-7` at `last.md`, in
 `docs/adr`. "The name line" is, at `old.md`, `next: if it is a record of adr: rename it to <a new name>; if it is not:
@@ -19888,7 +19886,7 @@ add exclude = ["old.md"] under [registries.adr.storage] in .tessera/registries.t
 
 ## AC-draft-90a03e-2 — Two files that can be one Entry's document are asked about once, and a branch that is behind merges first
 
-Decided, not built: the rule on the names of files (ADR-5.2).
+Decided, not built.
 
 `main` binds `DEC-5` at `docs/adr/old.md` ("Cold store") and `DEC-6` at `docs/adr/other.md`. "The question" is, at the
 unregistered file, `E-ENTRY-UNREGISTERED`, its message `the file may be DEC-5's document: DEC-5 was "Cold store", and
@@ -19931,7 +19929,7 @@ the name line of AC-draft-90a03e-1.
 
 ## AC-draft-90a03e-3 — Names that an earlier build let change hands stand as the Ledger records them, and each Citation from before keeps its meaning or is questioned
 
-Decided, not built: the rule on the names of files (ADR-5.2).
+Decided, not built.
 
 `main` binds `DEC-5` at `old.md` ("Cold store") and `DEC-6` at `other.md` ("Night shift"). `docs/plan.md` cites
 `DEC-5.1` and `DEC-6.1`, whose titles differ. Then the two files exchanged names, and an earlier build let that land. A

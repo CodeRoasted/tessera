@@ -583,15 +583,14 @@ guessing which file a vanished one became.
     |---|---|---|
     | `other.md`, a name that ADR-6 has had, holds a document that is ADR-5's by the record and not ADR-6's | `E-ENTRY-NAME` | `if docs/adr/other.md was renamed: rename it to <a new name>; if its text was written there: give it a title of its own` |
     | `fresh.md`, the place of no Entry, is ADR-5's by the record, or has a name that ADR-5 has had and is no Entry's by the record | `E-ENTRY-UNREGISTERED` | `if it is ADR-5: tessr relink ADR-5 docs/adr/fresh.md; if it is a new document: `, then what it lacks to be one |
-    | `old.md`, the place of no Entry, has a name that an Entry has had, and neither row above applies | `E-ENTRY-UNREGISTERED` | `if it is a record of adr: rename it to <a new name>; if it is not: add exclude = ["old.md"] under [registries.adr.storage] in .tessera/registries.toml, in the same commit` |
+    | `old.md`, the place of no Entry, has a name that an Entry has had, and neither row above applies | `E-ENTRY-UNREGISTERED` | `if it is a record of adr: rename it to <a new name>; if it is not: ` and the exclusion (ADR-26.2.24.7) |
 
     - **What a new document lacks** is a name of its own, `rename it to <a new name>`, where an Entry has had its name;
       and a title of its own, `give it a title of its own, then: tessr adopt <path> --plan`, where it is ADR-5's by
       the record. Where it lacks both, `give it a title of its own, and rename it to <a new name>`.
     - **A page that only says where the document went** is no record. It stays at the old name, so the links that lead
-      there still serve their reader. The third row says how, and the second ends with the same words after `; if it is
-      no record of adr: `, whatever the page's title. They are those of every file with no number (ADR-26.2.24.7). The
-      exclusion frees no name: no Entry takes it, and the page is asked about again once its pattern goes. It takes no
+      there still serve their reader. The third row says how, and the second ends with the same exclusion after `; if it
+      is no record of adr: `, whatever the page's title. The exclusion frees no name: no Entry takes it, and the page is asked about again once its pattern goes. It takes no
       number from its document either: a file that is an Entry's place stays so, excluded or not (*A new storage path*,
       below), so the relink comes first.
     - **Refused, landed or not.** Such a file has a claim on a number or on a name, so it is never one that is told
@@ -606,13 +605,12 @@ guessing which file a vanished one became.
     ```
     tessr: error[E-ENTRY-NAME]: docs/adr/other.md: docs/adr/other.md is the name of ADR-6 and holds the document of ADR-5: a name that an entry had is given to no other one; expected the document of ADR-6, or no file, found the document of ADR-5.
       next: if docs/adr/other.md was renamed: rename it to <a new name>; if its text was written there: give it a title of its own
-    tessr: error[E-ENTRY-UNREGISTERED]: docs/adr/old.md: the file may be ADR-5's document: ADR-5 was "Cold store", and its file docs/adr/fresh.md holds another text; expected every candidate an entry, found an unregistered file.
-      next: if it is ADR-5: rename docs/adr/old.md to <a new name>, then: tessr relink ADR-5 <a new name>; if it is a new document: rename it to <a new name>; if it is no record of adr: add exclude = ["old.md"] under [registries.adr.storage] in .tessera/registries.toml, in the same commit
     ```
 
-    The message of the third row ends `; ADR-5 has had this name`. What an Entry was is the title of the last text
-    recorded for it, else `ADR-5 began "<its first line>"`, cut after 60 characters with `…`, else `ADR-5 was a page
-    with no text`.
+    The message of the second row says what the Entry was: `the file may be ADR-5's document: ADR-5 was "Cold store", and
+    its file docs/adr/fresh.md holds another text`. That is the title of the last text recorded for it, else `ADR-5 began
+    "<its first line>"`, cut after 60 characters with `…`, else `ADR-5 was a page with no text`. The message of the third
+    row ends `; ADR-5 has had this name`.
   - **`E-ENTRY-NAME` has two states, and one line for each.** A name that another Entry has had: the choice above. A name
     that states another number than the Entry's, or that a `"named"` template does not name (*A bound Entry keeps its
     file*): `rename <path> to <the name that the template gives its number>`. Where both hold, the first line speaks,
@@ -710,8 +708,7 @@ guessing which file a vanished one became.
     delete, commit and take back a line in every order. Another author can land beside him, and a tree that `check`
     refuses can land. `Number`: in each tree that passes, a number is on its document, but for the limits above. `Link`: no
     name passes to another. `Named`: the names are found whenever `sync` runs. `Arrives`: who answers what is asked, as it
-    is, ends on a tree that passes. Each `broken-` file takes one rule out and shows what goes wrong. Its heading says
-    what it leaves out.
+    is, ends on a tree that passes. Each `broken-` file takes one rule out and shows what goes wrong.
   - **What breaks if this is wrong.** A name given twice leads each link to it to another document, and every check
     passes. Refused too much, an author who gives a page an old name chooses another.
 - **A place keeps its Entry's document.** Two branches can each write `COIN-3`: one minted it, the other counted the

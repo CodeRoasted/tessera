@@ -138,13 +138,18 @@ May(T, L, p) == {n \in Given :
   Open(T, L, n) /\ (ByRecord(T[p], n) \/ (p \in NamesOf(n) /\ ~\E m \in Given : ByRecord(T[p], m)))}
 Taken(p) == \E n \in Given : p \in NamesOf(n)
 NoRead(T) == {p \in Names : \E n \in Unread : T[p] = [d |-> n, t |-> 1, x |-> 0] /\ T[p] = top[n]}
+\* A file with no number that stood where the branch left is told, and passes, but for one with a claim on a number or a
+\* name. One that the change adds, or renames, is refused.
+Tells(T, L) == {p \in Free(T, L) : /\ fork[p] # None
+                                  /\ ("a claim is told" \in Broken \/ (May(T, L, p) = {} /\ ~Taken(p)))}
 Dead(T, L) == {n \in {k \in Given : L[k] # 0} :
   IF "the place before the line" \in Broken THEN Home(T, L, n) # L[n] ELSE
        \/ ~Stands(T, L[n])
        \/ (L[n] \notin NamesOf(n) /\ Home(T, L, n) # L[n])   \* one to a name that the number had is an old line
        \/ ("two numbers for one file" \notin Broken /\ \E m \in Given \ {n} : L[m] = L[n])}
 Green(T, L) ==
-  Dead(T, L) = {} /\ Lost(T, L) = {} /\ NotRead(T, L) = {} /\ Wrong(T, L) = {} /\ Free(T, L) = {} /\ NoRead(T) = {}
+  Dead(T, L) = {} /\ Lost(T, L) = {} /\ NotRead(T, L) = {} /\ Wrong(T, L) = {} /\ Free(T, L) \ Tells(T, L) = {}
+  /\ NoRead(T) = {}
 
 Adoptable(p) == /\ p \in Free(work, ln)
                 /\ ("the place before the line" \in Broken \/ \A n \in Given : ln[n] # p)
