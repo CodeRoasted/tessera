@@ -178,6 +178,34 @@ def test_a_first_declaration_refuses_no_file(world, order):
     assert (found.code, found.errors, names(found)) == (0, [], [LATE]), found.said
 
 
+@pytest.mark.parametrize("onto", ("the tip", "behind the tip"))
+def test_a_merge_in_progress_refuses_none_of_the_files_that_main_brings(world, onto):
+    # refs: AC-draft-2b4b1f-3, ADR-8.2
+    """`main` holds a file with no number that the branch never saw. The merge that brings it is judged before its commit as
+    after it: told, where a file that the branch itself adds is refused; and the hook lets the merge through."""
+    work = started(world)
+    work.git("branch", "mine")
+    work.put({NOTE: "# Meeting notes\n"}).past_the_hook()
+    work.land()
+    merged = work.git("rev-parse", "origin/main")
+    if onto == "behind the tip":
+        work.branch()
+        work.put({"later.md": "# Later\n"}).past_the_hook()
+        work.land()
+    work.git("checkout", "-q", "mine")
+    work.put({"own.md": "# Mine\n"}).past_the_hook()
+    work.git("merge", "-q", "--no-ff", "--no-commit", merged)
+    for tree in ("staged", "worktree"):
+        found = work.check(tree)
+        assert (found.code, found.errors, names(found)) == (0, [], [NOTE]), (tree, found.said)
+    assert work.put({LATE: "# Late\n"}).check().errors == [(UNREGISTERED, LATE)]
+    work.git("rm", "-q", "--cached", LATE)
+    (work.repo / LATE).unlink()
+    code, said = work.commit()
+    assert code == 0, said
+    assert (work.check("HEAD").code, names(work.check("HEAD"))) == (0, [NOTE])
+
+
 @pytest.mark.parametrize("record", (True, False), ids=("adopted", "excluded"))
 def test_an_ordinary_folder_reaches_a_clean_commit_by_the_printed_lines_alone(world, tmp_path, record):
     # refs: AC-draft-9b013e-1, AC-draft-2b4b1f-3

@@ -161,11 +161,14 @@ def test_an_item_of_the_ignore_list_and_a_directive_are_told_where_their_count_r
            for line in range(3 + was, 3 + now)])
     assert {part["judged_before"] for part in found.answer["configuration"]["loosens"]} == {True}
     assert work.commit()[0] == 0
-    # A file that moves with its own, a line that moves in its file and a directive taken out tell nothing.
+    # A file that moves with its own directives or its item, a line that moves in its file or to another, and a directive
+    # taken out tell nothing.
     work.land()
     work.branch()
     work.git("mv", "notes/d8.md", "notes/moved8.md")
-    found = work.put({"notes/d2.md": "# Directives 2\n\n", "notes/d5.md": "# Directives 5\n\nA line more.\n\n" + taken.format(n=75) * 2}).check()
+    work.git("mv", "notes/i8.md", "notes/also8.md")
+    listed = (work.repo / IGNORE).read_text("utf-8").replace("notes/i8.md", "notes/also8.md")
+    found = work.put({IGNORE: listed, "guide.md": FILES["guide.md"] + taken.format(n=72), "notes/d2.md": "# Directives 2\n\n", "notes/d5.md": "# Directives 5\n\nA line more.\n\n" + taken.format(n=75) * 2}).check()
     assert (found.code, parts(found)) == (0, []), found.said
 
 
