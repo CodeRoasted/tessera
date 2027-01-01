@@ -124,10 +124,10 @@ class Asking:
             return f"write it with no level {rows.level} heading"
         return f"move it to a table without the column {in_next(rows.column, 'that the declaration names', quotes=True)}"
 
-    def adopted(self, asks: str, members: Sequence[str], refused: bool) -> str:
-        """The adoption of `members`, where `asks` holds: after what it waits for, while the Default branch does not declare
+    def adopted(self, asks: str, members: Sequence[str], refused: bool, before: str = "") -> str:
+        """The adoption of `members`, `before` the commands that go first, where `asks` holds: after what it waits for, while the Default branch does not declare
         the storage that takes them (`E-ADOPT-CONFIG`, ADR-26.2.21)."""
-        plan = adoption(*members) if len(members) <= NAMED_AT_MOST else adoption(self.registry.path)
+        plan = before + (adoption(*members) if len(members) <= NAMED_AT_MOST else adoption(self.registry.path))
         waits = ""
         if self.moves or any(not served(self.landed.registries[self.registry.key], self.registry, member) for member in members):
             them, back = (file_in_next(members[0]), "it") if len(members) == 1 else ("them", "them")
@@ -144,8 +144,10 @@ class Asking:
 
     def waiting(self, line: str, member: str, refused: bool) -> str:
         """`line`, the `next:` of the finding on `member`, where it ends with its adoption, with what that one waits for."""
-        plan = adoption(member)
-        return self.adopted(line.removesuffix(plan).removesuffix(": "), [member], refused) if line.endswith(plan) else line
+        if not line.endswith(adoption(member)):
+            return line
+        asks, _, before = line.removesuffix(adoption(member)).rpartition(": ")
+        return self.adopted(asks, [member], refused, before)
 
     def one(self, item: Unnumbered) -> str:
         """The question of one file: the choice that its finding already asks, with the exclusion, or the adoption or it."""

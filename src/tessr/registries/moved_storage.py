@@ -116,21 +116,25 @@ def _stood(git: Git, index: DerivedIndex, registry: Registry, head: str, rows: l
 
 
 def earlier(git: Git, index: DerivedIndex, judgement: Judgement, default: str | None,
-            its_own: Callable[[Row, str], bool], ever_at: Callable[[str, str], list[str]]) -> dict[int, Earlier]:
+            its_own: Callable[[Row, str], bool], stated: Callable[[str], int | None],
+            ever_at: Callable[[str, str], list[str]]) -> dict[int, Earlier]:
     """The active entries of `judgement` whose place a new storage path moved away from their document, by number: `its_own`
-    says whether a text is one that the Ledger records for a row, by its bytes or its title, and `ever_at` lists the texts
+    says whether a text is one that the Ledger records for a row, by its bytes or its title, `stated` is the number that the first
+    line of a file of the tree states, which makes it that Entry's, and `ever_at` lists the texts
     that a place has had down the history of a commit."""
     registry, head, tree = judgement.registry, judgement.head, judgement.tree
     if default is None or head is None or head.projected or not head.commit:
         return {}
-    rows = [row for row in head.rows if row.state == ACTIVE and not row.locator.startswith(LOCATOR_MARK)]
-    places = {row.number: registry.repo_path(row.locator) for row in rows}
+    active = [row for row in head.rows if row.state == ACTIVE and not row.locator.startswith(LOCATOR_MARK)]
+    places = {row.number: registry.repo_path(row.locator) for row in active}
     held = tree.files(registry.path)
-    here = {path: blob for path, blob in tree.blobs([path for path in places.values() if path in held]).items() if blob}
+    differing = set(tree.differing_from({places[row.number]: row.blob for row in active if places[row.number] in held}))
+    edited = [place for row in active if (place := places[row.number]) in differing
+              and stated(place) != row.number]
+    here = {path: blob for path, blob in tree.blobs(edited).items() if blob}
+    rows = [row for row in active if places[row.number] in here or places[row.number] not in held]
     recorded = judgement.recorded
-    rows = [row for row in rows if here.get(places[row.number]) != row.blob]
-    recorded.read_titles(dict.fromkeys(blob for row in rows if (now := here.get(places[row.number])) is not None
-                                       for blob in (now, row.blob)))
+    recorded.read_titles(dict.fromkeys(row.blob for row in rows if places[row.number] in here))
     seen = {row.number: recorded.title(here[place], lambda place=place: tree.read(place), place)
             for row in rows if (place := places[row.number]) in here}
     rows = [row for row in rows if row.number not in seen or not its_own(row, here[places[row.number]])]
@@ -142,7 +146,7 @@ def earlier(git: Git, index: DerivedIndex, judgement: Judgement, default: str | 
     for folder, commit in folders:
         if folder == registry.path:
             continue
-        stood = _stood(git, index, registry, head.commit, rows, folder, commit)
+        stood = _stood(git, index, registry, head.commit, active, folder, commit)
         asked = [(row, *stood[row.number], here.get(places[row.number])) for row in rows
                  if row.number in stood and row.number not in out]
         asked = [(row, path, was, now) for row, path, was, now in asked if now != was]

@@ -1911,10 +1911,18 @@ class Git:
         return not clonefiles.stands(objects / "info" / "alternates") and not any(
             name.startswith("pack-") and name.endswith(".promisor") for name in packs)
 
+    def merge_bases(self, left: str, right: str, *merged: str) -> list[str]:
+        """Every best common ancestor of two commits, `right` merged with each of `merged`, asked of git once a request."""
+        def asked() -> list[str]:
+            return self.run("merge-base", "--all", left, right, *merged).text.split()
+
+        scope = _SCOPE.get()
+        return asked() if scope is None else list(scope.remembered((self.reader_key, "merge-bases", left, right, *merged), asked))
+
     def merge_base(self, left: str, right: str, *merged: str) -> str | None:
         """The best common ancestor of two commits, `right` merged with each of `merged`; of several, the newest, then the one of the smallest id: git alone
         names one or another as a commit-graph comes or goes (ADR-29.2.5). None when they share none."""
-        bases = self.run("merge-base", "--all", left, right, *merged).text.split()
+        bases = self.merge_bases(left, right, *merged)
         if len(bases) < 2:
             return bases[0] if bases else None
         dates = {base: committed_at(item[2]) for base, item in zip(bases, self.objects(bases))}

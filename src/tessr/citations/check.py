@@ -73,7 +73,7 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
                                 judge_row_bytes)
 from ..foundation import clonefiles, deal, leftout, ownfiles, toml
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Blank, Diagnostic,
-                                 Rewrite, TesseraError, adoption, branch_in_next, command, file_in_next, in_next, is_utf8, literal, name_in_next, operand,
+                                 Rewrite, TesseraError, adoption, branch_in_next, command, fail, file_in_next, in_next, is_utf8, literal, name_in_next, operand,
                                  place_in_next, quoted, renaming, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import changes as index_changes, land, stage
@@ -3780,7 +3780,7 @@ def landing_base(git: Git, state: DesiredState, tree: Tree, merging: tuple[str, 
     held = (tree.commit, *merging)
     chain = git.check("rev-list", "--first-parent", state.coordinate).text.split()
     # note: `merge-base A B C` answers the bases of A and a merge of B and C, the merge commit `held` becomes.
-    bases = set(git.run("merge-base", "--all", state.coordinate, *held).text.split())
+    bases = set(git.merge_bases(state.coordinate, *held))
     base = next((commit for commit in chain if commit in bases), None)
     if base is None:
         base = next((commit for commit in chain if any(git.is_ancestor(commit, head) for head in held)), None)

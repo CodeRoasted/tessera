@@ -413,6 +413,7 @@ def _at_earlier_places(git: Git, index: DerivedIndex, judgement: Judgement, defa
     registry, recorded = judgement.registry, judgement.recorded
     judgement.earlier = moved_storage.earlier(
         git, index, judgement, default, lambda row, blob: _its_own(recorded, row, blob),
+        lambda path: first_line_number(registry, judgement.tree.shown(path)),
         lambda path, tip: list(_ever_at(git, registry, [path], [tip])[path]))
     gone = []
     for number, was in judgement.earlier.items():
