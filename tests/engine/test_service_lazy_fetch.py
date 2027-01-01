@@ -41,7 +41,7 @@ from support.lsp import Session
 from support.mcp import CLIENT, Mcp, engine_post
 from support.serving import serve_in_thread
 from support.view import ok
-from support.world import SRC, WAIT_SECONDS, Result, finished, path_first, run_bounded, write_lf, write_sitecustomize
+from support.world import SRC, WAIT_SECONDS, Result, finished, one_start, path_first, run_bounded, write_lf, write_sitecustomize
 
 DEADLINE = 5.0
 """The lazy fetch's fixed deadline (DEC-26.2.8), which the tests marked `lazy_fetch_deadline` prove, their engines
@@ -783,11 +783,8 @@ def git_logged(world, name: str) -> tuple[dict[str, str], Path]:
     every OS where a `git` on `PATH` that logs would be passed over on Windows, whose process creation finds `git.exe`
     alone, and whose engine logs each judgement it runs to the file beside it with the suffix `.judged`: the engine a run
     starts inherits it, so every git process the run and its engine start is counted, never git's own children."""
-    folder = world.root / f"{name}-bin"
-    folder.mkdir()
     log = world.root / f"{name}.log"
-    write_sitecustomize(folder, JUDGE_SHIM)
-    return {"GIT_TRACE2_EVENT": str(log), "PYTHONPATH": path_first(folder, str(SRC)),
+    return {"GIT_TRACE2_EVENT": str(log), **one_start(world.root / f"{name}-bin", JUDGE_SHIM),
             "TESSR_TEST_JUDGED": f"{log.as_posix()}.judged"}, log
 
 
@@ -821,7 +818,7 @@ def test_ac287_a_fetch_that_moves_nothing_answers_fetched_s_bytes_and_judges_onc
     assert view(world, clone) == remote.ledger()
     citing(world, clone, "See DEC-99.")
     env, log = git_logged(world, "engine")
-    ok(world.tessr(clone, "system", "engine", "stop"), "stop the engine")
+    world.stop_all()
     before = refs(world, clone, "refs/tessera/")
     for argv in (("check", "--fetched"), ("check",), ("check", "--json", "--fetched"), ("check", "--json")):
         world.tessr(clone, *argv, env=env)
