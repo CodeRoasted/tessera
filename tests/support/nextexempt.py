@@ -43,10 +43,9 @@ EXEMPTIONS = {
  @ recovery/purge.py: plan = key; route = key; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
  @ recovery/restore.py: of_entry = registry.key; of_name = registry.key
- @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; off_template_error =
-   registry.key; _renaming = registry.prefix
+ @ registries/adoption.py: plan_adoption = registry.key
  @ registries/allocator.py: _partial_next = registry
- @ registries/converge.py: _scan_files = registry.key; reused_error = registry.key; prefix_error = key | prefix;
+ @ registries/converge.py: reused_error = registry.key; prefix_error = key | prefix;
    require_word = key; _ledger_actions = key
  @ registries/drafted.py: errors = line.key
  @ registries/ledger.py: ledger_ref = registry; undo_first = key; floor_ref = prefix
@@ -149,6 +148,7 @@ EXEMPTIONS = {
    | name(listed); _value = rule['values']
  @ citations/rewritten.py: next = self.plain
  @ config/detect.py: toml_string = json.dumps(value, ensure_ascii=False)
+ @ config/exclusion.py: _escaped = written
  @ doors/client.py: named_clones = clones[:NAMED_CLONES]
  @ registries/converge.py: prefix_error = guard.table
 """),
