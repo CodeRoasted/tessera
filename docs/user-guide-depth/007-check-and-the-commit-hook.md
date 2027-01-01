@@ -750,6 +750,8 @@ These are told:
 - any change to a prefix, a Document form, a Row form, `id_width`, `id_separator`, `cite_separator`, `project.slugs`,
   `lifetime`, `reused`, `counter_start`, `project.scope`, a Scope or `global.key`, and a Registry that you remove;
 - a new storage under which files are judged less;
+- a file that you move, its text unchanged, to where its citations or links are judged less, even when your
+  configuration stays as it was: `citations.exclude: drafts/** (1 file)`;
 - an item added to the ignore list, or whose count rises, with its reason (section 3.7);
 - a `tessr:ignore` that you write, with its reason (UG-8.7).
 
@@ -762,6 +764,8 @@ move of its folder only rewrote is not told, and neither is a file that leaves a
 `--json` lists the parts as `configuration.loosens`, one `{"key", "change", "files", "at", "judged_before"}` each. The
 last is `true` where the part leaves out something that the branch you left judged, and `false` where it bears only on
 files that your change adds, such as a note added and excluded together.
+
+A file that you delete is not told. Neither is one that you move and edit in the same branch: it counts as a new file.
 
 If your team wants a second person for each of these changes, give `.tessera/` an owner in your forge, such as a line of
 `CODEOWNERS`.
@@ -946,7 +950,7 @@ What a relocation stops judging (section 1.11) is read by comparing each file wi
 
 So a record pattern `docs/decisions/DEC-*`, unchanged, that matches `docs/decisions/DEC-003-notes.md`, renamed from
 `docs/decisions/0003-notes.md`, is told. `tessr registry move` refuses to make that change by itself (`E-MOVE-PATTERN`,
-UG-16.2). A file that is no Entry and that you rename by hand is compared at its new name.
+UG-16.2). A file that is no Entry and that you rename by hand, its text unchanged, is compared at the path it had.
 
 #### 1.16.4. The old template, and the command that writes the commit
 

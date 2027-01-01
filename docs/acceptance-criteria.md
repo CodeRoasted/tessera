@@ -19484,8 +19484,8 @@ and `judged_before`.
   `tessr check --tree staged` exits 0. Its first line is its verdict, and the notice comes after it on standard output,
   with no `next:`. Its parts are `citations.exclude += drafts/** (3 files)` and `registries.adr.check_links = false (<n>
   files)`. The commit hook, the working tree and `check --tree <commit>` print it too. `check --tree default` prints
-  none, before and after the landing. A branch that does not touch the configuration prints none, whatever landed since
-  it forked.
+  none, before and after the landing. A branch that changes no configuration and moves no file prints none, whatever
+  landed since it forked.
 - **What the arms are given holds no silent key.** `judging.arms_read(state)` is what the arms of `check` receive. It
   fails if that value changes when a silent key (`ADR-8.2`) changes alone, or if a key of the JSON schema is neither
   changed by the test nor listed as judged by another gate. Nothing refuses an arm that is given the whole
@@ -19999,3 +19999,25 @@ line:
   folder.
 - **An agent is not led to adopt.** The block that `tessr setup agents` writes says that a line that asks is a choice,
   that a document that is no record goes into `exclude`, and to ask the human in doubt.
+
+## AC-draft-8075cf-1 — A file moved to where it is judged less is told, with no change of the configuration
+
+The Default branch excludes `drafts/**`, lists `old/**` as history and declares the Registry `raw`, at `raw`, with
+`check_links = false`. It holds `notes.md` and `other.md`, which no list names. The *notice*, its parts and `loosens` are
+those of AC-draft-2b4b1f-1.
+
+- **Told.** On a branch, `git mv notes.md drafts/notes.md`, staged, prints the one line `tessr: notice[config]: this
+  change stops judging: citations.exclude: drafts/** (1 file)`. Moved to `old/notes.md`, its part is `citations.history:
+  old/** (1 file)`, and to `raw/notes.md`, `registries.raw.check_links: false (1 file)`. With `other.md` moved into
+  `drafts` beside it, one part says `(2 files)`.
+- **It blocks nothing.** `notes.md` cites an id never granted, in a commit made with `--no-verify`. Moved into `drafts`
+  or `old`, `tessr check --tree staged`, with `--changed` and without, and the commit hook exit 0, and each prints the
+  line. So does `check --tree HEAD` once it is committed. `check --tree default` prints none once it has landed.
+- **In `loosens`**, `files` holds the new path, `at` is the line of the pattern or of the key, and `judged_before` is
+  true.
+- **Silent**, with no other key changed, and with `"zz/**"` added to `citations.exclude`, which is then the one part:
+  `notes.md` deleted; moved to `there/notes.md`; moved into `drafts` and edited; a new `drafts/new.md`; a file moved
+  from `drafts` to `old`, or out of either; and a file with no number moved out of a Registry's folder to where nothing
+  takes it. An Entry's file moved there is refused `E-ENTRY-UNBOUND`, with no part.
+- **On every small case** of AC-draft-2b4b1f-1, its configuration unchanged and one file moved between two of its five
+  paths, the part is there if and only if the Citations or the links of the file are judged less at its new path.

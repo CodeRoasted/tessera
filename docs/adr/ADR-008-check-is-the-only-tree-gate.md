@@ -28,8 +28,8 @@ with, including on the commits that change the configuration itself.
   whatever its key, stops the run after C1, since no other configuration judges the tree. A defect of the ignore list
   stops no arm, and the list then ignores nothing. **What breaks if this is wrong:** with one prefix given to two
   Registries, a run that goes on prints `next: tessr fix`, which rewrites each Citation of one into the other's.
-- **The working tree and the staged tree agree on the same bytes, and the working tree says what it allows**
-  (built on 2026-11-16). For one tree content, configuration and Ledger view, `--tree worktree` and `--tree staged`
+- **The working tree and the staged tree agree on the same bytes, and the working tree says what it allows.**
+  For one tree content, configuration and Ledger view, `--tree worktree` and `--tree staged`
   compute the same findings: the working tree differs only by the drafting allowances (C3, C6, `E-CITE-FROM`,
   `E-CITE-PROVISIONAL` and `E-CITE-NAME-RETIRED`) and by the untracked candidates it judges (ADR-26.2.17). It
   never drops an allowed finding in silence: it prints each one on standard error as `tessr: notice[unfinished]:
@@ -46,20 +46,19 @@ with, including on the commits that change the configuration itself.
   `E-CITE-FROM` (refused in `staged` and in a commit, ADR-21); segments into a table row, `E-CITE-SECTION`; segments
   into a document holding form errors, no Citation verdict; segments that resolved where the line
   was introduced, the identity judge's verdict; otherwise `E-CITE-SECTION`.
-  - **A rewrite survives the verdict it is not** (built on 2026-11-17). A Citation whose shown verdict is
+  - **A rewrite survives the verdict it is not.** A Citation whose shown verdict is
     `E-CITE-FROM`, refused or an unfinished notice, may also have the identity judge's one certain rewrite
     (`E-CITE-STALE`): `tessr fix` applies that rewrite, while `E-CITE-FROM` stays the Citation's one verdict. The
     rewrite changes only the Address, never where the Citation stands, so it cannot settle or worsen the policy
     finding; withheld, a citation outside its policy would rot unseen until the policy question was settled. The
     language server offers no rewrite: it has no code action, a capability out of this decision's scope.
-  - **An ignore entry accepts one verdict, not the Citation** (built on 2026-11-17). An `E-CITE-FROM` that an ignore entry
+  - **An ignore entry accepts one verdict, not the Citation.** An `E-CITE-FROM` that an ignore entry
     accepts is no finding, and the Citation is then judged by the verdicts after it in the order above: a stale one is
     `E-CITE-STALE`, shown, with `next: tessr fix`. `tessr fix` rewrites the Citation and never the ignore list; the entry
     that named the old token then matches nothing and is `E-IGNORE-STALE`, and the rewritten Citation's own
     `E-CITE-FROM` is reported, each with its `next:`, so accepting the new token is a person's act, as accepting the
     first one was (ADR-11). Not chosen: leaving an ignored Citation unrewritten, which hides its rot for good.
-- **A directive that takes nothing out, or states no reason, is a finding, and every directive is counted** (*amended* on
-  2026-12-09, RUL-202; built on 2026-12-09).
+- **A directive that takes nothing out, or states no reason, is a finding, and every directive is counted** (RUL-202).
   - **`E-IGNORE-UNUSED`**, exit 1, by C4: a directive of ADR-7.2 whose line holds nothing a directive takes out,
     read as if no other directive named that line, and a `tessr:ignore-next-line` on the last line of its file. A
     token in a code span, an Entry's own id, a token of an undeclared prefix and a token of a scope that is not
@@ -134,16 +133,20 @@ with, including on the commits that change the configuration itself.
     at the one that it had where its storage moves, and a file moved byte for byte is the one that stood (ADR-5.2). An
     accepted finding and a directive bear on the file that holds them. A part that names no file, such as a prefix,
     bears on every file: it is true. So a note excluded in the change that adds it is told, and has it false.
-  - **The promise**: where `check` prints no such notice, every file that the configuration before the change judges is
-    judged by the new one as much, by every arm, and so is every path where no file stands yet. Where a Registry
-    *lives* is no part of it: the stamp says `relocates <key>`. Nor are the keys that say how far back history is
-    read: each has its own gate (above).
+  - **The promise**: what the branch left judged and this tree does not is told, whatever made it so. Where `check`
+    prints no such notice, every file that stood is judged as much where it stands now, by every arm, and so is every
+    path where no file stands yet. Where a Registry *lives* is no part of it: the stamp says `relocates <key>`. Nor are
+    the keys that say how far back history is read: each has its own gate (above).
+    - **A file that the change moves is compared with no key changed too** (AC-draft-8075cf-1). Its part names what
+      takes it out where it stands now: `citations.exclude: drafts/** (1 file)`, `citations.history: old/** (1 file)` or
+      `registries.raw.check_links: false (1 file)`. The names and blobs of the two trees say what moved.
+    - **Silent**: a file deleted, which has nothing left to judge; a file moved out of a Registry's folder, whose
+      Citations and links are still judged, an Entry's being `E-ENTRY-UNBOUND`; and a file added under a pattern that
+      stood. A file moved and edited since the branch left is a file added (ADR-5.2).
   - **A key is told unless it is known to judge no less.** Every key of the schema has one class:
     - *silent*, since no verdict reads it: `project.name`, `policy.*`, `mcp.*`, the titles, the descriptions and
-      `max_age`. The arms are given a value of the configuration that does not hold these keys. No type checker runs
-      here, so nothing refuses an arm that is given the whole configuration: the tests change each silent key and
-      compare that value, then the findings of one tree. A key that the value holds is told when it changes, unless a
-      class below says less;
+      `max_age`. The arms are given a value of the configuration that does not hold these keys. A key that the value
+      holds is told when it changes, unless a class below says less;
     - *judged elsewhere*, and silent here: the first and the fourth items of the list above, and `schema` (the bump,
       below);
     - *told when an item is added*: `citations.exclude`, `citations.history`, `citations.debt`, `links.untracked` and a
@@ -157,8 +160,7 @@ with, including on the commits that change the configuration itself.
       `global.key`, since the names are then read in another Ledger, a
       Registry or `[global]` taken away;
     - *a shape*: silent when it only tightens (below), else told;
-    - *the rest of `storage`* is told by its files: those of the tree that were judged, at the path they had, and are
-      judged less.
+    - *the rest of `storage`* is told by its files, as the promise compares them.
   - **An accepted finding is a part too**: each item that the change adds to the ignore list, or whose count it raises,
     `ignore += E-CITE-UNKNOWN of DEC-41 in docs/old.md, reason: A quotation` (ADR-11.2). So is each directive that the
     change writes (ADR-7.2): `tessr:ignore += docs/old.md:12, reason: A fixture`. Directives are counted by the text of
@@ -414,7 +416,7 @@ with, including on the commits that change the configuration itself.
   judged. A link is a Citation of a path, so it is judged as citations are: always, in every tree.
   - **A percent-escape is a byte of the path** (AC-643): `a%FFb.txt` names the file whose
     name holds the byte 0xFF.
-  - **A target git ignores says so** (built on 2026-11-18; RUL-166.1). When the resolved path, existing or not, is
+  - **A target git ignores says so** (RUL-166.1). When the resolved path, existing or not, is
     matched by a `.gitignore` file of the Judged tree, the finding is still `E-LINK-TARGET`, its message `the link to
     <destination> resolves to <path>, which the tree's .gitignore excludes, so no clone holds it`, its `next:` `if every
     clone holds it beside the repository, list its pattern in links.untracked; else link a tracked file, or track it:
@@ -561,7 +563,7 @@ with, including on the commits that change the configuration itself.
     the configuration or the Moves file. Dropped by its location alone, a finding the commit causes elsewhere passes the
     hook, and the default branch turns red at the merge: a renamed document deleted later, a line of the Moves file
     taken back, an ignore item left behind by the commit that adds the file a link missed.
-  - **C6 reads only the entries it may report** (built on 2026-11-14). Under `--changed`, C6 reads, outlines and
+  - **C6 reads only the entries it may report.** Under `--changed`, C6 reads, outlines and
     judges an Entry only when its file is judged whole, and reads the grandfathered entries of `enforce = "new"`
     (UG-14.3) only when it judges one.
     Every C6 finding is located at its Entry's path, and depends only on that Entry's bytes, its Registry's shape
@@ -569,7 +571,7 @@ with, including on the commits that change the configuration itself.
     selecting entries by path before judging gives exactly the findings that filtering by location after judging
     gives: for a directory Registry, each Entry's file; for a File registry, whose rows share its one file, all its
     rows or none.
-  - **A finding's path is carried, never parsed back from its location** (built on 2026-11-14). That path is the one the
+  - **A finding's path is carried, never parsed back from its location.** That path is the one the
     finding was located at, held beside the location text, never cut from the text at its first `:` or `#`: a path may
     hold either. Cut from the text, `docs/adr/a:b.md` reads as `docs/adr/a`, and the commit hook drops that file's
     `E-FORM-PORTABLE`, the very finding that refuses the colon, while the full check reports it. The editor's ranges
@@ -604,7 +606,7 @@ with, including on the commits that change the configuration itself.
   true (read as absent while a schema bump is in flight, UG-7.5), then runs
   `check --tree staged --changed`, whose output it prints only when it does not exit 0. A passing
   commit prints nothing, and the adoption step prints only when the policy is set; `check`'s own output is one shape wherever it runs. A foreign hook is never overwritten
-  (built on 2026-11-24: kept, with a notice unless it runs the gate, ADR-26.2.18; until then `E-HOOKS-EXISTS`).
+  (kept, with a notice unless it runs the gate, ADR-26.2.18).
 - **Debt in the gate** (RUL-168, RUL-169). ADR-7.2 defines the four outcomes, exclude, history, debt and
   normal, and the debt finding. The gate reads them so:
   - **A debt finding is never an error.** It changes no exit code, in every tree and under `--changed`, and it is no
@@ -630,7 +632,7 @@ with, including on the commits that change the configuration itself.
     - **No entry is stale for a file that was not read whole**: `E-CHECK-DEPTH`, `E-CHECK-CONFLICT`, or one that
       ADR-40.2.5 and ADR-40.2.8 name. Nor is an ignore item for those two sections' files.
     - **An entry is stale when its file holds no finding debt takes, counted or not.**
-    - *Amended* (built on 2026-11-30): **an entry naming a folder** is `E-DEBT-STALE` with `found a folder.`, since
+    - **An entry naming a folder** is `E-DEBT-STALE` with `found a folder.`, since
       debt is held per file (RUL-169.1) and a file added later is not debt until a configuration change says so. Its
       `next:` is `replace "<folder>" in citations.debt in .tessera/registries.toml with the path of each of its files
       that holds a finding: "<path>", "<path>"`, the files under the folder, at any depth, holding a finding debt
@@ -681,7 +683,7 @@ with, including on the commits that change the configuration itself.
         new debt in a file that holds none, which RUL-168.2 refuses.
   - **A debt file that moves takes its entry along**, in the commit that moves it. `registry move` and `registry migrate` rewrite every debt entry naming a file they
     rename, in the write that renames it, as they rewrite the `exclude` and `history` patterns. `tessr setup detect`
-    carries an entry over the same way (decided and built on 2026-11-29): where the working tree no longer holds a
+    carries an entry over the same way: where the working tree no longer holds a
     path `citations.debt` lists and holds that path's blob at `HEAD`, unchanged, at a new path, as `git mv` leaves
     it, the configuration detect writes lists the new path in the old one's place, and prints `carried debt: <old> ->
     <new>`. A move that also edits is not carried. `E-DEBT-STALE` of such an entry names it: `next: <old>
@@ -849,7 +851,7 @@ with, including on the commits that change the configuration itself.
   if the default branch held every file of the judged tree. A remote that the clone records no ref of at all, a hosted
   repository cloned empty, is a default branch with no commit yet in the same sense, the branch `HEAD` names
   (ADR-26.2.3), whether or not `HEAD` has commits of its own, none of them on the remote, once the remote, asked,
-  answers that it holds no branch (ADR-26.2.3; built on 2026-11-24, the question on 2026-11-25; AC-421). A candidate
+  answers that it holds no branch (ADR-26.2.3; AC-421). A candidate
   that its initialisation does not adopt, an unnumbered document of a drafted folder, is told (above), and `tessr adopt`
   gives it the next number after the landing (UG-2.1). The hook's adoption, a side effect, does nothing until the
   configuration lands, with a remote as on a branch with no commit yet. Every side effect but a provisional mint still
@@ -857,12 +859,12 @@ with, including on the commits that change the configuration itself.
   answer as AC-222 states. **What breaks if this is wrong:** with the hook installed before the first commit, as `tessr
   init`'s draft installs it (ADR-26.2.3), that commit was refused `E-CONFIG-SOURCE`, and its `next:`, land the
   configuration, named the commit the hook had just refused: a loop whose one way out, `--no-verify`, skips the gate.
-- **A commit that holds no configuration, while none has landed, gives the hook nothing to judge** (built on 2026-11-24;
-  AC-421). Before its adoption, the commit hook exits 0 and prints nothing when the staged tree holds no
+- **A commit that holds no configuration, while none has landed, gives the hook nothing to judge**
+  (AC-421). Before its adoption, the commit hook exits 0 and prints nothing when the staged tree holds no
   `.tessera/registries.toml` while the default branch, as last fetched, holds none or has no commit yet: located as
   every command locates it while the working tree holds a configuration, else read from the branches the clone's
   remote `HEAD` records name.
-  - *Amended* (built on 2026-11-24; AC-421): **the hook asks the default branch, and nothing else, whether a
+  - (AC-421) **The hook asks the default branch, and nothing else, whether a
     configuration has landed.** When the staged tree holds no `.tessera/registries.toml`, the hook locates the
     default branch, and passes with nothing printed only when it finds it and that branch holds no configuration,
     or has no commit yet. Otherwise it judges the commit, and every refusal it gives names a `next:` that gets the
@@ -923,8 +925,8 @@ with, including on the commits that change the configuration itself.
   - Convergence publishes the ledgers once it lands (UG-17.4). The `next:` of `E-CONFIG-SOURCE` for a working tree that
     locates the Desired state otherwise than the Default branch starts with `if you are moving to remote origin`, and
     gives the way back last.
-- **The working tree is judged from `HEAD` to its bytes, as `git commit -a` records them** (built on 2026-11-18;
-  RUL-167.2). An Entry's binding in the working tree is proven by the one step from `HEAD`'s tree to the working tree's
+- **The working tree is judged from `HEAD` to its bytes, as `git commit -a` records them**
+  (RUL-167.2). An Entry's binding in the working tree is proven by the one step from `HEAD`'s tree to the working tree's
   bytes, the untracked candidates added (ADR-26.2.17): a move the index holds, then an edit the index does not, is no
   two steps, since no commit lies between them. Such an Entry is `E-ENTRY-UNBOUND` in the working tree as in the
   commit `git commit -a` would make, and the `next:` of either, where the index holds the exact move, names the order
@@ -933,14 +935,11 @@ with, including on the commits that change the configuration itself.
   breaks if this is wrong:** the working tree read `✓ 0 findings` and `git commit -a` of the same bytes was refused
   `E-ENTRY-UNBOUND` and `E-ENTRY-UNREGISTERED`, against the rule that the working tree's clean verdict means a commit
   of those bytes passes (above).
-- *Amended* (decided and built on 2026-12-01): **the findings the
-  working tree allows and a commit refuses are named "unfinished".** "Drafting" named two things: these findings, and
-  the mode `tessr draft start` declares (ADR-34.2.9), so a drafting branch printed `notice[drafting]` lines unrelated
-  to its mode. The draft family keeps the mode, the Provisional ids, the `draft` lines and `notice[draft]`; the
-  findings take the name "Unfinished", declared in `src/tessr/manual/words.md` beside "Drafting", whose meaning is now
-  the draft family's. "Drafting" is not retired: its seven citations outside its row already meant the draft family,
-  and a retirement would have offered `tessr fix name` to rewrite each to the wrong name. The printed lines, each as it
-  was and as it is:
+- **The findings the working tree allows and a commit refuses are named "unfinished".** "Drafting" named two things:
+  these findings, and the mode `tessr draft start` declares (ADR-34.2.9), so a drafting branch printed
+  `notice[drafting]` lines unrelated to its mode. The draft family keeps the mode, the Provisional ids, the `draft`
+  lines and `notice[draft]`; the findings take the name "Unfinished", declared in `src/tessr/manual/words.md` beside
+  "Drafting", whose meaning is now the draft family's. The printed lines, each as it was and as it is:
 
   | Where | Before | Now |
   |---|---|---|
@@ -1100,6 +1099,7 @@ with, including on the commits that change the configuration itself.
 - AC-76 — No Ledger, no verdict
 - AC-draft-2b4b1f-1 — What a change stops judging is told in one notice, exact on files, and a silent change judges no less
 - AC-draft-2b4b1f-3 — A file with no number is refused where the change adds it, and told everywhere else
+- AC-draft-8075cf-1 — A file moved to where it is judged less is told, with no change of the configuration
 - AC-draft-2b4b1f-4 — A new storage path moves an Entry's place, and never gives its number to another document
 - AC-119 — Judging a schema bump
 - AC-537 — The fetch during a schema bump in flight
