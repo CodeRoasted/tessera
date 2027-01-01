@@ -46,7 +46,8 @@ Max(S) == CHOOSE x \in S : \A y \in S : y <= x
 Recorded(s) == {s[i].p : i \in DOMAIN s}
 Gives(s) == {i \in DOMAIN s : s[i].g /\ \A j \in DOMAIN s : j > i => s[j].t # s[i].t}
 \* The prefixes under which a Ledger holds a number that was not released, and its numbers under each.
-Owned(s) == UNION {{s[j].p : j \in i..Len(s)} : i \in Gives(s)}
+Owned(s) == IF ~On("a number is held under each later prefix") THEN {s[i].p : i \in Gives(s)} ELSE
+  UNION {{s[j].p : j \in i..Len(s)} : i \in Gives(s)}
 Numbers(s) == UNION {{[p |-> s[j].p, n |-> s[i].n, t |-> s[i].t] : j \in i..Len(s)} : i \in Gives(s)}
 OnRemote == UNION {Numbers(led[k]) : k \in Keys}
 Known(c) == {x \in saw[c] \cup OnRemote \cup gone : x.t \in told}
