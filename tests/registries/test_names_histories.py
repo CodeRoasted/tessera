@@ -7,6 +7,7 @@ import re
 
 import pytest
 
+from support.asked import question, told
 from support.exchanged import (EXCHANGE, REGISTRIES, Names, at, beside, new_text, offers, own, relink, unnumbered)
 
 UNBOUND = "E-ENTRY-UNBOUND"
@@ -102,7 +103,10 @@ def test_while_main_is_being_merged_nothing_asks_for_that_merge(world):
     names.commit("a commit of the branch's own")
     assert names.lines() == {(UNREGISTERED, at("third")): "git merge main"}
     names.git("merge", "-q", "--no-commit", "--no-ff", "main")
-    assert names.lines() == {(UNREGISTERED, at("third")): unnumbered("third")}
+    assert names.lines() == {}, "main holds the page: the merge adds none"
+    names.service.begin_operation()
+    assert told(names.service.check("staged", False, None)) == [
+        (at("third"), question("adr", at("third"), "third.md", refused=False))]
 
 
 def test_the_earlier_file_of_a_pending_entry_keeps_its_relink_on_a_branch_that_is_behind(world):
