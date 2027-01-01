@@ -1236,12 +1236,13 @@ def removal_errors(git: Git, state: DesiredState, removes: tuple[str, ...], head
     """C2's refusal of a tree that removes a registry whose ledger, as last fetched, still holds an active row
     (ADR-23.2.6), or that gives the key of a ledger that says its kind to the other kind of registry
     (`converge.taken_over`, ADR-1.2): `E-CONVERGE-REMOVED` at the configuration file, naming the rows, as convergence
-    would refuse either once landed. `heads` are the declared ledgers' as judged, read for their kind alone."""
+    would refuse either once landed. `heads` are the declared ledgers' as judged, read for their kind alone. A Ledger that
+    does not read is refused (`ledger.require_head`), never taken for one that holds no row."""
     out = []
     taken = {key: taker for key, head in heads.items() if head is not None and key in refs
              and (taker := taken_over(state, key, head)) is not None}
     for key in dict.fromkeys([*removes, *sorted(taken)]):
-        head = ledger.read_head(git, refs[key]) if key in refs else None
+        head = ledger.require_head(git, key, refs[key], state.remote) if key in refs else None
         active = [row for row in head.rows if row.state == ledger.ACTIVE] if head is not None else []
         if active:
             names = [f"{head.prefixes[-1]}-{row.number}" if head.prefixes else f"number {row.number}" for row in active]
@@ -1800,8 +1801,10 @@ def shield_drafts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None
 
 def candidate_location(registry: Registry, judgement: Judgement, member: str) -> str:
     """Where a finding on the candidate `member` stands: its file, or its row's key, `<file>:<line>:<column>`."""
-    row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):]) if registry.is_file else None
-    return member.partition("#")[0] if row is None else f"{registry.path}:{row.key_line}:{row.key_column}"
+    if not registry.is_file:
+        return member
+    row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):])
+    return registry.path if row is None else f"{registry.path}:{row.key_line}:{row.key_column}"
 
 
 def adopted_drafts(state: DesiredState, judgements: dict[str, Judgement], moves: moving.Moves,
