@@ -13,10 +13,11 @@ import time
 from collections.abc import Iterable
 from contextlib import nullcontext, suppress
 from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Any, Callable, NamedTuple
 
-from . import clonefiles, opened
+from . import clonefiles, deal, opened
 from .clonefiles import read_regular as read_regular
 from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, operand, visible
 from .opened import OPEN as OPEN, link_text as link_text
@@ -132,13 +133,14 @@ def read_message_file(path: Path) -> bytes | None:
 
 
 
+def _unlinked(path: Path) -> None:
+    with suppress(FileNotFoundError), opened.spot(path) as at:
+        os.unlink(at.name, dir_fd=at.folder)
+
+
 def remove(path: Path) -> None:
     """`path` deleted, retried as `_retried` says; an absent file is no failure."""
-    def unlink() -> None:
-        with suppress(FileNotFoundError), opened.spot(path) as at:
-            os.unlink(at.name, dir_fd=at.folder)
-
-    _retried(unlink)
+    _retried(lambda: _unlinked(path))
 
 
 def freshen(path: Path) -> None:
@@ -188,6 +190,57 @@ def remove_tree(path: Path | str, quiet: bool = False) -> None:
             shutil.rmtree(at.name if at.folder is not None else path, ignore_errors=True, dir_fd=at.folder)
         else:
             _retried(remove)
+
+
+_SCRATCH_NAME = re.compile(
+    r"\.(?:.*\.)?tmp"  # a file written whole (`temporary_name`)
+    r"|(?:\.|tmp_).+\.[0-9]+\.[0-9]+"  # what one thread makes beside its place (`move`, `objectview`)
+    r"|tessr-(?:objects|scan)-.+"  # under the temporary folder
+    r"|\.prune-.*|\.view\.[0-9]+"  # put aside to be deleted
+    r"|.*\.git\.failed",  # a record of an earlier build, which none reads
+    re.DOTALL)
+
+
+@dataclass(frozen=True)
+class Scratch:
+    """A file or a folder that Tessera made for itself and that nobody reads any more: no Ledger, no lock, no mark and no
+    file of the user."""
+
+    path: Path
+
+    @deal.ensure(lambda self, result: _SCRATCH_NAME.fullmatch(self.path.name) is not None,
+                 message="a scratch path has a name that Tessera gives to its scratch alone")
+    def __post_init__(self) -> None:
+        pass
+
+
+LEFT_TOLD: list[Callable[[str], None]] = []
+"""The engine's log, which each scratch path left in place is told to; none in a process that has no log."""
+
+
+def discard(scratch: Scratch, wait: bool = True) -> None:
+    """`scratch` deleted, with everything under it, or left and told to the engine's log: no answer depends on it, so
+    no refusal is raised. `wait` while what has just used it may hold it (`_retried`); one that an ended process
+    left is tried once, since the next start tries it again."""
+    path, why = scratch.path, ""
+    try:
+        if not clonefiles.is_folder(path) or clonefiles.is_link(path):
+            (remove if wait else _unlinked)(path)
+            return
+        if wait:
+            with suppress(FileNotFoundError):
+                remove_tree(path)
+            return
+    except NotADirectoryError:
+        return
+    except (OSError, TesseraError) as refusal:
+        why = f": {said(refusal) if isinstance(refusal, OSError) else refusal.diagnostics[0].found}"
+    with suppress(OSError, TesseraError):
+        if clonefiles.is_folder(path) and not clonefiles.is_link(path):
+            remove_tree(path, quiet=True)
+    with suppress(OSError, TesseraError, ValueError):  # a log that cannot be written is no answer either
+        if LEFT_TOLD and clonefiles.stands(path):
+            LEFT_TOLD[0](f"left {path}, which the system did not let it delete{why}")
 
 
 TEMPORARY_NAME_BYTES = 180
@@ -240,8 +293,8 @@ def write_all(fd: int, data: bytes) -> None:
         left = left[count:]
 
 
-def _fill(path: Path, fd: int, data: bytes, sync: bool, given: Callable[[int], None] = lambda fd: None) -> None:
-    """`data` whole in `path`, the new file `fd` is open on, `given` to its owner, synced with `sync` and closed; on any
+def _fill(scratch: Scratch, fd: int, data: bytes, sync: bool, given: Callable[[int], None] = lambda fd: None) -> None:
+    """`data` whole in `scratch`, the new file `fd` is open on, `given` to its owner, synced with `sync` and closed; on any
     failure, the file deleted: a file system may refuse its room at the write, at the sync or at the close."""
     try:
         try:
@@ -252,14 +305,8 @@ def _fill(path: Path, fd: int, data: bytes, sync: bool, given: Callable[[int], N
         finally:
             os.close(fd)
     except BaseException:
-        _discard(path)
+        discard(scratch)
         raise
-
-
-def _discard(path: Path) -> None:
-    """`path`, a file this process made and could not finish, deleted; the failure that ended it is the one to tell."""
-    with suppress(OSError):
-        remove(path)
 
 
 def _created(path: Path, mode: int) -> int:
@@ -284,11 +331,11 @@ def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bo
     temporary file."""
     tmp = temporary_name(path)
     try:
-        _fill(tmp, create(tmp), data, sync, given)
+        _fill(Scratch(tmp), create(tmp), data, sync, given)
         try:
             place(tmp, path)
         except BaseException:
-            _discard(tmp)
+            discard(Scratch(tmp))
             raise
     except OSError as refusal:
         raise unwritten(path, refusal) from refusal
@@ -387,7 +434,7 @@ def move(source: Path, target: Path, prefix: str) -> None:
                 _copied(source, beside)
                 rename(beside, target)
             except BaseException:
-                _discard(beside)
+                discard(Scratch(beside))
                 raise
     except OSError as refusal:
         raise unwritten(target, refusal) from refusal
@@ -422,7 +469,8 @@ def write_new(path: Path, data: bytes) -> bool:
     try:
         write_atomic(path, data, before=b"")
     except BaseException:
-        _discard(path)
+        with suppress(OSError):  # the failure that ended the write is the one to tell
+            remove(path)
         raise
     return True
 
