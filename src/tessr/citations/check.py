@@ -92,7 +92,7 @@ from ..registries.adoption import (adoptable_unregistered, moved_documents, name
 from ..registries.allocator import LedgerLost
 from ..registries.granting import Given, Places, Removal, following
 from ..registries.converge import (Evidence, Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
-                                   prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
+                                   prefix_guards, prefix_refusals, declaring_state, removal_next, removal_refusal, cleared_counter, absent_evidence,
                                    absent_refusal, grantless_projection, landed_instead, never_granted)
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
@@ -2099,25 +2099,44 @@ def asked_ledgers(state: DesiredState, diagnostics: Iterable[Diagnostic]) -> fro
     return frozenset(registry.key for registry in declared if registry.prefix in prefixes)
 
 
+def _cited_since(git: Git, state: DesiredState, key: str) -> Citation | None:
+    """A Citation of the Registry `key` at the Horizon or at the default branch's commit, by the configuration that declared it."""
+    then = declaring_state(git, state, key)
+    if then is None:
+        return None
+    registry = then.registries.get(key) or then.names
+    for commit in dict.fromkeys(filter(None, (state.horizon, state.coordinate))):
+        found = git.run("grep", "-l", "-z", "-I", "-F", f"{registry.prefix}-", commit)
+        for name in filter(None, found.stdout.split(b"\0")):
+            path = name.decode("utf-8", "surrogateescape").removeprefix(f"{commit}:")
+            if then.citation_excluded(path) or then.in_history(path):
+                continue
+            data = git.read_paths([f"{commit}:{path}"])[f"{commit}:{path}"]
+            cited = next((item for item in scan_bytes(path, data, then) if item.address.startswith(f"{registry.prefix}-")), None)
+            if cited is not None:
+                return cited
+    return None
+
+
 def removal_errors(git: Git, state: DesiredState, removes: tuple[str, ...], heads: dict[str, ledger.LedgerHead | None],
                    refs: dict[str, str]) -> list[Diagnostic]:
-    """C2's refusal of a tree that removes a registry whose ledger, as last fetched, still holds an active row
-    (ADR-23.2.6), or that gives the key of a ledger that says its kind to the other kind of registry
-    (`converge.taken_over`, ADR-1.2): `E-CONVERGE-REMOVED` at the configuration file, naming the rows, as convergence
-    would refuse either once landed. `heads` are the declared ledgers' as judged, read for their kind alone."""
+    """C2's refusal of a tree that removes a registry a commit since the Horizon uses, by a document
+    (`converge.removal_refusal`) or a citation, or that gives the key of a ledger that says its kind to the other kind of
+    registry (`converge.taken_over`, ADR-1.2): `E-CONVERGE-REMOVED`. `heads` are the declared ledgers' as judged, read for their
+    kind alone."""
     out = []
     taken = {key: taker for key, head in heads.items() if head is not None and key in refs
              and (taker := taken_over(state, key, head)) is not None}
     for key in dict.fromkeys([*removes, *sorted(taken)]):
         head = ledger.read_head(git, refs[key]) if key in refs else None
-        active = [row for row in head.rows if row.state == ledger.ACTIVE] if head is not None else []
-        if active:
-            names = [f"{head.prefixes[-1]}-{row.number}" if head.prefixes else f"number {row.number}" for row in active]
-            out.append(Diagnostic("E-CONVERGE-REMOVED", REGISTRIES_FILE,
-                                  f"the judged tree removes registry {key}, whose ledger still holds an active row",
-                                  f"every row of registry {key} retired before it is removed",
-                                  f"{', '.join(names)} active", removal_next(key, head, names[0], taken.get(key)),
-                                  path=REGISTRIES_FILE))
+        refused = removal_refusal(git, state, key, head) if head is not None else None
+        cited = _cited_since(git, state, key) if head is not None and refused is None and key in removes else None
+        if refused is not None:
+            out.append(refused)
+        elif cited is not None:
+            out.append(Diagnostic("E-CONVERGE-REMOVED", REGISTRIES_FILE, f"the registry {key} is removed, and {cited.location} "
+                                  "cites it in a commit since the horizon", "a registry that no commit since the horizon uses",
+                                  cited.written, removal_next(key, head), path=REGISTRIES_FILE))
         elif key in taken:
             out.append(Diagnostic("E-CONVERGE-REMOVED", REGISTRIES_FILE, taken_message(key, heads[key]),
                                   "a key whose Ledger holds no row", f"the key {key} given to {taken[key]}",

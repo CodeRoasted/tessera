@@ -11,8 +11,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Collection, Iterable, Mapping
 
-from ..config.config import (CANDIDATES_NUMBERED, GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, check_storage_path, format_context,
-                             validate_documents)
+from ..config.config import (CANDIDATES_NUMBERED, GLOBAL_KEY, REGISTRIES_FILE, DesiredState, GlobalRegistry, Registry, check_storage_path, format_context,
+                             state_from, validate_documents)
 from ..config.template import NUMBERED, REFUSED, Outcome, oversized_component
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import LOCATOR_MARK, read_rows
@@ -622,18 +622,11 @@ def _name_status(out: bytes) -> list[tuple[str, list[tuple[str, str]]]]:
 
 UNDECLARED = "undeclared"
 EMPTY = "empty"
-UNACCEPTED = "refused"
 
 
 def withdrawal(git: Git, head: ledger.LedgerHead) -> str:
-    """What convergence makes of an undeclared ledger: `empty` when it owns no number, `refused` while it
-    holds an active row or records no prefix to guard, else `undeclared`: no longer declared, its prefixes
-    guarded."""
-    if not git.has_parent(head.commit) and not head.rows:
-        return EMPTY
-    if any(row.state == ledger.ACTIVE for row in head.rows) or not head.prefixes:
-        return UNACCEPTED
-    return UNDECLARED
+    """What an undeclared ledger is: `empty` when it owns no number, else `undeclared`, its prefixes guarded."""
+    return EMPTY if not git.has_parent(head.commit) and not head.rows else UNDECLARED
 
 
 def declaring_table(key: str, head: ledger.LedgerHead) -> str:
@@ -669,18 +662,54 @@ def taken_next(taker: str) -> str:
     return f"give {taker} another key"
 
 
-def removal_next(key: str, head: ledger.LedgerHead, active: str, taker: str | None = None) -> str:
-    """The `next:` of a Registry whose declaration is removed while its Ledger holds the active Entry `active`
-    (ADR-23.2.6, `E-CONVERGE-REMOVED`): the declaration restored, which keeps every Entry; else the rows ended first,
-    on a branch that still declares the Registry, landed and recorded before the removal, since a drafted line names
-    no Registry the removing tree declares (ADR-34.2.9) and the gate reads the shared Ledger. Where `taker`, a table,
-    was given the key (`taken_over`), the restore gives it another."""
+def declaring_state(git: Git, state: DesiredState, key: str) -> DesiredState | None:
+    """The newest configuration since the Horizon that declares the Ledger `key`, None where none does: the Registry was let
+    go before the Horizon."""
+    if state.coordinate is None:
+        return None
+    since = [] if state.horizon is None else [f"^{state.horizon}"]
+    touching = git.check("log", "--first-parent", "--diff-merges=first-parent", "--format=%H", state.coordinate, *since, "--",
+                         REGISTRIES_FILE).text.split()
+    for commit in (*touching, *([state.horizon] if state.horizon is not None else [])):
+        data = git.read_paths([f"{commit}:{REGISTRIES_FILE}"])[f"{commit}:{REGISTRIES_FILE}"]
+        if data is None:
+            continue
+        documents, defects = validate_documents({REGISTRIES_FILE: data}, replace(format_context(git), released=True))
+        if not defects and (found := state_from(documents, commit, data)).declares_ledger(key):
+            return found
+    return None
+
+
+def standing_since(git: Git, state: DesiredState, registry: Registry | GlobalRegistry) -> str | None:
+    """A file that may hold a document of `registry` in a commit since the Horizon, None where none has."""
+    paths = list(registry.files) if isinstance(registry, GlobalRegistry) else [registry.path]
+    start, tip = state.horizon, state.coordinate
+    held = git.check("ls-tree", "-r", "-z", "--name-only", start or tip, "--", *paths).stdout.split(b"\0")
+    touched = git.check("log", "--first-parent", "--diff-merges=first-parent", "--name-only", "-z", "--format=", tip,
+                        *([f"^{start}"] if start is not None else []), "--", *paths).stdout.split(b"\0")
+    names = [name.decode("utf-8", "surrogateescape").lstrip("\n") for name in (*held, *touched) if name.strip(b"\n")]
+    return next((name for name in names if not isinstance(registry, Registry) or registry.is_file
+                 or registry.is_candidate(name)), None)
+
+
+def removal_next(key: str, head: ledger.LedgerHead) -> str:
+    """The `next:` of a Registry whose declaration is removed while a commit since the Horizon uses it."""
     table = declaring_table(key, head)
-    freed = f", and give {taker} another key" if taker is not None else ""
-    kept, named = (in_next(active, "the Entry named above"), active) if head.prefixes else (active, Blank(active))
-    return (f"restore {table} in {REGISTRIES_FILE}, which keeps {kept}{freed}; to remove {in_next(key, 'it')} instead, first end each "
-            f"active Entry on a branch that still declares it: {command('tessr retire', [named], '--force')}; land that branch, then "
-            f"record it: tessr sync; once it is recorded, remove {table}")
+    return (f"restore {table} in {REGISTRIES_FILE}; to let {in_next(key, 'it')} go, land the removal of its documents and of each "
+            f"citation of them, move the horizon to that landing: tessr setup horizon <that commit>; then remove {table}")
+
+
+def removal_refusal(git: Git, state: DesiredState, key: str, head: ledger.LedgerHead) -> Diagnostic | None:
+    """`E-CONVERGE-REMOVED` of the Ledger `key`, which `state` does not declare, while a document of it stands since the Horizon:
+    what a name meant in a commit since the Horizon, it means for ever."""
+    if not any(row.locator for row in head.rows) or (then := declaring_state(git, state, key)) is None:
+        return None
+    used = standing_since(git, state, then.registries.get(key) or then.names)
+    if used is None:
+        return None
+    return Diagnostic("E-CONVERGE-REMOVED", REGISTRIES_FILE, f"the registry {key} is removed, and {used} is a document of it in a "
+                      "commit since the horizon", "a registry that no commit since the horizon uses", used,
+                      removal_next(key, head), path=REGISTRIES_FILE)
 
 
 def _granted_nothing(git: Git, state: DesiredState, key: str, head: ledger.LedgerHead) -> bool:
@@ -876,18 +905,13 @@ def check_unaccepted(git: Git, state: DesiredState, registry: str, commit: str) 
     if head is None or state.declares_ledger(registry) and taker is None:
         return
     ref = ledger.ledger_ref(registry)
-    active = [row for row in head.rows if row.state == ledger.ACTIVE]
-    if active:
-        names = [f"{head.prefixes[-1]}-{row.number}" if head.prefixes else f"number {row.number}" for row in active]
-        table = declaring_table(registry, head)
-        raise fail("E-CONVERGE-REMOVED", ref, "an undeclared registry still holds an active row",
-                   f"{table} declared, or every row retired",
-                   f"{', '.join(names)} active" + (f", and the key {registry} given to {taker}" if taker else ""),
-                   removal_next(registry, head, names[0], taker))
     if taker is not None:
         raise fail("E-CONVERGE-REMOVED", ref, taken_message(registry, head), "a key whose Ledger holds no row",
                    f"the key {registry} given to {taker}", taken_next(taker))
-    if withdrawal(git, head) == UNACCEPTED:
+    refused = removal_refusal(git, state, registry, head)
+    if refused is not None:
+        raise TesseraError(refused)
+    if head.rows and not head.prefixes:
         raise fail("E-CONVERGE-REMOVED", ref,
                    "an undeclared registry's ledger records no prefix, so no longer declaring it could not guard it",
                    "a ledger head with a prefixes record", f"a ledger at counter {head.counter} without one",
@@ -899,9 +923,7 @@ def _floor_binding(key: str, prefix: str, counter_start: int, head: ledger.Ledge
                    table: str) -> int | None:
     """The counter a ledger switching onto `prefix` takes under its floor (ADR-13.2): None when no floor
     holds the prefix, the floor when the ledger has granted no number; any other ledger is refused. `table` is the
-    declaring table. The refusal's way out is another prefix, or the move of the horizon to the commit the floor's last
-    purge read, the one act that frees the floor's numbers (ADR-6.2); a floor whose purges a build before the horizon
-    wrote names no such commit, and its way out is another prefix."""
+    declaring table."""
     if held is None:
         return None
     floor = held.counter
@@ -914,15 +936,7 @@ def _floor_binding(key: str, prefix: str, counter_start: int, head: ledger.Ledge
                "the purged registry granted",
                "a prefix no floor holds, or a ledger that has granted no number",
                f'prefix = "{prefix}" under {table}, floor {ref} at {floor}',
-               _floor_way_out(held))
-
-
-def _floor_way_out(held: ledger.Floor) -> str:
-    """`E-CONVERGE-PREFIX`'s `next:`: another prefix, or the horizon moved to the commit the floor's last purge read."""
-    read = held.purged[-1][3] if held.purged else None
-    if read is None:
-        return "choose another prefix"
-    return f"if nothing cites the purged ids: tessr setup horizon {read}; if something does: choose another prefix"
+               "choose another prefix")
 
 
 @dataclass(frozen=True)
