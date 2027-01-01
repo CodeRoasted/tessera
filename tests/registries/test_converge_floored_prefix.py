@@ -55,7 +55,7 @@ def test_ac132_a_ledger_that_granted_nothing_takes_a_floored_prefix_from_its_own
     assert recorded(world, repo, "late") == ("LATE\nOLD\n", "4\n")
 
 
-def test_ac132_a_ledger_whose_counter_a_reset_raised_is_refused_a_floored_prefix_with_both_ways_out(world):
+def test_ac132_a_ledger_whose_counter_a_reset_raised_is_refused_a_floored_prefix(world):
     # refs: AC-132
     """It holds no row, yet the numbers up to 6 may have been granted: a reset says so."""
     repo = local_repo_with(world, {}, HEAD + registry("dec", "DEC", 1))
@@ -63,11 +63,10 @@ def test_ac132_a_ledger_whose_counter_a_reset_raised_is_refused_a_floored_prefix
     digest = world.tessr(repo, *argv, "--plan", "--json").json()["digest"]
     assert world.tessr(repo, *argv, "--confirm", "dec", "--digest", digest).code == 0
     before = recorded(world, repo, "dec")
-    read = floored(world, repo, 9)
+    floored(world, repo, 9)
     refused = switched(world, repo, HEAD + registry("dec", "OLD", 1))
     assert (refused.code, refused.error()["code"], refused.error()["next"]) == (
-        1, "E-CONVERGE-PREFIX", f"if nothing cites the purged ids: tessr setup horizon {read}; if something does: choose "
-        "another prefix"), refused.out
+        1, "E-CONVERGE-PREFIX", "choose another prefix"), refused.out
     assert recorded(world, repo, "dec") == before
 
 
