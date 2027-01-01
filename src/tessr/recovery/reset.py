@@ -32,9 +32,8 @@ from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
 from ..registries.allocator import Allocator, lease, restoring
-from ..registries.held_head import Choice, Known
+from ..registries.held_head import Known
 from ..registries.entries import judge, proven_path, relink_path, stated_number
-from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
 from ..registries.converge import check_unaccepted, landed
 from ..registries.ledger import (FETCHED_RESET_PREFIX, RELEASED, REMOVED, RESET_PREFIX, RETIRED, LedgerHead, Row,
@@ -44,10 +43,8 @@ from ..registries.trees import CommitTree
 from .standing import Record, Standing
 
 DIGEST_HEX = 16
-UNNUMBERED = "unnumbered"
 TWICE = "granted twice before this reset"
 EARLIER = "released by an earlier reset"
-UNKNOWN = "unknown"
 REMOTE_HEAD = "remote head"
 LOCAL_HEAD = "ledger head"
 LAST_SEEN = "last seen"
@@ -140,7 +137,6 @@ class Request:
     registry: str
     include: tuple[str, ...] = ()
     floor: int | None = None
-    unknown: str | None = None
 
 
 def remote_error(remote: str, message: str, result: Completed):
@@ -191,22 +187,6 @@ def branch_moved(git: Git, state: DesiredState, code: str, what: str, again: str
                 f"{name} at {state.coordinate}", f"{name} at {now or 'no ref'}", again)
 
 
-def _only_deleted(remote_head: str | None, parents: list[tuple[str, str, LedgerHead | None]], floor: int) -> bool:
-    """Whether the reset has a deleted Ledger to put back and nothing else (ADR-34.2.6): no Ledger stands, one history
-    is known, and no witness is above its counter. Nothing was granted twice, so every row stays as it records it,
-    whatever its document states, and the plan ends on the push of that head."""
-    return remote_head is None and len(parents) == 1 and parents[0][2] is not None and floor == parents[0][2].counter
-
-
-def numbered_by(registry: Registry, locator: str, number: int) -> bool:
-    """Whether the configuration of `registry` reads `number` at the place `locator`: its template in the name of a file, or
-    the id that keys a row."""
-    if registry.is_file or locator.startswith(LOCATOR_MARK):
-        return locator.startswith(LOCATOR_MARK)
-    outcome = registry.read(locator)
-    return outcome.kind == NUMBERED and outcome.number == number
-
-
 def _stated_counter(git: Git, commit: str) -> int | None:
     """The `counter` a commit that is no ledger commit states, when that file is a number (ADR-34.2.5)."""
     return ledger.counted(git.read_paths([f"{commit}:counter"])[f"{commit}:counter"])
@@ -238,7 +218,7 @@ class Reset:
         """The `next` of a plan whose `--floor` stands at or below `greatest`, a number it reads: the command typed, with a
         greater one."""
         typed = [*(f"--include {operand(name)}" for name in request.include),
-                 *(["--unknown released"] if request.unknown == "released" else []), f"--floor <a number above {greatest}>", "--plan"]
+                 f"--floor <a number above {greatest}>", "--plan"]
         return (f"raise --floor above {greatest}, the greatest number this plan reads: tessr ledger reset {operand(key)} "
                 f"{' '.join(typed)}")
 
@@ -249,24 +229,14 @@ class Reset:
         return allocator.ended(key, None if self.state.local_mode else
                                {allocator.view_of(ref): commit for ref, commit in self._records.items()})
 
-    def _refuse_unjoined(self, registry: Registry | GlobalRegistry, request: Request, remote_head: str | None,
-                         history: Collection[str], numbers: set[int]) -> None:
-        """Refuse a plan while git still holds in this clone a head of the Ledger, outside the joined `history`, that records a
-        number none of its commits does (`numbers`, ADR-2.2, *A reset asks which*): the Ledger lost it, or its owner took it
-        back. `--include` joins one, and `--unknown released` leaves out the others."""
-        if request.unknown == "released":
-            return
+    def _unjoined(self, key: str, remote_head: str | None, history: Collection[str], numbers: set[int]) -> tuple[str, ...]:
+        """Each head of the Ledger `key` that git still holds in this clone, outside the joined `history`, that records a
+        number none of its commits does (`numbers`): what was given stands for ever, so the reset joins it too."""
         allocator = Allocator(self.git, self.runtime, self.state, known=self.known)
         copied = {allocator.view_ref(key): copy.value for key, copy in allocator.copies(allocator.fetched_refs()).items()}
-        held = allocator.beside(registry.key, ledger.read_head(self.git, remote_head) if remote_head is not None else None,
+        held = allocator.beside(key, ledger.read_head(self.git, remote_head) if remote_head is not None else None,
                                 {**copied, **{allocator.view_of(ref): commit for ref, commit in self._records.items()}})
-        left = tuple((head.commit, unjoined) for head in held.heads if head.rows and head.commit not in history
-                     and (unjoined := head.numbers - numbers))
-        if left:
-            choice = Choice(registry.key, registry.prefix, left)
-            raise fail("E-RESET-HISTORY", ledger.ledger_ref(registry.key), "git still holds in this clone what no joined history "
-                       f"records{choice.mixed}", "each such ledger head joined, or left out on purpose", choice.found,
-                       choice.next(None if request.floor is None else str(request.floor), request.include))
+        return tuple(head.commit for head in held.heads if head.rows and head.commit not in history and head.numbers - numbers)
 
     # -- reading ---------------------------------------------------------------------------------------------
 
@@ -454,10 +424,12 @@ class Reset:
                 if w1[0] is None or value > w1[0]:
                     w1 = (value, commit)
             numbers.update(row.number for row in rows)
-        self._refuse_unjoined(registry, request, remote_head, history, numbers)
+        unjoined = self._unjoined(key, remote_head, history, numbers)
+        if unjoined:
+            return self.plan(replace(request, include=(*request.include, *unjoined)), registry)
         top_counter = max((counter for counter, _, _ in history.values()), default=None)
         if mark is not None and (seen_missing or top_counter is None or mark["counter"] > top_counter):
-            if request.unknown != "released":
+            if request.floor is None or request.floor < mark["counter"]:
                 self._missing(key, seen, seen_missing, mark["counter"], top_counter)
         w2 = (mark["counter"], seen) if mark is not None else (None, None)
         w3: tuple[int | None, str | None] = (None, None)
@@ -501,18 +473,11 @@ class Reset:
         if joining:
             return replace(self._joined(request, registry, common, remote_head, parents, unread, read_from, heads, floor,
                                         epoch, gone, stopped, lost, raising), mark=seen)
-        rows, kept, retired, removed, released, carried, by_path = self._rows(
-            registry, heads, history, numbers, _only_deleted(remote_head, parents, floor))
-        if request.unknown == "released":
-            for number in range(1, floor + 1):
-                if number not in numbers:
-                    rows[number] = Row(number, RELEASED, "", "")
-                    released.append((number, UNKNOWN))
-        released.sort()
+        rows, kept, retired, removed, released, carried = self._rows(registry, heads, history, numbers)
         documents = self._documents(registry, [row for number, _ in released for row in (
             *(head.row(number) for head in heads), rows[number]) if row is not None and row.locator], tuple(rows.values()))
         for number, reason in released:
-            if reason in (TWICE, UNNUMBERED):
+            if reason == TWICE:
                 rows[number] = replace(rows[number], blob=documents[rows[number].locator].blob(self.git,
                                                                                                rows[number].blob))
         successors: dict[int, str] = {}
@@ -529,8 +494,6 @@ class Reset:
         plan = {
             **common,
             "kept": [registry.entry_id(number) for number in kept],
-            "kept_by_path": [{"id": registry.entry_id(number), "number": number,
-                              "path": place if registry.is_file else registry.repo_path(place)} for number, place in by_path],
             **self._kept_twice(registry, heads, kept, rows),
             "retired": [registry.entry_id(number) for number in retired],
             "removed": [registry.entry_id(number) for number in removed],
@@ -587,19 +550,11 @@ class Reset:
         with leftout.giving():
             leftout.needed([leftout.Place(path, oid) for oid in sorted(branches) for path in registry.files],
                            lambda place: leftout.reads_on(place, branches[place.commit]))
-        joined = (joining.recorded(heads[0], declared) if _only_deleted(remote_head, parents, floor)
+        joined = (joining.recorded(heads[0], declared) if len(heads) == 1
                   else joining.join(registry, heads, floor, declared))
         rows = {row.number: row for row in joined.rows}
         days = dict(joined.days)
         released = [(number, TWICE) for number in joined.released]
-        if request.unknown == "released":
-            undated = committer_day(self.git, self.state.coordinate) if self.state.coordinate else ledger.today()
-            for number in range(1, floor + 1):
-                if number not in rows:
-                    rows[number] = Row(number, RELEASED, "", "")
-                    days[number] = undated
-                    released.append((number, UNKNOWN))
-        released.sort()
         counter = max([joined.counter, *rows]) if rows else joined.counter
         prefixes: tuple[str, ...] = ()
         for prefix in [prefix for head in heads for prefix in head.prefixes] + [registry.prefix]:
@@ -713,9 +668,6 @@ class Reset:
         for head in heads:
             for number, day in head.granted:
                 recorded[number] = min(day, recorded.get(number, day))
-        undated = [row for row in plan.rows if row.number not in recorded]
-        if undated:
-            recorded.update(stamped_days(self.git, registry, self.state.coordinate, undated))
         return {row.number: recorded[row.number] for row in plan.rows}
 
     def _missing(self, key: str, seen: str, missing: bool, counter: int, top: int | None) -> None:
@@ -725,7 +677,7 @@ class Reset:
                    f"the ledger commit {seen} (counter {counter}) in this clone",
                    "no such commit in the object database" if missing else
                    f"every reachable ledger at counter {top if top is not None else 'none'}",
-                   f"{fetch}; if that history is lost, add --unknown released")
+                   f"{fetch}; if that history is lost, add --floor {counter} or more")
 
     def _reading(self, registry: Registry, heads: list[LedgerHead]) -> Registry:
         """`registry` with every other prefix a joined history records as a former one, read so by the state from here on:
@@ -748,17 +700,14 @@ class Reset:
         return [(commit, row) for row, commit in found.items()]
 
     def _rows(self, registry: Registry, heads: list[LedgerHead], history: dict[str, tuple[int, int, tuple[Row, ...]]],
-              numbers: set[int], whole: bool = False):
+              numbers: set[int]):
         """Every number of H gets exactly one row of E, judged on each history's latest record (ADR-13.2, *The rows rule*):
-        an ending in any history stands, but a removal that another history records the return of (ADR-5.2), and an active number is released where two documents hold it, or where its own
-        states another or none; with `whole` (`_only_deleted`), it is kept whatever its document states. Answered with each
-        number kept by its path alone, with that path's locator."""
+        an ending in any history stands, but a removal that another history records the return of (ADR-5.2), and an active number is released where two documents hold it, kept otherwise."""
         tree = None if self.state.coordinate is None else CommitTree(self.git, "default", self.state.coordinate)
         standing = Standing(self.git, self.index, registry, tree, self._above,
                             {commit: rows for commit, (_, _, rows) in history.items()})
         rows: dict[int, Row] = {}
         kept: list[int] = []
-        by_path: list[tuple[int, str]] = []
         retired: list[int] = []
         removed: list[int] = []
         released: list[tuple[int, str]] = []
@@ -773,7 +722,7 @@ class Reset:
                 rows[number] = replace(ended[RETIRED], locator=standing.place_since(records) or ended[RETIRED].locator)
                 retired.append(number)
                 continue
-            placed = [record for record in records if record[1].locator] or records  # `--unknown released` records no document
+            placed = [record for record in records if record[1].locator] or records  # an earlier build released numbers with no document
             place = standing.one_place(placed)
             commit, row = next((record for record in placed if record[1].locator == place), placed[0])
             if place is None:
@@ -788,18 +737,10 @@ class Reset:
             elif REMOVED in ended:
                 rows[number] = ended[REMOVED]
                 removed.append(number)
-            elif whole:
-                rows[number] = row
-                kept.append(number)
-            elif (stated := standing.stated_at((commit, row))) is not None:
-                rows[number] = row
-                kept.append(number)
-                if not numbered_by(registry, stated, number):
-                    by_path.append((number, stated))
             else:
-                rows[number] = replace(row, state=RELEASED)
-                released.append((number, UNNUMBERED))
-        return rows, kept, retired, removed, released, carried, by_path
+                rows[number] = row
+                kept.append(number)
+        return rows, kept, retired, removed, released, carried
 
     def _citations(self, released: set[str]) -> list[dict[str, Any]]:
         """The default branch's citations of every released id: what `check` refuses once the reset lands."""

@@ -1424,7 +1424,7 @@ class Allocator:
     def _undecided(choice: Choice) -> TesseraError:
         """The refusal of a Ledger that is gone and that no one head puts back whole (ADR-2.2)."""
         return fail("E-ALLOC-REGRESSION", ledger.ledger_ref(choice.registry), "the ledger is gone, and no one head of it that "
-                    f"this clone holds records every number given{choice.mixed}", "one head that records every number given",
+                    "this clone holds records every number given", "one head that records every number given",
                     choice.found, choice.next("<a number above the last one given>"))
 
     def _absent(self, mark: Marked, listed: dict[str, str]) -> Absent | Choice | None:

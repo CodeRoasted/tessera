@@ -1732,13 +1732,6 @@ def _reset_floor(value: Any) -> int | None:
     return value
 
 
-def _reset_unknown(value: Any) -> str | None:
-    if value not in (None, "released"):
-        raise fail("E-CLI-USAGE", "unknown", "unknown numbers are only ever released", '"released"', sent(value),
-                   "pass --unknown released")
-    return value
-
-
 def _foreign_token(graph: briefing.Graph, path: str, line: int, column: int) -> ForeignCitation | None:
     """The foreign Citation at a position whose scope the configuration declares (ADR-33.2.5), None off one."""
     return next((item for item in graph.table.foreign if item.path == path and item.line == line
@@ -12783,7 +12776,7 @@ class Service:
 
         identity.check_git_version(self.git, resetting.GIT_NEEDS)
         request = resetting.Request(str(body.get("registry", "")), _reset_includes(body.get("include")),
-                                    _reset_floor(body.get("floor")), _reset_unknown(body.get("unknown")))
+                                    _reset_floor(body.get("floor")))
         _, _, branch, remote = locate_coordinate(self.git)
         read = self._default_now(remote, branch, f"tessr ledger reset {operand(request.registry)} --plan")
         with gitio.overlaid(read):

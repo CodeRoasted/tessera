@@ -4,7 +4,6 @@ never on the configuration that named a file: that one may have changed since, o
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 
 from ..config.config import Registry
@@ -12,23 +11,13 @@ from ..documents.rows import LOCATOR_MARK
 from ..foundation import leftout
 from ..foundation.errors import TesseraError
 from ..foundation.gitio import Git
-from ..registries.entries import SHALLOW, Judgement, history_gap, judge, proven_paths, shallow_error
+from ..registries.entries import history_gap, proven_paths, shallow_error
 from ..registries.index import DerivedIndex
-from ..registries.ledger import VACATED, LedgerHead, Row, read_head
+from ..registries.ledger import VACATED, Row
 from ..registries.trees import CommitTree
-
-DIGITS = re.compile("[0-9]+")
 
 Record = tuple[str, Row]
 """A number's row, with the Ledger commit that records it, the head of a joined history."""
-
-
-def states_number(registry: Registry, locator: str, number: int) -> bool:
-    """Whether the place `locator` states `number`: a run of digits of its path under the storage, read as a number, or the
-    id that keys its row, under the prefix of `registry` or a former one."""
-    if locator.startswith(LOCATOR_MARK):
-        return registry.id_number(locator[len(LOCATOR_MARK):]) == number
-    return any((run.lstrip("0") or "0") == str(number) for run in DIGITS.findall(locator))
 
 
 class Standing:
@@ -48,8 +37,6 @@ class Standing:
         self._reached: dict[str, frozenset[str]] = {}
         self._joints: dict[tuple[str, ...], list[str]] = {}
         self._proven: dict[str, dict[int, str]] = {}
-        self._judged: dict[str, Judgement] = {}
-        self._heads: dict[str, LedgerHead | None] = {}
 
     def place_since(self, records: Sequence[Record]) -> str | None:
         """The place of a number given once, which every history of `records` holds the grant of: the one changed since, and
@@ -76,36 +63,6 @@ class Standing:
             return None
         end = ends.pop()
         return end if end in places else places[0]
-
-    def stated_at(self, record: Record) -> str | None:
-        """The place of `record` that states its number: the recorded one, else, where the tree holds nothing there, the one
-        `check` follows the Entry to; None when neither does."""
-        commit, row = record
-        if states_number(self.registry, row.locator, row.number):
-            return row.locator
-        if self.tree is None or self._holds(row.locator):
-            return None
-        judged = self._judgement(commit)
-        if judged is None:
-            return None
-        entry = judged.entries[row.number]
-        if entry.state == SHALLOW:
-            raise self._untold(row, judged.shallow_reason)
-        if entry.member is None:
-            return None
-        followed = self.registry.locator(entry.member)
-        return followed if states_number(self.registry, followed, row.number) else None
-
-    def _head(self, commit: str) -> LedgerHead | None:
-        if commit not in self._heads:
-            self._heads[commit] = read_head(self.git, commit)
-        return self._heads[commit]
-
-    def _judgement(self, commit: str) -> Judgement | None:
-        head = self._head(commit)
-        if head is not None and commit not in self._judged:
-            self._judged[commit] = judge(self.git, self.registry, head, self.tree, self.index)
-        return self._judged.get(commit)
 
     def _untold(self, row: Row, reason: str) -> TesseraError:
         return TesseraError(shallow_error(self.registry.repo_path(row.locator), self.registry.entry_id(row.number), reason))

@@ -1320,8 +1320,6 @@ def _parser() -> _Parser:
     reset.add_argument("--include", action="append", default=[], metavar="sha",
                        help="a ledger history to join, by its head commit (repeatable)", kind=NONE)
     reset.add_argument("--floor", type=int, metavar="n", help="raise the next number above n", kind=NONE)
-    reset.add_argument("--unknown", choices=["released"], help="release every number no reachable history records",
-                       kind=CHOICE)
     reset.add_argument("--confirm", metavar="registry", help="the registry's key, typed: applies the reset", kind=NONE)
     reset.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
     restored = commands["ledger restore"]
@@ -2068,7 +2066,7 @@ def _typed_line(shown: str, question: str) -> str:
 
 def _reset_body(args: argparse.Namespace, plan: bool, confirm: str | None, digest: str | None) -> dict[str, Any]:
     return {"registry": args.registry, "plan": plan, "include": args.include, "floor": args.floor,
-            "unknown": args.unknown, "confirm": confirm, "digest": digest}
+            "confirm": confirm, "digest": digest}
 
 
 def _prompted_reset(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
@@ -2481,8 +2479,6 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
     if payload.get("counter", payload["floor"]) != payload["floor"]:
         lines.append(f"counter {payload['counter']}: the numbers the join gives above the floor")
     lines.append(f"kept {len(payload['kept'])}" + (": " + ", ".join(payload["kept"]) if payload["kept"] else ""))
-    lines += [f"kept {item['id']}: its path holds {item['number']} ({item['path']})"
-              for item in payload.get("kept_by_path", ())]
     lines += [f"kept {item['id']}: two histories gave it to {item['path']}, as " + " and as ".join(map(literal, item["titles"]))
               for item in payload.get("kept_twice", ())]
     lines.append(f"retired {len(payload['retired'])}" + (": " + ", ".join(payload["retired"]) if payload["retired"] else ""))

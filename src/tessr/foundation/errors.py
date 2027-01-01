@@ -1056,7 +1056,7 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "This clone saw numbers granted that no reachable Ledger history records. Fetch that history, or,"
-         " if it is lost, reset with --unknown released."),
+         " if it is lost, reset with --floor at the last number given or above."),
         "docs/user-guide-depth/018-reset.md"),
     "E-CITE-RELEASED": Code(
         EXIT_REFUSED,

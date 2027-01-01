@@ -172,8 +172,8 @@ def before_each(runs: Iterable[Stepped], given: Iterable[int]) -> dict[int, tupl
 
 @dataclass(frozen=True)
 class Choice:
-    """The question that `heads` put to the owner of the numbers of `registry`, each a commit and the numbers it records that
-    nothing joined does: whether the Ledger lost them, or its owner took them back on purpose, which no commit tells."""
+    """The heads that no one head of a gone Ledger replaces, each a commit and the numbers that only it records: the reset
+    joins them."""
 
     registry: str
     prefix: str
@@ -183,20 +183,8 @@ class Choice:
     def found(self) -> str:
         return "; ".join(f"{self._listed(numbers)} in {commit}" for commit, numbers in self.heads)
 
-    @property
-    def mixed(self) -> str:
-        """What ends the message where there are several, which one answer may not fit."""
-        return ("; where some were lost and others taken back, type --include for each lost one, and --unknown released"
-                if len(self.heads) > 1 else "")
-
-    def next(self, floor: str | None = None, include: Iterable[str] = ()) -> str:
-        """The two resets, each with the options already typed."""
-        typed = [f"--include {operand(name)}" for name in include]
-        ends = [*([f"--floor {floor}"] if floor is not None else []), "--plan"]
-        lost = " ".join([*typed, *(f"--include {commit}" for commit, _ in self.heads), *ends])
-        back = " ".join([*typed, "--unknown released", *ends])
-        reset = f"tessr ledger reset {operand(self.registry)}"
-        return f"if the ledger lost them: {reset} {lost}; if they were taken back on purpose: {reset} {back}"
+    def next(self, floor: str) -> str:
+        return f"join them: tessr ledger reset {operand(self.registry)} --floor {floor} --plan"
 
     def _listed(self, numbers: frozenset[int]) -> str:
         """The ids, three consecutive ones or more as a run."""
