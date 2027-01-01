@@ -124,17 +124,23 @@ class Asking:
             return f"write it with no level {rows.level} heading"
         return f"move it to a table without the column {in_next(rows.column, 'that the declaration names', quotes=True)}"
 
-    def adopted(self, asks: str, members: Sequence[str], refused: bool, before: str = "") -> str:
-        """The adoption of `members`, `before` the commands that go first, where `asks` holds: after what it waits for, while the Default branch does not declare
-        the storage that takes them (`E-ADOPT-CONFIG`, ADR-26.2.21)."""
-        plan = before + (adoption(*members) if len(members) <= NAMED_AT_MOST else adoption(self.registry.path))
-        waits = ""
-        if self.moves or any(not served(self.landed.registries[self.registry.key], self.registry, member) for member in members):
-            them, back = (file_in_next(members[0]), "it") if len(members) == 1 else ("them", "them")
-            waits = f"land the change of registries.{key_in_next(self.registry.key)}.storage without {them}, then add {back} back" \
-                if refused else "once this has landed"
-            plan = after_fetch(self.state.remote, plan) if refused else plan
-        return ": ".join(filter(None, (", ".join(filter(None, (asks, waits))), plan)))
+    def waits(self, members: Sequence[str], refused: bool) -> str:
+        """What the adoption of `members` waits for while the Default branch does not declare the storage that takes them
+        (`E-ADOPT-CONFIG`, ADR-26.2.21), empty where it can run now."""
+        if not self.moves and all(served(self.landed.registries[self.registry.key], self.registry, member) for member in members):
+            return ""
+        if not refused:
+            return "once this has landed"
+        them, back = (file_in_next(members[0]), "it") if len(members) == 1 else ("them", "them")
+        return f"land the change of registries.{key_in_next(self.registry.key)}.storage without {them}, then add {back} back"
+
+    def adopted(self, asks: str, members: Sequence[str], refused: bool) -> str:
+        """The adoption of `members`, where `asks` holds, after what it waits for."""
+        plan = adoption(*members) if len(members) <= NAMED_AT_MOST else adoption(self.registry.path)
+        waits = self.waits(members, refused)
+        if not waits:
+            return f"{asks}: {plan}"
+        return f"{asks}, {waits}: {after_fetch(self.state.remote, plan) if refused else plan}"
 
     def refusal(self, error: Diagnostic, member: str) -> Diagnostic:
         """`error`, the finding on `member`, which asks no question, each of its lines as `waiting` writes it."""
@@ -144,10 +150,12 @@ class Asking:
 
     def waiting(self, line: str, member: str, refused: bool) -> str:
         """`line`, the `next:` of the finding on `member`, where it ends with its adoption, with what that one waits for."""
-        if not line.endswith(adoption(member)):
+        plan, waits = adoption(member), self.waits([member], refused)
+        if not waits or not line.endswith(plan):
             return line
-        asks, _, before = line.removesuffix(adoption(member)).rpartition(": ")
-        return self.adopted(asks, [member], refused, before)
+        if not line.endswith(f": {plan}"):
+            return f"{waits}: {after_fetch(self.state.remote, line) if refused and line == plan else line}"
+        return self.adopted(line.removesuffix(f": {plan}"), [member], refused)
 
     def one(self, item: Unnumbered) -> str:
         """The question of one file: the choice that its finding already asks, with the exclusion, or the adoption or it."""
