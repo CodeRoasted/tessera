@@ -168,12 +168,12 @@ def test_a_mint_in_a_registry_that_waits_to_land_is_run_again_after_the_landing_
 def test_an_adoption_that_waits_for_the_configuration_is_run_again_after_the_landing(world, tmp_path, remote):
     # refs: AC-318, ADR-26.2.24.2
     """The commit is asked for in words, or by a command: what the line leaves to the reader is done by hand."""
-    repo, reader = on_a_branch(world, tmp_path, remote, {"docs/adr/a.md": "# A\n", "docs/adr/notes.md": "# Notes\n"})
-    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + 'exclude = ["notes.md"]\n')
+    repo, reader = on_a_branch(world, tmp_path, remote, {"docs/adr/a.md": "# A\n"})
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + 'file_name = "{PREFIX}-{n:03}-{title}.md"\n')
     refused = world.tessr(repo, "adopt", "docs/adr")
     assert refused.code == 1 and "error[E-ADOPT-CONFIG]" in refused.err, refused.err
     assert after_the_landing(last_next(refused), remote) == "tessr adopt docs/adr --plan", refused.err
-    world.git(repo, "commit", "-q", "--no-verify", "-am", "keep the notes out")
+    world.git(repo, "commit", "-q", "--no-verify", "-am", "name the files")
     refused = world.tessr(repo, "adopt", "docs/adr")
     assert refused.code == 1 and "error[E-ADOPT-CONFIG]" in refused.err, refused.err
     line = last_next(refused)
@@ -183,8 +183,8 @@ def test_an_adoption_that_waits_for_the_configuration_is_run_again_after_the_lan
 
 
 @MODES
-def test_a_proposal_written_part_by_part_is_detected_again_after_each_landing(world, tmp_path, remote):
-    # refs: AC-318, ADR-26.2.24.2
+def test_a_proposal_lands_once_and_names_no_command_after_its_landing(world, tmp_path, remote):
+    # refs: AC-344, ADR-26.2.24.2
     entries = {f"docs/adr/ADR-{n}.md": f"# {n}\n\n## 1. Topic {n}\n\nText.\n" for n in (1, 2)}
     repo, reader = on_a_branch(world, tmp_path, remote, {**entries, "docs/adr/README.md": "# Read me\n"})
     world.git(repo, "switch", "-q", "main")
@@ -192,17 +192,10 @@ def test_a_proposal_written_part_by_part_is_detected_again_after_each_landing(wo
     world.git(repo, "switch", "-q", "topic")
     for n in (4, 5, 6):
         write_lf(repo / f"docs/adr/ADR-00{n}-x{n}.md", f"# P{n}\n\n## 1. Topic {n}\n\nText.\n")
-    first = world.tessr(repo, "setup", "detect", "adr")
-    assert first.code == 0 and "after this part lands" in first.out, first.out + first.err
-    said, parts = first.out, 0
-    while "after this part lands" in said:
-        parts += 1
-        line = said.splitlines()[-1].removeprefix("next: ")
-        assert after_the_landing(line, remote) == "tessr setup detect adr", line
-        commit, landing = line.split("; ", 1)
-        assert reader.sh(commit).returncode == 0, "\n".join(reader.told)
-        reader.land()
-        ran = reader.sh(landing.rsplit(": ", 1)[1])
-        assert ran.returncode == 0, "\n".join(reader.told)
-        said = ran.stdout
-    assert parts == 2, "\n".join(reader.told)
+    line = last_next(world.tessr(repo, "setup", "detect", "adr"))
+    how = "merge or pull request" if remote else "merge or cherry-pick"
+    assert line.endswith(f"; land that commit on main ({how})"), line
+    reader.follow(line)
+    assert reader.landings == 1, "\n".join(reader.told)
+    again = world.tessr(repo, "setup", "detect", "adr")
+    assert again.code == 0 and again.out.startswith("no change to the configuration\n"), again.out + again.err
