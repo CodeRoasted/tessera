@@ -614,26 +614,28 @@ staged tree never fetches for that, whoever judges it.
   them. `fix`, `fix renumber` and `fix name` take no such guard: they are run mid-edit by design, and each rewrites
   Citation tokens only, which `git diff` shows one by one.
 - **`registry migrate` never writes a file that holds an uncommitted change, a file that only lacks labels
-  included.** Decided on 2026-11-26. Under a change of Document form, a document edited and not committed met two
+  included.** Under a change of Document form, a document edited and not committed met two
   refusals that named each other: the commit hook refused its new heading `E-FORM-LABEL`, and `tessr registry migrate`
   refused to label it, `E-REWRITE-DIRTY`. The guard is not loosened for it. `git restore` after a migration of such a
   file would discard the user's own lines with the labels; a migration is one write over the whole Registry, the
-  citations of its sections and `.tessera/moves`, never the labelling of one file; and a label written by hand records
-  no `section` line, so it is no substitute for the migration on a heading that is cited.
-- **The way out is an order of commits, which each refusal names.** Decided and built on 2026-11-26.
+  citations of its sections and `.tessera/moves`, never the labelling of one file.
+- **The way out is an order of commits, which each refusal names.**
   1. A document's own changes are committed first, in a commit that leaves `.tessera/registries.toml` out. The hook
      judges that commit by the form the Default branch declares, so a heading with no label is not refused.
   2. `tessr registry migrate <key>` then labels every heading, the new ones with the others, and records each
      `section` line.
   3. The configuration change and the migration's rewrites are committed together.
 
+  Where the migration refuses the Registry `E-MIGRATE-STATE`, as beside a change of its `prefix` or `path`, the line
+  never names it: each label is written by hand, `tessr fix` follows the citations, and one commit holds the whole.
+
   The `next:` lines, each one action:
 
   | Refusal | State | `next:` |
   |---|---|---|
-  | `E-FORM-LABEL`, a heading lacks a required label, the Judged tree changing the form to one `registry migrate` rewrites | the file's bytes in the Judged tree are those of `HEAD` | `tessr registry migrate <key>` |
+  | `E-FORM-LABEL`, a heading lacks a required label, the Judged tree changing the form to one `registry migrate` rewrites, in a Registry that it does not refuse `E-MIGRATE-STATE` | the file's bytes in the Judged tree are those of `HEAD` | `tessr registry migrate <key>` |
   | the same | the file's bytes in the Judged tree differ from those of `HEAD`, or `HEAD` holds no such file | `commit <path> in a commit that leaves out .tessera/registries.toml` |
-  | `E-FORM-LABEL`, a heading lacks a required label, any other tree | | `write the label as "<the label's syntax>" (<shape>) in this heading`, as today, each required rule's syntax named where the form marks several (ADR-4.2) |
+  | `E-FORM-LABEL`, a heading lacks a required label, any other tree | | `write the label as "<the label's syntax>" (<shape>) in this heading`, each required rule's syntax named where the form marks several (ADR-4.2) |
   | `E-REWRITE-DIRTY` of `registry migrate` | | `commit those changes in a commit that leaves out .tessera/registries.toml, then run it again: tessr registry migrate <key>` |
   | `E-REWRITE-DIRTY` of `registry move` | the working tree's configuration moves no Registry against `HEAD`'s | `commit those changes, then run it again: <the command as typed>` |
   | the same | it moves one: an earlier move is not committed | `commit the move in flight, then run it again: <the command as typed>` |
@@ -2020,8 +2022,8 @@ marked decided, not built.
   <claim>`. `E-ENTRY-UNREGISTERED` above the view says `; still above after the fetch, it was never allocated: claim it
   with tessr adopt <member> --plan, or rename it`. The commit's `notice[sync]` keeps its count and gains the same
   reading: `next: fetch the ledgers: tessr sync --plan; if this notice stays, see each number and its claim: tessr
-  status`, each command ending its clause (AC-39). "A wrong id" is said of a Citation alone. *Replaced in part* (built
-  on 2026-11-18; RUL-167.8): each refresh here names `tessr system fetch` (section 2.24.3), and `E-ENTRY-UNREGISTERED`
+  status`, each command ending its clause (AC-39). "A wrong id" is said of a Citation alone. *Replaced in part*
+  (RUL-167.8): each refresh here names `tessr system fetch` (section 2.24.3), and `E-ENTRY-UNREGISTERED`
   says "still above after the fetch" only after a fetch of the run's own (section 2.24.5).
   - **`<claim>` makes the file present first** (built on 2026-11-17). `tessr adopt` adopts what the working tree holds,
     and the number stands on the default branch C as last fetched. So `<claim>` is `tessr adopt <storage path>… --plan`
@@ -3038,7 +3040,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     meaning says it: `A staged tree or a commit adds a file to a Registry's folder, or a row to its file, that no Ledger
     row records. A record: adopt it, for good, or relink it if it is a moved Entry's file. Any other document: list it
     in exclude, in the Registry's storage table, in the same commit; it stays in the folder.`
-  - **The message says the adoption is for good.** Decided and built on 2026-11-26. Wherever the `next:` names `tessr adopt`,
+  - **The message says the adoption is for good.** Wherever the `next:` names `tessr adopt`,
     alone or in the named choice, the message ends `; adopting it gives it a number for good`, before `;
     expected`. The first line then reads `tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/expiry.md: the file
     is a candidate of registry decisions and no ledger row resolves to it; adopting it gives it a number for
@@ -3052,7 +3054,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     run as printed, the id and the path written in full, as UGD-20 shows for a row. With several, the relink
     holds one placeholder, `<its id>`, which only the writer can fill, as `E-CITE-IDENTITY`'s first action holds
     `<its new address>`; the adoption runs as printed.
-  - **A candidate that states a pending Entry's id is that Entry's.** Decided and built on 2026-11-26. An Entry
+  - **A candidate that states a pending Entry's id is that Entry's.** An Entry
     minted on a branch and whose file was renamed before its first commit is pending, since the tree never held
     the recorded file, and its document is an unregistered candidate. `next: tessr adopt <path>` alone then gives
     the document a second number, and under `policy.adopt_on_commit` the commit hook gives it without asking.
@@ -3874,7 +3876,7 @@ or that the build stood.
   `your change` alone; it now gives both labels.
 - **`POST /v1/hooks` takes `{}`**, as every side effect carries a body: the build stands, and UGD-21's table
   said `none`.
-- **A message writes a declared name as a common word** (built on 2026-11-27). A message is text Tessera ships
+- **A message writes a declared name as a common word.** A message is text Tessera ships
   into other repositories, which stays plain English (ADR-23.2.5.1). `E-CITE-NAME-NUMBER` reads `a number of the
   global registry <key>`, and `E-CONVERGE-PREFIX` reads `a registry's key is permanent: <key> names the ledger
   <ref>`, as `E-BRIEF-TERM` does.
