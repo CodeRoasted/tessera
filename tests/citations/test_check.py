@@ -1577,7 +1577,7 @@ CHORES_TOLD = [
     ("docs/chores.md:7:4", "if all are records of chores, once this has landed: tessr adopt docs/chores.md#water-the-plants "
                            "docs/chores.md#feed-the-cat --plan; if none is: write it with no level 2 heading; if some are: "
                            "adopt those by name, and exclude the others")]
-"""The rows of `CHORES_ROWS` with no number, as `check` tells them where the tree declares `chores` (AC-draft-9b013e-1)."""
+"""The rows of `CHORES_ROWS` with no number, as `check` tells them where the tree declares `chores` (AC-685)."""
 
 
 def forget(clone: Path, key: str) -> None:
@@ -2047,7 +2047,7 @@ ARMS = ["C1", "C2", "C3", "C4", "C5", "C6"]
 
 
 def test_ac119_a_bump_beside_another_change_is_judged_by_its_own_configuration(world):
-    # refs: AC-119, AC-draft-2b4b1f-1, ADR-8.2
+    # refs: AC-119, AC-681, ADR-8.2
     """Each change is judged with the bump, and what it stops judging is told; a dangling citation beside it is refused."""
     changes = {
         "a registry added": ('\n[registries.rfc]\nprefix = "RFC"\ntitle = "Requests"\ncounter_start = 1\n\n'
@@ -2144,7 +2144,7 @@ def policy_bump_repo(world, name: str, default: str, staged: str, dec_key: str =
 
 
 def test_ac119_a_bump_tells_what_it_also_stops_judging(world):
-    # refs: AC-119, AC-draft-2b4b1f-1, ADR-8.2
+    # refs: AC-119, AC-681, ADR-8.2
     """A bump that also loosens `citations.history`, a `check_links` or `links.untracked` passes and tells each, compared after
     its default; a list written in another order, an item taken out, the defaults written out and a `max_age`, which changes
     no verdict of check, are told by the stamp alone; a shape added where none was only tightens (ADR-8.2), and judges the

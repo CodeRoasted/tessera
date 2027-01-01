@@ -67,7 +67,7 @@ def small_configurations() -> list[dict]:
 
 @pytest.mark.parametrize("part", range(PARTS))
 def test_a_change_that_judges_a_file_less_is_told_on_every_small_case(part):
-    # refs: AC-draft-2b4b1f-1, ADR-8.2
+    # refs: AC-681, ADR-8.2
     from tessr.config import judging
 
     made = [(choice, written := document(choice), state_from({REGISTRIES_FILE: copy.deepcopy(written)}, None, None),

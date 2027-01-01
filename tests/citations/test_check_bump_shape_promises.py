@@ -12,7 +12,7 @@ REGISTRIES = ".tessera/registries.toml"
 
 
 def test_a_bump_that_opens_a_shape_to_more_citers_is_judged_whole_and_tells_it(world):
-    # refs: AC-119, AC-draft-2b4b1f-1
+    # refs: AC-119, AC-681
     repo = fixture(world, "opened")
     base = (repo / REGISTRIES).read_text("utf-8")
     shape = '\n[registries.dec.shape]\ncited_from = ["dec"]\n'

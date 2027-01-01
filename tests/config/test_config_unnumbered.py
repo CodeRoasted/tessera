@@ -59,7 +59,7 @@ def state(text: str | dict) -> DesiredState:
 
 
 def test_a_file_is_refused_where_the_change_adds_it_to_a_folder_that_took_it():
-    # refs: AC-draft-2b4b1f-3, ADR-8.2
+    # refs: AC-683, ADR-8.2
     from tessr.config import judging
 
     folder = written("a table")
@@ -173,7 +173,7 @@ def shape(words: str) -> str:
 
 @pytest.mark.parametrize("form", FORMS)
 def test_the_exclusion_done_by_its_words_takes_out_its_files_and_no_other(form):
-    # refs: AC-draft-9b013e-1, AC-draft-2b4b1f-3
+    # refs: AC-685, AC-683
     """Every tree of `SMALL`, each file listed in `include` or not, with the list `exclude` there or not, and with the storage
     at the root of the repository, where `candidates` is `"named"` alone."""
     asked, wrong, old, named = 0, [], listing("exclude", OLD), 'candidates = "named"'
@@ -201,7 +201,7 @@ STORAGE = {"include": (None, "include", '"include"'), "exclude": (None, "exclude
 
 @pytest.mark.parametrize("form", FORMS)
 def test_the_exclusion_holds_in_every_state_of_the_three_keys(form):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     """A file asked about that `include` lists, one that it does not, and both, beside an Entry and a file with no number
     that nobody asks about, which `include` lists too, so that every value of `candidates` keeps it a document. With the
     storage at the root, `candidates` is `"named"` alone."""
@@ -242,7 +242,7 @@ BROKEN = {
 
 @pytest.mark.parametrize("rule", BROKEN)
 def test_a_broken_exclusion_is_seen(rule):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     """The judge of the words above, on the words that each broken rule would print."""
     listed, others, asked, act, seen = BROKEN[rule]
     text = written("a table", *([listing("include", *listed)] if listed else []))
@@ -280,7 +280,7 @@ MANY = sorted(f"{folder}{at}.md" for folder in ("", "n/") for at in range(20))
 
 @pytest.mark.parametrize("form", FORMS)
 def test_the_exclusion_names_the_table_and_the_key_as_they_are_written(form):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     from tessr.config import exclusion
 
     def words(names: list[str], *keys: str) -> str:
@@ -313,7 +313,7 @@ KEYS_WRITTEN = {
 @pytest.mark.parametrize("key", KEYS_WRITTEN)
 @pytest.mark.parametrize("form", ("a table", "a table with comments", "a quoted header"))
 def test_a_comment_changes_no_word_and_a_quoted_key_is_named_in_full(form, key):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     from tessr.config import exclusion
 
     text, here = written(form, key), {"docs/adr/x.md": False}
@@ -326,7 +326,7 @@ def test_a_comment_changes_no_word_and_a_quoted_key_is_named_in_full(form, key):
 
 
 def test_a_header_shown_in_a_text_is_no_place():
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     from tessr.config import exclusion
 
     shown = 'description = """\n[registries.adr.storage]\npath = "x"\n"""\n'
@@ -351,7 +351,7 @@ PLAIN_NAME = re.compile(r"(?!.*(?:''|&&|:(?: |$)))[\w ,.?'/()&:*\[\]-]*")
 
 @pytest.mark.parametrize("name", NAMES)
 def test_the_exclusion_of_any_name_takes_out_that_file_alone(name):
-    # refs: AC-draft-9b013e-1, ADR-26.2.24.14
+    # refs: AC-685, ADR-26.2.24.14
     from tessr.config import exclusion
 
     others = ("a1x.md", "other.md", "img/three.md")
@@ -375,7 +375,7 @@ def test_the_exclusion_of_any_name_takes_out_that_file_alone(name):
 @pytest.mark.parametrize("name", ("index.md", "README.md"))
 @pytest.mark.parametrize("candidates", ('candidates = "named"', 'candidates = "all"', ""))
 def test_a_file_that_include_lists_is_taken_out_of_it(candidates, name):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     from tessr.config import exclusion
 
     text = written("a table", *filter(None, [candidates]), listing("include", name, "kept.md"))

@@ -53,7 +53,7 @@ def names(verdict) -> list[str]:
 
 
 def test_files_that_a_new_path_brings_in_are_told_until_they_are_adopted(world):
-    # refs: AC-draft-2b4b1f-3, AC-345
+    # refs: AC-683, AC-345
     work, told = widened(started(world)), ["docs/new.md", "docs/other/guide.md", "docs/other/plan.md"]
     notice = [f"tessr: notice[unregistered]: 3 files of dec have no number: {', '.join(told)}\n  next: if all are records of dec, "
               f"once this has landed: tessr adopt {' '.join(told)} --plan; if none is: add exclude = [\"new.md\", "
@@ -79,7 +79,7 @@ def test_files_that_a_new_path_brings_in_are_told_until_they_are_adopted(world):
 
 @pytest.mark.parametrize("renamed", (False, True), ids=("written", "renamed"))
 def test_a_file_that_a_branch_adds_to_the_folder_is_refused(world, renamed):
-    # refs: AC-draft-2b4b1f-3, AC-draft-9b013e-1
+    # refs: AC-683, AC-685
     work = started(world)
     at = "docs/dec/steps.md" if renamed else LATE
     if renamed:
@@ -102,7 +102,7 @@ def test_a_file_that_a_branch_adds_to_the_folder_is_refused(world, renamed):
 
 @pytest.mark.parametrize("way", WAYS)
 def test_a_note_excluded_in_the_commit_that_adds_it_passes_everywhere(world, way):
-    # refs: AC-draft-2b4b1f-3, AC-draft-9b013e-1
+    # refs: AC-683, AC-685
     """The second route, done by its words alone: in the hook, on the branch and once landed, beside a record adopted in
     the same commit."""
     work = started(world).put({NOTE: "# Meeting notes\n\nDEC-1 holds.\n"})
@@ -127,7 +127,7 @@ def test_a_note_excluded_in_the_commit_that_adds_it_passes_everywhere(world, way
 
 
 def test_an_exclusion_in_a_later_commit_of_the_branch_counts_too(world):
-    # refs: AC-draft-2b4b1f-3
+    # refs: AC-683
     work = started(world).put({NOTE: "# Meeting notes\n"})
     work.past_the_hook()
     assert work.check("HEAD").errors == [(UNREGISTERED, NOTE)]
@@ -137,7 +137,7 @@ def test_an_exclusion_in_a_later_commit_of_the_branch_counts_too(world):
 
 @pytest.mark.parametrize("way", WAYS)
 def test_a_file_landed_past_the_hook_is_told_and_refused_nowhere(world, way):
-    # refs: AC-draft-2b4b1f-3
+    # refs: AC-683
     work = started(world).put({LATE: "# Late\n"})
     work.past_the_hook()
     work.land(way)
@@ -149,7 +149,7 @@ def test_a_file_landed_past_the_hook_is_told_and_refused_nowhere(world, way):
 
 @pytest.mark.parametrize("order", ("one commit", "the file first", "the configuration first", "over no TOML"))
 def test_a_first_declaration_refuses_no_file(world, order):
-    # refs: AC-draft-2b4b1f-3, ADR-8.2
+    # refs: AC-683, ADR-8.2
     remote = world.bare()
     work = Branch.__new__(Branch)
     work.world, work.remote, work.registries = world, remote, REGISTRIES
@@ -180,7 +180,7 @@ def test_a_first_declaration_refuses_no_file(world, order):
 
 @pytest.mark.parametrize("onto", ("the tip", "behind the tip"))
 def test_a_merge_in_progress_refuses_none_of_the_files_that_main_brings(world, onto):
-    # refs: AC-draft-2b4b1f-3, ADR-8.2
+    # refs: AC-683, ADR-8.2
     """`main` holds a file with no number that the branch never saw. The merge that brings it is judged before its commit as
     after it: told, where a file that the branch itself adds is refused; and the hook lets the merge through."""
     work = started(world)
@@ -208,7 +208,7 @@ def test_a_merge_in_progress_refuses_none_of_the_files_that_main_brings(world, o
 
 @pytest.mark.parametrize("record", (True, False), ids=("adopted", "excluded"))
 def test_an_ordinary_folder_reaches_a_clean_commit_by_the_printed_lines_alone(world, tmp_path, record):
-    # refs: AC-draft-9b013e-1, AC-draft-2b4b1f-3
+    # refs: AC-685, AC-683
     """Pages that nobody numbered, made a Registry: what `check` tells and what it refuses are each followed as printed, all
     the files as records or none, to one commit that the hook takes."""
     work = Branch.__new__(Branch)
@@ -249,7 +249,7 @@ def test_an_ordinary_folder_reaches_a_clean_commit_by_the_printed_lines_alone(wo
 
 
 def test_a_claim_on_a_number_is_refused_landed_or_not(world):
-    # refs: AC-draft-2b4b1f-3
+    # refs: AC-683
     """A file whose name states `DEC-1`, held by another, and one that states a number above the clone's view: no notice takes
     them, and a Citation of a number that a file told states leads nowhere."""
     work = started(world, REGISTRIES.replace('path = "docs/dec"', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n}-{title}.md"'),
@@ -265,7 +265,7 @@ def test_a_claim_on_a_number_is_refused_landed_or_not(world):
 
 
 def test_the_hook_adopts_what_the_commit_adds_or_changes_and_no_other(world):
-    # refs: AC-draft-2b4b1f-3, ADR-8.2
+    # refs: AC-683, ADR-8.2
     policy = "\n[policy]\nadopt_on_commit = true\n"
     work = started(world, REGISTRIES + policy)
     ledger = world.remote_refs(work.remote)
@@ -289,7 +289,7 @@ def test_the_hook_adopts_what_the_commit_adds_or_changes_and_no_other(world):
 # -- the words of the question, where the state of the clone changes them -------------------------------------------------
 
 def test_an_adoption_that_waits_says_what_it_waits_for_and_what_it_does_not(world):
-    # refs: AC-draft-9b013e-1, ADR-26.2.21
+    # refs: AC-685, ADR-26.2.21
     work = started(world)
     work.configure(REGISTRIES + 'file_name = "{PREFIX}-{n}.md"\n').put({LATE: "# Late\n"})
     waits = work.check().next_of(LATE)
@@ -309,7 +309,7 @@ def lettered(count: int) -> list[str]:
 
 
 def test_two_refused_files_take_one_line_that_the_last_holds(world):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     """In `--json` each other file asks about itself. The adoption names three files at most, then their folder."""
     work = started(world)
     many = [f"docs/dec/notes/{name}.md" for name in "abcd"]
@@ -328,7 +328,7 @@ def test_two_refused_files_take_one_line_that_the_last_holds(world):
 
 @pytest.mark.parametrize("landed", (False, True), ids=("refused", "told"))
 def test_the_answer_grows_with_the_files_and_not_with_their_square(world, landed):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     """Four times the files make at most four times the bytes: the line that names them all stands once."""
     work, sizes = started(world), []
     for count in (20, 80):
@@ -371,7 +371,7 @@ KINDS = {
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_row_with_no_number_is_written_otherwise(world, kind):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     rows, page, added, words, otherwise = KINDS[kind]
     adopt = ("docs/rulings.md",) if kind == "a table" else ()
     work = Branch(world, ROWS + rows, {**FILES, "docs/rulings.md": page}, adopt)
@@ -384,7 +384,7 @@ def test_a_row_with_no_number_is_written_otherwise(world, kind):
 
 
 def test_a_file_beside_an_unbound_entry_may_also_be_no_record(world):
-    # refs: AC-draft-9b013e-1, AC-30
+    # refs: AC-685, AC-30
     work = started(world)
     work.git("rm", "-q", "docs/dec/DEC-1.md")
     line = work.put({LATE: "# Another text\n\nIts own.\n"}).check().next_of(LATE)
@@ -394,7 +394,7 @@ def test_a_file_beside_an_unbound_entry_may_also_be_no_record(world):
 
 @pytest.mark.parametrize("added", (("c#.md",), ("c#a.md", "c#b.md")), ids=("one", "two"))
 def test_a_file_whose_name_holds_a_number_sign_has_both_ways_out(world, added):
-    # refs: AC-draft-9b013e-1, AC-draft-2b4b1f-3
+    # refs: AC-685, AC-683
     """The sign that parts a file from its row in a location is a character like another in a file's name."""
     work = started(world)
     files = {f"docs/dec/{name}": "# C sharp\n\nIts own.\n" for name in added}
@@ -408,7 +408,7 @@ def test_a_file_whose_name_holds_a_number_sign_has_both_ways_out(world, added):
 
 
 def test_a_first_declaration_over_a_name_with_a_number_sign_lands(world):
-    # refs: AC-draft-2b4b1f-3
+    # refs: AC-683
     work = started(world)
     work.git("mv", "docs/other/guide.md", "docs/other/c#.md")
     work.git("commit", "-q", "--no-verify", "-m", "a page")
@@ -419,7 +419,7 @@ def test_a_first_declaration_over_a_name_with_a_number_sign_lands(world):
 
 
 def test_the_meaning_of_the_code_and_the_block_for_agents_name_the_exclusion(world):
-    # refs: AC-draft-9b013e-1
+    # refs: AC-685
     work = started(world)
     meaning = " ".join(work.run("explain", UNREGISTERED).split())
     assert all(word in meaning for word in ("adopt it, for good", "list it in exclude"))

@@ -1,4 +1,4 @@
-"""Every line that offers to exclude a file, followed by its words alone, ends its question (AC-draft-9b013e-1,
+"""Every line that offers to exclude a file, followed by its words alone, ends its question (AC-685,
 ADR-26.2.24.7): a check that refuses or tells, an adoption that refuses, an adoption that leaves a file aside, a start of a
 Ledger that two files of one number stop, and a commit that changes the schema. The words themselves, on every way to write
 the table, are `tests/config/test_config_unnumbered.py`'s."""
@@ -105,7 +105,7 @@ def ended(work: Branch) -> None:
 @pytest.mark.parametrize("listed", ["no-list", "on-main", "on-the-branch"])
 @pytest.mark.parametrize("scene", SCENES.values(), ids=SCENES)
 def test_the_exclusion_that_a_line_offers_ends_its_question(world, scene, listed):
-    # refs: AC-draft-9b013e-1, AC-672, AC-515, AC-465, ADR-26.2.24.7
+    # refs: AC-685, AC-672, AC-515, AC-465, ADR-26.2.24.7
     """`listed` is where `exclude` holds another file already: the words say what the configuration to write holds."""
     listing = scene.registries.replace('path = "docs/dec"\n', LISTING)
     work = Branch(world, listing if listed == "on-main" else scene.registries, {scene.entry: TEXT})
@@ -118,7 +118,7 @@ def test_the_exclusion_that_a_line_offers_ends_its_question(world, scene, listed
 
 
 def test_the_exclusion_of_a_file_told_ends_the_notice_and_the_start_of_init(world):
-    # refs: AC-draft-9b013e-1, AC-672
+    # refs: AC-685, AC-672
     """The three commands that tell of a file which `main` holds say the same words."""
     work = Branch(world, REGISTRIES, {ENTRY: TEXT, QUEUE: TEXT})
     said = {exclusions(printed(*argv, code=0)(work))[0]
@@ -130,7 +130,7 @@ def test_the_exclusion_of_a_file_told_ends_the_notice_and_the_start_of_init(worl
 
 @pytest.mark.parametrize("at", [0, 1], ids=["the-first", "the-second"])
 def test_each_exclusion_of_two_files_of_one_number_lets_the_ledger_start(world, at):
-    # refs: AC-draft-9b013e-1, AC-347, AC-134
+    # refs: AC-685, AC-347, AC-134
     """One route for each file, in the check of the commit that declares them, and in the start of the Ledger once that
     commit has landed."""
     text = REGISTRIES.replace("dec", "text").replace("DEC", "TXT")
@@ -152,7 +152,7 @@ def test_each_exclusion_of_two_files_of_one_number_lets_the_ledger_start(world, 
 
 
 def test_the_exclusion_of_a_file_beside_an_unbound_entry_leaves_the_entry_alone_in_question(world):
-    # refs: AC-draft-9b013e-1, AC-30
+    # refs: AC-685, AC-30
     work = Branch(world, REGISTRIES, {ENTRY: TEXT})
     work.put({ENTRY: None, LATE: "# Another\n\nNothing alike.\n"})
     followed(work, CHECK(work))
@@ -165,7 +165,7 @@ def test_the_exclusion_of_a_file_beside_an_unbound_entry_leaves_the_entry_alone_
 @pytest.mark.parametrize("name", [LATE, QUEUE], ids=["no-number", "a-number-not-read"])
 @pytest.mark.parametrize("schema", RELEASED)
 def test_the_exclusion_of_a_file_that_a_schema_bump_brings_ends_its_question(world, schema, name, beside):
-    # refs: AC-draft-9b013e-1, AC-614
+    # refs: AC-685, AC-614
     """The bump and the file in one commit; or the file on `main` already, told as the bump is made."""
     work = Branch(world, REGISTRIES, {ENTRY: TEXT})
     work.git("checkout", "-q", "main")

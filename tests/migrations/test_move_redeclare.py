@@ -212,7 +212,7 @@ UNDECIDED = {NOTES_BESIDE: "# Notes\n"}
 change is told of it and passes (ADR-8.2); the first convergence after the landing adopts the numbered documents
 (tests/registries/test_converge_first_grant_numbering.py)."""
 TOLD = [(NOTES_BESIDE, question("adr", NOTES_BESIDE, "notes.md", listed=True, refused=False, landed=False))]
-"""The one line of the change, whatever the mode and the branch (AC-345, AC-draft-9b013e-1)."""
+"""The one line of the change, whatever the mode and the branch (AC-345, AC-685)."""
 
 
 def hooked_check(world, clone: Path):
@@ -762,7 +762,7 @@ def test_the_hook_still_adopts_a_registry_whose_storage_the_commit_leaves(world,
     assert "withheld" not in printed, printed
 
 
-# -- beside a change of `exclude` alone, the adoption runs (AC-draft-9b013e-1) ---------------------------------------------
+# -- beside a change of `exclude` alone, the adoption runs (AC-685) ---------------------------------------------
 
 NOTES, MINUTES = "docs/dec/notes.md", "docs/dec/minutes.md"
 """A candidate of `dec` committed on the default branch and never adopted, and one that the branch brings."""

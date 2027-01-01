@@ -27,7 +27,7 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   default branch would hold if it merged now; on a push to the default branch, the pushed commit.
   That tree is judged with its own configuration, as every tree is (ADR-8.2), so a pull request gets
   the verdict its merge will get.
-- **It shows the reviewer what the pull request stops judging** (AC-draft-2b4b1f-2). Where `check`'s `--json`
+- **It shows the reviewer what the pull request stops judging** (AC-682). Where `check`'s `--json`
   holds a `configuration.loosens` that is not empty (ADR-8.2), the Action prints one `::warning` at its first line in
   `.tessera/registries.toml`, before every other annotation and under both values of `on-findings`. GitHub shows it on
   the pull request, under that line in the files that it changes.
@@ -115,4 +115,4 @@ cannot be skipped runs where the change lands: on the pull request and on the de
 - AC-116 — One build
 - AC-117 — Platforms
 - AC-123 — CI severity
-- AC-draft-2b4b1f-2 — The Action shows on the pull request itself what the change stops judging
+- AC-682 — The Action shows on the pull request itself what the change stops judging

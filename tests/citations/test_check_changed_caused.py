@@ -117,7 +117,7 @@ def test_ac74_a_storage_path_changed_whose_files_stay_is_refused_at_each_entry(w
 
 
 def test_a_storage_path_widened_over_a_file_with_no_number_passes_and_tells_that_file(world):
-    # refs: AC-draft-2b4b1f-3, ADR-26.2.24.7
+    # refs: AC-683, ADR-26.2.24.7
     repo = landed(world, {"docs/guide.md": "# Guide\n\nNo number.\n"})
     clean(world, repo)
     configure(world, repo, REGISTRIES.replace("docs/adr", "docs"))
@@ -276,7 +276,7 @@ def test_ac74_a_cleared_finding_whose_item_goes_with_it_passes(world):
 # -- a finding the commit brings, and what would accept it ----------------------------------------------------------------------------
 
 def test_ac122_a_finding_and_its_item_in_one_commit_pass_and_the_item_is_told(world):
-    # refs: AC-122, AC-draft-2b4b1f-1
+    # refs: AC-122, AC-681
     repo = small(world)
     staged(world, repo, {"new.md": "See REC-9.\n", IGNORE: ignoring(item("E-CITE-UNKNOWN", "new.md", "REC-9"))})
     for argv in ((), ("--changed",)):

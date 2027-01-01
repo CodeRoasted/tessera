@@ -83,7 +83,7 @@ def staged_relocation(world, name: str) -> Path:
 
 
 def test_ac125_a_relocation_beside_another_change_is_judged_the_same_way_and_names_each(world):
-    # refs: AC-125, AC-draft-2b4b1f-1, ADR-8.2
+    # refs: AC-125, AC-681, ADR-8.2
     changes = {
         "a registry title": ('title = "Specifications"', 'title = "Specs"', "edits spec; relocates baseline, spec", []),
         "another exclude": ('"docs/baseline/*/raw/**"', '"docs/baseline/*/raw/**", "notes/**"',

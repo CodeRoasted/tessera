@@ -249,7 +249,7 @@ def at_the_hook(world, tmp_path, repo, *words: str):
 
 
 def test_an_adoption_that_waits_for_a_storage_change_is_put_in_words_and_publishes_nothing(world, tmp_path):
-    # refs: AC-draft-9b013e-1, ADR-26.2.24.2, ADR-26.2.24.7
+    # refs: AC-685, ADR-26.2.24.2, ADR-26.2.24.7
     at = Scene(world, tmp_path, with_notes(world, remote=True))
     changed_storage(world, at.repo)
     write_lf(at.repo / NEW, "# New\n\nNo number.\n")
@@ -290,7 +290,7 @@ def no_way_that_loses(line: str) -> None:
 
 
 def test_a_merge_refused_beside_a_storage_change_is_finished_and_keeps_the_document_it_brought(world, tmp_path):
-    # refs: AC-draft-2b4b1f-3, AC-draft-9b013e-1, ADR-8.2, ADR-26.2.24.2
+    # refs: AC-683, AC-685, ADR-8.2, ADR-26.2.24.2
     """What the merge brings is told; the document that the change adds is refused, and its exclusion ends the merge."""
     git, repo = world.git, with_notes(world)
     git(repo, "switch", "-q", "-c", "side")

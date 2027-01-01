@@ -1,4 +1,4 @@
-"""A new storage path moves the place of an Entry, and never its document (ADR-5.2, AC-draft-2b4b1f-4). The Ledger records a
+"""A new storage path moves the place of an Entry, and never its document (ADR-5.2, AC-684). The Ledger records a
 place below the storage path, so a new path gives each Entry another place, where another document may stand. The Entry is then
 followed from the document that the Default branch bound under the earlier path, each landed commit read with its own
 configuration, and any other document at the new place keeps no number."""

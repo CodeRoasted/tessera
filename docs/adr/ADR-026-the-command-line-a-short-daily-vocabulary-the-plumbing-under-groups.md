@@ -2935,7 +2935,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   fetching as ADR-26.2.8 says, and under a fetch `correct the address`.
 - **`E-ENTRY-UNREGISTERED`: a file with no number is a question.** Decided on 2026-11-26, and changed since: a folder of
   records also receives documents that are none. Where nothing says that the file is an Entry's document, the `next:`
-  names both ways out, the adoption and the exclusion (AC-draft-9b013e-1).
+  names both ways out, the adoption and the exclusion (AC-685).
 
   | The candidate | `next:` | |
   |---|---|---|
@@ -4708,4 +4708,4 @@ which change only where their output is quoted.
 - AC-542 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
 - AC-543 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
 - AC-678 — A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read
-- AC-draft-9b013e-1 — The line of a file with no number asks whether it is a record, and says where the exclusion is written
+- AC-685 — The line of a file with no number asks whether it is a record, and says where the exclusion is written

@@ -183,7 +183,7 @@ def test_adr8_a_mint_from_another_clone_before_the_push_leaves_each_candidate_to
 
 
 def test_adr8_an_unnumbered_candidate_beside_the_initialisation_is_told(world):
-    # refs: ADR-8.2, AC-draft-2b4b1f-3
+    # refs: ADR-8.2, AC-683
     repo, _ = remote_clone(world, "unnumbered", {**PLAIN, "notes.md": "# Notes\n"})
     world.git(repo, "mv", "notes.md", "records-notes.md")
     redeclared(world, repo)

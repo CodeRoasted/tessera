@@ -41,7 +41,7 @@ def withheld(path: str, number: int) -> str:
 
 
 def ways_out(path: str, refused: bool = False, before: str = "") -> str:
-    """The line of `path` (AC-672, AC-draft-9b013e-1); `refused` where the finding refuses the tree, `before` what its
+    """The line of `path` (AC-672, AC-685); `refused` where the finding refuses the tree, `before` what its
     adoption waits for."""
     return ('to take each number from its name: candidates = "numbered" in [registries.ercs.storage]; if it is no record: '
             f"{exclusion('ercs', path.removeprefix('ERCS/'), refused=refused)}; if it is a record of another number: "

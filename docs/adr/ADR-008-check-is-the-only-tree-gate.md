@@ -124,7 +124,7 @@ with, including on the commits that change the configuration itself.
   - **What breaks if this is wrong.** Judged by two configurations at once, each kind of change needs a rule of its own
     to say which key is read where, what may stand beside it, and in which order a refused commit is split. A branch
     could then pass and turn the Default branch red at the merge, wherever one of those rules missed a case.
-- **What a change stops judging is told, never refused** (AC-draft-2b4b1f-1). `check` and the commit hook print one
+- **What a change stops judging is told, never refused** (AC-681). `check` and the commit hook print one
   notice, on standard output after the verdict (ADR-26.2.13), on every tree but the Default branch's: `tessr:
   notice[config]: this change stops judging: citations.exclude += drafts/** (3 files); registries.adr.check_links =
   false (12 files)`. It has no `next:` and changes no exit code. `--json` carries it as `configuration.loosens`, each
@@ -181,7 +181,7 @@ with, including on the commits that change the configuration itself.
     would be told that the judge was changed. A refusal instead would cost two landings for each such change, and stop
     nobody who has the right to write.
 - **A candidate with no number is refused where the change adds it, and told everywhere else** (RUL-38,
-  AC-draft-2b4b1f-3), until it is adopted or excluded. Refused, it is `E-ENTRY-UNREGISTERED`, in a staged tree and in a
+  AC-683), until it is adopted or excluded. Refused, it is `E-ENTRY-UNREGISTERED`, in a staged tree and in a
   commit. Told, it changes no exit code: `tessr: notice[unregistered]: 2 files of dec have no number: docs/a.md,
   docs/b.md`. Both lines ask whether it is a record, and say how to exclude it (ADR-26.2.24.7).
   - **The change adds it** where the commit at which the branch left the Default branch lacks the file, and the
@@ -199,7 +199,7 @@ with, including on the commits that change the configuration itself.
     other: a number is for good. A file that the same commit excludes is no candidate, and gets none.
   - **What breaks if this is wrong.** A file landed past the hook and CI is told at each run, and never refused again. A
     rule that read what landed before could not give one verdict to a merge, a squash and a rebase.
-- **An Entry keeps its document when its storage moves** (AC-draft-2b4b1f-4). The Ledger records its place below the
+- **An Entry keeps its document when its storage moves** (AC-684). The Ledger records its place below the
   storage path, so `DEC-1`, recorded as `a.md` under `docs/dec`, reads as `docs/a.md` once the path is `docs`. The rule
   on places says whose document stands there (ADR-5.2).
 - **The schema bump** (RUL-77). While a bump is in flight the Desired state is of an older schema than this tool's. The
@@ -1078,9 +1078,9 @@ with, including on the commits that change the configuration itself.
 - AC-74 — `--changed` is the full verdict, restricted
 - AC-75 — The hook judges what the commit records
 - AC-76 — No Ledger, no verdict
-- AC-draft-2b4b1f-1 — What a change stops judging is told in one notice, exact on files, and a silent change judges no less
-- AC-draft-2b4b1f-3 — A file with no number is refused where the change adds it, and told everywhere else
-- AC-draft-2b4b1f-4 — A new storage path moves an Entry's place, and never gives its number to another document
+- AC-681 — What a change stops judging is told in one notice, exact on files, and a silent change judges no less
+- AC-683 — A file with no number is refused where the change adds it, and told everywhere else
+- AC-684 — A new storage path moves an Entry's place, and never gives its number to another document
 - AC-119 — Judging a schema bump
 - AC-537 — The fetch during a schema bump in flight
 - AC-615 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number

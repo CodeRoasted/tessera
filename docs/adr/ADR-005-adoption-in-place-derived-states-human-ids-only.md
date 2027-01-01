@@ -835,7 +835,7 @@ guessing which file a vanished one became.
     whose title it kept, else each parent that holds the place. A document that the branch deletes and writes again is
     an edit, which is what its squash shows. A change of prefix or of row form takes no document from its number: the
     place is read under the judged tree's, else under the default branch's.
-  - **A new storage path moves the place, never the document** (AC-draft-2b4b1f-4). The default branch's document of the
+  - **A new storage path moves the place, never the document** (AC-684). The default branch's document of the
     Entry is the one that its own configuration binds. Any file that the judged tree holds at the place its new path
     gives is one that the branch added there, whatever its name and whenever it came, and rule (2) judges it.
     The Entry is followed from the default branch's document, never from another file at the new place: a file that

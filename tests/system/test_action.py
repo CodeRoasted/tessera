@@ -2161,7 +2161,7 @@ def loosened(*parts: dict, **report) -> dict:
 
 @pytest.mark.reads_repository
 def test_one_warning_stands_first_at_the_first_part_and_holds_every_part(world):
-    # refs: AC-draft-2b4b1f-2, ADR-14.2
+    # refs: AC-682, ADR-14.2
     finding = {"code": "E-CITE-UNKNOWN", "location": "a.md:1:2", "message": "plain", "expected": "a", "found": "b", "next": "c"}
     shown = "ignore += E-CITE-UNKNOWN of DEC-41 in docs/old.md, reason: A quotation of 100%25, kept:: so."
     assert annotated(loosened(PATTERN, errors=[finding])) == [
@@ -2177,7 +2177,7 @@ def test_one_warning_stands_first_at_the_first_part_and_holds_every_part(world):
 
 @pytest.mark.reads_repository
 def test_a_warning_too_long_for_a_runner_holds_whole_parts_and_counts_the_others(world):
-    # refs: AC-draft-2b4b1f-2
+    # refs: AC-682
     parts = [{**ACCEPTED, "change": f"+= E-CITE-UNKNOWN of DEC-{at} in docs/{at}.md, reason: {'x' * 499}{at % 10}"}
              for at in range(60)]
     [line] = annotated(loosened(*parts))
@@ -2192,7 +2192,7 @@ def test_a_warning_too_long_for_a_runner_holds_whole_parts_and_counts_the_others
 
 @pytest.mark.reads_repository
 def test_the_name_of_the_red_check_counts_what_the_branch_left_judged(world):
-    # refs: AC-draft-2b4b1f-2, AC-389
+    # refs: AC-682, AC-389
     """Every list of at most 3 parts, each judged before or not, beside no debt that grows and beside two files of it."""
     keys = ("citations.exclude", "registries.adr.storage.exclude", "ignore")
     debt = {"base": "a" * 40, "files": [{"path": "docs/a.md", "line": 3, "added": 2, "before": 1, "after": 3},
@@ -2213,7 +2213,7 @@ def test_the_name_of_the_red_check_counts_what_the_branch_left_judged(world):
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("on_findings", ("fail", "report"))
 def test_the_judge_step_gives_the_warning_and_the_output_on_a_pull_request_alone(world, on_findings):
-    # refs: AC-draft-2b4b1f-2, ADR-14.2
+    # refs: AC-682, ADR-14.2
     """The merge commit of a pull request that excludes three files and brings a finding."""
     remote = remote_with_ledgers(world)
     clone = runner_checkout(world, remote)

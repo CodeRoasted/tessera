@@ -11,7 +11,6 @@ confirm	RUL-213.8	**A read point whose configuration this build cannot read cove
 confirm	ADR-29.2.1	One object reader per request and replace view	One object reader per request	30d57fafec67bf2e075aecbf9b535a1d49197701
 confirm	UGD-17.7	A clone that finds no Ledger where one granted numbers: `E-ALLOC-ABSENT`	A Registry with no Ledger: `E-ALLOC-ABSENT`	dabec7ad2e56f2321614813dc914d749336d746b
 confirm	RUL-167.10	**A commit whose own configuration is valid is judged by it** while the default branch's configuration is broken, so that the repair can land; what loosens judging comes from the newest configuration that was valid.	**A commit whose own configuration is valid is judged by it** while the default branch's configuration is broken too, so that the repair can land.	e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-retire	AC-213	0		An adoption renames no file any more, so detection prints no rename line
 confirm	UGD-20.5	A damaged pack: get out what git can still read	Git's store is damaged: start again in a new clone	9ceb9fdf494e339726da1eb8a3acdc009ec87c50
 confirm	UGD-7.1.19	An absent Ledger judged as its initialisation	An absent Ledger judged as its initialisation	b2dff86c87d6f976d85eed56989f4bb649c5d6cc
 confirm	UGD-7.1.19	An absent Ledger judged as its initialisation	An absent Ledger judged as its initialisation	e94e0adb3f38e174c75e0341adf449f6e9c54ee2

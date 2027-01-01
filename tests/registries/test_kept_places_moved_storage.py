@@ -135,7 +135,7 @@ def batches() -> list[list[Case]]:
 @pytest.mark.parametrize("order, excluded", [*((order, False) for order in ORDERS), ("the path first", True)],
                          ids=[*ORDERS, "the path first, the old folder excluded"])
 def test_a_moved_storage_gives_no_number_to_another_document(world, order, excluded):
-    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    # refs: AC-684, ADR-5.2
     moved, wrong, seen = Moved(world), [], set()
     for contents in batches():
         batch = dict(zip(moved.keys, contents))
@@ -187,7 +187,7 @@ def leads_to(work: Branch, tree: str = "worktree") -> str:
 @pytest.mark.parametrize("came, exclude", (("on main", ""), ("one commit after", 'exclude = ["dec/**"]\n')),
                          ids=("on main", "after, its folder excluded"))
 def test_the_other_document_is_renamed_as_printed_and_the_entry_lands_where_it_was(world, came, exclude, way):
-    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    # refs: AC-684, ADR-5.2
     work = Branch(world, ALPHA, {WAS: TEXTS[OWN], **({PLACE: TEXTS[OTHER]} if came == "on main" else {})}, (WAS,))
     work.configure(UP + exclude)
     if came != "on main":
@@ -213,7 +213,7 @@ def test_the_other_document_is_renamed_as_printed_and_the_entry_lands_where_it_w
 
 @pytest.mark.parametrize("held", (False, True), ids=("new at the place", "on main"))
 def test_a_relink_is_offered_only_where_the_document_is_gone_and_the_file_at_the_place_is_new(world, held):
-    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    # refs: AC-684, ADR-5.2
     work = Branch(world, ALPHA, {WAS: TEXTS[OWN], **({PLACE: TEXTS[OTHER]} if held else {})}, (WAS,))
     line = work.configure(UP).put({WAS: None, PLACE: TEXTS[OTHER]}).check().next_of(PLACE)
     assert f"git mv {PLACE} docs/<another name>.md" in line
@@ -222,7 +222,7 @@ def test_a_relink_is_offered_only_where_the_document_is_gone_and_the_file_at_the
 
 @pytest.mark.parametrize("landed", ("the document gone", "the new path, then the document gone"))
 def test_another_document_where_the_lost_one_stood_gets_no_number(world, landed):
-    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    # refs: AC-684, ADR-5.2
     """`main` lost the Entry's document. A later file at the path where it stood is refused under the same path
     (`E-ENTRY-UNREGISTERED`), and a new storage path in the same commit, or landed before, hides nothing of it."""
     work = Branch(world, ALPHA, {WAS: TEXTS[OWN]}, (WAS,))
@@ -240,7 +240,7 @@ def test_another_document_where_the_lost_one_stood_gets_no_number(world, landed)
 
 @pytest.mark.parametrize("text", (OWN, EDITED))
 def test_the_document_moved_over_another_keeps_its_number(world, text):
-    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    # refs: AC-684, ADR-5.2
     work = Branch(world, ALPHA, {WAS: TEXTS[OWN], PLACE: TEXTS[OTHER]}, (WAS,))
     work.git("mv", "-f", WAS, PLACE)
     assert work.configure(UP).put({PLACE: TEXTS[text]}).check().errors == []
@@ -250,7 +250,7 @@ def test_the_document_moved_over_another_keeps_its_number(world, text):
 
 @pytest.mark.parametrize("first", ("the title", "the path"))
 def test_a_document_under_the_title_that_landed_last_is_the_entrys_at_its_new_place(world, first):
-    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    # refs: AC-684, ADR-5.2
     """The document is retitled and its storage moves, in two landings: whichever comes first, the number follows it."""
     work = Branch(world, ALPHA, {WAS: TEXTS[OWN]}, (WAS,))
 
@@ -272,7 +272,7 @@ def test_a_document_under_the_title_that_landed_last_is_the_entrys_at_its_new_pl
 
 
 def test_a_path_that_comes_back_gives_no_number_to_what_took_the_first_place(world):
-    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    # refs: AC-684, ADR-5.2
     """The new path's place held the Entry's own document once, before an earlier move: that says nothing of the file there."""
     work = Branch(world, UP, {PLACE: TEXTS[OWN]}, (PLACE,))
     (work.repo / WAS).parent.mkdir()
@@ -286,7 +286,7 @@ def test_a_path_that_comes_back_gives_no_number_to_what_took_the_first_place(wor
 
 
 def test_a_path_that_holds_neither_place_leaves_the_entry_unbound(world):
-    # refs: AC-draft-2b4b1f-4
+    # refs: AC-684
     work = Branch(world, ALPHA, {WAS: TEXTS[OWN]}, (WAS,))
     assert work.configure(UP).check().errors == [] and leads_to(work) == WAS
     assert [code for code, _ in work.configure(ALPHA.replace("docs/dec", "docs/other")).check().errors] == ["E-ENTRY-UNBOUND"]

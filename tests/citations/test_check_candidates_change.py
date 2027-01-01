@@ -117,7 +117,7 @@ def test_ac125_a_candidates_change_beside_another_configuration_change_is_judged
 
 
 def test_ac125_with_the_file_in_history_in_the_same_commit_the_relocation_passes_and_tells_it(world):
-    # refs: AC-125, AC-draft-2b4b1f-1
+    # refs: AC-125, AC-681
     clone = adopted(world)
     configure(clone, TEMPLATE, NAMED + '\n[citations]\nhistory = ["ERCS/eip-1.md"]\n')
     world.git(clone, "add", ".tessera/registries.toml")

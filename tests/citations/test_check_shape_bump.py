@@ -138,7 +138,7 @@ def test_control_a_tree_of_no_bump_keeps_both_ways(world, mode, cap):
 @BOTH
 @pytest.mark.parametrize("cap", [cap for cap in CAPS.values() if cap.raised], ids=[name for name, cap in CAPS.items() if cap.raised])
 def test_the_bump_carries_the_cap_raised_as_its_line_says_and_lands(world, mode, cap):
-    # refs: AC-614, AC-draft-2b4b1f-1
+    # refs: AC-614, AC-681
     repo = grown(world, mode, cap)
     bumped = at_schema(repo.read(CONFIG), TOOL)
     raised = re.sub(r"(max_\w+) = \d+", r"\1 = 900", bumped)

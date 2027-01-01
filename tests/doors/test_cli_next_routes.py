@@ -131,7 +131,7 @@ def changed(result) -> dict[str, list[str]]:
 
 
 def test_a_branch_behind_the_default_branchs_relocation_is_judged_alone_and_the_merge_passes(world, tmp_path):
-    # refs: ADR-8.2, AC-draft-2b4b1f-1
+    # refs: ADR-8.2, AC-681
     _, a = two_registries(world)
     world.git(a, "checkout", "-q", "-b", "behind")
     world.git(a, "checkout", "-q", "main")

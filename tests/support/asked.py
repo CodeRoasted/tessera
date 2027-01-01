@@ -1,4 +1,4 @@
-"""The line of a file with no number (ADR-26.2.24.7, AC-draft-9b013e-1): whether it is a record, and the words of the
+"""The line of a file with no number (ADR-26.2.24.7, AC-685): whether it is a record, and the words of the
 exclusion, where the configuration writes the storage of `key` under `[registries.<key>.storage]`."""
 
 from __future__ import annotations

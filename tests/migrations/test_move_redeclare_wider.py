@@ -38,7 +38,7 @@ FILES = {ENTRY: "# A decision\n\nDecided.\n", NOTES: "# Notes\n\nNo record.\n", 
 
 
 def question(*files: str, names: str, key: str = "dec") -> str:
-    """The line of `files`, told because the new storage alone takes them (AC-draft-9b013e-1): `names`, the exclusion's items."""
+    """The line of `files`, told because the new storage alone takes them (AC-685): `names`, the exclusion's items."""
     asks = ("if it is a record of {}", "if it is not") if len(files) == 1 else ("if all are records of {}", "if none is")
     last = "" if len(files) == 1 else "; if some are: adopt those by name, and exclude the others"
     return (f"{asks[0].format(key)}, once this has landed: tessr adopt {' '.join(files)} --plan; {asks[1]}: add {names} to "
@@ -138,7 +138,7 @@ def excluded(world, repo: Path, *names: str) -> None:
 
 
 def test_ac345_a_path_that_takes_files_that_stood_tells_them_in_every_tree(world):
-    # refs: AC-draft-2b4b1f-3, AC-draft-9b013e-1, ADR-8.2
+    # refs: AC-683, AC-685, ADR-8.2
     _, repo = landed(world, DEC, FILES, "docs/dec")
     widened(world, repo)
     told(world, repo, [NOTES, GUIDE], WIDER)
@@ -169,7 +169,7 @@ def test_ac345_the_patterns_then_the_wider_path_each_pass_the_hook_and_land(worl
 
 
 def test_ac345_a_new_file_beside_the_wider_path_is_refused_alone_and_waits_for_the_change(world):
-    # refs: AC-draft-2b4b1f-3, AC-draft-9b013e-1, ADR-8.2
+    # refs: AC-683, AC-685, ADR-8.2
     """What stood is told; what the change adds under the path that the Default branch reads is refused, and the line of its
     first route is followed to the adoption."""
     _, repo = landed(world, DEC, FILES, "docs/dec")
@@ -193,7 +193,7 @@ def test_ac345_a_new_file_beside_the_wider_path_is_refused_alone_and_waits_for_t
 
 
 def test_ac345_a_path_that_gives_the_place_of_an_entry_to_another_file_renames_that_file(world):
-    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    # refs: AC-684, ADR-5.2
     _, repo = landed(world, DEC, {**FILES, "docs/a.md": "# Another page\n\nNo record.\n"}, "docs/dec")
     widened(world, repo)
     refused(world, repo, ["docs/a.md"], RENAMED)
@@ -206,7 +206,7 @@ def test_ac345_a_path_that_gives_the_place_of_an_entry_to_another_file_renames_t
 
 
 def test_ac345_a_pattern_escapes_the_wildmatch_characters_of_a_file_name(world):
-    # refs: AC-draft-9b013e-1, ADR-26.2.24.7
+    # refs: AC-685, ADR-26.2.24.7
     """Done as the line says, the exclusion takes out the file that it names and not the one that it would match unescaped."""
     odd, plain = "docs/other/[a-z].md", "docs/other/b.md"
     _, repo = landed(world, DEC, {ENTRY: FILES[ENTRY], odd: "# Odd\n\nNo record.\n", plain: "# B\n\nText.\n"}, "docs/dec")
@@ -249,7 +249,7 @@ SECOND = "\n## RL-2 — Two\n\nSecond rule.\n"
 
 
 def test_ac345_a_file_registry_s_new_file_lands_without_the_row_it_brings(world):
-    # refs: AC-draft-9b013e-1, ADR-26.2.21
+    # refs: AC-685, ADR-26.2.21
     """The row states a number that nobody granted, and `adopt` refuses a storage in flight, `E-ADOPT-CONFIG`: a line that
     names the adoption alone leads back to this refusal."""
     _, repo = landed(world, RULES, {"docs/rules.md": ROW, MORE: ROW + SECOND})
@@ -309,7 +309,7 @@ def redeclared(world, repo: Path, *excluded: str) -> None:
 
 
 def test_ac345_an_empty_registry_tells_the_one_file_its_template_does_not_number(world):
-    # refs: AC-345, AC-draft-2b4b1f-3
+    # refs: AC-345, AC-683
     _, repo = landed(world, ADR, DOCUMENTS)
     on(world, repo, "topic")
     redeclared(world, repo, "README.md")
@@ -323,7 +323,7 @@ def test_ac345_an_empty_registry_tells_the_one_file_its_template_does_not_number
 
 
 def test_ac345_an_empty_registry_whose_files_state_one_number_twice_says_a_way_that_ends(world):
-    # refs: AC-draft-9b013e-1, ADR-8.2, ADR-26.2.21
+    # refs: AC-685, ADR-8.2, ADR-26.2.21
     """Two files that state one number keep the initialisation from deciding, so each file is refused; `adopt` refuses a
     storage in flight, `E-ADOPT-CONFIG`: a line that names the adoption alone leads back to this refusal."""
     twice = {"technical_docs/adr/001-a.md": "# A\n\nText.\n", "technical_docs/adr/001-b.md": "# B\n\nText.\n",
@@ -398,7 +398,7 @@ def _brings(world, repo: Path, theirs: str) -> None:
 @CHANGES
 @pytest.mark.parametrize("theirs", ["main", "theirs"], ids=["staged-in-it", "brought-by-it"])
 def test_a_storage_change_in_a_merge_ends_with_it_and_keeps_what_the_merge_brought(world, started, theirs):
-    # refs: AC-343, AC-draft-2b4b1f-3, ADR-8.2, ADR-26.2.24.2
+    # refs: AC-343, AC-683, ADR-8.2, ADR-26.2.24.2
     git, repo = world.git, started(world)
     _brings(world, repo, theirs)
     if theirs == "main":
@@ -413,7 +413,7 @@ def test_a_storage_change_in_a_merge_ends_with_it_and_keeps_what_the_merge_broug
 
 
 def test_a_storage_change_in_a_revert_ends_with_it(world):
-    # refs: AC-343, AC-draft-2b4b1f-4, ADR-26.2.24.2
+    # refs: AC-343, AC-684, ADR-26.2.24.2
     repo = _rename(world)
     on(world, repo, "side")
     write(repo, {BROUGHT: "# Brought\n"})

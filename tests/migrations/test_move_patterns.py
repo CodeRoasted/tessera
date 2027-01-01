@@ -87,7 +87,7 @@ def test_a_pattern_that_would_match_more_refuses_the_move_writing_nothing(world,
 
 
 def test_a_relocation_commit_whose_rewritten_pattern_widens_is_told_by_check(world):
-    # refs: AC-draft-2b4b1f-1, ADR-8.2
+    # refs: AC-681, ADR-8.2
     repo = repo_with(world, '\n[citations]\nexclude = ["docs/dec/**"]\n', {**ENTRIES, "archive/other.md": "# Other\n"})
     for name in ENTRIES:
         world.git(repo, "mv", name, name.replace("docs/dec/", "archive/"))

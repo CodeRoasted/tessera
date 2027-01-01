@@ -324,7 +324,7 @@ def keys_of(value, path: tuple[str, ...] = ()) -> dict[str, str]:
 
 
 def test_each_key_of_the_schema_is_changed_here_or_judged_elsewhere():
-    # refs: AC-draft-2b4b1f-1
+    # refs: AC-681
     """A key added to the schema reds until somebody says, here, whether a change of it is told."""
     base, changed = keys_of(tomllib.loads(BASE)), set()
     for made in changes().values():
@@ -346,7 +346,7 @@ def said(value):
 
 
 def test_an_arm_is_given_nothing_that_a_silent_change_changes():
-    # refs: AC-draft-2b4b1f-1
+    # refs: AC-681
     from tessr.config import judging
 
     def read(document: dict):
@@ -361,7 +361,7 @@ def test_an_arm_is_given_nothing_that_a_silent_change_changes():
 
 
 def test_no_finding_is_gone_in_silence(world):
-    # refs: AC-draft-2b4b1f-1, ADR-8.2
+    # refs: AC-681, ADR-8.2
     repo = world.repo("wrong")
     world.write_config(repo, BASE, remote=None)
 

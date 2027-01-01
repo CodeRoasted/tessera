@@ -47,7 +47,7 @@ def item(path: str, address: str, count: int = 1, reason: str = "A quotation.") 
 
 
 def test_one_commit_excludes_files_and_breaks_one_and_the_notice_says_it(world):
-    # refs: AC-draft-2b4b1f-1, AC-393, ADR-8.2
+    # refs: AC-681, AC-393, ADR-8.2
     work = Branch(world, REGISTRIES, FILES)
     loose = EXCLUDED.replace("counter_start = 1\n", "counter_start = 1\ncheck_links = false\n")
     work.configure(loose).put({"drafts/b.md": "# B\n\nDEC-98 is meant.\n"})
@@ -78,7 +78,7 @@ SHORT = '\n[registries.adr.shape]\nheadings = "open"\nmax_lines = 2\n'
 
 @pytest.mark.parametrize("judges", ("less", "more"))
 def test_each_list_and_shape_that_the_tree_holds_judges_it_beside_another_file(world, judges):
-    # refs: AC-draft-2b4b1f-1, AC-393, AC-160, ADR-8.2
+    # refs: AC-681, AC-393, AC-160, ADR-8.2
     """Every list of the configuration, the shape of an Entry and the ignore list, all changed at once and beside another
     file: what the tree holds judges it at once, whether the change judges less or more."""
     quoted = {f"quoted/{name}.md": "# Quoted\n\nDEC-98 is meant.\n" for name in ("out", "then", "owed", "item")}
@@ -99,7 +99,7 @@ def test_each_list_and_shape_that_the_tree_holds_judges_it_beside_another_file(w
 
 
 def test_a_branch_that_is_behind_changes_nothing_that_landed_since(world):
-    # refs: AC-draft-2b4b1f-1, ADR-8.2
+    # refs: AC-681, ADR-8.2
     """`main` judges more since the branch left it: read against its tip, the branch would stop judging three files."""
     work = Branch(world, EXCLUDED, FILES)
     work.git("branch", "behind")
@@ -111,7 +111,7 @@ def test_a_branch_that_is_behind_changes_nothing_that_landed_since(world):
 
 
 def test_a_part_says_whether_the_branch_left_judged_its_files(world):
-    # refs: AC-draft-2b4b1f-1
+    # refs: AC-681
     """`old.md` stood, `kept.md` is `gone.md` moved byte for byte, and the change adds `note.md`."""
     old = {"docs/adr/old.md": "# Old\n", "docs/adr/gone.md": "# Gone, and kept\n\nA text that moves.\n"}
     registries = REGISTRIES.replace('path = "docs/adr"\n', 'path = "docs/adr"\nexclude = ["raw/**"]\n')
@@ -133,7 +133,7 @@ def test_a_part_says_whether_the_branch_left_judged_its_files(world):
 
 
 def test_an_item_of_the_ignore_list_and_a_directive_are_told_where_their_count_rises(world):
-    # refs: AC-draft-2b4b1f-1, AC-122, ADR-11.2
+    # refs: AC-681, AC-122, ADR-11.2
     """Every count of an item from 0 to 2, before and after, and every count of a line taken out, in one commit."""
     counts = list(product(range(3), repeat=2))
     quoted = "Once DEC-{n} was meant.\n"
@@ -173,7 +173,7 @@ def test_an_item_of_the_ignore_list_and_a_directive_are_told_where_their_count_r
 
 
 def test_an_accepted_finding_lands_with_the_commit_that_brings_it(world):
-    # refs: AC-draft-2b4b1f-1, AC-122, ADR-11.2
+    # refs: AC-681, AC-122, ADR-11.2
     work = Branch(world, REGISTRIES, FILES)
     work.put({"docs/old.md": "# Old\n\nIt was DEC-41.\n", IGNORE: "schema = 1\n" + item("docs/old.md", "DEC-41")})
     code, said = work.commit()
@@ -185,7 +185,7 @@ def test_an_accepted_finding_lands_with_the_commit_that_brings_it(world):
 
 
 def test_a_pattern_that_a_move_only_rewrote_is_silent(world):
-    # refs: AC-draft-2b4b1f-1
+    # refs: AC-681
     kept = REGISTRIES.replace('exclude = ["old/**"]', 'history = ["docs/adr/old/**"]')
     work = Branch(world, kept, {ADR: FILES[ADR], "docs/adr/old/two.md": "# Two\n\nDEC-90.\n"},
                   ("docs/adr/old/two.md",))
@@ -197,7 +197,7 @@ def test_a_pattern_that_a_move_only_rewrote_is_silent(world):
 
 @pytest.mark.parametrize("beside", (False, True), ids=("alone", "beside a pattern"))
 def test_a_repair_is_read_against_the_last_configuration_that_validated(world, beside):
-    # refs: AC-draft-2b4b1f-1, AC-381
+    # refs: AC-681, AC-381
     work = Branch(world, REGISTRIES, FILES)
     work.configure(REGISTRIES.replace('title = "Decisions"', "title = 7")).past_the_hook()
     work.land()
@@ -215,7 +215,7 @@ def test_a_repair_is_read_against_the_last_configuration_that_validated(world, b
 
 @pytest.mark.parametrize("earlier", (SCHEMA_VERSION - 1, SCHEMA_VERSION - 2), ids=("released", "never released"))
 def test_a_repair_of_a_bump_is_read_against_the_configuration_of_the_earlier_schema(world, earlier):
-    # refs: AC-draft-2b4b1f-1, AC-381, AC-614
+    # refs: AC-681, AC-381, AC-614
     """The commit that lands the bump brings a defect: the last configuration that validated, which
     excludes the drafts, is of the schema before it."""
     older = EXCLUDED.replace(f"schema = {SCHEMA_VERSION}", f"schema = {earlier}")
@@ -234,7 +234,7 @@ def test_a_repair_of_a_bump_is_read_against_the_configuration_of_the_earlier_sch
 
 
 def test_where_no_earlier_configuration_validated_each_loose_key_is_told(world):
-    # refs: AC-draft-2b4b1f-1, AC-381
+    # refs: AC-681, AC-381
     work = Branch(world, REGISTRIES, FILES)
     work.git("checkout", "-q", "--orphan", "start")
     work.configure("[registries\n").past_the_hook()
@@ -248,7 +248,7 @@ def test_where_no_earlier_configuration_validated_each_loose_key_is_told(world):
 
 
 def test_a_bump_tells_the_pattern_beside_it(world):
-    # refs: AC-draft-2b4b1f-1, ADR-8.2
+    # refs: AC-681, ADR-8.2
     work = Branch(world, REGISTRIES, FILES)
     work.configure(REGISTRIES.replace(f"schema = {SCHEMA_VERSION}", f"schema = {SCHEMA_VERSION - 1}"))
     work.past_the_hook()

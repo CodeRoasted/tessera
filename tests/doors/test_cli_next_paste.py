@@ -616,7 +616,7 @@ def test_the_judge_of_the_adoption_or_the_exclusion_names_each_shape_of_defect(t
 
 
 def test_the_judge_passes_the_adoption_or_the_exclusion_as_printed():
-    """ADR-26.2.24.7: the line of AC-draft-9b013e-1 for `docs/spec/notes.md` passes: its first
+    """ADR-26.2.24.7: the line of AC-685 for `docs/spec/notes.md` passes: its first
     clause ends on the adoption's plan, its second is words that name no command, though they hold `: `; the judge as
     first built, reading prose after the last `: `, refuses it."""
     line = ('if it is a record of spec: tessr adopt docs/spec/notes.md --plan; if it is not: add exclude = ["notes.md"] '

@@ -63,7 +63,7 @@ def places(key: str, case: Case) -> tuple[str, str]:
 
 
 def test_a_page_is_read_in_each_version_with_the_exclusions_of_that_version(world):
-    # refs: AC-680, AC-draft-2b4b1f-1, ADR-6.2, ADR-8.2
+    # refs: AC-680, AC-681, ADR-6.2, ADR-8.2
     first = {places(key, case)[0]: page(TITLES[0], TEXT[False]) for key, case in KEYS.items()}
     repo = local_repo_with(world, first, registries=configuration(False), name="versions")
 
