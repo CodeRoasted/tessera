@@ -42,9 +42,10 @@
 (* - A line is written, and committed before the page changes again. Two    *)
 (*   sections with one title are ../one-title's.                            *)
 (* - A section moved to another page leaves its line in the moves file.     *)
-(* - A prefix under which no number was given is free. Where a clone that is *)
-(*   behind gives a number under it, the read-back of its push refuses the  *)
-(*   act once another Ledger has given one, and tells the number to nobody. *)
+(* - A registry whose prefix changes here has given a number, so its ledger  *)
+(*   guards each prefix that it records. ADR-1 says what one with no number *)
+(*   guards, and what the read-back of a push refuses to a clone that is    *)
+(*   behind.                                                                *)
 (* - Who runs `tessr fix prefix` knows that no word stands under the prefix.*)
 (*                                                                          *)
 (* WHAT IT DOES NOT CHECK.                                                  *)
@@ -140,10 +141,11 @@ NamesAt(C, k) ==
   LET last == C.old[k]
       upto == {m \in DOMAIN led[k].own : \E q \in m..Len(led[k].own) : led[k].own[q] = last}
   IN  {C.cfg[k].p, last} \cup IF last \notin Owned(k) THEN Owned(k) ELSE {led[k].own[n] : n \in upto}
-\* Whether l, a line of C and of T, was a word in C: T reads it as an id of k, by a prefix that is not one of k in C, and
-\* is nobody's there. C declares k, or k is declared again, under a prefix that its Ledger never had.
+\* Whether l, a line of C and of T, was a word in C: T, or a commit compared, gives k a prefix that is not one of k in C,
+\* and is nobody's there, and T does not read l as another Registry's. C declares k, or k is declared again, under a
+\* prefix that its Ledger never had.
 WasWord(T, from, C, k, l) ==
-  /\ Reads(T, l.p, from) = k /\ \A j \in Keys \ {k} : ~(C.cfg[j].on /\ l.p \in NamesAt(C, j)) /\ C.cfg[j].p # l.p
+  /\ T.cfg[k].on /\ Reads(T, l.p, from) \in {k, "none"} /\ \A j \in Keys \ {k} : ~(C.cfg[j].on /\ l.p \in NamesAt(C, j)) /\ C.cfg[j].p # l.p
   /\ T.cfg[k].p = l.p \/ \E D \in from : D.cfg[k].on /\ l.p \in NamesAt(D, k)
   /\ IF C.cfg[k].on \/ C.old[k] # "-" THEN l.p \notin NamesAt(C, k) ELSE Numbered(k) /\ l.p \notin Owned(k)
 
@@ -303,16 +305,20 @@ AnswerLine(T, i, pars, from) ==
   LET l == T.line[i]
       v == Verdict(i, T, pars, from)
       d == l.t[1]
-      to == IF d = "word" THEN Out(T, i)
+      give == IF d = "word" THEN Out(T, i)
             ELSE IF l.s = 0 THEN (IF d \in {"x", "y"} THEN Put(T, i, d, 0, TRUE, from) ELSE Out(T, i))
             ELSE IF PlacesOf(T, d, l.t[2]) # {} THEN Put(T, i, d, Min(PlacesOf(T, d, l.t[2])), TRUE, from)
             ELSE IF PlacesOf(T, "y", l.t[2]) # {} THEN Put(T, i, "y", Min(PlacesOf(T, "y", l.t[2])), TRUE, from)
             ELSE Out(T, i)
+      to == IF give.line[i] # None /\ v.kind # "left" /\ Reads(T, l.p, from) = Reads(T, give.line[i].p, from)
+            THEN [give EXCEPT !.line[i].p = l.p] ELSE give    \* kept as written
   IN  IF l = None \/ (i \notin Asked(T, from) /\ (Fine(v) \/ Accepted(T, i, pars, from))) THEN l
        ELSE IF i \in Asked(T, from) /\ d # "word"
        THEN LET C == CHOOSE C \in from : C.line[i].p = l.p /\ \E k \in Keys : WasWord(T, from, C, k, l)
                 k == CHOOSE j \in Keys : WasWord(T, from, C, j, l)
-            IN  IF Owned(k) \ {l.p} = {} THEN None ELSE [l EXCEPT !.p = CHOOSE p \in Owned(k) \ {l.p} : TRUE]
+            IN  IF C.cfg[k].p \in Owned(k) \ {l.p} THEN [l EXCEPT !.p = C.cfg[k].p]    \* `tessr fix prefix <new>=<old>`
+                ELSE IF Owned(k) \ {l.p} = {} THEN None
+                ELSE [l EXCEPT !.p = CHOOSE p \in Owned(k) \ {l.p} : TRUE]
        ELSE IF v.kind = "left" /\ to.line[i] # None /\ Bytes(to.line[i]) = Bytes(l)    \* the other registry is meant
        THEN LET k == Reads(T, l.p, from)
             IN  IF k \notin Keys THEN None

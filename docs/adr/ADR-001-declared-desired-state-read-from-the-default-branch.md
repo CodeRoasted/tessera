@@ -101,9 +101,10 @@ about which registries exist, and so about which numbers they own.
     Registry dropped with active entries.
   - **What breaks if this is wrong.** Too strict, one push stops a team. Too lax, a Ledger is started over numbers that
     only a copy still records, and they are given twice.
-- **One prefix, one owner** (ADR-draft-bcc7b7-1.2.2). A Ledger owns a prefix when it held a number while that prefix was the last line of its
-  `prefixes` file, granted under it or before: its own commits say so, along their first parents. Another Registry that
-  declares the prefix is refused `E-CONVERGE-PREFIX`.
+- **One prefix, one owner** (ADR-draft-bcc7b7-1.2.2). A Ledger that gave any number guards every prefix that it
+  records; a Ledger that gave none guards nothing. Another Registry that declares a guarded prefix is refused
+  `E-CONVERGE-PREFIX`. A Ledger owns each prefix that it held a number under: its own commits say so, along their first
+  parents.
   - *A Ledger that records a prefix it does not own is inert for it*: no verdict reads the prefix as its, and no refusal is
     located at its Registry. It may be declared with that prefix again, unless another Ledger owns it.
   - *`check` and convergence read the same facts*, the judged configuration and each Ledger's history as the clone holds it. So

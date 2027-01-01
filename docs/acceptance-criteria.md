@@ -6703,7 +6703,7 @@ The Default branch declares `adr` (prefix `ADR`, folder `docs/adr`, `file_name =
 - **A change taken back.** On a branch, `DEC` is declared and `DEC-1` written and committed, then the prefix is `ADR`
   again. Each id under `DEC` in the tree, `DEC-1.2` that no commit holds yet included, is refused `E-CITE-STALE`, its
   `expected` in `ADR`. `tessr fix` writes them, and `check` then exits 0.
-- **The guard.** A prefix under which another Ledger held a number is refused `E-CONVERGE-PREFIX` at
+- **The guard.** A prefix that another Ledger guards (ADR-1.2) is refused `E-CONVERGE-PREFIX` at
   `registries.adr.prefix`, by `check` and by convergence, and a switch back to `ADR` is accepted. Each `TERM-1` of a
   Global registry whose prefix changed is still refused `E-CITE-NAME-NUMBER` (AC-432).
 - **A Registry's key is permanent.** A staged configuration that renames `[registries.adr]` to `[registries.decisions]`,

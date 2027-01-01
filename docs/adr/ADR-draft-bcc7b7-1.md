@@ -27,19 +27,19 @@ What cannot be told is asked, and nothing is guessed (RUL-26). The rules for eac
 | What | Is in use | Who applies it |
 |---|---|---|
 | a number | for ever, once its Ledger gave it | ADR-2, ADR-13 |
-| a prefix | for ever, once its Ledger held a number under it | section 2.2 |
+| a prefix | for ever, once a Ledger guards it | ADR-1.2, section 2.2 |
 | a name | while its Entry has it | ADR-23 |
 | a file name | for ever, once an Entry has had it | ADR-5.2 |
 | a title, which is what a section is cited for | while a line that cites it stands | ADR-6.2 |
 
 ### 2.2. A new prefix is a second name
 
-- **A prefix belongs to the Ledger that held a number while it declared it**, and to no other. Another Registry that
-  declares it is refused `E-CONVERGE-PREFIX`, at its `prefix` key, its `next:` `if it is that registry: declare it
-  again in [registries.<key>]; if not: choose another prefix`. Nor does a prefix pass from one Registry with numbers to
-  another in one change, recorded or not: the change that gives it back is committed first. A prefix declared and
-  changed before any number was given belongs to nobody, so a slip costs nothing.
-- **The names of a Registry** in a tree are the prefix that the tree declares for it and those that are its Ledger's.
+- **A prefix has one Ledger.** ADR-1.2 says which prefixes a Ledger guards, and which it owns. Another Registry that
+  declares a guarded one is refused `E-CONVERGE-PREFIX`, at its `prefix` key, its `next:` `if it is that registry:
+  declare it again in [registries.<key>]; if not: choose another prefix`. Nor does a prefix pass from one Registry with
+  numbers to another in one change, recorded or not: the change that gives it back is committed first. A slip costs
+  nothing only while its Registry has given no number.
+- **The names of a Registry** in a tree are the prefix that the tree declares for it and those that its Ledger owns.
   Each reads the same Address: an Address holds the key of its Registry, never a prefix. `DEC-1` and `LAW-1` are one
   Entry, `DEC-1.2` and `LAW-1.2` one section, and neither is a finding. This holds wherever an id is read: a Citation, a
   heading, a file name, a row, an argument, a prompt.
@@ -53,10 +53,10 @@ What cannot be told is asked, and nothing is guessed (RUL-26). The rules for eac
   and leaves an id that is refused as another Registry's (section 2.3).
 - **Asked once.** A prefix can take in words that stood before it, as `ISO-1` in an old note. `check` asks where the
   tree, or a commit compared (section 2.3), gives a Registry a prefix that names nobody in another commit compared, and
-  where a line of that commit which still stands holds an id that the tree reads as that Registry's. It gives one
-  `E-CONVERGE-PREFIX` at `registries.<key>.prefix`, with their count and the first five places. Its `next:` is `if they
-  are no ids of registry dec: choose another prefix, or write each as code; if they are: tessr fix prefix ISO=DEC`.
-  That command is the one that runs while this is asked. Convergence never asks it: it reads no line.
+  where a line of that commit which still stands holds an id of it, unless the tree reads it as another Registry's. It
+  gives one `E-CONVERGE-PREFIX` at `registries.<key>.prefix`, with their count and the first five places. Its `next:`
+  is `if they are no ids of registry dec: choose another prefix, or write each as code; if they are: tessr fix prefix
+  ISO=DEC`. That command is the one that runs while this is asked. Convergence never asks it: it reads no line.
   - **What a prefix names in a commit** is told by the Ledger, which records prefixes in their order. The names of a
     Registry there are the prefix that the commit declares, the one of the Default branch's commit that it comes from, and
     those recorded before that one. Where neither declares the Registry, all that were recorded are. So a prefix taken
@@ -134,8 +134,8 @@ Entry, or of an id that no Ledger gave, stops nothing: it means the same on both
   prefix that the configuration declares, so what Tessera prints has one form.
 - A repository that withdrew a Registry and left its ids as text turns red once, with each id named. `citations.debt`
   takes the files that are not worth the edit.
-- A prefix typed by mistake is free until a number is given under it. After that it stays a name of its Registry, and
-  `tessr fix prefix` takes it out of the text. A Registry declared on the wrong folder is ended as any other, and its key
+- A prefix typed by mistake costs nothing while its Registry has given no number. After that it stays guarded, and where a
+  number was held under it, it stays a name of its Registry: `tessr fix prefix` takes it out of the text. A Registry declared on the wrong folder is ended as any other, and its key
   is declared again on the right one.
 - A prefix that passed to another Registry after its Ledger was deleted, by a build that could delete one, stays that
   other Registry's: its Ledger records it, and it counts above the floor left behind (ADR-13.2).
