@@ -1370,7 +1370,6 @@ stopped for editing a section nobody cites.
 - AC-585 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
 - AC-614 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
 - AC-352 — The horizon bounds every read of Tessera, is moved by tessr setup horizon, verified and landed alone, never moves back, and names every number it leaves unread
-- AC-353 — A Registry restarts its numbers from 1 by the purge of its Ledger and a move of the horizon past it, and every next line of the route runs as printed
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge
 - AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
 - AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run

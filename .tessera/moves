@@ -32,3 +32,8 @@ retire	EX-27	0		No command deletes a Ledger
 confirm	UGD-7.1.19	An absent Ledger judged as its initialisation	An absent Ledger judged as its initialisation	b2dff86c87d6f976d85eed56989f4bb649c5d6cc
 confirm	UGD-7.1.19	An absent Ledger judged as its initialisation	An absent Ledger judged as its initialisation	e94e0adb3f38e174c75e0341adf449f6e9c54ee2
 confirm	UG-18.3	Purge: the Ledger of a Registry you no longer declare	Deleting a Ledger by hand	09eb3b013d5deb43c0e41b4d81a55ea62841399b
+retire	AC-133	0		No command deletes a Ledger (RUL-103, ADR-13.2)
+retire	AC-353	0		No command deletes a Ledger (RUL-103, ADR-13.2)
+retire	AC-461	0		No command deletes a Ledger (RUL-103, ADR-13.2)
+retire	AC-462	0		No command deletes a Ledger (RUL-103, ADR-13.2)
+retire	AC-620	0		No command deletes a Ledger (RUL-103, ADR-13.2)
