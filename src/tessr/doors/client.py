@@ -27,8 +27,8 @@ from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held, open_lock, try_lock
 from ..foundation.opened import is_root, open_private, read, repair, spot
 from ..foundation import clonefiles, cloneowner, denied, runtime
-from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step, nameless, no_room, no_room_refusal,
-                                  remove, said, unwritten, write_whole)
+from ..foundation.runtime import (CLONE_ID_FILE, Runtime, Scratch, discard, lock_holder_step, log_holder_step, nameless, no_room,
+                                  no_room_refusal, said, unwritten, write_whole)
 from ..foundation.settings import RETRY_ENV, answer_seconds, engine_settings, mint_retry_seconds
 from ..kb import kbfolder as folders
 from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLONE_HEADER, FETCH_NEXT, GIT_DIR_HEADER, KEY_BYTES,
@@ -772,7 +772,7 @@ class Client:
         no start."""
         path = self.runtime.endpoint_path
         try:
-            write_whole(path, bytes(ROOM_BYTES), nameless, sync=False, place=lambda written, _: remove(written))
+            write_whole(path, bytes(ROOM_BYTES), nameless, sync=False, place=lambda written, _: discard(Scratch(written)))
         except OSError as refused:
             if refused.errno == errno.EFBIG:
                 return

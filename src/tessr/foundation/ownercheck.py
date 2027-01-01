@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import time
@@ -15,6 +14,7 @@ from typing import NamedTuple
 from . import environment as environments
 from . import gitio
 from .errors import TesseraError, fail, one_line
+from .runtime import Scratch, discard
 
 SECONDS = 5.0
 """What `git --version` has to end, and what the trial has."""
@@ -105,7 +105,7 @@ def _opens(git: str, env: dict[str, str]) -> bool:
             raise Untried(unclear)
         return False
     finally:
-        shutil.rmtree(scratch, ignore_errors=True)
+        discard(Scratch(Path(scratch)))
 
 
 def _clones(scratch: Path) -> list[Path]:

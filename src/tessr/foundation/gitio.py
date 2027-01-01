@@ -26,7 +26,7 @@ from . import environment as environments
 from . import clonefiles, opened
 from .environment import Environment
 from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, literal, operand
-from .runtime import read_bytes, read_message_file, remove, remove_tree, unseal, write_atomic
+from .runtime import Scratch, discard, read_bytes, read_message_file, unseal, write_atomic
 
 if TYPE_CHECKING:
     from . import objectview
@@ -2170,7 +2170,7 @@ class Git:
                 os.chmod(tmp, 0o644)
                 if not target.exists():
                     raise
-                tmp.unlink()
+                discard(Scratch(tmp))
 
         write_atomic(path, data, sync=False, place=stored)
         return oid
@@ -2525,7 +2525,7 @@ _STANDING = {stat.S_IFLNK: "a symbolic link", stat.S_IFDIR: "a folder", stat.S_I
 @contextmanager
 def scratch_directory() -> Iterator[str]:
     """A directory of its own under the temporary directory, named `SCRATCH_PREFIX`, deleted with everything under it
-    when the block ends (`runtime.remove_tree`): its git processes, ended by then, may hold a file a moment longer on
+    when the block ends (`runtime.discard`): its git processes, ended by then, may hold a file a moment longer on
     Windows, and git writes its objects read-only, which `tempfile.TemporaryDirectory` deletes once, refused."""
     import tempfile  # the engine's alone, as in `Git.run_within`
 
@@ -2533,7 +2533,7 @@ def scratch_directory() -> Iterator[str]:
     try:
         yield scratch
     finally:
-        remove_tree(scratch)
+        discard(Scratch(Path(scratch)))
 
 
 def ignored_paths(gitignores: dict[str, bytes], paths: list[str]) -> set[str]:
@@ -3007,7 +3007,7 @@ class _Reader:
             self._proc = self._git.popen(("cat-file", "--batch"), subprocess.PIPE, subprocess.PIPE, fd, True)
         except BaseException:
             os.close(fd)
-            os.unlink(self._stderr)
+            discard(Scratch(Path(self._stderr)))
             self._stderr = None
             raise
         os.close(fd)
@@ -3122,7 +3122,7 @@ class _Reader:
 
     def _said(self) -> str:
         """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `. The
-        deletion waits as `runtime.remove` does: on Windows a git just ended with its Job object (`_end_tree`) can hold the
+        deletion waits as `runtime.discard` does: on Windows a git just ended with its Job object (`_end_tree`) can hold the
         file a moment longer (`PermissionError [WinError 32]`, hosted windows-2025, 2026-12-13)."""
         if self._stderr is None:
             return NO_OUTPUT
@@ -3131,7 +3131,7 @@ class _Reader:
             with open(path, "rb") as err:
                 data = unrepeated(err.read())
         finally:
-            remove(Path(path))
+            discard(Scratch(Path(path)))
         said = [line.strip() for line in _lines(data) if line.strip()]
         return f"git said: {' | '.join(said)}" if said else NO_OUTPUT
 
