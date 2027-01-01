@@ -607,7 +607,7 @@ stopped for editing a section nobody cites.
   - **Anything else is asked**, a new title too: `E-CITE-IDENTITY`, with the choice between `tessr fix renumber
     <from>=<to>`, "it moved", `tessr fix confirm <addresses>`, "it is the same section", and to take the Citation out.
     Both commands take the Address where the section last stood, never another one that the Citation still has.
-  - **One answer serves one question** (decided on 2027-01-01, not built). A question is a change that does not tell, asked
+  - **One answer serves one question**. A question is a change that does not tell, asked
     from one version. Citations of one Address can be asked about from two, and mean two sections. A line of the Moves file
     could not say which, so both commands refuse, and each citing line is answered where it stands.
   - **`<to>` can be `<from>`** (decided on 2026-12-31, not built: AC-57), for a Citation that still has an older Address:
@@ -655,7 +655,7 @@ stopped for editing a section nobody cites.
   - **The lines that one version brings are read one after the other.** `Two` to `Three`, then `Three` to `Four`, answer the
     one step from `Two` to `Four` that a squash makes of a branch. Where they lead to two places, in the page or out of it,
     that version does not answer, and a later one can.
-  - **An answer that a merge writes itself counts** (decided on 2027-01-01, not built). Its author sees what it
+  - **An answer that a merge writes itself counts**. Its author sees what it
     joins. A line is the merge's own where its Moves file holds it more times than its parents together: git's union never
     gives that many. So `tessr fix confirm` and `fix renumber` write it once more.
   - **Any other answer of a merge was given on a branch**, for another change. So each parent that holds the citing line is

@@ -211,11 +211,6 @@ class Written:
                   if self.behind(write.commit, commit)]
         return self.reached.get(commit, 0) & ~self._read_by({write.commit for write in writes})
 
-    def apart(self, paths: Iterable[str], commits: list[str]) -> bool:
-        """Whether one of `paths` was written by a commit that some of `commits` reach and others do not."""
-        return any(len({self.behind(write.commit, commit) for commit in commits}) > 1
-                   for path in paths for write in self.files.get(path, ()))
-
     def since(self, path: str, credits: Iterable[str]) -> list[Write]:
         """The writes of `path` that the author of a line credited to one of `credits` had not read (`stands`)."""
         held = self._read_by(credits)

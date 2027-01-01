@@ -70,15 +70,24 @@ class Untold(_Told):
 
 @dataclass(frozen=True)
 class Version:
-    """The page after one step, and the lines that its Moves file holds, one written twice held twice. `vouched`, at a merge
-    alone: whether an answer counts there. `titles`: under the form of a neighbour that declares another one, each title
-    without what either form reads as a label."""
+    """The page after one step, and the lines that its Moves file holds, one written twice held twice. At a merge alone,
+    `vouched`: whether an answer that a branch gave counts there, and `beneath`: the lines that each parent holds. `titles`:
+    under the form of a neighbour that declares another one, each title without what either form reads as a label."""
 
     page: Page | Absent | Untold
     answers: Sequence[Answer] = ()
     vouched: Callable[[], bool] | None = None
     form: str = ""
     titles: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    beneath: Sequence[Sequence[Answer]] = ()
+
+    def joined(self, answer: Answer) -> int:
+        """The most copies of `answer` that git's union makes of the parents of a merge; 0 for no merge."""
+        return sum(held.count(answer) for held in self.beneath)
+
+    def wrote(self, answer: Answer) -> bool:
+        """Whether the version, a merge, writes `answer` itself: it holds it more often than its parents together."""
+        return bool(self.beneath) and self.answers.count(answer) > self.joined(answer)
 
     def beside(self, other: Version) -> Page:
         if self.form == other.form:
@@ -175,18 +184,24 @@ def _ends(lines: Iterable[Answer], asked: Collection[tuple[str, str]], page: Pag
 
 
 def _answered(versions: Sequence[Version], asked: Asks, address: str) -> tuple[int, int | str] | None:
-    """The first version after the one that asks whose lines lead to one end, and that end."""
-    for at in range(asked.version + 1, len(versions)):
-        lines = _brought(versions, asked.version, at)
+    """The first version after the one that asks whose lines lead to one end, and that end: first the lines that the version
+    writes itself, then, where its parents vouch for them, all those that it brings."""
+    def led(lines: list[Answer], page: Page) -> int | str | None:
         if asked.place is None:
-            meant = [line for line in lines if line.address == line.to == address and line.title == line.now]
-            ends = _ends(meant, {(address, line.title) for line in meant}, versions[at].page)
+            lines = [line for line in lines if line.address == line.to == address and line.title == line.now]
+            meant = {(address, line.title) for line in lines}
         else:
             section = versions[asked.version].page[asked.place]
-            ends = _ends(lines, {(section.address, section.title)}, versions[at].page)
-        vouched = versions[at].vouched
-        if len(ends) == 1 and (vouched is None or vouched()):
-            return at, ends.pop()
+            meant = {(section.address, section.title)}
+        ends = _ends(lines, meant, page)
+        return ends.pop() if len(ends) == 1 else None
+
+    for at in range(asked.version + 1, len(versions)):
+        version, lines = versions[at], _brought(versions, asked.version, at)
+        own = led([line for line in lines if version.wrote(line)], version.page)
+        end = led(lines, version.page) if own is None else own
+        if end is not None and (own is not None or version.vouched is None or version.vouched()):
+            return at, end
     return None
 
 
@@ -277,9 +292,18 @@ def vouched(page: Page, parents: Iterable[tuple[Page | None, Callable[[], bool]]
     return not any(asks for _, asks in judged) or (True, False) in judged
 
 
+def _holding(versions: Sequence[Version], answer: Answer, times: int) -> list[Version]:
+    """`versions`, the last one holding `answer` `times` times."""
+    *before, last = versions
+    return [*before, replace(last, answers=(*(line for line in last.answers if line != answer), *[answer] * times))]
+
+
+@deal.ensure(lambda versions, version, answer, result: answer in _brought(
+    held := _holding(versions, answer, result), version, len(held) - 1) and result > held[-1].joined(answer),
+             message="written that many times, an answer is one that the last version brings and writes itself")
 def copies(versions: Sequence[Version], version: int, answer: Answer) -> int:
     """How many times the last version must hold `answer` to answer what `version` asks."""
-    return 1 + max(held.answers.count(answer) for held in versions[version:])
+    return 1 + max(versions[-1].joined(answer), *(held.answers.count(answer) for held in versions[version:]))
 
 
 def page(files: Mapping[str, str], came: Collection[str]) -> Found | Absent | Untold:

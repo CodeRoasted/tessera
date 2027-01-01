@@ -19979,7 +19979,7 @@ A clause marked `not built` is the job that runs the model.
 - **Every small set of answers.** So it is for each three versions of a page of up to 2 sections, of 2 titles and 1 text, where
   each version adds one answer at most, over 2 Addresses and those titles, the second being a merge that asks or not, or
   holding its answer twice; and of two versions, the second adding two. A merge that asks writes its answer itself, or
-  brings it from one parent or from both (decided on 2027-01-01, not built).
+  brings it from one parent or from both.
 - **Every small shared Address.** So it is for each three versions of a page of up to 2 sections, of 2 titles and 1 text, each
   at one of 2 Addresses that both can hold, the second version with one answer at most.
 - **Every small folder.** So it is of the search of the page, for each 4 files, each this Entry's, another's or nobody's.
@@ -19996,8 +19996,6 @@ A clause marked `not built` is the job that runs the model.
 - It starts no process, and takes less than 60 s without the model.
 
 ## AC-draft-fab8ce-1 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
-
-Decided, not built.
 
 `main` and `work` part at a commit whose `notes.md` cites `DEC-1.1`, "Alpha.". `main` gives that item another title and is
 landed with the question: `tessr check --tree HEAD` exits 1 there. Each side also writes `same.md`, so a merge stops on that
@@ -20019,8 +20017,6 @@ conflict, which is solved and staged. The hooks that `tessr setup hooks` writes 
   much for 10 citing lines as for 40, to a tenth of the calls of the smallest check. So it is once the merge is committed.
 
 ## AC-draft-fab8ce-2 — One answer serves one question
-
-Decided, not built.
 
 `old.md` cites `DEC-1.1`, the item "Alpha." A commit puts "New." in its place, past the hook. The next one puts another item
 "Alpha." there, and adds `new.md`, which cites it. A third gives that item the title "Red." `tessr check --tree HEAD` asks
