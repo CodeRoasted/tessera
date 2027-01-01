@@ -227,12 +227,11 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       there. No mint gives such a number, but a file that states it is adopted, whoever's it is. While a clone holds the
       head that the witness lists, the way back of ADR-34.2.6 brings each row back.
   - **An old mark is dropped where a record covers it**, so a clone that slept through a purge or a clear is not
-    refused. A record covers a mark of a Registry where it lists the Ledger of that Registry deleted at the mark's head or
-    after it, or where, for each prefix that the mark's Ledger records, it holds the mark's counter or more: a `purged`
-    line of that Registry in the prefix's floor, or the prefix's line in a witness that lists that Ledger deleted. The
-    line's counter is taken, never the floor's, since the purge of another Registry can raise one prefix's floor alone.
-    The mark's head says which prefixes its Ledger recorded. Where the clone no longer holds it, or where it records
-    none, only a record that lists that head covers the mark.
+    refused. Records cover a mark where one lists that Registry's Ledger deleted at the mark's head or after it, or where
+    they count, for each prefix that the mark's Ledger records, the mark's counter or more. A floor and the witness count
+    alike, whichever Registry was purged, since every grant under those prefixes is then above the mark. The mark's head
+    says which prefixes its Ledger recorded. Where the clone no longer holds it, or where it records none, only a record
+    that lists that head covers the mark.
     - **What breaks if this is wrong.** `plan` is purged at `PLN-7`, then starts again under `QRS`. Its Ledger goes back
       from `QRS-2` to `QRS-1`. The old line drops the mark at 2, and the next mint gives `QRS-2` again.
   - **Any other mark is the mark of a lost Ledger** (ADR-2.2). Where no Ledger stands, `tessr setup converge` asks a

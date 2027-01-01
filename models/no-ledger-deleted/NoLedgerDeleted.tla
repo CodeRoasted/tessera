@@ -60,12 +60,13 @@ Records(p) == IF On("old records count") THEN (IF On("the Horizon frees nothing"
 Held(p) == \/ Floor(p) > 0
            \/ On("the witness holds a prefix") /\ count[p].all > 0
 
+\* An old record lists the end of the mark's Ledger, or counts as far as it under each prefix which that Ledger records.
 Covered(c, k) ==
-  LET m == mark[c][k]
-      by(p) == line[p][k].all > 0 /\ line[p][k].all >= Count(m)
-  IN  \/ \E head \in cut[k] \cup {ended[k]} : head # None /\ IsPrefix(m, head)
-      \/ IF On("a line covers the prefixes of its floors") THEN \A p \in Recorded(m) : by(p) ELSE \E p \in Prefixes : by(p)
-      \/ ended[k] # None /\ \A p \in Recorded(m) : count[p].all >= Count(m)
+  LET m == mark[c][k] IN
+  \/ \E head \in cut[k] \cup {ended[k]} : head # None /\ IsPrefix(m, head)
+  \/ IF On("a record covers the prefixes that it counts")
+       THEN \A p \in Recorded(m) : Max({Floor(p), count[p].all}) >= Count(m)
+       ELSE \E p \in Prefixes : line[p][k].all >= Count(m)
 Sound(c, k) == LET m == mark[c][k] IN
   \/ m = None
   \/ led[k] # None /\ IsPrefix(m, led[k])

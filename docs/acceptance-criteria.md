@@ -2753,8 +2753,8 @@ holds `counter` 7 and one `purged` line, `plan\t<head>\t7\t<P>`, P a commit of t
 - **A mark above the record.** With the mark at 9, which no record covers, the fetch is refused `E-ALLOC-REGRESSION`,
   and the mark is kept. Where no Ledger of `plan` stands, `tessr setup converge` asks, and with `y` puts back the head
   at 9, whether the configuration declares `plan` or not. Where another history stands, the `next:` is the plan of a
-  reset that joins both. A mark of a Registry that no `purged` line names is not covered, whatever the counter of the
-  floor.
+  reset that joins both. A mark of another Registry at 5 is dropped as `plan`'s is, where its Ledger records `PLN` alone.
+  It is kept where that Ledger records `QRS` too, which no record counts.
 - **A Ledger that gave a number never takes `PLN`.** `adr`, which gave `ADR-1`, changes its prefix to `PLN`: refused
   `E-CONVERGE-PREFIX` at the floor's ref, its `next:` `choose another prefix`. So it is at `refs/tessera/cleared` where
   the witness alone counts `PLN`. A Registry that gave none takes it, and its first mint gives `PLN-8`.
@@ -16845,7 +16845,7 @@ order, the Global registry last. No ref of the remote moves, and no file is writ
   lists the keys under `waiting`, and its `next` is the last line's. On `U` with the Ledger of `notes` deleted, a second
   clone's `tessr init` does so for `notes`, and its next `tessr mint adr "x"` is granted.
 - **Whatever the evidence.** They give it too where the Horizon was moved past `ADR-1`, where `tessr system identity`
-  ran, where `M` holds a floor or a reset ref, after a clear (AC-461), and where `main` cites `ADR-3`, in a file that
+  ran, where `M` holds a floor or a reset ref, after a clear (AC-130), and where `main` cites `ADR-3`, in a file that
   `citations.debt`, `citations.history` or `citations.exclude` covers or in one that none does. On `U` with the Ledger
   of `adr` deleted, they give it for `adr` alone. In a repository in Local mode that never had a remote, they give it
   with `this clone` for `origin`.
