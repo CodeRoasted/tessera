@@ -7123,8 +7123,7 @@ class Service:
         file every `relink` line the ledger then records (ADR-5.2), listed as `"deleted_lines"`. `--plan` is a read:
         the grants in grant order with the ids they would get at the ledger heads it fetched, every Citation and link
         it would rewrite, the stale rewrites, the moves and removals it would record, the `relink` lines it would
-        delete, and the heads (ADR-26.2.7: sync prints each grant it makes). `"landing"` is always empty: an answer outlives its
-        landing (ADR-6.2). `sync` first fetches what `tessr system
+        delete, and the heads (ADR-26.2.7: sync prints each grant it makes). `sync` first fetches what `tessr system
         fetch` fetches (`_fetch_all`), located by the Coordinate alone (`coordinate_state`), answered as `fetch`, then
         reads the configuration from the default branch as just fetched, so a schema bump in flight is refused after
         the fetch, never before it (RUL-208, point 4); `--plan` reads the same refs of the remote and moves none
@@ -7239,7 +7238,7 @@ class Service:
             if stopped is not None:
                 written.add(movesfile.MOVES_FILE)
         endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
-        return {"mappings": mappings, **({"known": known} if known else {}), "stale": stale, "relinks": relinks, "landing": [],
+        return {"mappings": mappings, **({"known": known} if known else {}), "stale": stale, "relinks": relinks,
                 "moves": landed.relinks + moves,
                 "removed": removed, **self._waiting_moves(state, self._view(state)),
                 "acts": landed.acts, "refused": landed.refused, "bound": bound,
@@ -8104,7 +8103,7 @@ class Service:
         plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
                 **({"bound": names} if names else {}), **({"known": layout.known} if layout.known else {}),
                 "grants": grants, "gaps": layout.gaps({key: allocator.counter(state.registries[key], judged[key]) for key in layout.finals}),
-                "relinks": relinks, "landing": [],
+                "relinks": relinks,
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
                 **self._waiting_moves(state, heads),
                 "rewrites": _rewrites_json(layout.edits.citations),
