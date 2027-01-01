@@ -28,11 +28,11 @@ about which registries exist, and so about which numbers they own.
   prefix under another key** is refused by convergence and by every side effect (`E-CONVERGE-PREFIX`,
   naming the Ledger), because a Citation carries the prefix, not the key. For that check every
   Ledger head records the prefixes it was declared under (a `prefixes` file, one line per prefix,
-  carried by every later commit); convergence stamps a declared Registry's head that lacks it with one
-  Ledger commit (`op` `prefix <P>`), and refuses to accept the withdrawal of a head that records none,
-  whose prefix it could not guard. The guard covers **every prefix under which another Ledger held a number**, withdrawn
-  or still declared (a declared Registry's former prefixes included), and every way of reaching it: a new Registry, an
-  existing Registry switching its prefix, a Registry declared again, or a lost Ledger put back beside one that took its
+  carried by every later commit), and while it gave no number, the last one alone; convergence stamps a declared
+  Registry's head that lacks it with one Ledger commit (`op` `prefix <P>`), and refuses to accept the withdrawal
+  of a head that records none, whose prefix it could not guard. The guard covers **every prefix that another Ledger
+  records, once it gave a number**, withdrawn or still declared (a declared Registry's former prefixes included), and
+  every way of reaching it: a new Registry, an existing Registry switching its prefix, a Registry declared again, or a lost Ledger put back beside one that took its
   prefix meanwhile. The way past a withdrawn Ledger is its own key, or another prefix:
   `next: if it is that registry: declare it again in [registries.plan]; if not: choose another prefix`.
   - **A Ledger that gave no number guards nothing.** Its prefix is free to any other key, and it stays inert for it (*One
@@ -40,10 +40,11 @@ about which registries exist, and so about which numbers they own.
     the right one. A Ledger whose commits tell of no grant, and that was reset or has a row not released, may have given
     some. It guards what it records from a Ledger that does not record it yet.
   - **The read-back judges the prefix again.** A clone that has not fetched can give the first number of such a Ledger
-    while another key takes its prefix. So each push that gives a number is judged again, on every Ledger that its
-    read-back brings. Where another guards the prefix, no number of that push is told, its next commit releases them and
-    the act is refused `E-CONVERGE-PREFIX`. Each clone reads back after its own push, so of two at least one sees the
-    other. **What breaks if this is wrong:** `adr` takes the prefix `IDL` of the empty `idle`, and each gives `IDL-1`.
+    while another key takes its prefix. So each push that gives a number or records a prefix is judged again, on every
+    Ledger that its read-back brings. Where another guards the prefix, no number of that push is told, its next commit
+    releases them or takes the prefix out, and the act is refused `E-CONVERGE-PREFIX`. Each clone reads back after its
+    own push, so of two at least one sees the other. **What breaks if this is wrong:** `adr` takes the prefix
+    `IDL` of the empty `idle`, and each gives `IDL-1`.
   - **A Registry that still owns an active number is declared again first.** Where the configuration has no table of its
     key, as after a clear and a new draft, the `next:` of `E-CONVERGE-REMOVED` names the table's last text: `git show
     <C>:.tessera/registries.toml`, C the last commit of the Default branch that declared it.
@@ -111,17 +112,16 @@ about which registries exist, and so about which numbers they own.
     Registry dropped with active entries.
   - **What breaks if this is wrong.** Too strict, one push stops a team. Too lax, a Ledger is started over numbers that
     only a copy still records, and they are given twice.
-- **One prefix, one owner.** A Ledger **owns** each prefix that it held a number under: the last line of the `prefixes`
-  file at a commit of its first-parent chain that records a number, minted or adopted there or before (the first prefix
-  it records, for a number recorded before any). A Ledger that gives `ADR-1` and then becomes `NEW` owns both, since its
-  document is `NEW-1` from then on. The record read is the `mint <n>` and `adopt <n>…` lines of each commit's `op` file. A history a reset epoch includes as a
-  further parent is not walked, so a number granted only there makes no owner: a stated limit.
-  A number that its own act released, told to nobody, makes no owner.
+- **One prefix, one owner.** A Ledger that gave any number **owns** every prefix that it records, and one that gave none
+  owns nothing. A Ledger that gives `ADR-1` and then becomes `NEW` owns both, since its document is `NEW-1` from then on.
+  It gave one where a commit of its first-parent chain says so, by a `mint <n>` or `adopt <n>…` line of its `op` file,
+  and the act did not release that number, told to nobody.
   - *A Ledger that records a prefix it does not own is inert for it*, in a state where another Ledger records it
     too: no verdict reads the prefix as its, and no refusal is located at its Registry. A Registry may keep, or take
     again, a prefix its own Ledger records, unless another Ledger owns it.
-  - *Two owners* is a state only a build before the guard could leave: one id of the prefix may name two
-    documents. No owner wins in silence. A declared Registry that declares the prefix is refused
+  - *Two owners* is a state that a build before the guard could leave, or a clone killed between its push and its
+    release: one id of the prefix may name two documents. Every write is refused until no Registry declares that prefix.
+    No owner wins in silence. A declared Registry that declares the prefix is refused
     `E-CONVERGE-PREFIX` at its `prefix` key, naming every owning Ledger, its `next:` to declare it under another
     prefix and then rewrite each token; the other Registries are not refused. While it still declares the prefix,
     each token is read as that Registry's, never stale: no fix rewrites a token into a Registry it may not mean,
@@ -645,6 +645,8 @@ about which registries exist, and so about which numbers they own.
 ## 5. Alternatives rejected
 
 - **Closing for good a prefix that gave no number.** A slip would cost the prefix, and the read-back sees the race.
+- **Guarding only the prefixes that a Ledger gave a number under.** A clone behind a change of prefix tells `RFC-1` of a
+  Ledger that is now `NEW`.
 - **A former prefix as an alias that keeps resolving.** Two spellings of one Address would live in the tree for
   good, each a token `check` accepts, and a reader could not tell which one the project uses.
 - **Rewriting the old tokens at convergence.** Convergence writes ledgers, never the tree, and no review would see

@@ -2653,11 +2653,10 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
   `registries.adr.prefix`, by `check`, `tessr setup converge` and `tessr mint adr`: `the prefix <PREFIX> is recorded by
   the registry <key>, no longer declared, whose ledger refs/tessera/alloc/<key> granted its ids`, `next: if it is that
   registry: declare it again in [registries.<key>]; if not: choose another prefix`, and no Ledger is written;
-- **One prefix, one owner.** A Ledger owns each prefix that is the last line of its `prefixes` file at a commit of its
-  first-parent chain that records a number, minted or adopted there or before (for a number recorded before the Ledger
-  records any prefix, the first it records). With `adr` declaring `IDL`, its Ledger owning `IDL` (it
-  granted `IDL-1`, cited in `docs/note.md`), and `idle`'s empty undeclared Ledger recording `IDL` and owning nothing,
-  `tessr setup converge` and `tessr mint adr` accept `adr`; the same holds in a repeat of the fixture whose empty Ledger is
+- **One prefix, one owner.** A Ledger that gave any number owns every prefix that its head's `prefixes` file lists,
+  and one that gave none owns nothing. While it gave none, that file lists the last prefix alone. With `adr` declaring
+  `IDL`, its Ledger owning `IDL` (it granted `IDL-1`, cited in `docs/note.md`), and `idle`'s empty undeclared Ledger
+  recording `IDL` and owning nothing, `tessr setup converge` and `tessr mint adr` accept `adr`; the same holds in a repeat of the fixture whose empty Ledger is
   `abeyant`'s, a key sorting before `adr`, as `idle` sorts after it. A commit declaring `idle` again under `IDX`
   passes `check --tree staged`, and once landed `tessr setup converge`, `tessr mint idle`, which returns `IDX-1`, and
   `tessr mint adr` exit 0; `IDL-1` resolves as `adr`'s. With `adr` then switched from `IDL` to `ADN`, `IDL-1` is
@@ -2693,8 +2692,8 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
   and `--tree HEAD` included: a default branch already in a refused state fails `check`, and so CI, with the
   refusal convergence gives.
 - **Ownership reads the `op` lines.** A Ledger's ownership is read from the `op` file of each commit of its
-  first-parent chain, its `mint <n>` and `adopt <n>…` lines, against that commit's `prefixes`: a fixture whose
-  Ledger's `entries` and `op` disagree is judged by `op`.
+  first-parent chain, its `mint <n>` and `adopt <n>…` lines: a fixture whose Ledger's `entries` and `op` disagree is
+  judged by `op`.
 
 ## AC-130 — What an earlier build recorded of a deleted Ledger is read for ever, and no command deletes a Ledger
 
@@ -2798,13 +2797,20 @@ whose Ledger also records its former prefix `DEC`:
 
 **A prefix put on the wrong folder.** A registry `wrong` declares `TSK` and converges, with no number given. Its table then
 goes, or takes another prefix, and a new registry `tasks` declares `TSK` on the right folder, in one commit. It converges,
-and its first mint returns `TSK-1`, whether `wrong` is still declared or not.
+and its first mint returns `TSK-1`, whether `wrong` is still declared or not. Where it is, each of them then goes on giving
+numbers.
 
 **The read-back judges the prefix.** `adr` takes the prefix `IDL` of an empty registry `idle`, whose table goes, and gives
 `IDL-1`. A clone that has not fetched that still declares `idle`, and its mint in `idle` reaches the remote just after. The
 mint is refused `E-CONVERGE-PREFIX`, exit 1, naming `refs/tessera/alloc/adr`, its `next:` `choose another prefix`. It
 prints no id and writes no file, and its Ledger's last commit releases the number. `tessr mint adr` then gives `IDL-2`,
 and no clone is refused. Where that clone is stopped before the release, `adr` and `idle` are the two owners of AC-129.
+
+- **The other order.** `adr` holds `ADR-1`. `tessr setup converge`, which records `IDL` for it, reaches the remote just after
+  `idle` gave `IDL-1`: it is refused so, and the last commit of `adr` takes `IDL` out. Declared under `ADR` again, `adr` gives
+  `ADR-2`, and `idle`, declared again, gives `IDL-2`.
+- **A clone behind the change.** An empty registry becomes `NEW` from `RFC`. A clone that has not fetched that mints in it:
+  `RFC-1` is told to nobody, or `RFC` is then refused to every other key.
 
 ## AC-134 — An absent Ledger is judged as its initialisation
 
@@ -16356,8 +16362,8 @@ A Registry `dec` (prefix `DEC`) granted `DEC-1` and `DEC-2`, both retired and re
 - While a row is active, the `next:` first restores the declaration.
 - Once an earlier build has purged `dec`, `[global]` declared with `key = "dec"` passes, and once its Ledger is
   started, the first name minted is `TERM-1`.
-- In a repository where `[global]` had taken the key before this rule, its prefix `TERM` recorded in the Ledger of `dec`
-  and no name bound, `key = "names"` with the prefix `TERM` is refused `E-CONVERGE-PREFIX` by
+- In a repository where `[global]` had taken the key before this rule, its prefix `TERM` recorded in the Ledger of `dec`,
+  which gave numbers, and no name bound, `key = "names"` with the prefix `TERM` is refused `E-CONVERGE-PREFIX` by
   `tessr check --tree staged` and, landed past the hook, by `tessr setup converge`. With the prefix `WORD` it passes.
   With a name bound there, the Ledger is the Global registry's, and `[global]` keeps the key.
 - `[registries.dec]` declared again resumes its Ledger (AC-129), as a directory Registry or as a File registry.
