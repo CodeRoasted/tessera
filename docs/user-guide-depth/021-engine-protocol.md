@@ -1303,8 +1303,9 @@ A File registry's item is `{"registry", "path", "kind": "file", "shape"}`.
 | `form_next` | the `next:` text (UGD-2) when the Default branch declares the Registry with a Document form (how its documents are addressed, UG-8) other than the proposed one, else `null` |
 
 A Registry's report names its `next:` line after the part of the output that the line ends: `form_next` ends the Document
-form's lines. It holds the text the line prints after `next: `, or `null` when the line is not printed. The answer's own `next` lands the written part of a proposal, and no Registry's report holds
-it.
+form's lines. It holds the text the line prints after `next: `, or `null` when the line is not printed. The answer's own
+`next` lands what was written. It is `null` where nothing was, where a Registry's `form_next` is not, and before the
+first landing.
 
 ## 21. `/v1/retire`'s answer, and bounded answers
 

@@ -2003,7 +2003,9 @@ marked decided, not built.
   printed only when neither the configuration nor any file would change. The move without `--plan` prints the same diff, then each file it moves,
   then `staged .tessera/registries.toml (not committed)`, since it stages what it writes.
 - **`detect` writes its whole proposal at once**, beside whatever change is in flight: one commit may hold a new template,
-  a new form, an `exclude` and a shape (ADR-8.2).
+  a new form, an `exclude` and a shape (ADR-8.2). Its last `next:` commits the configuration, and is absent where a
+  Document form's line is printed: that commit also holds the citations the form moves, and the hook refuses the
+  configuration alone.
 - **`adopt` never numbers a file the working tree's configuration excludes or names otherwise.** It numbers a file that
   the working tree's configuration and the Desired state both take, so one commit may exclude a note and adopt a record.
   Where the two differ on the storage's `path`, `kind` or `file_name`, or the Desired state does not take the file, it
@@ -3031,8 +3033,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   - **Whether the file is an entry is a decision above the finding**, as an id written as an example is. The code's
     meaning says it: `A staged tree or a commit adds a file to a Registry's folder, or a row to its file, that no Ledger
     row records. A record: adopt it, for good, or relink it if it is a moved Entry's file. Any other document: list it
-    in exclude, in the Registry's storage table, in the same commit; it stays in the folder. Where a folder mixes both,
-    candidates = "named" takes only the files that the template names.`
+    in exclude, in the Registry's storage table, in the same commit; it stays in the folder.`
   - **The message says the adoption is for good.** Decided and built on 2026-11-26. Wherever the `next:` names `tessr adopt`,
     alone or in the named choice, the message ends `; adopting it gives it a number for good`, before `;
     expected`. The first line then reads `tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/expiry.md: the file

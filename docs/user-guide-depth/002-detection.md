@@ -321,7 +321,8 @@ of two:
 | `next: tessr registry migrate <registry> --plan` | `tessr registry migrate` supports the change of form (UGD-16.2) | run the plan, then `tessr registry migrate <registry>`, and commit its output with the configuration. The plan rewrites each Citation the change moves, and refuses a change that would leave a Citation without its node (UG-16.3). |
 | `next: in the commit that changes the form, first renumber each section it leaves unproven, E-CITE-IDENTITY: tessr fix renumber --plan <address>=<its new address>; then correct the citations it moves: tessr fix` | no migration supports the change, such as the Default form to a `number` form (UGD-16.2 lists the three pairs it supports, the Default form to a required `token` form among them) | follow the steps below this table |
 
-`--json` carries the line's text as each Registry's `form_next`, or `null`.
+`--json` carries the line's text as each Registry's `form_next`, or `null`. Where the line is printed, no `next:` at the
+end commits the configuration: it lands with the corrections below.
 
 A form change lands in one commit with its corrections. The commit holds the configuration and the rewrite of every
 Citation the form moves, and it is judged by the form it declares (UGD-7.1). UG-16.3 walks through it. Stage the new form,
