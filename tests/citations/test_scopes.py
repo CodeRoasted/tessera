@@ -546,6 +546,22 @@ def test_ac428_an_attempt_fails_when_the_remote_gives_no_first_byte_within_five_
     assert elapsed < 20, f"tessr system fetch took {elapsed:.1f} s against a remote that never answers"
 
 
+def test_ac428_the_second_git_fetch_of_an_attempt_has_five_seconds_of_its_own_for_its_first_byte(world):
+    """An attempt is two git fetches, the Ledgers' then the tip's: what the first received is no answer to the second."""
+    scopes = scopes_fixture(world)
+    daemon = Daemon(scopes.pub_remote.parent, world.env)
+    half = Throttle(daemon.port, 65536, 0.0, answered=1)
+    try:
+        pointed(world, scopes, daemon.url(scopes.pub_remote.name, half.port))
+        fetched = world.tessr(scopes.priv, "system", "fetch", "--json")
+    finally:
+        half.close()
+        daemon.close()
+    assert fetched.code == 0, fetched.out + fetched.err
+    (item,) = fetched.json()["scopes"]
+    assert item["error"] == "the remote did not answer within 5 s" and half.connections == 2, (item, half.connections)
+
+
 # -- AC-428, what a fetch waits for: slow, each bound read on the clock -------------------------------------------
 
 BIG = 1 << 20
