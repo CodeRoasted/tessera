@@ -457,7 +457,9 @@ def level_next(behind: dict[str, str], local_mode: bool) -> str:
     return f"git update-ref {LEDGER_PREFIX}{behind['registry']} {behind['mark']} {behind['view']}" if local_mode else FETCH_NEXT
 
 
-CONFIGURATION_VERBS = ("declares", "redeclares", "edits", "removes", "relocates", "reforms", "changes")
+DECLARATION_VERBS = ("declares", "redeclares", "edits", "removes")
+"""The words of a declaration, which `--json` lists together, the empty ones included (AC-141)."""
+CONFIGURATION_VERBS = (*DECLARATION_VERBS, "relocates", "reforms", "changes")
 """The words of the stamp on what a judged tree's configuration changes, in its order (UGD-7.1.12)."""
 IGNORE_LIST_KEY, DIRECTIVE_KEY = "ignore", "tessr:ignore"
 """The keys of `configuration.loosens` that are no configuration key: their part names its file in its own words."""

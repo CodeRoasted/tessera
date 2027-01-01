@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..foundation import deal
-from ..foundation.wire import CONFIGURATION_VERBS, REGISTRIES_FILE
+from ..foundation.wire import CONFIGURATION_VERBS, DECLARATION_VERBS, REGISTRIES_FILE
 from .config import CANDIDATES_ALL, DIRECTORY, GLOBAL_KEY, GLOBAL_PREFIX, REWRITTEN_LISTS, SCHEMA_VERSION, rewrite_prefix
 from .template import DEFAULT_TEMPLATE
 
@@ -59,8 +59,10 @@ class Change:
 
     def to_json(self) -> dict[str, Any]:
         bump = {"default_schema": self.default_schema, "tool_schema": SCHEMA_VERSION} if self.bumps else {}
+        said = {verb: list(getattr(self, verb)) for verb in CONFIGURATION_VERBS}
+        declares = any(said[verb] for verb in DECLARATION_VERBS)
         return {"source": TREE_SOURCE, "tree": self.tree, **bump,
-                **{verb: list(named) for verb in CONFIGURATION_VERBS if (named := getattr(self, verb))}}
+                **{verb: named for verb, named in said.items() if named or declares and verb in DECLARATION_VERBS}}
 
 
 def flat(node: Any, path: tuple[str, ...] = ()) -> dict[tuple[str, ...], Any]:

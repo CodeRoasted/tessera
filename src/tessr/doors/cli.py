@@ -2642,7 +2642,7 @@ def _configured(payload: dict[str, Any]) -> str:
         if "next" in configuration:
             return (f"{configuration['tree']} (this clone holds no default branch; to read the default branch's: "
                     f"{configuration['next']})")
-        parts = [f"{verb} {', '.join(configuration[verb])}" for verb in wire.CONFIGURATION_VERBS if verb in configuration]
+        parts = [f"{verb} {', '.join(configuration[verb])}" for verb in wire.CONFIGURATION_VERBS if configuration.get(verb)]
         if "default_schema" in configuration:
             parts.append(f"default branch at schema {configuration['default_schema']}, this tool reads schema "
                          f"{configuration['tool_schema']}")

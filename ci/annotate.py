@@ -97,7 +97,7 @@ def look(parts: list[dict], files: list[dict]) -> str:
 
 
 def main(argv: list[str]) -> int:
-    sys.stdout.reconfigure(errors="backslashreplace")
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         report = json.loads(sys.stdin.buffer.read().decode("utf-8", "surrogateescape"))
     except ValueError:

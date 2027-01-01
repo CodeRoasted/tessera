@@ -131,7 +131,8 @@ class Asking:
             return ""
         if not refused:
             return "once this has landed"
-        them, back = (file_in_next(members[0]), "it") if len(members) == 1 else ("them", "them")
+        named = in_next(members[0], "the row named above") if self.registry.is_file else file_in_next(members[0])
+        them, back = (named, "it") if len(members) == 1 else ("them", "them")
         return f"land the change of registries.{key_in_next(self.registry.key)}.storage without {them}, then add {back} back"
 
     def adopted(self, members: Sequence[str], refused: bool) -> tuple[str, str]:
