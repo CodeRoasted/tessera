@@ -213,6 +213,24 @@ def test_a_repair_is_read_against_the_last_configuration_that_validated(world, b
     assert work.check("default").code == 0
 
 
+def test_a_repair_of_a_bump_is_read_against_the_configuration_of_the_earlier_schema(world):
+    # refs: AC-draft-2b4b1f-1, AC-381, AC-614
+    """The commit that lands the bump brings a defect: the last configuration that validated is of the schema before it."""
+    older = REGISTRIES.replace(f"schema = {SCHEMA_VERSION}", f"schema = {SCHEMA_VERSION - 1}")
+    work = Branch(world, REGISTRIES, FILES)
+    for text in (older, REGISTRIES.replace('title = "Decisions"', "title = 7")):
+        work.configure(text).past_the_hook()
+        work.land()
+        work.branch()
+    found = work.configure(REGISTRIES).check()
+    assert (found.code, found.errors, parts(found)) == (0, [], []), found.said
+    found = work.configure(EXCLUDED).check()
+    assert parts(found) == [("citations.exclude", ("drafts/a.md", "drafts/b.md", "drafts/c.md"), True)], found.said
+    assert work.commit()[0] == 0
+    work.land()
+    assert work.check("default").code == 0
+
+
 def test_where_no_earlier_configuration_validated_each_loose_key_is_told(world):
     # refs: AC-draft-2b4b1f-1, AC-381
     work = Branch(world, REGISTRIES, FILES)
@@ -257,14 +275,23 @@ def test_a_prefix_changes_in_the_commit_that_moves_the_storage(world):
     assert (work.check("default").code, "docs/dec/one.md" in work.run("resolve", "REC-1", "--tree", "default")) == (0, True)
 
 
-def test_one_commit_declares_moves_and_excludes_at_once(world):
+def test_one_commit_declares_moves_renames_labels_and_excludes_at_once(world):
     # refs: AC-343, ADR-8.2
     work = Branch(world, REGISTRIES, {**FILES, "scripts/fixture.py": "CITED = 'MEMO-9999'\n"})
     work.git("checkout", "-q", "main")
     work.git("mv", "docs/adr", "docs/decisions")
+    work.git("mv", "docs/decisions/DEC-1.md", "docs/decisions/001-one.md")
     text = REGISTRIES.replace('"old/**"', '"old/**", "scripts/**"') \
         .replace("[registries.adr]", '[links]\nuntracked = ["https://example.org/**"]\n\n[registries.adr]') \
-        .replace('path = "docs/adr"\n', 'path = "docs/decisions"\nexclude = ["raw/**"]\n') + """
+        .replace('path = "docs/adr"\n', 'path = "docs/decisions"\nfile_name = "{n:03}-{title}.md"\nexclude = ["raw/**"]\n') + """
+[registries.adr.document]
+kind = "markdown"
+
+[[registries.adr.document.labels]]
+on = "heading"
+shape = "token"
+syntax = "{label}. "
+
 [registries.notes]
 prefix = "MEMO"
 title = "Notes"
@@ -280,4 +307,4 @@ path = "docs/notes"
     work.git("push", "-q", "origin", "main")
     work.run("setup", "converge")
     assert work.check("default").code == 0
-    assert "docs/decisions/DEC-1.md" in work.run("resolve", "DEC-1") and "docs/notes/MEMO-1.md" in work.run("resolve", "MEMO-1")
+    assert "docs/decisions/001-one.md" in work.run("resolve", "DEC-1") and "docs/notes/MEMO-1.md" in work.run("resolve", "MEMO-1")

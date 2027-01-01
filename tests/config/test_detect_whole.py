@@ -83,3 +83,17 @@ def test_the_proposal_is_written_beside_a_relocation_in_flight(world, tmp_path):
     write_lf(repo / REGISTRIES_FILE, (repo / REGISTRIES_FILE).read_text("utf-8").replace('"docs/adr"', '"docs/decisions"'))
     done = world.tessr(repo, "setup", "detect", "adr")
     assert (done.code, proposed(repo)) == (0, (*WHOLE, "docs/decisions")), done.out + done.err
+
+
+def test_a_declaration_is_written_beside_a_relocation_in_flight(world, tmp_path):
+    # refs: AC-344, ADR-26.2.21
+    repo = started(world, tmp_path, False)
+    world.git(repo, "mv", "docs/adr", "docs/decisions")
+    write_lf(repo / REGISTRIES_FILE, (repo / REGISTRIES_FILE).read_text("utf-8").replace('"docs/adr"', '"docs/decisions"'))
+    for path in ("docs/specs/wire.md", "docs/specs/README.md"):
+        (repo / path).parent.mkdir(exist_ok=True)
+        write_lf(repo / path, "# A page\n")
+    done = world.tessr(repo, "setup", "declare", "docs/specs", "--prefix", "SPC")
+    declared = tomllib.loads((repo / REGISTRIES_FILE).read_text("utf-8"))["registries"]
+    assert (done.code, proposed(repo)[3]) == (0, "docs/decisions"), done.out + done.err
+    assert (declared["specs"]["storage"]["path"], declared["specs"]["storage"]["exclude"]) == ("docs/specs", ["README.md"])
