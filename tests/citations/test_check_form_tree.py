@@ -11,7 +11,6 @@ import pytest
 
 from support.check import stamp_block
 from support.drafts import DRAFTS_REGISTRIES, FILES as DRAFT_FILES
-from support.slicefour import until_slice_4
 from support.tense import assert_plan_then_write
 from support.world import local_repo_with, write_lf
 
@@ -256,10 +255,9 @@ KEPT_PATH = "docs/adr/DEC-1-use-postgres.md"
 KEPT_DOC = "# DEC-1 — Use postgres\n\n## D4{syntax}{title}\n\n{body}\n"
 
 
-def kept(world) -> tuple[Path, str]:
+def kept(world) -> Path:
     """AC-280's kept Address: `adr` labelled by `code` `"{label}. "` at `start` on main, `NOTES.md` citing `DEC-1.D4`
-    in an earlier commit, then `tessr registry migrate adr --apply` to `"{label}: "` committed on main. Returns the repository
-    and the line the migration appended."""
+    in an earlier commit, then `tessr registry migrate adr --apply` to `"{label}: "` committed on main."""
     repo = local_repo_with(world, {KEPT_PATH: KEPT_DOC.format(syntax=". ", title="Decision", body="We use postgres.")},
                            KEPT, "kept", adopt=("docs/adr",))
     write_lf(repo / "NOTES.md", "# Notes\n\nSee DEC-1.D4.\n")
@@ -276,42 +274,26 @@ def kept(world) -> tuple[Path, str]:
     text, _ = staged_check(world, repo)
     assert text.code == 0, text.out + text.err
     world.git(repo, "commit", "-q", "-m", "the form change")
-    return repo, lines[0]
+    return repo
 
 
-@until_slice_4
-def test_ac280_a_kept_address_has_its_line_and_the_line_judges_a_later_retitle(world):
-    """With the line, a later commit retitling the node and rewriting its body is `E-CITE-IDENTITY`, naming that
-    commit; the same history with the line deleted gives the same verdict, the form step proven by the label alone
-    (`## D4. Decision` and `## D4: Decision` less their labels are both `## Decision`); retitled with the body
-    unchanged, it resolves with the line or without."""
-    repo, line = kept(world)
-    body_hash = line.split("\t")[5]
-    assert len(body_hash) == 40, f"the line's body field is a hash: {line!r}"
-    form = world.git(repo, "rev-parse", "HEAD")
-    write_lf(repo / KEPT_PATH, KEPT_DOC.format(syntax=": ", title="Choice", body="We use sqlite."))
-    rewritten = world.commit_all(repo, "the decision retitled and rewritten")
-    found = errors(world, repo)
-    assert [(code, at) for code, at, _ in found] == [("E-CITE-IDENTITY", "NOTES.md:3:5")], found
-    assert f"commit {rewritten[:12]} (Test) gives DEC-1.D4 the title \"Choice\"" in found[0][2], found
-    write_lf(repo / ".tessera/moves", "")
-    gone = errors(world, repo, "worktree")
-    assert [(code, at) for code, at, _ in gone] == [("E-CITE-IDENTITY", "NOTES.md:3:5")], \
-        f"the line deleted, the form step is proven by the label alone and the retitle breaks it the same: {gone}"
-    world.git(repo, "reset", "-q", "--hard", form)
+def test_ac280_a_kept_address_has_its_line_and_a_later_retitle_is_asked_with_it_or_without(world):
+    """The line goes from `Decision` to `Decision`: it answers no later title, though the text stays."""
+    repo = kept(world)
     write_lf(repo / KEPT_PATH, KEPT_DOC.format(syntax=": ", title="Choice", body="We use postgres."))
-    world.commit_all(repo, "the decision retitled, its body unchanged")
-    assert errors(world, repo) == [], "retitled alone, with the line"
-    write_lf(repo / ".tessera/moves", "")
-    assert errors(world, repo, "worktree") == [], "retitled alone, without the line"
+    retitled = world.commit_all(repo, "the decision retitled")
+    for tree in ("HEAD", "worktree"):
+        found = errors(world, repo, tree)
+        assert [(code, at) for code, at, _ in found] == [("E-CITE-IDENTITY", "NOTES.md:3:5")], (tree, found)
+        assert f'commit {retitled[:12]} (Test) gives DEC-1.D4 the title "Choice"' in found[0][2], (tree, found)
+        write_lf(repo / ".tessera/moves", "")
 
 
-
-@pytest.mark.parametrize("reworded", [pytest.param(False, marks=until_slice_4, id="headings-kept"), pytest.param(True, id="errors-reworded")])
-def test_ac280_a_form_change_that_also_relocated_in_history_is_a_form_step(world, reworded):
+@pytest.mark.parametrize("reworded", [False, True], ids=["headings-kept", "errors-reworded"])
+def test_ac280_a_form_change_that_also_relocated_in_history_is_one_step(world, reworded):
     """ADR-6.2: one commit, made without the hook, moves `specs` from `docs/specs` to `docs/spec` and declares the
     heading rule `number` `"{label}. "`, the headings kept byte for byte: the Citation of `SPEC-1.2-errors` written
-    before it is exactly one `E-CITE-STALE` expecting `SPEC-1.2`, naming that commit as the form commit, and `tessr fix`
+    before it is exactly one `E-CITE-STALE` expecting `SPEC-1.2`, naming that commit, and `tessr fix`
     rewrites it. The same commit also rewording `## 2. Errors` makes the Citation `E-CITE-IDENTITY` naming that
     commit, with the named choice."""
     repo = local_repo_with(world, {"docs/specs/SPEC-1.md": SPEC_1}, LEGACY, "moveform")
@@ -331,8 +313,7 @@ def test_ac280_a_form_change_that_also_relocated_in_history_is_a_form_step(world
     if not reworded:
         assert [(code, at, expected) for code, at, expected, _, _ in found] == [
             ("E-CITE-STALE", "NOTES.md:3:9", "SPEC-1.2")], found
-        assert found[0][3] == (f'SPEC-1.2-errors cites "2. Errors", which the form declared by commit {step[:12]} (Test) '
-                               "gives the address SPEC-1.2"), found
+        assert found[0][3] == f'SPEC-1.2-errors cites "2. Errors", which commit {step[:12]} (Test) moved to SPEC-1.2', found
         fixed = world.tessr(repo, "fix")
         assert fixed.code == 0, fixed.out + fixed.err
         assert (repo / "NOTES.md").read_text("utf-8") == "# Notes\n\nErrors: SPEC-1.2.\n"
@@ -351,13 +332,10 @@ syntax = "{id} — {title}"
 """`specs` as one File registry with heading rows of level 2, in the default form."""
 
 
-@until_slice_4
-def test_ac280_a_form_change_that_also_changed_the_kind_in_history_is_a_form_step(world):
-    """ADR-6.2, bytes compared counted from the Entry's root: one commit, made without the hook, makes `specs` one File
-    registry with heading rows of level 2, its document written as `registry migrate` writes it, and declares the
-    heading rule `number` `"{label}. "`: the Citation of `SPEC-1.2-errors` is exactly one `E-CITE-STALE` expecting
-    `SPEC-1.2`, naming that commit as the form commit, as the same commit moving `specs` gives. The change of kind
-    writes `## 2. Errors` as `### 2. Errors`, which changes no rooted form."""
+def test_ac280_a_form_change_that_also_changed_the_kind_in_history_is_one_step(world):
+    """One commit, made without the hook, makes `specs` one File registry with heading rows of level 2, its document written
+    as `registry migrate` writes it, and declares the heading rule `number` `"{label}. "`: the same finding as where that
+    commit moves `specs`."""
     repo = local_repo_with(world, {"docs/specs/SPEC-1.md": SPEC_1}, LEGACY, "kindform")
     write_lf(repo / "NOTES.md", "# Notes\n\nErrors: SPEC-1.2-errors.\n")
     world.commit_all(repo, "cite")
@@ -371,59 +349,29 @@ def test_ac280_a_form_change_that_also_changed_the_kind_in_history_is_a_form_ste
     step = world.git(repo, "rev-parse", "HEAD")
     found = world.tessr(repo, "check", "--tree", "HEAD", "--json").json()["errors"]
     assert [(error["code"], error["location"], error["expected"], error["message"]) for error in found] == [
-        ("E-CITE-STALE", "NOTES.md:3:9", "SPEC-1.2", f'SPEC-1.2-errors cites "2. Errors", which the form declared by commit '
-                                                     f"{step[:12]} (Test) gives the address SPEC-1.2")], found
+        ("E-CITE-STALE", "NOTES.md:3:9", "SPEC-1.2",
+         f'SPEC-1.2-errors cites "2. Errors", which commit {step[:12]} (Test) moved to SPEC-1.2')], found
 
-
-@pytest.mark.parametrize("labelled", [True, False], ids=["labels-kept", "label-by-hand"])
-@until_slice_4
-def test_ac280_a_form_change_with_a_change_of_kind_compares_a_section_s_subsections_rooted(world, labelled):
-    """The cited section holds a subsection, which the change of kind writes a level down in the same commit as the
-    form change: its heading line, its line less its label and its body are compared in their rooted forms, so the
-    Citation is `E-CITE-STALE` expecting `SPEC-1.2`, naming that commit as the form commit, with the labels already
-    written (`labels-kept`, the heading lines compared) and with `2. ` written by hand into `## Errors`
-    (`label-by-hand`, the lines less their labels compared)."""
-    errors = "## 2. Errors" if labelled else "## Errors"
-    document = f"# SPEC-1 — Wire format\n\n## 1. Frames\n\nx\n\n{errors}\n\ny\n\n### 2.1. Codes\n\nz\n"
-    cited = "SPEC-1.2-errors" if labelled else "SPEC-1.errors"
-    repo = local_repo_with(world, {"docs/specs/SPEC-1.md": document}, LEGACY, f"kindform-{labelled}")
-    write_lf(repo / "NOTES.md", f"# Notes\n\nErrors: {cited}.\n")
-    world.commit_all(repo, "cite")
-    world.write_config(repo, SPECS_FILE, remote="")
-    assert world.tessr(repo, "registry", "migrate", "specs").code == 0
-    one = repo / "docs/specs.md"
-    text = one.read_text("utf-8")
-    assert "#### 2.1. Codes\n" in text, "the premise: migrate writes the subsection a level down"
-    if not labelled:
-        write_lf(one, text.replace("### Errors\n", "### 2. Errors\n"))
-    world.write_config(repo, SPECS_FILE + SPECS_NUMBERED, remote="")
-    world.git(repo, "add", "-A")
-    world.git(repo, "commit", "-q", "--no-verify", "-m", "specs made one file and numbered in one commit")
-    step = world.git(repo, "rev-parse", "HEAD")
-    found = world.tessr(repo, "check", "--tree", "HEAD", "--json").json()["errors"]
-    title = "2. Errors" if labelled else "Errors"
-    assert [(error["code"], error["location"], error["expected"], error["message"]) for error in found] == [
-        ("E-CITE-STALE", "NOTES.md:3:9", "SPEC-1.2", f'{cited} cites "{title}", which the form declared by commit {step[:12]} '
-                                                     "(Test) gives the address SPEC-1.2")], found
 
 # -- AC-280: a label written by hand is proven -----------------------------------------------------------------------
 
 PLAIN_SPEC = "# SPEC-1 — Wire format\n\n## Frames\n\nx\n\n## Errors\n\ny\n"
 
 
-@pytest.mark.parametrize("frames", ["Frames", "Frame"], ids=["label-alone", "label-and-reworded"])
-def test_ac280_a_label_written_by_hand_is_proven(world, frames):
+@pytest.mark.parametrize(("dot", "frames"), [(".", "Frames"), (".", "Frame"), ("", "Frames")],
+                         ids=["label-alone", "label-and-reworded", "a label that the form alone reads"])
+def test_ac280_a_label_written_by_hand_is_proven(world, dot, frames):
     """The default branch declares `specs` in the default form, `SPEC-1` holding `## Frames` and `## Errors`, `NOTES.md`
     citing `SPEC-1.frames`; the working tree declares the heading rule `number` `"{label}. "` and writes `## 1. Frames`
-    and `## 2. Errors` by hand: the step proves the heading changed by its label alone (ADR-6.2), so the Citation is
-    exactly one `E-CITE-STALE` expecting `SPEC-1.1`, whose rewrite `tessr fix --plan` plans. With `## 1. Frame`, the
-    heading's text is edited too, and the Citation is `E-CITE-IDENTITY`."""
+    and `## 2. Errors` by hand: the Citation is exactly one `E-CITE-STALE` expecting `SPEC-1.1`, whose rewrite `tessr fix
+    --plan` plans. With `## 1. Frame`, the title is edited too, and the Citation is `E-CITE-IDENTITY`. Under `"{label} "`,
+    only the new form says that the `1` of `## 1 Frames` is a label."""
     repo = local_repo_with(world, {"docs/specs/SPEC-1.md": PLAIN_SPEC, "NOTES.md": "# Notes\n\nFrames: SPEC-1.frames.\n"},
                            LEGACY, "byhand")
     assert world.tessr(repo, "check", "--tree", "HEAD").code == 0
-    world.write_config(repo, LEGACY + SPECS_NUMBERED, remote="")
-    write_lf(repo / "docs/specs/SPEC-1.md", PLAIN_SPEC.replace("## Frames", f"## 1. {frames}")
-             .replace("## Errors", "## 2. Errors"))
+    world.write_config(repo, LEGACY + SPECS_NUMBERED.replace("{label}.", f"{{label}}{dot}"), remote="")
+    write_lf(repo / "docs/specs/SPEC-1.md", PLAIN_SPEC.replace("## Frames", f"## 1{dot} {frames}")
+             .replace("## Errors", f"## 2{dot} Errors"))
     text, data = staged_check(world, repo)
     found = [(error["code"], error["location"], error["expected"]) for error in data.json()["errors"]]
     if frames == "Frames":

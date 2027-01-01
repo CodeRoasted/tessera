@@ -1181,15 +1181,14 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     hook tells a merge from a commit by them. **What breaks otherwise:** one command for two hooks would have to guess,
     and a wrong guess either drops the history verdicts from every commit or reads every merge as a squash.
   - **`pre-merge-commit` gives the verdicts its tree decides.** `tessr system pre-merge-commit` judges the index git
-    will record, which during the merge holds its result, with `--changed` against `HEAD`, the merge's first parent,
-    so every path the merge changes is judged; under `policy.adopt_on_commit` it adopts as for a commit. It gives a
+    will record, which during the merge holds its result, with `--changed` against `HEAD`, the merge's first parent, so
+    every path the merge changes is judged; under `policy.adopt_on_commit` it adopts as for a commit. It gives a
     conflict marker, a row union keeping a number twice, an Address never allocated, and every finding that reads no
-    line's commit. It runs neither the judge of a cited section's identity (ADR-6.2) nor the landing step (ADR-5.2), since
-    both read the commit that wrote a line. That holds for a Citation that names no node of the merged
-    tree too: it is refused in every history, but its code and its fix (`E-CITE-SECTION`, `E-CITE-STALE`,
-    `E-CITE-IDENTITY`, `E-CITE-DROPPED`) depend on when its line was written, and a code the hook guessed would hand
-    the user a `next:` that CI's own verdict contradicts. So the hook refuses no merge on a verdict that reads
-    history and passes none on it either: it does not give one.
+    line's commit. It does not run the judge of a cited section's identity (ADR-6.2), which reads the commit that wrote
+    a line. That holds for a Citation that names no node of the merged tree too: it is refused in every history, but its
+    code and its fix (`E-CITE-SECTION`, `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED`) depend on when its line was
+    written, and a code the hook guessed would hand the user a `next:` that CI's own verdict contradicts. So the hook
+    refuses no merge on a verdict that reads history and passes none on it either: it does not give one.
   - **Why the hook cannot read history.** Git runs `pre-merge-commit` before it writes `MERGE_HEAD`, so the hook
     knows `HEAD` and the merged tree, never the commits merged. Read as a squash, the merged lines uncommitted, it
     passes a merge that `tessr check --tree HEAD` and CI then refuse. Verified: a branch adds a line citing a

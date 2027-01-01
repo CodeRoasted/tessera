@@ -86,30 +86,72 @@ def test_two_sections_that_share_an_address_are_asked_about_where_it_is_cited_an
     assert count == 21 ** 3 * 17 * 2
 
 
-def test_two_versions_of_two_forms_are_compared_by_the_titles_that_both_leave():
+def read(heading: str, *forms: str) -> str:
+    """A heading without what `forms` read as a label: `labels` a number in front, `marks` an Anchor at the end, `plain` nothing."""
+    if "labels" in forms:
+        heading = heading.rpartition(". ")[2]
+    return heading.partition(" {")[0] if "marks" in forms else heading
+
+
+def in_form(held, form: str, beside, addresses, answers=()):
+    """The page whose sections are `held`, each a heading and a text, as the form `form` declares it, next to versions of the
+    forms `beside`."""
+    page = tuple(meanings.section(number, read(heading, form), text) for number, (heading, text) in zip(addresses, held))
+    return meanings.version(page, answers, form=form, titles={
+        other: tuple(read(heading, form, other) for heading, _ in held) for other in beside if other != form})
+
+
+@pytest.mark.parametrize("addresses", ["of the place", "of the form"])
+@pytest.mark.parametrize("forms", [("plain", "labels"), ("labels", "plain")], ids=" to ".join)
+def test_two_versions_of_two_forms_are_compared_by_the_titles_that_both_leave(forms, addresses):
     # refs: AC-680, AC-280
-    """One of the two forms reads `D1. ` as a label; the pages of two versions, in either order."""
-    headings, count = ("D1. A", "D2. A", "A", "D1. B"), 0
-    pages = [held for size in (1, 2) for held in product(headings, repeat=size)]
+    """One of the two forms reads `D1. ` as a label. A form changes the Addresses too: where it labels a section, its Address is
+    its label, else its heading."""
+    headings, count, asked = ("D1. A", "D2. A", "A", "D1. B", ""), 0, 0
+    pages = [held for size in (1, 2) for held in product(product(headings, "xy"), repeat=size)]
 
-    def bare(heading: str) -> str:
-        return heading.rpartition(". ")[2]
+    def numbers(held, form: str) -> list[int]:
+        if addresses == "of the place":
+            return list(range(1, len(held) + 1))
+        return [int(heading[1]) if form == "labels" and heading[:1] == "D" else 3 + headings.index(heading) for heading, _ in held]
+    told = [[(held, at) for held in pages if len(set(at := numbers(held, form))) == len(at)] for form in forms]
+    for (old, was), (new, now) in product(*told):
+        before, after = (tuple(small.S(read(heading, *forms), text, at) for at, (heading, text) in zip(places, held))
+                         for places, held in ((was, old), (now, new)))
+        versions = [in_form(old, forms[0], forms, was), in_form(new, forms[1], forms, now)]
+        for k, number in enumerate(was):
+            there = small.next_place(before, after, k)
+            got = meanings.told(versions, number)
+            assert got == (("asks", 0, k) if there is None else ("stands", there)), (old, new, forms, number)
+            count, asked = count + 1, asked + (there is None)
+            if there is None and addresses == "of the place" and {text for _, text in (*old, *new)} == {"x"}:
+                answers_by_the_titles_of_each_version(versions[0], partial(in_form, new, forms[1], forms, now), k)
+    some = {"plain": 170 * 82, "labels": 154 * 90}[forms[0]]  # a page of two sections at one Address is in the test above
+    assert count == (210 * 110 if addresses == "of the place" else some) and 0 < asked < count, (count, asked)
 
-    def version(held: tuple[str, ...], form: str, other: str, answers=()):
-        own = [bare(one) if form == "labels" else one for one in held]
-        page = tuple(meanings.section(k, title, "x") for k, title in enumerate(own, 1))
-        return meanings.version(page, answers, form=form, titles={other: tuple(map(bare, held))})
-    for old, new in product(pages, repeat=2):
-        for forms in (("plain", "labels"), ("labels", "plain")):
-            before, after = (tuple(small.S(bare(one), "x", k) for k, one in enumerate(held, 1)) for held in (old, new))
-            for k in range(len(old)):
-                there = small.next_place(before, after, k)
-                got = meanings.told([version(old, *forms), version(new, *reversed(forms))], k + 1)
-                assert got == (("asks", 0, k) if there is None else ("stands", there)), (old, new, forms, k)
-                count += 1
+
+def test_each_step_of_three_versions_is_compared_under_the_two_forms_it_joins():
+    # refs: AC-680, AC-280
+    """Three forms, two of which read a part of a heading each: a version has one title for each neighbour."""
+    count = 0
+    pages = [held for size in (1, 2) for held in product(product(("D1. A", "A {m}", "A"), "x"), repeat=size)]
+    orders = [order for order in product(("plain", "labels", "marks"), repeat=3) if order[0] != order[1] != order[2]]
+    for held, order in product(product(pages, repeat=3), orders):
+        versions = [in_form(one, form, {*order[max(at - 1, 0):at + 2]}, range(1, len(one) + 1))
+                    for at, (one, form) in enumerate(zip(held, order))]
+        for k in range(len(held[0])):
+            at, place = 0, k
+            while place is not None and at < 2:
+                pair = [tuple(small.S(read(heading, *order[at:at + 2]), text, number) for number, (heading, text) in enumerate(one, 1))
+                        for one in held[at:at + 2]]
+                there = small.next_place(*pair, place)
                 if there is None:
-                    answers_by_the_titles_of_each_version(version(old, *forms), partial(version, new, *reversed(forms)), k)
-    assert count == 2 * 20 * (4 + 2 * 16)
+                    break
+                at, place = at + 1, there
+            expected = ("stands", place) if at == 2 else ("asks", at, place)
+            assert meanings.told(versions, k + 1) == expected, (held, order, k)
+            count += 1
+    assert count == 12 * 12 ** 2 * (3 + 2 * 9)
 
 
 def answers_by_the_titles_of_each_version(asks, bringing, k: int) -> None:

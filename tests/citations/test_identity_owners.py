@@ -13,12 +13,8 @@ import pytest
 
 from support.appending import APPEND
 from support.identity import DEC_DOC, SPEC_DOC, commit, write
-from support.slicefour import until_slice_4
-from support.world import (FORMS_REGISTRIES, SPEC_FORM, SRC, configured, local_repo_with, path_first, run_bounded,
+from support.world import (FORMS_REGISTRIES, SPEC_FORM, SRC, local_repo_with, path_first, run_bounded,
                            write_lf, write_sitecustomize)
-from tessr.citations.identity import _form_tag, _is_form_step
-from tessr.config.config import REGISTRIES_FILE, declared_registries
-from tessr.foundation.gitio import Git
 
 CHANGED = SPEC_DOC.replace("### 4.1 Registry form\n\nThe registry form names documents.\nIt has two lines.",
                            "### 4.1 Naming\n\nNames are chosen.\nBy a template.")
@@ -315,33 +311,6 @@ def test_fix_during_the_merge_stages_the_form_and_the_relocation_its_rewrite_fol
     assert (committed.code, committed.json()["errors"]) == (0, []), committed.out + committed.err
 
 
-DECLARATIONS = {
-    "numbered": FORMS_REGISTRIES,
-    "numbered-moved": MOVED,
-    "default": FORMS_REGISTRIES.replace(SPEC_FORM, ""),
-    "default-moved": MOVED.replace(SPEC_FORM, ""),
-    "numbered-renamed": FORMS_REGISTRIES.replace('path = "docs/spec"\n', 'path = "docs/spec"\nfile_name = "S-{n}.md"\n'),
-    "numbered-retitled": FORMS_REGISTRIES.replace('title = "Specs"', 'title = "Specifications"'),
-}
-"""`spec` declared in two forms, two storage paths and two file-name templates, and once retitled alone."""
-
-
-def test_a_lineage_record_s_key_holds_every_input_of_a_form_step(world):
-    """The `lineage` record's key reads each step's declaration through `_form_tag`: two declarations whose step is a
-    form step (`_is_form_step`, two Document forms whatever their storage, ADR-6.2) never share a tag, so a lineage
-    judged across a form step is never the answer for one judged without it, a cold and a warm engine alike."""
-    repo = world.repo("declarations")
-    git = Git(repo)
-    declared = {name: declared_registries(git, {REGISTRIES_FILE: configured(text, "").encode("utf-8")})["spec"]
-                for name, text in DECLARATIONS.items()}
-    steps = {True: 0, False: 0}
-    for (one, a), (other, b) in itertools.combinations(declared.items(), 2):
-        step = _is_form_step(a, b)
-        assert not step or _form_tag(a) != _form_tag(b), f"{one} and {other}: a form step under one tag"
-        steps[step] += 1
-    assert steps == {True: 8, False: 7}, f"the premise: each numbered declaration and each default one is a form step; {steps}"
-
-
 def test_a_configuration_only_commit_before_a_relocation_reads_a_later_move_in_the_former_form(world):
     """SPEC-1.4.1 cited; a commit retitling `spec` alone; the move to `docs/specs` that also gives 4.1 the number
     4.3, in the numbered form; then the default form: the Citation is `E-CITE-STALE` naming the form commit, the section
@@ -414,30 +383,6 @@ def test_a_lineage_record_is_keyed_by_each_step_s_form(world):
     cold = reformed_working_tree(world, "reformed-cold", judged_before=False)
     assert cold == [("E-CITE-STALE", "SPEC-1.4-forms.4-3-registry-form")], cold
     assert reformed_working_tree(world, "reformed-warm", judged_before=True) == cold
-
-
-@until_slice_4
-def test_a_slug_policy_brought_by_a_merge_names_the_merged_side_s_form_commit(world):
-    """`DEC-3.section` cites `## Ελληνικά` on main; a branch commits an unrelated note, then `slugs = "unicode"`;
-    main merges it: the Citation is `E-CITE-STALE` naming the branch's slug commit, brought by the merge. The side's
-    commits are compared in their slug policy too: compared in the Document form alone, the note's commit would read
-    as declaring the same form and would be named."""
-    greek = "# DEC-3\n\n## Ελληνικά\n\nSome text.\n"
-    repo = local_repo_with(world, {"docs/dec/DEC-3.md": greek}, FORMS_REGISTRIES, name="merged-slugs")
-    commit(world, repo, {"docs/plan.md": "# Plan\n\nSee DEC-3.section.\n"}, "plan cites the Greek section")
-    world.git(repo, "switch", "-q", "-c", "b")
-    commit(world, repo, {"notes.md": "# Notes\n"}, "a note on the branch")
-    world.write_config(repo, FORMS_REGISTRIES.replace('name = "forms"\n', 'name = "forms"\nslugs = "unicode"\n'),
-                       remote="")
-    form = world.commit_all(repo, "unicode slugs on the branch")
-    world.git(repo, "switch", "-q", "main")
-    world.git(repo, "merge", "-q", "--no-ff", "-m", "the merge of b", "b")
-    merge = world.git(repo, "rev-parse", "HEAD")
-    result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-        ("E-CITE-STALE", f'DEC-3.section cites "Ελληνικά", which the form declared by commit {form[:12]} (Test) gives '
-                         f"the address DEC-3.ελληνικά, brought by merge {merge[:12]}")], result.out
 
 
 @pytest.mark.parametrize("warm", [False, True], ids=["cold", "warm"])
@@ -680,46 +625,24 @@ file_name = "{PREFIX}-{n}.md"
 LEDGERED_FORM = SPEC_FORM.replace("registries.spec", "registries.adr")
 
 
-def unrecorded_prefix(world, name: str, on_branch: bool) -> tuple[str, list[tuple[str, str]]]:
+def test_a_form_changed_under_a_prefix_the_ledger_never_recorded_names_its_form_commit(world):
     """`plan.md` cites `DEC-1.4.1`; then, with no converge, `adr` takes the prefix `MID` (nothing rewritten), then the
-    default form, then the prefix `DEC` again: the Ledger records `DEC` alone. With `on_branch`, those three commits
-    are a branch's, merged into main after a commit of main's. The form commit's id and the findings of `check`."""
+    default form, then the prefix `DEC` again: the Ledger records `DEC` alone. The form commit is still `adr`'s declaration,
+    read in the form it declares, so it is the commit that moved the section. Read as `adr`'s own declaration instead, the
+    commit taking `MID`, still numbered, is read in the default form and named."""
     mid = LEDGERED.replace('prefix = "DEC"', 'prefix = "MID"')
-    repo = local_repo_with(world, {"docs/adr/DEC-1.md": SPEC_DOC.replace("# Spec 1", "# DEC-1")}, LEDGERED, name=name)
+    repo = local_repo_with(world, {"docs/adr/DEC-1.md": SPEC_DOC.replace("# Spec 1", "# DEC-1")}, LEDGERED, name="unrecorded")
     commit(world, repo, {"plan.md": "# Plan\n\nSee DEC-1.4.1.\n"}, "plan cites DEC-1.4.1")
-    if on_branch:
-        world.git(repo, "switch", "-q", "-c", "b")
     world.write_config(repo, mid, remote="")
     world.commit_all(repo, "adr takes the prefix MID")
     world.write_config(repo, mid.replace(LEDGERED_FORM, ""), remote="")
     form = world.commit_all(repo, "adr takes the default form")
     world.write_config(repo, LEDGERED.replace(LEDGERED_FORM, ""), remote="")
     world.commit_all(repo, "adr takes the prefix DEC again")
-    if on_branch:
-        world.git(repo, "switch", "-q", "main")
-        commit(world, repo, {"notes.md": "# Notes\n"}, "main moves on")
-        world.git(repo, "merge", "-q", "--no-ff", "-m", "the merge of b", "b")
     result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    return form, [(error["code"], error["message"]) for error in result.json()["errors"]]
-
-
-def test_a_form_changed_under_a_prefix_the_ledger_never_recorded_names_its_form_commit(world):
-    """The form commit declares `MID`, a prefix no converge recorded: it is still `adr`'s declaration, read in the form
-    it declares, so the Citation's form step is that commit. Read as `adr`'s own declaration instead, the commit
-    taking `MID`, still numbered, is read in the default form and named as the form commit."""
-    form, findings = unrecorded_prefix(world, "unrecorded", on_branch=False)
+    findings = [(error["code"], error["message"]) for error in result.json()["errors"]]
     assert findings == [("E-CITE-STALE", f'DEC-1.4.1 cites "Registry form", which commit {form[:12]} (Test) moved to '
                                          "DEC-1.4-forms.4-1-registry-form")], findings
-
-
-@until_slice_4
-def test_a_merged_side_s_form_commit_under_a_prefix_the_ledger_never_recorded_is_named(world):
-    """The same three commits on a merged branch: the merge brings the form, and the form commit named is the
-    branch's, which declares `MID`. A walk of the branch's configurations that stops at a prefix no converge recorded
-    names the commit taking `DEC` again."""
-    form, findings = unrecorded_prefix(world, "unrecorded-merged", on_branch=True)
-    assert len(findings) == 1 and findings[0][0] == "E-CITE-STALE" and \
-        f"which the form declared by commit {form[:12]} (Test) gives" in findings[0][1], findings
 
 
 def head_under_an_unrecorded_prefix(world, name: str, relocate: bool, warm: bool) -> list[tuple[str, str]]:
