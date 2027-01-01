@@ -348,7 +348,8 @@ contain`. Keep such a copy until you know whose numbers it holds. `tessr mint` p
 that its clone has fetched: one pushed since is not seen, which matters only where the Ledger was set back by hand. Two
 more acts wait for a copy: the start of a missing Ledger that it names, and the taking of a prefix that it records.
 
-Where a copy stops an act, the `next:` of the refusal is the way out. Where nothing would be lost, that is `git push
+`tessr status` names, under such a line, the reset that joins the copy to the Ledger, for a copy of your numbers. Where
+a copy stops an act, the `next:` of the refusal is the way out. Where nothing would be lost, that is `git push
 --force-with-lease=<ref>:<commit> origin :<ref>`, which git refuses if the ref moved since. No command brings a deleted
 ref back. Another repository's Ledger under its own key is no copy: under a key that you do not declare, it stops every
 command that converges while it holds an active row. UG-18.3 says what its deletion by hand costs.

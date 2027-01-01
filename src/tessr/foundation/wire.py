@@ -18,7 +18,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import Uninstalled, quantity, stated_version, version_witness
-from .errors import Diagnostic, TesseraError, command, fail, json_escaped, operand
+from .errors import Diagnostic, TesseraError, command, fail, in_next, json_escaped, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 POLICY_FILE = "views.toml"
@@ -732,6 +732,15 @@ def coordinate_text(coordinate: dict[str, Any]) -> str:
 def was_text(coordinate: dict[str, Any]) -> str:
     """What ends a stamp's tree part when the request named the old tips of a rewritten work (`--was`, ADR-8.2)."""
     return "".join(f", was {commit[:12]}" for commit in coordinate.get("was", ()))
+
+
+def copy_kept(of: str, copy: str, declared: bool, standing: bool) -> str:
+    """What the owner of the numbers of `copy`, a copy of the Ledger of `of` that this Ledger does not contain, does to keep
+    them (ADR-1.2). `declared`, whether the Default branch declares `of`; `standing`, whether its Ledger stands."""
+    floor = "" if standing else " --floor <a number above the last one given>"
+    kept = (f"tessr ledger reset {operand(of)} --include {operand(copy)}{floor} --plan" if declared
+            else f"declare {in_next(of, 'the registry named above')} again and land it")
+    return f"if those numbers are this repository's: {kept}"
 
 
 HORIZON_LIMIT = "an old id outside the repository now points at a different document"

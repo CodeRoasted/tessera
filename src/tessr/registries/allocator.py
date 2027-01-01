@@ -24,11 +24,11 @@ from typing import Any, Callable, TypeVar
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
 from ..config.declare import KEY
 from ..foundation import acted, deal
-from ..foundation.errors import NOWHERE, TesseraError, branch_in_next, fail, in_next, operand, visible
+from ..foundation.errors import NOWHERE, TesseraError, branch_in_next, fail, operand, visible
 from ..foundation.gitio import Completed, Git, push_refusal, reads_overlaid
 from ..foundation.runtime import Runtime, said
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
-from ..foundation.wire import FETCH_NEXT, level_next
+from ..foundation.wire import FETCH_NEXT, copy_kept, level_next
 from . import fetchlines, ledger, moves
 from .deciding import (ENDED, GONE, HELD, PATH, READ, TEXT, Files, Grant, Recorded, decide, first_lost, following, held_by_name,
                        stands as grants_stand, taken as taken_numbers)
@@ -724,10 +724,8 @@ class Allocator:
         else:
             if head is None:
                 why = (f"; {of} has no ledger, and a clone that saw it puts it back: {asking_command(self.git, self.state)}")
-            floor = " --floor <a number above the last one given>" if head is None else ""
-            ours = (f"tessr ledger reset {operand(copy.of)} --include {operand(copy.commit)}{floor} --plan"
-                    if self.state.declares_ledger(copy.of) else f"declare {in_next(copy.of, 'the registry named above')} again and land it")
-            then = f"if those numbers are this repository's: {ours}; if they are not: {deletion}"
+            ours = copy_kept(copy.of, copy.commit, self.state.declares_ledger(copy.of), head is not None)
+            then = f"{ours}; if they are not: {deletion}"
         return fail("E-ALLOC-REGRESSION", ref, f"the ref holds a copy of the ledger of {of}, under another name{why}",
                     f"a ledger commit whose `registry` file names {copy.key}, or no ref",
                     f"{copy.commit}, the ledger of {of} at counter {copy.counter}", then)

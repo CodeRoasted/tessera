@@ -3109,12 +3109,15 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append(f"undeclared ledger {visible(ref['ref'])} at counter {ref['counter']}")
         if ref["next"] is not None:
             lines.append(paint.next(ref["next"], "  "))
-    declared_keys = {reg["registry"] for reg in payload["registries"]}
+    counters = {reg["registry"]: reg["counter"] for reg in payload["registries"]}
     for copy in payload.get("copies", ()):
         beyond = "" if copy["contained"] or not copy["of"] else (
             f" at counter {copy['counter']}, which {visible(wire.LEDGER_PREFIX + copy['of'])} does not contain")
-        lines.append(f"{'' if copy['registry'] in declared_keys else 'undeclared '}ref {visible(copy['ref'])}: it holds the "
+        lines.append(f"{'' if copy['registry'] in counters else 'undeclared '}ref {visible(copy['ref'])}: it holds the "
                      f"ledger of {visible(copy['of']) or 'no key'}{beyond}")
+        if beyond:
+            lines.append(paint.next(wire.copy_kept(copy["of"], copy["ledger"], copy["of"] in counters,
+                                                   counters.get(copy["of"]) is not None), "  "))
     if "debt" in payload:
         lines.append(status_debt_line(payload["debt"]))
     lines.extend(text for notice in payload["notices"] for text in STATUS_NOTICES[notice["kind"]](notice, paint))
