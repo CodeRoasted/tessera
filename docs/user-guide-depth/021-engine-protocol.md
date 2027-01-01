@@ -595,9 +595,8 @@ false`.
 
 - `"hook": true` reads the Desired state as the commit hook does. A remote that does not answer, and that this clone
   holds no ref of, is read as empty when the branch's upstream names it.
-- `"history": false`, which the merge hook sends, gives no verdict that reads the commit that wrote a line: neither the
-  identity of a cited section nor the landing step (UGD-7.3). A Citation naming no node of the tree gets no verdict
-  either.
+- `"history": false`, which the merge hook sends, gives no verdict on the identity of a cited section, which reads the
+  commit that wrote a line (UGD-7.3). A Citation naming no node of the tree gets no verdict either.
 - `"first": true`, which the CLI client and the commit hook send, judges a tree that declares the first configuration,
   while the Default branch holds none, by its own (UGD-7.3). Without it, as the editor's diagnostics ask, that tree is
   refused `E-CONFIG-SOURCE`.
@@ -1051,7 +1050,7 @@ earlier fetch answers for a Ledger that the view lacks, else `null`.
 | `"old_lines": [{"line", "id", "path", "at"}]` | the tree's `.tessera/moves` holds a `relink` line that counts for nothing (UGD-9.3.7): its line number, its Entry, its path, and `at`, the path where the Entry is, or `null` for an Entry that is at none |
 | `"lines_again": [{"line", "id", "path"}]` | `relink` lines of the tree's `.tessera/moves`, each to a path that the Ledger had for its Entry before, answer a whole exchange or turn of names (UGD-9.3.7) |
 | `"sync": {"count"}` | `--tree staged` prints the sync notice |
-| `"branch"` and `"unfollowed": [{"id", "path", "held"?}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number, with `"held": true` where the Default branch still holds a file at `path`; then one `{"address", "location", "kind", "line"}` per Citation the branch's landing breaks, the line `sync` writes for it (UGD-8.3.4), in the order of the Address, then of the location |
+| `"branch"` and `"unfollowed": [{"id", "path", "held"?}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number, with `"held": true` where the Default branch still holds a file at `path` |
 | `"default_branch"` | an item of `"unfollowed"` holds `"held"`: the Default branch's name, which the notice prints |
 | `"retitled": [{"id", "path", "was", "title", "of"?, "on"?, "next"?}]` | `check` prints the title notice (UGD-9.1): `was` the title before; `of` the Entry whose title it now is (UGD-9.3.7); `on` the Default branch's name, where `was` is a title it holds or held; `next` where the notice has a `next:` |
 | `"drafts": {"branch", "count", "acts"}` | `--tree staged` on a branch other than the default prints the draft notice (UGD-7.1); `acts` is the drafted acts it counts (UGD-3) |
@@ -1146,11 +1145,10 @@ before it.
 ### 19.1. An applied sync
 
 The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "rewritten", "links", "days"}], "stale":
-[{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "landing": [{"address", "location", "kind",
-"line"}], "moves", "removed", "acts": [{"registry",
+[{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "moves", "removed", "acts": [{"registry",
 "line"}], "refused", "deleted_lines": [{"id", "path"} | {"line"}], "next", "fetch", "configuration"}`. It adds `"known":
-[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before, and `"waiting": ["<id>"]` when
-a move waits.
+[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before, and `"waiting": ["<id>"]`
+when a move waits.
 
 | Field | Holds |
 |---|---|
@@ -1158,7 +1156,6 @@ a move waits.
 | `"known"` | each drafted adoption whose document was given its number before, with that number; its line is deleted and nothing is granted |
 | `"stale"` | each stale Citation rewritten, after the mappings |
 | `"relinks"` | the `relink` lines sync writes on a branch (UGD-9) |
-| `"landing"` | the `confirm` and `section` lines sync writes on a branch for its landing, one per Citation that needs one, `"location"` its citing line and `"kind"` `confirm` or `section` (UGD-8.3.4) |
 | `"moves"` | `[{"id", "from", "to"}]`, the moves and the `relink` lines of the Default branch it records |
 | `"waiting"` | the ids of the entries whose move on the Default branch is not recorded and waits for a file name in UTF-8; absent when there is none |
 | `"acts"` | the drafted acts of the Default branch it recorded, in order (UGD-3) |
@@ -1171,10 +1168,10 @@ a move waits.
 ### 19.2. A planned sync
 
 With `"plan": true`, nothing is written. The answer lists every write of the apply: `{"grants": [{"draft" | "adopt",
-"id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves",
-"removed", "deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads",
-"above": [{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path",
-"row", "id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"` and `"waiting"`, as an applied sync does.
+"id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "acts", "refused", "moves", "removed",
+"deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads", "above":
+[{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path", "row", "id",
+"number", "names": [{"name"}]}]` when it would bind a name, and `"known"` and `"waiting"`, as an applied sync does.
 
 | Field | Holds |
 |---|---|

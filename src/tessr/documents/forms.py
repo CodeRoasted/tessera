@@ -83,9 +83,6 @@ class Node:
     body_start: int = 0
     label_line: int = 0
     label_column: int = 0
-    label_span: tuple[int, int] | None = None
-    """Under a declared form, where in `text` the span the label rule reads lies, the label's own text and the
-    pattern around it (ADR-6.2: what a form step removes to prove a heading changed by its label alone)."""
     declared: tuple[tuple[int, int, int], ...] = ()
     """Under a declared form, the source span the label rule reads, identity fields included, as one (line, first
     column, end column) per line: a declaration of the node, never a Citation (ADR-7.2)."""
@@ -782,7 +779,6 @@ def _declared(document: Document, data: bytes, entry_id: str, form: DocumentForm
         node.label, node.block = found.label, heading.block
         node.label_line, node.label_column = _source_at(heading.block, found.label_start, _leading(heading.block))
         node.text_line, node.text_column, node.text = heading.line, heading.column, heading.text
-        node.label_span = (found.start, found.end)
         node.declared = _declared_spans(heading.block, found.start, found.end, _leading(heading.block))
         node.slot = f"l:{address}"
         node.title = _one_line(heading.text[:found.start] + heading.text[found.end:])
@@ -812,7 +808,6 @@ def _declared(document: Document, data: bytes, entry_id: str, form: DocumentForm
         node.label, node.block = found.label, item.block
         node.label_line, node.label_column = _source_at(item.block.children[0], found.label_start)
         node.text_line, node.text_column, node.text = item.line, item.column, item.text or ""
-        node.label_span = (found.start, found.end)
         node.declared = _declared_spans(item.block.children[0], found.start, found.end)
         node.slot = f"l:{address}"
         node.title = _one_line((item.text[:found.start] + item.text[found.end:]).split("\n", 1)[0])
@@ -843,7 +838,6 @@ def _declared(document: Document, data: bytes, entry_id: str, form: DocumentForm
             node.label, node.block = found.label, block
             node.label_line, node.label_column = _source_at(block, found.label_start)
             node.text_line, node.text_column, node.text = first.line, first.column, text
-            node.label_span = (found.start, found.end)
             node.declared = _declared_spans(block, found.start, found.end)
             node.slot = f"l:{address}"
             node.title = _one_line((text[:found.start] + text[found.end:]).split("\n", 1)[0])

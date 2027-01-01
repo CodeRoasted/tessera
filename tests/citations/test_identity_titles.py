@@ -103,6 +103,18 @@ def test_a_section_that_moved_is_followed_by_its_title_whatever_became_of_its_te
     assert codes(world, repo, "worktree") == {}
 
 
+def test_the_index_is_a_step_between_the_last_commit_and_the_working_tree(world):
+    # refs: AC-55, AC-56
+    """The index edits the cited section, the working tree adds a namesake: each step tells. As one step, they do not."""
+    repo = cited(world, document(ONE, TWO), "DEC-1.1")
+    write(repo, {FIRST: document(("One", "Edited."), TWO)})
+    world.git(repo, "add", FIRST)
+    write(repo, {FIRST: document(("One", "Edited."), TWO, ("One", "Of another."))})
+    assert codes(world, repo, "worktree") == {}
+    world.git(repo, "add", FIRST)
+    assert codes(world, repo, "staged") == {"DEC-1.1": "E-CITE-IDENTITY"}
+
+
 def test_a_label_is_no_part_of_a_title_and_a_number_without_its_mark_is(world):
     # refs: AC-55
     """In the Default form, each number grows by one and each text changes."""
