@@ -49,7 +49,7 @@ def test_ac122_an_entry_on_the_default_branch_ignores_its_one_finding(world):
     assert ignored == [f"ignored[E-CITE-UNKNOWN]: {QUOTED_AT}: DEC-41 was never allocated in registry dec; "
                        f"reason: {REASON}"], judged.out
     payload = world.tessr(repo, "check", "--tree", "default", "--json").json()
-    assert payload["errors"] == [] and payload["exit"] == 0 and payload["ignore_list"] == "intersection", payload
+    assert payload["errors"] == [] and payload["exit"] == 0 and "ignore_list" not in payload, payload
     assert [(item["code"], item["location"], item["reason"]) for item in payload["ignored"]] == \
         [("E-CITE-UNKNOWN", QUOTED_AT, REASON)], payload["ignored"]
 
