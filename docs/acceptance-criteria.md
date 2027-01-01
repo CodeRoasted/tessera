@@ -2828,8 +2828,8 @@ and its first mint returns `TSK-1`, whether `wrong` is still declared or not.
 
 **The read-back judges the prefix.** `adr` takes the prefix `IDL` of an empty registry `idle`, whose table goes, and gives
 `IDL-1`. A clone that has not fetched that still declares `idle`, and its mint in `idle` reaches the remote just after. The
-mint is refused `E-CONVERGE-PREFIX`, exit 1. It prints no id and writes no file, and its Ledger's last commit releases the
-number. `tessr mint adr` then gives `IDL-2`, and no clone is refused. Where that clone is stopped before the release,
+mint is refused `E-CONVERGE-PREFIX`, exit 1, naming `refs/tessera/alloc/adr`, its `next:` `choose another prefix`. It
+prints no id and writes no file, and its Ledger's last commit releases the number. `tessr mint adr` then gives `IDL-2`, and no clone is refused. Where that clone is stopped before the release,
 `adr` and `idle` are the two owners of AC-129.
 
 ## AC-133 — A Ledger that granted no number purges with nothing to keep
