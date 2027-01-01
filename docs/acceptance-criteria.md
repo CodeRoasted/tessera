@@ -17775,6 +17775,11 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   - With the line first, then `{#x}`, then `{#y}`: `tessr check --was <O>` exits 0.
   - With the line first, then `{#y}`, then `{#x}`: `E-CITE-IDENTITY`, and `tessr fix --was <O>` changes no file. So it is
     where `{#x}` is dropped and a commit after the rewrite adds `{#y}`.
+  - With `topic` creating the document too, after the line: the same answers, whether the document comes with its first
+    `Alpha` or before it.
+  - Where the document has another name at the fork and at the line, and a later commit moves and edits it, tied back by
+    `tessr relink`, those two are not without it. They hold `Alpha`, the move takes it out, and a later commit adds it
+    again: the line is asked about.
 - **The repair.** `tessr fix --was <O>` writes `DEC-1.2` at that line and changes nothing else, and `tessr check --was
   <O>` then exits 0. `tessr fix --plan --was <O>` prints that rewrite and writes nothing.
 - With the Address holding nothing in N, the `next:` is `if the section moved: tessr fix renumber --was <O sha12> --plan
