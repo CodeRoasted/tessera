@@ -70,6 +70,34 @@ def test_one_commit_excludes_files_and_breaks_one_and_the_notice_says_it(world):
     assert (work.check("default").code, work.check("default").notice("config")) == (0, [])
 
 
+LENIENT = REGISTRIES.replace('exclude = ["old/**"]\n', 'exclude = ["old/**", "quoted/out.md"]\nhistory = ["quoted/then.md"]\n'
+                             'debt = ["quoted/owed.md"]\n\n[links]\nuntracked = ["built/**"]\n')
+SHORT = '\n[registries.adr.shape]\nheadings = "open"\nmax_lines = 2\n'
+"""A limit that the Entry breaks."""
+
+
+@pytest.mark.parametrize("judges", ("less", "more"))
+def test_each_list_and_shape_that_the_tree_holds_judges_it_beside_another_file(world, judges):
+    # refs: AC-draft-2b4b1f-1, AC-393, AC-160, ADR-8.2
+    """Every list of the configuration, the shape of an Entry and the ignore list, all changed at once and beside another
+    file: what the tree holds judges it at once, whether the change judges less or more."""
+    quoted = {f"quoted/{name}.md": "# Quoted\n\nDEC-98 is meant.\n" for name in ("out", "then", "owed", "item")}
+    quoted["link.md"] = "# Link\n\nSee [the output](built/out.md).\n"
+    lenient, strict = (LENIENT, "schema = 1\n" + item("quoted/item.md", "DEC-98")), (REGISTRIES + SHORT, "schema = 1\n")
+    before, after = (strict, lenient) if judges == "less" else (lenient, strict)
+    work = Branch(world, before[0], {**FILES, **quoted, IGNORE: before[1]})
+    found = work.configure(after[0]).put({IGNORE: after[1], "other.md": "# Another file\n"}).check()
+    refused = [] if judges == "less" else sorted(
+        [("E-SHAPE-LINES", ADR), ("E-LINK-TARGET", "link.md"), *(("E-CITE-UNKNOWN", path) for path in quoted if path != "link.md")])
+    assert sorted((code, at.partition(":")[0]) for code, at in found.errors) == refused, found.said
+    assert found.code == bool(refused)
+    work.past_the_hook() if refused else work.commit()
+    for tree in ("HEAD", "default"):
+        if tree == "default":
+            work.land()
+        assert work.check(tree).errors == found.errors, work.check(tree).said
+
+
 def test_a_branch_that_is_behind_changes_nothing_that_landed_since(world):
     # refs: AC-draft-2b4b1f-1, ADR-8.2
     """`main` judges more since the branch left it: read against its tip, the branch would stop judging three files."""

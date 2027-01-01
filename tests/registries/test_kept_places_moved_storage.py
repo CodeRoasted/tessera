@@ -220,6 +220,24 @@ def test_a_relink_is_offered_only_where_the_document_is_gone_and_the_file_at_the
     assert (f"tessr relink DEC-1 {PLACE}" in line) is not held, line
 
 
+@pytest.mark.parametrize("landed", ("the document gone", "the new path, then the document gone"))
+def test_another_document_where_the_lost_one_stood_gets_no_number(world, landed):
+    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    """`main` lost the Entry's document. A later file at the path where it stood is refused under the same path
+    (`E-ENTRY-UNREGISTERED`), and a new storage path in the same commit, or landed before, hides nothing of it."""
+    work = Branch(world, ALPHA, {WAS: TEXTS[OWN]}, (WAS,))
+    if landed != "the document gone":
+        work.configure(UP).past_the_hook()
+        work.land()
+        work.branch()
+    work.put({WAS: None}).past_the_hook()
+    work.land()
+    work.branch()
+    found = work.configure(UP).put({WAS: TEXTS[OTHER]}).check()
+    assert found.code == 1 and found.errors, found.said
+    assert WAS not in world.tessr(work.repo, "resolve", "DEC-1").out
+
+
 @pytest.mark.parametrize("text", (OWN, EDITED))
 def test_the_document_moved_over_another_keeps_its_number(world, text):
     # refs: AC-draft-2b4b1f-4, ADR-5.2

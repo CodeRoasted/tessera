@@ -292,14 +292,21 @@ def test_ac95_the_errors_and_the_files_told_of_a_check_are_one_list(world):
     assert first["bounds"]["truncated"] == [{"field": "unregistered", "total": 150, "offset": 60, "returned": 40,
                                              "next_offset": 100}]
     assert (rest["errors"], rest.get("unregistered"), rest["bounds"]["truncated"]) == ([], files[40:], [])
-    for limits in (bounds(25, 1048576), bounds(1000, 8192)):
+    for count, record in ((40, {"field": "errors", "offset": 0, "returned": 40}),
+                          (60, {"field": "unregistered", "offset": 60, "returned": 0})):
+        cut = page(bounds(count, 1048576), 0)
+        assert (cut["errors"], cut["unregistered"]) == (errors[:count], [])
+        assert cut["bounds"]["truncated"] == [{**record, "total": 150, "next_offset": count}]
+    for limits in (bounds(1, 1048576), bounds(25, 1048576), bounds(1000, 8192)):
         read, offset = [], 0
         while offset is not None:
             found = page(limits, offset)
             read += [*found["errors"], *found.get("unregistered", [])]
-            after = {record["next_offset"] for record in found["bounds"]["truncated"]}
-            assert len(after) < 2 and all(each > offset for each in after), (offset, found["bounds"])
-            offset = next(iter(after), None)
+            records = found["bounds"]["truncated"]
+            offset = records[0]["next_offset"] if records else None
+            assert offset in (None, len(read)) and len(records) < 2, (limits, found["bounds"])
+            assert not records or (records[0]["field"], records[0]["total"]) == \
+                ("errors" if offset < 60 else "unregistered", 150), (limits, records)
         assert read == [*errors, *files], limits
 
 
