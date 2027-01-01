@@ -144,6 +144,8 @@ stopped for editing a section nobody cites.
     - the Address was another section's in that commit, in the one blame names, or in between, or a section that Tessera
       cannot follow from one of them to another.
 
+    Nothing else sends a line there, a file that both sides of a merge in progress changed neither.
+
     With the history read only where blame refuses, a wrong row stays green. From the rows 1.1 and 1.2, New is inserted
     above Alpha and the rows are repaired, 1.2 and 1.3; Beta's row is taken out; New is taken back; each is a commit.
     The row 1.2 left is Alpha's. Blame gives it to the first commit, where 1.2 was Beta, and Beta is at 1.2 again. The
@@ -225,8 +227,7 @@ stopped for editing a section nobody cites.
       each side. One was asked about; once it was answered, another read as an ordinary repair, and was wrong. It came
       once in the lists that the tester drew, and no shorter case of it was found.
     - **Main is merged into a branch older than the adoption.** While the merge is in progress on that branch, a row it
-      wrote by the old numbers is silent. Once the merge is committed, `check` asks about it. It is the one case where
-      the staged tree of a merge and its commit get two answers.
+      wrote by the old numbers is silent. Once the merge is committed, `check` asks about it.
 
     One more is no change of an author's: a line with no other alike can be committed past the hook while it is asked
     about.
@@ -244,8 +245,7 @@ stopped for editing a section nobody cites.
   - **What it costs.** However many lists were once repaired, and however many merges brought a repair, the first check
     of a commit runs at most three git processes more than before this rule, and the same check again at most one more.
     The work grows with the commits read, never with the number of ways between them: a check reads each version of a
-    file once, however many merges lead to it. A build that read it again from each merge did twice the work for each,
-    and gave no answer on a branch that had merged `main` 40 times. Three things are skipped, and none can hide a doubt:
+    file once, however many merges lead to it. Three things are skipped, and none can hide a doubt:
     - A version of a file beside which no commit added or took out a line alike to the one asked about. The lines alike
       are then those of the version before. So what each commit changed is listed once, and a version is read whole only
       beside such a commit, where the file was renamed, or where a merge wrote it.
@@ -254,12 +254,7 @@ stopped for editing a section nobody cites.
     - A git process for one list, or for one side of a merge. The one listing of the history gives each commit's
       parents, and each write of a citing file and of a cited Entry on every side.
 
-    Measured on this repository on 2026-12-26, medians of five runs: the first check takes 27.9 seconds of processor
-    time, 667 MB and 877 git processes, against 26.0 seconds, 617 MB and 876 for `main` without this rule. The rule
-    alone costs about 4.4 seconds: the same change reads the documents' headings faster, which gives 2.5 back. The next
-    check takes 2.3 seconds and 33 git processes with the rule and without it. The rule reads 476 of the 832 citing
-    files that blame reads, and compares 3,770 changes: they stand for 3,567 versions, 760 MB, 426 of them in
-    `docs/acceptance-criteria.md`.
+    On this repository, the rule costs the first check 4.4 of its 27.9 seconds of processor time, the next one nothing.
   - **Not chosen.**
     - **A trace of what `tessr fix` wrote,** in the clone, the index or the Moves file. The answer would depend on more
       than the state, and a trace in the clone is unknown to CI.
@@ -610,8 +605,10 @@ stopped for editing a section nobody cites.
     the `next:` line first asks to give the other section another title.
   - **Anything else is asked**, a new title too: `E-CITE-IDENTITY`, with the choice between `tessr fix renumber
     <from>=<to>`, "it moved", `tessr fix confirm <addresses>`, "it is the same section", and to take the Citation out.
-    Both commands take the Address where the section last stood, never another one that the Citation still has: the
-    answer is for each Citation whose section stood there.
+    Both commands take the Address where the section last stood, never another one that the Citation still has.
+  - **One answer serves one question**. A question is a change that does not tell, asked
+    from one version. Citations of one Address can be asked about from two, and mean two sections. A line of the Moves file
+    could not say which, so both commands refuse, and each citing line is answered where it stands.
   - **`<to>` can be `<from>`** (decided on 2026-12-31, not built: AC-57), for a Citation that still has an older Address:
     `fix renumber` rewrites it. Under `--was` nothing else says "it is the same section": `fix confirm` is told no old tip.
     A pair that would change no Citation is refused, and its `next:` is `tessr check --tree worktree`.
@@ -628,10 +625,7 @@ stopped for editing a section nobody cites.
     a branch merged into `main`, or `main` merged into a branch.
   - **What breaks if this is wrong.** "The same place and the same text" was read as "the same section, renamed". Two
     sections share the text `To be written.`: take the first out, and its Citation went to the second in silence.
-  - **What it costs.** One command for a retitle. Over the histories of two repositories, 23 more questions than the
-    1,409 of the rule before. In processor seconds, `check` goes from 122 to 125 on this repository with an empty index,
-    and from 5.7 to 6.9 with a full one; the judge of 7,443 Citations over 8,069 commits, from 108 to 124 and from 6.9 to
-    8.1.
+  - **What it costs.** One command for a retitle, and few more questions.
 - **The moves file merges by union.** `.tessera/.gitattributes` holds the line `moves merge=union`, written with the
   moves file by the first command that creates it (`fix renumber`, `fix confirm`, `relink`, `adopt --provisional`, `mint
   --provisional`, `sync`, `registry migrate`), and never rewritten once it exists. Two branches that each append lines
@@ -660,16 +654,21 @@ stopped for editing a section nobody cites.
   - **The lines that one version brings are read one after the other.** `Two` to `Three`, then `Three` to `Four`, answer the
     one step from `Two` to `Four` that a squash makes of a branch. Where they lead to two places, in the page or out of it,
     that version does not answer, and a later one can.
-  - **What a merge brings was answered on a branch**, or is two lines that git's union added up. So each parent that holds
-    the citing line is judged too: the merge asks if one of them asks, unless another one, whose page is the page of the
-    merge, does not: the branch that answers a question of `main`. To expect another Address is not to ask.
+  - **An answer that a merge writes itself counts**. Its author sees what it
+    joins. A line is the merge's own where its Moves file holds it more times than its parents together: git's union never
+    gives that many. So `tessr fix confirm` and `fix renumber` write it once more.
+  - **Any other answer of a merge was given on a branch**, for another change. So each parent that holds the citing line is
+    judged too: the merge asks if one of them asks, unless another one, whose page is the page of the merge, does not: the
+    branch that answers a question of `main`. To expect another Address is not to ask.
   - **`<body>` is not compared.** It is the body hash before the step, as 0.1.0.dev7 wrote it. So the lines of dev7 stay
     read, and dev7 reads the new ones. It can still ask, where one line answers several steps.
   - **One silence comes with it**, in the guide: the page changes after the answer and before its commit.
   - **What breaks if this is wrong.** Three other keys fail in the model. The two titles alone answer for ever. An answer taken where
     the title stands twice, merged with a branch that put a namesake above, gives the Citation to the namesake. With
     the text before the step, a stub's `To be written.` comes back and is answered by an old line; and a branch that edits a
-    section, then retitles it, is asked again once it lands.
+    section, then retitles it, is asked again once it lands. At a merge, with its own answer not counted, the hook
+    refuses for ever to commit a merge with a `main` that asks. With the parents not judged, or their pages alone compared,
+    a branch's old answer hides what a parent still asks, and the Citation goes to another section.
 - **A `section` line carries a body**, as its last field, `<body>`: the body hash of the node before the breaking step, as
   written. It keeps two lines of one Address and title, years apart, from a conflict. Two lines conflict (`E-MOVES-CONFLICT`)
   only when their Address and title agree, and their body where both hold one, and their target Addresses
@@ -1437,3 +1436,5 @@ stopped for editing a section nobody cites.
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge
 - AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
 - AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run
+- AC-686 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
+- AC-687 — One answer serves one question

@@ -127,6 +127,33 @@ def test_ac125_confirm_re_affirms_it_with_a_moves_line_and_no_ledger_commit_and_
     assert codes(world, repo) == []
 
 
+def test_two_lines_older_than_the_readable_history_are_two_questions(world):
+    # refs: AC-687, AC-125
+    """SPEC-1.2 was "Errors" for NOTES.md, then "Limits" for LATER.md, both before the boundary: one answer would settle both."""
+    repo = world.repo("repo")
+    write_lf(repo / ".tessera/registries.toml", SCHEMA_8_REGISTRIES)
+    write_lf(repo / SPEC, SPEC_DOC)
+    write_lf(repo / NOTES, "# Notes\n\nSee SPEC-1.2 for the errors.\n")
+    world.commit_all(repo, "SPEC-1.2 is Errors, and cited")
+    write_lf(repo / SPEC, SPEC_DOC.replace("2. Errors\n\nThe errors it raises.", "2. Limits\n\nThe limits it has."))
+    world.commit_all(repo, "SPEC-1.2 is Limits")
+    write_lf(repo / LATER, "# Later\n\nSee SPEC-1.2 for the limits.\n")
+    world.commit_all(repo, "Limits is cited")
+    world.write_config(repo, SCHEMA_14, remote="")
+    world.commit_all(repo, "the bump to schema 14")
+    for argv in (("setup", "converge", "--json"), ("adopt", "docs/specs", "--json")):
+        assert world.tessr(repo, *argv).code == 0
+    both = [("E-CITE-HISTORY", LATER_AT), ("E-CITE-HISTORY", NOTES_AT)]
+    assert codes(world, repo) == both
+    refused = world.tessr(repo, "fix", "confirm", "SPEC-1.2")
+    assert refused.code == 1 and "E-CONFIRM-STATE" in refused.err, refused.out + refused.err
+    assert LATER_AT in refused.err and NOTES_AT in refused.err, refused.err
+    assert codes(world, repo, "worktree") == both, "nothing is written"
+    write_lf(repo / NOTES, "# Notes\n\nSee the errors.\n")
+    assert world.tessr(repo, "fix", "confirm", "SPEC-1.2").code == 0
+    assert codes(world, repo, "worktree") == []
+
+
 def test_ac125_the_same_line_answers_whatever_its_body(world):
     # refs: AC-125
     repo, _, _ = unread(world)

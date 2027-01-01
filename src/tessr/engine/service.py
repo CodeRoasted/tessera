@@ -1179,6 +1179,20 @@ def _check_pairs(pairs: list[tuple[str, str]]) -> None:
         seen.add(source)
 
 
+def _one_question(code: str, address: str, asked: list[identity.Verdict]) -> None:
+    """Refuses the one answer that several questions of `asked`, the Citations asked about at `address`, would share (ADR-6.2)."""
+    first: dict[tuple[str, ...], str] = {}
+    for verdict in asked:
+        first.setdefault(verdict.question, verdict.citation.location)
+    if len(first) > 1:
+        raise fail(code, address, "these citations are asked about from several changes or versions, so they may mean several "
+                   "sections, and one answer would serve them all", "citations that one question is about",
+                   ", ".join(sorted(first.values())),
+                   f"on each line that means what {operand(address)} holds now: add a word that no such line holds; on each "
+                   "other line: cite the section it meant, or take the citation out; where the file takes no word: commit "
+                   "without the line, then write it again")
+
+
 def _changes_nothing(address: str) -> TesseraError:
     """`renumber`'s refusal of the pair `<address>=<address>` where no Citation asked about has an older Address (AC-58)."""
     return fail("E-CLI-USAGE", address, "a pair to the same address would change no citation",
@@ -4586,6 +4600,7 @@ class Service:
                 raise fail("E-RENUMBER-SOURCE", source, "no citation is refused E-CITE-IDENTITY for a section that last stood at this address",
                            "a citation refused E-CITE-IDENTITY", "none",
                            "list the refused citations: tessr check --tree worktree")
+            _one_question("E-RENUMBER-SOURCE", source, refused)
             rewrites.extend((citation, target) for citation in changed)
             entry = source.split(".", 1)[0]
             title = "" if target in (movesfile.DROPPED, entry) else self._node_title(state, heads, tree, target)
@@ -4775,7 +4790,8 @@ class Service:
         `confirm\t<address>\t<title now>\t<title now>\t<body now>`; each as many times as makes it an answer
         (`identity.Verdict.copies`). The working tree
         is judged once; every Address is taken before anything is written, the first that does not resolve, has no
-        citation to take or shares its title with another section refused `E-CONFIRM-STATE`, and a line that would share its address, title and body with a
+        citation to take, shares its title with another section or is asked about by several questions refused
+        `E-CONFIRM-STATE`, and a line that would share its address, title and body with a
         `section` or `confirm` line of the file and name another target refused `E-MOVES-CONFLICT`, `--plan` too
         (`movesfile.clashes`). Then each Address's lines, in the UTF-8 byte order of the line, are appended to the
         working tree's moves file in the order the Addresses are given; no ledger is written and no remote is needed.
@@ -4807,6 +4823,7 @@ class Service:
                 raise fail("E-CONFIRM-STATE", address, f"another section of the page has the title {literal(shared.broken_to)} too, "
                            "so no answer tells the two apart", "a title that one section has", ", ".join(shared.namesakes),
                            f"{identity.another_title(shared.namesakes)}, then: tessr fix confirm {operand(address)}")
+            _one_question("E-CONFIRM-STATE", address, asked)
             records: dict[movesfile.Confirmation, int] = {}
             for verdict in asked:
                 record = movesfile.Confirmation(address, verdict.broken_from, verdict.broken_to, verdict.broken_body)

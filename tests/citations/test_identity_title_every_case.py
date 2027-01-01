@@ -247,6 +247,19 @@ def test_a_merge_answers_where_no_parent_asks_or_one_with_its_page_does_not(pare
     assert got is expected
 
 
+@pytest.mark.parametrize("beneath", list(product(range(3), repeat=2)), ids=lambda held: f"{held[0]} and {held[1]} copies")
+def test_a_merge_s_own_answer_is_one_that_it_holds_more_often_than_its_parents_together(beneath):
+    # refs: AC-680, AC-57
+    """A parent asks, so only an answer of the merge itself counts; `copies` says how many make it one."""
+    first, second = beneath
+    line, pages = meanings.answer(1, "A", 1, "B"), [(meanings.section(1, title, "x"),) for title in "AB"]
+    for held in range(first + second + 2):
+        versions = [meanings.version(pages[0], [line] * first),
+                    meanings.version(pages[1], [line] * held, lambda: False, beneath=[[line] * first, [line] * second])]
+        assert meanings.told(versions, 1) == (("stands", 0) if held > first + second else ("asks", 0, 0)), held
+        assert meanings.core().copies(versions, 0, line) == 1 + max(held, first + second)
+
+
 def test_every_small_folder_gives_the_page_its_absence_or_neither():
     # refs: AC-680
     """Four files at most, each this Entry's, another's or nobody's, a merge having brought in any of them or none."""
