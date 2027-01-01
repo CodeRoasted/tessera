@@ -25,7 +25,9 @@ if TYPE_CHECKING:
 EARLIER_FOLDERS = "earlier-folders"
 """The derived index's record of the storage paths that the Default branch's configurations gave each Registry."""
 CONFIGURED = "configured"
-"""The derived index's record of the commits of the Default branch that changed the configuration, up to the last one asked of."""
+"""The derived index's record of the commits that changed the configuration on the first-parent history of a commit."""
+NEAR = 256
+"""How many commits back a record of `CONFIGURED` is looked for before the whole history is read."""
 STOOD = "stood"
 """The derived index's record of the document each place of a Ledger's head had under an earlier path."""
 
@@ -55,18 +57,18 @@ def _folders(git: Git, index: DerivedIndex, key: str, default: str) -> list[tupl
 
 def _changes(git: Git, index: DerivedIndex, default: str) -> list[str]:
     """The commits of the first-parent history of `default` that change the configuration, the newest first: those since the
-    last commit asked of, where that history holds it, then what was recorded of that one."""
-    last = index.get(CONFIGURED, {})
-    since = [line.split() for line in git.check("rev-list", "--first-parent", "--parents", "--ignore-missing", default,
-                                                f"^{last['commit']}").lines] if last is not None else []
-    if since and since[-1][1:2] == [last["commit"]]:
-        chain = [*(commit for commit, *_ in since), last["commit"]]
+    nearest commit that has a record, then what that record holds."""
+    near = git.check("rev-list", "--first-parent", f"--max-count={NEAR}", default).lines
+    at, known = next(((at, found) for at, commit in enumerate(near)
+                      if (found := index.get(CONFIGURED, {"commit": commit})) is not None), (0, None))
+    if known is None:
+        changes = git.first_parent_changes(default, REGISTRIES_FILE)
+    else:
+        chain = near[:at + 1]
         held = git.object_ids([f"{commit}:{REGISTRIES_FILE}" for commit in chain])
         changes = [commit for commit, before in pairwise(chain)
-                   if held[f"{commit}:{REGISTRIES_FILE}"] != held[f"{before}:{REGISTRIES_FILE}"]] + list(last["changes"])
-    else:
-        changes = git.first_parent_changes(default, REGISTRIES_FILE)
-    index.put(CONFIGURED, {}, {"commit": default, "changes": changes})
+                   if held[f"{commit}:{REGISTRIES_FILE}"] != held[f"{before}:{REGISTRIES_FILE}"]] + list(known)
+    index.put(CONFIGURED, {"commit": default}, changes)
     return changes
 
 
