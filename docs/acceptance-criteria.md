@@ -8685,8 +8685,10 @@ files under `text/3392-x/` whose names state no number:
 - a number a Ledger row already binds to one of two files that state it makes no `duplicate:` line, and nothing is
   proposed for either file;
 - a first configuration that declares `{n:04}-{title}.md` with both files left candidates: the commit is refused with
-  one `next:`, `if both are records, rename one to a name stating no number: git mv text/2071-b.md <new path>; if one is
-  not: exclude it in registries.rfc.storage.exclude`, and prints no `notice[config]`;
+  one `next:`, `if both are records, rename one to a name stating no number: git mv text/2071-b.md <new path>; if
+  text/2071-a.md is no record: add exclude = ["2071-a.md"] under [registries.rfc.storage] in .tessera/registries.toml;
+  if text/2071-b.md is no record: add exclude = ["2071-b.md"] under [registries.rfc.storage] in
+  .tessera/registries.toml`, and prints no `notice[config]`;
 - with no terminal, `tessr setup declare text --prefix RFC --plan` ends its coverage with `record: when one file of a
   duplicate is the record, name it: tessr setup declare text --prefix RFC --record <path>`; given `--record
   text/2071-b.md`, or `--record 2071-b.md` run from `text/`, the proposal is `exclude = ["2071-a.md"]`, prints no `record:` line, and the first `tessr setup
@@ -11667,10 +11669,10 @@ On a clone of a remote whose `main` holds no `.tessera/`, and at the repository 
   candidate, and `tessr check --tree staged` with it staged exits 0;
 - a file `ADR-019-cache.md` written at the root is no candidate, and `tessr check --tree staged` with it staged exits 1
   with `E-FORM-NAME`, its `next:` `to adopt it as ADR-19, the number its name states: git mv ADR-019-cache.md
-  adr-019-cache.md && tessr adopt adr-019-cache.md --plan; or exclude it (registries.adr.storage.exclude)`, whose
-  command line, run as printed and followed by the apply its plan names, adopts `ADR-19`; `adr_020.md` gives
-  `E-FORM-NAME` with `next: rename it to a name adr-{n:03}-{title}.md names, or to one that states no ADR; or exclude it
-  (registries.adr.storage.exclude)`; under `policy.adopt_on_commit = true` the commit hook adopts neither;
+  adr-019-cache.md && tessr adopt adr-019-cache.md --plan; if it is no record: ` and the exclusion
+  (AC-draft-9b013e-1), whose command line, run as printed and followed by the apply its plan names, adopts `ADR-19`;
+  `adr_020.md` gives `E-FORM-NAME` with `next: if it is a record: rename it to a name adr-{n:03}-{title}.md names; if
+  it is no record: ` and the exclusion; under `policy.adopt_on_commit = true` the commit hook adopts neither;
   `adr-template.md` raises nothing; `tessr init --plan` over a root holding `ADR-019-cache.md` and `adr_020.md` beside
   the 17 records prints `off the template: 2 files state ADR and adr-{n:03}-{title}.md does not name them
   (ADR-019-cache.md …)`;
@@ -19758,10 +19760,11 @@ Decided, not built: the marks.
 - **Not read, so left aside.** Under `{n:04}-{title}.md` and no `candidates`, `tessr adopt docs/adr` over `plain.md` and
   `ADR-004-queue.md` adopts `plain.md`. It prints `withheld 1 file of docs/adr whose name holds a number that
   {n:04}-{title}.md does not read: docs/adr/ADR-004-queue.md holds 4`. Its `next:` is `to take each number from its
-  name: candidates = "numbered" in [registries.adr.storage]; if it is no record: exclude it in
-  registries.adr.storage.exclude; if it is a record of another number: tessr adopt docs/adr/ADR-004-queue.md --plan`.
-  Over 52 such files it is still one line. The commit hook's adoption leaves them aside too. `tessr check` and the hook
-  refuse such a file `E-ENTRY-UNREGISTERED`, its message ends `; its name holds 4`, and its `next:` is that choice.
+  name: candidates = "numbered" in [registries.adr.storage]; if it is no record: `, the exclusion of
+  AC-draft-9b013e-1, then `; if it is a record of another number: tessr adopt docs/adr/ADR-004-queue.md --plan`. Over 52
+  such files it is still one line, for the first of them. The commit hook's adoption leaves them aside too. `tessr
+  check` and the hook refuse such a file `E-ENTRY-UNREGISTERED`, its message ends `; its name holds 4`, and its `next:`
+  is that choice.
 - **By its own path.** `tessr adopt docs/adr/ADR-004-queue.md` gives it the next number, which is not 4, and prints
   `(not numbered: the name holds 4)`. With `--provisional` it drafts the file, with the same words; over a folder,
   `--provisional` stays refused `E-CLI-USAGE`. No command prints `E-ADOPT-NAME-NUMBER`, and `setup detect` prints no
@@ -19985,7 +19988,10 @@ line:
   folder. The exclusion names their one folder where the Registry reads no other document in it and `include` lists
   nothing else there; else each file, whatever their number: `add "a.md", "b.md", "C\u0023.md", "n/c\\[1].md" to exclude
   under […]`. In `--json`, the `next` of the last file is that line, and each other one asks about its own file.
-- **A file beside an unbound Entry** has the choice of AC-30, then `if it is no record of adr: ` and the exclusion.
+- **Every other line that offers the exclusion prints these words**, for the file it names: a file beside an unbound
+  Entry, after the choice of AC-30 and `if it is no record of adr: `; a name that holds a number not read (AC-672),
+  states 0 (AC-515) or states the prefix off a `"named"` template; and two files of one number, one route for each.
+  Followed, each ends the refusal. `, in the same commit` follows under `E-ENTRY-UNREGISTERED` alone.
 - **A row.** `docs/rulings.md`, its rows the headings of level 2, holds "How to read this page" with no number: the
   second route is `if it is not: write it with no level 2 heading`. In a table, `if it is not: move it to a table
   without the column "Term"`. Each followed, `check` exits 0.

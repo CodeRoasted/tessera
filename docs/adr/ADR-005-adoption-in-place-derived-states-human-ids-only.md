@@ -120,8 +120,8 @@ guessing which file a vanished one became.
     bullet above says. Its `next:` renames it: `to adopt it as <id>, the number its name states: git mv <path>
     <rendering> && tessr adopt <rendering>`, the rendering being the template's for the stated number with the title the
     old name held, while no Ledger row and no other candidate holds that number and the target is free and portable
-    (`mv` for a file the index does not hold); else `rename it to a name <template> names, or to one that states no
-    <PREFIX>`; then, for a file that is no record, `; or exclude it (registries.<key>.storage.exclude)`. Under `"all"`
+    (`mv` for a file the index does not hold); else `if it is a record: rename it to a name <template>
+    names`; then `; if it is no record: ` and the exclusion (ADR-26.2.24.7). Under `"all"`
     such a file is a candidate already, and the adoption of the folder leaves it aside, as *A name never contradicts its
     id* says. **What breaks if this is wrong:** without the finding, `ADR-018-cache.md` is silently left out, and the
     next mint gives `ADR-18` to another document, which its citations then cite; adopted on its own, it would take the
