@@ -33,6 +33,10 @@ on = "heading"
 level = 2
 syntax = "{id} — {title}"
 
+[registries.acceptance.shape]
+max_bytes = 6000
+enforce = "new"
+
 [registries.adr]
 prefix = "ADR"
 title = "Architecture decision records"
@@ -55,6 +59,8 @@ required = true
 
 [registries.adr.shape]
 headings = "closed"
+max_bytes = 40000
+enforce = "new"
 
 [[registries.adr.shape.sections]]
 label = "1"
