@@ -429,8 +429,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   `relinked ADR-5 docs/adr/new.md (line in .tessera/moves)` and listing `{"id": "ADR-5", "path": "docs/adr/new.md"}`
   under its JSON `"relinks"`; the branch squash-merged onto `main` binds `ADR-5` at `docs/adr/new.md`. A branch whose
   move needs no line gets none: its moved file is the same Entry as its file on `main`, and `main` holds no file at the
-  new path. Squashed without the line, `main` reads `ADR-5` unbound and `docs/adr/new.md` unregistered, and
-  `tessr relink ADR-5 docs/adr/new.md` on `main` writes the line whose commit binds it.
+  new path. Squashed without the line, `main` reads `ADR-5` unbound and tells `docs/adr/new.md`, and `tessr relink ADR-5
+  docs/adr/new.md` on `main` writes the line whose commit binds it.
 - **Two branches.** Two branches relinking `ADR-5` to `docs/adr/new.md` and to `docs/adr/other.md`, merged into one
   tree, make `check` exit 1 with two `E-MOVES-CONFLICT`, at `.tessera/moves:<line>:1` of each line, and `ADR-5`
   judged as with neither line; two identical lines count as one. `tessr relink ADR-5 docs/adr/other.md` on a tree
@@ -489,10 +489,9 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   stands at docs/adr/other.md`, with `next: tessr relink ADR-5 docs/adr/other.md`; `ADR-6` `E-ENTRY-UNBOUND` at
   `docs/adr/other.md` with `next: tessr relink ADR-6 docs/adr/third.md`; and `docs/adr/third.md` `E-ENTRY-UNREGISTERED`,
   its message `the file is ADR-6's document, moved from docs/adr/other.md`, with that second line. In the working tree,
-  that last one is an unfinished finding, as every unregistered file there is. The two lines, run as printed in either
-  order, clear all three. Landed by a fast-forward, a rebase, a merge or a squash, `check` finds nothing before `tessr
-  sync` and after it, and each id resolves to its own document. So it is in Local mode, with a remote, and in a tree
-  that drafts.
+  that last one is an unfinished finding. The two lines, run as printed in either order, clear all three. Landed by a
+  fast-forward, a rebase, a merge or a squash, `check` finds nothing before `tessr sync` and after it, and each id
+  resolves to its own document. So it is in Local mode, with a remote, and in a tree that drafts.
 - **Its sections.** `docs/plan.md` cites on `main` a section of `ADR-5` and one of `ADR-6`, `ADR-5.1` and `ADR-6.1`,
   whose titles differ. In the shift, in the exchange and in three names that turn, with the lines written, `check` of
   `HEAD` finds nothing on the branch, and on `main` after each landing, before `tessr sync` and after it. No `confirm`
@@ -555,15 +554,14 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   docs/adr/old.md <a new name>; if it is ADR-5 rewritten: git mv docs/adr/other.md <a new name>`, and no relink line
   there is an `E-MOVES-LINE`. `old.md` rewritten, its text on `main` written over `other.md` and that of `other.md` kept
   at `third.md` is the same tree, with the same answer.
-  - After the first action, the file at its new name gets the two lines of the shift, then its adoption. `ADR-5` ends at
-    `other.md` and `ADR-6` at `third.md`.
+  - After the first action, the file at its new name gets the two lines of the shift, then the question of
+    AC-draft-9b013e-1. `ADR-5` ends at `other.md` and `ADR-6` at `third.md`.
   - After the second, `ADR-5` ends at `old.md` and `ADR-6` at `third.md`. Run in the commit of the shift, it leaves one
     question, the choice below for `ADR-5`'s old text, whose second action adopts it. Run in a later one, where git
     follows `ADR-6` to that text, `ADR-6` is first refused with `next: tessr relink ADR-6 docs/adr/third.md`. Had the
     two lines been written, that of `ADR-5` is then an `E-MOVES-LINE` to delete.
-  - Each ends so before the landing, after a merge or a squash, and after `tessr sync`. It is the same on a branch that
-    is behind a `main` that landed the shift with its two lines: the first action is printed once, whether the new text
-    was committed there or not.
+  - Each ends so before the landing, after a merge or a squash, and after `tessr sync`. On a branch that is behind
+    a `main` that landed the shift with its two lines, the first action is printed once, the new text committed or not.
   - The shift of three names that ends on a lost page: `last.md` holds `ADR-5`'s document, `old.md` that of `ADR-6`,
     `other.md` a new text, and no file `ADR-7`'s. Committed, then the second action, then the `tessr retire ADR-5 --by
     ADR-7` that the next finding offers: the renamed file gets the choice below for `ADR-6`, no finding names a `git mv`
@@ -577,7 +575,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     that name clears every finding. Deleted instead, it leaves `next: tessr relink ADR-6 docs/adr/fourth.md`.
   - `main` holds a shift with its two lines, and a branch writes a new `docs/adr/old.md`: the three findings of the
     shift get `next: give the file a new name: git mv docs/adr/old.md <a new name>`, and no line is an `E-MOVES-LINE`.
-    After that `git mv`, or after `tessr sync` in place of it, the new file gets its adoption alone.
+    After that `git mv`, or after `tessr sync` in place of it, the new file gets the question of AC-draft-9b013e-1
+    alone.
   - `main` holds `ADR-5` at `third.md` and `ADR-6` at `old.md` by two lines that no `sync` has recorded, then lands
     `third.md` renamed `fourth.md` and `last.md` renamed `third.md`, with no check. `tessr sync` records neither line,
     since `third.md` now holds `ADR-7`'s document. On a branch that renames `fourth.md` to `old.md`, `old.md` to
@@ -630,14 +629,14 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     is written at `old.md`: the question of AC-draft-9b013e-1 for `docs/adr/old.md`.
 - **A number given on a branch that has not landed.** `main` holds one of the trees of *Two files for one Entry*, with
   no check. An author answers on a branch, where the new page is renamed `spare.md` and adopted as `ADR-7`, and the
-  branch has not landed. No `next:` of `check --tree default`, nor of any other branch from `main`, is the adoption
-  alone of the file that holds `ADR-5`'s document.
+  branch has not landed. No `next:` of `check --tree default`, nor of any other branch from `main`, asks the
+  question of AC-draft-9b013e-1 about the file that holds `ADR-5`'s document.
   - `main` renamed `old.md` to `fresh.md` with no line. A branch moves the document on to `far.md`, with its line, and
     adopts a page of its own at `fresh.md` as `ADR-7`. It has not landed. On another branch from `main`, with a new page
     at `old.md`, `check` finds the choice of a text left beside its home at `fresh.md`, as it does with no `ADR-7`, and
     `ADR-7` is pending.
-  - A page adopted on a branch is then moved there, or retitled, or edited: no `next:` of that branch is its adoption
-    alone. Retitled or edited at its path, it has no finding, even before its first commit.
+  - A page adopted on a branch is then moved there, or retitled, or edited: no `next:` of that branch asks that
+    question about it. Retitled or edited at its path, it has no finding, even before its first commit.
 - **Where names did not change hands.** With no other Entry unbound, each tree below gets the output it gets without
   this rule, byte for byte:
   - a blank copied again: `old.md`, on `main` an empty file, or a text that `main` also holds at another path, is filled
@@ -694,9 +693,9 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   docs/adr/last.md`. Once that is run, each new file gets AC-30's choice between `ADR-5` and `ADR-6`.
 - **Another Entry's document is never offered.** In each case below, no `next:` of `check` or of `resolve` names a
   relink of an Entry to a file that is another Entry's document on `main`:
-  - in the shift, a new file `docs/adr/new.md` beside it gets the `next:` of `ADR-5`'s finding, and `tessr adopt
-    docs/adr/new.md --plan` once the two lines are written. A file `docs/adr/shard.md` that states the pending `ADR-7`'s
-    id, under the title its number was given under, keeps AC-30's `next: tessr relink ADR-7 docs/adr/shard.md`;
+  - in the shift, a new file `docs/adr/new.md` beside it gets the `next:` of `ADR-5`'s finding, and the question of
+    AC-draft-9b013e-1 once the two lines are written. A file `docs/adr/shard.md` that states the pending `ADR-7`'s id,
+    under the title its number was given under, keeps AC-30's `next: tessr relink ADR-7 docs/adr/shard.md`;
   - in the shift, `third.md` also edited and retitled: `ADR-5` and `third.md` get `next: git mv docs/adr/other.md
     docs/adr/old.md`. Once that is run, `ADR-6` alone is unbound, and `third.md` gets AC-30's choice for it;
   - in the shift, `ADR-5`'s document also edited and retitled at `other.md`: the `next:` of `ADR-5` offers `<its file>`
@@ -765,11 +764,11 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     refused `E-ENTRY-UNREGISTERED` with `next: git merge main`. `tessr adopt docs/adr` and the hook with
     `policy.adopt_on_commit` withhold it, its reason `(main changed it since this branch forked)`, and `--json` lists it
     as `{"registry": "adr", "path": "docs/adr/old.md", "behind": "main"}`. A new page written at `docs/adr/old.md` on a
-    branch that holds the shift, and lacks a later commit of `main`, gets its adoption.
+    branch that holds the shift, and lacks a later commit of `main`, gets the question of AC-draft-9b013e-1.
   - `main` moved `other.md` to `third.md` and recorded it, and a branch that forked before holds the whole shift:
     `docs/adr/other.md` and `ADR-5` both get `next: git merge main`, and `tessr relink ADR-5 docs/adr/other.md` is
     refused `E-RELINK-TARGET` with that `next:`. After the merge, `check` finds nothing, or refuses `ADR-5` with the
-    restore of its file, which git's merge dropped.
+    restore of its file.
   - `main` moved `other.md` to `fourth.md` and wrote a new page at `other.md`, with no check, and a branch that forked
     before exchanges `old.md` and `other.md`: the two choices of the exchange.
   - `main` edited `other.md` alone, its title kept, and the branch makes the shift: the two relink lines of the shift,
@@ -1221,9 +1220,8 @@ required label, a label on the root title) exits 1 with `E-FORM-LABEL` at its `<
 label under the rule `token` `" {{#{label}}}"` at `end` has the `next:` `write the label as the syntax named above
 (token) in this heading`, its `found` ending `; the label's syntax is " {{#{label}}}"`, and no `next:` of any
 `E-FORM-LABEL` holds `{{`, `}}` or `{label}`; when the working tree declares that form and the default branch the
-default form, the `next:` is the one the paragraph below names for the file's state; with that working tree also
-changing another configuration key, or failing `tessr setup validate --worktree`, no `next:` holds `tessr registry
-migrate`.
+default form, the `next:` is the one the paragraph below names for the file's state, whatever that working tree changes
+outside that Registry; where it fails `tessr setup validate --worktree`, no `next:` holds `tessr registry migrate`.
 
 Under a change of Document form, the two refusals of an uncommitted document name the order of
 commits that ends them. On a fixture whose Registry `decisions` holds `DEC-1.md` with a `## Decision` heading and
@@ -1618,14 +1616,13 @@ one of them is refused with the `E-SHAPE-LINES` of the other, unchanged and over
   those of a field its entries already lacked left out too;
 - of a commit that adds any other file on a branch whose one earlier commit, not landed, is an item of
   `.tessera/ignore.toml`, or an entry of `citations.debt`, `citations.history` or `citations.exclude`, that accepts that
-  finding: the commit exits 0, and the full check refuses it with the finding. It exits 0 too where the earlier commit
-  narrows a landed pattern of `citations.exclude` and lists as debt the file it no longer matches: the full check then
-  gives the `E-DEBT-STALE` of that entry, since the landed pattern judges again. A commit there that removes the item or
-  the entry beside the other file is refused with the finding.
+  finding, which exits 0, as the full check does. So it is where the earlier commit narrows a landed pattern of
+  `citations.exclude` and lists as debt the file it no longer matches. A commit there that removes the item or the
+  entry beside the other file is refused with the finding.
 
 So it is, each in a commit that edits another file and exits 0, of an `E-LINK-TARGET` in an untouched file, of an
-`E-ENTRY-UNBOUND`, of an `E-MOVES-LINE` of an untouched `.tessera/moves`, of an `E-ENTRY-UNREGISTERED`, of an
-`E-SHAPE-COUNT`, and of an `E-IGNORE-STALE` and an `E-DEBT-STALE` that `HEAD` gives, whether or not that commit edits
+`E-ENTRY-UNBOUND`, of an `E-MOVES-LINE` of an untouched `.tessera/moves`, of an `E-ENTRY-UNREGISTERED` on a branch, of
+an `E-SHAPE-COUNT`, and of an `E-IGNORE-STALE` and an `E-DEBT-STALE` that `HEAD` gives, whether or not that commit edits
 the file the item or the entry names. An item that `HEAD` gives as stale is refused in a commit that edits
 `.tessera/ignore.toml` or `.tessera/registries.toml` and leaves it, and in a commit that clears one more of its
 findings. A Registry already over its `max_entries` is refused in a commit that adds an entry to it, and passes in one
@@ -1647,10 +1644,10 @@ path or by another code:
 - the one name on a line declared and adopted, where the directive on that line states no reason and is
   `E-IGNORE-UNUSED`: it becomes `E-IGNORE-REASON`;
 - the row of `docs/n1.md` removed that declares first, unregistered, the name of an `E-NAME-DUPLICATE` in `docs/n2.md`:
-  it becomes `E-NAME-UNREGISTERED`; or one of two unregistered files removed whose names differ by case alone, each
-  `E-FORM-PORTABLE`: the other becomes `E-ENTRY-UNREGISTERED`.
+  it becomes `E-NAME-UNREGISTERED`; or, on a branch, one of two unregistered files removed whose names differ by case
+  alone, each `E-FORM-PORTABLE`: the other becomes `E-ENTRY-UNREGISTERED`.
 
-Each of these is refused, though `HEAD` gives a finding at the same place: on a branch, a row that declares the name of
+On a branch, each of these is refused, though `HEAD` gives a finding at the same place: a row that declares the name of
 an `E-NAME-UNREGISTERED` in a later file is added with its `draft` line, `E-NAME-DUPLICATE` at the later file; of two
 files whose names differ by case alone, the first drafted, the second is removed with the `draft` line of the first,
 `E-ENTRY-UNREGISTERED` at the first; and, of two files whose names differ by case alone, the first an Entry's that an
@@ -2291,7 +2288,7 @@ its tip, reached from it by configuration-only commits (AC-125), so no Citation 
   the stamp of a check judging with the Desired state, its configuration line naming the default branch's commit
   with no schema clause;
 - a staged tree at schema N + 1 that also adds a Registry, changes a Registry's Document form, or adds a pattern to
-  `citations.exclude`, is judged by that configuration too, and the pattern is told (AC-draft-2b4b1f-1);
+  `citations.exclude`, is judged by that configuration too, and the form and the pattern are told (AC-draft-2b4b1f-1);
 - `check --tree default` with that tool exits as C1 does today for an unreadable Desired state.
 - A bump that renames a key, as schema 14 renamed `citations.record` to `citations.history`: the fixture's schema N
   is the build's schema file with `citations.history` named `citations.record`, and the tool reads schema N + 1, the
@@ -2307,8 +2304,7 @@ its tip, reached from it by configuration-only commits (AC-125), so no Citation 
   baseline does not cross, where no release has carried schema N (AC-614 states a released one), and no Ledger ref
   moves; with the default branch's `.tessera/registries.toml` replaced by bytes that are not TOML, the commit holding
   the bump is judged as a repair is (AC-381), by its own configuration, with `notice[config]` naming `E-CONFIG-SYNTAX`
-  at the default branch's line and column, and passes, the hook's adoption reading `policy.adopt_on_commit` from the
-  newest first-parent commit whose configuration validated (decided, not built).
+  at the default branch's line and column, and passes; the hook's adoption moves no Ledger head.
 
 ## AC-120 — The door's two protocol eras
 
@@ -5221,8 +5217,8 @@ On a fixture whose default branch declares the directory registry `adr` at `docs
 - with `citations.history = ["docs/adr/**"]`, the same hand-made commit passes `check --tree staged` as a relocation,
   its configuration line ending `(relocates adr)`;
 - with `citations.history = ["docs/adr/*.txt"]` and the hand-made commit also renaming `docs/adr/notes.md` to
-  `docs/adr/notes.txt`, which is no Entry, that file is not told: a hand rename is compared at its
-  new name;
+  `docs/adr/notes.txt`, which is no Entry, that file is told too, `citations.history: docs/adr/*.txt (1 file)`.
+  Moved byte for byte, it is compared at the path it had;
 - with the template `{n:04}-{title}/README.md` (entries `docs/adr/0003-notes/README.md` and
   `docs/adr/0003-notes/fig.png`, and so on) renamed to `ADR-{n:03}-{title}/README.md` and `citations.exclude =
   ["docs/adr/ADR-*/**"]`, the hand-made commit is told so for both `README.md` and `fig.png` of each Entry directory;
@@ -7279,7 +7275,7 @@ its `next:`, as AC-480 states.
 
 On a fixture declaring `adr` (title "Architecture decision records") and `design-notes` (title "Design notes"), no
 Global registry, `tessr setup agents` writes:
-- in `AGENTS.md`, between the markers, after the heading and the intro line, exactly the fourteen rules of the decision,
+- in `AGENTS.md`, between the markers, after the heading and the intro line, exactly the fifteen rules of the decision,
   in order, the last AC-673's and the five before it AC-480's, then the table; with a Global registry declared, its rule
   stands second;
 - in `.claude/skills/tessera/SKILL.md`, the front matter's `description` the double-quoted YAML scalar `"Create,
@@ -7858,8 +7854,8 @@ On a fixture with two File registries and a Global registry, the ledgers fetched
   `coordinate` carries; with one, `1 path differs`; under `--tree staged` it starts `staged`, under `--tree HEAD` it
   is `commit <h>`; under `--propose docs/a.md` it ends `, proposed docs/a.md <b>`;
 - after a lazy fetch the line ends `ledgers <d> (fetched by this run)`; under `--fetched`, `(stated fetched)`; with a
-  changed `.tessera/registries.toml`, the configuration part is `default branch <c> (your working tree differs, and
-  takes effect once it lands on main)`; a staged declaration of `notes` gives `staged (declares notes)`;
+  pattern added to `citations.exclude`, the configuration part is `worktree (changes citations.exclude)`; a staged
+  declaration of `notes` gives `staged (declares notes)`;
 - `tessr brief <id>` prints the line first, then `resolved:`; `tessr resolve <id>` prints its answer, then
   `stamp: default branch <c> · ledgers <d>`; `tessr status <registry>` prints its rows, then `stamp: <tree> · default
   branch <c> · ledgers <d>`, `<d>` the same digest as `brief`'s at the same heads;
@@ -9858,8 +9854,7 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
 - with `b.md` deleted, the entry is refused with `found no such file.` and `  next: remove "b.md" from citations.debt in
   .tessera/registries.toml; if the file moved, write its new path in place of the old one in the commit that moves it`;
 - `git mv b.md docs/b.md` with the entry rewritten to `docs/b.md` in the same staged commit, the blob unchanged, passes
-  the hook: its finding is debt and no entry is stale; the same move with one line of `docs/b.md` edited is refused by
-  the finding, an error;
+  the hook, its finding debt and no entry stale, and so does the same move with one line of `docs/b.md` edited;
 - `citations.history = ["b.md"]` added by hand, its entry left in `debt`, passes the hook alone and beside a declaration,
   and so does `citations.exclude`; with `b.md` deleted as well, `tessr check --tree default` still exits 0; with the pattern
   taken out again, `b.md`'s finding is debt as before;
@@ -10856,8 +10851,8 @@ and no Global registry, a commit adds the `[global]` table and its `rows` table,
 - `tessr check --tree default` then reports the duplicate row alone; once it is removed in a commit, `check` exits 0,
   and a row `Valve` added to `docs/lexicon.md` afterwards is `E-NAME-UNREGISTERED` until `tessr adopt
   docs/lexicon.md#Valve`;
-- `docs/glossary.md`, a declaring file added to `files` in a later commit with a row `Gate`, leaves `Gate`
-  `E-NAME-UNREGISTERED` until an act binds it: only the creation binds rows.
+- a later commit that adds `docs/glossary.md` to `files`, with a row `Gate`, is refused `E-NAME-UNREGISTERED` at the
+  row: only the creation binds rows. Its `next:`, `tessr adopt docs/glossary.md#Gate --plan`, runs before the landing.
 
 ## AC-439 — Under enforce new, the entries a Registry's first adoption adopts are old, so an adoption that sets the shape grandfathers them
 
@@ -19761,8 +19756,9 @@ Decided, not built: the marks.
   `ADR-004-queue.md` adopts `plain.md`. It prints `withheld 1 file of docs/adr whose name holds a number that
   {n:04}-{title}.md does not read: docs/adr/ADR-004-queue.md holds 4`. Its `next:` is `to take each number from its
   name: candidates = "numbered" in [registries.adr.storage]; if it is no record: `, the exclusion of
-  AC-draft-9b013e-1, then `; if it is a record of another number: tessr adopt docs/adr/ADR-004-queue.md --plan`. Over 52
-  such files it is still one line, for the first of them. The commit hook's adoption leaves them aside too. `tessr
+  AC-draft-9b013e-1, then `; if it is a record of another number: tessr adopt docs/adr/ADR-004-queue.md --plan`. Told
+  where the Default branch does not take the file, it reads `another number, once this has landed: `. Over 52 such
+  files it is still one line, for the first of them. The commit hook's adoption leaves them aside too. `tessr
   check` and the hook refuse such a file `E-ENTRY-UNREGISTERED`, its message ends `; its name holds 4`, and its `next:`
   is that choice.
 - **By its own path.** `tessr adopt docs/adr/ADR-004-queue.md` gives it the next number, which is not 4, and prints

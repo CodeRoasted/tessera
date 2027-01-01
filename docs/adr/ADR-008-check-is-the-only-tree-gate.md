@@ -114,7 +114,8 @@ with, including on the commits that change the configuration itself.
     - *How far back history is read*, `horizon.start`, `identity.baseline` and the `identity.vouched` that waives the
       check of a first baseline: verified before the tree is judged with them (ADR-6.2).
     - *Every act*: `mint`, `adopt`, `sync`, `retire` and convergence read the Desired state alone (ADR-1.2), its
-      storage, first numbers, `reused` and `policy` among it.
+      storage, first numbers, `reused` and `policy` among it. `adopt` finds a name by the working tree's configuration,
+      so its number is bound before the landing (section 2.6 of ADR-23).
   - **What the tree changes** is read against the commit where it left the Default branch: the merge base of the two,
     so a branch that is behind changes nothing. For the merge commit that CI judges, that commit is the Default
     branch's. Where the configuration there is refused, the last one before it that validated stands for it, and where
@@ -834,30 +835,26 @@ with, including on the commits that change the configuration itself.
   run answers its first judgement. **What breaks if this is wrong:** a repair that cites one id above the clone's view is
   told that the Default branch's configuration is broken, the very thing it repairs, and the pull request of every repair
   fails at the shipped Action's `tessr system fetch`.
-- **The commit that adds the first configuration is judged by its own configuration** (built on 2026-11-18 for a
-  default branch with no commit yet; built on 2026-11-24 for a default branch with history; ADR-1.2, "a draft
-  carries structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check
-  --tree staged`, `check --tree worktree`, the commit hook and (built on 2026-12-07; AC-392) the
-  judgement `tessr fix` plans from judge a tree whose configuration validates by that
-  configuration, each Registry it declares as its initialisation, its start judged against the start a
-  reinstall's draft takes (ADR-6.2; built on 2026-11-24: so a configuration merged after a clear with an older start
-  is refused `E-CHECK-START`, the witness fetched or not), and print `tessr: notice[config]: the default
-  branch holds no configuration, and this tree declares the first one: land it`, then the landing `next:`, the row
-  of ADR-26.2.3's table the commit being made leaves (`git push origin main && tessr init` on `main` with a
-  remote). With no commit yet, the absent Ledger is projected with the day of the commit being made, and the
-  commit is judged as if the default branch held every file of the judged tree. A
-  remote that the clone records no ref of at all, a hosted repository cloned empty, is a default branch with no
-  commit yet in the same sense, the branch `HEAD` names (ADR-26.2.3), whether or not `HEAD` has commits of its own,
-  none of them on the remote, once the remote, asked, answers that it holds no branch (ADR-26.2.3; built on
-  2026-11-24, the question on 2026-11-25; AC-421). A candidate
-  that its initialisation does not adopt, an unnumbered document of a drafted folder, is told (above), and
-  `tessr adopt` gives it the next number after the landing (UG-2.1). The hook's adoption, a side effect, does nothing
-  until the configuration lands, with a remote as on a branch with no commit yet. Every side effect but a provisional
-  mint still refuses until the configuration lands, its `next:` that table's row for where the user stands, and the
-  editor's reads answer as AC-222 states. **What breaks if this is wrong:** with the hook installed before the first
-  commit, as `tessr init`'s draft installs it (ADR-26.2.3), that commit was refused `E-CONFIG-SOURCE`, and its `next:`,
-  land the configuration, named the commit the hook had just refused: a loop whose one way out, `--no-verify`, skips the
-  gate.
+- **The commit that adds the first configuration is judged by its own configuration** (ADR-1.2, "a draft carries
+  structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check --tree staged`,
+  `check --tree worktree`, the commit hook and the judgement `tessr fix` plans from (AC-392) judge a tree whose
+  configuration validates by that configuration, each Registry it declares as its initialisation, its start judged
+  against the start a reinstall's draft takes (ADR-6.2; built on 2026-11-24: so a configuration merged after a clear
+  with an older start is refused `E-CHECK-START`, the witness fetched or not), and print `tessr: notice[config]: the
+  default branch holds no configuration, and this tree declares the first one: land it`, then the landing `next:`, the
+  row of ADR-26.2.3's table the commit being made leaves (`git push origin main && tessr init` on `main` with a remote).
+  With no commit yet, the absent Ledger is projected with the day of the commit being made, and the commit is judged as
+  if the default branch held every file of the judged tree. A remote that the clone records no ref of at all, a hosted
+  repository cloned empty, is a default branch with no commit yet in the same sense, the branch `HEAD` names
+  (ADR-26.2.3), whether or not `HEAD` has commits of its own, none of them on the remote, once the remote, asked,
+  answers that it holds no branch (ADR-26.2.3; built on 2026-11-24, the question on 2026-11-25; AC-421). A candidate
+  that its initialisation does not adopt, an unnumbered document of a drafted folder, is told (above), and `tessr adopt`
+  gives it the next number after the landing (UG-2.1). The hook's adoption, a side effect, does nothing until the
+  configuration lands, with a remote as on a branch with no commit yet. Every side effect but a provisional mint still
+  refuses until the configuration lands, its `next:` that table's row for where the user stands, and the editor's reads
+  answer as AC-222 states. **What breaks if this is wrong:** with the hook installed before the first commit, as `tessr
+  init`'s draft installs it (ADR-26.2.3), that commit was refused `E-CONFIG-SOURCE`, and its `next:`, land the
+  configuration, named the commit the hook had just refused: a loop whose one way out, `--no-verify`, skips the gate.
 - **A commit that holds no configuration, while none has landed, gives the hook nothing to judge** (built on 2026-11-24;
   AC-421). Before its adoption, the commit hook exits 0 and prints nothing when the staged tree holds no
   `.tessera/registries.toml` while the default branch, as last fetched, holds none or has no commit yet: located as

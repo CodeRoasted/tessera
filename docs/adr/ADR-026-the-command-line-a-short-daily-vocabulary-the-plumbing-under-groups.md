@@ -3019,9 +3019,9 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       exclude the others`. The adoption names up to three files, else the folder. The exclusion names their one folder,
       where the Registry reads no other document in it, final, Provisional or with no number, and `include` lists
       nothing else there. Else it names each file.
-    - **Where `adopt` waits for the change** (section 2.21), its condition says so: `if it is a record of adr, once this
-      has landed: tessr adopt …`; for a refused file, `if it is a record of adr, land the change of
-      registries.adr.storage without it, then add it back: git fetch origin && tessr adopt …`.
+    - **Where `adopt` waits for the change** (section 2.21), the condition of the adoption says so, here and in AC-672's
+      choice: `if it is a record of adr, once this has landed: tessr adopt …`; for a refused file, `if it is a record of
+      adr, land the change of registries.adr.storage without it, then add it back: git fetch origin && tessr adopt …`.
     - **A row** is adopted by its Address. `if it is not: write it with no level 2 heading`, the level its Registry
       reads, or `move it to a table without the column "Term"`. `exclude` is refused on a File registry.
     - **No other line has words of its own for it.** Each `next:` that offers to exclude a file of a Registry prints
@@ -3067,12 +3067,11 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     - Every other candidate keeps the question, with the words that say an adoption is for good,
       whatever the Registry holds pending, and the hook adopts it as before. The choice of the table below stays
       that of an unbound Entry.
-    - **Why no choice for a file that states no id.** A branch of a busy repository always holds entries pending
-      from other branches. Asked of every new file there, the question would make a choice of the one-action line
-      on most of them, and would print `tessr relink` onto another branch's Entry for a file that has nothing to
-      do with it: followed, it binds that Entry to the wrong document.
+    - **Why no relink for a file that states no id.** A branch of a busy repository always holds entries pending
+      from other branches. Offered for every new file there, `tessr relink` would bind another branch's Entry to a
+      document that has nothing to do with it.
     - **The residue, accepted.** A document that was minted, then written again under another name with its id
-      line removed, states no id: it is told to adopt, and takes a second number. Both show: the first stays
+      line removed, states no id: adopted, it takes a second number. Both show: the first stays
       pending, every Citation of it refused `E-CITE-PENDING`, until it is retired.
     - **What breaks if this is wrong.** Followed as printed, the relink of a file numbered by hand binds another clone's
       Entry to it: `DEC-1`, minted and not landed in clone a, became clone b's document, and a's next check asked for it
@@ -3879,8 +3878,8 @@ or that the build stood.
   into other repositories, which stays plain English (ADR-23.2.5.1). `E-CITE-NAME-NUMBER` reads `a number of the
   global registry <key>`, and `E-CONVERGE-PREFIX` reads `a registry's key is permanent: <key> names the ledger
   <ref>`, as `E-BRIEF-TERM` does.
-- **The adopt `next:` of a file that states no id stays one action** (section 2.24.7), whatever the Registry
-  holds pending. No signal says that a pending Entry was minted on this branch, and the one that says which
+- **The `next:` of a file that states no id offers no relink** to an Entry that its Registry holds pending (section
+  2.24.7). No signal says that a pending Entry was minted on this branch, and the one that says which
   clone minted it is not reliable:
   - a Ledger commit names no branch, and the Moves file and a clone's drafts record a draft, a relink and an
     adoption, never a mint;

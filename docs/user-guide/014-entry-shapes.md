@@ -96,15 +96,15 @@ $ tessr setup detect decisions --plan | grep 'shape rule'
   shape rule headings: refuses no entry
 ```
 
-and `check` refuses the document that does not fit:
+The new shape judges the commit that brings it, so correct there each document that does not fit:
 
 <!-- replay
-git add .tessera && git commit -q -m "Tighten the shape" && git push -q origin main
+git add .tessera
 -->
-<!-- replay: shows tessr check --tree HEAD 2>&1 | grep -A1 E-SHAPE-SECTION -->
+<!-- replay: shows tessr check --tree staged 2>&1 | grep -A1 E-SHAPE-SECTION -->
 
 ```
-$ tessr check --tree HEAD 2>&1 | grep -A1 E-SHAPE-SECTION
+$ tessr check --tree staged 2>&1 | grep -A1 E-SHAPE-SECTION
 tessr: error[E-SHAPE-SECTION]: docs/decisions/DEC-3.md:1:3: DEC-3 lacks the required section Decision; expected a heading of Decision directly below the entry's root, found no such heading.
   next: add the section Decision to DEC-3, in the declared order (Context, Decision)
 ```
