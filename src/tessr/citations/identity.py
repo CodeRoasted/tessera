@@ -1500,11 +1500,16 @@ class NodeFacts:
 @dataclass(frozen=True)
 class _Step:
     """A version of an Entry's page: what a message names it by, a commit or `CHANGE`; its document id, None where nothing tells the
-    page; and the declaration that document is read under."""
+    page where a line was written, one of `_NO_TEXT` where no document is read; and the declaration that document is read under."""
 
     label: str
     document: str | None
     reader: Registry
+
+
+_NO_PAGE, _NOT_TOLD = ("", "no document"), ("", "not told")
+"""The entry's (path, document id) in a commit that is proven to hold no document of it, and in one where nothing tells."""
+_NO_TEXT = (_NO_PAGE[1], _NOT_TOLD[1])
 
 
 @dataclass(frozen=True)
@@ -1725,8 +1730,8 @@ class _Origin:
     diff: tuple[str, ...] | None = None
     at: str | None = None
     owner: Registry | None = None
-    introduced: str | None = None
-    """The introducing commit; None where the entry has no state for it."""
+    introduced: str = field(kw_only=True)
+    """The introducing commit."""
     entering: str = ""
     """What a message calls the first step, where an old tip holds the introducing commit: the rewrite that made it."""
     made: bool = False
@@ -2828,22 +2833,21 @@ class CitationJudge:
         chain's."""
         timeline = entry.timeline
         state, owner = timeline.owned_at(point)
+        later = [*((change.commit, change.after, after) for change, after in timeline.steps_after(point)), *timeline.extra_steps()]
         if state is None:
-            return _Origin(None, [])
-        steps = [(point, state, owner)] + [(change.commit, change.after, after)
-                                           for change, after in timeline.steps_after(point)]
-        return _Origin(state, steps + timeline.extra_steps(), ("diff-tree", introduced, point),
-                       f"{introduced}:{state[0]}", owner, introduced)
+            return _Origin(None, later, introduced=introduced)
+        return _Origin(state, [(point, state, owner), *later], ("diff-tree", introduced, point),
+                       f"{introduced}:{state[0]}", owner, introduced=introduced)
 
     @staticmethod
     def _entered_uncommitted(entry: _Entry, introduced: str) -> _Origin:
         """A commit that enters the history at the commit the index becomes."""
+        later = entry.timeline.extra_steps()[-1:]
         if entry.index_state is None:
-            return _Origin(None, [])
-        index_step = (CHANGE, entry.index_state, entry.index_owner)
-        return _Origin(entry.index_state, [index_step, *entry.timeline.extra_steps()[-1:]],
+            return _Origin(None, later, introduced=introduced)
+        return _Origin(entry.index_state, [(CHANGE, entry.index_state, entry.index_owner), *later],
                        ("diff-index", "--cached", introduced), f"{introduced}:{entry.index_state[0]}",
-                       entry.index_owner, introduced)
+                       entry.index_owner, introduced=introduced)
 
     def _entered_from(self, entry: _Entry, line: OldLine, told: Told) -> _Origin:
         """Where the commit of an old tip that wrote `line` enters the entry's timeline (ADR-6.2): the rewritten commit
@@ -2851,35 +2855,66 @@ class CitationJudge:
         `told`, what names the rewrite and says whether it is made."""
         if line.entered is None:
             origin = self._entered_uncommitted(entry, line.wrote)
+            first = (CHANGE, _NOT_TOLD, entry.registry)
         else:
             tip = entry.timeline.tip
             point = line.entered if line.entered in entry.timeline.position \
                 else self.history.entry_point(tip, line.entered)
             origin = self._entered_at(entry, line.wrote, point)
+            first = (point, *self._page_at(entry, point))
+        if origin.state is None:
+            origin = replace(origin, steps=[first, *origin.steps])
         return replace(origin, entering=told.step(line.tip), made=not told.squash)
 
     def _entering(self, entry: _Entry, origin: _Origin, address: str) -> _Origin:
         """`origin`, of a line of an old tip, from the step on that its section enters by (`meaning.enters`)."""
         tip, introduced = entry.timeline.tip, origin.introduced
-        route = self._route(entry, introduced, origin, address) if introduced is not None else None
-        fork = self.history.fork(tip, introduced) if route is not None and not route.apart else None
+        route = self._route(entry, introduced, origin, address)
+        fork = self.history.fork(tip, introduced) if route is not None else None
         if fork is None:
             return origin
         parted, labels = self.history.first_parent(tip)[fork], {label for label, *_ in origin.steps}
-        state, owner = entry.timeline.owned_at(parted)
-        base = [] if state is None else [_Step(parted, state[1], self._reader(owner, self._declared_by(entry, parted)))]
-        written, *chain = route.chain
+        state, owner = self._page_at(entry, parted)
+        base = _Step(parted, state[1], self._reader(owner, self._declared_by(entry, parted)))
+        written, *chain = (*route.apart, *route.chain)
         steps = [step for step in chain if step.label in labels][:len(origin.steps)]
-        page = None if state is None else self._version_beside(entry, base[0], written)
-        after = [self._version_beside(entry, step, written) for step in steps]
-        at = meaning.enters(self._version(entry, written, (*base, *steps)), page, after, address)
+        page, *after = [self._version_beside(entry, step, written) for step in (base, *steps)]
+        at = meaning.enters(self._version(entry, written, (base, *steps)), page, after, address)
         return replace(origin, steps=origin.steps[at:]) if at else origin
 
     def _version_beside(self, entry: _Entry, step: _Step, written: _Step) -> meaning.Version:
-        """The version that `step` makes, beside `written`; not told where a reader fails on it."""
+        """The version that `step` makes, beside `written`; not told where nothing tells its page, or a reader fails on it."""
         with leftout.passing():
-            return self._version(entry, step, (written,))
+            if step.document != _NOT_TOLD[1]:
+                return self._version(entry, step, (written,))
         return meaning.Version(meaning.Untold())
+
+    def _page_at(self, entry: _Entry, commit: str) -> tuple[tuple[str, str], Registry]:
+        """The entry's (path, document id) at `commit` of the chain, and its declaration: below the oldest change that the
+        timeline knows, by the Ledger's record (`meaning.page`)."""
+        state, owner = entry.timeline.owned_at(commit)
+        if state is not None:
+            return state, owner
+        declared = self._declared_by(entry, commit)
+        if declared is None:
+            return _NOT_TOLD, entry.registry
+        registry, relinked = declared.get(entry.registry.key, entry.registry), entry.relinked
+        if registry.is_file:
+            page = self._page_in(entry, commit)
+            return _NO_PAGE if page is None else (registry.path, page.document), registry
+        held = {path: blob for path, blob in self.history.listing(commit, registry.path).items() if registry.follows(path)}
+
+        def whose(path: str, blob: str) -> str:
+            if relinked.owned(commit, path, blob):
+                return meaning.OURS
+            another = relinked.documents is not None and relinked.documents.of_another(relinked.number, blob)
+            return meaning.ANOTHERS if another else "nobody's"
+        match meaning.page({path: whose(path, blob) for path, blob in held.items()}, ()):
+            case meaning.Found(path):
+                return (path, held[path]), registry
+            case meaning.Absent():
+                return _NO_PAGE, registry
+        return _NOT_TOLD, registry
 
     def _start(self, entry: _Entry, origin: _Origin, address: str
                ) -> tuple[tuple[str, str] | None, list[tuple[str, tuple[str, str], Registry]], Registry]:
@@ -2891,7 +2926,7 @@ class CitationJudge:
         state, owner = origin.state, origin.owner if origin.owner is not None else entry.registry
         if origin.diff is not None:
             state, owner = self._introduced_state(entry, origin, owner)
-        if state is None or origin.introduced is None or self._reads(entry, origin.introduced, state, owner):
+        if state is None or self._reads(entry, origin.introduced, state, owner):
             return state, origin.steps, owner
         state, owner = self._before_unread(entry, origin, state, owner, address)
         return state, origin.steps, owner
@@ -3163,6 +3198,9 @@ class CitationJudge:
             reader = self._reader(owner, self._declared_by(entry, introduced))
             return self._chained(entry, introduced, (introduced, state[1], owner, reader), after, verified=verified)
         written, changes = self._page_in(entry, introduced), entry.timeline.changes
+        if written is not None and origin.entering:
+            return self._chained(entry, introduced, (introduced, written.document, entry.registry, written.reader), origin.steps,
+                                 verified=verified)
         if written is None or not changes or changes[-1].before is not None:
             return None
         chain = self._chain_from(entry, changes[-1].commit, address)
@@ -3300,7 +3338,7 @@ class CitationJudge:
             key: self._titles_beside(entry, step, other.reader) for key, other in others.items() if key != form})
 
     def _nodes_of(self, entry: _Entry, step: _Step) -> list[NodeFacts]:
-        return self.read_facts(step.document, entry.entry_id, step.reader) or _NO_NODES
+        return _NO_NODES if step.document in _NO_TEXT else self.read_facts(step.document, entry.entry_id, step.reader) or _NO_NODES
 
     def _page(self, entry: _Entry, step: _Step) -> meaning.Page:
         return self._read_page(entry, step)[0]

@@ -242,7 +242,7 @@ def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | 
 
 def _namesakes(written: Version, address: str, other: Version) -> list[Section] | None:
     """The sections of `other` that have the title of the one section at `address` in `written`; None where nothing says."""
-    if isinstance(other.page, _Told):
+    if isinstance(written.page, _Told) or isinstance(other.page, _Told):
         return None
     here = written.beside(other)
     titles = [here[place].title for place in _places(here, address)]
