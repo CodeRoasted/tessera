@@ -136,14 +136,12 @@ def declaring(world, clone: Path, debt: str) -> tuple[int, dict]:
 def test_ac393_a_declaration_carries_the_outcomes_of_the_findings_it_brings(world, tmp_path):
     clone = outcomes_clone(world, tmp_path, "declared", files={"other.md": "Nothing.\n"})
     code, payload = declaring(world, clone, 'debt = ["new.md", "old.md"]\n')
-    assert "E-CHECK-DECLARE" not in {item["code"] for item in payload["errors"]}, payload["errors"]
-    assert located(payload["debt"]) == [("E-CITE-UNKNOWN", "new.md"), ("E-CITE-UNKNOWN", "old.md")], payload["debt"]
-    assert code == 1 and located(payload["errors"]) == [("E-CITE-UNKNOWN", "old.md"), ("E-CITE-UNKNOWN", "other.md")], \
-        payload["errors"]
+    owed = [("E-CITE-UNKNOWN", "new.md"), *[("E-CITE-UNKNOWN", "old.md")] * 2]
+    assert located(payload["debt"]) == owed, payload["debt"]
+    assert code == 1 and located(payload["errors"]) == [("E-CITE-UNKNOWN", "other.md")], payload["errors"]
     world.git(clone, "reset", "-q", "--hard")
     code, payload = declaring(world, clone, 'debt = ["new.md", "old.md", "other.md"]\n')
-    assert located(payload["errors"]) == [("E-CITE-UNKNOWN", "old.md"), ("E-CITE-UNKNOWN", "other.md")], \
-        payload["errors"]
+    assert (code, payload["errors"], located(payload["debt"])) == (0, [], [*owed, ("E-CITE-UNKNOWN", "other.md")]), payload
 
 
 def test_ac393_a_debt_entry_beside_another_change_is_refused_for_the_finding_never_stale(world, tmp_path):
