@@ -4116,7 +4116,7 @@ class Service:
         """The LSP door's hover, definition, references, completion and semantic tokens (UGD-7.1): the
         graph `_graph` reads, and the working tree's `checking.Reach`, which says whether the default branch's
         configuration stands in for the working tree's (it is not `readable`) and whether `check` judges its
-        citations. A working tree whose `.tessera/` is unreadable (C1's E-CONFIG-SYNTAX, -SCHEMA,
+        citations. A working tree whose `.tessera/` is unreadable (C1's E-CONFIG-SYNTAX, -SCHEMA, -SEMANTIC,
         -SOURCE) is read with the desired state, located by the working tree's own names or, when it cannot name
         them or the default branch it names is absent from the clone (AC-83), by `HEAD`'s committed `.tessera/`; the
         graph is None when that copy cannot name them either, or when
@@ -12134,10 +12134,8 @@ class Service:
 
     def _detected_next(self, reports: list[dict[str, Any]]) -> str | None:
         """The commit that lands the whole proposal that `detect` wrote (AC-344); None before the first landing, whose line is
-        `init`'s, and where a form change has a migration, which makes its own commit."""
-        from ..migrations import migrate as migration
-
-        if self._unlanded() or any(report.get("form_next") not in (None, migration.FORM_CHANGE_NEXT) for report in reports):
+        `init`'s, and beside the line of a form change, whose commit holds the corrected citations too."""
+        if self._unlanded() or any(report.get("form_next") for report in reports):
             return None
         _, _, branch, remote = locate_coordinate(self.git)
         return self._landing_then("Change Tessera registries", remote, branch, "")
