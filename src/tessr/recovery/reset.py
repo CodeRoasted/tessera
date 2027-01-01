@@ -34,6 +34,7 @@ from ..registries import ledger, moves
 from ..registries.allocator import Allocator, lease, restoring
 from ..registries.held_head import Known
 from ..registries.entries import judge, proven_path, relink_path, stated_number
+from ..registries.granted import stamped_days
 from ..registries.index import DerivedIndex
 from ..registries.converge import check_unaccepted, landed
 from ..registries.ledger import (FETCHED_RESET_PREFIX, RELEASED, REMOVED, RESET_PREFIX, RETIRED, LedgerHead, Row,
@@ -668,6 +669,9 @@ class Reset:
         for head in heads:
             for number, day in head.granted:
                 recorded[number] = min(day, recorded.get(number, day))
+        undated = [row for row in plan.rows if row.number not in recorded]
+        if undated:
+            recorded.update(stamped_days(self.git, registry, self.state.coordinate, undated))
         return {row.number: recorded[row.number] for row in plan.rows}
 
     def _missing(self, key: str, seen: str, missing: bool, counter: int, top: int | None) -> None:
