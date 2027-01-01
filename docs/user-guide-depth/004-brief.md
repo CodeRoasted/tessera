@@ -369,7 +369,7 @@ With `--verbose`, the stamp is printed in full, its three lines in place of its 
 The blocks are separated by one empty line, and printed in the order of section 4. The separator `·` is U+00B7. The text
 is UTF-8, with LF line endings between lines.
 
-## 7. The `--json` output
+## 7. The `--json` output of `brief`
 
 `--json` prints the Tessera engine's response unchanged. The MCP door's `brief` tool answers the same JSON, with no
 bound on a table row's `node.text` and `node.table_header` (UGD-6).

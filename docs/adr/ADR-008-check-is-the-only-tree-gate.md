@@ -334,45 +334,25 @@ with, including on the commits that change the configuration itself.
   registries it reforms. Its documents may change in the same commit, and they must: it carries the citation corrections
   that the new form requires. It changes what an Address means, and every Citation is still judged, under the form that
   the tree declares.
-  - Each commit of a cited section's history is read in the form it declares, and the step that changes the form
-    follows a node to its Address under the new form only where the step proves it (ADR-6.2): its heading line and
-    body unchanged, or changed by its label alone, or a `section` line of the moves file covering it, as `tessr
-    registry migrate` and `tessr fix renumber` write. A Citation of an Address the form moves along a proven node is
-    `E-CITE-STALE`, with its exact rewrite, in the commit that makes the change and on every branch that merges it,
-    and `tessr fix` and `sync` apply that rewrite. A node the step does not prove, a heading
-    whose text the change also edits, breaks there: its Citation is `E-CITE-IDENTITY` with the named choice.
-  - **A heading that differs only by its label is proven** (a product change). The label span is the one each side's
-    own form reads, so the comparison is exact bytes, never similarity, and a hand-written form change gets the
-    exact rewrites a migration gets. **What breaks if this is wrong:** proven only through lines, a form change
-    written by hand, the only route for a pair `tessr registry migrate` does not support, makes every cited section of every
-    Entry it labels `E-CITE-IDENTITY`, one `tessr fix renumber` per section, though no text but the label changed.
+  - Each commit of a cited section's history is read in the form it declares, and a section is followed by its title
+    across the step that changes the form, as across any other: a label is no part of a title (ADR-6.2; decided on
+    2026-12-30, not built). A Citation of an Address the form moves is `E-CITE-STALE`, with its exact rewrite, in the
+    commit that makes the change and on every branch that merges it, and `tessr fix` and `sync` apply that rewrite. A
+    heading whose text the change also edits has a new title: its Citation is `E-CITE-IDENTITY` with the named choice.
   - `tessr registry migrate` makes such a commit: the configuration, the rewritten documents and the rewritten citations,
-    and a `section` line in the moves file for each node whose heading it rewrites, which the form step cannot
-    follow by itself, a node whose Address the change keeps included
-    (`section ADR-1.D4 Decision ADR-1.D4 Decision <body>`). While the node keeps its title, the line changes no verdict:
-    a Citation whose Address holds the title it held when it was written resolves before any lineage is read. It decides
-    the verdict once a later commit retitles the node: with it, the lineage crosses the form step and judges that later
-    commit, so a section retitled and rewritten in one step is `E-CITE-IDENTITY`; without it, the step is unproven, and
-    the commits before it are read in the form after it, which may hold no node at that Address, so the Citation is left
-    to the node that holds it now and resolves, whatever section that is. **What breaks if this is wrong:** a migration
-    that wrote no line for a kept Address would let a section swapped into that Address later resolve unproven. A form
+    and a `section` line in the moves file for each node whose heading it rewrites, a node whose Address the change keeps
+    included (`section ADR-1.D4 Decision ADR-1.D4 Decision <body>`). A form
     no migration supports is changed by hand in the same kind of commit, its citations
     corrected from the `E-CITE-STALE` findings.
   - Ledger locators are not touched. A row the new Row form keys differently binds by the number it states, as a
     locator of the other storage kind does, when an earlier Row form of the same storage gave that row its recorded
     key, and `sync` records its new locator once landed; any other row, one that states no number among them, is
     unbound until it is relinked.
-  - A commit that relocates a Registry and changes its Document form is read as a form change in history too: its step is
-    a form step (ADR-6.2), and its Citations get the verdicts that the same change gives in two commits.
+  - A commit that relocates a Registry and changes its Document form gives each Citation the verdict that the same change
+    gives in two commits, in history too.
   - Under `--changed`, as in the commit hook, the full check judges a form change (`--changed`, below): the Citations a
     form moves sit in files the commit need not touch.
-  - **A form step the follower cannot prove breaks there**, as any step does: its Citation is `E-CITE-IDENTITY` with
-    the named choice unless a confirmation or a section move covers it. No older reading is kept for steps an
-    earlier `migrate` made without `section` lines (ADR-1.2, nothing kept for compatibility before the first
-    release; this repository holds none since its readable boundary).
-  - A heading row a Row form re-keys is followed when its heading line and body are unchanged and it binds by the
-    number it states, and its sections follow it by the same rule; a re-keying that rewrites the heading line is
-    followed only through the `section` lines `registry migrate` writes or `tessr fix renumber` records.
+  - A heading row a Row form re-keys is followed when it binds by the number it states, and its sections by their titles.
 - **A candidate above the view keeps its verdict.** A candidate stating a number above its Registry's Ledger as
   last fetched is still `E-ENTRY-UNREGISTERED`, its `next:` the fetch, never a pass:
   - passing it would be silent, since `check` gives no warning, so a hand-written number would cross the commit

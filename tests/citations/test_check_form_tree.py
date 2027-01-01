@@ -11,6 +11,7 @@ import pytest
 
 from support.check import stamp_block
 from support.drafts import DRAFTS_REGISTRIES, FILES as DRAFT_FILES
+from support.slicefour import until_slice_4
 from support.tense import assert_plan_then_write
 from support.world import local_repo_with, write_lf
 
@@ -278,6 +279,7 @@ def kept(world) -> tuple[Path, str]:
     return repo, lines[0]
 
 
+@until_slice_4
 def test_ac280_a_kept_address_has_its_line_and_the_line_judges_a_later_retitle(world):
     """With the line, a later commit retitling the node and rewriting its body is `E-CITE-IDENTITY`, naming that
     commit; the same history with the line deleted gives the same verdict, the form step proven by the label alone
@@ -305,7 +307,7 @@ def test_ac280_a_kept_address_has_its_line_and_the_line_judges_a_later_retitle(w
 
 
 
-@pytest.mark.parametrize("reworded", [False, True], ids=["headings-kept", "errors-reworded"])
+@pytest.mark.parametrize("reworded", [pytest.param(False, marks=until_slice_4, id="headings-kept"), pytest.param(True, id="errors-reworded")])
 def test_ac280_a_form_change_that_also_relocated_in_history_is_a_form_step(world, reworded):
     """ADR-6.2: one commit, made without the hook, moves `specs` from `docs/specs` to `docs/spec` and declares the
     heading rule `number` `"{label}. "`, the headings kept byte for byte: the Citation of `SPEC-1.2-errors` written
@@ -349,6 +351,7 @@ syntax = "{id} — {title}"
 """`specs` as one File registry with heading rows of level 2, in the default form."""
 
 
+@until_slice_4
 def test_ac280_a_form_change_that_also_changed_the_kind_in_history_is_a_form_step(world):
     """ADR-6.2, bytes compared counted from the Entry's root: one commit, made without the hook, makes `specs` one File
     registry with heading rows of level 2, its document written as `registry migrate` writes it, and declares the
@@ -373,6 +376,7 @@ def test_ac280_a_form_change_that_also_changed_the_kind_in_history_is_a_form_ste
 
 
 @pytest.mark.parametrize("labelled", [True, False], ids=["labels-kept", "label-by-hand"])
+@until_slice_4
 def test_ac280_a_form_change_with_a_change_of_kind_compares_a_section_s_subsections_rooted(world, labelled):
     """The cited section holds a subsection, which the change of kind writes a level down in the same commit as the
     form change: its heading line, its line less its label and its body are compared in their rooted forms, so the

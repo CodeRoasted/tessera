@@ -14,7 +14,6 @@ import stat
 import sys
 import threading
 import time
-import traceback
 from collections import Counter
 from concurrent.futures import Future
 from contextlib import ExitStack, contextmanager, nullcontext
@@ -36,9 +35,8 @@ from ..citations.citations import (Citation, CitationTable, ForeignCitation, Nam
                                    token_pattern, untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
-from ..citations.again import WrittenAgain
 from ..citations.compared import parsed
-from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, in_number, told_by_hand
+from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, told_by_hand
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
 from ..config import declare as declaring
 from ..documents import address as grammar
@@ -65,7 +63,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.environment import Pauses, Unnamed, author_date, caller, carried
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
-                                 branch_in_next, cause_of, declaration, fail, file_in_next, file_operand,
+                                 branch_in_next, declaration, fail, file_in_next, file_operand,
                                  flagged, from_folder, in_next, is_utf8, key_in_next, listed_in_next, literal,
                                  name_in_next, operand, place_in_next, quoted, renaming, sent, visible)
 from ..foundation.errors import adoption as adopting, command as suggested
@@ -1172,18 +1170,19 @@ def _keyed_prefixes(state: DesiredState) -> list[str]:
 
 
 def _check_pairs(pairs: list[tuple[str, str]]) -> None:
-    """`renumber`'s pairs, refused `E-CLI-USAGE` before any read: two pairs with one `<from>`, or a
-    `<from>` equal to its `<to>`, which renumbers nothing and names the confirmation it may mean."""
+    """`renumber`'s pairs, refused `E-CLI-USAGE` before any read: two pairs with one `<from>`."""
     seen: set[str] = set()
-    for source, target in pairs:
-        if source == target:
-            raise fail("E-CLI-USAGE", source, "a pair to the same address renumbers nothing",
-                       "a <to> other than <from>", f"{source}={target}",
-                       f"if the section at {in_next(source, '<from>')} is the same section renamed: tessr fix confirm {operand(source)}")
+    for source, _ in pairs:
         if source in seen:
             raise fail("E-CLI-USAGE", source, "two pairs name one <from>", "one pair per <from>", source,
                        f"keep the one pair that says where {in_next(source, '<from>')} went")
         seen.add(source)
+
+
+def _changes_nothing(address: str) -> TesseraError:
+    """`renumber`'s refusal of the pair `<address>=<address>` where no Citation asked about has an older Address (AC-58)."""
+    return fail("E-CLI-USAGE", address, "a pair to the same address would change no citation",
+                "a citation asked about that still has an older address", "none", "tessr check --tree worktree")
 
 
 def _citation_edits(rewrites: list[tuple[Citation, str]]) -> dict[str, list[tuple[int, int, int, str]]]:
@@ -3143,8 +3142,7 @@ class Service:
     def check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None = None,
               units: str | None = None, propose: dict[str, Any] | None = None,
               fetched: bool = False, refresh: Refresh | None = None, files: bool = False, first: bool = False,
-              hook: bool = False, history: bool = True, was: Sequence[str] = (),
-              left: Sequence[str] = ()) -> dict[str, Any]:
+              hook: bool = False, history: bool = True, was: Sequence[str] = ()) -> dict[str, Any]:
         """`tessr check [--tree …] [--changed] [--fetched]`: reads the ledgers as last fetched, writes nothing.
         `first`, the request's `"first": true`, which the CLI door's `check` and commit hook send: a tree declaring the
         first configuration while the default branch holds none is judged by its own (ADR-8.2); the editor's
@@ -3182,8 +3180,7 @@ class Service:
         again, as `--fetched` judges it, under the first's stamp, and that second judgement alone is answered,
         `"fetched": "run"`; else the first is. The staged tree's answer carries `sync`, the count of
         `notice[sync]` (ADR-26.2.7), when the default branch states a number above a ledger in the view. `was`
-        (`--was`), the tips the work had before git rewrote it (ADR-8.2, `rewritten`). `left`, the commits the branch was
-        reset from, of which the staged tree's answer says the lines it writes again (`_left`)."""
+        (`--was`), the tips the work had before git rewrote it (ADR-8.2, `rewritten`)."""
         if hook:
             denied.writable(self.git)
         if not hook:
@@ -3191,11 +3188,11 @@ class Service:
                                history, was)
         with hook_reading():
             return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files,
-                               first, history, was, left)
+                               first, history, was)
 
     def _check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None,
                units: str | None, propose: dict[str, Any] | None, fetched: bool, refresh: Refresh | None, files: bool,
-               first: bool, history: bool, was: Sequence[str], left: Sequence[str] = ()) -> dict[str, Any]:
+               first: bool, history: bool, was: Sequence[str]) -> dict[str, Any]:
         if was and (changed or propose is not None):
             given = "--changed" if propose is None else "--propose"
             raise fail("E-CLI-USAGE", "--was", f"{given} compares two trees, which --was would read differently",
@@ -3215,8 +3212,6 @@ class Service:
             raise fail("E-CLI-USAGE", "GIT_INDEX_FILE", "an index file names the staged tree only, by absolute path",
                        "--tree staged with an absolute index path", f"--tree {tree_label}, {index_file}",
                        "run it from the commit hook, which names the index: tessr check --tree staged")
-        if left:
-            gitio.remember_histories()
         git = self.git.with_index(index_file)
         told = told_by_hand(git, was)
 
@@ -3281,14 +3276,6 @@ class Service:
                 outcome["unfinished_files"] = len({path for error in judged.unfinished
                                                    if (path := error.location if error.path is None else error.path)
                                                    != NOWHERE})
-        if left and tree_label == STAGED and "C4" in judged.arms_run and judged.snapshot.tree.commit is not None:
-            said = self._left(git, list(left), judged)
-            if said:
-                own = outcome.get("rewritten", {})
-                outcome["rewritten"] = {**own, **said, "alike": [*own.get("alike", ()), *said.get("alike", ())],
-                                        "positions": sorted({*own.get("positions", ()), *said.get("positions", ())},
-                                                            key=in_number)}
-                outcome["rewritten"] = {name: value for name, value in outcome["rewritten"].items() if value}
         return outcome
 
     def rewritten(self, was: Sequence[str], word: str, refresh: Refresh | None = None) -> dict[str, Any]:
@@ -3331,35 +3318,6 @@ class Service:
         told_so, told_nothing = (checking.run(git, self.index, label, False, self._cache, self._answered_view, reach=reach,
                                               only=files, was=was) for was in (told, NOTHING))
         return told_so, told_nothing
-
-    def _left(self, git: Git, left: list[str], judged: checking.Outcome) -> dict[str, Any]:
-        """What the commit hook says of the lines a commit writes again after a `git reset` from `left`, the last commit
-        left first (ADR-6.2, `again`): `left`, each one that `judged`, the check just made, passes; `alike`; `positions`,
-        the Addresses of either that a list position gives. Whatever fails here is `unread`, with its cause: the check's
-        answer stands, and the commit goes on."""
-        taken = judged.snapshot
-        refused = {error.location for error in (*judged.errors, *(judged.debt or ()))}
-        names = taken.state.names.files if taken.state.names is not None else ()
-        stored = [checking.TESSERA_DIR.rstrip("/"), *("" if registry.path == ROOT else registry.path
-                                                      for registry in taken.state.registries.values()), *names]
-
-        def told(tip: Told, files: frozenset[str]) -> dict[str, Any]:
-            return checking.run(git, self.index, STAGED, False, self._cache, self._ledgers_read, reach=taken.reach,
-                                snapshot=taken, only=files, was=tip).rewritten
-
-        cited = [token for token in judged.tokens.values() if isinstance(token, Citation)]
-        again = WrittenAgain(git, taken.tree, cited, list(dict.fromkeys(stored)), told)
-        try:
-            said = gitio.serve_apart(lambda: again.said(left))
-        except Exception as exc:
-            if not isinstance(exc, (TesseraError, OSError)):
-                print("\n".join(map(visible, traceback.format_exc().splitlines())), file=sys.stderr, flush=True)
-            return {"unread": {"cause": cause_of(again.lost() or exc, self.worktree), "was": left[0]}}
-        lines = [item for item in said.get("left", ()) if item["location"] not in refused]
-        positions = {*said.get("unproved", ()), *(item["position"] for item in lines if "position" in item)}
-        return {name: value for name, value in {
-            "left": [{name: value for name, value in item.items() if name != "position"} for item in lines],
-            "alike": said.get("alike", []), "positions": sorted(positions, key=in_number)}.items() if value}
 
     def fix(self, plan_only: bool, paths: list[str] | None = None, *was: str) -> dict[str, Any]:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole
@@ -4491,8 +4449,8 @@ class Service:
         return script is not None and (script.startswith(_hook_marker(HOOKS[0])) or _gate(script, HOOKS[0]).recognised)
 
     def renumber(self, plan_only: bool, pairs: list[tuple[str, str]], *was: str) -> dict[str, Any]:
-        """`tessr fix renumber <from>=<to>… [--plan]` (ADR-26.2.5): rewrite every citation of each `<from>`
-        refused E-CITE-IDENTITY to its `<to>` (none for `-`), and append each move to the working tree's moves file
+        """`tessr fix renumber <from>=<to>… [--plan]` (ADR-26.2.5): rewrite every citation refused
+        E-CITE-IDENTITY whose section last stood at a `<from>` to its `<to>` (none for `-`, nor for one that has it), and append each move to the working tree's moves file
         (`moves.SectionMove`), refused `E-MOVES-CONFLICT` before any write where a line it holds gives the same section
         another target. It writes no ledger and needs no remote, never a commit nor the git index. It judges with
         `check --tree worktree`'s configuration selection (UGD-7.1), so it rewrites exactly the citations `check`
@@ -4508,7 +4466,7 @@ class Service:
             parsed = parse_address(source)
             prefix = parsed.prefix if parsed is not None else provisional_prefix(source.split(".", 1)[0])
             if prefix is None or not any(reg.prefix == prefix for reg in state.registries.values()):
-                raise fail("E-RENUMBER-SOURCE", source, "no citation of this address is refused E-CITE-IDENTITY",
+                raise fail("E-RENUMBER-SOURCE", source, "no citation is refused E-CITE-IDENTITY for a section that last stood at this address",
                            "an address of a declared registry's entry", source,
                            "list the refused citations: tessr check --tree worktree")
         heads = self._judged_view(state, tree)
@@ -4516,6 +4474,8 @@ class Service:
         judgements = self._judge(state, heads, tree)
         reader = released.Released(self.git, self.index, state, judgements, tree)
         for source, target in pairs:
+            if source == target and released.is_released(reader, source):
+                raise _changes_nothing(source)
             adoption = released.adoption_next(reader, source) if released.is_released(reader, source) else None
             self._renumber_target(state, heads, tree, target, adoption)
         held = movesfile.read(tree, state.as_declared).through(lambda: drafts.granted_all(state, heads))
@@ -4526,8 +4486,9 @@ class Service:
             adopted = released.renumber_pairs(reader, heads, table, state.in_history, held,
                                               [pair for pair in pairs if pair not in moved])
         self._moved_already(state, heads, tree, held, moved, rewriting)
-        rewrites, records = self._paired_rewrites(state, heads, tree, moved, rewriting) if moved else ([], [])
-        rewrites, records = sorted(rewrites + adopted.rewrites, key=_location), records + adopted.sections
+        rewrites, records = self._paired_rewrites(state, heads, tree, moved, rewriting) if moved else ([], {})
+        rewrites = sorted(rewrites + adopted.rewrites, key=_location)
+        records |= {record: 1 for record in adopted.sections if record not in held.sections}
         for record in records:
             clash = next((line for line, move in held.keyed_lines() if movesfile.clashes(record, move)), None)
             if clash is not None:
@@ -4538,7 +4499,7 @@ class Service:
             if clash is not None:
                 raise TesseraError(movesfile.released_refused(clash.number, source, target))
         edits = _citation_edits(rewrites)
-        lines = [record.line() for record in records] + [movesfile.released_line(*pair) for pair in adopted.released]
+        lines = [record.line() for record, times in records.items() for _ in range(times)] + [movesfile.released_line(*pair) for pair in adopted.released]
         if plan_only:
             tree.rewritable(list(edits))
             touched, _, _, diff = _planned(lambda path: clonefiles.judged(self.worktree / path), edits)
@@ -4559,28 +4520,23 @@ class Service:
 
     def _moved_already(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
                        held: movesfile.Moves, pairs: list[tuple[str, str]], rewriting: Rewriting) -> None:
-        """`E-MOVES-CONFLICT` before any write for a pair that would write no line, because a `section` line
-        of the moves file already covers every break of its `<from>` (no Citation of it is refused `E-CITE-IDENTITY`
-        at it), when a line covering one of its citations names another target: the line is found by the key the
-        Citation's lineage held where the move covered it (`identity.Verdict.moved`), address, title and body, as
-        `check` keys it (`movesfile.SectionMove.covers`). A pair that writes lines is checked on those lines alone,
-        against every held line (`movesfile.clashes`, in `renumber`): a break another line already covers is not that
-        pair's to answer (AC-278)."""
+        """`E-MOVES-CONFLICT` before any write for a pair that would write no line, because a line of the moves file already
+        answers for its `<from>` (no Citation is refused `E-CITE-IDENTITY` at it), when a `section` line of that Address
+        and of a title that a Citation was asked about (`identity.Verdict.answered`) names another target. A pair that
+        writes lines is checked on those lines alone, against every held line (`movesfile.clashes`, in `renumber`): a question
+        another line already answers is not that pair's (AC-278)."""
         lines = held.section_lines()
         if not any(move.source == source and move.target != target for _, move in lines for source, target in pairs):
             return
         verdicts = self._identity(state, heads, tree, rewriting).verdicts
         for source, target in pairs:
-            if any(verdict.kind == identity.IDENTITY and verdict.citation.address == source
-                   and verdict.broken_at == source for verdict in verdicts):
+            if any(verdict.kind == identity.IDENTITY and verdict.broken_at == source for verdict in verdicts):
                 continue
-            for verdict in verdicts:
-                if verdict.citation.address != source or verdict.moved is None or verdict.moved[0] != source:
-                    continue
-                line = next((line for line, move in lines if move.covers(*verdict.moved) and move.target != target),
-                            None)
-                if line is not None:
-                    raise _moves_conflict(line.number, source, target)
+            answered = {title for verdict in verdicts for address, title in verdict.answered if address == source}
+            line = next((line for line, move in lines if move.source == source and move.source_title in answered
+                         and move.target != target), None)
+            if line is not None:
+                raise _moves_conflict(line.number, source, target)
 
     def _renumber_target(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
                          target: str, adoption: str | None) -> None:
@@ -4619,29 +4575,33 @@ class Service:
 
     def _paired_rewrites(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
                          pairs: list[tuple[str, str]], rewriting: Rewriting
-                         ) -> tuple[list[tuple[Citation, str]], list[movesfile.SectionMove]]:
-        """Each pair's rewrites, every citation of `<from>` refused E-CITE-IDENTITY to `<to>` (none to `-`), and its
+                         ) -> tuple[list[tuple[Citation, str]], dict[movesfile.SectionMove, int]]:
+        """Each pair's rewrites, every citation refused E-CITE-IDENTITY whose section last stood at `<from>` to `<to>` (none to `-`), and its
         moves: per distinct title and body the refused citations' lineages hold at `<from>` when they break, the line
         `<from>`, that title, `<to>`, the title of the node at `<to>` in the working tree (empty for `<from>`'s entry
-        and for `-`), and that body's hash (ADR-6.2); each `<to>` already resolves (`_renumber_target`)."""
+        and for `-`), and that body's hash (ADR-6.2), with how many times it is written (`identity.Verdict.copies`); each `<to>` already resolves (`_renumber_target`)."""
         report = self._identity(state, heads, tree, rewriting)
         verdicts = [verdict for verdict in report.verdicts if not state.in_history(verdict.citation.path)]
         rewrites: list[tuple[Citation, str]] = []
-        records: set[movesfile.SectionMove] = set()
+        records: dict[movesfile.SectionMove, int] = {}
         for source, target in pairs:
             refused = [verdict for verdict in verdicts
-                       if verdict.kind == identity.IDENTITY and verdict.citation.address == source]
+                       if verdict.kind == identity.IDENTITY and verdict.broken_at == source]
+            changed = [] if target == movesfile.DROPPED else [
+                verdict.citation for verdict in refused if verdict.citation.address != target]
+            if source == target and not changed:
+                raise _changes_nothing(source)
             if not refused:
-                raise fail("E-RENUMBER-SOURCE", source, "no citation of this address is refused E-CITE-IDENTITY",
+                raise fail("E-RENUMBER-SOURCE", source, "no citation is refused E-CITE-IDENTITY for a section that last stood at this address",
                            "a citation refused E-CITE-IDENTITY", "none",
                            "list the refused citations: tessr check --tree worktree")
-            if target != movesfile.DROPPED:
-                rewrites.extend((verdict.citation, target) for verdict in refused)
+            rewrites.extend((citation, target) for citation in changed)
             entry = source.split(".", 1)[0]
             title = "" if target in (movesfile.DROPPED, entry) else self._node_title(state, heads, tree, target)
-            records.update(movesfile.SectionMove(source, verdict.broken_from, target, title, verdict.broken_body)
-                           for verdict in refused if verdict.broken_at == source)
-        return sorted(rewrites, key=_location), sorted(records, key=lambda pair: pair.line().encode("utf-8"))
+            for verdict in refused:
+                record = movesfile.SectionMove(source, verdict.broken_from, target, title, verdict.broken_body)
+                records[record] = max(verdict.copies(record), records.get(record, 0))
+        return sorted(rewrites, key=_location), dict(sorted(records.items(), key=lambda pair: pair[0].line().encode("utf-8")))
 
     def _node_title(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
                     address: str) -> str:
@@ -4818,13 +4778,13 @@ class Service:
 
     def confirm(self, addresses: list[str], plan_only: bool) -> dict[str, Any]:
         """`tessr fix confirm <address>… [--plan]` (ADR-6.2). For each Address, in the order given: per distinct
-        (title before the breaking step, title after it, body before it) of its citations refused E-CITE-IDENTITY whose
-        lineage broke at it, with a node there after the step, the line
-        `confirm\t<address>\t<from-title>\t<to-title>\t<body>` (`movesfile.Confirmation`), the node now there being
-        the one its citers meant, renamed; and per distinct (title, body) it holds at the readable boundary of its
-        citations refused E-CITE-HISTORY, the line `confirm\t<address>\t<title>\t<title>\t<body>`. The working tree
-        is judged once; every Address is taken before anything is written, the first that does not resolve or has no
-        citation to take refused `E-CONFIRM-STATE`, and a line that would share its address, title and body with a
+        (title before the step that does not tell, body before it) of its citations refused E-CITE-IDENTITY there, the line
+        `confirm\t<address>\t<from-title>\t<title now>\t<body>` (`movesfile.Confirmation`), the section now there being
+        the one its citers meant; and for its citations refused E-CITE-HISTORY, the line
+        `confirm\t<address>\t<title now>\t<title now>\t<body now>`; each as many times as makes it an answer
+        (`identity.Verdict.copies`). The working tree
+        is judged once; every Address is taken before anything is written, the first that does not resolve, has no
+        citation to take or shares its title with another section refused `E-CONFIRM-STATE`, and a line that would share its address, title and body with a
         `section` or `confirm` line of the file and name another target refused `E-MOVES-CONFLICT`, `--plan` too
         (`movesfile.clashes`). Then each Address's lines, in the UTF-8 byte order of the line, are appended to the
         working tree's moves file in the order the Addresses are given; no ledger is written and no remote is needed.
@@ -4839,7 +4799,8 @@ class Service:
         heads = self._judged_view(state, tree)
         report = None
         held = movesfile.read(tree, state.as_declared).through(lambda: drafts.granted_all(state, heads))
-        taken: list[tuple[str, Registry | GlobalRegistry, list[movesfile.Confirmation]]] = []
+        taken: list[tuple[str, Registry | GlobalRegistry]] = []
+        lines: list[str] = []
         for address in addresses:
             try:
                 registry = self._resolve_in(state, heads, tree, address)
@@ -4848,16 +4809,20 @@ class Service:
                            "an address that resolves, with citations refused E-CITE-IDENTITY or E-CITE-HISTORY",
                            exc.diagnostics[0].code, f"rewrite it to the section's new address: tessr fix renumber --plan {operand(address)}=<its new address>") from exc
             report = report if report is not None else self._identity(state, heads, tree)
-            records = sorted({movesfile.Confirmation(address, verdict.broken_from, verdict.broken_to,
-                                                     verdict.broken_body)
-                              for verdict in report.verdicts
-                              if verdict.kind in (identity.IDENTITY, identity.HISTORY)
-                              and verdict.citation.address == address and verdict.broken_at == address
-                              and verdict.broken_to is not None},
-                             key=lambda record: record.line().encode("utf-8"))
+            asked = [verdict for verdict in report.verdicts if verdict.kind in (identity.IDENTITY, identity.HISTORY)
+                     and verdict.broken_at == address and verdict.broken_to is not None]
+            shared = next((verdict for verdict in asked if verdict.namesakes), None)
+            if shared is not None:
+                raise fail("E-CONFIRM-STATE", address, f"another section of the page has the title {literal(shared.broken_to)} too, "
+                           "so no answer tells the two apart", "a title that one section has", ", ".join(shared.namesakes),
+                           f"{identity.another_title(shared.namesakes)}, then: tessr fix confirm {operand(address)}")
+            records: dict[movesfile.Confirmation, int] = {}
+            for verdict in asked:
+                record = movesfile.Confirmation(address, verdict.broken_from, verdict.broken_to, verdict.broken_body)
+                records[record] = max(verdict.copies(record), records.get(record, 0))
             if not records:
                 raise fail("E-CONFIRM-STATE", address,
-                           "no citation of this address is refused E-CITE-IDENTITY or E-CITE-HISTORY",
+                           "no citation is refused E-CITE-IDENTITY or E-CITE-HISTORY for a section that last stood at this address",
                            "a citation refused E-CITE-IDENTITY or E-CITE-HISTORY at this address", "none",
                            "nothing to confirm; list the refused citations: tessr check --tree worktree")
             for record in records:
@@ -4865,24 +4830,13 @@ class Service:
                 if clash is not None:
                     raise _moves_conflict(clash.number, address, f'{address} titled {literal(record.target_title)}',
                                           "confirm")
-            taken.append((address, registry, records))
-        lines = [record.line() for _, _, records in taken for record in records]
-        confirming = {address for address, _, _ in taken}
-
-        def confirmed(verdict: identity.Verdict) -> bool:
-            return verdict.kind == identity.RESOLVES or verdict.kind == identity.IDENTITY \
-                and verdict.citation.address in confirming and verdict.broken_at == verdict.citation.address \
-                and verdict.broken_to is not None
-
-        landing = [item for item in self._branch_landing(state, heads, tree, confirmed)
-                   if item["address"] in confirming and item["kind"] == "confirm"]
-        lines = list(dict.fromkeys([*lines, *(item["line"] + "\n" for address, _, _ in taken for item in landing
-                                              if item["address"] == address)]))
-        self._refuse_clash(held, lines, lambda: drafts.granted_all(state, heads), "confirm")
+            taken.append((address, registry))
+            lines += sorted((record.line() for record, times in records.items() for _ in range(times)),
+                            key=lambda line: line.encode("utf-8"))
         if not plan_only:
             self._append_moves(lines)
         return {"plan": plan_only,
-                "addresses": [{"address": address, "registry": registry.key} for address, registry, _ in taken],
+                "addresses": [{"address": address, "registry": registry.key} for address, registry in taken],
                 "lines": [line.rstrip("\n") for line in lines],
                 **({"configuration": configuration} if plan_only else {})}
 
@@ -6969,15 +6923,8 @@ class Service:
                            "no file at the entry path", "an existing file", "move the existing file away")
         return {"id": entry_id, "number": None, "address": entry_id, "path": path, "provisional": True}
 
-    def _unheld_moves(self, lines: list[str]) -> list[str]:
-        """The lines of `lines` (each ending in LF) the working tree's moves file does not hold, once each, in order:
-        what `_append_moves` would append (`migrate --plan` prints them, its apply writes them)."""
-        held = set((ownfiles.held(self.worktree, movesfile.MOVES_FILE) or b"").split(b"\n"))
-        return [line for line in dict.fromkeys(lines) if line.encode("utf-8").rstrip(b"\n") not in held]
-
     def _append_moves(self, lines: list[str]) -> list[str]:
-        """Append `lines` to the working tree's moves file, creating it, and `.tessera/`, when absent; a line
-        it holds already is not written twice. Every command that writes the moves file writes it here, so the one
+        """Append `lines` to the working tree's moves file (`movesfile.appended`), creating it, and `.tessera/`, when absent. Every command that writes the moves file writes it here, so the one
         that creates it also writes `.tessera/.gitattributes` holding `moves merge=union` (ADR-6.2), unless a file is
         at that path already: an existing one is never rewritten, and git's own attribute precedence decides.
         Answers the paths it wrote beside the moves file, for a command that lists what it wrote: that attributes
@@ -7288,7 +7235,7 @@ class Service:
                 written |= {movesfile.MOVES_FILE, *self._append_moves([movesfile.relink_line(item["id"], item["path"])
                                                                        for item in relinks])}
             if landing:
-                written |= {movesfile.MOVES_FILE, *self._append_moves([item["line"] + "\n" for item in landing])}
+                written |= {movesfile.MOVES_FILE, *self._append_moves(list(dict.fromkeys(item["line"] + "\n" for item in landing)))}
             moves, removed = self._record_moves(state), self._record_removals(state)
             deleted = self._delete_recorded_relinks(state) + self._delete_inert(state)
             if deleted:
@@ -10406,7 +10353,7 @@ class Service:
         others = sorted((path for path in after if path not in documents),
                         key=lambda path: path.encode("utf-8", "surrogateescape"))
         touched = [*documents, *others]
-        moves = self._unheld_moves([move.line() for change in changes.values() for move in change.sections])
+        moves = list(dict.fromkeys(move.line() for change in changes.values() for move in change.sections))
         dirty = self._refuse_dirty([*touched, *([movesfile.MOVES_FILE] if moves else [])],
                                    MIGRATE_DIRTY.format(key=operand(key)), plan_only)
         diff = "".join(migration.unified(path, before[path], after[path]) for path in touched)

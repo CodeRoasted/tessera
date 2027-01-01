@@ -82,20 +82,21 @@ slug changes no existing Citation. On a list item the Anchor comes first: `- {#j
 
 ## 4. When a cited heading is reworded or moved
 
-A Citation of a section means the section it named when its line was written. Tessera follows a section's title and
-its place. Rewriting the text under the same title changes nothing, and a section nobody cites is never judged.
+A Citation of a section means the title that stood there when you wrote it. If that title is elsewhere in the page,
+`tessr fix` follows it. If the title is new, or the page holds it several times, you are asked. Rewriting the text under
+the same title changes nothing, and a section nobody cites is never judged.
 
-When Tessera can follow the change, each Citation left behind is refused with its new Address. Here the heading
-"Decision" becomes "What we decided", and its text stays:
+When the title is elsewhere, each Citation left behind is refused with its new Address. Here the section "Decision" goes
+under a new heading, "Outcome":
 
 <!-- replay
-sed -i.orig 's/^## Decision$/## What we decided/' docs/decisions/DEC-1.md && rm docs/decisions/DEC-1.md.orig
+printf '# DEC-1 — Use Postgres\n\n## Outcome\n\n### Decision\n\n- Store jobs in Postgres.\n- Keep one database per service.\n' > docs/decisions/DEC-1.md
 -->
 <!-- replay: shows tessr check 2>&1 | grep -A1 E-CITE-STALE -->
 
 ```
 $ tessr check 2>&1 | grep -A1 E-CITE-STALE
-tessr: error[E-CITE-STALE]: docs/decisions/DEC-2.md:3:48: DEC-1.decision cites "Decision", which your change renames in place to "What we decided" at DEC-1.what-we-decided; expected DEC-1.what-we-decided, found DEC-1.decision.
+tessr: error[E-CITE-STALE]: docs/decisions/DEC-2.md:3:48: DEC-1.decision cites "Decision", which your change moves to DEC-1.outcome.decision; expected DEC-1.outcome.decision, found DEC-1.decision.
   next: tessr fix
 ```
 
@@ -113,15 +114,16 @@ a row added with a repair. `tessr check` then asks, and `tessr fix` leaves the l
 answer all the rows it counts in one edit. Anchored items avoid the question.
 
 `tessr check` compares your files with your last commit, and sees nothing of what you did in between. So make one
-change, run `tessr fix`, and commit before the next one: two changes in one commit can read as another one, with nothing
-said.
+change, run `tessr fix`, and commit before the next one. If another section takes the title of the cited one in the same
+commit, or in the same merge, of a branch into `main` or of `main` into your branch, the Citation goes with the title, and
+nothing is said.
 
-When Tessera cannot follow the change, because you changed the heading and the text in one go, or deleted the section,
-you say what happened. Here the heading is reworded and its first item rewritten in the same change:
+When nothing has that title any more, because you reworded the heading or deleted the section, you say what happened.
+Here the heading "Decision" becomes "Storage":
 
 <!-- replay
 git checkout -q -- docs
-sed -i.orig -e 's/^## Decision$/## Storage/' -e 's/^- Store jobs in Postgres.$/- Store every job in Postgres./' docs/decisions/DEC-1.md && rm docs/decisions/DEC-1.md.orig
+sed -i.orig 's/^## Decision$/## Storage/' docs/decisions/DEC-1.md && rm docs/decisions/DEC-1.md.orig
 -->
 <!-- replay: shows tessr check 2>&1 | grep -A1 E-CITE-IDENTITY -->
 
@@ -133,8 +135,8 @@ tessr: error[E-CITE-IDENTITY]: docs/decisions/DEC-2.md:3:48: DEC-1.decision cite
 
 | What happened | Command |
 |---|---|
-| the section moved, was renamed and rewritten, or was split | `tessr fix renumber --plan <from>=<to>`, then the same without `--plan` |
-| the section kept its Address, by an Anchor or a declared label, and was rewritten | `tessr fix confirm --plan <address>`, then the same without `--plan` |
+| the section has a new Address and a new title, or was split | `tessr fix renumber --plan <from>=<to>`, then the same without `--plan` |
+| the section kept its Address, and has a new title | `tessr fix confirm <address>` |
 | it was dropped on purpose | `tessr fix renumber <from>=-`; each Citation of it is then refused until its author cites something else |
 
 Here the section is the same one, under a new heading:
@@ -161,10 +163,6 @@ stamp: worktree ce7697570146, 4 paths differ (4e83be071d35) · default branch ce
 Stage what the commands wrote, `.tessera/moves` included, and commit it with your change. When another branch that still
 cites the old Address merges yours, the check refuses those citations. If git found no conflict, the refusal comes after
 the merge. Run `tessr fix` there.
-
-On a branch, a merge or a squash lands your commits as one step. `tessr fix confirm` writes the line that step needs
-beside its own, and when a section your branch renamed needs one, `tessr check --tree staged` prints a
-`notice[move]` whose `next:` is `tessr sync`, which writes it (UGD-8.3.4).
 
 ## 5. Citing another repository
 

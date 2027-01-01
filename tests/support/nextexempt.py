@@ -55,7 +55,6 @@ EXEMPTIONS = {
  @ citations/check.py: error = segment; remedy = entry.entry_id; padded_error = segments | lookalike.address;
    width_error = segments; next = address | self.entry_id; _section_error = citation.address;
    from_error = entry_id; former_error = address | new; draft_error = citation.address[len(head):] | final
- @ citations/identity.py: _broken = address; _before_boundary = address
  @ citations/released.py: choice_next = address; _adoption = entry.entry_id
  @ citations/resolution.py: _resolve_global = parsed.entry_id; _addressed = node[0] | entry_id
  @ citations/rewritten.py: next = self.address; _then = self.address; _now = self.address
@@ -79,7 +78,7 @@ EXEMPTIONS = {
  @ citations/rewritten.py: short = commit[:12]
  @ citations/scopes.py: _newer = view.tip[:TIP_HEX]; addressed = view.tip[:TIP_HEX]
  @ config/config.py: clear_taken = cleared[:12]
- @ doors/cli.py: unread_notice = unread['was'][:12]; alike_notices = commit[:12]; rewrite_notices = item['was'][:12];
+ @ doors/cli.py: alike_notices = commit[:12]; rewrite_notices = item['was'][:12];
    passed_lines = head
  @ engine/service.py: refusal = found.removed[number]; _identity_unreadable = self.git.refs(ref)[ref]; _as_granting =
    draft.lacking[0][:12]; _restore = plan['digest']; _validation_plan = planned['digest']; _unbound_refusal = last.text.strip()[:12]

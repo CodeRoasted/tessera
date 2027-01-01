@@ -114,13 +114,13 @@ See: [which moves Tessera follows](../../../../docs/user-guide/009-moving-replac
 
 ## 14. I reworded a heading that other documents cite
 
-Their citations are refused, and each refusal names the section's new Address. `tessr fix` rewrites them for you: look at what it would write first, then commit the rewritten files with your heading.
+Their citations are refused, and Tessera asks what became of the section. Name its new Address: the citations are rewritten, and the move is recorded for every branch. Commit both with your heading. Where an Anchor or a declared label keeps the Address, record that the section is the same with `tessr fix confirm`.
 
 ```sh
-tessr fix --plan
+tessr fix renumber <from>=<to>
 ```
 
-See: [rewriting citations, and rewording a cited heading](../../../../docs/user-guide/008-citing.md#4-when-a-cited-heading-is-reworded-or-moved), [writing every repair a finding names](../examples/EX-020-tessr-fix.md#2-write-every-repair-a-finding-names).
+See: [rewriting citations, and rewording a cited heading](../../../../docs/user-guide/008-citing.md#4-when-a-cited-heading-is-reworded-or-moved), [confirming a renamed section](../examples/EX-022-tessr-fix-confirm.md).
 
 ## 15. I want a section's Address to hold whatever its heading says
 
@@ -130,7 +130,7 @@ See: [keeping an Address when its heading changes: anchors](../../../../docs/use
 
 ## 16. I moved or renumbered the sections of a document that others cite
 
-A heading moved under the same parent, its text unchanged, keeps its Address: there is nothing to do. For what did change place, `tessr fix` rewrites the citations it can, and `tessr fix renumber` takes the rest: you tell it where each section went, and it records the move for every branch.
+A heading moved under the same parent, its title unchanged, keeps its Address: there is nothing to do. For what did change place, `tessr fix` rewrites the citations it can, and `tessr fix renumber` takes the rest: you tell it where each section went, and it records the move for every branch.
 
 See: [the verdict for each case](../../../../docs/user-guide-depth/008-citing-in-depth.md#3-identity-of-cited-sections), [rewriting each Citation of a section that moved](../examples/EX-021-tessr-fix-renumber.md#2-rewrite-each-citation-of-a-section-that-moved-and-record-the-move), [rewriting citations, and the Moves file](../../../../docs/user-guide/008-citing.md#4-when-a-cited-heading-is-reworded-or-moved).
 
