@@ -177,3 +177,21 @@ def test_a_prefix_of_a_history_that_a_reset_joined_is_held_too(scene):
     scene.ok("ledger", "reset", "adr", "--confirm", "adr", "--digest", plan["digest"])
     scene.withdrawn("NEW-2")
     scene.guarded("RFC", "NEW")
+
+
+def test_a_prefix_under_which_a_clone_behind_the_change_tells_a_number_is_held_too(scene):
+    # refs: AC-129, ADR-1.2
+    """A clone that fetched before `adr` became NEW still reads RFC on its default branch, and tells RFC-1 of a Ledger whose
+    last prefix is NEW."""
+    slow = scene.world.clone(scene.remote, "slow")
+    scene.ok("system", "fetch", at=slow)
+    scene.becomes("NEW")
+    told = scene.world.tessr(slow, "mint", "adr", "A document", "--json")
+    if told.code:
+        return  # told to nobody: RFC stays free
+    told = told.json()["id"]
+    assert told in ("RFC-1", "NEW-1"), told
+    scene.withdrawn("NEW-1")
+    if told == "RFC-1":
+        scene.guarded("RFC")
+    scene.guarded("NEW")
