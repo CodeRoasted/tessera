@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from typing import NamedTuple
 
 from support import titlemodel as model
-from support.titlemodel import ASKED, SILENT, STALE, Answer, Bounds, Commit, Doc, Line, Record, Sec, State, Tree
+from support.titlemodel import ASKED, SILENT, STALE, Bounds, Commit, Doc, Line, Record, Sec, State, Tree
 
 BOTH = (0, 1)
 
