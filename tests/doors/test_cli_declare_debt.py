@@ -8,6 +8,7 @@ import tomllib
 from itertools import combinations, product
 from pathlib import Path
 
+from support.asked import question
 from support.check import shim
 from support.terminal import POSIX_ONLY, Asked
 from support.world import run_bounded, write_lf
@@ -238,9 +239,8 @@ def test_ac395_a_debt_file_inside_the_declared_folder_is_named_after_what_is_kep
     clone = declaring_clone(world, tmp_path, "inside", remote)
     plan = world.tessr(clone, *DECLARE, "--plan")
     lines = plan.out.splitlines()
-    candidate = ("docs/specs/auth.md is a candidate of registry specs that debt does not cover, so every commit that "
-                 "changes it is refused; if it is a record, adopt it once the declaration lands: tessr adopt "
-                 "docs/specs/auth.md --plan; if it is not: exclude it in registries.specs.storage.exclude")
+    candidate = ("docs/specs/auth.md has no number in specs, and debt does not cover that; "
+                 + question("specs", "docs/specs/auth.md", "auth.md", refused=False, landed=False))
     folders = "  by folder: root files 1, docs/guides 1, docs/specs 1"
     assert plan.code == 0 and folders in lines and lines[lines.index(folders) + 1] == candidate, plan.out + plan.err
 

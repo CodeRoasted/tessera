@@ -192,9 +192,9 @@ def test_ac392_a_copy_is_no_move(world, tmp_path):
     relisted(clone, 'debt = ["a.md", "docs/b.md"]\n')
     world.git(clone, "add", "-A")
     payload = world.tessr(clone, "check", "--tree", "staged", "--json").json()
-    assert ("E-LINK-TARGET", "docs/b.md") in [(item["code"], debt_path(item)) for item in payload["errors"]], \
-        f"a file copied, its old path kept, takes no debt: {payload['errors']}"
-    assert sorted(debt_path(item) for item in payload["debt"]) == ["a.md", "b.md"], payload["debt"]
+    assert [(item["code"], debt_path(item)) for item in payload["errors"]] == [("E-LINK-TARGET", "b.md")], \
+        f"the file that the tree lists no more is no debt, whatever copy it has: {payload['errors']}"
+    assert sorted(debt_path(item) for item in payload["debt"]) == ["a.md", "docs/b.md"], payload["debt"]
 
 
 def test_ac392_a_configuration_change_under_changed_judges_every_debt_file(world, tmp_path):

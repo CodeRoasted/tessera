@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import told
 from support.terminal import POSIX_ONLY, Asked
 from support.world import World, write_lf
 
@@ -106,7 +107,7 @@ def test_ac366_init_asks_which_file_is_the_record(world):
 def test_a_debt_declared_beside_unnumbered_candidates_judges_the_default_branch(world):
     """rust-lang/rfcs's day one: the declaration lists a folder as debt, and two files of it state no number; the
     debt's growth judges the commit before the configuration, which holds none, and the judgement of the Default
-    branch answers its findings, never `E-ENGINE-INTERNAL`."""
+    branch tells them, never `E-ENGINE-INTERNAL`."""
     clone = clone_of(world, {**{path: text for path, text in TEXT.items() if "0003-" not in path},
                              "text/0005-five.md": "# Five\n\nSee RFC-99.\n"}, "debt")
     declared = world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC")
@@ -115,8 +116,9 @@ def test_a_debt_declared_beside_unnumbered_candidates_judges_the_default_branch(
     world.git(clone, "push", "-q", "origin", "main")
     assert world.tessr(clone, "setup", "converge").code == 0
     judged = world.tessr(clone, "check", "--tree", "default", "--json")
-    assert judged.code == 1 and "E-ENGINE-INTERNAL" not in judged.out, judged.out
-    assert {error["code"] for error in judged.json()["errors"]} == {"E-ENTRY-UNREGISTERED"}, judged.out
+    assert judged.code == 0 and "E-ENGINE-INTERNAL" not in judged.out, judged.out
+    answer = judged.json()
+    assert answer.get("errors", []) == [] and len(told(answer)) == 2, judged.out
 
 
 COUNCIL = {"text/0001-one.md": "# One\n", "text/0002-two.md": "# Two\n", "text/0003-council.md": "# Council\n",
