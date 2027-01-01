@@ -342,9 +342,7 @@ def test_ac129_an_undeclared_ledger_that_gave_no_number_guards_no_prefix(world):
     assert world.remote_refs(remote)["refs/tessera/alloc/idle"] == idle, "the empty Ledger stands as it was"
 
 
-@pytest.mark.parametrize("arrives", ["fetch", pytest.param("push", marks=pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="a hole of the contract (ADR-1.2): each Ledger is a ref of its own, so no "
-    "lease covers both, and nothing reads the other Ledgers once the push has landed"))])
+@pytest.mark.parametrize("arrives", ["fetch", "push"])
 def test_a_clone_that_still_declares_an_empty_ledger_gives_no_number_under_the_prefix_another_took(world, arrives):
     # refs: AC-129, AC-130
     """`adr` takes `IDL` and gives IDL-1 just before the clone that still declares `idle` fetches, or just before it

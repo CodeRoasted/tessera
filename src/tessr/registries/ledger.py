@@ -78,7 +78,7 @@ from typing import ParamSpec, TypeVar
 from ..config.declare import PREFIX as _PREFIX
 from ..documents.address import parse as parse_address
 from ..foundation import deal
-from ..foundation.errors import TesseraError, fail, operand, plain
+from ..foundation.errors import TesseraError, fail, in_next, operand, plain
 from ..foundation.gitio import END_OF_OPTIONS, Git, failed, kept_property, named_lines, recorded_parents, remembered
 from ..foundation.numbers import number_of
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
@@ -1228,37 +1228,27 @@ _OWNED: dict[tuple[str, str], frozenset[str]] = {}
 def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     """The prefixes the ledger whose head is `head` owns (ADR-1.2): each that is the last line of its `prefixes` file
     at a commit of its first-parent chain whose `op` first records a number, minted or adopted; a number recorded
-    before the ledger records any prefix counts under the first prefix it records. Ownership is history: a head's
-    answer in one object view never changes, so each is walked once per process."""
+    before the ledger records any prefix counts under the first prefix it records, and one that the act that gave it released
+    makes no owner. Ownership is history: a head's answer in one object view never changes, so each is walked once per
+    process."""
     slot = (git.view().digest, head)
     if slot in _OWNED:
         return _OWNED[slot]
     commits = git.check("rev-list", "--first-parent", "--reverse", head).text.split()
     found = git.read_paths([f"{commit}:{name}" for commit in commits for name in ("prefixes", "op")])
-    seen: set[str] = set()
-    owned: set[str] = set()
+    under: dict[str, str | None] = {}
     first: str | None = None
-    early = False
     for commit in commits:
         prefixes = [line for line in (found[f"{commit}:prefixes"] or b"").decode("utf-8", "replace").splitlines() if line]
-        if prefixes and first is None:
-            first = prefixes[0]
-        recorded = set()
-        for line in (found[f"{commit}:op"] or b"").decode("utf-8", "replace").splitlines():
-            verb, _, rest = line.partition(" ")
-            if verb == "mint":
-                recorded.add(rest.partition(" ")[0])
-            elif verb == "adopt":
-                recorded.update(rest.split())
-        if recorded - seen:
-            if prefixes:
-                owned.add(prefixes[-1])
-            else:
-                early = True
-        seen |= recorded
-    if early and first is not None:
-        owned.add(first)
-    answer = frozenset(owned)
+        first = first or next(iter(prefixes), None)
+        ops = (found[f"{commit}:op"] or b"").decode("utf-8", "replace").splitlines()
+        reset = bool(ops) and ops[0].startswith("reset ")
+        for verb, _, rest in (line.partition(" ") for line in ops):
+            if verb == "release" and not reset:
+                under.pop(rest, None)
+            for number in rest.split(" ")[:1] if verb == "mint" else rest.split() if verb == "adopt" else ():
+                under.setdefault(number, prefixes[-1] if prefixes else None)
+    answer = frozenset({prefix or first for prefix in under.values()} - {None})
     if not failed():
         if len(_OWNED) >= _RECORDED_KEPT:
             _OWNED.clear()
@@ -1618,7 +1608,7 @@ class Unread:
         message, expected = (("the ref does not hold the witness of a clear", "a witness commit") if self.ref == CLEARED_REF else
                              ("the floor ref does not hold a floor commit", f"a floor commit whose `prefix` file names {prefix}"))
         return fail("E-ALLOC-REGRESSION", self.ref, message, expected, self.commit,
-                    f"restore {self.ref} to its last commit, by a push")
+                    f"restore {in_next(self.ref, 'the ref named above')} to its last commit, by a push")
 
 
 Count = int | Unread | None

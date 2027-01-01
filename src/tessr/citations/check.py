@@ -86,7 +86,7 @@ from ..registries.adoption import (adoptable_unregistered, moved_documents, take
 from ..registries.allocator import LedgerLost
 from ..registries.granting import Given, Places, Removal, following
 from ..registries.converge import (Evidence, Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
-                                   prefix_guards, prefix_refusals, removal_next, absent_evidence,
+                                   prefix_refusals, removal_next, absent_evidence,
                                    absent_refusal, grantless_projection, landed_instead, never_granted)
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
@@ -1573,10 +1573,9 @@ def landed_evidences(git: Git, index: DerivedIndex, state: DesiredState, view: L
     one may be missing (`absent_evidence`, ADR-2.2); none of a Registry whose prefix another Ledger guards."""
     if state.coordinate is None:
         return {}
-    guarded = prefix_guards(git, state, view.refs)
     found = {key: absent_evidence(git, index, state, registry, view.records)
              for key, registry in state.registries.items()
-             if key not in view.refs and prefix_error(key, registry.prefix, guarded) is None}
+             if key not in view.refs and prefix_error(git, state, view.refs, key, registry.prefix) is None}
     return {key: evidence for key, evidence in found.items() if evidence is not None}
 
 
@@ -1653,10 +1652,9 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     evidences = landed_evidences(git, index, state, view) if projecting and not drafting else {}
     drafts_acts = projecting and (state.draft_all or moves.drafting or tree.kind in ("worktree", "index")
                                   and moving.head_line(git) is not None)
-    guarded = prefix_guards(git, state, view.refs) if projecting else {}
     for key in absent if projecting else ():
         registry = state.registries[key]
-        refusal = prefix_error(key, registry.prefix, guarded)
+        refusal = prefix_error(git, state, view.refs, key, registry.prefix)
         if refusal is not None:
             undecided[key] = _refusal(refusal)
             continue

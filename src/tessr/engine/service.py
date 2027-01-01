@@ -5687,17 +5687,17 @@ class Service:
                 allocator = self.allocator(state)
                 allocator.gives()
                 first = self._mint_first(state, allocator, groups, requests, owners, renders, outcomes)
-                if first is not None:
-                    for key, refusal in first.below.items():
-                        for index in groups[key]:
-                            outcomes[index] = refusal
-                    groups = {key: indices for key, indices in groups.items()
-                              if key not in first.won and key not in first.below}
-                if groups:
-                    try:
+                try:
+                    if first is not None:
+                        for key, refusal in first.below.items():
+                            for index in groups[key]:
+                                outcomes[index] = refusal
+                        groups = {key: indices for key, indices in groups.items()
+                                  if key not in first.won and key not in first.below}
+                    if groups:
                         self._grant(state, allocator, groups, requests, owners, renders, outcomes, first, named)
-                    finally:
-                        allocator.release()
+                finally:
+                    allocator.release()
         except ConvergenceRefusal as refused:
             exc = refused if refused.registry in named else _afar(refused)
             for index in range(len(requests)):

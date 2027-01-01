@@ -48,11 +48,7 @@ def same_prefix(world, a, purge):
     return ["PLN-3", "PLN-4"]
 
 
-DROPPED = pytest.mark.xfail(strict=True, raises=AssertionError, reason="a hole of the contract (ADR-13.2): a purge's line covers "
-                            "any mark of its key at or below its counter, even one of a later Ledger under another prefix")
-
-
-@pytest.mark.parametrize("again", [undone, pytest.param(other_prefix, marks=DROPPED), same_prefix])
+@pytest.mark.parametrize("again", [undone, other_prefix, same_prefix])
 def test_a_ledger_rewound_after_a_purge_of_an_earlier_one_repeats_no_number_to_a_clone_that_saw_past_it(world, again):
     # refs: AC-130
     """ADR-13.2: a record covers the marks of the Ledger that it ended, never those of a Ledger that began after it. A mint

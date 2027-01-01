@@ -442,11 +442,12 @@ git commit -q -a -m "Declare records" && git push -q origin main
 ```
 $ tessr setup converge  # exits 1
 tessr: error[E-CONVERGE-PREFIX]: registries.records.prefix: the prefix DEC is recorded by the registry decisions, no longer declared, whose ledger refs/tessera/alloc/decisions granted its ids; expected a prefix no other ledger records, found prefix = "DEC" under registries.records.
-  next: if it is that registry: declare it again in [registries.decisions]; if nothing cites that ledger's ids: tessr ledger purge decisions --plan; if something does: choose another prefix
+  next: if it is that registry: declare it again in [registries.decisions]; if not: choose another prefix
 ```
 
-The same guard covers every prefix another Ledger records. That includes the Global registry's prefix and the former
-prefixes of a declared Registry. It also covers a Ledger that owns no number: the refusal then ends `granted no number`.
+The same guard covers every prefix under which another Ledger gave a number. That includes the Global registry's prefix
+and the former prefixes of a declared Registry. A Ledger that gave no number guards nothing: a Registry declared with the
+wrong prefix or folder can be declared again under another key.
 A Registry may switch back to one of its own former prefixes. The prefix of a Registry no longer declared stays taken:
 give a new Registry another one.
 

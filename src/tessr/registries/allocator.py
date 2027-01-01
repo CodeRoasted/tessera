@@ -288,7 +288,7 @@ class First:
     heads: dict[str, str]
     started: float
     landing: Landing
-    below: dict[str, LandedAbove]
+    below: dict[str, TesseraError]
 
 
 WON, LOST, REFUSED = "won", "lost", "refused"
@@ -472,6 +472,8 @@ class Allocator:
         self._heads: dict[str, ledger.LedgerHead] = {}
         self._given: dict[str, Act] = {}
         self._unsettled: dict[str, list[tuple[str, str | None]]] = {}
+        self._barred: set[str] = set()
+        """The commits of this write whose grant was refused its prefix on its read-back (`_guarded`)."""
         self._kept: dict[str, dict[str, int]] = {}
         self._releasing: dict[str, tuple[list[int], str]] = {}
         self._listing: dict[str, str] | None = None
@@ -1248,14 +1250,21 @@ class Allocator:
         heads = self.fetch()
         return heads, refused(heads)
 
-    def _overtaken(self, commits: dict[str, tuple[str, str]], heads: dict[str, str]) -> dict[str, LandedAbove]:
+    def _overtaken(self, commits: dict[str, tuple[str, str]], heads: dict[str, str]) -> dict[str, TesseraError]:
         """The refusal of each grant that its read-back `heads` shows given to nobody (ADR-2.2, *Every grant compares again
         on its read-back*): of `commits`, by key, the commit that landed with the head it was built on, those that gave a
-        number (`child`) and that a name or a number of the default branch overtakes (`stands`). A remote lists its
+        number (`child`) under a prefix that another Ledger guards (`_guarded`), or that a name or a number of the default
+        branch overtakes (`stands`). A remote lists its
         branches before the refs of Tessera, so the Ledger that read-back brings holds each number its default branch
         shows, where nothing was lost."""
-        below: dict[str, LandedAbove] = {}
+        below: dict[str, TesseraError] = {}
         for key, (commit, parent) in commits.items():
+            if commit in self._given and (guarded := self._guarded(key, parent, heads)) is not None:
+                self._barred.add(commit)
+                self._unsettled.setdefault(key, []).append((commit, parent))
+                self._heads.pop(heads[key], None)
+                below[key] = guarded
+                continue
             act = self._given.pop(commit, None)
             landed = self._landed(key) if act is not None else None
             if landed is None:
@@ -1271,6 +1280,17 @@ class Allocator:
             below[key] = LandedAbove(self.landings.refusal(key, self.counter(registry, self._read_head(key, parent)), number,
                                                            act.given.places.get(number)), settled=True)
         return below
+
+    def _guarded(self, key: str, parent: str, heads: dict[str, str]) -> TesseraError | None:
+        """The refusal of a grant built on `parent` under a prefix that another Ledger of its read-back `heads` guards
+        (ADR-1.2, *The read-back judges the prefix again*): that Ledger may have given its first number since the view this
+        grant was built on."""
+        from .converge import prefix_error
+
+        names = self.state.names
+        prefix, table = (names.prefix, "global") if names is not None and key == names.key else (
+            self.state.registries[key].prefix, None)
+        return prefix_error(self.git, self.state, {**heads, key: parent}, key, prefix, table)
 
     def _remote_error(self, message: str, stderr: bytes):
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",
@@ -1612,13 +1632,16 @@ class Allocator:
         """The numbers that `commit`, which landed on `parent`, gave and that a counter on record holds, as the read-back shows
         the records (ADR-2.2, *A grant counts from the greatest counter on record*): a floor or a clear's witness may have
         come since the view it was built on, which a mint that pushes first never fetched. A number the counter gave is
-        taken at or below either; one a document states, at or below the floor alone, as an adoption refuses it."""
+        taken at or below either; one a document states, at or below the floor alone, as an adoption refuses it; each one where
+        the grant was refused its prefix (`_guarded`)."""
         act = self._given.get(commit)
         registry = self.state.registries.get(key) or self.state.names
         if act is None or parent is None or registry is None or registry.key != key:
             return []
         counter = self.counter(registry, self._read_head(key, parent))
         given = act.given
+        if commit in self._barred:
+            return list(given.places)
         floor = self.floor_counter(registry.prefix) if given.claimed else None
         return [number for number in given.places
                 if (number <= counter if number not in given.claimed else floor is not None and number <= floor)]
