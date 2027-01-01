@@ -1,7 +1,7 @@
 """`tessr registry move` and the citation patterns (UGD-7.1): `citations.history` patterns under the old path are
-rewritten as `citations.exclude` ones are; no
-pattern, rewritten or not, may match after the move a file it did not match before (`E-MOVE-PATTERN`, and
-`E-CHECK-RELOCATE` on a relocation's tree); a pattern that stops matching a moved file at its new path, not under
+rewritten as `citations.exclude` ones are; the command
+writes no pattern that matches after the move a file it did not match before (`E-MOVE-PATTERN`), and `check` of a
+relocation made by hand tells such a pattern with its files (ADR-8.2); a pattern that stops matching a moved file at its new path, not under
 the old path or naming a file `--template` renames (AC-247), is listed with its value after the move."""
 
 from __future__ import annotations
@@ -48,6 +48,11 @@ def repo_with(world, citations: str, files: dict[str, str], exclude: str = '"not
                            adopt=("docs/dec",))
 
 
+def told_by(checked) -> list[tuple[str, str, list[str]]]:
+    """The key, the change and the files of each part that `check --json` says the change stops judging."""
+    return [(part["key"], part["change"], part["files"]) for part in checked.json()["configuration"]["loosens"]]
+
+
 @pytest.mark.parametrize(("declared", "expected"), RECORDS)
 def test_move_rewrites_record_patterns_and_the_records_stay_records(world, declared, expected):
     repo = repo_with(world, declared, {**ENTRIES, **NOTES})
@@ -81,7 +86,8 @@ def test_a_pattern_that_would_match_more_refuses_the_move_writing_nothing(world,
         assert world.git(repo, "status", "--porcelain") == status, f"{mode} wrote"
 
 
-def test_a_relocation_commit_whose_rewritten_pattern_widens_is_refused_by_check(world):
+def test_a_relocation_commit_whose_rewritten_pattern_widens_is_told_by_check(world):
+    # refs: AC-draft-2b4b1f-1, ADR-8.2
     repo = repo_with(world, '\n[citations]\nexclude = ["docs/dec/**"]\n', {**ENTRIES, "archive/other.md": "# Other\n"})
     for name in ENTRIES:
         world.git(repo, "mv", name, name.replace("docs/dec/", "archive/"))
@@ -91,10 +97,8 @@ def test_a_relocation_commit_whose_rewritten_pattern_widens_is_refused_by_check(
     world.git(repo, "checkout", "-q", "-b", "relocate")
     world.git(repo, "commit", "-q", "-m", "a relocation by hand")
     checked = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert checked.code == 1, f"expected a refusal\n{checked.out}{checked.err}"
-    errors = checked.json()["errors"]
-    assert [error["code"] for error in errors] == ["E-CHECK-RELOCATE"], errors
-    assert "citations.exclude so that archive/** matches archive/other.md" in errors[0]["message"], errors[0]
+    assert (checked.code, told_by(checked)) == (0, [("citations.exclude", ": archive/**", ["archive/other.md"])]), \
+        checked.out + checked.err
 
 
 def test_a_pattern_not_under_the_old_path_that_stops_matching_is_listed_not_rewritten(world):
@@ -160,12 +164,13 @@ def test_ac247_a_pattern_a_renamed_file_leaves_is_listed_with_its_value_after_th
     assert checked.json()["configuration"].get("relocates") == ["adr"], checked.json()["configuration"]
 
 
-def ac247_repo(world, citations: str, files: dict[str, str], template: str = "{n:04}-{title}.md") -> Path:
-    """AC-247's fixture: the directory registry `adr` at `docs/adr` under `template`, its entries adopted, with
+def ac247_repo(world, citations: str, files: dict[str, str], template: str = "{n:04}-{title}.md",
+               adopt: tuple[str, ...] = ("docs/adr",)) -> Path:
+    """AC-247's fixture: the directory registry `adr` at `docs/adr` under `template`, `adopt` adopted, with
     `citations` as the `[citations]` table."""
     registries = (ADR_REGISTRIES.replace('history = ["docs/adr/0003-notes.md"]\n', citations)
                   .replace('"{n:04}-{title}.md"', f'"{template}"'))
-    return local_repo_with(world, files, registries, name="renamed", adopt=("docs/adr",))
+    return local_repo_with(world, files, registries, name="renamed", adopt=adopt)
 
 
 def stage_hand_relocation(world, repo: Path, renames: dict[str, str], before: str, after: str) -> None:
@@ -183,8 +188,8 @@ def stage_hand_relocation(world, repo: Path, renames: dict[str, str], before: st
 ENTRY_RENAMES = {"docs/adr/0003-notes.md": "docs/adr/ADR-003-notes.md", "docs/adr/0004-x.md": "docs/adr/ADR-004-x.md"}
 
 
-def test_ac247_an_unchanged_pattern_a_renamed_entry_enters_refuses_the_relocation_and_no_other_arm_runs(world):
-    # docs/cites.md cites ADR-9, which no row holds: C4 would refuse it, so a refused relocation that ran C4 shows it.
+def test_ac247_an_unchanged_pattern_a_renamed_entry_enters_is_told_and_every_arm_runs(world):
+    # docs/cites.md cites ADR-9, which no row holds: its finding shows that the arm of the Citations ran.
     files = {**ADR_FILES, "docs/cites.md": "# Cites\n\nSee ADR-9.\n"}
     repo = ac247_repo(world, 'history = ["docs/adr/ADR-*"]\n', files)
     plan = world.tessr(repo, "registry", "move", "adr", "--template", "ADR-{n:03}-{title}.md", "--plan", "--json")
@@ -198,13 +203,11 @@ def test_ac247_an_unchanged_pattern_a_renamed_entry_enters_refuses_the_relocatio
     stage_hand_relocation(world, repo, ENTRY_RENAMES, "{n:04}-{title}.md", "ADR-{n:03}-{title}.md")
     checked = world.tessr(repo, "check", "--tree", "staged", "--json")
     assert checked.code == 1, f"check --tree staged: expected exit 1\n{checked.out}{checked.err}"
-    payload = checked.json()
-    errors = payload["errors"]
-    assert [(error["code"], error["location"]) for error in errors] == [("E-CHECK-RELOCATE", ".tessera/registries.toml")], \
-        f"a refused relocation holds its E-CHECK-RELOCATE and no finding of another arm:\n{checked.out}"
-    for named in ("citations.history", *ENTRY_RENAMES.values()):
-        assert named in errors[0]["message"], f"E-CHECK-RELOCATE does not name {named}: {errors[0]}"
-    assert payload["arms_run"] == ["C1"], f"C2 to C4 ran on a refused relocation: {payload['arms_run']}"
+    errors = checked.json()["errors"]
+    assert [(error["code"], error["location"]) for error in errors] == [("E-CITE-UNKNOWN", "docs/cites.md:3:5")], checked.out
+    assert told_by(checked) == [("citations.history", ": docs/adr/ADR-*", sorted(ENTRY_RENAMES.values()))], checked.out
+    said = world.tessr(repo, "check", "--tree", "staged")
+    assert "citations.history: docs/adr/ADR-* (2 files)" in said.out, said.out
 
 
 def test_ac247_a_pattern_that_matched_the_old_names_lets_the_relocation_pass(world):
@@ -219,12 +222,11 @@ def test_ac247_a_pattern_that_matched_the_old_names_lets_the_relocation_pass(wor
 
 
 def test_ac247_a_file_that_is_no_entry_renamed_by_hand_is_compared_at_its_new_name(world):
-    repo = ac247_repo(world, 'history = ["docs/adr/*.txt"]\n', ADR_FILES)
+    repo = ac247_repo(world, 'history = ["docs/adr/*.txt"]\n', ADR_FILES, adopt=())
     stage_hand_relocation(world, repo, {**ENTRY_RENAMES, "docs/adr/notes.md": "docs/adr/notes.txt"},
                           "{n:04}-{title}.md", "ADR-{n:03}-{title}.md")
     checked = world.tessr(repo, "check", "--tree", "staged", "--json")
-    refusals = [error for error in checked.json()["errors"] if error["code"] == "E-CHECK-RELOCATE"]
-    assert refusals == [], f"a hand rename of a file that is no entry refused the relocation:\n{checked.out}"
+    assert (checked.code, told_by(checked)) == (0, []), checked.out
     assert checked.json()["configuration"].get("relocates") == ["adr"], checked.json()["configuration"]
 
 
@@ -235,11 +237,6 @@ def test_ac247_every_file_of_a_renamed_entry_directory_is_compared_at_its_old_di
     renames = {"docs/adr/0003-notes": "docs/adr/ADR-003-notes", "docs/adr/0004-x": "docs/adr/ADR-004-x"}
     stage_hand_relocation(world, repo, renames, "{n:04}-{title}/README.md", "ADR-{n:03}-{title}/README.md")
     checked = world.tessr(repo, "check", "--tree", "staged", "--json")
-    assert checked.code == 1, f"check --tree staged: expected exit 1\n{checked.out}{checked.err}"
-    errors = checked.json()["errors"]
-    assert [error["code"] for error in errors] == ["E-CHECK-RELOCATE"], \
-        f"a refused relocation holds its E-CHECK-RELOCATE and no finding of another arm:\n{checked.out}"
-    for directory in renames.values():
-        for name in ("README.md", "fig.png"):
-            assert f"{directory}/{name}" in errors[0]["message"], \
-                f"E-CHECK-RELOCATE does not name {directory}/{name}: {errors[0]}"
+    files = sorted(f"{directory}/{name}" for directory in renames.values() for name in ("README.md", "fig.png"))
+    assert (checked.code, told_by(checked)) == (0, [("citations.exclude", ": docs/adr/ADR-*/**", files)]), \
+        checked.out + checked.err
