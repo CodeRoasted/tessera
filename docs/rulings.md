@@ -193,7 +193,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-25.
 
-**Decision:** Only cited sections are judged. A Citation means the title its Address held at the commit that introduced the citing line (plain blame); exact proofs (renamed in place, moved) are followed; any other change of a cited section is refused with a named choice between `tessr renumber` and `tessr confirm`, whose record lives in the Registry's Ledger; messages speak at commit time to the commit's author.
+**Decision:** Only cited sections are judged. A Citation means the title its Address held at the commit that introduced the citing line (plain blame). Where that title stands once in the page, before and after a change, it is followed; a new title is asked, and so is anything else that cannot be told. Messages speak at commit time to the commit's author.
 
 **Informs:** ADR-6 (identity of cited sections; the git floor).
 

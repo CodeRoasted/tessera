@@ -202,9 +202,6 @@ class Snapshot:
     scopes: dict[str, str | None] = field(default_factory=dict)
     """Each foreign scope the judgement cited, by the coordinate of its store it read (`scopes.coordinate`, ADR-33.2.4),
     None for one never fetched: a lazy fetch that leaves each equal moved nothing of them."""
-    reach: "Reach | None" = None
-    """What the judgement read before its citations: a second one of the same tree in the same request reads it no second
-    time."""
 
 
 STATED = "stated"
@@ -3761,8 +3758,8 @@ def _landing_tree(tree: IndexTree | WorktreeTree, base: str) -> Tree:
 
 
 def _landed(verdict: identity.Verdict) -> bool:
-    """Whether the branch's own walk resolves or follows a Citation: it resolves at its Address, renamed in place
-    or not, or follows a proven step to another Address (`E-CITE-STALE`)."""
+    """Whether the branch's own walk resolves or follows a Citation: it resolves at its Address, or its title leads
+    to another Address (`E-CITE-STALE`)."""
     return verdict.kind == identity.RESOLVES or verdict.kind == identity.STALE and verdict.target is not None
 
 
@@ -3992,7 +3989,7 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
     if not routed and not behind:
         return [], {}
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
-    keep = set(routed) | set(behind)
+    keep = {*routed, *behind}
     judge_ = identity.CitationJudge(git, index, state, heads, judge_tree, located, rewriting)
     report = judge_.judge(tree, table.restricted(lambda citation: citation in keep))
     out = list(report.errors)
@@ -4552,7 +4549,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         coordinate = stamp(git, tree, state) if tree is not None else {"tree": "commit", "commit": None}
         if proposed is not None and tree is not None:
             coordinate["proposed"] = {"path": proposed, "blob": tree.blobs([proposed])[proposed]}
-    taken = Snapshot(tree, coordinate, state, reach=reach) if tree is not None and state is not None else None
+    taken = Snapshot(tree, coordinate, state) if tree is not None and state is not None else None
     said = STATED if fetched else None
     if reach.stop == STOP_CONFIGURATION:
         return Outcome(coordinate, {}, _sorted(errors), arms, fetched=said, snapshot=taken)

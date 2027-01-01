@@ -14,7 +14,7 @@ from support.asked import exclusion
 from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, intact, land, mint, write_lf
 from support.racing import raced
 from support.view import ok
-from support.world import Result, local_repo_with
+from support.world import Result, local_repo_with, one_start
 
 DECLARED = """\
 schema = 15
@@ -223,8 +223,9 @@ def test_a_thousand_numbered_files_cost_a_mint_no_git_process(world, tmp_path):
         clone = world.clone(remote, f"clone-{count}")
         ok(world.tessr(clone, "setup", "converge"), "converge")
         trace = tmp_path / f"trace-{count}"
-        ok(world.tessr(clone, "system", "engine", "stop"), "stop")
-        said = ok(world.tessr(clone, "mint", "adr", "Queue", env={"GIT_TRACE2_EVENT": str(trace)}), "mint")
+        world.stop_all()
+        counted = {"GIT_TRACE2_EVENT": str(trace), **one_start(tmp_path / f"one-start-{count}")}
+        said = ok(world.tessr(clone, "mint", "adr", "Queue", env=counted), "mint")
         ok(world.tessr(clone, "system", "engine", "stop"), "stop")
         assert said.out == f"DOC-{count + 1}\tdocs/adr/{count + 1:03}-queue.md\n"
         events = map(json.loads, trace.read_text("utf-8").splitlines())

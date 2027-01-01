@@ -810,7 +810,7 @@ class Foreign:
                 row = self.index.read_rows(data, registry).find(entry.key)
                 data = data[row.start:row.end]
             facts = identity.node_facts(self.git, data, entry.entry_id, registry) if data is not None else None
-            return next((node.body for node in facts or () if node.address == address), None)
+            return next((node.body for node in identity.held_once(facts or ()) if node.address == address), None)
         return None
 
 

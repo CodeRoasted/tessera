@@ -1859,10 +1859,7 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     --changed`, its whole output, its verdict, its refusals then the rest of its standard output, as the hook's capture
     read it: printed on standard output when it exits other than 0, its trailing newlines become one; on a pass, only
     the lines of each notice of `HOOK_NOTICES`, a line's notice read with its colour removed. After a refusal that names
-    an item a squash moved, `anchor_notice`, once for the items of `check`'s own too. Then, or on a
-    pass, `left_notices`, and `unread_notice`. The exit code is `check`'s."""
-    from .rewrite_hook import Left, left_tips
-
+    an item a squash moved, `anchor_notice`. The exit code is `check`'s."""
     index_file = _index_file()
     _, adopted = client.request("POST", "/v1/adopt", {**HOOK_ADOPT, "index_file": index_file})
     for remote in adopted.get("offline", []):
@@ -1874,18 +1871,13 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
         return code
     captured = io.StringIO()
     positions: list[str] = []
-    said: dict[str, Any] = {}
-    left = left_tips(Git(client.worktree), client.runtime.dir.parent) if history else Left([])
     with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
         try:
             _, payload = client.request("POST", "/v1/check", {"tree": "staged", "changed": True, "first": True,
                                                                "hook": True, "index_file": index_file,
                                                                **({} if history else {"history": False}),
-                                                               **({"left": left.tips} if left.tips else {}),
                                                                **LAZY_FETCH, **VERDICT_FILES})
-            said, payload = _left_apart(payload, left.unread)
-            said = shown_answer(said)
-            positions = said.get("positions", [])
+            positions = shown_answer(payload.get("rewritten", {})).get("positions", [])
             code = _print(payload, "check", False, colour)
         except TesseraError as exc:
             print(colour.errors(str(exc)), file=sys.stderr)
@@ -1893,9 +1885,8 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     lines = captured.getvalue().rstrip("\n").split("\n")
     if code != EXIT_OK:
         print("\n".join(line for line in lines if not SPAN.sub("", line).startswith(ANCHOR_NOTICE)))
-        for notice in (*left_notices(said, colour.out), *([anchor_notice(positions, colour.out)] if positions else []),
-                       *unread_notice(said, colour.out)):
-            print(notice)
+        if positions:
+            print(anchor_notice(positions, colour.out))
         return code
     shown: list[str] = []
     at = 0
@@ -1907,50 +1898,9 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
             count += 1
         shown.extend(lines[at:at + count])
         at += max(count, 1)
-    told = left_notices(said, colour.out)
-    if told:
-        shown = [line for line in shown if not SPAN.sub("", line).startswith(ANCHOR_NOTICE)]
-        told += [*([anchor_notice(positions, colour.out)] if positions else []), LEFT_COMMITTED]
-    if shown or told or said.get("unread"):
-        print("\n".join([*shown, *told, *unread_notice(said, colour.out)]))
+    if shown:
+        print("\n".join(shown))
     return code
-
-
-def _left_apart(payload: dict[str, Any], unread: dict[str, Any] | None) -> tuple[dict[str, Any], dict[str, Any]]:
-    """What `check`'s answer says of the commits a `git reset` left, which `left_notices` prints after the rest, and the
-    answer without it. `unread`, what the hook itself could not read of them; not said where the check read no Citation,
-    whose refusal says why."""
-    said = payload.get("rewritten", {})
-    alike = said.get("alike", [])
-    kept = {**said, "alike": [item for item in alike if item["squash"]]}
-    apart = {**said, "alike": [item for item in alike if not item["squash"]]}
-    if unread is not None and "unread" not in said and "C4" in payload.get("arms_run", ()):
-        apart["unread"] = unread
-    return apart, {**payload, "rewritten": kept}
-
-
-LEFT_COMMITTED = ("tessr: the commit is not stopped, and no later check repeats this: settle it before your next commit or "
-                  "rebase, which can move the addresses above")
-"""What ends the commit hook's notices of the lines written again after a `git reset` (ADR-6.2)."""
-
-
-def left_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
-    """What the commit hook says of each line this commit writes again after a `git reset`, that cites another section
-    here (ADR-6.2), each with its own choice, then of the lines alike that no commit left matches."""
-    return [f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} cited {literal(item['meaning'])} in "
-           f"{item['was'][:12]}, which you left, and cites {literal(item['now'])} in this commit\n"
-           + paint.next(item["next"], "  ") for item in said.get("left", ())] + alike_notices(said, paint)
-
-
-def unread_notice(said: dict[str, Any], paint: _Paint) -> list[str]:
-    """What the commit hook says where the commits a `git reset` left could not be read (ADR-6.2): why, and the command
-    that asks."""
-    unread = said.get("unread")
-    if unread is None:
-        return []
-    was = "<the commit you left>" if unread["was"] is None else unread["was"][:12]
-    return [f"tessr: {paint.notice('rewrite')}: what a git reset may have moved is not checked: {unread['cause']}\n"
-            + paint.next(f"if you reset this branch: tessr check --was {was}", "  ")]
 
 
 POST_MERGE_REFUSED = "tessr: CI will refuse this merge commit; undo or repair it before you push"

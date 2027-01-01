@@ -107,7 +107,7 @@ IGNORED_UNKNOWN = ('\n[[ignore]]\ncode = "E-CITE-UNKNOWN"\npath = "docs/cites.md
 def refused_repo(world, ignored: str = IGNORED_UNKNOWN, cites: str = CITES_TEXT, name: str = "repo") -> Path:
     """A citation of every kind AC-223 names, in `docs/cites.md` (`cites`), `docs/record.md` (a record) and the
     text-keyed file `lexicon`, committed with the ignore list (`ignored`'s entries) on main; then, in the working tree only, `DEC-1`'s
-    `Alpha` renamed `Beta` (`DEC-1.alpha` stale, naming no node), its anchor `x` moved to `y` and a new section given
+    `Alpha` put under a new section `Beta` (`DEC-1.alpha` stale, naming no node), its anchor `x` moved to `y` and a new section given
     `x` (`DEC-1.x` stale, still naming a node), its `Gone` deleted (`DEC-1.gone`, identity, naming no node), and the
     retired `DEC-2`'s file moved away. `DEC-3` is retired with its file kept, `DEC-4` unbound (its file deleted),
     `DEC-5` pending (minted on a branch), `ITEM-2` removed from a temporary registry, `REL-1` released by a reset,
@@ -134,7 +134,7 @@ def refused_repo(world, ignored: str = IGNORED_UNKNOWN, cites: str = CITES_TEXT,
     write_lf(repo / RECORD, RECORD_TEXT)
     write_lf(repo / ".tessera/ignore.toml", "schema = 1\n" + ignored)
     world.commit_all(repo, "the citations and the ignore list")
-    write_lf(repo / "docs/dec/DEC-1.md", SECTIONED.replace("## Alpha", "## Beta").replace("{#x}", "{#y}").replace(
+    write_lf(repo / "docs/dec/DEC-1.md", SECTIONED.replace("## Alpha", "## Beta\n\n### Alpha").replace("{#x}", "{#y}").replace(
         "## Gone\n\nGone body.\n", "## Other {#x}\n\nAnother body entirely.\n"))
     (repo / "docs/dec/DEC-2.md").rename(repo / "docs/gone.md")
     states = [line.split(" · ")[:2] for name in ("dec", "item", "rel")

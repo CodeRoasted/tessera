@@ -109,13 +109,13 @@ def test_labelling_the_heading_ends_the_finding_or_its_clause(world, title):
 
 @titles
 @pytest.mark.parametrize("fault", [MISSING, TWICE], ids=["missing", "twice"])
-def test_the_repair_of_a_landed_refused_form_passes_though_it_retitles_the_cited_section(world, title, fault):
+def test_the_repair_of_a_landed_refused_form_passes_though_it_edits_the_cited_section(world, title, fault):
     # refs: AC-378, ADR-8.2
-    """The retitled section keeps its body, so its history is read across the refused step."""
+    """The edited section keeps its title, so its history is read across the refused step."""
     repo = refused(world, title, "", "DEC-1.1")
     land(world, repo)
     land(world, repo, {ONE: one(title, fault)}, "a form refused, past the hook")
-    write(repo, {ONE: one(title.replace("Context", "The context"))})
+    write(repo, {ONE: one(title, body="Another body.")})
     world.git(repo, "add", "-A")
     judged = world.tessr(repo, "check", "--tree", "staged", "--json")
     assert findings(judged) == [], judged.out

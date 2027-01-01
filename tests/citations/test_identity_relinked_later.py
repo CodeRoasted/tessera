@@ -38,7 +38,7 @@ syntax = "{label} "
 required = true
 """
 PROSE = "".join(f"Line {number} of the introduction.\n" for number in range(12))
-REFUSED = "error[E-CITE-IDENTITY]: notes.md:1:"
+REFUSED = "error[E-CITE-STALE]: notes.md:1:"
 
 
 def relink_staged(world) -> Path:

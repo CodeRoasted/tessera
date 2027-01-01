@@ -146,15 +146,17 @@ def corpus(world) -> Path:
     rows (adopted); the guide that cites them and links DEC-2's decision; DEC-1's cited section retitled in place (its
     anchor kept, so the citation stands and its lineage is followed); the guide edited after its citations; DEC-3's
     file moved, the move recorded by `tessr sync`; DEC-4 and JOB-4 minted; DEC-1's file moved, the move left
-    unrecorded. Every CLI answer on it exits 0: the risk the design names, a retitle that makes the citation stale, is met by
-    the anchor, which keeps the address while the title changes."""
+    unrecorded. Every CLI answer on it exits 0: the anchor keeps the address while the title changes, and a `confirm` line
+    answers for the new title."""
     files = {f"docs/dec/DEC-{number}.md": decision(number) for number in range(1, 4)}
     files.update({"docs/jobs.md": CORPUS_JOBS, "docs/lexicon.md": CORPUS_LEXICON})
     repo = local_repo_with(world, files, registries=CORPUS_REGISTRIES, name="corpus", adopt=("docs/dec", "docs/jobs.md"))
     write_lf(repo / "docs/guide.md", GUIDE)
     world.commit_all(repo, "the guide cites every entry")
     write_lf(repo / "docs/dec/DEC-1.md", decision(1, context="Background"))
-    world.commit_all(repo, "DEC-1's cited section retitled in place")
+    answered = world.tessr(repo, "fix", "confirm", "DEC-1.context")
+    assert answered.code == 0, answered.out + answered.err
+    world.commit_all(repo, "DEC-1's cited section retitled in place, and the question answered")
     write_lf(repo / "docs/guide.md", GUIDE_EDITED)
     world.commit_all(repo, "the guide edited after its citations")
     world.git(repo, "mv", *MOVED)

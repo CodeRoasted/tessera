@@ -46,7 +46,7 @@ names the new item. The hook tells you once the rebase is made:
 <!-- replay: not run: the output of a hook git runs at the end of a rebase -->
 
 ```
-tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved to DEC-1.2; expected DEC-1.2, found DEC-1.1.
   next: if you meant "Alpha.": tessr fix --was 27c950ae529a; if you meant "New.": nothing to do
 tessr: the rebase is made, and no later check repeats this: settle it before you push
 ```
@@ -86,10 +86,8 @@ every other check still runs.
 Choose before you run `git reset`, `git stash` or `git switch`, and before you commit a part of the squash. Git then
 forgets the squash, and the rest is committed with no question.
 
-After a `git reset`, the hook tells you the same when you commit your lines again beside an item you have just inserted.
-It does not stop that commit. If the line names the wrong item now, write the Address that the message gives before you
-change anything else: the next item inserted moves that Address too. After several resets, the hook compares each line
-with the last commit you left that holds it.
+After a `git reset`, no hook tells you. If you insert an item, then commit your lines again beside it, a line can name the
+wrong item with no word. Run `tessr check --tree staged --was ORIG_HEAD` before that commit.
 
 No message reaches some of the ways to write a line again. The check is then green, and the line can have a wrong
 meaning. The command asks the question, while your clone holds the old commits:
@@ -101,9 +99,8 @@ meaning. The command asks the question, while your clone holds the old commits:
 | a squash you reset, stashed, or moved to another branch, without its message | `tessr check --tree staged --was <branch>`, with the branch you squashed |
 | a refused squash committed with `--no-verify` | `tessr check --was <branch>` |
 | a rebase in a clone without the hook, or in a tool that hides what hooks print | `tessr check --was ORIG_HEAD` |
-| `git reset main` once `main` has moved on, or a reset to any commit your branch did not hold | `tessr check --tree staged --was ORIG_HEAD`, before you commit your lines again |
-| a commit made with `--no-verify` after a `git reset`, or by hand while a `git am` is stopped | `tessr check --was <commit>`, with the commit you left, a line of `git reflog` |
-| a line the hook told you about, corrected in a commit that you then reset | `tessr check --was <commit>`, with the commit that the message named |
+| a `git reset`, before you commit your lines again | `tessr check --tree staged --was ORIG_HEAD` |
+| a `git reset`, then a commit; or a commit made by hand while a `git am` is stopped | `tessr check --was <commit>`, with the commit you left, a line of `git reflog` |
 
 CI never sees the commits you had before. Requiring branches to be up to date before they merge brings the question to
 your machine.

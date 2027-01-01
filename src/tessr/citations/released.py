@@ -29,7 +29,7 @@ from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
 from ..registries.trees import Tree, holder
 from .citations import Citation, CitationTable, scan_bytes, token_pattern
-from .identity import STALE_NEXT, NodeFacts, node_facts
+from .identity import STALE_NEXT, NodeFacts, held_once, node_facts
 
 STALE = "stale"
 DROPPED = "dropped"
@@ -123,8 +123,8 @@ class Released:
             self._nodes[key] = {}
             with leftout.reading(registry.repo_path(entry.row.locator), self._blobs[key], partial(
                     holder, self.git, key, registry.path)):
-                self._nodes[key] = {node.address: node for node in node_facts(self.git, self._blobs[key], entry.entry_id,
-                                                                                registry) or ()}
+                self._nodes[key] = {node.address: node for node in held_once(node_facts(
+                    self.git, self._blobs[key], entry.entry_id, registry) or ())}
         return self._nodes[key].get(address)
 
     def title(self, address: str) -> str | None:
@@ -165,7 +165,7 @@ class Released:
         node = None if address == head else self.released_node(registry, entry, address)
         title = "" if address == head else node.title if node is not None else None
         if node is not None:
-            move = next((move for move in sections if move.covers(address, node.title, node.body)), None)
+            move = next((move for move in sections if (move.source, move.source_title) == (address, node.title)), None)
             if move is not None:
                 return Reading(DROPPED if move.target == moving.DROPPED else STALE, move.target, title, True)
         new = mapped.get(head)

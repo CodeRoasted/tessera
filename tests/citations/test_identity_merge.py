@@ -203,27 +203,6 @@ def test_a_branch_merging_main_in_lands_over_the_newest_main_commit_its_merge_ho
     assert after.code == 0, f"the working tree over the committed merge, on the branch:\n{after.out}{after.err}"
 
 
-def test_a_branch_merging_main_in_is_told_to_sync_only_for_what_main_does_not_hold(world):
-    """A branch renames SPEC-1.4.1 in place, a step its walk follows; `main` then edits that section's body; the branch
-    merges `main` in. The merge commit holds `main`'s tip, so B is that tip and the landing step is the rename alone,
-    followed as the branch's walk follows it: no landing notice. From the fork point, the landing step would be the
-    rename and `main`'s edit in one step, a break the pull request's merge commit never meets, and its `tessr sync`
-    would write a line for it (ADR-6.2)."""
-    repo = fixture(world)
-    world.git(repo, "checkout", "-q", "-b", "feature", "main")
-    renamed = SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Register form")
-    commit(world, repo, {"docs/spec/SPEC-1.md": renamed}, "rename 4.1 in place")
-    world.git(repo, "checkout", "-q", "main")
-    clause = ("It has two lines.", "It has two lines, and a clause.")
-    tip = commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace(*clause)}, "edit 4.1")
-    world.git(repo, "checkout", "-q", "feature")
-    world.git(repo, "merge", "-q", "--no-ff", "--no-commit", "main")
-    assert (repo / ".git/MERGE_HEAD").read_text("ascii").split() == [tip], "git merge --no-commit main stopped short"
-    assert (repo / "docs/spec/SPEC-1.md").read_text("utf-8") == renamed.replace(*clause), "the merge is not clean"
-    staged = world.tessr(repo, "check", "--tree", "staged")
-    assert staged.code == 0 and "notice[move]" not in staged.out, f"exit {staged.code}\n{staged.out}{staged.err}"
-
-
 def test_a_branch_merging_another_branch_lands_that_branchs_commits_at_its_merge(world, tmp_path):
     """A branch forked from `main` merges `side`, another branch forked from `main` that adds a line citing SPEC-1.4.1
     to DEC-3 and changes SPEC-1's intro: `side`'s commits, ancestors of `MERGE_HEAD` alone and of no commit of `main`,
