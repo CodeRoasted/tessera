@@ -139,6 +139,12 @@ class Reading:
         return self._read(self.fork, blobs_at(self.git, self.fork, paths))
 
 
+def renamed_next(tree: Any, path: str, chosen: bool = False) -> str:
+    """The words, then the command, that give the file at `path` a name that no Entry had; the command alone where `chosen`."""
+    tracked = not isinstance(tree, WorktreeTree) or tree.tracked(path)
+    return f"{'' if chosen else 'give the file a new name: '}{renaming(tracked, [path, NEW_NAME])}"
+
+
 @dataclass
 class ChangedNames:
     """The change of names of one registry in one judged tree; with no turn, it refuses no entry. `reading`: None where
@@ -405,9 +411,7 @@ class ChangedNames:
     def renamed(self, path: str, chosen: bool = False) -> str:
         """The words, then the command, that give the file at `path` a name that no Entry had; the command alone as an
         action of a choice (`chosen`), whose condition stands in their place."""
-        tree = self.judgement.tree
-        tracked = not isinstance(tree, WorktreeTree) or tree.tracked(path)
-        return f"{'' if chosen else 'give the file a new name: '}{renaming(tracked, [path, NEW_NAME])}"
+        return renamed_next(self.judgement.tree, path, chosen)
 
     @property
     def merge_next(self) -> str:

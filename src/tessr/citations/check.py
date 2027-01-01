@@ -97,7 +97,7 @@ from ..registries.converge import (Evidence, Initial, adoption_base, count_word,
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
-from ..registries.changed_names import ChangedNames, changed_names
+from ..registries.changed_names import ChangedNames, changed_names, renamed_next
 from ..registries.converge import landed as landed_numbers, recorded_counter, taken_message, taken_next, taken_over
 from ..registries.drafts import Draft, choices, given, granted_all as granted_drafts, stated as stated_drafts
 from ..registries.entries import (BOUND, FOLLOWED, PENDING, answered_again, declared_place, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
@@ -3423,6 +3423,8 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             said = names.refilled_said(member) if instead is not None else ""
         if instead is None and member not in drafted and names is not None and member in names.inherited:
             instead = names.merge_next
+        if instead is None and judgement.named_before(member) is not None:
+            instead = renamed_next(judgement.tree, member)
         if instead is not None and flown is not None:
             flown.pop(diagnostic.location, None)
         out.append(diagnostic if instead is None else adoption_said(

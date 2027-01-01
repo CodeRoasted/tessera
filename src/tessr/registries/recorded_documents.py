@@ -111,6 +111,15 @@ class RecordedDocuments:
         """The blob of an empty document."""
         return self.git.object_oid("blob", b"")
 
+    @cached_property
+    def named_at(self) -> dict[str, frozenset[int]]:
+        """The entries that the Ledger recorded at each locator, ever."""
+        held: dict[str, set[int]] = {}
+        for number, records in self._whole._records.items():
+            for locator, _ in records:
+                held.setdefault(locator, set()).add(number)
+        return {locator: frozenset(numbers) for locator, numbers in held.items()}
+
     def places(self, number: int) -> frozenset[str]:
         """Every locator the Ledger recorded for the entry, the current one included."""
         return frozenset(locator for locator, _ in self._whole._records.get(number, ()))

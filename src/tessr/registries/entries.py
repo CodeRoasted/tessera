@@ -239,6 +239,13 @@ class Judgement:
         return frozenset(declared_place(self.registry, member) for member in
                          (*self.candidates, *(entry.member for entry in self.entries.values() if entry.member)))
 
+    def named_before(self, path: str) -> EntryState | None:
+        """The entry bound elsewhere that the Ledger recorded at `path`: its name is never given to another document."""
+        if self.registry.is_file or self.recorded is None:
+            return None
+        held = (self.entries.get(number) for number in sorted(self.recorded.named_at.get(self.registry.locator(path), ())))
+        return next((entry for entry in held if entry is not None and entry.resolves and entry.path != path), None)
+
     @kept_property
     def _second_of(self) -> dict[int, SecondDocument]:
         return {second.number: second for second in self.seconds.values()}

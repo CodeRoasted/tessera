@@ -20,7 +20,7 @@ from ..foundation import clonefiles, leftout
 from ..foundation.errors import (Blank, Diagnostic, TesseraError, adoption, fail, file_in_next, in_next, is_utf8, key_in_next, literal,
                                  operand, renaming)
 from ..foundation.numbers import number_of
-from .changed_names import ChangedNames
+from .changed_names import ChangedNames, renamed_next
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Removal, Taken
 from .held_head import Head, Held
@@ -957,6 +957,12 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str], def
     aside = {held: entry for entry in judgement.entries.values() if entry.row is not None and entry.path is not None
              and (held := registry.set_aside(registry.locator(entry.path))) not in (None, entry.row.number)}
     for path in filter(is_utf8, paths):  # any other name is `E-FORM-PORTABLE`'s alone
+        had = judgement.named_before(path)
+        if had is not None:
+            errors.append(_error("E-ADOPT-KNOWN", path, f"the name was {had.entry_id}'s, which is {had.path} now",
+                                 "a name that no other entry had", f"{had.entry_id} recorded at {path}",
+                                 renamed_next(judgement.tree, path)))
+            continue
         outcome = registry.read(registry.locator(path))
         if outcome.kind == REFUSED:
             errors.append(refused_name_error(registry, path, outcome))
