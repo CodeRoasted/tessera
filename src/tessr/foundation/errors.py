@@ -781,8 +781,7 @@ CATALOG: dict[str, Code] = {
         (
          "A staged tree or a commit adds a file to a Registry's folder, or a row to its file, that no Ledger row "
          "records. A record: adopt it, for good, or relink it if it is a moved Entry's file. Any other document: list "
-         "it in exclude, in the Registry's storage table, in the same commit; it stays in the folder. Where a folder "
-         "mixes both, candidates = \"named\" takes only the files that the template names."),
+         "it in exclude, in the Registry's storage table, in the same commit; it stays in the folder."),
         "docs/user-guide/007-a-commit-refused.md#5-the-hooks"),
     "E-HOOK-TESSR": Code(
         EXIT_REFUSED,

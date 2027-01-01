@@ -258,9 +258,10 @@ alone prints it.
 
 ### 1.4. When an arm does not run
 
-A C1 defect that leaves the configuration unreadable stops the run after C1, and the output says which arms did not run.
-A syntax error does this, and so does a schema defect in a key the other arms need. Otherwise every arm runs and every
-defect is reported: a defect of the `[mcp]` table or of the ignore list stops no arm.
+Any defect of `.tessera/registries.toml`, whatever its key, leaves the configuration unreadable and stops the run after
+C1. The output says which arms did not run. Correct the defect first: the next run shows the other findings.
+
+Otherwise every arm runs and every defect is reported. A defect of the ignore list stops no arm (section 3.7.3).
 
 One defect gives one error. A candidate that C2 refuses `E-FORM-NAME` is not also reported `E-ENTRY-UNREGISTERED` by
 C3, because renaming the file is the one action either finding would ask for.
@@ -805,9 +806,6 @@ The output says so in three places:
 
 `<tree>` is the Judged tree's kind (`staged`, `worktree` or `commit`), never the argument as typed.
 
-During a bump, any C1 defect in the tree's own configuration stops the run after C1, since C2 to C4 would otherwise
-judge with it.
-
 #### 1.14.1. What a bump may not carry
 
 A bump is refused `E-CHECK-BUMP` (exit 1, at `.tessera/registries.toml`, before C2) when it also changes:
@@ -1022,8 +1020,7 @@ Judged tree changes.
 
 #### 1.17.6. When the configuration cannot be read
 
-A C1 defect stops the run after C1, for a declaration as for any tree: no other configuration judges it. So correct it
-first. The other findings of the tree show at the next run.
+The run stops after C1, for a declaration as for any tree (section 1.4): no other configuration judges it.
 
 #### 1.17.7. Only the judging changes
 
@@ -1040,8 +1037,8 @@ for the names it retires, `retire <global id>`.
 configuration judges this tree?" has one answer.
 
 While the working tree's `.tessera/` is unreadable, the command line's `resolve` and `brief` refuse with the C1
-errors (`E-CONFIG-SYNTAX`, `E-CONFIG-SCHEMA`, `E-CONFIG-SOURCE`), as `check` does. The language server behaves
-differently:
+errors (`E-CONFIG-SYNTAX`, `E-CONFIG-SCHEMA`, `E-CONFIG-SEMANTIC`, `E-CONFIG-SOURCE`), as `check` does. The
+language server behaves differently:
 
 - It answers hover, definition, references and completion with the Default branch's configuration, and says so on the
   hover card: `configuration: default branch (the working tree's .tessera/ is unreadable)`.

@@ -125,7 +125,7 @@ UNFINISHED_CODES = frozenset({"E-ENTRY-UNREGISTERED", "E-NAME-UNREGISTERED", "E-
 `E-CITE-FROM`, `E-CITE-PROVISIONAL`, `E-CITE-NAME-RETIRED` and `E-MOVES-DRAFTING` (ADR-34.2.9). The working tree judges
 them as the staged tree does, and lists them apart (`Outcome.unfinished`)."""
 DEFAULT_SOURCE = "default"
-UNREADABLE = ("E-CONFIG-SYNTAX", "E-CONFIG-SCHEMA", "E-CONFIG-SOURCE")
+UNREADABLE = ("E-CONFIG-SYNTAX", "E-CONFIG-SCHEMA", "E-CONFIG-SEMANTIC", "E-CONFIG-SOURCE")
 SEGMENTS_LISTED = 20
 LINEAGE_CODES = ("E-CITE-STALE", "E-CITE-IDENTITY", "E-CITE-DROPPED", "E-CITE-HISTORY")
 """The lineage verdicts: a commit whose check gives one to a Citation with segments outside history, ignored or
