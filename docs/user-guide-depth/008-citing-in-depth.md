@@ -1563,12 +1563,18 @@ before the step, the title now, and the body hash before the step.
 - **A version brings a line** when it holds it more times than the version that asks and each one since, and no more than T
   holds. So an answer says nothing of a later step: if another section takes the same title at A years later, you are asked
   again, and the same line is written once more. Do not take out a line that stands twice.
-- **Where a merge needs an answer, it asks if one of its parents asks**: the answer was given for another change. A parent
-  where `tessr fix` has an Address to rewrite does not ask. Only a parent that has the page of the merge, and that does
-  not ask, settles it: so a branch can answer a question of `main`.
-  Else, answer on the branch that asks, or after the merge.
+- **In a merge, the answer that you give there counts.** Do what `next:` says while the merge is in progress, add
+  `.tessera/moves`, and commit. The command writes the line once more than the two sides hold it together, which is how
+  `tessr check` knows it for the merge's own. Do not take out a copy.
+- **An answer that a branch brings into a merge was given for another change**, so the merge asks if one of its parents
+  asks. A parent where `tessr fix` has an Address to rewrite does not ask. Only a parent that has the page of the merge,
+  and that does not ask, settles it: so a branch can answer a question of `main`. Where your host makes the merge and it
+  asks, first merge the Default branch into your branch.
 - It holds for every Citation of A, in every tree that holds the line, whoever wrote the Citation. It names no commit,
   so it outlives a rebase, a squash and a later edit of the section.
+- **One answer serves one question.** When two changes of A are asked about, or one change from two versions, the Citations
+  may mean two sections, and both commands refuse. On each line that means what A holds now, add a word that no such line
+  holds. On each other line, cite the section it meant, or take the Citation out.
 - The answers that one version brings are read one after the other: `Two` to `Three`, then `Three` to `Four`, cover one
   step from `Two` to `Four`. Where they lead to two places, in the page or out of it, that version does not answer.
 - **It counts only where the page holds the title once.** When two sections share the title that you confirm, `tessr fix

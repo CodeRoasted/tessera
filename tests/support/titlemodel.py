@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 from support.world import REPO
 
-RULES = "e29eca1e534a6d37d04eeef81b017e8c7bbba9c29a6f7d770ea804f0362530c2"
+RULES = "8d522586134edb1c6f4ff27cf471fbf133956176d605af2181adc012c5e73449"
 DRAFT = "draft"
 FOUND, ABSENT, UNTOLD = "found", "absent", "not told"
 OURS, ANOTHERS, NOBODYS = "ours", "another's", "nobody's"
@@ -96,6 +96,9 @@ class State(NamedTuple):
     record: Record
     meant: int
     acts: int
+    merging: int = 0
+    given: frozenset[Answer] = frozenset()
+    """The commit that a merge in progress brings in, 0 for none, and the answers that git gave that merge."""
 
     @property
     def tip(self) -> int:
@@ -263,6 +266,12 @@ def brought(said: tuple[frozenset[Answer], ...], i: int, s: int) -> set[Answer]:
     return {a for a in said[s] - before if copies(said[s], a) <= copies(said[-1], a)}
 
 
+def united(commits: tuple[Commit, ...], c: int, a: Answer) -> int:
+    """How often the parents of the merge `c` hold a line together, 0 for no merge."""
+    _, *parents = commits[c - 1]
+    return sum(copies(commits[p - 1].tree.answers, a) for p in parents) if all(parents) else 0
+
+
 def ends(answers: set[Answer], node: tuple[int, int], doc: Doc) -> set[int]:
     led: set[tuple[int, int]] = set()
     more = {(a.at, a.to) for a in answers if (a.addr, a.title) == node}
@@ -283,6 +292,10 @@ class Judge:
         first, second = self.commits[c - 1][1:] if c else (0, 0)
         return [p for p in dict.fromkeys((first, second)) if self.commits[p - 1].tree.line == cited] if second else []
 
+    def own(self, new: set[Answer], c: int) -> set[Answer]:
+        """The lines that the merge `c` itself writes: more of them than its parents hold together."""
+        return {a for a in new if a.n > united(self.commits, c, a)} if c and self.commits[c - 1].second else set()
+
     def vouched(self, c: int, cited: Line) -> bool:
         held = self.held(c, cited)
         quiet = [p for p in held if self(self.commits[p - 1].tree, p).kind != ASKED]
@@ -290,9 +303,10 @@ class Judge:
 
     def told(self, found: Pages, cited: Line, i: int, node: tuple[int, int]) -> tuple[int, int]:
         for s in range(i + 1, len(found.docs)):
-            stands = ends(brought(found.said, i, s), node, found.docs[s])
-            if len(stands) == 1 and self.vouched(found.made[s], cited):
-                return s, stands.pop()
+            new = brought(found.said, i, s)
+            own, stands = (ends(some, node, found.docs[s]) for some in (self.own(new, found.made[s]), new))
+            if len(own) == 1 or len(stands) == 1 and self.vouched(found.made[s], cited):
+                return s, (own if len(own) == 1 else stands).pop()
         return 0, 0
 
     def start(self, found: Pages, cited: Line, k: int) -> tuple[int, int]:
@@ -300,8 +314,9 @@ class Judge:
         if found.told != UNTOLD:
             return 0, k
         for s in range(1, len(found.docs)):
-            if any(a.addr == a.at == k and a.title == a.to and titled(found.docs[s], a.to) == [k]
-                   for a in brought(found.said, 0, s)) and self.vouched(found.made[s], cited):
+            good = {a for a in brought(found.said, 0, s)
+                    if a.addr == a.at == k and a.title == a.to and titled(found.docs[s], a.to) == [k]}
+            if self.own(good, found.made[s]) or good and self.vouched(found.made[s], cited):
                 return s, k
         return -1, 0
 
@@ -360,9 +375,15 @@ class Judge:
 
 def judge(b: Bounds, s: State, tree: Tree | None = None) -> Verdict:
     """What the rule says of the tree of `s`, or of `tree` in its place."""
-    one = Judge(b, s.commits, s.record)
+    commits, tip = becoming(s, tree or s.tree)
+    one = Judge(b, commits, s.record)
     one.meant = s.meant
-    return one(tree or s.tree, s.tip)
+    return one(tree or s.tree, tip)
+
+
+def becoming(s: State, tree: Tree) -> tuple[tuple[Commit, ...], int]:
+    """The commits and the tip that `tree` is judged on: a merge in progress, as the commit it becomes."""
+    return ((*s.commits, Commit(tree, s.tip, s.merging)), len(s.commits) + 1) if s.merging else (s.commits, s.tip)
 
 
 # -- the acts
@@ -383,13 +404,15 @@ def answered(b: Bounds, s: State) -> Tree:
         return t
     if found.kind == STALE:
         return t._replace(line=Line(found.to))
-    known = pages(b, s.commits, s.record, t, s.tip)
-    done = Judge(b, s.commits, s.record).walk(known, t.line)
+    commits, tip = becoming(s, t)
+    known = pages(b, commits, s.record, t, tip)
+    done = Judge(b, commits, s.record).walk(known, t.line)
     was = at(known.docs[done.at], done.place) if done.at >= 0 and known.docs[done.at] else None
     line = ((t.line.addr, title, spot, title, 0) if done.at < 0
             else (done.place, was.title, spot, title, was.text) if was else (done.place, 0, spot, title, 99))
     held = {a.n for a in t.answers.union(*known.said[max(done.at, 0):]) if a[:5] == line}
-    return t._replace(answers=t.answers | {Answer(*line, n) for n in range(1, len(held) + 2)},
+    times = 1 + max(len(held), united(commits, tip, Answer(*line, 1)) if s.merging else 0)
+    return t._replace(answers=t.answers | {Answer(*line, n) for n in range(1, times + 1)},
                       line=t.line if spot == t.line.addr else Line(spot))
 
 
@@ -397,10 +420,10 @@ def steps(b: Bounds, s: State) -> Iterator[State]:
     """Each state that one act of `Next` makes of `s`."""
     t, other = s.tree, 1 - s.on
     tip = s.commits[s.tip - 1].tree
-    clean, record = t == tip, len(b.free) > 1 or "head" in b.kinds or b.drafted
+    clean, record = t == tip and not s.merging, len(b.free) > 1 or "head" in b.kinds or b.drafted
     if s.acts < b.acts:
         done = s._replace(acts=s.acts + 1)
-        if (not t.line.addr or t.line.by) and t.answers == tip.answers:
+        if (not t.line.addr or t.line.by) and t.answers == (s.given if s.merging else tip.answers):
             yield from (done._replace(tree=tree) for tree in edited(b, s))
         if t.at != DRAFT:
             for name in b.free:
@@ -430,7 +453,8 @@ def steps(b: Bounds, s: State) -> Iterator[State]:
     if not clean and len(s.commits) < b.commits:
         c = len(s.commits) + 1
         signed = t._replace(line=Line(t.line.addr, c)) if t.line.addr and not t.line.by else t
-        yield s._replace(commits=(*s.commits, Commit(signed, s.tip)), tree=signed, heads=_put(s.heads, s.on, c))
+        yield s._replace(commits=(*s.commits, Commit(signed, s.tip, s.merging)), tree=signed, heads=_put(s.heads, s.on, c),
+                         merging=0, given=frozenset())
     if b.branches and clean:
         if t.at != DRAFT:
             yield s._replace(on=other, tree=s.commits[s.heads[other] - 1].tree)
@@ -496,6 +520,8 @@ def landed(b: Bounds, s: State) -> Iterator[State]:
     for answers in {both, added}:
         tree = joined._replace(answers=answers)
         yield s._replace(commits=(*s.commits, Commit(tree, ours, theirs)), tree=tree, heads=_put(s.heads, s.on, c))
+        if "open" in b.kinds:
+            yield s._replace(tree=tree, merging=theirs, given=answers)
 
 
 def graph(b: Bounds) -> Iterator[State]:
