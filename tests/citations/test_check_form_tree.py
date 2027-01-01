@@ -358,19 +358,20 @@ def test_ac280_a_form_change_that_also_changed_the_kind_in_history_is_one_step(w
 PLAIN_SPEC = "# SPEC-1 — Wire format\n\n## Frames\n\nx\n\n## Errors\n\ny\n"
 
 
-@pytest.mark.parametrize("frames", ["Frames", "Frame"], ids=["label-alone", "label-and-reworded"])
-def test_ac280_a_label_written_by_hand_is_proven(world, frames):
+@pytest.mark.parametrize(("dot", "frames"), [(".", "Frames"), (".", "Frame"), ("", "Frames")],
+                         ids=["label-alone", "label-and-reworded", "a label that the form alone reads"])
+def test_ac280_a_label_written_by_hand_is_proven(world, dot, frames):
     """The default branch declares `specs` in the default form, `SPEC-1` holding `## Frames` and `## Errors`, `NOTES.md`
     citing `SPEC-1.frames`; the working tree declares the heading rule `number` `"{label}. "` and writes `## 1. Frames`
-    and `## 2. Errors` by hand: the step proves the heading changed by its label alone (ADR-6.2), so the Citation is
-    exactly one `E-CITE-STALE` expecting `SPEC-1.1`, whose rewrite `tessr fix --plan` plans. With `## 1. Frame`, the
-    heading's text is edited too, and the Citation is `E-CITE-IDENTITY`."""
+    and `## 2. Errors` by hand: the Citation is exactly one `E-CITE-STALE` expecting `SPEC-1.1`, whose rewrite `tessr fix
+    --plan` plans. With `## 1. Frame`, the title is edited too, and the Citation is `E-CITE-IDENTITY`. Under `"{label} "`,
+    only the new form says that the `1` of `## 1 Frames` is a label."""
     repo = local_repo_with(world, {"docs/specs/SPEC-1.md": PLAIN_SPEC, "NOTES.md": "# Notes\n\nFrames: SPEC-1.frames.\n"},
                            LEGACY, "byhand")
     assert world.tessr(repo, "check", "--tree", "HEAD").code == 0
-    world.write_config(repo, LEGACY + SPECS_NUMBERED, remote="")
-    write_lf(repo / "docs/specs/SPEC-1.md", PLAIN_SPEC.replace("## Frames", f"## 1. {frames}")
-             .replace("## Errors", "## 2. Errors"))
+    world.write_config(repo, LEGACY + SPECS_NUMBERED.replace("{label}.", f"{{label}}{dot}"), remote="")
+    write_lf(repo / "docs/specs/SPEC-1.md", PLAIN_SPEC.replace("## Frames", f"## 1{dot} {frames}")
+             .replace("## Errors", f"## 2{dot} Errors"))
     text, data = staged_check(world, repo)
     found = [(error["code"], error["location"], error["expected"]) for error in data.json()["errors"]]
     if frames == "Frames":
