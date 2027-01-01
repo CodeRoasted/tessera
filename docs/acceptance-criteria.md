@@ -20002,6 +20002,8 @@ line:
 
 ## AC-draft-8075cf-1 — A file moved to where it is judged less is told, with no change of the configuration
 
+Decided, not built: the build that follows the one configuration.
+
 The Default branch excludes `drafts/**`, lists `old/**` as history and declares the Registry `raw`, at `raw`, with
 `check_links = false`. It holds `notes.md` and `other.md`, which no list names. The *notice*, its parts and `loosens` are
 those of AC-draft-2b4b1f-1.
