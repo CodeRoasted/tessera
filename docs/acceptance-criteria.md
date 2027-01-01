@@ -19978,17 +19978,40 @@ A clause marked `not built` is the job that runs the model.
   the first, its answer is that of a statement of the rule written apart from the code.
 - **Every small set of answers.** So it is for each three versions of a page of up to 2 sections, of 2 titles and 1 text, where
   each version adds one answer at most, over 2 Addresses and those titles, the second being a merge that asks or not, or
-  holding its answer twice; and of two versions, the second adding two.
+  holding its answer twice; and of two versions, the second adding two. A merge that asks writes its answer itself, or
+  brings it from one parent or from both (decided on 2027-01-01, not built).
 - **Every small shared Address.** So it is for each three versions of a page of up to 2 sections, of 2 titles and 1 text, each
   at one of 2 Addresses that both can hold, the second version with one answer at most.
 - **Every small folder.** So it is of the search of the page, for each 4 files, each this Entry's, another's or nobody's.
 - **It fails on a broken code.** Each of these, put in the code, turns it red: the title counted in one of the two pages
   alone; a retitle followed by its text; a title held twice followed though its text changed, or though another section is
   the same; an answer that speaks of a later step, or that is taken where the title stands twice; the same answer given
-  twice counted once; an answer taken at a merge whose parent asks; two answers not read one after the other; the first
+  twice counted once; a branch's answer taken at a merge whose parent asks; an answer that the merge writes itself not taken,
+  or told by more copies than each parent holds, not than all of them together; two answers not read one after the other; the first
   of two sections that share an Address taken, where it is cited or where the section ends; a page not told read as absent;
   nobody's file taken by its name.
 - **The model** (its job decided on 2026-12-30, not built). The folder `models/one-title` states the rule, and the first line of each configuration file says what its
   run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states it states; each `broken-*.cfg` and
   `found-*.cfg` ends with the violation it states.
 - It starts no process, and takes less than 60 s without the model.
+
+## AC-draft-fab8ce-1 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
+
+Decided, not built.
+
+`main` and `work` part at a commit whose `notes.md` cites `DEC-1.1`, "Alpha.". `main` gives that item another title and is
+landed with the question: `tessr check --tree HEAD` exits 1 there. Each side also writes `same.md`, so a merge stops on that
+conflict, which is solved and staged. The hooks that `tessr setup hooks` writes are in place.
+
+- **Its `next:` leads to the commit.** `main` is merged into `work`, and `git commit` is refused, `E-CITE-IDENTITY`. The `tessr
+  fix confirm --plan DEC-1.1` of its `next:`, run again without `--plan`, adds one line to `.tessera/moves`. That file added,
+  `git commit` makes the merge, and `tessr check --tree HEAD` exits 0. So it is with `work` merged into `main`, and where
+  `main` also inserts an item above and the answer is `tessr fix renumber DEC-1.1=DEC-1.2`.
+- **It outlives the landing.** That merge of `work` lands on `main`: `tessr check --tree HEAD` exits 0 after `git merge --no-ff`
+  and after `git merge --squash`. A rebase drops the merge with its answer, and `check` asks as it did on `main`.
+- **Two sides that hold the line already.** `main` and `work` each gave the same answer once, in a commit of its own. `main`
+  then takes the old title back, answered, and gives the new one again beside another item, not answered. `work` is merged
+  into `main`: the merge is `E-CITE-IDENTITY`, and one `tessr fix confirm DEC-1.1` leaves three copies of the line, then exit 0.
+- **The price.** Each side changes `notes.md` in several commits, and none of them touches its citing lines, no two alike. From 5
+  commits a side to 20, the calls of functions that a first `tessr check --tree staged` of the merge in progress makes grow as
+  much for 10 citing lines as for 40, to a tenth of the calls of the smallest check. So it is once the merge is committed.
