@@ -221,13 +221,16 @@ def test_ac247_a_pattern_that_matched_the_old_names_lets_the_relocation_pass(wor
     assert stamps and stamps[0].endswith("(relocates adr)"), f"the stamp line does not end (relocates adr):\n{text.out}"
 
 
-def test_ac247_a_file_that_is_no_entry_renamed_by_hand_is_compared_at_its_new_name(world):
+def test_ac247_a_file_that_is_no_entry_renamed_by_hand_is_compared_at_its_old_name(world):
     repo = ac247_repo(world, 'history = ["docs/adr/*.txt"]\n', ADR_FILES, adopt=())
     stage_hand_relocation(world, repo, {**ENTRY_RENAMES, "docs/adr/notes.md": "docs/adr/notes.txt"},
                           "{n:04}-{title}.md", "ADR-{n:03}-{title}.md")
     checked = world.tessr(repo, "check", "--tree", "staged", "--json")
-    assert (checked.code, told_by(checked)) == (0, []), checked.out
+    told = [("citations.history", ": docs/adr/*.txt", ["docs/adr/notes.txt"])]
+    assert (checked.code, told_by(checked)) == (0, told), checked.out
     assert checked.json()["configuration"].get("relocates") == ["adr"], checked.json()["configuration"]
+    said = world.tessr(repo, "check", "--tree", "staged")
+    assert "citations.history: docs/adr/*.txt (1 file)" in said.out, said.out
 
 
 def test_ac247_every_file_of_a_renamed_entry_directory_is_compared_at_its_old_directory(world):

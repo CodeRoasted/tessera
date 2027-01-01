@@ -255,16 +255,46 @@ def test_ac49_no_migrate_under_a_working_tree_that_fails_validate(world):
     assert found == [("E-FORM-LABEL", DEC_MISSING, 'write the label as the syntax named above (token) in this heading')], found
 
 
-def test_ac49_no_migrate_beside_another_configuration_change(world):
-    """AC-49: the form change staged with `project.name` changed too is judged by both,
-    the heading with no label refused `E-FORM-LABEL`, and no `next:` holds `tessr registry migrate`."""
+def label_errors(world, repo) -> tuple[int, list[tuple[str, str, str]]]:
+    """The exit of `check --tree staged`, and the code, location and `next:` of each of its findings."""
+    run = world.tessr(repo, "check", "--tree", "staged", "--json")
+    return run.code, [(error["code"], error["location"], error["next"]) for error in run.json()["errors"]]
+
+
+def test_ac49_migrate_beside_a_change_outside_the_registry(world):
+    """AC-49: the form change staged with `project.name` changed too, which is outside that Registry: the heading with
+    no label is refused `E-FORM-LABEL`, its `next:` the migration, which ends it."""
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": DEC_1}, adopt=("docs/dec",))
     world.write_config(repo, FORMS_REGISTRIES.replace('name = "forms"', 'name = "renamed"') + DEC_ANCHORED, remote="")
     world.git(repo, "add", ".tessera/registries.toml")
-    run = world.tessr(repo, "check", "--tree", "staged", "--json")
-    found = [(error["code"], error["next"]) for error in run.json().get("errors", [])]
-    assert run.code == 1 and {code for code, _ in found} == {"E-FORM-LABEL"}, run.out
-    assert not [next_line for _, next_line in found if "tessr registry migrate" in next_line], found
+    assert label_errors(world, repo) == (1, [("E-FORM-LABEL", DEC_MISSING, MIGRATE_NEXT)])
+    migrated = world.tessr(repo, *MIGRATE_NEXT.split()[1:])
+    assert migrated.code == 0, migrated.out + migrated.err
+    world.git(repo, "add", "-A")
+    assert label_errors(world, repo) == (0, [])
+
+
+@pytest.mark.parametrize("old, new, home, title", [
+    ('prefix = "DEC"', 'prefix = "MON"', "docs/dec", "# MON-1"),
+    ('path = "docs/dec"', 'path = "docs/records"', "docs/records", "# DEC-1"),
+], ids=["prefix", "path"])
+def test_ac49_no_migrate_beside_a_change_of_the_registry_itself(world, old, new, home, title):
+    """AC-49: the same commit changes the form and the Registry's prefix or path: the `next:` is the label to write, and
+    the label written by hand ends the finding."""
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": DEC_1}, adopt=("docs/dec",))
+    assert FORMS_REGISTRIES.count(old) == 1
+    world.write_config(repo, FORMS_REGISTRIES.replace(old, new) + DEC_ANCHORED, remote="")
+    if home != "docs/dec":
+        world.git(repo, "mv", "docs/dec", home)
+    document = f"{home}/DEC-1.md"
+    text = DEC_1.replace("# DEC-1", title)
+    write_lf(repo / document, text)
+    world.git(repo, "add", "-A")
+    assert label_errors(world, repo) == (1, [
+        ("E-FORM-LABEL", f"{document}:3:4", "write the label as the syntax named above (token) in this heading")])
+    write_lf(repo / document, text.replace("## Context\n", "## Context {#context}\n"))
+    world.git(repo, "add", "-A")
+    assert label_errors(world, repo) == (0, [])
 
 
 # -- AC-49: the order of commits under a form change ---------------------------------------------------------------
