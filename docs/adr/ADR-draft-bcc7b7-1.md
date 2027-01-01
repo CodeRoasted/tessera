@@ -53,10 +53,10 @@ What cannot be told is asked, and nothing is guessed (RUL-26). The rules for eac
   and leaves an id that is refused as another Registry's (section 2.3).
 - **Asked once.** A prefix can take in words that stood before it, as `ISO-1` in an old note. `check` asks where the
   tree, or a commit compared (section 2.3), gives a Registry a prefix that names nobody in another commit compared, and
-  where a line of that commit which still stands holds an id of it. It gives one `E-CONVERGE-PREFIX` at
-  `registries.<key>.prefix`, with their count and the first five places. Its `next:` is `if they are no ids of registry
-  dec: choose another prefix, or write each as code; if they are: tessr fix prefix ISO=DEC`. That command is the one
-  that runs while this is asked. Convergence never asks it: it reads no line.
+  where a line of that commit which still stands holds an id that the tree reads as that Registry's. It gives one
+  `E-CONVERGE-PREFIX` at `registries.<key>.prefix`, with their count and the first five places. Its `next:` is `if they
+  are no ids of registry dec: choose another prefix, or write each as code; if they are: tessr fix prefix ISO=DEC`.
+  That command is the one that runs while this is asked. Convergence never asks it: it reads no line.
   - **What a prefix names in a commit** is told by the Ledger, which records prefixes in their order. The names of a
     Registry there are the prefix that the commit declares, the one of the Default branch's commit that it comes from, and
     those recorded before that one. Where neither declares the Registry, all that were recorded are. So a prefix taken
@@ -80,8 +80,8 @@ Default branch as it stands now, but for one fact named below.
   the first Registry left, the id is `E-CITE-UNKNOWN`, as below.
 - **A prefix that two branches took.** At a merge, the Default branch's Registry keeps it, and the other one is refused
   until it takes another. Its ids are then told as above, and those that the Default branch alone wrote stand.
-- **A line whose Address changed** is judged by what the old Address meant in its own commit (ADR-6.2), under the
-  prefixes of that commit. A Registry that has left since still names its page there.
+- **A line whose Address changed** is judged by what the old Address meant in its own commit (ADR-6.2), read as in that
+  commit: its configuration, and each prefix that the Ledger has. A Registry that has left since still names its page there.
 
 ### 2.4. A Registry that leaves
 

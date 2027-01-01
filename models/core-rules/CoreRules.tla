@@ -140,10 +140,10 @@ NamesAt(C, k) ==
   LET last == C.old[k]
       upto == {m \in DOMAIN led[k].own : \E q \in m..Len(led[k].own) : led[k].own[q] = last}
   IN  {C.cfg[k].p, last} \cup IF last \notin Owned(k) THEN Owned(k) ELSE {led[k].own[n] : n \in upto}
-\* Whether l, a line of C and of T, was a word in C: T declares for k a prefix that is not one of k in C, and is nobody's
-\* there. C declares k, or k is declared again, under a prefix that its Ledger never had.
+\* Whether l, a line of C and of T, was a word in C: T reads it as an id of k, by a prefix that is not one of k in C, and
+\* is nobody's there. C declares k, or k is declared again, under a prefix that its Ledger never had.
 WasWord(T, from, C, k, l) ==
-  /\ T.cfg[k].on /\ \A j \in Keys \ {k} : ~(C.cfg[j].on /\ l.p \in NamesAt(C, j)) /\ C.cfg[j].p # l.p
+  /\ Reads(T, l.p, from) = k /\ \A j \in Keys \ {k} : ~(C.cfg[j].on /\ l.p \in NamesAt(C, j)) /\ C.cfg[j].p # l.p
   /\ T.cfg[k].p = l.p \/ \E D \in from : D.cfg[k].on /\ l.p \in NamesAt(D, k)
   /\ IF C.cfg[k].on \/ C.old[k] # "-" THEN l.p \notin NamesAt(C, k) ELSE Numbered(k) /\ l.p \notin Owned(k)
 
@@ -200,7 +200,8 @@ Written(T, d, s) ==
 \* The line l, at the section l.s of d, where the line q of a parent stood with another Address.
 Changed(T, d, l, C, i) ==
   LET q == C.line[i]
-      r == {k \in Keys : q.p \in NamesAt(C, k)}    \* read by its own commit, its Registry may have left since
+      mine == {k \in Keys : C.cfg[k].on /\ C.cfg[k].p = q.p}
+      r == IF mine # {} THEN mine ELSE {k \in Keys : q.p \in Owned(k)}    \* read as in C, its Registry may have left
       was == CHOOSE k \in r : TRUE
       e == IF r # {} /\ q.n \in DOMAIN led[was].row THEN led[was].row[q.n].d ELSE "-"
       m == Meant(q, T, e)
