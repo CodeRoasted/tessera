@@ -17322,9 +17322,8 @@ an older commit. The wanted ones come from a clone that holds every object.
   `HEAD`, the index and every file are as before, and `check` gives the wanted answers. Stopped after either fetch, it leaves the refusal, and works when run again. A shallow clone
   is told `git fetch --unshallow` first. With git 2.34.1, `next:` is `start again in a new clone, with no filter:
   <guide>`.
-- **Each command that gives a number or writes** is refused so in that clone, though it lacks nothing that the command
-  reads: `tessr mint`, `adopt`, `sync`, `fix`, `draft stop --plan` and the plan of a reset. No Ledger ref and no file
-  changes.
+- **Each command that gives a number or writes** is refused so there, though nothing it reads is lacking: `tessr mint`,
+  `adopt`, `sync`, `fix`, `draft stop --plan` and the plan of a reset. No Ledger ref and no file changes.
 - **A command that only reads**, `brief`, `find` or `status`, answers there as in a whole clone, or is `E-GIT` with that
   same line. With a damaged pack, its `next:` is that of a damaged store.
 - **The line elsewhere.** It works from a linked worktree with a commit of its own. Of two remotes with a filter, the
