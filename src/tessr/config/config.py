@@ -1819,49 +1819,44 @@ class DesiredState:
             return self
         return replace(self, registries=registries, names=names, undeclared_owners=undeclared_owners)
 
-    def former_prefixes(self) -> dict[str, tuple[tuple[str, str], ...]]:
-        """Each former prefix (ADR-1.2), with the declared ledgers it is a former prefix of, in key order, each by its
-        key and its declared prefix: one rewrite per ledger. Two only where two ledgers own the prefix, a state a
-        build before the guard could leave (ADR-1.2, two owners)."""
-        out: dict[str, list[tuple[str, str]]] = {}
-        declared = [(key, registry.prefix, registry.former) for key, registry in self.registries.items()]
-        if self.names is not None:
-            declared.append((self.names.key, self.names.prefix, self.names.former))
-        for key, prefix, former in sorted(declared):
-            for old in former:
-                out.setdefault(old, []).append((key, prefix))
-        return {prefix: tuple(owners) for prefix, owners in out.items()}
+    @kept_property
+    def _owners(self) -> dict[str, tuple[tuple[str, str], ...]]:
+        """Each prefix that is no longer written (ADR-1.2), with the declared ledgers it names, each by its key and its
+        declared prefix. Two only where an earlier build let two ledgers grant numbers under it."""
+        out: dict[str, tuple[tuple[str, str], ...]] = {}
+        for held in self.ledgers():
+            for old in held.former:
+                out[old] = (*out.get(old, ()), (held.key, held.prefix))
+        return out
+
+    def ledgers(self) -> list["Registry | GlobalRegistry"]:
+        """Every declared registry, the global one included, in key order."""
+        held = [*self.registries.values(), *([self.names] if self.names is not None else [])]
+        return sorted(held, key=lambda each: each.key)
+
+    def shared_prefixes(self) -> dict[str, tuple[tuple[str, str], ...]]:
+        """The prefixes that name no one ledger: two granted numbers under each, or a registry no longer declared did
+        too. Each with the declared ledgers it names."""
+        return {prefix: owners for prefix, owners in self._owners.items()
+                if len(owners) > 1 or self.undeclared_owners.get(prefix)}
 
     def as_declared(self, text: str) -> str:
-        """`text`, an id or an address, with a former prefix of exactly one declared ledger read as that ledger's
-        declared prefix (ADR-1.2, ADR-6.2): how the moves file's addresses are read. A prefix two ledgers own offers no
-        one reading, and stays as written."""
+        """`text`, an id or an address, in the prefix its ledger is declared under, whichever of its prefixes it is
+        written in (ADR-1.2, ADR-6.2). A prefix two ledgers own offers no one reading, and stays as written."""
         prefix = text.partition("-")[0]
-        owners = self._former_owners.get(prefix, ())
-        return owners[0][1] + text[len(prefix):] if len(owners) == 1 and prefix != text else text
-
-    @kept_property
-    def _former_owners(self) -> dict[str, tuple[tuple[str, str], ...]]:
-        return self.former_prefixes()
+        owners = self._owners.get(prefix, ())
+        return owners[0][1] + text[len(prefix):] if owners and prefix != text and prefix not in self.shared_prefixes() else text
 
     def prefixes(self) -> list[str]:
-        """Every declared prefix, the registries' and the global registry's when declared: each is lexed."""
-        return sorted([*(registry.prefix for registry in self.registries.values()),
-                       *([self.names.prefix] if self.names is not None else [])])
+        """Every prefix that names one declared ledger, the registries' and the global registry's: each is lexed."""
+        shared = self.shared_prefixes()
+        return sorted(prefix for held in self.ledgers() for prefix in held.prefixes if prefix not in shared)
 
     def relaxed(self) -> list[str]:
-        """Every prefix a token is read in under the cite policy `relaxed` (ADR-7.2): a declared prefix whose Registry,
-        or the Global registry, holds it, and a former prefix whose one declared owner does; a former prefix two
-        ledgers own reads under `strict` when either owner does."""
-        policies = {registry.prefix: registry.cite_policy for registry in self.registries.values()}
-        if self.names is not None:
-            policies[self.names.prefix] = self.names.cite_policy
-        owners = {key: registry.cite_policy for key, registry in self.registries.items()}
-        if self.names is not None:
-            owners[self.names.key] = self.names.cite_policy
-        for former, held in self.former_prefixes().items():
-            policies[former] = RELAXED if all(owners[key] == RELAXED for key, _ in held) else STRICT
-        return sorted(prefix for prefix, policy in policies.items() if policy == RELAXED)
+        """Every prefix a token is read in under the cite policy `relaxed` (ADR-7.2): each that names no ledger read
+        under `strict`."""
+        return sorted({prefix for held in self.ledgers() for prefix in held.prefixes if held.cite_policy == RELAXED}
+                      - {prefix for held in self.ledgers() for prefix in held.prefixes if held.cite_policy != RELAXED})
 
     def citation_excluded(self, path: str) -> bool:
         """Whether `citations.exclude` puts a repository path outside the citation scope."""

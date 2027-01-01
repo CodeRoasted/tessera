@@ -28,7 +28,7 @@ from ..registries.entries import RELEASED, EntryState, Judgement, proven_path
 from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
 from ..registries.trees import Tree, holder
-from .citations import Citation, CitationTable, scan_bytes, token_pattern
+from .citations import Citation, CitationTable, scan_bytes
 from .identity import STALE_NEXT, NodeFacts, held_once, node_facts
 
 STALE = "stale"
@@ -384,13 +384,12 @@ def adoption_notes(reader: Released, heads: dict[str, LedgerHead | None], adopte
                   if entry.state == RELEASED and head is not None
                   and bound_to(reader.git, reader.index, registry, head, entry, reader.tree, path, blob)]
     given = dict(pairs)
-    pattern = token_pattern(reader.state.prefixes(), reader.state.relaxed())
     epochs: dict[str, dict[int, int]] = {}
     leave: list[dict[str, Any]] = []
     for path, data in sorted(files, key=lambda item: item[0].encode("utf-8", "surrogateescape")):
         cited: dict[tuple[int, str], None] = {}
         with leftout.refusing(path, data):
-            found = scan_bytes(path, data, pattern)
+            found = scan_bytes(path, data, reader.state)
         for citation in found:
             head_id = citation.address.split(".", 1)[0]
             if reader.entry(head_id) is not None:

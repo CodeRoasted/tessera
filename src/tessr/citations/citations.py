@@ -38,7 +38,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Collection, Iterable, Mapping
 
 from ..config import declare as declaring
-from ..documents.address import parse as parse_address, provisional_prefix
 from ..documents.destinations import resolve as resolve_destination
 from ..documents.forms import form_key, node_table
 from ..documents.markdown import (REPLACEMENT, Block, Document, SourceLine, WrittenLink, front_matter_end, inline,
@@ -65,16 +64,15 @@ _REGULAR = ("100644", "100755")
 
 @dataclass(frozen=True)
 class Citation:
-    """A Citation: its file, line and character span, and the Address it reads; `zeros`, the leading zeros
-    its number is written with, which a token of a prefix read under the cite policy `relaxed` may hold (ADR-7.2),
-    none otherwise."""
+    """A Citation: its file, line and character span, and the Address it reads; `token`, its text where that is another
+    spelling of the Address: leading zeros (ADR-7.2), or another prefix of its registry (ADR-1.2)."""
 
     path: str
     line: int
     start: int
     end: int
     address: str
-    zeros: int = 0
+    token: str = ""
 
     kind = "address"
 
@@ -88,12 +86,13 @@ class Citation:
 
     @property
     def written(self) -> str:
-        return padded_as(self.address, self.zeros)
+        return self.token or self.address
 
     def replacement(self, new: str) -> str:
-        """The text a rewriter writes in place of this citation for the Address `new`: its digits kept as written when
-        `new` names the same number (ADR-7.2), so a padded token's new prefix or segments keep its zeros."""
-        return padded_as(new, self.zeros) if _number_of(new) == _number_of(self.address) else new
+        """The text a rewriter writes in place of this citation for the Address `new`: its id kept as written when `new`
+        is of the same Entry (ADR-7.2)."""
+        entry, dot, segments = new.partition(".")
+        return self.written.partition(".")[0] + dot + segments if entry == self.address.partition(".")[0] else new
 
     def rewritten(self, new: str, follows: tuple[str, ...] = ()) -> Rewrite:
         """The rewrite of this citation's text to the Address `new` (`replacement`), following the change of the paths
@@ -105,25 +104,17 @@ _HEAD = re.compile(r"\A([A-Z][A-Z0-9]{0,7})-(0*)([1-9][0-9]*)")
 """An id's head as a token writes it: its prefix, the leading zeros of its number, and the number."""
 
 
-def _number_of(text: str) -> str | None:
-    match = _HEAD.match(text)
-    return match.group(3) if match is not None else None
+def _as_written(text: str) -> str:
+    return text
 
 
-def padded_as(address: str, zeros: int) -> str:
-    if not zeros:
-        return address
-    match = _HEAD.match(address)
-    return f"{match.group(1)}-{'0' * zeros}{address[len(match.group(1)) + 1:]}"
-
-
-def cited(path: str, line: int, start: int, end: int, token: str) -> Citation:
-    """The Citation of a token as `token_pattern` matches it: the Address its number reads, whatever its leading
-    zeros (ADR-7.2), and the zeros it is written with."""
+def cited(path: str, line: int, start: int, end: int, token: str,
+          declared: Callable[[str], str] = _as_written) -> Citation:
+    """The Citation of a token as `token_pattern` matches it: the Address it reads, whatever its leading zeros (ADR-7.2)
+    and, through `declared` (`DesiredState.as_declared`), whichever of its registry's prefixes it is written in."""
     match = _HEAD.match(token)
-    if match is None or not match.group(2):
-        return Citation(path, line, start, end, token)
-    return Citation(path, line, start, end, f"{match.group(1)}-{token[match.end(2):]}", len(match.group(2)))
+    address = declared(token if match is None else f"{match.group(1)}-{token[match.end(2):]}")
+    return Citation(path, line, start, end, address, token if address != token else "")
 
 
 @dataclass(frozen=True)
@@ -468,8 +459,8 @@ class Refused:
 @dataclass(frozen=True)
 class ForeignCitation:
     """A Citation of another repository's Address (ADR-33.2.2): its file, line and character span, the scope and `::`
-    included, the scope it names, the Address in that scope its number reads, and the leading zeros that number is
-    written with (`Citation.zeros`), which the foreign Registry's cite policy judges (ADR-7.2)."""
+    included, the scope it names, the Address in that scope its number reads, and its text after `::` where that is
+    written otherwise (`Citation.token`), which the foreign Registry's cite policy judges (ADR-7.2)."""
 
     path: str
     line: int
@@ -477,7 +468,7 @@ class ForeignCitation:
     end: int
     scope: str
     address: str
-    zeros: int = 0
+    token: str = ""
 
     @property
     def column(self) -> int:
@@ -489,13 +480,13 @@ class ForeignCitation:
 
     @property
     def written(self) -> str:
-        return f"{self.scope}::{padded_as(self.address, self.zeros)}"
+        return f"{self.scope}::{self.token or self.address}"
 
 
 def foreign_cited(path: str, line: int, start: int, end: int, scope: str, token: str) -> ForeignCitation:
     """The foreign Citation of a token as `FOREIGN` matches it, its Address as written after `::` (`cited`)."""
     read = cited(path, line, start, end, token)
-    return ForeignCitation(path, line, start, end, scope, read.address, read.zeros)
+    return ForeignCitation(path, line, start, end, scope, read.address, read.token)
 
 
 @dataclass(frozen=True)
@@ -637,10 +628,19 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
                 ("E-CHECK-DEPTH", deep) if deep is not None else None)
 
 
-def scan_bytes(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation]:
-    """The tokens of one file as written, a line a directive names included: what a shape judges, a field that cites
+def scan_bytes(path: str, data: bytes, state: "DesiredState") -> list[Citation]:
+    """The tokens of one file, a line a directive names included: what a shape judges, a field that cites
     included, and what an adoption reads of a document (C6 judges the line as written, ADR-7.2)."""
-    return scan(path, data, pattern, None, DEFAULT_POLICY).citations
+    return _read_through(state, scan(path, data, _document_tokens(state), None, DEFAULT_POLICY).citations)
+
+
+def _document_tokens(state: "DesiredState") -> re.Pattern[str]:
+    return token_pattern(state.prefixes(), state.relaxed())
+
+
+def _read_through(state: "DesiredState", found: list[Citation]) -> list[Citation]:
+    """The citations `found` of a scan that knows no registry, each of the Address it reads (`cited`)."""
+    return [cited(item.path, item.line, item.start, item.end, item.written, state.as_declared) for item in found]
 
 
 ANY_ID = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Z][A-Z0-9]{0,7}[- ]0*[1-9][0-9]*")
@@ -817,9 +817,9 @@ class CitationTable:
     body: dict[str, int] = field(default_factory=dict)
     names: list[NameCitation] = field(default_factory=list)
     sources: "Sources | None" = None
-    former: list[Citation] = field(default_factory=list)
-    """The tokens written in a former prefix (ADR-1.2, ADR-7.2): each would be a citation were that prefix declared,
-    and is refused with its one rewrite, so no other reader of the table sees it as a citation."""
+    shared: list[Citation] = field(default_factory=list)
+    """The tokens written in a prefix that names no one ledger (`DesiredState.shared_prefixes`): a person says which each
+    means, so no other reader of the table sees it as a citation."""
     untracked: list[str] = field(default_factory=list)
     """The untracked candidates the working tree's scope holds (ADR-26.2.17), in path order, those `citations.exclude`
     matches included: each is a file a link lands on. Empty for every other tree."""
@@ -842,7 +842,7 @@ class CitationTable:
     record's key holds them, since a fetch moves where a foreign name ends."""
     directives: list[Directive] = field(default_factory=list)
     """Its directives (ADR-7.2), in path, line and column order, each with what it takes out: no citation, lookalike,
-    token in a former prefix, foreign Citation, link or name of the line it names is among the table's."""
+    foreign Citation, link or name of the line it names is among the table's."""
     unread_foreign_names: list[ForeignName] = field(default_factory=list)
     """The foreign names its directives take out (ADR-8.2), read as if their lines were read: the name scan of those
     lines claims each whole, as it claims `foreign_names`, so a local name inside one is never counted a second time."""
@@ -882,7 +882,7 @@ class CitationTable:
                              self.excluded, [lookalike for lookalike in self.padded if keep(lookalike)], self.links,
                              [declaration for declaration in self.declarations if keep(declaration)], self.body,
                              [named for named in self.names if keep(named)], self.sources,
-                             [citation for citation in self.former if keep(citation)], self.untracked,
+                             [citation for citation in self.shared if keep(citation)], self.untracked,
                              [conflict for conflict in self.conflicts if keep(conflict)],
                              [citation for citation in self.foreign if keep(citation)], self.scopes,
                              [named for named in self.foreign_names if keep(named)], self.own, self.scope_keys,
@@ -932,7 +932,7 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
                         link.destination_start, link.destination_end] for link in found.links]
     record["conflicts"] = [list(conflict) for conflict in found.conflicts]
     record["foreign"] = [[item.line, lines[item.line - 1], item.start, item.end, item.scope,
-                          padded_as(item.address, item.zeros)] for item in found.foreign]
+                          item.token or item.address] for item in found.foreign]
     record["heads"] = [list(head) for head in found.heads]
     record["directives"] = [[line, written.start, written.form, written.reason, target]
                             for line, written, target in found.directives]
@@ -944,29 +944,31 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
     return record, found.scope
 
 
-def _scan_key(state: "DesiredState", path: str, oid: str, former: Collection[str]) -> dict[str, Any]:
-    out = {"prefixes": sorted(state.prefixes()), "object": oid, "markdown": path.endswith(".md"), "slugs": state.slugs,
-           "relaxed": state.relaxed(), "own": state.scope}
-    return {**out, "former": sorted(former)} if former else out
+def _scan_key(state: "DesiredState", path: str, oid: str) -> dict[str, Any]:
+    return {"prefixes": [*state.prefixes(), *sorted(state.shared_prefixes())], "object": oid,
+            "markdown": path.endswith(".md"), "slugs": state.slugs, "relaxed": state.relaxed(), "own": state.scope}
+
+
+def _patterns(state: "DesiredState") -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """What a citation's token matches, and a zero-padded lookalike's."""
+    prefixes, relaxed = state.prefixes(), state.relaxed()
+    return (token_pattern([*prefixes, *state.shared_prefixes()], relaxed, state.scope),
+            padded_pattern([prefix for prefix in prefixes if prefix not in relaxed], state.scope))
 
 
 def tokens_of(index, state: "DesiredState", path: str, oid: str, data: Callable[[], bytes]
               ) -> tuple[list[Citation], dict[int, int]]:
-    """Every token of one file, `data` its bytes and `oid` their object, in any version of it: a former prefix's, a
+    """Every token of one file, `data` its bytes and `oid` their object, in any version of it: a
     declaration's and one of an Entry the tree lacks included, a line a directive names left out; and the git line of
     each of their lines. Read from the scan's record (`citations`), else scanned and recorded."""
-    former = list(state.former_prefixes())
-    key = _scan_key(state, path, oid, former)
+    key = _scan_key(state, path, oid)
     record = index.get("citations", key)
     if record is None:
-        relaxed = state.relaxed()
-        record, _ = _scan_record(path, data(), token_pattern([*state.prefixes(), *former], relaxed, state.scope),
-                                 padded_pattern([prefix for prefix in state.prefixes() if prefix not in relaxed],
-                                                state.scope), state.slugs)
+        record, _ = _scan_record(path, data(), *_patterns(state), state.slugs)
         index.put("citations", key, record)
     unread = {directive[4] for directive in record["directives"]}
     held = [found for found in record["citations"] if found[0] not in unread]
-    return ([cited(path, line, start, end, token) for line, _, start, end, token in held],
+    return ([cited(path, line, start, end, token, state.as_declared) for line, _, start, end, token in held],
             {line: number for line, number, _, _, _ in held})
 
 
@@ -998,27 +1000,26 @@ def listing(git: Git, tree) -> dict[str, str]:
     return {path: oid for path, oid in files.items() if not path.startswith(TESSERA_DIR)}
 
 
-def untracked_citations(git: Git, prefixes: list[str], relaxed: Collection[str], exclude: Callable[[str], bool],
-                        scoped: Collection[str], own: str | None = None) -> list[Citation]:
+def untracked_citations(git: Git, state: "DesiredState", scoped: Collection[str]) -> list[Citation]:
     """The citations of the working tree's untracked, not ignored text files (`ls-files -o --exclude-standard`)
-    outside the scope, `.tessera/`, `exclude` and `scoped` (the untracked candidates a citation table already read),
+    outside the scope, `.tessera/`, `citations.exclude` and `scoped` (the untracked candidates a citation table already read),
     each file read as the scope reads a tracked one: markdown code and a link's destination hold none, a
     binary file (a NUL in its first 8 000 bytes) is skipped. A rewrite that must reach every file not yet added
     (`sync`'s) reads these beside the table."""
-    pattern = token_pattern(prefixes, relaxed, own)
+    pattern = token_pattern(state.prefixes(), state.relaxed(), state.scope)
     root = Path(git.worktree)
     out: list[Citation] = []
     for raw in git.check("ls-files", "-z", "-o", "--exclude-standard").stdout.split(b"\0"):
         path = raw.decode("utf-8", "surrogateescape")
         full = root / path
-        if (not raw or path.startswith(TESSERA_DIR) or exclude(path) or path in scoped
+        if (not raw or path.startswith(TESSERA_DIR) or state.citation_excluded(path) or path in scoped
                 or not clonefiles.regular(full)):
             continue
         data = clonefiles.content(full)
         if b"\0" not in data[:BINARY_PROBE]:
             with leftout.refusing(path, data):
                 out.extend(scan_read(path, data, pattern))
-    return out
+    return _read_through(state, out)
 
 
 def _worktree_overrides(tree, paths: set[str], shown: bool = False) -> dict[str, bytes | None]:
@@ -1247,25 +1248,23 @@ def without_declarations(citations: list[Citation], lookalikes: list[Citation], 
 
 @leftout.of_tree(1)
 def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dict,
-                   former: Collection[str] = (), parsed: Mapping[str, Parsed] | None = None,
+                   parsed: Mapping[str, Parsed] | None = None,
                    between: Callable[[], None] | None = None, within: Collection[str] | None = None) -> CitationTable:
     """The citation table of `tree`, as `state`, the judging configuration, scopes it: its tracked files
     outside `citations.exclude`, and in the working tree its unmerged paths and the untracked candidates of `state`'s
     Registries (ADR-26.2.17), each scanned from the bytes the tree read once and its stamp digested, never the disk
     again; each file's scan cached per content in the derived index (`citations`), assembled against the tree's
     entries (`judgements`, registry key -> `entries.Judgement`): an entry's declaration of its own id is not a
-    citation (UGD-8.2). The project's slug policy is what the padded lookalikes' title exemption reads. A token in one
-    of the `former` prefixes (ADR-1.2) is scanned as a citation is, in the citation scope, and kept apart
-    (`CitationTable.former`), an entry's own id written in one included; a zero-padded lookalike of one is not read. A
+    citation (UGD-8.2). The project's slug policy is what the padded lookalikes' title exemption reads. A token in a prefix
+    that names no one ledger is scanned as a citation is, and kept apart (`CitationTable.shared`). A
     foreign token (ADR-33.2.2) is one span: written in this repository's own scope (`project.scope`), its Address is a
     local Citation; in any other, a `ForeignCitation` (`CitationTable.foreign`). `parsed`, by path, holds the parses a
     draft read the tree's evidence from (`Parsed`): a file whose bytes are those it parsed is scanned from it, never
     parsed again. `between`, when given, runs before each file scanned: the Prompt hint's background build pauses there
     while a hint is answered (ADR-22.2.4), and holds no key while it does, since that hint may wait for the key.
     `within` names the files alone to read, every one by default."""
-    prefixes, exclude, slugs, relaxed = state.prefixes(), state.citation_excluded, state.slugs, state.relaxed()
-    pattern = token_pattern([*prefixes, *former], relaxed, state.scope)
-    padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed], state.scope)
+    exclude, slugs = state.citation_excluded, state.slugs
+    pattern, padded = _patterns(state)
     every = listing(git, tree)
     if tree.proposed is not None and not tree.proposed.startswith(TESSERA_DIR):
         every.setdefault(tree.proposed, "")
@@ -1294,7 +1293,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     blobs = {path: oid for path, oid in objects.items() if not exclude(path)}
 
     def key(path: str) -> dict[str, Any]:
-        return _scan_key(state, path, blobs[path], former)
+        return _scan_key(state, path, blobs[path])
 
     records: dict[str, dict[str, list[list]]] = {}
     read: dict[str, bytes] = dict(contents)
@@ -1382,17 +1381,17 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     for path in sorted(records, key=lambda name: name.encode("utf-8", "surrogateescape")):
         with leftout.reading(path):
             for line, number, start, end, token in records[path]["citations"]:
-                citations.append(cited(path, line, start, end, token))
+                citations.append(cited(path, line, start, end, token, state.as_declared))
                 git_line[(path, line)] = number
             for line, number, start, end, token in records[path]["padded"]:
-                lookalikes.append(Citation(path, line, start, end, token))
+                lookalikes.append(Citation(path, line, start, end, state.as_declared(token), token))
                 git_line[(path, line)] = number
             for line, number, start, end, scope, token in records[path]["foreign"]:
                 git_line[(path, line)] = number
                 if scope != state.scope:
                     foreign.append(foreign_cited(path, line, start, end, scope, token))
                 elif pattern.fullmatch(token.split(".", 1)[0]):
-                    owned.append(cited(path, line, start + len(scope) + 2, end, token))
+                    owned.append(cited(path, line, start + len(scope) + 2, end, token, state.as_declared))
             links.extend(Link(path, *fields) for fields in records[path]["links"])
             found.extend(Conflict(path, *lines) for lines in records[path]["conflicts"])
     for path in leftout.files().keys() & blobs.keys():
@@ -1405,17 +1404,16 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
         citations += [citation for citation in owned if citation not in read_once]
     citations.sort(key=lambda citation: (citation.path.encode("utf-8", "surrogateescape"), citation.line,
                                          citation.start))
-    written: list[Citation] = []
-    if former:
-        stale = set(former)
-        written = [citation for citation in citations if _prefix_of(citation.address) in stale]
-        citations = [citation for citation in citations if _prefix_of(citation.address) not in stale]
+    shared: list[Citation] = []
+    if ambiguous := state.shared_prefixes():
+        shared = [citation for citation in citations if citation.written.partition("-")[0] in ambiguous]
+        citations = [citation for citation in citations if citation.written.partition("-")[0] not in ambiguous]
     kept, lookalikes, declared = without_declarations(citations, lookalikes,
                                                       declarations(git, judgements, tree, index, objects, contents, within))
     read_out = _ReadOut(records)
     return CitationTable(read_out.citations(kept), git_line, blobs, excluded, read_out.citations(lookalikes),
                          read_out.links(links), declared, body, sources=Sources(records, read, scopes),
-                         former=read_out.citations(written), untracked=[path for path in untracked if path in objects],
+                         shared=read_out.citations(shared), untracked=[path for path in untracked if path in objects],
                          conflicts=found, foreign=read_out.citations(foreign), scopes=tuple(sorted(state.scopes)),
                          own=state.scope, directives=read_out.directives(),
                          refused=[Refused(path, *records[path]["refused"]) for path in sorted(
@@ -1454,8 +1452,7 @@ def _scanned_here(jobs: list[scanpool.Job], reading: Callable[[str, bytes], Pars
 
 
 class _ReadOut:
-    """What the directives of a table's files take out (ADR-7.2): every citation, zero-padded lookalike, token in a
-    former prefix, foreign Citation and link whose first character stands on a line a directive names, each kept apart
+    """What the directives of a table's files take out (ADR-7.2): every citation, zero-padded lookalike, foreign Citation and link whose first character stands on a line a directive names, each kept apart
     by its line for the directives that name it (`directives`). A declaration stays: it is read before (`citation_table`)."""
 
     def __init__(self, records: dict[str, dict[str, Any]]):
@@ -1495,13 +1492,6 @@ class _ReadOut:
                 out.append(Directive(path, line, start, form, reason, target,
                                      same_as=same_as if same_as != (line, start) else None))
         return directing.taking(out, self.taken)
-
-
-def _prefix_of(address: str) -> str | None:
-    """The prefix of a scanned token, a final id's or a Provisional id's: one in a former prefix is a token of that
-    prefix, refused with its rewrite (ADR-1.2, ADR-2.2)."""
-    parsed = parse_address(address)
-    return parsed.prefix if parsed is not None else provisional_prefix(address.split(".", 1)[0])
 
 
 def _undecoded(error: UnicodeError) -> tuple[str, int]:

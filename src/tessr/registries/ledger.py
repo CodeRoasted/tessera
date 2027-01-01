@@ -73,7 +73,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from collections.abc import Callable, Collection, Iterable
 from functools import wraps
-from typing import ParamSpec, TypeVar
+from typing import TYPE_CHECKING, ParamSpec, TypeVar
 
 from ..config.declare import PREFIX as _PREFIX
 from ..documents.address import parse as parse_address
@@ -85,6 +85,9 @@ from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FET
                                FETCHED_RESET_PREFIX, LEDGER_PREFIX)
 from .deciding import Grant
 from .states import shallow_error
+
+if TYPE_CHECKING:
+    from ..config.config import DesiredState
 
 T = TypeVar("T")
 P = ParamSpec("P")
@@ -1113,6 +1116,26 @@ def former_of(prefix: str, recorded: tuple[str, ...], inert: tuple[str, ...] = (
     `prefix` (ADR-1.2): every recorded prefix but that one and those in `inert`, the prefixes it records and does not
     own while another ledger records them too (`prefix_owners`); in the order first seen."""
     return tuple(other for other in recorded if other != prefix and other not in inert)
+
+
+def named(git: Git, state: "DesiredState", refs: dict[str, str]) -> "DesiredState":
+    """`state` with every prefix that names each declared ledger (ADR-1.2): the declared one, and those of the `prefixes`
+    record of its head in `refs`. Where two ledgers record a prefix, it names those that granted numbers under it, and
+    a registry that declares it."""
+    declared = {held.key: held.prefix for held in state.ledgers()}
+    recorded = recorded_prefixes(git, refs)
+    owners = prefix_owners(git, refs, recorded)
+    taken = set(declared.values())
+    former: dict[str, tuple[str, ...]] = {}
+    inert: dict[str, tuple[str, ...]] = {}
+    for key in declared.keys() & recorded.keys():
+        inert[key] = tuple(prefix for prefix in recorded[key]
+                           if prefix in owners and (key not in owners[prefix] or prefix in taken))
+        former[key] = former_of(declared[key], recorded[key], inert[key])
+    formers = {prefix for prefixes in former.values() for prefix in prefixes}
+    undeclared = {prefix: tuple(key for key in keys if key not in declared) for prefix, keys in owners.items()
+                  if prefix in formers}
+    return state.reading(former, inert, {prefix: keys for prefix, keys in undeclared.items() if keys})
 
 
 def prefix_owners(git: Git, commits: dict[str, str],

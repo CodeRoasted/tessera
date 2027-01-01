@@ -112,13 +112,14 @@ from ..registries.trees import (DEFAULT, CommitTree, Tree, by_prefix, head_commi
                                 parse_raw, shallow_short_of, WorktreeTree)
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
 from .citations import (BINARY_PROBE, TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Refused, Width, citation_table,
-                        other_width, scan_bytes, token_pattern)
+                        other_width, scan_bytes)
 from .directives import FIXTURE_CLAUSE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NEXT, Directive
 from .held import Held
 from .links import Untracked, judge_links, unjudged
 from .rewritten import Rewriting, Told
 from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
-                         above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
+                         above_view_fresh, claim, fetched_unknown, hop_title, listing_debt, refetch,
+                         shared_rewrites,
                          superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_found, vacant_next)
 
 ARMS = ("C1", "C2", "C3", "C4", "C5", "C6")
@@ -2401,32 +2402,6 @@ def _uncited(entry_id: str, location: str, drafting: bool = False) -> Undecided:
                      f"{entry_id} is no number the initialisation adopts: {then}")
 
 
-def reading(git: Git, state: DesiredState, refs: dict[str, str]) -> DesiredState:
-    """`state` with each declared ledger's former prefixes (ADR-1.2), read from the `prefixes` record of its head in
-    `refs`, the ledgers as last fetched (or local), alone: a ledger the view lacks has none. A prefix two ledgers of
-    `refs` record is a former prefix only of a declared ledger that owns it (`ledger.prefix_owners`) while no registry
-    declares it, which convergence refuses, naming its owners; an undeclared ledger owning it too is kept for its
-    citations' advice."""
-    declared = {key: registry.prefix for key, registry in state.registries.items()}
-    if state.names is not None:
-        declared[state.names.key] = state.names.prefix
-    recorded = ledger.recorded_prefixes(git, refs)
-    owners = ledger.prefix_owners(git, refs, recorded)
-    taken = set(declared.values())
-    former: dict[str, tuple[str, ...]] = {}
-    inert: dict[str, tuple[str, ...]] = {}
-    for key in declared:
-        if key not in recorded:
-            continue
-        inert[key] = tuple(prefix for prefix in recorded[key]
-                           if prefix in owners and (key not in owners[prefix] or prefix in taken))
-        former[key] = ledger.former_of(declared[key], recorded[key], inert[key])
-    formers = {prefix for prefixes in former.values() for prefix in prefixes}
-    undeclared = {prefix: tuple(key for key in keys if key not in declared) for prefix, keys in owners.items()
-                  if prefix in formers}
-    return state.reading(former, inert, {prefix: keys for prefix, keys in undeclared.items() if keys})
-
-
 def _missing(landed: list[dict[str, Any]], names: Counted | None) -> list[dict[str, Any]]:
     """`check`'s `missing` (ADR-2.2, ADR-23.2.6). A declaration that has not landed is not listed, so CI does not warn on
     the change that brings a names file; nor does the commit hook list a names file, whose Ledger it never fetches."""
@@ -2574,8 +2549,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     drafted_members = {member for _, _, member in moves.named_drafts}
     tree.prepare(state.registries.values())
     judgements = judge_all(git, state.registries, heads, tree, index, state.coordinate)
-    table = citation_table(git, tree, state, index, judgements,
-                           list(state.former_prefixes()))
+    table = citation_table(git, tree, state, index, judgements)
     held: dict[str, frozenset[str]] = {}
     for key, first in sorted(projected.items()):
         if key not in judgements:
@@ -2857,7 +2831,7 @@ class Reach:
                                                             self.opened, self.first_allowed, self.read, self.base)
         if state is not None:
             view = self._view(state)
-            state = reading(self.git, state, view.refs)
+            state = ledger.named(self.git, state, view.refs)
             if not failed():
                 self._viewed = ((state.coordinate, state.remote, tuple(state.ledger_keys())), view)
         return tree, state, errors, readable, form
@@ -3809,7 +3783,6 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
     entries = [judgement.entries[number] for number in sorted(judgement.entries)
                if judgement.entries[number].resolves and numbers(number)]
     contents = {} if registry.is_file else tree.read_many(sorted({entry.path for entry in entries}))
-    pattern = token_pattern(state.prefixes(), state.relaxed())
     owners = owner_keys(state)
     granted = dict(head.granted) if head is not None else {}
     out: dict[int, list[Diagnostic]] = {}
@@ -3833,7 +3806,7 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
                 continue
         found = []
         with leftout.reading(entry.path, piece):
-            found = shaped_document(registry, entry.path, piece, shift, facts, pattern, old.get(number),
+            found = shaped_document(registry, entry.path, piece, shift, facts, state, old.get(number),
                                     number in old)
         if found:
             out[number] = found
@@ -3848,16 +3821,16 @@ def _diagnostic(path: str, finding: Finding) -> Diagnostic:
 
 
 def shaped_document(registry: Registry, path: str, piece: bytes, shift: int, facts: EntryFacts,
-                    pattern: re.Pattern[str], baseline: Sizes | None = None, old: bool = False) -> list[Diagnostic]:
+                    state: DesiredState, baseline: Sizes | None = None, old: bool = False) -> list[Diagnostic]:
     """C6's findings of one document of `registry`: `piece`, the bytes of the file at `path` or
     of a row of it starting `shift` lines below its first, judged by the registry's shape through its form, `facts`
-    completed with the citations `pattern` scans in it. An `old` Entry is judged by its caps alone, against
+    completed with its citations. An `old` Entry is judged by its caps alone, against
     `baseline`, its sizes at the baseline (`judge_caps`)."""
     read = outline(piece, registry.form, row=registry.is_file)
     if old:
         return [_diagnostic(path, finding) for finding in judge_caps(registry.shape, read, facts, shift, baseline)]
     cited = tuple((citation.line, citation.start, citation.end, citation.address)
-                  for citation in scan_bytes(path, piece, pattern))
+                  for citation in scan_bytes(path, piece, state))
     return [_diagnostic(path, finding)
             for finding in judge_entry(registry.shape, read, replace(facts, citations=cited), shift)]
 
@@ -4080,20 +4053,20 @@ def padded_error(lookalike: Citation, read_whole: bool, granted: bool, tree: str
     prefix, _, number = entry.rpartition("-")
     resembled = f"{prefix}-{grammar.cited_number(number)}"
     address = f"{resembled}.{segments}" if segments else resembled
-    spanned = f"`{lookalike.address}`"
-    message = f"{lookalike.address} reads as {address} but for the zeros of its number, so it cites nothing"
+    spanned = f"`{lookalike.written}`"
+    message = f"{lookalike.written} reads as {address} but for the zeros of its number, so it cites nothing"
     fixture = f"; {FIXTURE_CLAUSE}" if read_whole else ""
     if not granted:
         span = f", or put a file name in a code span ({spanned})" if segments and not read_whole else ""
         if counter is not None:
             return Diagnostic("E-CITE-PADDED", lookalike.location,
                               f"{message}, and {resembled} is {above_view_words(counter)}",
-                              "an address without leading zeros", lookalike.address,
+                              "an address without leading zeros", lookalike.written,
                               f"correct the number{span}; if {resembled} was granted since, fetch the ledgers and judge the "
                               f"tree again, which names the rewrite: {refetch(tree)}{fixture}", path=lookalike.path)
         return Diagnostic("E-CITE-PADDED", lookalike.location,
                           f"{message}, and the ledger this clone holds never granted {resembled}",
-                          "an address without leading zeros", lookalike.address,
+                          "an address without leading zeros", lookalike.written,
                           f"correct the number{span}: its entry was never granted, so no fix writes it{fixture}",
                           path=lookalike.path)
     if withheld is not None:
@@ -4101,24 +4074,24 @@ def padded_error(lookalike: Citation, read_whole: bool, granted: bool, tree: str
         if not segments:
             example = FIXTURE_CLAUSE if read_whole else None if withheld.chooses(resembled) else EXAMPLE_SPAN
             return Diagnostic("E-CITE-PADDED", lookalike.location, message, "an address without leading zeros",
-                              lookalike.address, withheld.next(resembled) + (f"; {example}" if example else ""),
+                              lookalike.written, withheld.next(resembled) + (f"; {example}" if example else ""),
                               rewrites=tuple(lookalike.rewritten(new) for new in withheld.offered(resembled)),
                               choice=True, path=lookalike.path)
     if not segments:
         if read_whole:
             return Diagnostic("E-CITE-PADDED", lookalike.location, message, "an address without leading zeros",
-                              lookalike.address, f"if it means {resembled}, write {resembled}{fixture}",
+                              lookalike.written, f"if it means {resembled}, write {resembled}{fixture}",
                               rewrites=(lookalike.rewritten(resembled),), choice=True, path=lookalike.path)
         return Diagnostic("E-CITE-PADDED", lookalike.location, message, "an address without leading zeros",
-                          lookalike.address, "tessr fix", rewrites=(lookalike.rewritten(resembled),),
+                          lookalike.written, "tessr fix", rewrites=(lookalike.rewritten(resembled),),
                           path=lookalike.path)
     repairs = f"write the address {address} (entry {resembled}, section {segments}) or the entry {resembled} alone"
     if read_whole:
         return Diagnostic("E-CITE-PADDED", lookalike.location, message, "an address without leading zeros",
-                          lookalike.address, f"{repairs}; the text is read whole, so no markup exempts a token{fixture}",
+                          lookalike.written, f"{repairs}; the text is read whole, so no markup exempts a token{fixture}",
                           rewrites=(lookalike.rewritten(address), lookalike.rewritten(resembled)), path=lookalike.path)
     return Diagnostic("E-CITE-PADDED", lookalike.location, message,
-                      "an address without leading zeros, or a file name in a code span", lookalike.address,
+                      "an address without leading zeros, or a file name in a code span", lookalike.written,
                       f"{repairs}, or put a file name in a code span ({spanned})",
                       rewrites=(lookalike.rewritten(address), lookalike.rewritten(resembled),
                                 lookalike.rewritten(spanned)), path=lookalike.path)
@@ -4137,9 +4110,9 @@ def width_error(lookalike: Citation, width: Width, read_whole: bool) -> Diagnost
     pads = (f"pads the numbers of its file names to {width.width} digits, never those of its ids" if width.width
             else "pads no number")
     return Diagnostic("E-CITE-WIDTH", lookalike.location,
-                      f"{lookalike.address} reads as {address} but for a padding of {width.digits} digits, where "
+                      f"{lookalike.written} reads as {address} but for a padding of {width.digits} digits, where "
                       f"registry {width.key} {pads}, so it may cite another numbering of {prefix}",
-                      "an address without leading zeros", lookalike.address,
+                      "an address without leading zeros", lookalike.written,
                       f"if it means {address}, write {address}; "
                       + (NUMBERING_CLAUSE if read_whole
                          else "if it cites another numbering, list its file in citations.exclude, or write it in a "
@@ -4418,43 +4391,23 @@ def policy_refusals(state: DesiredState, table: CitationTable, judgements: dict[
 
 
 def owner_keys(state: DesiredState) -> dict[str, str]:
-    owners = {registry.prefix: registry.key for registry in state.registries.values()}
-    if state.names is not None:
-        owners[state.names.prefix] = state.names.key
-    return owners
+    """The key of the ledger each declared prefix names."""
+    return {held.prefix: held.key for held in state.ledgers()}
 
 
-def former_error(state: DesiredState, citation: Citation, granted: Callable[[], dict[str, str]] = dict,
-                 named: NamesJudgement | None = None) -> Diagnostic:
-    """`E-CITE-STALE` for a token written in a former prefix (ADR-1.2, ADR-7.2), read by `former_reading`: its one
-    rewrite, the token in the declared prefix, its number and segments kept, or a Provisional id's final id, which
-    `fix renumber`, `sync` and `fix` apply. Where it offers a choice, two ledgers owning the prefix (a state a
-    build before the guard could leave), its `next:` names one rewrite per declared owner and, for an undeclared owner,
-    writing it as code, for a person to choose: nothing is planned. A former prefix of the Global registry alone,
-    judged against `named`, is `E-CITE-NAME-NUMBER`, as its declared prefix is (ADR-23.2.10): a name is cited by its
-    name, whatever prefix numbers it."""
-    address = citation.address
-    reading = former_reading(state, address, granted)
-    prefix = reading.prefix
-    if reading.one is not None:
-        key, new = reading.rewrites[0]
-        if named is not None and key == named.registry.key:
-            return as_written(citation, name_number_error(citation, named, state))
-        declared = dict(reading.owners)[key]
-        message = f"{address} is written in {prefix}, a former prefix of registry {key}, whose prefix is {declared}"
-        if reading.mapped:
-            message += f", and tessr sync granted that draft {new.split('.', 1)[0]}"
-        return as_written(citation, Diagnostic("E-CITE-STALE", citation.location, message, new, address,
-                                               identity.STALE_NEXT, rewrites=(citation.rewritten(new),),
-                                               path=citation.path))
-    choices = [f"rewrite it as {new} if it means that of registry {key}" for key, new in reading.rewrites]
-    choices += [f"write it as code if it means {address} of registry {in_next(key, 'named above')}, no longer declared"
-                for key in reading.undeclared]
-    granted_by = [ledger.ledger_ref(key) for key in sorted([*(key for key, _ in reading.owners), *reading.undeclared])]
+def shared_error(state: DesiredState, citation: Citation) -> Diagnostic:
+    """`E-CITE-STALE` for a token written in a prefix that names no one ledger (ADR-1.2), a state an earlier build could
+    leave: its `next:` names what it may mean, for a person to choose, and nothing is planned."""
+    written = citation.address
+    rewrites, undeclared = shared_rewrites(state, written)
+    choices = [f"rewrite it as {new} if it means that of registry {key}" for key, new in rewrites]
+    choices += [f"write it as code if it means {written} of registry {in_next(key, 'named above')}, no longer declared"
+                for key in undeclared]
+    granted_by = [ledger.ledger_ref(key) for key in sorted([*(key for key, _ in rewrites), *undeclared])]
     return as_written(citation, Diagnostic(
         "E-CITE-STALE", citation.location,
-        f"{address} is written in {prefix}, under which {count_word(len(granted_by))} ledgers granted numbers, "
-        f"{listed(granted_by)}", " or ".join(new for _, new in reading.rewrites), address, "; or ".join(choices),
+        f"{written} is written in {written.partition('-')[0]}, under which {count_word(len(granted_by))} ledgers granted "
+        f"numbers, {listed(granted_by)}", " or ".join(new for _, new in rewrites), written, "; or ".join(choices),
         path=citation.path))
 
 
@@ -4604,7 +4557,7 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
             if table_rows(registry):
                 return row_document(registry, draft.row, data, facts, sizes)
             return shaped_document(registry, draft.path, piece, shift, facts,
-                                   token_pattern(state.prefixes(), state.relaxed()), sizes, sizes is not None)
+                                   state, sizes, sizes is not None)
 
         errors = judged()
         if not errors or not staged:
@@ -4769,7 +4722,7 @@ def _stale_relink(state: DesiredState, judgements: dict[str, Judgement], changes
     entry's document, that one or another (`ChangedNames.questioned`), or it names an entry of the global registry, which
     no relink reads."""
     parsed = grammar.parse(entry_id)
-    if parsed is not None and state.names is not None and parsed.prefix in (state.names.prefix, *state.names.former):
+    if parsed is not None and state.names is not None and parsed.prefix == state.names.prefix:
         return None
     registry = next((reg for reg in state.registries.values() if parsed is not None and reg.prefix == parsed.prefix),
                     None)
@@ -5240,16 +5193,16 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
     for citation, then in after.items():
         rewrites = tuple(item for verdict in then if verdict.code == "E-CITE-STALE" for item in verdict.rewrites)
         out[behind[citation]] = replace(out[behind[citation]], rewrites=rewrites, then=tuple(then))
-    padded = {citation.location: citation for citation in table.citations if citation.zeros}
+    padded = {citation.location: citation for citation in table.citations if citation.token}
     return [as_written(padded[diagnostic.location], diagnostic) if diagnostic.location in padded else diagnostic
             for diagnostic in out + judged]
 
 
 def as_written(citation: Citation, diagnostic: Diagnostic) -> Diagnostic:
-    """A finding on a padded Citation (ADR-7.2): its message, in both its forms, names the token as written and the
+    """A finding on a Citation written otherwise than its Address (ADR-7.2): its message, in both its forms, names the token as written and the
     Address it reads, once: a message that opens on the Address keeps it, named as read from the token; any other
     finding as it is."""
-    if not citation.zeros:
+    if not citation.token:
         return diagnostic
 
     def named(message: str) -> str:
@@ -5356,7 +5309,7 @@ def history_listing(table: CitationTable, verdicts: list[Diagnostic]) -> list[di
     for verdict in verdicts:
         codes.setdefault(verdict.location, verdict.code)
     rows: list[tuple[Citation | NameCitation, dict[str, Any]]] = []
-    for citation in [*table.citations, *table.former]:
+    for citation in [*table.citations, *table.shared]:
         code = codes.get(citation.location)
         rows.append((citation, {"path": citation.path, "line": citation.line, "kind": "address",
                                 "address": citation.address, "resolves": code is None or code in RESOLVING_CODES,
@@ -5652,8 +5605,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         table = projection.table
     memo.update({(key, id(tree)): judgement for key, judgement in judgements.items()})
     if projection.table is None:
-        table = citation_table(git, tree, state, index, judgements,
-                               list(state.former_prefixes()), within=only if asked is None else None)
+        table = citation_table(git, tree, state, index, judgements, within=only if asked is None else None)
     rewriting = Rewriting(git, tree, table, was) if asked is None and history else None
     table = foreign_scopes.with_foreign_names(git, index, state, table)
     changed: set[str] | None = None
@@ -5685,7 +5637,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     lists = asked.lists if asked is not None else ignore_lists(git, state, tree, tree_label)
     errors += lists.errors
     redeclared = changed_declarations(git, index, state, named, base_tree, changed, heads_before)
-    tokens = {citation.location: citation for citation in [*table.citations, *table.former]}
+    tokens = {citation.location: citation for citation in [*table.citations, *table.shared]}
     tokens.update({lookalike.location: lookalike for lookalike in table.padded})
 
     def in_scope(error: Diagnostic) -> bool:
@@ -5869,7 +5821,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     directed = sorted([*table.directives, *historic.directives],
                       key=lambda directive: (directive.path.encode("utf-8", "surrogateescape"), directive.line,
                                              directive.start))
-    errors += [former_error(state, citation, lambda: drafted().granted, named) for citation in table.former]
+    errors += [shared_error(state, citation) for citation in table.shared]
     errors += [scope_error(state, citation) for citation in table.foreign if citation.scope not in state.scopes]
     foreign = foreign_scopes.judged(git, index, state, table.foreign, snapshot is not None, fetch_dependent,
                                     table.foreign_names).recorded(git)
@@ -5903,7 +5855,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         would = citation_verdicts(git, index, state, heads, tree, historic, judgements, unaddressable, judge_tree,
                                   drafted, historic=True, lasting=not allows_unfinished, named=named, fetched=fetched,
                                   located={(tree.kind, tree.commit): located}, skipped=None if history else set())
-        would += [former_error(state, citation, lambda: drafted().granted, named) for citation in historic.former]
+        would += [shared_error(state, citation) for citation in historic.shared]
         listed = history_listing(historic, would)
     declared = declared_finding(state, bump, tokens)
     errors = [error for error in errors if not (declared(error) and error.path is not None
@@ -6159,7 +6111,7 @@ def _held_state(git: Git, view: Callable[[DesiredState], LedgerView], tree: Comm
     own = state_from(documents, coordinate, contents[REGISTRIES_FILE], branch)
     try:
         viewed = view(own)
-        return reading(git, own, viewed.refs), viewed
+        return ledger.named(git, own, viewed.refs), viewed
     except LedgerLost:
         return None
 

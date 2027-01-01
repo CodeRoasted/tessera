@@ -6,7 +6,7 @@ allocated, or no such section: refused with its code; history the clone lacks: e
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import Any, Callable
 
 from .. import quantity
@@ -48,16 +48,16 @@ def unpadded(state: DesiredState, text: str) -> str | None:
     match = _PADDED.match(text)
     if match is None or match.group(1) not in state.prefixes():
         return None
-    return without_zeros(match)
+    address = without_zeros(match)
+    return state.as_declared(address) if address is not None else None
 
 
-def relaxed_reading(state: DesiredState, text: str) -> str | None:
-    """The Address an argument written with leading zeros reads as when its prefix is read under the cite policy
-    `relaxed` (ADR-7.2): `DEC-005.2` is `DEC-5.2`; None for any other text, a padded one under `strict` included."""
+def address_read(state: DesiredState, text: str) -> str:
+    """An argument as the Address it reads as, whichever of its registry's prefixes it is written in (ADR-1.2), and with
+    leading zeros where its prefix is read under the cite policy `relaxed` (ADR-7.2); any other text as written."""
     match = _PADDED.match(text)
-    if match is None or match.group(1) not in state.relaxed():
-        return None
-    return without_zeros(match)
+    bare = without_zeros(match) if match is not None and match.group(1) in state.relaxed() else None
+    return state.as_declared(bare or text) if (bare or text).partition("-")[0] in state.prefixes() else text
 
 
 def padded_error(text: str, address: str) -> TesseraError:
@@ -74,67 +74,30 @@ def _address_error(text: str, why: str, expected: str, next_action: str) -> Tess
                 f'"{text}"', next_action)
 
 
-@dataclass(frozen=True)
-class FormerReading:
-    """How a token written in a former prefix reads (ADR-1.2, ADR-2.2): its prefix, the declared ledgers it is a
-    former prefix of (key, declared prefix), the undeclared ledgers that own it too, each declared owner's rewrite
-    (key, rewritten token), and `one`, its one rewrite, None where it offers a choice. A Provisional id's rewrite is the
-    final id a declared owner's `map` records for the draft in that owner's prefix, else the draft in it; where two
-    ledgers own the prefix, the `map` files decide first: a draft exactly one of them records has its final id as its
-    one rewrite."""
-
-    prefix: str
-    owners: tuple[tuple[str, str], ...]
-    undeclared: tuple[str, ...]
-    rewrites: tuple[tuple[str, str], ...]
-    one: str | None
-    mapped: bool
-
-
-def former_reading(state: DesiredState, text: str, granted: Callable[[], dict[str, str]] = dict) -> FormerReading | None:
-    """The reading of `text` when it is written in a former prefix, else None; `granted()` gives the declared
-    registries' `map` files read in their declared prefixes (`drafts.granted`), read only for a Provisional id."""
-    head = text.split(".", 1)[0]
-    parsed = grammar.parse(text)
-    prefix = parsed.prefix if parsed is not None else grammar.provisional_prefix(head)
-    owners = state.former_prefixes().get(prefix) if prefix is not None else None
-    if owners is None:
+def shared_rewrites(state: DesiredState, text: str) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | None:
+    """What `text` may mean, written in a prefix that names no one ledger (`DesiredState.shared_prefixes`): its address in
+    each declared ledger the prefix names, by key, and the keys of the undeclared ones; None for any other text."""
+    prefix = text.partition("-")[0]
+    owners = state.shared_prefixes().get(prefix)
+    if owners is None or prefix == text:
         return None
-    undeclared = state.undeclared_owners.get(prefix, ())
-    rewrites = tuple((key, declared + text[len(prefix):]) for key, declared in owners)
-    if parsed is None:
-        finals = [(key, found) for key, declared in owners
-                  if (found := granted().get(declared + head[len(prefix):])) is not None]
-        if len(finals) == 1:
-            final = finals[0][1] + text[len(head):]
-            return FormerReading(prefix, owners, undeclared, ((finals[0][0], final),), final, True)
-    one = rewrites[0][1] if len(rewrites) == 1 and not undeclared else None
-    return FormerReading(prefix, owners, undeclared, rewrites, one, False)
+    return tuple((key, declared + text[len(prefix):]) for key, declared in owners), state.undeclared_owners.get(prefix, ())
 
 
-def former_refusal(state: DesiredState, text: str, verb: str,
-                   granted: Callable[[], dict[str, str]] = dict, after: str = "") -> TesseraError | None:
-    """`E-RESOLVE-ADDRESS` for an address written in a former prefix (ADR-1.2, AC-282), a Provisional id included
-    (ADR-2.2, `former_reading`), its `next:` the whole command run again on its one rewrite, `verb` before it and
-    `after`, the command's other arguments as typed, after it (ADR-5.2), or, where two ledgers own the prefix (ADR-1.2,
-    two owners), on each declared owner's; None for any other text."""
-    reading = former_reading(state, text, granted)
+def _shared_refusal(state: DesiredState, text: str, verb: str) -> TesseraError | None:
+    """`E-RESOLVE-ADDRESS` for an address written in a prefix that names no one ledger, its `next:` the command on each
+    address it may mean; None for any other text."""
+    reading = shared_rewrites(state, text)
     if reading is None:
         return None
-    prefix = reading.prefix
-    if reading.one is not None:
-        key = reading.rewrites[0][0]
-        declared = dict(reading.owners)[key]
-        return _address_error(text, f"{prefix} is a former prefix of registry {key}, whose prefix is {declared}",
-                              reading.one, f"{prefix} is a former prefix of registry {key}: tessr {verb} "
-                              f"{operand(reading.one)}{after}")
-    keys = sorted([*(key for key, _ in reading.owners), *reading.undeclared])
-    choices = [f"tessr {verb} {operand(rewritten)}{after} if it means that of registry {key}"
-               for key, rewritten in reading.rewrites]
-    choices += [f"none if it means {in_next(text, 'what was typed')} of registry {in_next(key, 'named above')}, no longer declared" for key in reading.undeclared]
-    return _address_error(text, f"{prefix} is a former prefix under which the ledgers of registries "
+    rewrites, undeclared = reading
+    keys = sorted([*(key for key, _ in rewrites), *undeclared])
+    choices = [f"tessr {verb} {operand(rewritten)} if it means that of registry {key}" for key, rewritten in rewrites]
+    choices += [f"none if it means {in_next(text, 'what was typed')} of registry {in_next(key, 'named above')}, no longer declared"
+                for key in undeclared]
+    return _address_error(text, f"{text.partition('-')[0]} is a prefix under which the ledgers of registries "
                           f"{', '.join(keys[:-1])} and {keys[-1]} granted numbers",
-                          " or ".join(rewritten for _, rewritten in reading.rewrites), "; or ".join(choices))
+                          " or ".join(rewritten for _, rewritten in rewrites), "; or ".join(choices))
 
 
 def _pending_error(text: str, why: str, next_action: str, found: str = "no document yet") -> TesseraError:
@@ -588,17 +551,15 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
             releases: Callable[[Registry], dict[int, int]],
             removal: Callable[[Registry, EntryState], str | None], successors: Successors,
             named: Callable[[], NamesJudgement],
-            granted: Callable[[], dict[str, str]] = dict, fetched: bool = False, verb: str = "resolve") -> dict[str, Any]:
+            fetched: bool = False, verb: str = "resolve") -> dict[str, Any]:
     """`reasons`: each retired number's reason; `releases`: the epoch of the reset that released each number;
     `removal`: the commit that removed a removed entry, None when its removal is not committed; `successors`: the
     successor each retired number's ledger row names; `named`: the global registry judged in the tree, read only for
-    an address of its prefix or a successor of it, and never called when the project declares none; `granted`: the
-    declared registries' `map` files (`drafts.granted_all`), read only for a Provisional id in a former prefix;
+    an address of its prefix or a successor of it, and never called when the project declares none;
     `fetched`, that the ledgers were fetched just before (a lazy fetch, ADR-26.2.8), which turns an unknown id above
     the counter from one to fetch into a wrong id (`unknown_next`); `verb`, the read that asked, `resolve` or `brief`,
     which a refresh's `next:` repeats."""
-    refused = former_refusal(state, address_text, "resolve", granted,
-                             f" --tree {operand(tree.label)}" if tree.label != "worktree" else "")
+    refused = _shared_refusal(state, address_text, verb)
     if refused is not None:
         raise refused
     prefixes = {reg.prefix: reg for reg in state.registries.values()}

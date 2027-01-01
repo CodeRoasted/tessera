@@ -20,7 +20,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
-from ..citations.citations import citation_table, scan_bytes, token_pattern
+from ..citations.citations import citation_table, scan_bytes
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
@@ -678,7 +678,6 @@ class Reset:
         path the default branch holds it (its locator, or where git proves it moved), states its released number is
         renamed, a row whose key states it is keyed anew, and each line of the document, as the
         default branch holds it, citing a released id (`ids`), its title heading included, is rewritten or removed."""
-        pattern = token_pattern(self.state.prefixes(), self.state.relaxed())
         steps: list[tuple[tuple[bytes, int], dict[str, Any]]] = []
         scanned: dict[str, list] = {}
         for locator, document in documents.items():
@@ -700,7 +699,7 @@ class Reset:
             if document.data is None:
                 continue
             if document.path not in scanned:
-                scanned[document.path] = scan_bytes(document.path, document.data, pattern)
+                scanned[document.path] = scan_bytes(document.path, document.data, self.state)
             cited = dict.fromkeys((citation.line, citation.address.split(".", 1)[0])
                                   for citation in scanned[document.path]
                                   if citation.address.split(".", 1)[0] in ids

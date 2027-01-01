@@ -34,7 +34,7 @@ from ..registries.names import DeclaringRow
 from ..registries.trees import Tree
 from . import brief as briefing, find, resolution
 from .check import owner_keys
-from .citations import scan_bytes, token_pattern
+from .citations import scan_bytes
 
 ROOT = "root"
 UNNUMBERED = "unregistered"
@@ -51,7 +51,6 @@ class Cloned:
         self._graph: briefing.Graph | None = None
         self._lines: dict[str, tuple[bytes, list[SourceLine]]] = {}
         self._entries: dict[str, list[find.Entry]] = {}
-        self._pattern = token_pattern(self.state.prefixes(), self.state.relaxed())
         self._owners = owner_keys(self.state)
 
     @property
@@ -170,7 +169,7 @@ class Cloned:
         head = self.graph.heads.get(registry.key)
         granted = dict(head.granted).get(entry.row.number) if head is not None else None
         cited = tuple((citation.line, citation.start, citation.end, citation.address)
-                      for citation in scan_bytes(root.path, piece, self._pattern))
+                      for citation in scan_bytes(root.path, piece, self.state))
         facts = shapes.EntryFacts(entry.entry_id, registry.key, granted, cited, self._owners)
         out: dict[str, find.Field] = {}
         kinds = {rule.name: rule.value for rule in shape.fields}

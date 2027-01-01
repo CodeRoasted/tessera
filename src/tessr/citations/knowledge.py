@@ -53,14 +53,13 @@ from ..foundation import leftout
 from ..foundation.errors import Diagnostic, TesseraError
 from ..foundation.slug import slug
 from ..kb.cited import cited_digest
-from ..registries import drafts
 from ..registries.entries import RETIRED, REMOVED, EntryState, places
 from ..registries.granted import committer_instant
 from ..registries.ledger import ACTIVE, RELEASED
 from ..registries.names import NamesJudgement, name_state
 from . import brief as briefing, links as linking, resolution, scopes as foreign_scopes, suggestions
 from .check import owner_keys
-from .citations import Citation, ForeignCitation, ForeignName, Link, NameCitation, scan_bytes, token_pattern
+from .citations import Citation, ForeignCitation, ForeignName, Link, NameCitation, scan_bytes
 
 FORMAT = 3
 """The second floor's format number (ADR-30.2.1): the graph answer's and the Knowledge base file's."""
@@ -183,7 +182,6 @@ class Knowledge:
         self._foreign_graphs: dict[str, briefing.Graph] = {}
         self._digests: dict[tuple[str, str], str] = {}
         self._outside: dict[str, list[dict[str, Any]]] | None = None
-        self._pattern = token_pattern(self.state.prefixes(), self.state.relaxed())
         self._owners = owner_keys(self.state)
         self.place_of = places(graph.judgements)
         self.owner = briefing.registry_of(self.state)
@@ -293,7 +291,7 @@ class Knowledge:
         head = self.graph.heads.get(registry.key)
         granted = dict(head.granted).get(entry.row.number) if head is not None else None
         cited = tuple((citation.line, citation.start, citation.end, citation.address)
-                      for citation in scan_bytes(root.path, piece, self._pattern))
+                      for citation in scan_bytes(root.path, piece, self.state))
         facts = shapes.EntryFacts(entry.entry_id, registry.key, granted, cited, self._owners)
         out = []
         for line, fits in shapes.read_fields(shape, outline(piece, registry.form, row=registry.is_file), facts):
@@ -319,23 +317,19 @@ class Knowledge:
                                        judge=lambda registry: graph.judgements[registry.key],
                                        reasons=graph.retirement_reasons, releases=graph.release_epochs,
                                        removal=graph.removing_commit, successors=graph.successors,
-                                       named=lambda: graph.names, granted=self._granted)
+                                       named=lambda: graph.names)
         except TesseraError as refusal:
             return {"error": suggestions.suggested(graph, address, refusal).to_json()}
         return {key: value for key, value in found.items() if key != "tree"}
 
-    def _granted(self) -> dict[str, str]:
-        return drafts.granted_all(self.state, self.graph.heads)
-
     def _briefs(self, address: str, resolved: dict[str, Any]) -> bool:
         """Whether `tessr brief <address>` answers (`Service.brief`), from `resolved`, `resolve`'s answer for it: the
         brief resolves an Address as `resolve` does (`Graph.answer`), but answers a removed Entry and its sections,
-        which `resolve` refuses, unless the Address is written in a former prefix."""
+        which `resolve` refuses."""
         if "error" not in resolved:
             return True
         found = self.graph.entry_of(address)
-        return (found is not None and found[1].state == REMOVED
-                and resolution.former_refusal(self.state, address, "brief", self._granted) is None)
+        return found is not None and found[1].state == REMOVED
 
     def _root_brief(self, node: dict[str, Any]) -> tuple[str, int, int] | None:
         """A root's fields its brief gives (`brief.node_of`): `text`, `text_from`, `removed_by`, `table_header` and

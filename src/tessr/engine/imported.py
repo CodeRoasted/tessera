@@ -200,12 +200,22 @@ class Imported:
     # -- reading an argument -------------------------------------------------------------------------------------
 
     def read(self, argument: str) -> str:
-        """`argument` as the Address it reads as: one written with leading zeros in a prefix its Registry reads under
-        the cite policy `relaxed` is its Address (ADR-7.2), by the reading keys the file carries (ADR-30.2.1)."""
+        """`argument` as the Address it reads as, whichever of its Registry's prefixes it is written in (ADR-1.2), and with
+        leading zeros where that Registry reads them under the cite policy `relaxed` (ADR-7.2), by the reading keys the
+        file carries (ADR-30.2.1)."""
+        argument = self._as_declared(argument)
         address = self.unpadded(argument)
         if address is None or self._policy(address) != RELAXED:
             return argument
         return address
+
+    def _as_declared(self, token: str) -> str:
+        """`token` in the prefix its Registry is declared under (`declared.former`, ADR-30.2.6), as `DesiredState.as_declared`
+        reads it in the clone."""
+        prefix = token.split("-", 1)[0]
+        owners = [row["prefix"] for row in self.registries.values()
+                  if prefix in (row.get("declared") or {}).get("former", ())]
+        return owners[0] + token[len(prefix):] if len(owners) == 1 else token
 
     def unpadded(self, argument: str) -> str | None:
         """The Address `argument` reads as but for the zeros of its number, when the file declares its prefix
@@ -651,12 +661,12 @@ class Imported:
         """What an address-shaped span is when the file refuses it: for an Address it holds no node for, the reason
         of `E-KB-ABSENT`'s sentence (`NOT_HERE`), its highest clause included, never a counter or a suggestion
         (ADR-30.2.6); for a span the file's
-        grammar reads as another Address, padded or in a former prefix, what it reads as and what that Address is, as
+        grammar reads as another Address, padded, what it reads as and what that Address is, as
         the clone says it (`hints._refused`); for one it holds a refusal for, what that refusal says
         (`hints.refusal_words`)."""
         if not refusal.is_list and refusal.diagnostics[0].code == ABSENT:
             return NOT_HERE + self.clause(token)
-        reading = self.unpadded(token) or self.rewrite(token)
+        reading = self.unpadded(token)
         if reading is None:
             return hints.refusal_words(refusal)
         removal = self.removed(reading)
@@ -668,17 +678,8 @@ class Imported:
             return f"reads as {reading}, {hints.refusal_words(stored)}"
         return f"reads as {reading}"
 
-    def rewrite(self, token: str) -> str | None:
-        """`token` in a former prefix (ADR-1.2) read through its one rewrite to the prefix of the Registry the file
-        declares it a former prefix of (`declared.former`, ADR-30.2.6); None for a prefix that is no former one, or
-        that two registries held, which no one rewrite reads (`hints._former`)."""
-        prefix = token.split("-", 1)[0]
-        owners = [row["prefix"] for row in self.registries.values()
-                  if prefix in (row.get("declared") or {}).get("former", ())]
-        return owners[0] + token[len(prefix):] if len(owners) == 1 else None
-
     def undeclared_why(self, prefix: str) -> str:
-        """What an address-shaped span is whose prefix the file knows neither as declared nor as former: the reason of
+        """What an address-shaped span is whose prefix the file does not know: the reason of
         `E-KB-ABSENT`'s sentence (`NOT_HERE`), as for an Address it holds no node for, so that a Registry the view shows
         nothing of is told apart from none never declared (ADR-30.2.6)."""
         return NOT_HERE

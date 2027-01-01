@@ -32,13 +32,12 @@ from ..citations import brief as briefing, hints, navigation, rollout, suggestio
 from ..citations import find as finder, knowledge, links as linking, parts as finder_parts
 from ..citations.citations import (Citation, CitationTable, ForeignCitation, NameCitation, Parsed, byte_offset, citation_table,
                                    evidence_of, markdown_links, other_width, read_parse, rewrite, rewrite_spans, scan_bytes,
-                                   token_pattern, untracked_citations)
+                                   untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
 from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, told_by_hand
-from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
+from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, address_read, resolve as resolve_address
 from ..config import declare as declaring
-from ..documents import address as grammar
 from ..config import debt as owed, wildmatch
 from ..config import detect
 from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, CANDIDATES_NUMBERED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DefaultUnlocated, DesiredAbsent, DesiredElsewhere, DesiredRefused,
@@ -61,8 +60,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.environment import Pauses, Unnamed, author_date, caller, carried
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
-                                 branch_in_next, declaration, fail, file_in_next, file_operand,
-                                 flagged, from_folder, in_next, is_utf8, key_in_next, listed_in_next, literal,
+                                 branch_in_next, declaration, fail, file_in_next, flagged, from_folder, in_next, is_utf8, key_in_next, listed_in_next, literal,
                                  name_in_next, operand, place_in_next, quoted, renaming, sent, visible)
 from ..foundation.errors import adoption as adopting, command as suggested
 from ..foundation import clonefiles, cloneowner, denied, gitio, hooksfolder, leftout, objectview, ownfiles, toml, wire
@@ -2015,16 +2013,14 @@ def _relink_drafted_next(identifier: str, path: str) -> str:
 
 
 def _spelled(address: str, read_by: tuple[DesiredState, ...], to: DesiredState) -> str:
-    """`address` with the prefix that `to` declares for its Ledger, found by the first of `read_by` that declares its
-    prefix (ADR-5.2: the working tree's configuration, else the Default branch's); as it is where none does, or where `to`
-    declares no such Ledger."""
-    def prefixes(state: DesiredState) -> dict[str, str]:
-        return {held.prefix: held.key for held in (*state.registries.values(), *([state.names] if state.names else []))}
-
+    """`address` with the prefix that `to` declares for its Ledger, found by the first of `read_by` in which its prefix
+    names one (ADR-5.2: the working tree's configuration, else the Default branch's); as it is where none does, or where
+    `to` declares no such Ledger."""
     prefix = parsed.prefix if (parsed := parse_address(address)) is not None else None
-    key = next((held[prefix] for held in map(prefixes, read_by) if prefix in held), None)
-    spelled = next((mine for mine, its in prefixes(to).items() if its == key), None)
-    return address if key is None or spelled is None else spelled + address[len(prefix):]
+    key = next((held.key for state in read_by for held in state.ledgers()
+                if prefix in held.prefixes and prefix not in state.shared_prefixes()), None)
+    spelled = next((held.prefix for held in to.ledgers() if held.key == key), None)
+    return address if spelled is None else spelled + address[len(prefix):]
 
 
 def _by_key(refs: dict[str, str], namespace: str) -> dict[str, str]:
@@ -2448,7 +2444,7 @@ class Service:
     def _reading(self, state: DesiredState, refs: dict[str, str]) -> DesiredState:
         """`state` reading the former prefixes the ledger heads of `refs` record (ADR-1.2): a verb that fetched reads
         them again from the heads it fetched."""
-        return checking.reading(self.git, state, refs)
+        return ledger.named(self.git, state, refs)
 
     def judged(self, tree_label: str, overlay: dict[str, bytes] | None = None, opened: Tree | None = None,
                read: bool = False) -> tuple[Tree, DesiredState, dict[str, Any]]:
@@ -2475,13 +2471,13 @@ class Service:
         the rows that stand is another's once a row has left (ADR-22.2.5). Where only that count can be read, a number
         that no row reaches is refused, never said to be unallocated (ADR-23.2.6). `read` is the read as typed."""
         tree, state = reach.configured[0], reach.configured[1]
-        key = _asked_registry(state, relaxed_reading(state, address) or address)
+        key = _asked_registry(state, address_read(state, address))
         if key is None and state.names is not None and reach.ledger_refusal(state.names.key, read) is not None:
             judged = naming_rows.judge_names(self.git, state, None, tree, self.index)
             if briefing.declares_name(judged, address, state.slugs):
                 key = state.names.key
         heads = self._needed_view(reach, [] if key is None else [key], lambda _: read)
-        counted, parsed = reach.counted, parse_address(relaxed_reading(state, address) or address)
+        counted, parsed = reach.counted, parse_address(address_read(state, address))
         if counted is not None and key == counted.names.key and parsed is not None and all(
                 row.number != parsed.number for row in heads[key].rows):
             raise TesseraError(counted.refusal(self._drafting() is not None, read))
@@ -2792,7 +2788,7 @@ class Service:
         return adoption.moved_documents(checking.names_changed(self.git, self.index, state, judgements).values())
 
     def _entry(self, state: DesiredState, entry_id: str) -> tuple[Registry, int]:
-        parsed = parse_address(entry_id)
+        parsed = parse_address(state.as_declared(entry_id))
         registry = next((reg for reg in state.registries.values() if parsed and reg.prefix == parsed.prefix), None)
         if parsed is None or registry is None or parsed.segments:
             declared = ", ".join(sorted(reg.prefix for reg in state.registries.values()))
@@ -3491,13 +3487,9 @@ class Service:
                         **foreign_scopes.read_notice(self.git, view), "configuration": configuration}
             bare = foreign_scopes.own_argument(argument, state)
             heads = self._read_view(reach, bare, f"tessr brief {operand(argument)}")
-            refused = resolution.former_refusal(state, bare, "brief", lambda: drafts.granted_all(state, heads),
-                                                (" --short" if short else "")
-                                                + (f" --tree {operand(tree_label)}" if tree_label != "worktree" else ""))
-            if refused is not None:
-                raise refused
+            address = address_read(state, bare)
             payload = briefing.build(self.git, self.index, state, tree, heads,
-                                     resolution.relaxed_reading(state, bare) or bare, fetched, short)
+                                     address, fetched, short)
             leftout.answering(payload["node"]["path"])
             if bare != argument:
                 payload["resolved"] = {**payload["resolved"], "argument": argument}
@@ -4555,7 +4547,7 @@ class Service:
             raise fail("E-RENUMBER-TARGET", target, message, expected,
                        f'"{target}", no address, no Provisional id and not -',
                        adoption or "name the address the section now has; to confirm it: tessr resolve <address>")
-        if prefix not in state.prefixes() and prefix not in state.former_prefixes():
+        if prefix not in state.prefixes():
             raise fail("E-RENUMBER-TARGET", target, message, expected, f"{prefix}, a prefix no registry declares",
                        adoption or f"name an address of a declared prefix ({', '.join(_keyed_prefixes(state))})")
         registry = next((reg for reg in state.registries.values() if drafted in reg.prefixes), None)
@@ -4655,8 +4647,7 @@ class Service:
         """Renumber's planner with no pair: every Citation of the working tree, outside a recorded path, that
         `check --tree worktree` refuses `E-CITE-STALE` with exactly one rewrite, with the Address it is rewritten to, in
         location order: a section its lineage moved (UGD-8.3), a Provisional id the ledger's map records, to its final
-        id, and a token written in a former prefix, to the declared one (ADR-1.2), never a token of a prefix
-        two ledgers own; never one onto an Entry the tree reads removed or retired, which `check` offers as a choice
+        id; never one onto an Entry the tree reads removed or retired, which `check` offers as a choice
         (ADR-26.2.24.1). With them, the paths whose change those rewrites follow (`Rewrite.follows`): a lineage's, and
         the moves file for a released id's Citation its lines rewrite."""
         report = self._identity(state, heads, tree)
@@ -4664,7 +4655,6 @@ class Service:
                    if verdict.kind == identity.STALE and verdict.diagnostic is not None}
         rewrites = [(verdict.citation, verdict.target) for verdict in report.verdicts
                     if verdict.kind == identity.STALE and not state.in_history(verdict.citation.path)]
-        rewrites += self._former_rewrites(state, heads, tree)
         facts = checking.draft_facts(state, heads, tree, self.index)
         granted = facts.granted
         held = movesfile.read(tree, state.as_declared).through(lambda: granted)
@@ -4697,37 +4687,6 @@ class Service:
         rewrites, follows = self._stale_rewrites(state, self._judged_view(state, tree), tree)
         self._write_rewrites(tree, _citation_edits(rewrites))
         return _rewrites_json(rewrites), follows
-
-    def _former_rewrites(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
-                         tree: Tree) -> list[tuple[Citation, str]]:
-        """Each token of `tree` written in a former prefix (ADR-1.2) outside history, with its one rewrite: what
-        `check` refuses `E-CITE-STALE` for it. A token of a prefix two ledgers own has no one rewrite, and none is
-        planned; nor is one of the Global registry's former prefixes, a name's number, which a person replaces by the
-        name (ADR-23.2.10)."""
-        former = state.former_prefixes()
-        if not former:
-            return []
-        table = citation_table(self.git, tree, state, self.index,
-                               self._judge(state, heads, tree), list(former))
-        facts: list[checking.Drafts] = []
-
-        def granted() -> dict[str, str]:
-            if not facts:
-                facts.append(checking.draft_facts(state, heads, tree, self.index))
-            return facts[0].granted
-
-        named = state.names.former if state.names is not None else ()
-        refusals = [(citation, checking.former_error(state, citation, granted)) for citation in table.former
-                    if not state.in_history(citation.path)
-                    and not self._names_a_number(citation.address, named)]
-        return [(citation, refusal.expected) for citation, refusal in refusals if refusal.rewrites]
-
-    @staticmethod
-    def _names_a_number(address: str, former: tuple[str, ...]) -> bool:
-        """Whether `address`, a token of a former prefix, is a global entry's number written in one of the Global
-        registry's `former` prefixes (ADR-23.2.10); a Provisional id is none."""
-        parsed = grammar.parse(address)
-        return parsed is not None and parsed.prefix in former
 
     def readdress(self, plan_only: bool, source: str | None, target: str | None) -> dict[str, Any]:
         """`tessr fix name ["<old name>" "<new name>"] [--plan]` (ADR-23.2.4): rewrite every citation of
@@ -5042,7 +5001,7 @@ class Service:
         own, and none reads a record of a set other than its own."""
         state = self.read_desired()[0]
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        table = citation_table(self.git, tree, state, self.index, {}, list(state.former_prefixes()))
+        table = citation_table(self.git, tree, state, self.index, {})
         if state.names is not None:
             declared = naming.name_set(state, naming_rows.judge_names(self.git, state, None, tree, self.index))
             naming.with_names(self.git, self.index, foreign_scopes.with_foreign_names(self.git, self.index, state, table),
@@ -5158,12 +5117,11 @@ class Service:
     def _resolved(self, reach: checking.Reach, address: str, fetched: bool) -> dict[str, Any]:
         """`resolve`'s answer of `address` in the tree of `reach`, judged by its configuration, against its heads
         (`_read_view`); `fetched`, the ledgers were just fetched. An address written with this repository's own scope
-        is read bare (`own_argument`, ADR-30.2.6), and one written with leading zeros in a prefix read under the cite
-        policy `relaxed` is its Address (`relaxed_reading`, ADR-7.2)."""
+        is read bare (`own_argument`, ADR-30.2.6), and written otherwise than its Address, it is that Address (`address_read`)."""
         tree, state = reach.configured[0], reach.configured[1]
         typed = address
         bare = foreign_scopes.own_argument(typed, state)
-        address = relaxed_reading(state, bare) or bare
+        address = address_read(state, bare)
         foreign = foreign_scopes.foreign_argument(address, state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
@@ -5180,7 +5138,7 @@ class Service:
                                                                 tree.commit, state.coordinate, self.index),
                 successors=lambda registry: ledger.successors(heads[registry.key], state.as_declared),
                 named=lambda: naming_rows.judge_names(self.git, state, heads[state.names.key], tree, self.index),
-                granted=lambda: drafts.granted_all(state, heads), fetched=fetched)
+                fetched=fetched)
         except TesseraError as refusal:
             raise suggesting.suggested(briefing.Graph(self.git, self.index, state, tree, heads), address,
                                        refusal) from None
@@ -7220,7 +7178,7 @@ class Service:
                 tree, heads, layout = self._act_layout(state, refs)
             if any(layout.grants.values()):
                 # note: a grant rewrites the untracked files too, so one that no reader can read is refused before it
-                untracked_citations(self.git, state.prefixes(), state.relaxed(), state.citation_excluded, (), state.scope)
+                untracked_citations(self.git, state, ())
             mappings, known, written = self._sync_drafts(state, refs, tree, heads, layout)
         with self._after_grants("the numbers of this sync" if mappings or successors else ""):
             bound = successors + self._sync_drafted_names(state)
@@ -7256,7 +7214,7 @@ class Service:
         (ADR-40.2.5). Each scan is the record that the command reads again. The tree so read, for a command that
         has written nothing in it since."""
         tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git))
-        citation_table(self.git, tree, state, self.index, {}, list(state.former_prefixes()))
+        citation_table(self.git, tree, state, self.index, {})
         return tree
 
     def _sync_read(self, located: DesiredState, again: str, word: converge.Word
@@ -8549,9 +8507,8 @@ class Service:
         for citation in self._draft_citations(state, tree, set(finals)):
             if (citation.path, citation.line, citation.start) in declared:
                 continue
-            written = citation.address.split(".", 1)[0]
-            draft = state.as_declared(written)
-            new = finals[draft] + citation.address[len(written):]
+            draft = citation.address.split(".", 1)[0]
+            new = finals[draft] + citation.address[len(draft):]
             out.edits.setdefault(citation.path, []).append((citation.line, citation.start, citation.end, new))
             out.citations.append((citation, new))
             out.citing.setdefault(draft, set()).add(citation.path)
@@ -8599,16 +8556,12 @@ class Service:
     def _draft_citations(self, state: DesiredState, tree: WorktreeTree, ids: set[str]) -> list[Citation]:
         """The Citations of the Provisional ids `ids` in the working tree, outside a recorded path: those of the
         citation table, its untracked candidates included, and of the other untracked text files, read as the scope
-        reads a file, so never markdown code nor a link's destination; one written in a former prefix of its
-        registry is a Citation of the draft in the declared one (ADR-2.2)."""
-        former = list(state.former_prefixes())
+        reads a file, so never markdown code nor a link's destination."""
         table = citation_table(self.git, tree, state, self.index,
-                               self._judge(state, self._view(state), tree), former)
-        scanned = [*table.citations, *table.former,
-                   *untracked_citations(self.git, [*state.prefixes(), *former], state.relaxed(),
-                                        state.citation_excluded, table.untracked, state.scope)]
+                               self._judge(state, self._view(state), tree))
+        scanned = [*table.citations, *untracked_citations(self.git, state, table.untracked)]
         return [citation for citation in scanned
-                if state.as_declared(citation.address.split(".", 1)[0]) in ids
+                if citation.address.split(".", 1)[0] in ids
                 and not state.in_history(citation.path)]
 
     def _write_rewrites(self, tree: WorktreeTree, edits: dict[str, list[tuple[int, int, int, str]]]) -> tuple[
@@ -9306,7 +9259,7 @@ class Service:
         branch; no ledger is written and no remote is needed, and `sync` records the line once it is on the default
         branch. The working tree is read by the configuration `check` judges it by (`_here`), and the id as it declares
         its prefix, else as the Default branch does, so a line `check` prints runs while a change of prefix has not
-        landed. An id typed in a former prefix is refused with its rewrite, as `resolve`'s argument is; a line of the
+        landed. A line of the
         moves file that relinks the entry elsewhere refuses `E-MOVES-CONFLICT` before any write.
 
         `--now` (ADR-34.2.9) records the new locator in one Ledger commit, `relink <n>`, and writes no line, once the
@@ -9329,10 +9282,6 @@ class Service:
         state = state if now else here
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._as_drafted(state, self._view(state), tree)
-        former = resolution.former_refusal(state, entry_id, "relink", lambda: drafts.granted_all(state, heads),
-                                           f" {file_operand(path)}")
-        if former is not None:
-            raise former
         registry, number = self._entry(state, entry_id)
         identifier = registry.entry_id(number)
         held = movesfile.read(tree, state.as_declared)
@@ -9443,7 +9392,7 @@ class Service:
         (`_bound_refusal`, ADR-5.2). `--by` names the successor in the same ledger commit, or, on an entry already retired,
         records its successor, the first or a correction that replaces it, the last one winning; naming the recorded
         successor writes nothing (`"unchanged"`). An entry the working tree's moves file relinks is refused
-        `E-RETIRE-STATE`; a `--by` address typed in a former prefix is refused with its rewrite. A global
+        `E-RETIRE-STATE`. A global
         entry's retirement retires every active name of it in the same commit, a signed act whose message records each
         name's citations (ADR-23.2.4). With `--release`, a global entry's alone, the same commit also releases
         every name of it the ledger has not released, the names retired before included, and on an entry already
@@ -9502,12 +9451,6 @@ class Service:
             here = state
         mine = here.names if registry is state.names else here.registries[registry.key]
         identifier = mine.entry_id(number)
-        if by is not None:
-            former = resolution.former_refusal(state, by, f"retire {operand(entry_id)} --by", after=(
-                (f" {flagged('--reason', reason)}" if reason else "") + (" --release" if release else "")
-                + (" --force" if force else "") + (" --plan" if plan_only else "")))
-            if former is not None:
-                raise former
         allocator = self.allocator(state)
         if not now:
             fetched = allocator.local_view()
@@ -11676,11 +11619,9 @@ class Service:
         """The entries `detect` reads for a shape: a directory registry's candidate documents, each named by
         the id its template gives it (else its path); a file registry's heading rows, as its declared row form reads
         them. A registry of table rows has none."""
-        pattern = token_pattern(state.prefixes(), state.relaxed())
-
         def cited(path: str, data: bytes) -> tuple[tuple[int, int, int, str], ...]:
             return tuple((citation.line, citation.start, citation.end, citation.address)
-                         for citation in scan_bytes(path, data, pattern))
+                         for citation in scan_bytes(path, data, state))
 
         if not registry.is_file:
             out = []

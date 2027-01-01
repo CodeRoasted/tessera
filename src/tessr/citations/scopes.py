@@ -1001,7 +1001,8 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
         found.problem = (f"{scope}'s configuration at its tip is one this build does not read "
                          f"({diagnostics[0].code}: {diagnostics[0].message})")
         return found
-    found.state = state_from(documents, tip, data, plain.get("project", {}).get("default_branch") or "HEAD")
+    found.state = ledger.named(held, state_from(documents, tip, data, plain.get("project", {}).get("default_branch") or "HEAD"),
+                               refs)
     return found
 
 
@@ -1198,11 +1199,12 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
     records where it went (`section_move`). `fetched`: this run fetched the scope, so an Address it does not hold is not one a fetch
     could bring."""
     state = view.state
+    citation = replace(citation, address=state.as_declared(citation.address), token=citation.token or citation.address)
     parsed = grammar.parse(citation.address)
     names = view.names()
-    named = names is not None and parsed.prefix in (state.names.prefix, *names_former(names))
+    named = names is not None and parsed.prefix == state.names.prefix
     owner = state.names if named else view.registry_of(parsed.prefix)
-    if citation.zeros and owner is not None and owner.cite_policy == STRICT:
+    if owner is not None and owner.cite_policy == STRICT and "-0" in citation.token.partition(".")[0]:
         return padded(citation, view, owner.key)
     if named:
         return name_number(citation, view, names, parsed)
@@ -1325,14 +1327,6 @@ def definition(found: Card) -> dict[str, Any] | None:
     if heading is not None and not (0 < line <= len(held) and held[line - 1] == heading) and heading in held:
         line = held.index(heading) + 1
     return {"path": str(target), "line": line, "character": 0}
-
-
-def names_former(names: NamesJudgement) -> tuple[str, ...]:
-    """The former prefixes of a foreign Global registry, from its Ledger's `prefixes` record (ADR-1.2)."""
-    head = names.head
-    if head is None:
-        return ()
-    return ledger.former_of(names.registry.prefix, head.prefixes)
 
 
 def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Address, registry: Registry,
@@ -1580,13 +1574,12 @@ def addressed(view: Foreign, written: str) -> str:
 def resolved(view: Foreign, written: str, fetched: bool) -> dict[str, Any]:
     """`resolve` of an Address or a name of the scope, at its fetched tip, with the scope's own configuration and
     Ledgers, as a local Address is resolved (ADR-33.2.9): the answer with `scope` and the stamp's line for it
-    (`scope_stamp`); a refusal worded with the scope. An Address written with leading zeros reads under the scope's
-    own cite policy (`relaxed_reading`, ADR-7.2)."""
-    from .resolution import relaxed_reading, resolve as resolve_address
+    (`scope_stamp`); a refusal worded with the scope."""
+    from .resolution import address_read, resolve as resolve_address
 
     state = view.state
     try:
-        address = addressed(view, relaxed_reading(state, written) or written)
+        address = addressed(view, address_read(state, written))
         found = resolve_address(
             state, view.tree, address, view.index, judge=view.judgement,
             reasons=lambda registry: ledger.reasons_of(view.git, head)

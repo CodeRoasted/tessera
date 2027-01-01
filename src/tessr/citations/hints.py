@@ -44,7 +44,7 @@ from ..registries.entries import BOUND, REMOVED, RETIRED
 from ..registries.ledger import ACTIVE
 from . import naming, scopes, suggestions
 from .citations import foreign_line, markdown_code, scan_line
-from .resolution import global_row, relaxed_reading, unpadded
+from .resolution import address_read, global_row, unpadded
 
 if TYPE_CHECKING:
     from ..registries.index import DerivedIndex
@@ -348,14 +348,7 @@ class _Matcher:
             return _Reading(token, code=code if code in suggestions.REFUSALS else None,
                             unresolved=graph.unresolved_why(token, refusal))
         if answer is None:
-            rewritten = graph.rewrite(token)
-            if rewritten is None:
-                return _Reading(token, code=UNDECLARED, unresolved=graph.undeclared_why(prefix))
-            try:
-                graph.resolve(rewritten)
-            except TesseraError as refusal:
-                return _Reading(token, unresolved=graph.unresolved_why(token, refusal))
-            return _Reading(token, code=FORMER)
+            return _Reading(token, code=UNDECLARED, unresolved=graph.undeclared_why(prefix))
         if answer["state"] == RETIRED:
             chain = answer.get("superseded_by", [])
             return _Reading(token, self._titled(answer["id"], ADDRESS, span,
@@ -428,18 +421,6 @@ class _Matcher:
         text = self.text[start:end]
         return _item(address, title, kind, text, f'{what} "{_quoted(text)}"', anchor=[
             {"token": token, "documents": documents, "titles": titles} for token, documents, titles in anchor])
-
-    def _read_through(self, argument: str, token: str, span: str) -> _Pointer:
-        """The near item of a span in a former prefix whose one rewrite resolves (ADR-22.2): that Address, titled, `did
-        you mean, for "<argument>"`, a retired one marked with its chain; its span `span`, as written."""
-        graph = self.graph
-        rewritten = graph.rewrite(token)
-        answer = graph.resolve(rewritten)
-        why = f'did you mean, for "{_quoted(argument)}"'
-        if answer.get("state") == RETIRED:
-            chain = answer.get("superseded_by", [])
-            return self._titled(answer["id"], NEAR, span, f"{why}; {_successor_why(chain)}", chain)
-        return self._titled(rewritten, NEAR, span, why)
 
     def unnamed(self) -> list[dict[str, Any]]:
         """The class `unresolved` (ADR-22.2, RUL-167.9): each address-shaped span no class gave an item, in prompt
@@ -537,9 +518,8 @@ class _Matcher:
         suggested: dict[str, bool] = {}
         for start, argument, token, code, span in misses:
             if argument not in suggested:
-                pointers = ([self._read_through(argument, token, span)] if code == FORMER
-                            else self._suggested(argument, token, code, span))
-                suggested[argument] = code != FORMER and bool(pointers)
+                pointers = self._suggested(argument, token, code, span)
+                suggested[argument] = bool(pointers)
                 found.append((start, pointers))
             if suggested[argument]:
                 self.unresolved.pop(start, None)
@@ -668,12 +648,10 @@ UNRESOLVING = (STATE_SUGGESTIONS["removed"], STATE_SUGGESTIONS["released"])
 near item, and the span is named unresolved (ADR-22.2)."""
 
 
-FORMER = "former"
-"""The class 4 code of a span in a former prefix whose one rewrite resolves: its near item is that rewrite."""
 QUOTED = "quoted"
 """The class 4 code of a quoted or code span: its near items are the names it misspells (ADR-22.2.3)."""
 UNDECLARED = "undeclared"
-"""The class 4 code of an address-shaped span in a prefix no registry declares, read as no former one: its near items
+"""The class 4 code of an address-shaped span in a prefix no registry declares: its near items
 are `E-RESOLVE-ADDRESS`'s candidates, the declared prefixes near its own (`suggestions.addressed`)."""
 
 
@@ -681,16 +659,6 @@ class Removed(NamedTuple):
     """A removed Entry, by the commit its Ledger row records, None when it records none (ADR-22.2)."""
 
     commit: str | None
-
-
-def _former(graph: Graph, token: str) -> str | None:
-    """`token` in a former prefix (ADR-1.2) read through its one rewrite to the declared prefix (ADR-22.2); None for a
-    prefix that is no former one, or that two ledgers own, which no one rewrite reads."""
-    prefix = token.split("-", 1)[0]
-    owners = graph.state.former_prefixes().get(prefix)
-    if not owners or len(owners) != 1:
-        return None
-    return owners[0][1] + token[len(prefix):]
 
 
 def removal_words(removal: Removed) -> str:
@@ -711,7 +679,7 @@ def _refused(graph: Graph, token: str, refusal: TesseraError) -> str:
     granted, said as `check` says it (above this clone's Ledger view in a clone of a remote), a released one, a padded
     one by its reading, or the refusal's own words."""
     code = refusal.diagnostics[0].code if not refusal.is_list else ""
-    padded = unpadded(graph.state, token) or _former(graph, token)
+    padded = unpadded(graph.state, token)
     if padded is not None:
         held = graph.entry_of(padded)
         if held is not None and held[1].state == REMOVED:
@@ -776,8 +744,7 @@ class Clone:
         return keys
 
     def read(self, written: str) -> str:
-        """`written` as the Address it reads as under the cite policy `relaxed` (ADR-7.2), else as written."""
-        return relaxed_reading(self.graph.state, written) or written
+        return address_read(self.graph.state, written)
 
     def declares(self, prefix: str) -> bool:
         state = self.graph.state
@@ -826,11 +793,8 @@ class Clone:
     def unresolved_why(self, token: str, refusal: TesseraError) -> str:
         return _refused(self.graph, token, refusal)
 
-    def rewrite(self, token: str) -> str | None:
-        return _former(self.graph, token)
-
     def undeclared_why(self, prefix: str) -> str:
-        """What an address-shaped span is whose prefix no Registry declares, now or formerly (ADR-22.2)."""
+        """What an address-shaped span is whose prefix names no Registry (ADR-22.2)."""
         return f"{notes.UNDECLARED}{prefix}"
 
     def foreign_resolves(self, scope: str, address: str) -> bool:

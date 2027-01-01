@@ -472,8 +472,8 @@ def text_links(graph: Graph, text: str, units: str, reach: check.Reach) -> list[
     entry's) has no link. Each address is decided once."""
     prefixes, relaxed = graph.state.prefixes(), graph.state.relaxed()
     found = scan_line(text, token_pattern(prefixes, relaxed), [])
-    citations = [cited(TEXT, 1, start, end, token) for start, end, token in found]
-    lookalikes = [Citation(TEXT, 1, start, end, token) for start, end, token
+    citations = [cited(TEXT, 1, start, end, token, graph.state.as_declared) for start, end, token in found]
+    lookalikes = [Citation(TEXT, 1, start, end, graph.state.as_declared(token), token) for start, end, token
                   in padded_line(text, padded_pattern([prefix for prefix in prefixes if prefix not in relaxed]),
                                  [(start, end) for start, end, _ in found],
                                  graph.state.slugs)]
