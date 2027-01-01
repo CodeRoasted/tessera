@@ -1521,13 +1521,14 @@ yields more than one error, and a Citation of an unbound Entry yields none besid
 
 ## AC-71 — One run, every arm
 
-A commit holding one planted defect per arm (a configuration defect
-that leaves the configuration readable, an unbound Entry, an `E-FORM-LABEL`, an unregistered
-file, a dangling Citation, an `E-CITE-IDENTITY`) makes `check --tree <rev>` exit 1 with exactly
-those six errors, sorted by location then code; a configuration syntax error stops after C1 and
-`--json`'s `arms_run` is `["C1"]`, its standard output under `--verbose` then ending with the coordinate line and
-`ledgers: none read`, with no `configuration:` line; a clean commit exits 0 and prints only its verdict and its stamp,
-which under `--verbose` is one fact per line, each ending in LF with no trailing whitespace:
+A commit holding one planted defect per arm (an ignore item whose code cannot be ignored, an unbound Entry, an
+`E-FORM-LABEL`, an unregistered file, a dangling Citation, an `E-CITE-IDENTITY`) makes `check --tree <rev>` exit 1 with
+exactly those six errors, sorted by location then code. Any defect of `.tessera/registries.toml` stops the run after C1:
+with a syntax error, with `max_age` on a durable Registry, and with `max_results = 0` under `[mcp]`, each beside a
+dangling Citation, the errors are the configuration's alone, `--json`'s `arms_run` is `["C1"]`, and standard output under
+`--verbose` ends with the coordinate line and `ledgers: none read`, with no `configuration:` line. A clean commit exits 0
+and prints only its verdict and its stamp, which under `--verbose` is one fact per line, each ending in LF with no
+trailing whitespace:
 - `coordinate: commit <40 hex>`, the commit judged;
 - `configuration: default branch at <12 hex>`, byte-identical to the line `tessr status` prints in the same clone;
 - `ledgers:`, then one line per declared Registry in key order, two spaces, its key, one space and the Ledger head
@@ -1848,9 +1849,9 @@ mode, with the working tree's `project.default_branch` naming a branch the clone
 same way, the default branch then
 located from the committed `.tessera/` at `HEAD`; the `E-CONFIG-SOURCE` error, located in no file the tree
 holds, is shown with `window/showMessage` rather than as a diagnostic, and `tessr resolve --tree worktree`
-refuses `E-CONFIG-SOURCE`; with a schema error instead, every read answers and
-`E-CONFIG-SCHEMA` is published; with `HEAD`'s committed `.tessera/` unreadable as well, the reads
-answer nothing and only the diagnostic is published.
+refuses `E-CONFIG-SOURCE`; with a schema error instead, or `max_age` on a durable Registry, every read answers and
+`E-CONFIG-SCHEMA`, or `E-CONFIG-SEMANTIC`, is published; with `HEAD`'s committed `.tessera/` unreadable as
+well, the reads answer nothing and only the diagnostic is published.
 
 In an Entry document whose title heading is not its first line (an HTML
 comment and a blank line before it), references on the title heading line answer the root, and on line 1 answer
@@ -2432,10 +2433,9 @@ elsewhere:
 - **what a commit declares, for the readable boundary.** With P's `.tessera/registries.toml` declaring this build's
   schema but not parsing as TOML, the Citation is `E-CITE-HISTORY` as above. With it declaring this build's schema and
   breaking only a rule of S1–S14, a `max_age` on a durable Registry (S11), P is readable: the Citation is followed from
-  P, never `E-CITE-HISTORY`, and the AC-71 commit, whose configuration is so broken, reports no `E-CITE-HISTORY`. With P
-  declaring this build's schema and an `[mcp]` table holding `max_results = 0`, a schema defect in a key no arm after C1 reads,
-  P is readable the same way; with P's `[registries.spec.storage]` lacking its `path`, a key the arms read, the
-  Citation is `E-CITE-HISTORY`. On a fixture whose first commits hold no
+  P, never `E-CITE-HISTORY`. With P declaring this build's schema and an `[mcp]` table holding `max_results = 0`, a
+  schema defect in a key no arm after C1 reads, P is readable the same way; with P's `[registries.spec.storage]` lacking
+  its `path`, a key the arms read, the Citation is `E-CITE-HISTORY`. On a fixture whose first commits hold no
   `.tessera/`, one of which writes `## 2. Errors` in `docs/specs/SPEC-1.md` and `NOTES.md` citing `SPEC-1.2`, then
   the adoption declaring `spec` under this build's schema: the Citation, which the adoption commit holds, is followed
   from that commit, resolving while nothing changes and `E-CITE-IDENTITY` once `## 2. Errors` is retitled and rewritten
@@ -8609,9 +8609,12 @@ On a fixture with a remote, its default branch checked out and declaring `adr`, 
 
 On a fixture whose default branch declares `adr`, holding `PROP-1` and `PROP-2`, with `docs/adr/README.md` tracked and
 unregistered, and a proposal for `adr` that changes its `file_name`, its `document` table and its `exclude`:
-- `tessr setup detect adr` writes the three in one run and prints one diff. Its `next:`, run as printed, passes the
-  commit hook, and a second run prints `no change to the configuration`. So it is with a Registry that holds no Entry,
-  in Local mode and with a remote;
+- `tessr setup detect adr` writes the three in one run and prints one diff. Its one `next:` is the Document form's
+  (AC-280), and no line commits the configuration alone. After `tessr fix`, the commit of the configuration and of what
+  the fix wrote passes the commit hook, and a second run prints `no change to the configuration`. So it is with a
+  Registry that holds no Entry, in Local mode and with a remote;
+- with a proposal that changes `file_name` and `exclude` and keeps the Document form, the one `next:` commits the
+  configuration and, run as printed, passes the commit hook;
 - with the working tree relocating `adr`, its `path` changed and not committed, it writes the same three beside that
   change, and leaves the path as it is;
 - `tessr setup detect adr --plan` prints the proposal, writes nothing and exits 0.
@@ -19986,7 +19989,7 @@ line:
 - **A row.** `docs/rulings.md`, its rows the headings of level 2, holds "How to read this page" with no number: the
   second route is `if it is not: write it with no level 2 heading`. In a table, `if it is not: move it to a table
   without the column "Term"`. Each followed, `check` exits 0.
-- **The meaning.** `tessr explain E-ENTRY-UNREGISTERED` names the adoption, `exclude` and `candidates = "named"`, and
-  never a move out of the folder.
+- **The meaning.** `tessr explain E-ENTRY-UNREGISTERED` names the adoption and `exclude`, and never a move out of the
+  folder.
 - **An agent is not led to adopt.** The block that `tessr setup agents` writes says that a line that asks is a choice,
   that a document that is no record goes into `exclude`, and to ask the human in doubt.

@@ -987,13 +987,14 @@ stopped for editing a section nobody cites.
     (a schema no release has carried, or a file a defect leaves unreadable), is neither `OUTSIDE` nor resolved by the
     present tree: it is **`E-CITE-HISTORY`**, exit 1, located at the Citation, one verdict of C4, ignorable by name.
     - **What a commit declares.** A commit declares a configuration this build reads when its
-      `.tessera/registries.toml` is readable as UGD-7.1 defines it for `check` itself: it parses as TOML, declares
+      `.tessera/registries.toml` is readable: it parses as TOML, declares
       this build's schema or a released one (above), and holds no schema defect (`E-CONFIG-SCHEMA`, UG-15.3) in a key the arms after C1 read. A
       file that fails any of the three, unparsable included, is history this build cannot read: its meaning is never
       guessed. A schema defect in a key no arm reads, such as one in the `[mcp]` table, and a rule of S1–S14 broken
-      (`E-CONFIG-SEMANTIC`, UGD-15) leave it readable: C2–C4 judge with that configuration (UGD-7.1), so the build
-      reads it, and one definition of readable serves the run and the history (decided on 2026-11-13). A commit whose tree holds no `.tessera/registries.toml`, as in the history before
-      the repository adopted Tessera, declares no configuration of its own: it is read in the configuration of the
+      (`E-CONFIG-SEMANTIC`, UGD-15) leave it readable: it still has one reading, and a commit of the history cannot be
+      corrected. In the tree that a run judges, each of them stops the run (ADR-8.2). A commit whose
+      tree holds no `.tessera/registries.toml`, as in the history before the repository adopted Tessera, declares no
+      configuration of its own: it is read in the configuration of the
       oldest commit after it, on the first-parent chain to the Judged tree, whose tree holds one (the Judged tree's,
       when none does), and is readable when that one is. A Citation written before the adoption thus has its lineage
       followed in the configuration the adoption declared: neither judged by the present tree alone, which is the

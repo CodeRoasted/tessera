@@ -24,7 +24,10 @@ with, including on the commits that change the configuration itself.
   - **C6 shapes** (RUL-115): every Entry of a
     Registry declaring an Entry shape, its sections, fields and caps (ADR-21), refused in `staged` and in a
     commit, allowed in the working tree, read with the configuration C2–C4 use.
-  Every arm runs and every defect is reported, unless C1 finds the configuration unreadable.
+  Every arm runs and every defect is reported, unless the configuration is unreadable: a defect of `registries.toml`,
+  whatever its key, stops the run after C1, since no other configuration judges the tree. A defect of the ignore list
+  stops no arm, and the list then ignores nothing. **What breaks if this is wrong:** with one prefix given to two
+  Registries, a run that goes on prints `next: tessr fix`, which rewrites each Citation of one into the other's.
 - **The working tree and the staged tree agree on the same bytes, and the working tree says what it allows**
   (built on 2026-11-16). For one tree content, configuration and Ledger view, `--tree worktree` and `--tree staged`
   compute the same findings: the working tree differs only by the drafting allowances (C3, C6, `E-CITE-FROM`,
