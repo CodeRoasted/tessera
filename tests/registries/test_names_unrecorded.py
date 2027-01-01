@@ -7,8 +7,8 @@ import re
 
 import pytest
 
-from support.exchanged import (ENDS, SHIFT, Names, actions, at, new_name, new_text, own, plan, relink,
-                               relinks, with_its_lines)
+from support.exchanged import (ENDS, SHIFT, Names, actions, at, new_name, new_text, own, plan, relink, relinks,
+                               unnumbered, with_its_lines)
 
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
 
@@ -76,7 +76,7 @@ def test_a_new_page_at_a_name_whose_lines_are_not_recorded_waits_for_the_sync_or
     else:
         names.service.sync()
         names.git("add", "-A")
-    assert names.lines() == {(UNREGISTERED, at(page)): plan(page)}
+    assert names.lines() == {(UNREGISTERED, at(page)): unnumbered(page)}
     names.run(plan(page))
     ends = {**ENDS["shift"], "DEC-7": (at(page), "Arrivals")}
     assert (names.errors(), names.ends(5, 6, 7)) == ([], ends)
@@ -109,7 +109,7 @@ def test_a_page_adopted_at_a_freed_name_leaves_every_other_branch_in_peace(world
     # refs: AC-28, ADR-5.2
     names, ends = freed(world, by)
     names.holds({"old": new_text("Arrivals")})
-    assert names.lines() == {(UNREGISTERED, at("old")): plan("old")}
+    assert names.lines() == {(UNREGISTERED, at("old")): unnumbered("old")}
     names.run(plan("old"))
     assert names.errors() == []
     names.commit("a page at the freed name")

@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import no_record, question
 from support.check import shim
 from support.view import ok
 from support.world import git_shell, local_repo_with, run_bounded, write_lf
@@ -364,17 +365,15 @@ def test_ac29_the_move_back_runs_as_printed_and_the_staged_tree_passes(world):
 
 def test_ac29_a_retired_file_moved_and_edited_is_any_candidate(world):
     _, clone = landed(world)
+    world.git(clone, "checkout", "-q", "-b", "work")
     assert world.tessr(clone, "retire", "--now", "SPEC-3", "--force").code == 0
     (clone / "docs/spec/old").mkdir()
     move_and_edit(world, clone, "docs/spec/four.md", "docs/spec/old/four.md")
-    write(clone, {GENERIC[0]: GENERIC[1]})
     world.git(clone, "add", "-A")
     code, found = findings(world, clone)
     moved = found[("E-ENTRY-UNREGISTERED", "docs/spec/old/four.md")]
-    plain = found[("E-ENTRY-UNREGISTERED", GENERIC[0])]
-    assert code == 1 and "SPEC-3" not in moved["found"] + moved["next"], moved
-    assert {key: str(value).replace("docs/spec/old/four.md", GENERIC[0]) for key, value in moved.items()} == \
-        {key: str(value) for key, value in plain.items()}, (moved, plain)
+    assert code == 1 and "SPEC-3" not in moved["found"], moved
+    assert moved["next"] == question("spec", "docs/spec/old/four.md", "old/four.md", listed=True), moved
 
 
 # -- AC-30: the hook adopts no candidate an existing Entry may own ---------------------------------------------
@@ -398,7 +397,7 @@ def test_ac30_a_moved_and_edited_file_is_withheld_then_relinked(world, tmp_path)
     assert "SPEC-3" in unbound["message"], unbound
     assert found[("E-ENTRY-UNREGISTERED", "docs/spec/fourth.md")]["next"] == \
         "if it is that entry: tessr relink SPEC-3 docs/spec/fourth.md; if it is a new document: tessr adopt " \
-        "docs/spec/fourth.md --plan", found
+        "docs/spec/fourth.md --plan" + no_record("spec", "fourth.md", listed=True), found
 
     assert world.tessr(clone, "relink", "SPEC-3", "docs/spec/fourth.md").code == 0
     world.git(clone, "add", ".tessera/moves")
@@ -442,8 +441,8 @@ def test_ac30_two_unbound_entries_withhold_every_candidate_of_their_registry(wor
     choice = ("if it is one of the unbound entries SPEC-2, SPEC-3: tessr relink <its id> {path}; if it is a new document: "
               "tessr adopt {path} --plan")
     assert nexts == {"docs/spec/SPEC-2-second.md": "tessr relink SPEC-2 docs/spec/SPEC-2-second.md",
-                     "docs/spec/fourth.md": choice.format(path="docs/spec/fourth.md"),
-                     GENERIC[0]: choice.format(path=GENERIC[0])}, nexts
+                     "docs/spec/fourth.md": choice.format(path="docs/spec/fourth.md") + no_record("spec", "fourth.md", listed=True),
+                     GENERIC[0]: choice.format(path=GENERIC[0]) + no_record("spec", "new.md", listed=True)}, nexts
 
 
 def test_ac30_a_retired_entrys_moved_file_is_withheld_and_adopted_by_hand(world, tmp_path):
@@ -534,7 +533,8 @@ def test_ac30_a_renamed_row_is_withheld_while_its_old_row_is_unbound(world, tmp_
     rows = [error["next"] for (code, location), error in found.items()
             if code == "E-ENTRY-UNREGISTERED" and location.startswith("docs/chores.md")]
     assert rows == ["if it is that entry: tessr relink CHORE-1 docs/chores.md#water-the-plants-weekly; if it is a new "
-                    "document: tessr adopt docs/chores.md#water-the-plants-weekly --plan"], found
+                    "document: tessr adopt docs/chores.md#water-the-plants-weekly --plan; if it is no record of chores: write "
+                    "it with no level 2 heading"], found
 
 
 SHALLOW = "(git cannot prove which entry it is: this clone is shallow)"

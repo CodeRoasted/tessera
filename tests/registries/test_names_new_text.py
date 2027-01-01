@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import pytest
 
-from support.exchanged import (SUBJECTS, Names, actions, at, beside, document, exchanged, new_or_rewritten, new_text, own,
-                               plan, relink, relinks)
+from support.exchanged import (SUBJECTS, Names, actions, at, beside, document, exchanged, new_or_rewritten, new_text,
+                               own, plan, relink, relinks, unnumbered)
 
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
 CHOICE = new_or_rewritten("old", 5, "other")
@@ -58,7 +58,7 @@ def test_a_new_document_is_renamed_and_the_two_lines_of_the_shift_hold(world, or
             (UNREGISTERED, at("third")): relink(6, "third")}
         for line in relinks("shift"):
             names.run(line)
-    assert names.lines() == {(UNREGISTERED, at("fourth")): plan("fourth")}
+    assert names.lines() == {(UNREGISTERED, at("fourth")): unnumbered("fourth")}
     names.run(plan("fourth"))
     ends = {**own(_5="other", _6="third"), "DEC-7": (at("fourth"), "Arrivals")}
     assert (names.errors(), names.ends(5, 6, 7)) == ([], ends)

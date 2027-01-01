@@ -155,9 +155,9 @@ def test_ac23_a_ledger_creation_names_the_numbers_it_skips(world):
                                   "still adopted at it") in applied.out.splitlines(), applied.out + applied.err
 
 
-def test_ac30_a_file_in_no_commit_listed_in_debt_is_offered_the_adoption_or_the_exclusion(world):
+def test_ac30_a_file_in_no_commit_listed_in_debt_has_the_line_of_any_such_file(world):
     """ADR-26.2.24.7: a candidate `citations.debt` lists whose name states a number above the Ledger view in no commit
-    is given the adoption at once, as any such file, in the named choice beside the exclusion."""
+    is given the adoption at once, as any such file."""
     remote = world.seeded_remote(PADDED + '\n[citations]\ndebt = ["docs/dec/0007-x.md"]\n')
     clone = world.clone(remote, "fresh-debt")
     assert world.tessr(clone, "setup", "converge").code == 0
@@ -166,9 +166,8 @@ def test_ac30_a_file_in_no_commit_listed_in_debt_is_offered_the_adoption_or_the_
     staged = world.tessr(clone, "check", "--tree", "staged", "--json")
     found = [(error["message"], error["next"]) for error in staged.json()["errors"]
              if error["code"] == "E-ENTRY-UNREGISTERED"]
-    assert len(found) == 1 and "in no commit" in found[0][0] and found[0][1] == (
-        "if it is a record: tessr adopt docs/dec/0007-x.md --plan; if it is not: exclude it in "
-        "registries.dec.storage.exclude"), staged.out
+    assert len(found) == 1 and "in no commit" in found[0][0] and \
+        found[0][1] == "tessr adopt docs/dec/0007-x.md --plan", staged.out
 
 
 def test_ac24_recorded_never_recomputed(world):
