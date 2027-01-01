@@ -259,6 +259,7 @@ def test_ac345_a_file_registry_s_new_file_lands_without_the_row_it_brings(world)
     world.git(repo, "add", "-A")
     errors = assert_refused_alike(world, repo, [(UNREGISTERED, MORE)])
     assert "land the change of registries.rules.storage without " in errors[0]["next"], errors
+    assert "the file named above" not in errors[0]["next"], "without its whole file, the change unbinds RL-1"
     write_lf(repo / MORE, ROW)
     commit(world, repo, "Store the rules in more.md")
     land(world, repo)
