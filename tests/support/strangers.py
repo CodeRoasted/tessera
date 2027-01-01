@@ -225,11 +225,19 @@ _QUOTED = re.compile(r"""\"[^"$`\\!]*\"|(?<!\w)'(?:[^']|'"'"')*'""")
 """A quoted text: an apostrophe right after a letter is that of a word of ours, and opens none."""
 _CLAUSE = re.compile(r"; or |; |: | && |, then ")
 VERBS = ("tessr", "git", "mv", "mkdir", "rm")
+_EXCLUDED = re.compile(r"""(add (?:exclude = \[)?)("(?:[^"\\]|\\.)*"(?:, "(?:[^"\\]|\\.)*")*)(?=\] under | to exclude under )""")
+"""The items of an exclusion, TOML strings (ADR-26.2.24.7)."""
+
+
+def _runs(items: str) -> bool:
+    """Whether a character that a shell expands, or that ends a clause of ours, stands in `items` but as TOML's own escape."""
+    return re.search(r"[`$!;]|&&", items) is not None
 
 
 def loose(step: str) -> bool:
     """Whether a word of a text of `WRITTEN` stands in `step`, a `next:` or a line of a door, anywhere but in one quoted operand
     of a command, or, for a plain text, between double quotes. The marks of ours beside a field's name are no part of it."""
+    step = _EXCLUDED.sub(lambda items: items[1] + ("loose " + MARK if _runs(items[2]) else "_"), step)
     rest, at = "", 0
     for quote in _QUOTED.finditer(step):
         rest += step[at:quote.start()]

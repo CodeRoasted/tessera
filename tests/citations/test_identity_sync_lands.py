@@ -1,5 +1,5 @@
 """What `tessr sync` writes on a branch is what its plan lists, and what the branch's landing needs: the judge's tests of
-the repairs beside `test_identity_landing.py`, and of the histories where a green branch still lands red."""
+the repairs, and of the histories where a green branch still lands red."""
 
 from __future__ import annotations
 
@@ -20,10 +20,6 @@ TWO = ("Two", "Text two.")
 def moves(repo) -> list[str]:
     full = repo / MOVES
     return full.read_text("utf-8").splitlines() if full.exists() else []
-
-
-def ledgers(world, repo) -> str:
-    return world.git(world.root / "remote.git", "for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/alloc")
 
 
 def topic(world, files: dict[str, str]):
@@ -54,21 +50,6 @@ def synced(world, repo) -> tuple[dict, dict]:
     return plan, done.json()
 
 
-@pytest.mark.parametrize("staged", [False, True], ids=["unstaged", "staged"])
-def test_an_uncommitted_edit_of_the_cited_section_keeps_its_landing_line(world, staged):
-    # refs: ADR-6.2, AC-57
-    """The branch renames the cited section in a commit; the edit of its body is not committed when `sync` runs."""
-    repo = topic(world, {"plan.md": "Cites DEC-1.1.\n"})
-    step(world, repo, {FIRST: document(("Uno", "Text one."), TWO)})
-    write(repo, {FIRST: document(("Uno", "Edited."), TWO)})
-    if staged:
-        world.git(repo, "add", "-A")
-    plan, done = synced(world, repo)
-    assert [item["kind"] for item in plan["landing"]] == ["confirm"]
-    assert done["landing"] == plan["landing"] and moves(repo) == [plan["landing"][0]["line"]]
-    assert lands(world, repo) == []
-
-
 def test_the_plan_lists_the_relink_that_a_rewrite_makes_due(world):
     # refs: ADR-5.2, ADR-6.2, AC-57
     """The branch moves a file exactly, which needs no line; `sync` then rewrites a stale Citation in it, so the landing
@@ -82,39 +63,6 @@ def test_the_plan_lists_the_relink_that_a_rewrite_makes_due(world):
     assert plan["relinks"] == done["relinks"] == [{"id": "DEC-2", "path": "docs/dec/DEC-002-moved.md"}]
     assert "relink\tDEC-2\tdocs/dec/DEC-002-moved.md" in moves(repo)
     assert lands(world, repo) == []
-
-
-def test_sync_writes_the_section_line_its_plan_lists(world):
-    # refs: ADR-6.2, AC-57
-    """A cited section edited, then moved: `main` cites its old Address again before the branch lands, and the line
-    leads that Citation to the new one."""
-    repo = topic(world, {"plan.md": "Cites DEC-1.1.\n"})
-    step(world, repo, {FIRST: document(("One", "Edited."), TWO)})
-    step(world, repo, {FIRST: document(TWO, ("One", "Edited."))})
-    plan, done = synced(world, repo)
-    assert [item["kind"] for item in plan["landing"]] == ["section"]
-    assert done["landing"] == plan["landing"] and moves(repo) == [plan["landing"][0]["line"]]
-    unhooked(world, repo, "What sync wrote")
-    world.git(repo, "switch", "-q", "main")
-    step(world, repo, {"late.md": "Late, DEC-1.1.\n"})
-    world.git(repo, "merge", "-q", "--no-ff", "--no-verify", "-m", "Land", "topic")
-    assert errors(world, repo, "--tree", "HEAD") == [("E-CITE-STALE", "late.md:1:7")]
-
-
-def test_a_refused_landing_grants_no_number(world):
-    # refs: ADR-6.2, ADR-2.2, AC-57, AC-275
-    """`sync` refuses before the first grant: a line of the moves file sends the section elsewhere."""
-    repo = topic(world, {"plan.md": "Cites DEC-1.1.\n"})
-    step(world, repo, {FIRST: document(("Uno", "Text one."), TWO)})
-    step(world, repo, {FIRST: document(("Uno", "Edited."), TWO)})
-    line = world.tessr(repo, "sync", "--plan", "--json").json()["landing"][0]["line"].split("\t")
-    write(repo, {MOVES: "\t".join(["section", *line[1:3], "DEC-1.2", "Nothing", line[4]]) + "\n"})
-    assert world.tessr(repo, "mint", "dec", "New", "--provisional").code == 0
-    before, held = ledgers(world, repo), moves(repo)
-    for argv in (("sync", "--plan"), ("sync",)):
-        done = world.tessr(repo, *argv, "--json")
-        assert done.code == 1 and done.json()["error"]["code"] == "E-MOVES-CONFLICT", done.out
-    assert (ledgers(world, repo), moves(repo)) == (before, held)
 
 
 @pytest.mark.parametrize("validated", [False, True], ids=["sync", "draft stop"])
@@ -137,17 +85,18 @@ def test_a_confirmed_title_that_cites_a_draft_is_no_conflict_at_the_grant(world,
     assert lands(world, repo) == [], moves(repo)
 
 
-def test_a_race_for_the_number_keeps_the_landing_line_true(world):
+def test_a_race_for_the_number_keeps_the_answer_true(world):
     # refs: ADR-2.2, ADR-6.2, AC-57, AC-275
-    """The renamed title cites a draft, and another clone takes the number the draft would get after `sync` computed the
-    line and before it pushes: the line names the title as it was written."""
+    """The new title cites a draft, and another clone takes the number that the draft would get while `sync` pushes: the line
+    of `fix confirm` names the title as it was written, and is read through the Ledger's map."""
     repo = topic(world, {"plan.md": "Cites DEC-1.1.\n"})
     other = world.root / "other"
     world.git(world.root, "clone", "-q", str(world.root / "remote.git"), str(other))
     assert world.tessr(other, "status").code == 0
     draft = re.search(r"DEC-draft-\w+-\d+", world.tessr(repo, "mint", "dec", "New", "--provisional").out)[0]
-    step(world, repo, {FIRST: document((f"Uno of {draft}", "Text one."), TWO)})
     step(world, repo, {FIRST: document((f"Uno of {draft}", "Edited."), TWO)})
+    assert world.tessr(repo, "fix", "confirm", "DEC-1.1").code == 0
+    unhooked(world, repo, "Confirm it")
     bin_, flag = world.root / "racing", world.root / "race"
     write(world.root, {"race": ""})
     command_shim(bin_, "git", f"""import os, subprocess, sys
@@ -175,22 +124,6 @@ def test_fix_confirm_writes_no_two_lines_that_conflict(world):
     step(world, repo, {FIRST: document(("Ein", "Edited."), TWO)})
     done = world.tessr(repo, "fix", "confirm", "DEC-1.1")
     assert done.code != 0 and moves(repo) == [] or errors(world, repo) == [], moves(repo)
-
-
-@pytest.mark.parametrize("confirmed", [False, True], ids=["line of sync", "line of fix confirm"])
-def test_a_section_renamed_again_after_its_line_still_lands(world, confirmed):
-    # refs: ADR-6.2, AC-57
-    """The branch holds the line of its section's first new title, by `sync` or by `fix confirm`, and renames it again."""
-    repo = topic(world, {"plan.md": "Cites DEC-1.1.\n"})
-    if not confirmed:
-        step(world, repo, {FIRST: document(("Uno", "Text one."), TWO)})
-    step(world, repo, {FIRST: document(("Uno", "Edited."), TWO)})
-    assert world.tessr(repo, *(("fix", "confirm", "DEC-1.1") if confirmed else ("sync",))).code == 0
-    step(world, repo, {FIRST: document(("Ein", "Edited."), TWO)})
-    assert errors(world, repo) == []
-    done = world.tessr(repo, "sync")
-    assert done.code == 0, done.out + done.err
-    assert lands(world, repo) == []
 
 
 def test_a_sync_of_a_far_adopt_line_tells_its_gap(world):

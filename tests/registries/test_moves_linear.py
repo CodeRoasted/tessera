@@ -49,7 +49,7 @@ def _judged(data: bytes) -> None:
     """Everything the file states, as its readers ask for it."""
     held = moves.parse(data)
     held.errors()
-    _ = held.sections, held.confirmations, held.grants, held.drafts, held.named_drafts, held.adopts, held.released
+    _ = held.sections, held.answers, held.grants, held.drafts, held.named_drafts, held.adopts, held.released
     _ = held.relinks(lambda entry_id: None), held.relink_conflicts(lambda entry_id: None)
 
 

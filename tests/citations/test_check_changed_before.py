@@ -92,7 +92,9 @@ def misstated(world) -> tuple[Path, tuple[str, str]]:
 
 
 def unregistered(world) -> tuple[Path, tuple[str, str]]:
+    """On a branch, which adds the file: the default branch refuses none (ADR-26.2.24.7)."""
     repo = landed(world)
+    world.git(repo, "checkout", "-q", "-b", "topic")
     committed(world, repo, {"docs/adr/new.md": "# New\n\nNo number.\n"})
     return repo, ("E-ENTRY-UNREGISTERED", "docs/adr/new.md")
 

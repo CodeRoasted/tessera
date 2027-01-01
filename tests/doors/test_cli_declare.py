@@ -359,18 +359,18 @@ def test_ac318_a_taken_prefix_is_located_at_the_registry_and_names_the_command_t
         shown(key)
 
 
-def test_ac318_another_configuration_change_in_flight_is_refused_mixed(world, tmp_path):
+def test_ac318_another_configuration_change_in_flight_stands_beside_the_declaration(world, tmp_path):
+    """The declaration is written beside the change, and its commit passes the hook, which says both (ADR-8.2)."""
     repo = project(world, tmp_path)
-    text = (repo / CONFIG).read_text("utf-8").replace('name = "acme"', 'name = "other"')
-    write_lf(repo / CONFIG, text)
-    before = tree_state(world, repo)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('name = "acme"', 'name = "other"'))
     result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
-    assert refused(result, "E-DECLARE-MIXED") == (
-        f"see the configuration change in flight: git diff origin/main -- {CONFIG}; then land it or undo it, and declare "
-        "again: "
-        "tessr setup declare docs/specs --prefix SPEC"), shown(result)
-    assert result.err.startswith(f"tessr: error[E-DECLARE-MIXED]: {CONFIG}: "), shown(result)
-    assert tree_state(world, repo) == before, "a refused declaration wrote"
+    assert result.code == 0 and result.out.startswith("declared specs at docs/specs: prefix SPEC"), shown(result)
+    written = (repo / CONFIG).read_text("utf-8")
+    assert 'name = "other"' in written and "[registries.specs]" in written, written
+    world.git(repo, "add", CONFIG)
+    staged = world.tessr(repo, "check", "--tree", "staged")
+    assert staged.code == 0 and " · staged (declares specs; changes project.name) · " in staged.out, shown(staged)
+
 
 
 # -- the refusals that met the lazy user ------------------------------------------------------------------------
@@ -471,12 +471,14 @@ def test_ac318_a_derived_key_another_registry_declares_is_left_to_choose_with_th
         "other/specs --key <key> --prefix SPECS"), shown(result)
 
 
-def test_ac318_a_mixed_change_names_a_taken_option_given_as_one_to_choose(world, tmp_path):
+def test_ac318_a_taken_key_is_refused_beside_another_change_of_the_configuration(world, tmp_path):
     repo = project(world, tmp_path)
     write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('name = "acme"', 'name = "other"'))
-    result = declare(world, repo, tmp_path, "docs/specs", "--key", "adr", "--prefix", "ADR")
-    assert refused(result, "E-DECLARE-MIXED").endswith(
-        "and declare again: tessr setup declare docs/specs --key <key> --prefix <PREFIX>"), shown(result)
+    before = tree_state(world, repo)
+    result = declare(world, repo, tmp_path, "docs/specs", "--key", "adr", "--prefix", "SPEC")
+    assert refused(result, "E-DECLARE-TAKEN").endswith(
+        ": tessr setup declare docs/specs --key <key> --prefix SPEC"), shown(result)
+    assert tree_state(world, repo) == before, "a refused declaration wrote"
 
 
 @pytest.mark.parametrize("remote", [True, False], ids=["with a remote", "in Local mode"])
@@ -618,39 +620,27 @@ def test_ac372_a_second_declaration_before_the_first_landing_adds_to_the_draft(w
     assert "adopted 1 in dn" in ran.splitlines() and "adopted 1 in rfc" in ran.splitlines(), ran
 
 
-def mixed_project(world, tmp_path: Path, remote: bool) -> Path:
+@pytest.mark.parametrize("remote", [True, False], ids=["with a remote", "in Local mode"])
+@pytest.mark.parametrize("where", ["unstaged", "staged", "committed on a branch"])
+def test_ac372_a_declaration_beside_another_change_appends_its_tables_and_one_commit_lands_both(
+        world, tmp_path, where, remote):
     repo = project(world, tmp_path, remote=remote, files={"docs/rfc/RFC-1.md": "# First\n"})
     write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('name = "acme"', 'name = "other"'))
-    return repo
-
-
-@pytest.mark.parametrize("where", ["unstaged", "staged", "committed on a branch"])
-def test_ac372_a_mixed_change_names_the_diff_against_the_default_branch_which_shows_it(world, tmp_path, where):
-    repo = mixed_project(world, tmp_path, remote=True)
     if where != "unstaged":
         world.git(repo, "add", CONFIG)
     if where == "committed on a branch":
         world.git(repo, "checkout", "-q", "-b", "rename")
         world.git(repo, "commit", "-q", "--no-verify", "-m", "Rename the project")
-    before = tree_state(world, repo)
+    before = (repo / CONFIG).read_text("utf-8")
     result = declare(world, repo, tmp_path, "docs/rfc", "--key", "rfc", "--prefix", "RFC")
-    diff = f"git diff origin/main -- {CONFIG}"
-    assert refused(result, "E-DECLARE-MIXED") == (
-        f"see the configuration change in flight: {diff}; then land it or undo it, and declare again: "
-        "tessr setup declare docs/rfc --key rfc --prefix RFC"), shown(result)
-    assert tree_state(world, repo) == before, "a refused declaration wrote"
-    shown_diff = run_next(world, repo, tmp_path, diff)
-    assert '-name = "acme"' in shown_diff and '+name = "other"' in shown_diff, shown_diff
+    assert result.code == 0, shown(result)
+    after = (repo / CONFIG).read_text("utf-8")
+    assert after == before + ('\n[registries.rfc]\nprefix = "RFC"\ntitle = "Rfc"\ncounter_start = 1\n\n'
+                              '[registries.rfc.storage]\nkind = "directory"\npath = "docs/rfc"\n'), after
+    world.git(repo, "add", CONFIG)
+    hooked = world.tessr(repo, "system", "pre-commit")
+    assert hooked.code == 0 and "error[" not in hooked.out + hooked.err, shown(hooked)
 
-
-def test_ac372_in_local_mode_the_mixed_change_names_the_diff_against_main(world, tmp_path):
-    repo = mixed_project(world, tmp_path, remote=False)
-    result = declare(world, repo, tmp_path, "docs/rfc", "--key", "rfc", "--prefix", "RFC")
-    diff = f"git diff main -- {CONFIG}"
-    assert refused(result, "E-DECLARE-MIXED").startswith(
-        f"see the configuration change in flight: {diff}; then land it or undo it, and declare again: "), shown(result)
-    shown_diff = run_next(world, repo, tmp_path, diff)
-    assert '+name = "other"' in shown_diff, shown_diff
 
 # -- the global registry, declared by a command (AC-415, AC-416, AC-417) -----------------------------------------
 
@@ -884,19 +874,6 @@ def test_ac416_a_global_registry_declared_or_a_taken_prefix_is_refused_writing_n
     refused(on_default, "E-DECLARE-TAKEN")
     assert "the default branch already declares the global registry lexicon" in on_default.err, shown(on_default)
     assert tree_state(world, repo) == landed and before != landed, "a refusal wrote"
-
-
-@pytest.mark.parametrize("option", ["--debt", "--fix", "--history", "--exclude"])
-def test_adr26_2_25_3_global_refuses_a_debt_option_before_writing_anything(world, tmp_path, option):
-    """ADR-26.2.25.3: `setup declare <file> --global` takes no debt option: given one, it is refused `E-CLI-USAGE`,
-    its `next:` the command without it, and no file is written or created."""
-    repo = project(world, tmp_path)
-    before = tree_state(world, repo)
-    result = declare(world, repo, tmp_path, LEXICON, "--global", "--key", "names", option, "docs/adr")
-    assert refused(result, "E-CLI-USAGE") == "drop them: tessr setup declare docs/lexicon.md --global --key names", \
-        shown(result)
-    assert f"found {option} docs/adr." in result.err, shown(result)
-    assert tree_state(world, repo) == before and not (repo / LEXICON).exists(), "a refused declaration wrote"
 
 
 NO_CONFIGURATION = ("tessr: error[E-CONFIG-SOURCE]: docs/lexicon.md: a Global registry is declared into a "

@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
-from support.catfile import GitLog, decisions, edit_staged, engine_pid, is_batch
-from support.world import path_first, removed, write_sitecustomize
+from support.catfile import FIRST, GitLog, decisions, edit_staged, engine_pid, is_batch
+from support.world import SRC, path_first, removed, write_lf, write_sitecustomize
 
 REQUESTS = {
     "check-worktree": ("check", "--tree", "worktree", "--json"),
@@ -545,3 +545,73 @@ def test_ac312_a_cold_request_whose_reader_failed_writes_no_record_though_its_re
     findings = [f"{name}: {finding}\n{served.shown()}" for finding in found]
     findings += unchanged_after(world, clone, gitlog, name, after_argv)
     assert findings == [], "\n\n".join(findings)
+
+
+HOLDING_SHIM = """import tempfile
+
+_mkstemp, _held = tempfile.mkstemp, []
+
+
+def _holding(*args, **kwargs):
+    fd, path = _mkstemp(*args, **kwargs)
+    if str(kwargs.get("prefix")).startswith("tessr-objects-"):
+        _held.append(open(path, "rb"))
+    return fd, path
+
+
+tempfile.mkstemp = _holding
+"""
+"""A `sitecustomize` whose process holds each scratch file open until it ends, as an antivirus can on Windows."""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to delete a file that a process holds open")
+def test_a_check_answers_alike_while_another_handle_holds_its_scratch_files(world, tmp_path):
+    clone = world.from_template("clone", "ac306-decisions", decisions)
+    plain = world.tessr(clone, *REQUESTS["check-worktree"])
+    world.tessr(clone, "system", "engine", "stop")
+    write_sitecustomize(tmp_path / "holding", HOLDING_SHIM)
+    held = world.tessr(clone, *REQUESTS["check-worktree"],
+                       env={"PYTHONPATH": path_first(tmp_path / "holding", str(SRC))})
+    assert (held.code, held.out) == (plain.code, plain.out), held
+    log = (clone / ".git/tessera/engine.log").read_text("utf-8")
+    assert "tessr-objects-" in log, log
+
+
+LEAVING_SHIM = """import os
+import shutil
+
+import tessr.foundation.runtime
+
+tessr.foundation.runtime.RETRY_SECONDS = 0
+
+
+def _refusing(real):
+    def delete(path, *args, **kwargs):
+        if os.path.basename(path).startswith("tessr-objects-"):
+            raise PermissionError(13, "held by another process", str(path))
+        return real(path, *args, **kwargs)
+    return delete
+
+
+os.unlink, shutil.rmtree = _refusing(os.unlink), _refusing(shutil.rmtree)
+"""
+"""A `sitecustomize` whose process is refused the deletion of every scratch file and folder, at once."""
+
+
+def test_an_adopt_answers_what_it_did_while_no_scratch_file_can_be_deleted(world, tmp_path):
+    clone = world.from_template("clone", "ac306-decisions", decisions)
+    world.tessr(clone, "system", "engine", "stop")
+    document = clone / FIRST.replace("-1.", "-7.")
+    write_lf(document, "# A decision of before\n\nIts text.\n")
+    write_sitecustomize(tmp_path / "leaving", LEAVING_SHIM)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    env = {"PYTHONPATH": path_first(tmp_path / "leaving", str(SRC)), **dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(scratch))}
+    adopted = world.tessr(clone, "adopt", document.relative_to(clone).as_posix(), "--json", env=env)
+    assert adopted.code == 0, adopted
+    (granted,) = adopted.json()["registries"]
+    assert [row["number"] for row in granted["adopted"]] == [7], adopted
+    left = [path.name for path in scratch.iterdir() if path.name.startswith("tessr-objects-")]
+    log = (clone / ".git/tessera/engine.log").read_text("utf-8")
+    assert left and all(name in log for name in left), (left, log)
+    assert world.tessr(clone, "check", env=env).code == 0

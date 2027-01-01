@@ -13,6 +13,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
+from support.asked import question, told
 from support.check import shim
 from support.world import run_bounded, write_lf
 
@@ -181,14 +182,17 @@ def test_adr8_a_mint_from_another_clone_before_the_push_leaves_each_candidate_to
     assert taken.code == 1 and "error[E-ADOPT-NUMBER-TAKEN]" in taken.err, shown(taken)
 
 
-def test_adr8_an_unnumbered_candidate_leaves_the_ledger_read_as_it_stands(world):
+def test_adr8_an_unnumbered_candidate_beside_the_initialisation_is_told(world):
+    # refs: ADR-8.2, AC-683
     repo, _ = remote_clone(world, "unnumbered", {**PLAIN, "notes.md": "# Notes\n"})
     world.git(repo, "mv", "notes.md", "records-notes.md")
     redeclared(world, repo)
     write_lf(repo / "records/notes.md", "# Notes\n")
     world.git(repo, "add", "records/notes.md")
-    staged = world.tessr(repo, "check", "--tree", "staged")
-    assert staged.code == 1 and staged.err.count("error[E-ENTRY-UNREGISTERED]") == 4, shown(staged)
+    staged = world.tessr(repo, "check", "--tree", "staged", "--json")
+    answer = staged.json()
+    assert (staged.code, answer["errors"], told(answer)) == (
+        0, [], [("records/notes.md", question("dec", "records/notes.md", "notes.md", refused=False, landed=False))]), shown(staged)
 
 
 def test_adr8_detect_carries_a_debt_path_over_an_exact_rename_and_never_over_an_edited_one(world):
@@ -220,21 +224,18 @@ def test_adr8_detect_drops_a_debt_entry_its_configuration_leaves_with_no_finding
     assert world.tessr(repo, "check").code == 0
 
 
-def test_adr8_detect_drops_an_entry_its_own_exclude_or_history_matches_and_keeps_one_naming_no_file(world):
-    """ADR-8.2: `detect` shares `setup declare`'s rule. An entry naming a file present that the configuration's own
-    `citations.exclude` or `citations.history` matches is dropped, though the file still holds its finding, since that
-    file is never judged; one naming no file is kept, even where `history` matches it: a move to write or an entry to remove by hand."""
+def test_adr8_detect_keeps_an_entry_that_its_own_exclude_or_history_matches_its_file_there_or_gone(world):
+    """ADR-8.2: `detect` shares `setup declare`'s rule. An entry that a pattern of the configuration covers is no fault, so
+    nothing takes it out."""
     files = {"docs/dec/DEC-1.md": "# DEC-1 — One\n", "notes/a.md": "# A\n\nSee DEC-9.\n",
              "notes/b.md": "# B\n\nSee DEC-8.\n", "notes/c.md": "# C\n\nSee DEC-7.\n"}
     lists = ('\n[citations]\nexclude = ["notes/a.md"]\nhistory = ["notes/b.md", "notes/gone.md"]\n'
              'debt = ["notes/a.md", "notes/b.md", "notes/c.md", "notes/gone.md"]\n')
     repo, _ = remote_clone(world, "listed", files, lists)
     detected = world.tessr(repo, "setup", "detect", "--json")
-    assert detected.code == 0 and detected.json()["debt_dropped"] == ["notes/a.md", "notes/b.md"], (
-        f"detect must drop the entries its exclude and history match, in the list's order, and keep the others\n"
-        f"{shown(detected)}")
+    assert detected.code == 0 and detected.json()["debt_dropped"] == [], shown(detected)
     debt = tomllib.loads((repo / CONFIG).read_text("utf-8"))["citations"]["debt"]
-    assert debt == ["notes/c.md", "notes/gone.md"], (repo / CONFIG).read_text("utf-8")
+    assert debt == ["notes/a.md", "notes/b.md", "notes/c.md", "notes/gone.md"], (repo / CONFIG).read_text("utf-8")
 
 
 PADDED = "ADR-" "005"

@@ -146,7 +146,7 @@ Whenever sync wrote a file, its last line is a `next:` that commits every path i
 `-m "Record what tessr sync wrote"`, and lands the commit, as the `next:` of `tessr fix` names every file it wrote. A
 written file
 is a draft renamed, a Citation or a link rewritten, or `.tessera/moves` with a line deleted or a relink line appended
-(UGD-9). Where a rewrite follows a change of yours that no commit holds, such as a section you renamed in place, the
+(UGD-9). Where a rewrite follows a change of yours that no commit holds, such as a section you moved, the
 `next:` stages the files and names your change: `git add README.md; commit that with your change to
 docs/adr/ADR-1-one.md`. Commit the two together. Alone, either one leaves a Citation that resolves to nothing.
 
@@ -306,7 +306,6 @@ pushed again with the others that lost.
 | a draft file, named after its Provisional id, no longer carries it on its first line | `E-SYNC-CONFLICT` | nothing, in any Registry |
 | `tessr sync --digest` after its plan changed: a Ledger, your Default branch or your working tree moved | `E-SYNC-MOVED` | nothing, in any Registry |
 | a file to rewrite has a git conversion that changes more than its line endings | `E-REWRITE-FILTER` | nothing, in any Registry |
-| a line the branch's landing needs (UGD-8.3.4) gives a section another target Address than a line of the Moves file, or the same one in another Entry under another title, unless the line is a `section` line of a Citation that the run rewrites (ADR-6.2) | `E-MOVES-CONFLICT` | nothing, in any Registry |
 | another file holds a final path, the template's rendering of a number the Registry's grant would give | `E-SYNC-CONFLICT` | before the push, nothing, in any Registry; once a lost race made the Registry build again, the registries that landed |
 | a final path holds a component over 255 bytes | `E-MINT-TITLE` | before the push, nothing, in any Registry; once a lost race made the Registry build again, the registries that landed |
 | the remote refuses a Ledger, the race is lost until the retry budget has passed and eight attempts have lost, or a Ledger moved backwards | `E-ALLOC-*` | the registries that landed |
@@ -466,8 +465,8 @@ run `tessr draft stop` without `--plan`; the red pull request waits for your rev
 validation, but the last line of its plan.
 
 The commit hook adopts nothing in a drafting tree, whatever `policy.adopt_on_commit` says, and counts each draft in
-its `notice[draft]`. It refuses an Unregistered file no line names, `E-ENTRY-UNREGISTERED`, with
-`next: tessr adopt <path>`, which drafts it.
+its `notice[draft]`. It refuses an Unregistered file no line names, `E-ENTRY-UNREGISTERED`, and
+the `tessr adopt` of its `next:` drafts it.
 
 Under `policy.draft = "all"` every tree of every clone drafts, with or without a line: each branch, your Default
 branch's checkout and a detached `HEAD`. Everything above holds there, `E-DRAFT-SHARED` naming `policy.draft = "all"

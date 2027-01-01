@@ -47,7 +47,7 @@ DETECT = "configuration: working tree (detect proposes against it)"
 def lines_fixture(world, name: str = "lines") -> tuple[Path, str]:
     """A local-mode repository whose default branch's commit C declares `notes` (NOTE-1 and NOTE-2; docs/plan.md
     cites NOTE-1's section `old`, since retitled in place with a changed body, refused E-CITE-IDENTITY, and NOTE-2's
-    `gamma`, since renamed `delta` with its body unchanged, E-CITE-STALE) and whose withdrawn registry `old` granted
+    `gamma`, since put under a new section `delta`, E-CITE-STALE) and whose withdrawn registry `old` granted
     OLD-1, retired; returns the repository and C."""
     repo = world.repo(name)
     world.write_config(repo, REGISTRIES + OLD, remote="")
@@ -64,8 +64,8 @@ def lines_fixture(world, name: str = "lines") -> tuple[Path, str]:
     world.write_config(repo, REGISTRIES, remote="")
     (repo / "docs/old/OLD-1.md").unlink()
     write_lf(repo / "docs/notes/NOTE-1.md", NOTE_1_RENAMED)
-    write_lf(repo / "docs/notes/NOTE-2.md", NOTE_2.replace("## Gamma", "## Delta"))
-    commit = world.commit_all(repo, "withdraw old; rename NOTE-1.old in place; rename NOTE-2.gamma")
+    write_lf(repo / "docs/notes/NOTE-2.md", NOTE_2.replace("## Gamma", "## Delta\n\n### Gamma"))
+    commit = world.commit_all(repo, "withdraw old; rename NOTE-1.old in place; NOTE-2.gamma under a new section")
     assert world.tessr(repo, "setup", "converge").code == 0
     return repo, commit
 
@@ -75,8 +75,9 @@ DEFAULT_VERBS = (("status",), ("adopt", "docs/notes", "--plan"), ("setup", "conv
 JUDGED_VERBS = (("resolve", "NOTE-1"), ("brief", "NOTE-1"), ("fix", "renumber", "--plan", "NOTE-1.old=NOTE-1"),
                 ("fix", "confirm", "NOTE-1.old", "--plan"))
 MIGRATE = ("registry", "migrate", "notes", "--plan")
-OUTCOME_LISTS = "; outcome lists: worktree (only the lists differ from the default branch)"
-"""The clause of `check`'s and `brief`'s line on an outcome-only change (AC-141): they read the tree's own lists."""
+EXCLUDED = "configuration: worktree (changes citations.exclude)"
+EXCLUDED_FORM = {"source": "tree", "tree": "worktree", "changes": ["citations.exclude"]}
+"""AC-141's line of the verbs that judge a tree, and their `--json`, where the working tree changes that key alone."""
 MOVE = ("registry", "move", "notes", "--path", "docs/moved", "--plan")
 
 
@@ -116,8 +117,7 @@ def check_stamp(world, repo: Path, *argv: str) -> tuple[str | None, dict]:
 
 def test_ac141_every_verb_names_the_configuration_it_read(world):
     """The working tree equal to C's `.tessera/`, then changing only `citations.exclude`, no declaration: every verb
-    prints the default form, the second time with the differs clause, `check`'s and `brief`'s then with the
-    outcome-lists clause. Then changing only the title of `notes`, a
+    prints the default form, the second time with the differs clause, but the judges, which name the key. Then changing only the title of `notes`, a
     declaration: the planners print the default form with the differs clause, the judges `worktree (edits notes)`,
     `confirm --plan` among them, since it writes its line into the tree's moves file (UGD-7.1). Then changing only
     `notes`'s storage, a relocation."""
@@ -134,12 +134,14 @@ def test_ac141_every_verb_names_the_configuration_it_read(world):
         clause = (f"; your working tree's {differs[0]} differs, and takes effect once it lands on main" if differs
                   else "")
         form = {"source": "default", "commit": commit, "branch": "main", "worktree_differs": differs}
-        lists = OUTCOME_LISTS if differs else ""
-        for argv in DEFAULT_VERBS + JUDGED_VERBS:
-            expect(world, repo, argv, default + clause + (lists if argv[0] == "brief" else ""), form)
+        for argv in DEFAULT_VERBS:
+            expect(world, repo, argv, default + clause, form)
+        judged = (EXCLUDED, EXCLUDED_FORM) if differs else (default, form)
+        for argv in JUDGED_VERBS:
+            expect(world, repo, argv, *judged)
         line, configuration = check_stamp(world, repo)
-        assert line == default + clause + lists, (scenario, line)
-        assert configuration == form, (scenario, configuration)
+        configuration.pop("loosens", None)
+        assert (line, configuration) == judged, scenario
         expect(world, repo, MIGRATE, f"{default}, target working tree{clause}", {**form, "target": "worktree"})
         if not differs:
             expect(world, repo, MOVE, f"{default}, notes as the working tree declares it",
@@ -193,14 +195,12 @@ address = "NOTE-2.gamma"
 count = 1
 reason = "{reason}"
 """
-LIST_ONLY = "; ignore list: worktree (only the list differs from the default branch)"
 
 
 def test_ac141_check_alone_names_a_changed_ignore_list_and_no_verb_names_the_moves_file(world):
     """The default branch's commit C holding a valid `.tessera/ignore.toml`: the working tree changing it and
-    `citations.exclude` makes `check`'s line name both files in byte order, and `brief`'s, `resolve`'s and `status`'s
-    the configuration file alone, `brief` and `resolve` reading no ignore list; changing it alone makes `check`'s line
-    name it, then its list-only clause, and every other line carry no clause; a `.tessera/moves` the working
+    `citations.exclude` makes `check`'s line name both, and `brief`'s, `resolve`'s and `status`'s the configuration
+    alone, `brief` and `resolve` reading no ignore list; changing it alone makes `check`'s line name it, and every other line carry no clause; a `.tessera/moves` the working
     tree adds, read from the Judged tree only, is named by no line."""
     repo, _ = lines_fixture(world)
     write_lf(repo / ".tessera/ignore.toml", IGNORED.format(reason="A rename kept for now."))
@@ -209,19 +209,18 @@ def test_ac141_check_alone_names_a_changed_ignore_list_and_no_verb_names_the_mov
     registries = (repo / ".tessera/registries.toml").read_text("utf-8")
     write_lf(repo / ".tessera/ignore.toml", IGNORED.format(reason="A rename kept until the plan is rewritten."))
     write_lf(repo / ".tessera/registries.toml", registries + '\n[citations]\nexclude = ["drafts/**"]\n')
-    both = [".tessera/ignore.toml", ".tessera/registries.toml"]
     line, configuration = check_stamp(world, repo)
-    assert line == (f"{default}; your working tree's .tessera/registries.toml differs, and takes effect once it lands "
-                    "on main; your working tree differs (.tessera/ignore.toml)"), line
-    assert configuration == {"source": "default", "commit": commit, "branch": "main", "worktree_differs": both}, configuration
+    assert line == f"{EXCLUDED}; your working tree differs (.tessera/ignore.toml)", line
+    assert {**configuration, **EXCLUDED_FORM} == configuration, configuration
     alone = {"source": "default", "commit": commit, "branch": "main", "worktree_differs": [".tessera/registries.toml"]}
-    for argv in (("brief", "NOTE-1"), ("resolve", "NOTE-1"), ("status",)):
-        expect(world, repo, argv, f"{default}; your working tree's .tessera/registries.toml differs, and takes effect "
-               "once it lands on main", alone)
+    for argv in (("brief", "NOTE-1"), ("resolve", "NOTE-1")):
+        expect(world, repo, argv, EXCLUDED, EXCLUDED_FORM)
+    expect(world, repo, ("status",), f"{default}; your working tree's .tessera/registries.toml differs, and takes effect "
+           "once it lands on main", alone)
 
     write_lf(repo / ".tessera/registries.toml", registries)
     line, configuration = check_stamp(world, repo)
-    assert line == f"{default}; your working tree differs (.tessera/ignore.toml){LIST_ONLY}", line
+    assert line == f"{default}; your working tree differs (.tessera/ignore.toml)", line
     assert configuration["worktree_differs"] == [".tessera/ignore.toml"], configuration
     clean = {"source": "default", "commit": commit, "branch": "main", "worktree_differs": []}
     for argv in (("brief", "NOTE-1"), ("resolve", "NOTE-1"), ("status",)):
@@ -232,10 +231,8 @@ def test_ac141_check_alone_names_a_changed_ignore_list_and_no_verb_names_the_mov
         write_lf(repo / scratch, "# NOTE-9 — Scratch\n")
         beside = world.tessr(repo, "check", "--json").json()
         (repo / scratch).unlink()
-        changed = (beside["coordinate"] != alone["coordinate"], beside["ignore_list"] != alone["ignore_list"])
-        assert alone["ignore_list"] == "tree" and changed == (read, read), (
-            f"an untracked {scratch} changed (stamp, ignore_list) {changed}: {alone['coordinate']} "
-            f"{alone['ignore_list']} -> {beside['coordinate']} {beside['ignore_list']}")
+        assert (beside["coordinate"] != alone["coordinate"]) is read, (
+            f"an untracked {scratch}: {alone['coordinate']} -> {beside['coordinate']}")
 
     world.git(repo, "checkout", "--", ".tessera/ignore.toml")
     write_lf(repo / ".tessera/moves", "# moves\n")
@@ -313,7 +310,7 @@ def test_ac170_renumber_and_confirm_judge_with_checks_configuration(world):
 
 def test_ac141_the_clause_names_the_default_branch_the_configuration_was_read_on(world):
     """ADR-32.2.11: `takes effect once it lands on <default branch>` names the branch the Desired state was read from, carried as the
-    default form's `branch`, here a Local mode's `trunk`, in the configuration line and in the stamp."""
+    default form's `branch`, here a Local mode's `trunk`, in the configuration line; `check`'s stamp names what it judged with."""
     repo = world.repo("trunk")
     world.git(repo, "checkout", "-q", "-b", "trunk")
     text = configured(REGISTRIES, "").replace('default_branch = "main"', 'default_branch = "trunk"', 1)
@@ -328,8 +325,7 @@ def test_ac141_the_clause_names_the_default_branch_the_configuration_was_read_on
            ".tessera/registries.toml differs, and takes effect once it lands on trunk",
            {"source": "default", "commit": commit, "branch": "trunk", "worktree_differs": [".tessera/registries.toml"]})
     stamped = world.tessr(repo, "check").out.splitlines()[-1]
-    assert f" · default branch {commit[:12]} (your working tree differs, and takes effect once it lands on trunk) · " \
-        in stamped, stamped
+    assert " · worktree (changes citations.exclude) · " in stamped, stamped
 
 
 def test_ac141_validate_and_a_sync_that_fetched_nothing_name_a_configuration_in_flight_and_only_then(world):

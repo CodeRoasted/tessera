@@ -7,6 +7,7 @@ the request a defect, and a failure that replaces the request's answer."""
 from __future__ import annotations
 
 import contextvars
+import errno
 import os
 import re
 import threading
@@ -301,3 +302,108 @@ def test_a_reader_whose_error_file_is_held_a_moment_after_its_end_still_ends_in_
             held.pop().close()
     assert found[0][2] == b"plain\n", found
     assert len(made) == 1 and not os.path.exists(made[0]), f"the reader's error file is left: {made}"
+
+
+@pytest.fixture
+def held_scratch(monkeypatch, tmp_path) -> list[str]:
+    """Every scratch path refuses its deletion, as Windows refuses what another process holds, and the wait for it costs no
+    time: the paths refused. They are left in this test's own folder."""
+    import shutil
+
+    from tessr.foundation import runtime
+
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.setenv(name, str(tmp_path))
+    refused: list[str] = []
+    now = [0.0]
+
+    class Clock:
+        monotonic = staticmethod(lambda: now[0])
+
+        @staticmethod
+        def sleep(seconds: float) -> None:
+            now[0] += seconds
+
+    def holding(real):
+        def delete(path, *args, **kwargs):
+            if os.path.basename(path).startswith(gitio.SCRATCH_PREFIX):
+                refused.append(str(path))
+                raise PermissionError(13, "The process cannot access the file", str(path))
+            return real(path, *args, **kwargs)
+        return delete
+
+    monkeypatch.setattr(os, "unlink", holding(os.unlink))
+    monkeypatch.setattr(shutil, "rmtree", holding(shutil.rmtree))
+    monkeypatch.setattr(runtime, "time", Clock)
+    return refused
+
+
+def told_by(monkeypatch) -> list[str]:
+    """The lines that the engine's log is told of scratch paths."""
+    from tessr.foundation import runtime
+
+    lines: list[str] = []
+    monkeypatch.setattr(runtime, "LEFT_TOLD", [lines.append])
+    return lines
+
+
+def test_a_reader_whose_error_file_stays_held_still_answers_and_the_log_names_the_file(world, monkeypatch, held_scratch):
+    repo, commit = commit_of(world, {b"a": b"plain\n"})
+    told = told_by(monkeypatch)
+    found = gitio.serve(lambda: Git(repo).objects([f"{commit}:a"]))
+    assert found[0][2] == b"plain\n", found
+    left = sorted(set(held_scratch))
+    assert len(left) == 1 and len(told) == 1 and left[0] in told[0], (left, told)
+
+
+def test_a_scratch_directory_that_stays_held_changes_neither_an_answer_nor_a_refusal(monkeypatch, held_scratch):
+    told = told_by(monkeypatch)
+
+    def answered() -> str:
+        with gitio.scratch_directory():
+            return "the answer"
+
+    assert answered() == "the answer"
+    with pytest.raises(ValueError, match="the refusal"), gitio.scratch_directory():
+        raise ValueError("the refusal")
+    left = list(dict.fromkeys(held_scratch))
+    assert len(left) == len(told) == 2 and all(path in line for path, line in zip(left, told)), (left, told)
+
+
+def test_a_reader_that_fails_still_says_why_while_its_error_file_stays_held(world, held_scratch):
+    repo, commit = commit_of(world, {b"a": bytes(range(256)) * 64})
+    blob = plumbing(world, repo, "rev-parse", f"{commit}:a")
+    stored = repo / ".git/objects" / blob[:2] / blob[2:]
+    stored.chmod(0o644)
+    stored.write_bytes(stored.read_bytes()[:200])
+    with pytest.raises(TesseraError) as failed:
+        gitio.serve(lambda: Git(repo).objects([blob]))
+    (refusal,) = failed.value.diagnostics
+    assert refusal.code == "E-GIT" and "git said: fatal: " in refusal.found, refusal
+    assert held_scratch, "the premise: a scratch file refused its deletion"
+
+
+def test_a_git_that_does_not_start_is_refused_as_such_while_the_error_file_stays_held(world, monkeypatch, held_scratch):
+    repo, commit = commit_of(world, {b"a": b"plain\n"})
+    git = Git(repo)
+    git.objects([f"{commit}:a"])
+    held_scratch.clear()
+
+    def popen(*args, **kwargs):
+        raise gitio.SpawnRefused(OSError(errno.EAGAIN, "no process is left"))
+
+    monkeypatch.setattr(Git, "popen", popen)
+    with pytest.raises(gitio.SpawnRefused, match="no process is left"):
+        gitio.serve(lambda: git.objects([f"{commit}:a"]))
+    assert held_scratch, "the premise: a scratch file refused its deletion"
+
+
+@pytest.mark.parametrize("held", [False, True])
+def test_a_scratch_file_that_cannot_be_written_is_refused_and_never_an_empty_answer(request, held):
+    """What the system refuses while the scratch is in use is no failure to delete it. A file and a folder of one name
+    cannot both be written."""
+    if held:
+        request.getfixturevalue("held_scratch")
+    assert gitio.ignored_paths({"a/.gitignore": b"b\n"}, ["a/b"]) == {"a/b"}
+    with pytest.raises(OSError):
+        gitio.ignored_paths({"a": b"", "a/.gitignore": b"b\n"}, ["a/b"])

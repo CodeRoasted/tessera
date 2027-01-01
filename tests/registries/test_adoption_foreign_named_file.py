@@ -11,6 +11,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from support.asked import exclusion, told
 from support.check import shim
 from support.world import run_bounded, write_lf
 
@@ -39,9 +40,12 @@ def withheld(path: str, number: int) -> str:
     return f"withheld 1 file of ERCS whose name holds a number that erc-{{n}}.md does not read: {path} holds {number}"
 
 
-def ways_out(path: str) -> str:
+def ways_out(path: str, refused: bool = False, before: str = "") -> str:
+    """The line of `path` (AC-672, AC-685); `refused` where the finding refuses the tree, `before` what its
+    adoption waits for."""
     return ('to take each number from its name: candidates = "numbered" in [registries.ercs.storage]; if it is no record: '
-            f"exclude it in registries.ercs.storage.exclude; if it is a record of another number: tessr adopt {path} --plan")
+            f"{exclusion('ercs', path.removeprefix('ERCS/'), refused=refused)}; if it is a record of another number: "
+            f"{before}tessr adopt {path} --plan")
 
 
 def clone_of(world, registries: str = REGISTRIES, others: dict[str, str] = OTHERS) -> Path:
@@ -81,11 +85,8 @@ def test_ac174_the_folders_adoption_withholds_a_name_of_another_numbering_and_ad
 def test_ac174_check_and_init_name_what_the_name_holds_and_the_ways_out(world):
     clone = clone_of(world, others={"ERCS/eip-1.md": OTHERS["ERCS/eip-1.md"]})
     judged = world.tessr(clone, "check", "--tree", "default", "--json")
-    errors = [error for error in judged.json()["errors"] if error["location"] == "ERCS/eip-1.md"]
-    assert [error["code"] for error in errors] == ["E-ENTRY-UNREGISTERED"], judged.out
-    message, next_ = errors[0]["message"], errors[0]["next"]
-    assert message.endswith("; its name holds 1"), message
-    assert next_ == ways_out("ERCS/eip-1.md"), f"next:\n  actual:   {next_!r}\n  expected: {ways_out('ERCS/eip-1.md')!r}"
+    assert (judged.code, judged.json()["errors"], told(judged.json())) == (
+        0, [], [("ERCS/eip-1.md", ways_out("ERCS/eip-1.md"))]), judged.out
     init = world.tessr(clone, "init")
     shown = init.out + init.err
     lines = shown.splitlines()
@@ -94,6 +95,18 @@ def test_ac174_check_and_init_name_what_the_name_holds_and_the_ways_out(world):
     assert lines[own[0] + 1].strip() == f"next: {ways_out('ERCS/eip-1.md')}", f"its next: follows it:\n{shown}"
     assert "tessr adopt ERCS --plan" not in shown and "tessr adopt ERCS " not in shown, \
         f"no line leads back to the folder's adoption:\n{shown}"
+
+
+def test_ac174_a_branch_that_adds_it_is_refused_with_what_the_name_holds_and_the_ways_out(world):
+    clone = clone_of(world, others={})
+    world.git(clone, "switch", "-q", "-c", "work")
+    write_lf(clone / "ERCS/eip-1.md", OTHERS["ERCS/eip-1.md"])
+    world.commit_all(clone, "eip-1")
+    judged = world.tessr(clone, "check", "--tree", "HEAD", "--json")
+    [error] = judged.json()["errors"]
+    assert (error["code"], error["location"], error["next"]) == (
+        "E-ENTRY-UNREGISTERED", "ERCS/eip-1.md", ways_out("ERCS/eip-1.md", refused=True)), judged.out
+    assert error["message"].endswith("; its name holds 1"), error["message"]
 
 
 def test_ac174_its_own_path_adopts_it_at_the_next_number(world):
@@ -117,7 +130,8 @@ def test_ac174_the_commit_hooks_adoption_withholds_it_and_the_commit_is_refused_
     assert proc.returncode != 0, f"the commit is refused:\n{proc.stdout}"
     assert withheld("ERCS/eip-2.md", 2) in proc.stdout.splitlines(), proc.stdout
     assert "error[E-ENTRY-UNREGISTERED]: ERCS/eip-2.md: " in proc.stdout, proc.stdout
-    assert f"  next: {ways_out('ERCS/eip-2.md')}" in proc.stdout.splitlines(), proc.stdout
+    for refused in (False, True):
+        assert f"  next: {ways_out('ERCS/eip-2.md', refused)}" in proc.stdout.splitlines(), proc.stdout
     resolved = world.tessr(clone, "resolve", "ERC-722", "--json")
     assert resolved.code != 0, f"the hook wrote no row:\n{resolved.out}"
 
@@ -164,9 +178,7 @@ def test_ac174_before_its_ledger_exists_the_initialisations_refusal_names_the_wa
     assert (judged.code, [error["code"] for error in errors]) == (2, ["E-CHECK-LEDGER"]), judged.out
     assert "ERCS/eip-1.md" in errors[0]["found"] and errors[0]["found"].endswith(
         "; its name holds 1"), errors[0]["found"]
-    expected = ('to take each number from its name: candidates = "numbered" in [registries.ercs.storage]; if it is no record: '
-                "exclude it in registries.ercs.storage.exclude; if it is a record of another number: tessr setup converge && "
-                "tessr adopt ERCS/eip-1.md --plan")
+    expected = ways_out("ERCS/eip-1.md", before="tessr setup converge && ")
     assert errors[0]["next"] == expected, f"next:\n  actual:   {errors[0]['next']!r}\n  expected: {expected!r}"
 
 
@@ -189,10 +201,7 @@ def test_ac174_a_commit_that_declares_the_registry_names_the_ways_out_before_it_
         write_lf(clone / rel, text)
     commit = world.commit_all(clone, "declare ercs")
     judged = world.tessr(clone, "check", "--tree", commit, "--json")
-    errors = judged.json()["errors"]
-    assert [error["code"] for error in errors] == ["E-CHECK-LEDGER"], judged.out
-    expected = ('to take each number from its name: land the declaration with candidates = "numbered" in '
-                "[registries.ercs.storage]; if it is no record: land it with the file in registries.ercs.storage.exclude; if it "
-                "is a record of another number: land the declaration, then converge and adopt it: tessr setup converge && "
-                "tessr adopt ERCS/eip-1.md --plan")
-    assert errors[0]["next"] == expected, f"next:\n  actual:   {errors[0]['next']!r}\n  expected: {expected!r}"
+    answer = judged.json()
+    assert (judged.code, answer["errors"], answer["projected"]["ercs"]["adopted"]) == (0, [], ["ERC-20", "ERC-721"]), judged.out
+    expected = ways_out("ERCS/eip-1.md").replace("another number: ", "another number, once this has landed: ")
+    assert told(answer) == [("ERCS/eip-1.md", expected)], judged.out

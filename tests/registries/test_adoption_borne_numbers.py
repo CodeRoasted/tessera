@@ -10,10 +10,11 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import exclusion
 from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, intact, land, mint, write_lf
 from support.racing import raced
 from support.view import ok
-from support.world import Result, local_repo_with
+from support.world import Result, local_repo_with, one_start
 
 DECLARED = """\
 schema = 15
@@ -33,7 +34,8 @@ path = "%s"
 NUMBERED = 'candidates = "numbered"\n'
 QUEUE = "docs/adr/DOC-004-queue.md"
 CHOICE = ('to take each number from its name: candidates = "numbered" in [registries.adr.storage]; if it is no record: '
-          "exclude it in registries.adr.storage.exclude; if it is a record of another number: tessr adopt {path} --plan")
+          "%s; if it is a record of another number: tessr adopt {path} --plan")
+"""The choice of AC-672, its exclusion aside."""
 STORED = 'file_name = "{n:03}-{title}.md"\n'
 
 
@@ -89,11 +91,11 @@ def test_a_number_not_read_is_left_aside_and_said_once(world):
     assert set(bound(world, remote, ADR).values()) == {"001-a.md", "002-b.md", "003-c.md", "plain.md"}
     assert words(said).count("withheld") == 1 and ("withheld 1 file of docs/adr whose name holds a number that "
                                                    f"{{n:03}}-{{title}}.md does not read: {QUEUE} holds 4") in words(said)
-    assert f"next: {CHOICE.format(path=QUEUE)}" in words(said), words(said)
+    assert f"next: {CHOICE.format(path=QUEUE) % exclusion('adr', 'DOC-004-queue.md', refused=False)}" in words(said), words(said)
     world.git(a, "add", "-A")
     refusal, = world.tessr(a, "check", "--json").json()["unfinished"]
     assert (refusal["code"], refusal["location"], refusal["next"]) == (
-        "E-ENTRY-UNREGISTERED", QUEUE, CHOICE.format(path=QUEUE)), refusal
+        "E-ENTRY-UNREGISTERED", QUEUE, CHOICE.format(path=QUEUE) % exclusion("adr", "DOC-004-queue.md")), refusal
     assert refusal["message"].endswith("; its name holds 4"), refusal
     for n in range(51):
         write_lf(a / f"docs/adr/DOC-{100 + n}-x.md", f"# {n}\n")
@@ -221,8 +223,9 @@ def test_a_thousand_numbered_files_cost_a_mint_no_git_process(world, tmp_path):
         clone = world.clone(remote, f"clone-{count}")
         ok(world.tessr(clone, "setup", "converge"), "converge")
         trace = tmp_path / f"trace-{count}"
-        ok(world.tessr(clone, "system", "engine", "stop"), "stop")
-        said = ok(world.tessr(clone, "mint", "adr", "Queue", env={"GIT_TRACE2_EVENT": str(trace)}), "mint")
+        world.stop_all()
+        counted = {"GIT_TRACE2_EVENT": str(trace), **one_start(tmp_path / f"one-start-{count}")}
+        said = ok(world.tessr(clone, "mint", "adr", "Queue", env=counted), "mint")
         ok(world.tessr(clone, "system", "engine", "stop"), "stop")
         assert said.out == f"DOC-{count + 1}\tdocs/adr/{count + 1:03}-queue.md\n"
         events = map(json.loads, trace.read_text("utf-8").splitlines())

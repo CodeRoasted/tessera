@@ -13,18 +13,19 @@ import multiprocessing
 import multiprocessing.util
 import os
 import re
-import shutil
 import sys
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
+from pathlib import Path
 from typing import Any
 
 from ..foundation import environment as environments
 from ..foundation.gitio import SpawnRefused
 from ..foundation.leftout import Failure, failure_of
+from ..foundation.runtime import Scratch, discard
 
 CHUNKS_PER_WORKER = 4
 """Each scan is cut into this many chunks per worker, so a worker that draws large files does not keep the others
@@ -90,7 +91,7 @@ def _forkserver_directory() -> None:
         base = SHORT_BASE
     directory = tempfile.mkdtemp(prefix=f"tessr-scan-{os.getpid()}-", dir=base)
     os.chmod(directory, 0o700)
-    multiprocessing.util.Finalize(None, shutil.rmtree, args=(directory, True), exitpriority=-100)
+    multiprocessing.util.Finalize(None, discard, args=(Scratch(Path(directory)),), exitpriority=-100)
     config["tempdir"] = directory
 
 

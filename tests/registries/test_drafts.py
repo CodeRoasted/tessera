@@ -536,7 +536,7 @@ def test_ac275_the_plan_names_the_numbers_a_stated_number_makes_the_counter_skip
 
 # -- AC-275: the plan -----------------------------------------------------------------------------------------------
 
-PLAN_KEYS = {"grants", "gaps", "relinks", "landing", "acts", "refused", "moves", "removed", "deleted_lines", "rewrites", "links",
+PLAN_KEYS = {"grants", "gaps", "relinks", "acts", "refused", "moves", "removed", "deleted_lines", "rewrites", "links",
              "days", "stale", "heads", "above", "claim", "digest", "fetch", "configuration"}
 """The plan's keys: each grant, rewrite and record it would make, the drafted acts it would record and the findings
 that keep them back (ADR-34.2.9), the heads it read, the numbers the default branch states above the ledgers it
@@ -780,7 +780,8 @@ def test_ac277_a_text_keyed_row_an_adopt_line_names_is_a_draft_in_every_clone(wo
     world.git(a, "add", "-A")
     plain = notes_findings(a, "staged")
     assert len(plain) == 2 and plain[0].startswith("tessr: error[E-ENTRY-UNREGISTERED]: docs/notes.md:5:"), plain
-    assert plain[1] == "  next: tessr adopt docs/notes.md#quokka --plan", plain
+    assert plain[1] == ("  next: if it is a record of notes: tessr adopt docs/notes.md#quokka --plan; if it is not: move "
+                        'it to a table without the column "Term"'), plain
 
 
 NOTICE = "tessr: notice[draft]: branch drafts holds {} {}; a draft lands only through tessr sync"

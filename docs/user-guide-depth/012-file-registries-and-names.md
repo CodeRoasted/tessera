@@ -373,15 +373,11 @@ A `[global]` table the Desired state lacks is a declaration, as the table of UGD
 own configuration, the Global registry as its creation. The creation binds the `names` of every Registry the tree
 declares, then every row its declaring files hold (section 5.2). A declaring row in that tree is no finding.
 
-- A row added once the Ledger exists is `E-NAME-UNREGISTERED` in a staged tree or a commit, with
-  `next: tessr adopt "<file>#<name>" --plan`.
+- A row added once the Ledger exists, in a new declaring file too, is `E-NAME-UNREGISTERED` in a staged tree or a
+  commit, with `next: tessr adopt "<file>#<name>" --plan`. The adoption runs before the commit lands.
 - `mint` and `adopt` bind no name before `[global]` lands, since they take the Global registry and its Ledger from
   the Desired state.
-- Any other configuration change alongside is refused `E-CHECK-DECLARE`, and a schema bump that changes `[global]`
-  `E-CHECK-BUMP`.
-- Every other change to `[global]` is judged by the Desired state, as every configuration change is.
-- A Declaring file moves in three commits, since `files` is a list: add the new path, move the rows, drop the old
-  path.
+- A Declaring file moves in one commit: the new path in `files` in place of the old one, and the rows.
 
 `tessr status` lists the Global registry beside the registries, its path the declaring files.
 

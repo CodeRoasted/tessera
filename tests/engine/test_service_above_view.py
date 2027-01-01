@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import no_record, question
 from support.check import NEXT_FETCH
 from support.view import (AT_C, POSITIONS, REGISTRIES, default_branch, every_ref, fetch_of, grant, land_by_hand, ok,
                           placed, refreshed_clone, run_printed, seeded, status, view)
@@ -491,12 +492,12 @@ def test_ac219_a_number_only_the_index_states_is_claimed_where_it_stands(world):
 
 # -- what keeps tessr adopt --------------------------------------------------------------------------------------
 
-def keeps_adopt(world, clone: Path, member: str, location: str, address: str) -> None:
-    """`check --tree HEAD` gives `member`, at `location`, its ordinary finding, `next` `tessr adopt <member>`, and
+def keeps_adopt(world, clone: Path, member: str, location: str, address: str, line: str = "") -> None:
+    """`check --tree HEAD` gives `member`, at `location`, its ordinary finding, `next` `tessr adopt <member>` or `line`, and
     `adopt --plan` of it says `would adopt <address>`, with no top-level `next`."""
     errors = [error for error in check_json(world, clone, "HEAD")["errors"] if error["location"] == location]
     assert [(error["code"], error["next"]) for error in errors] == [
-        ("E-ENTRY-UNREGISTERED", f"tessr adopt {member} --plan")], errors
+        ("E-ENTRY-UNREGISTERED", line or f"tessr adopt {member} --plan")], errors
     assert "above this clone" not in errors[0]["found"], errors
     payload = ok(world.tessr(clone, "adopt", "--plan", member, "--json"), "adopt --plan --json").json()
     rows = [row for report in payload["registries"] for row in report["adopted"]]
@@ -514,8 +515,10 @@ def test_ac219_a_candidate_stating_no_number_keeps_adopt(world):
     edit(world, reader, "docs/chores.md", "\n## Sweep\n\nBody.\n")
     world.commit_all(reader, "two unnumbered candidates")
     unreachable(world, remote)
-    keeps_adopt(world, reader, "docs/notes/sweep.md", "docs/notes/sweep.md", "NOTE-3")
-    keeps_adopt(world, reader, "docs/chores.md#sweep", chores_row_location(reader, "Sweep"), "CHORE-3")
+    keeps_adopt(world, reader, "docs/notes/sweep.md", "docs/notes/sweep.md", "NOTE-3",
+                question("notes", "docs/notes/sweep.md", "sweep.md"))
+    keeps_adopt(world, reader, "docs/chores.md#sweep", chores_row_location(reader, "Sweep"), "CHORE-3",
+                "if it is a record of chores: tessr adopt docs/chores.md#sweep --plan; if it is not: write it with no level 2 heading")
 
 
 def test_ac219_a_number_at_or_below_the_counter_keeps_adopt_even_claimed_elsewhere(world):
@@ -597,7 +600,8 @@ def test_ac219_one_unbound_entry_does_not_displace_the_fetch(world):
     errors = {error["location"]: error for error in check_json(world, reader, "HEAD")["errors"]
               if error["code"] == "E-ENTRY-UNREGISTERED"}
     assert errors["docs/notes/moved.md"]["next"] == ("if it is that entry: tessr relink NOTE-1 docs/notes/moved.md; if "
-                                                     "it is a new document: tessr adopt docs/notes/moved.md --plan"), errors
+                                                     "it is a new document: tessr adopt docs/notes/moved.md --plan"
+                                                     + no_record("notes", "moved.md")), errors
     assert (errors[NOTE]["found"], errors[NOTE]["next"]) == (found("NOTE-2", 1), check_next("HEAD")), errors
 
 

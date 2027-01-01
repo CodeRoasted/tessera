@@ -101,8 +101,6 @@ def test_ac387_a_path_both_excluded_and_history_is_excluded_and_history_and_debt
     payload = world.tessr(clone, "check", "--tree", "default", "--json").json()
     assert payload["debt"] == [], payload
     assert {item["path"] for item in payload["history"]} == {"debt.md"}, payload["history"]
-    assert [(item["code"], item["found"]) for item in payload["errors"] if item["code"] == "E-DEBT-STALE"] == \
-        [("E-DEBT-STALE", "a file citations.history matches")], payload["errors"]
 
 
 def test_ac387_a_provisional_id_in_debt_is_refused_by_the_hook(world, tmp_path):

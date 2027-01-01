@@ -9,7 +9,7 @@ import json
 import pytest
 
 from support.pending import next_of_rows
-from support.rewritten import (CITING, DEC_1, NOTES, SHIFTED, UNHOOKED, Desk, desk, listing, moved, right_yet_refused)
+from support.rewritten import (CONFIGURATION, CITING, DEC_1, NOTES, SHIFTED, UNHOOKED, Desk, desk, listing, moved, right_yet_refused)
 
 LETTERS = ("Alpha.", "Beta.", "Gamma.", "Delta.", "Epsilon.", "Zeta.")
 
@@ -99,6 +99,19 @@ def test_a_right_row_that_every_later_check_asks_about_is_named_with_its_way_out
     here.write({DEC_1: listing("Newer.", "New.", "Alpha.", "Beta.")})
     assert here.tessr("fix").code == 0
     assert here.read() == "- DEC-1.2, new\n- DEC-1.3, first\n- DEC-1.4, second\n"
+
+
+def test_a_right_row_is_told_so_across_a_commit_that_changes_the_configuration(world):
+    # refs: AC-640, ADR-6.2
+    """As above, with a commit of the configuration between the first rows and the item: it is a version of the page too."""
+    here = desk(world)
+    declared = here.read(CONFIGURATION)
+    old = here.topic({NOTES: rows(1, 2)}, {CONFIGURATION: declared.replace('"Decisions"', '"Choices"')},
+                     {DEC_1: SHIFTED, NOTES: rows(2, 3)}, {NOTES: rows(1, 2, 3)})
+    here.land({"other.md": "Not cited.\n"})
+    folded(here, 2)
+    assert here.must("log", "--format=%H", "main..HEAD", "--", CONFIGURATION) == here.at("HEAD~1")
+    assert here.told(old) == []
 
 
 def asked_later(old: str, line: int, title: str) -> list[str]:

@@ -122,11 +122,10 @@ OTHER = "# Other\n\nErrors: {cited}.\n"
 """A file of the branch `other`, forked before the form change, citing SPEC-1's second section."""
 
 
-def test_ac280_a_merge_bringing_the_form_change_names_the_form_commit_and_the_merge(world):
-    """`other`, forked before the form change, cites `SPEC-1.2-errors` and resolves; once it merges `main`, whose form
-    commit is followed by a commit that changes no configuration, that Citation is `E-CITE-STALE`, its message naming
-    the form commit on `main`, never the merge commit nor the merged side's tip, and the merge that brought it; `tessr
-    sync` rewrites it."""
+def test_ac280_a_merge_bringing_the_form_change_is_the_step_that_moved_the_section(world):
+    """`other`, forked before the form change, cites `SPEC-1.2-errors` and resolves; once it merges `main`, that Citation is
+    `E-CITE-STALE`, its message naming the merge, the one step of `other`'s own history that declares the form; `tessr sync`
+    rewrites it."""
     repo = slugged(world)
     world.git(repo, "checkout", "-q", "-b", "other")
     write_lf(repo / "OTHER.md", OTHER.format(cited="SPEC-1.2-errors"))
@@ -135,75 +134,16 @@ def test_ac280_a_merge_bringing_the_form_change_names_the_form_commit_and_the_me
     world.git(repo, "checkout", "-q", "main")
     assert world.tessr(repo, "setup", "detect", "specs").code == 0
     assert world.tessr(repo, "fix").code == 0
-    form = world.commit_all(repo, "the numbered form with its citations")
-    write_lf(repo / "LATER.md", "# Later\n")
-    later = world.commit_all(repo, "a later commit on main")
+    world.commit_all(repo, "the numbered form with its citations")
     world.git(repo, "checkout", "-q", "other")
     world.git(repo, "merge", "-q", "--no-edit", "main")
     merge = world.git(repo, "rev-parse", "HEAD")
     run = world.tessr(repo, "check", "--json")
     found = [(error["code"], error["location"], error["message"]) for error in run.json().get("errors", [])]
-    expected = [("E-CITE-STALE", "OTHER.md:3:9",
-                 f'SPEC-1.2-errors cites "2. Errors", which the form declared by commit {form[:12]} (Test) gives the '
-                 f"address SPEC-1.2, brought by merge {merge[:12]}")]
-    assert (run.code, found) == (1, expected), \
-        f"exit {run.code}; form commit {form[:12]}, main's tip {later[:12]}, merge {merge[:12]}:\n{found}"
+    assert (run.code, found) == (1, [("E-CITE-STALE", "OTHER.md:3:9", f'SPEC-1.2-errors cites "2. Errors", which commit '
+                                      f"{merge[:12]} (Test) moved to SPEC-1.2")]), run.out
     assert world.tessr(repo, "sync").code == 0
     assert (repo / "OTHER.md").read_text("utf-8") == OTHER.format(cited="SPEC-1.2"), "sync rewrites it"
-
-
-def other_cites_then(world):
-    """`slugged` with the branch `other` forked from it, citing `SPEC-1.2-errors` in OTHER.md; `main` checked out."""
-    repo = slugged(world)
-    world.git(repo, "checkout", "-q", "-b", "other")
-    write_lf(repo / "OTHER.md", OTHER.format(cited="SPEC-1.2-errors"))
-    world.commit_all(repo, "other cites the second section")
-    world.git(repo, "checkout", "-q", "main")
-    return repo
-
-
-def other_stale(world, repo) -> list[tuple[str, str]]:
-    """`check`'s (code, message) for OTHER.md's Citation, on `other`."""
-    run = world.tessr(repo, "check", "--json")
-    return [(error["code"], error["message"].split("; expected ")[0]) for error in run.json().get("errors", [])
-            if error["location"] == "OTHER.md:3:9"]
-
-
-def test_ac280_a_form_set_undone_and_set_again_on_the_merged_side_names_the_last_setting(world):
-    """ADR-6.2: the commit named is the oldest of the unbroken run of the merged side's first-parent commits that
-    declare the new form: `main` sets the numbered form, undoes it, sets it again, then commits once more; `other`
-    merging `main` is told the third commit set it."""
-    repo = other_cites_then(world)
-    world.write_config(repo, REGISTRIES + NUMBERED, remote="")
-    first = world.commit_all(repo, "the numbered form")
-    world.write_config(repo, REGISTRIES, remote="")
-    world.commit_all(repo, "the numbered form undone")
-    world.write_config(repo, REGISTRIES + NUMBERED, remote="")
-    again = world.commit_all(repo, "the numbered form again")
-    write_lf(repo / "LATER.md", "# Later\n")
-    world.commit_all(repo, "a later commit on main")
-    world.git(repo, "checkout", "-q", "other")
-    world.git(repo, "merge", "-q", "--no-edit", "main")
-    merge = world.git(repo, "rev-parse", "HEAD")
-    expected = [("E-CITE-STALE", f'SPEC-1.2-errors cites "2. Errors", which the form declared by commit {again[:12]} (Test) '
-                                 f"gives the address SPEC-1.2, brought by merge {merge[:12]}")]
-    found = other_stale(world, repo)
-    assert found == expected, f"first setting {first[:12]}, last {again[:12]}, merge {merge[:12]}:\n{found}"
-
-
-def test_ac280_a_merge_that_sets_the_form_itself_is_named_with_no_brought_by(world):
-    """AC-280: neither parent declares the numbered form, and the merge's resolution writes it: the merge is the form
-    commit, named as a commit is."""
-    repo = other_cites_then(world)
-    write_lf(repo / "LATER.md", "# Later\n")
-    world.commit_all(repo, "a commit on main")
-    world.git(repo, "checkout", "-q", "other")
-    world.git(repo, "merge", "-q", "--no-commit", "--no-ff", "main")
-    world.write_config(repo, REGISTRIES + NUMBERED, remote="")
-    merge = world.commit_all(repo, "merge main, the numbered form written in the resolution")
-    expected = [("E-CITE-STALE", f'SPEC-1.2-errors cites "2. Errors", which the form declared by commit {merge[:12]} (Test) '
-                                 "gives the address SPEC-1.2")]
-    assert other_stale(world, repo) == expected
 
 
 def test_migrate_of_the_global_registrys_key_is_refused_as_no_form_migration(world):

@@ -321,7 +321,8 @@ of two:
 | `next: tessr registry migrate <registry> --plan` | `tessr registry migrate` supports the change of form (UGD-16.2) | run the plan, then `tessr registry migrate <registry>`, and commit its output with the configuration. The plan rewrites each Citation the change moves, and refuses a change that would leave a Citation without its node (UG-16.3). |
 | `next: in the commit that changes the form, first renumber each section it leaves unproven, E-CITE-IDENTITY: tessr fix renumber --plan <address>=<its new address>; then correct the citations it moves: tessr fix` | no migration supports the change, such as the Default form to a `number` form (UGD-16.2 lists the three pairs it supports, the Default form to a required `token` form among them) | follow the steps below this table |
 
-`--json` carries the line's text as each Registry's `form_next`, or `null`.
+`--json` carries the line's text as each Registry's `form_next`, or `null`. Where the line is printed, no `next:` at the
+end commits the configuration: it lands with the corrections below.
 
 A form change lands in one commit with its corrections. The commit holds the configuration and the rewrite of every
 Citation the form moves, and it is judged by the form it declares (UGD-7.1). UG-16.3 walks through it. Stage the new form,
@@ -415,10 +416,9 @@ counter counts it, and `tessr status <registry>` lists it. A Citation of it, or 
 commit that removed it.
 
 A record of history, such as a changelog, cites removed numbers on purpose: list it in `citations.history` (UGD-15).
-`tessr init`'s draft writes no `citations.history`. Its question on debt (UG-2.2) counts such a Citation as one of a
-number never allocated, and its default answer writes the citing file into `citations.debt`. After the second `tessr
-init`, its `E-CITE-REMOVED` is then debt, listed by `tessr check --debt`, and it blocks no commit. Answer `history` to
-that question to record the file as history instead.
+`tessr init`'s draft writes no `citations.history`: it keeps the citing file as debt (UG-2.2). After the second `tessr init`,
+the `E-CITE-REMOVED` of such a Citation is then listed by `tessr check --debt`, and blocks no commit. To record the file
+as history instead, add it to `citations.history` and run `tessr fix`.
 
 Three refusals stop the creation, and nothing is written:
 
@@ -440,7 +440,7 @@ Three refusals stop the creation, and nothing is written:
   ```
   $ tessr setup converge  # exits 1
   tessr: error[E-CONVERGE-DUPLICATE]: rfc: two files carry the same number; expected one file per number, found RFC-1 in docs/rfc/RFC-1-a.md and docs/rfc/RFC-1-b.md.
-    next: if both are records, rename one to a name stating no number: git mv docs/rfc/RFC-1-b.md <new path>; if one is not: exclude it in registries.rfc.storage.exclude
+    next: if both are records, rename one to a name stating no number: git mv docs/rfc/RFC-1-b.md <new path>; if docs/rfc/RFC-1-a.md is no record: add exclude = ["RFC-1-a.md"] under [registries.rfc.storage] in .tessera/registries.toml; if docs/rfc/RFC-1-b.md is no record: add exclude = ["RFC-1-b.md"] under [registries.rfc.storage] in .tessera/registries.toml
   ```
 
   A run that refuses a tree for it prints no `notice[config]` telling you to land that tree. `tessr init`, `tessr setup

@@ -193,7 +193,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-25.
 
-**Decision:** Only cited sections are judged. A Citation means the title its Address held at the commit that introduced the citing line (plain blame); exact proofs (renamed in place, moved) are followed; any other change of a cited section is refused with a named choice between `tessr renumber` and `tessr confirm`, whose record lives in the Registry's Ledger; messages speak at commit time to the commit's author.
+**Decision:** Only cited sections are judged. A Citation means the title its Address held at the commit that introduced the citing line (plain blame). Where that title stands once in the page, before and after a change, it is followed; a new title is asked, and so is anything else that cannot be told. Messages speak at commit time to the commit's author.
 
 **Informs:** ADR-6 (identity of cited sections; the git floor).
 
@@ -273,7 +273,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-25.
 
-**Decision:** `tessr check` judges a tree: every Address resolves or is refused, the identity of cited sections is judged, an unregistered file is refused at commit, the configuration is valid; a pre-commit hook runs it on the staged tree, and editors receive the same verdicts.
+**Decision:** `tessr check` judges a tree: every Address resolves or is refused, the identity of cited sections is judged, a file without a number that a change adds to a Registry is refused at commit; one that was there before, or that the configuration brings in, is told until adopted, the configuration is valid; a pre-commit hook runs it on the staged tree, and editors receive the same verdicts.
 
 **Informs:** ADR-8 (check, the only tree gate).
 
@@ -533,11 +533,11 @@ The words on a numbered file are of 2026-12-30.
 
 **Informs:** ADR-12 (the MCP door).
 
-## RUL-77 — The schema-bump commit is judged by its own configuration
+## RUL-77 — A tree is judged by the configuration it holds, and what a change stops judging is told
 
 **Date:** 2026-10-26.
 
-**Decision:** `check` judges with the Desired state when the tool can read it, otherwise with the Judged tree's own configuration, and the stamp says which; only a schema change triggers it, and a commit that bumps the schema and also changes the Registry set, `citations.exclude` or a Document form is refused `E-CHECK-BUMP`.
+**Decision:** `check` judges a tree with the configuration that the tree holds, whatever a change does to it, and the stamp says what the change does. What the change stops judging is told in one line, by `check` and on the pull request itself, and is never refused. What guards the numbers, the keys and prefixes of the registries among it, is still compared with the Default branch, and may be refused.
 
 **Informs:** ADR-8 (check, the only tree gate).
 
@@ -545,7 +545,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-26.
 
-**Decision:** Only a Document form counts as a form for the bump rule; a change to a Row form is judged by its own configuration and is loud, not silent.
+**Decision:** A change to a form, of a document or of a row, is judged by its own configuration and is loud, not silent.
 
 **Informs:** ADR-8 (check, the only tree gate).
 
@@ -585,7 +585,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-27.
 
-**Decision:** A finding the project judges a false positive is ignored by name in a declared, reviewed list read from the default branch; each entry names one finding by code, path and Address with a count, never a whole code, path or pattern; an entry that no longer matches is itself a finding; nothing else silences `check`.
+**Decision:** A finding the project judges a false positive is ignored by name in a declared, reviewed list read from the tree that is judged; each entry names one finding by code, path and Address with a count, never a whole code, path or pattern; an entry that no longer matches is itself a finding; nothing else silences `check`.
 
 **Informs:** ADR-11 (an ignore list, not a bypass).
 
@@ -641,7 +641,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-27.
 
-**Decision:** A storage relocation or kind change is judged by its own configuration when nothing else changes with it; `tessr relocate` performs the exact moves and rewrites; a locator of the other storage kind binds by the number it states; one migration pair, directory to heading-row file.
+**Decision:** A storage relocation or kind change is judged by its own configuration; `tessr relocate` performs the exact moves and rewrites; a locator of the other storage kind binds by the number it states; one migration pair, directory to heading-row file.
 
 **Informs:** ADR-8 (check, the only tree gate).
 
@@ -769,7 +769,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-28.
 
-**Decision:** An absent Ledger, in a clone that shows the ledgers were fetched, is judged against its projection, the initial Ledger commit convergence would write, when that projection decides everything the Judged tree gives the Ledger, and `E-CHECK-LEDGER` (exit 2) otherwise; a tree whose configuration only adds registries is judged by its own configuration, and refused `E-CHECK-DECLARE` when its configuration changes anything else; the adoption that initialises a Ledger reads the Registry's storage in the default branch's commit, never a working tree, so the first Ledger is a function of the Desired state and equals the projection of that commit.
+**Decision:** An absent Ledger, in a clone that shows the ledgers were fetched, is judged against its projection, the initial Ledger commit convergence would write, when that projection decides everything the Judged tree gives the Ledger, and `E-CHECK-LEDGER` (exit 2) otherwise; a tree whose configuration adds registries is judged by its own configuration; the adoption that initialises a Ledger reads the Registry's storage in the default branch's commit, never a working tree, so the first Ledger is a function of the Desired state and equals the projection of that commit.
 
 **Informs:** ADR-8 (check, the only tree gate), ADR-1 and ADR-5 (convergence and adoption).
 
@@ -1518,11 +1518,11 @@ section "Two towers".
 7. **Whether findings older than an adoption stop a commit is decided apart**, in a later ruling.
 8. **A plan reads, it never moves the clone's view**: `tessr sync --plan` fetches nothing, and a `next:` that only refreshes the view names `tessr system fetch`. `tessr sync` itself still fetches before it numbers drafts.
 9. **The prompt hint names the ids it cannot resolve**, an undeclared prefix included.
-10. **A commit whose own configuration is valid is judged by it** while the default branch's configuration is broken, so that the repair can land; what loosens judging comes from the newest configuration that was valid.
+10. **A commit whose own configuration is valid is judged by it** while the default branch's configuration is broken too, so that the repair can land.
 
 **Informs:** RUL-164; RUL-166.
 
-## RUL-168 — Debt: at adoption the user decides, per folder, exclude, history, debt or normal; debt is judged, measured and never blocks, and its growth is never silent
+## RUL-168 — Debt: the user decides, per folder, exclude, history, debt or normal; debt is judged, measured and never blocks, and its growth is never silent
 
 **Date:** 2026-11-18.
 
@@ -1539,21 +1539,21 @@ section "Two towers".
 
    History is today's record, now read and never judged: it produces no finding.
 2. **Debt is held per file or folder.** A finding in a debt file never blocks; a finding in a file that holds no debt blocks as before. Adding a file to debt is an explicit configuration change.
-3. **Debt is never silent.** A commit that adds findings to a debt file says so in a notice; `tessr status` shows the debt and how it moved since the adoption; `tessr check` lists debt apart from errors.
-4. **The debt is computed each time a Registry is declared**, at `tessr init` and `tessr setup declare`, and the user decides there: accept it as debt, record the folder as history, exclude it, or refuse it and fix it.
+3. **Debt is never silent.** A commit that adds findings to a debt file says so in a notice; `tessr status` shows the debt; `tessr check` lists debt apart from errors.
+4. **The debt is computed each time a Registry is declared**, at `tessr init` and `tessr setup declare`, and kept with no question. The user excludes a folder, or records it as history, in the configuration.
 5. **The four outcomes, as the table above, are stated in the User guide** where a user meets them.
 
 **Informs:** RUL-164; RUL-167.
 
-## RUL-169 — Debt is held per file and counted from when each file became debt; the history start is named the horizon; the help prints lowercase examples from the installed manual
+## RUL-169 — Debt is held per file; the history start is named the horizon; the help prints lowercase examples from the installed manual
 
 **Date:** 2026-11-18.
 
 **Decision:**
 
-1. **Debt is held per file.** The owner answers per folder; the answer lists the folder's files as they stand. A file created later is not debt until a configuration change says so.
+1. **Debt is held per file.** A declaration lists the files that hold a finding as they stand. A file created later is not debt until a configuration change says so.
 2. **The commit Tessera never reads behind is the horizon** (`[horizon] start`, `tessr setup horizon`); "history" names only a folder kept in the graph and never judged. RUL-158 and RUL-159 say so in place.
-3. **A file's debt is counted from the commit that first made it debt**; nothing resets that count.
+3. **A file's debt is what it holds now**; no count of its past is kept.
 4. **The examples the help prints are read from the installed package**, from a registry held in Tessera's repository, so the help and the examples a link names are one source.
 5. **The help writes `examples:` and `see:` in lowercase**, as it writes `options:` and `next:`.
 6. **The glossary is declared with `tessr setup declare <file> --global`.**
@@ -2130,8 +2130,8 @@ not built.
 5. **What a line declares stays**: an Entry's own id, a heading, a row's key.
 6. **A directive that takes nothing out is a finding**, `E-IGNORE-UNUSED`, and `check` counts the directives of a
    tree in every run, each listed with its reason.
-7. **A directive takes effect in the tree that holds it**, as a code span does. The ignore list keeps its rule: an
-   item applies once it is on the default branch.
+7. **A directive takes effect in the tree that holds it**, as a code span does. So does an item of the
+   ignore list.
 8. **The directive is built before any Registry is read without a separator.**
 9. **A scope is declared with its source or as not judged, and an undeclared one stays refused.** A scope
    declared with its `url` is fetched, and its addresses are judged as foreign addresses, as built. A scope declared

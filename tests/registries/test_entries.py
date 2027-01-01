@@ -155,9 +155,9 @@ def test_ac23_a_ledger_creation_names_the_numbers_it_skips(world):
                                   "still adopted at it") in applied.out.splitlines(), applied.out + applied.err
 
 
-def test_ac30_a_file_in_no_commit_listed_in_debt_is_offered_the_adoption_or_the_exclusion(world):
+def test_ac30_a_file_in_no_commit_listed_in_debt_has_the_line_of_any_such_file(world):
     """ADR-26.2.24.7: a candidate `citations.debt` lists whose name states a number above the Ledger view in no commit
-    is given the adoption at once, as any such file, in the named choice beside the exclusion."""
+    is given the adoption at once, as any such file."""
     remote = world.seeded_remote(PADDED + '\n[citations]\ndebt = ["docs/dec/0007-x.md"]\n')
     clone = world.clone(remote, "fresh-debt")
     assert world.tessr(clone, "setup", "converge").code == 0
@@ -166,9 +166,8 @@ def test_ac30_a_file_in_no_commit_listed_in_debt_is_offered_the_adoption_or_the_
     staged = world.tessr(clone, "check", "--tree", "staged", "--json")
     found = [(error["message"], error["next"]) for error in staged.json()["errors"]
              if error["code"] == "E-ENTRY-UNREGISTERED"]
-    assert len(found) == 1 and "in no commit" in found[0][0] and found[0][1] == (
-        "if it is a record: tessr adopt docs/dec/0007-x.md --plan; if it is not: exclude it in "
-        "registries.dec.storage.exclude"), staged.out
+    assert len(found) == 1 and "in no commit" in found[0][0] and \
+        found[0][1] == "tessr adopt docs/dec/0007-x.md --plan", staged.out
 
 
 def test_ac24_recorded_never_recomputed(world):
@@ -729,14 +728,16 @@ def test_adopt_across_registries_pushes_once_and_names_a_landing_in_part(world, 
     """ADR-5.2, ADR-2.2 (*One push for several ledgers*): an adoption across registries writes one Ledger commit per
     registry in one step. A concurrent mint in `spec` made in the window, after the commits are built and before
     they are written, loses `spec` alone; built again on the moved head, `spec`'s commit is refused (the concurrent
-    mint renders SPEC-1.md itself, so the refusal is E-ADOPT-KNOWN), which exits 1 naming `dec` landed, with its id,
-    and `spec` not landed, and writes nothing more."""
+    mint renders SPEC-2.md itself, so the refusal is E-ADOPT-KNOWN), which exits 1 naming `dec` landed, with its id,
+    and `spec` not landed, and writes nothing more. Each Ledger holds a number first: over one that has granted none,
+    the convergence before the adoption would bind both files (ADR-8.2)."""
     from tessr.registries.allocator import Allocator
     from tessr.foundation.errors import TesseraError
     from tessr.engine.service import Service
 
-    repo = local_repo_with(world, {"docs/dec/.keep.md": "", "docs/spec/.keep.md": ""})
-    write(repo, {"docs/dec/DEC-5.md": "# DEC-5\n", "docs/spec/SPEC-1.md": "# SPEC-1\n"})
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# One\n", "docs/spec/SPEC-1.md": "# One\n"},
+                           adopt=("docs/dec", "docs/spec"))
+    write(repo, {"docs/dec/DEC-5.md": "# DEC-5\n", "docs/spec/SPEC-2.md": "# SPEC-2\n"})
     world.commit_all(repo, "two numbered documents")
     original = Allocator._write_refs
     injected: list[list[str]] = []
@@ -751,14 +752,14 @@ def test_adopt_across_registries_pushes_once_and_names_a_landing_in_part(world, 
 
     monkeypatch.setattr(Allocator, "_write_refs", in_the_window)
     with pytest.raises(TesseraError) as refused:
-        Service(repo).adopt(["docs/spec/SPEC-1.md", "docs/dec/DEC-5.md"], False)
+        Service(repo).adopt(["docs/spec/SPEC-2.md", "docs/dec/DEC-5.md"], False)
     diagnostic, = refused.value.diagnostics
     assert (diagnostic.code, refused.value.exit_code) == ("E-ADOPT-KNOWN", 1), diagnostic
     assert diagnostic.message.endswith("; already landed: dec (DEC-5); not landed: spec"), diagnostic.message
     assert injected == [["dec", "spec"]], f"the adoption's first write must carry both ledgers: {injected}"
     assert written == [["spec"], ["dec", "spec"]], f"the concurrent mint's write, then the adoption's one: {written}"
     assert "5\tactive\tDEC-5.md\t" in world.ledger_file(repo, "refs/tessera/alloc/dec", "entries")
-    assert world.ledger_file(repo, "refs/tessera/alloc/spec", "op") == "mint 1 Concurrent\n"
+    assert world.ledger_file(repo, "refs/tessera/alloc/spec", "op") == "mint 2 Concurrent\n"
 
 
 # -- AC-200: a move with a line-ending flip -------------------------------------------------------------------------

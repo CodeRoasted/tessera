@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from support.asked import loosened
 from support.check import stamp_block
 from support.world import local_repo_with, strict_policy, write_lf
 from tessr.citations.citations import padded_pattern, scan, token_pattern
@@ -271,16 +272,16 @@ def test_ac171_a_declaration_with_check_links_false_is_judged_by_its_own_configu
     assert (staged.code, findings(staged), staged.json()["configuration"]["declares"]) == (0, [], ["adr"]), staged.out
 
 
-def test_ac171_check_links_added_to_a_declared_registry_takes_effect_once_it_lands(world):
+def test_ac171_check_links_added_to_a_declared_registry_takes_effect_in_that_commit_and_is_told(world):
     files = {"docs/notes/NOTE-1.md": "# NOTE-1 — One\n\n[x](missing.md)\n"}
     registries = REGISTRIES.replace('path = "notes"', 'path = "docs/notes"')
     repo = local_repo_with(world, files, registries, name="adding")
-    dead = [("E-LINK-TARGET", "docs/notes/NOTE-1.md:3:1", "docs/notes/missing.md")]
     world.write_config(repo, registries.replace("counter_start = 1\n", "counter_start = 1\ncheck_links = false\n"),
                        remote="")
     world.git(repo, "add", ".tessera")
     staged = world.tessr(repo, "check", "--tree", "staged", "--json")
-    assert findings(staged) == dead, f"the commit adding the key is judged with the old value: {staged.out}"
+    assert (staged.code, findings(staged)) == (0, []), f"the commit adding the key is judged with it: {staged.out}"
+    assert loosened(staged.json()) == [("registries.notes.check_links", "= false")], staged.out
     world.git(repo, "commit", "-q", "-m", "leave the notes' links unjudged")
     landed = world.tessr(repo, "check", "--tree", "default", "--json")
     assert (landed.code, findings(landed)) == (0, []), f"landed, the key takes effect: {landed.out}"
@@ -409,21 +410,22 @@ def test_ac171_a_link_above_the_root_names_the_url_as_its_route_and_a_url_is_nev
     assert (answer.code, findings(answer)) == (0, []), answer.out
 
 
-def test_ac171_a_pattern_added_takes_effect_once_it_lands_and_one_removed_is_judged_at_once(world):
+def test_ac171_a_pattern_added_is_told_at_once_and_one_removed_is_judged_at_once(world):
     repo = built_repo(world, untracked=None)
     unlisted = link_targets(world, repo)
     world.write_config(repo, REGISTRIES + UNTRACKED, remote="")
     world.git(repo, "add", ".tessera")
     staged = world.tessr(repo, "check", "--tree", "staged", "--json")
-    assert [item for item in findings(staged) if item[0] == "E-LINK-TARGET"] == unlisted, staged.out
-    assert "tightened" not in staged.json()["configuration"], staged.json()["configuration"]
+    assert [item for item in findings(staged) if item[0] == "E-LINK-TARGET"] == [], staged.out
+    assert loosened(staged.json()) == [("links.untracked", "+= site/**")], staged.out
     world.git(repo, "commit", "-q", "-m", "the built site is untracked")
     assert link_targets(world, repo, "default") == [], "landed, the pattern takes effect"
     world.write_config(repo, REGISTRIES, remote="")
     world.git(repo, "add", ".tessera")
     removed = world.tessr(repo, "check", "--tree", "staged", "--json")
     assert [item for item in findings(removed) if item[0] == "E-LINK-TARGET"] == unlisted, removed.out
-    assert removed.json()["configuration"]["tightened"] == ["links.untracked"], removed.json()["configuration"]
+    assert loosened(removed.json()) == [], removed.out
+    assert removed.json()["configuration"]["changes"] == ["links.untracked"], removed.out
 
 
 def relocated(world, untracked: str | None, name: str) -> Path:
@@ -436,15 +438,16 @@ def relocated(world, untracked: str | None, name: str) -> Path:
     return repo
 
 
-def test_ac171_a_relocation_adding_a_pattern_is_refused_and_one_removing_it_carries_the_tightening(world):
+def test_ac171_a_relocation_stands_beside_a_pattern_added_and_beside_one_removed(world):
     adding = relocated(world, '\n[links]\nuntracked = ["site/**", "dist/**"]\n', "adding")
-    refused = world.tessr(adding, "check", "--tree", "staged", "--json")
-    assert (refused.code, [error["code"] for error in refused.json()["errors"]]) == (1, ["E-CHECK-RELOCATE"]), \
-        refused.out
+    added = world.tessr(adding, "check", "--tree", "staged", "--json")
+    assert findings(added) == [KEPT], added.out
+    assert (added.json()["configuration"]["relocates"], loosened(added.json())) == \
+        (["notes"], [("links.untracked", "+= dist/**")]), added.out
     removing = relocated(world, None, "removing")
     judged = world.tessr(removing, "check", "--tree", "staged", "--json")
     configuration = judged.json()["configuration"]
-    assert (configuration.get("relocates"), configuration.get("tightened")) == (["notes"], ["links.untracked"]), \
+    assert (configuration.get("relocates"), configuration.get("changes")) == (["notes"], ["links.untracked"]), \
         configuration
     assert [found for code, _, found in findings(judged) if code == "E-LINK-TARGET"] == [
         "site/api/index.html", "site/missing.html"], judged.out
@@ -452,7 +455,7 @@ def test_ac171_a_relocation_adding_a_pattern_is_refused_and_one_removing_it_carr
 
 def test_ac171_the_untracked_links_line_as_the_criterion_writes_it(world):
     """Every text compared, every difference reported at once: the count line after `record:` and before the stamp,
-    in the plural and the singular; absent when no link is left unjudged; the tightened tree's configuration line."""
+    in the plural and the singular; absent when no link is left unjudged; the configuration line of a tree that removes the patterns."""
     differ: list[str] = []
 
     def same(what: str, found, wanted) -> None:
@@ -479,7 +482,7 @@ def test_ac171_the_untracked_links_line_as_the_criterion_writes_it(world):
     world.write_config(repo, REGISTRIES, remote="")
     world.git(repo, "add", "-A")
     configuration = stamp_block(world.tessr(repo, "check", "--verbose", "--tree", "staged").out).configuration
-    same("the tightened line's end", configuration.endswith("; tightened by the staged tree: links.untracked"), True)
+    same("the configuration line", configuration, "configuration: staged (changes links.untracked)")
     assert not differ, "\n".join(differ)
 
 

@@ -15,6 +15,8 @@ jobs:
   tessera:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      look: ${{ steps.tessera.outputs.look }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,6 +26,7 @@ jobs:
       # private repository answers only with the job token: it reaches git through the environment of this one step,
       # for this repository's URL alone, and only while the repository is private (GIT_CONFIG_COUNT 0 otherwise).
       - uses: ./
+        id: tessera
         env:
           GIT_CONFIG_COUNT: ${{ github.event.repository.private && '1' || '0' }}
           GIT_CONFIG_KEY_0: url.https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.insteadOf
@@ -128,3 +131,19 @@ jobs:
           printf ' %s' "${scripts[@]}"
           printf '\n'
           "$bin/shellcheck" --norc --severity=style "${scripts[@]}"
+  # A red check that asks a reviewer to look, named by what the pull request stops judging or adds to the debt (ADR-14.2):
+  # nobody requires it, and nothing is broken.
+  look:
+    needs: tessera
+    if: ${{ !cancelled() && needs.tessera.outputs.look != '' }}
+    name: ${{ needs.tessera.outputs.look || 'look' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - shell: bash
+        env:
+          LOOK: ${{ needs.tessera.outputs.look }}
+        run: |
+          echo "::notice title=Look before you approve::Nothing is broken. $LOOK. Read the warnings in Files changed."
+          exit 1

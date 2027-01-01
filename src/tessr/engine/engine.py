@@ -39,7 +39,6 @@ from ..foundation import acted, deal, denied, gitio, leftout
 from ..foundation import runtime as places
 from ..foundation.environment import Caller, Environment, caller, serve_callers
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, recorded, sent, toml_in_next, visible
-from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp, trace, trace_without_text
 from ..foundation.opened import is_root, read
@@ -1208,13 +1207,13 @@ FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POS
 answer reads the ledgers; never `hint`, `validate`, the door's switch or its admission."""
 
 
-def _was(route: str, body: dict[str, Any], name: str = "was") -> list[str]:
-    """The old tips a request names in its field `name`, a list of commits, empty when absent; any other value is refused
+def _was(route: str, body: dict[str, Any]) -> list[str]:
+    """The old tips a request names in `was`, a list of commits, empty when absent; any other value is refused
     `E-CLI-USAGE`."""
-    was = body.get(name, [])
+    was = body.get("was", [])
     if not (isinstance(was, list) and all(isinstance(commit, str) for commit in was)):
-        raise TesseraError(Diagnostic("E-CLI-USAGE", route, f"{name}, when sent, is a list of commits",
-                                      f'"{name}": a list of strings', json.dumps(was, ensure_ascii=False),
+        raise TesseraError(Diagnostic("E-CLI-USAGE", route, "was, when sent, is a list of commits",
+                                      '"was": a list of strings', json.dumps(was, ensure_ascii=False),
                                       "send each old tip as a string"))
     return was
 
@@ -1250,7 +1249,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         None if body.get("index_file") is None else str(body["index_file"]), body.get("overlay"), body.get("units"),
         body.get("propose"), body.get("fetched") is True, _refresh(engine, body, door), body.get("files") is True,
         body.get("first") is True, body.get("hook") is True, body.get("history") is not False,
-        _was("/v1/check", body), _was("/v1/check", body, "left")),
+        _was("/v1/check", body)),
     ("POST", "/v1/rewritten"): lambda engine, body, door, build: lambda: engine.service.rewritten(
         _was("/v1/rewritten", body), str(body.get("rewrite", "")), _refresh(engine, body, door)),
     ("POST", "/v1/graph"): lambda engine, body, door, build: lambda: engine.service.graph(
@@ -1304,13 +1303,10 @@ HANDLERS: dict[tuple[str, str], Handler] = {
             "ended": _optional(body, "ended")} if {"answers", "ended"} & body.keys() else {})),
     ("POST", "/v1/declare"): lambda engine, body, door, build: lambda: (
         engine.service.declare_global(str(body.get("path", "")), _optional(body, "key"), _optional(body, "prefix"),
-                                      _optional(body, "title"), _optional(body, "column"), body["plan"],
-                                      {answer: [str(item) for item in body.get(answer, [])]
-                                       for answer in DECLARE_ANSWERS})
+                                      _optional(body, "title"), _optional(body, "column"), body["plan"])
         if body.get("global") is True else engine.service.declare_registry(
             str(body.get("path", "")), _optional(body, "key"), _optional(body, "prefix"), _optional(body, "title"),
-            body["plan"], {answer: [str(item) for item in body.get(answer, [])] for answer in DECLARE_ANSWERS},
-            None if body.get("answers") is None else [str(item) for item in body["answers"]],
+            body["plan"], None if body.get("answers") is None else [str(item) for item in body["answers"]],
             _optional(body, "ended"), [str(item) for item in body.get("record", [])],
             [str(item) for item in body.get("reused", [])], _optional(body, "candidates"))),
     ("POST", "/v1/horizon"): lambda engine, body, door, build: lambda: engine.service.setup_horizon(
@@ -2236,6 +2232,7 @@ def main() -> int:
     trace_without_text()
     log = _ServingLog()
     gitio.report_late_readers(LateReaders().ended)
+    places.LEFT_TOLD[:] = [log.write]
     if args.kb is not None:
         places.TREE[:] = [args.tree]
         return serve_knowledge(Path(os.path.abspath(args.kb)), args.ready, log.serving, args.holder and Path(args.holder))

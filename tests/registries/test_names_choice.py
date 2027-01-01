@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from support.exchanged import (ACTS, ENDS, HOMES, SUBJECTS, Names, actions, answered, asked, at, changed_or_right,
-                               exchanged, files, new_text, numbers, own, plan, refused, relink, relinks)
+                               exchanged, files, new_text, numbers, own, plan, refused, relink, relinks, unnumbered)
 
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
 ROUNDS = ("exchange", "turn")
@@ -219,7 +219,7 @@ def test_a_new_page_that_took_two_freed_names_is_never_offered_to_the_entry_whos
     assert names.wrong_offers() == []
     if names.ends(5) != own(_5="third"):
         names.run(relink(5, "third"))
-    assert names.lines() == {(UNREGISTERED, at("fresh")): plan("fresh")}
+    assert names.lines() == {(UNREGISTERED, at("fresh")): unnumbered("fresh")}
     names.run(plan("fresh"))
     assert (names.errors(), names.ends(5, 6, 7, 8)) == ([], ends)
     names.commit("settled")

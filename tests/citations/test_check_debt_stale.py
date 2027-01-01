@@ -110,32 +110,19 @@ def test_ac392_a_deleted_file_names_the_move_in_its_next(world, tmp_path):
     assert f"found no such file.\n  next: {MOVED_NEXT.format(path='b.md')}\n" in refused.stdout + refused.stderr
 
 
-def test_ac392_a_debt_file_moved_whole_keeps_its_debt_and_one_edited_does_not(world, tmp_path):
+@pytest.mark.parametrize("text", [B_LINE, B_LINE + "One more line.\n"], ids=["whole", "edited"])
+def test_ac392_a_debt_file_moved_with_its_entry_keeps_its_debt_whole_or_edited(world, tmp_path, text):
     clone = stale_clone(world, tmp_path, "moved")
     (clone / "docs").mkdir(exist_ok=True)
     world.git(clone, "mv", "b.md", "docs/b.md")
+    write_lf(clone / "docs/b.md", text)
     relisted(clone, 'debt = ["a.md", "docs/b.md"]\n')
-    world.git(clone, "add", CONFIG)
+    world.git(clone, "add", CONFIG, "docs/b.md")
     payload = world.tessr(clone, "check", "--tree", "staged", "--json").json()
     assert payload["errors"] == [], payload["errors"]
     assert sorted(debt_path(item) for item in payload["debt"]) == ["a.md", "docs/b.md"], payload["debt"]
-    write_lf(clone / "docs/b.md", B_LINE + "One more line.\n")
-    world.git(clone, "add", "docs/b.md")
-    edited = commit(world, clone, tmp_path, "b.md moved and edited")
-    assert edited.returncode == 1, edited.stdout + edited.stderr
-    assert "error[E-LINK-TARGET]: docs/b.md:1:" in edited.stdout + edited.stderr, edited.stdout + edited.stderr
-    write_lf(clone / "docs/b.md", B_LINE)
-    world.git(clone, "add", "docs/b.md")
-    moved = commit(world, clone, tmp_path, "b.md moved whole")
+    moved = commit(world, clone, tmp_path, "b.md moved")
     assert moved.returncode == 0, moved.stdout + moved.stderr
-
-
-def test_ac392_an_entry_history_matches_is_stale(world, tmp_path):
-    registries = REGISTRIES.replace(DEBT, 'history = ["b.md"]\n' + DEBT)
-    clone = stale_clone(world, tmp_path, "historic", registries)
-    payload = world.tessr(clone, "check", "--tree", "default", "--json").json()
-    assert stale_items(payload) == [(f"{CONFIG}:8:17", STALE.format(path="b.md").split(";")[0],
-                                     "a file citations.history matches", FIXED_NEXT)], payload["errors"]
 
 
 def test_ac392_an_entry_made_stale_by_the_file_its_link_missed_is_refused_by_the_hook(world, tmp_path):
@@ -193,19 +180,16 @@ def test_ac392_registry_move_rewrites_the_debt_entry_in_the_write_that_moves_the
     assert stale_items(staged) == [] and [debt_path(item) for item in staged["debt"]] == ["docs/kept/old/a.md"], staged
 
 
-def test_ac392_a_copy_is_no_move_and_an_excluded_entry_is_stale(world, tmp_path):
-    registries = REGISTRIES.replace(DEBT, 'exclude = ["a.md"]\n' + DEBT)
-    clone = stale_clone(world, tmp_path, "copied", registries)
+def test_ac392_a_copy_is_no_move(world, tmp_path):
+    clone = stale_clone(world, tmp_path, "copied")
     (clone / "docs").mkdir(exist_ok=True)
     write_lf(clone / "docs/b.md", B_LINE)
     relisted(clone, 'debt = ["a.md", "docs/b.md"]\n')
     world.git(clone, "add", "-A")
     payload = world.tessr(clone, "check", "--tree", "staged", "--json").json()
-    assert ("E-LINK-TARGET", "docs/b.md") in [(item["code"], debt_path(item)) for item in payload["errors"]], \
-        f"a file copied, its old path kept, takes no debt: {payload['errors']}"
-    assert [debt_path(item) for item in payload["debt"]] == ["b.md"], payload["debt"]
-    assert ("a file citations.exclude matches", FIXED_NEXT) in \
-        [(found, next_action) for _, _, found, next_action in stale_items(payload)], payload["errors"]
+    assert [(item["code"], debt_path(item)) for item in payload["errors"]] == [("E-LINK-TARGET", "b.md")], \
+        f"the file that the tree lists no more is no debt, whatever copy it has: {payload['errors']}"
+    assert sorted(debt_path(item) for item in payload["debt"]) == ["a.md", "docs/b.md"], payload["debt"]
 
 
 def test_ac392_a_configuration_change_under_changed_judges_every_debt_file(world, tmp_path):
@@ -279,21 +263,6 @@ def test_ac392_tessr_fix_removes_a_paid_entry_and_leaves_one_it_cannot_prove(wor
     gone = world.tessr(clone, "fix")
     assert gone.code == 1 and "1 left" in gone.out, gone.out + gone.err
     assert b'debt = ["b.md"]' in (clone / CONFIG).read_bytes()
-
-
-@pytest.mark.parametrize("key", ["exclude", "history"])
-def test_ac392_tessr_fix_removes_an_entry_whose_file_another_list_takes(world, tmp_path, key):
-    clone = stale_clone(world, tmp_path, "taken", REGISTRIES.replace(DEBT, f'{key} = ["a.md"]\n' + DEBT))
-    before = (clone / CONFIG).read_bytes()
-    assert [(found, following) for _, _, found, following in stale_items(world.tessr(clone, "check", "--json").json())] == \
-        [(f"a file citations.{key} matches", FIXED_NEXT)]
-    planned = world.tessr(clone, "fix", "--plan")
-    assert '-debt = ["a.md", "b.md"]\n+debt = ["b.md"]\n' in planned.out and (clone / CONFIG).read_bytes() == before, \
-        planned.out
-    fixed = world.tessr(clone, "fix")
-    assert fixed.code == 0 and "fixed: 1 rewritten, 0 left" in fixed.out, fixed.out + fixed.err
-    assert (clone / CONFIG).read_bytes() == before.replace(b'debt = ["a.md", "b.md"]', b'debt = ["b.md"]')
-    assert world.tessr(clone, "check").code == 0
 
 
 def test_ac392_tessr_fix_leaves_an_entry_that_names_a_folder_and_counts_it(world, tmp_path):

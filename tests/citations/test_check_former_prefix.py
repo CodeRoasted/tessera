@@ -360,8 +360,7 @@ def test_ac282_only_check_and_its_rewriters_read_a_former_prefix_token(world):
 def test_ac282_a_prefix_another_ledger_records_is_refused_as_convergence_would(world):
     """`adr`'s prefix changed to `OLD`, recorded by the withdrawn Registry `old`, whose Ledger granted `OLD-1` (a
     withdrawn Ledger that granted nothing guards no prefix, at convergence as at check): `E-CONVERGE-PREFIX` at
-    `registries.adr.prefix`; the same change with `adr`'s storage path is `E-CHECK-DECLARE`, and nothing else is
-    judged."""
+    `registries.adr.prefix`; the same change with `adr`'s storage path is refused the same."""
     remote, clone = landed(world, NO_GLOBAL + OLD)
     write_lf(clone / "docs/old/OLD-1.md", "# OLD-1 — Old\n")
     world.commit_all(clone, "an old entry")
@@ -378,12 +377,11 @@ def test_ac282_a_prefix_another_ledger_records_is_refused_as_convergence_would(w
     assert guarded.code == 1 and ("E-CONVERGE-PREFIX", "registries.adr.prefix") in [
         (error["code"], error["location"]) for error in errors_of(guarded)], guarded.out
 
-    configured(world, clone, with_prefix(NO_GLOBAL, "adr", "PROP", "DEC").replace(
+    configured(world, clone, with_prefix(NO_GLOBAL, "adr", "PROP", "OLD").replace(
         'path = "docs/adr"', 'path = "docs/decisions"'))
     declared = world.tessr(clone, "check", "--tree", "staged", "--json")
-    assert (declared.code, [(error["code"], error["location"]) for error in errors_of(declared)]) == (
-        1, [("E-CHECK-DECLARE", ".tessera/registries.toml")]), declared.out
-    assert declared.json()["arms_run"] == ["C1"], declared.json()["arms_run"]
+    assert declared.code == 1 and ("E-CONVERGE-PREFIX", "registries.adr.prefix") in [
+        (error["code"], error["location"]) for error in errors_of(declared)], declared.out
 
 
 def test_ac282_a_prefix_another_ledger_records_is_refused_at_global_prefix(world):

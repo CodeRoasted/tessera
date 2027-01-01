@@ -77,7 +77,7 @@ from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation import clonefiles, environment
 from ..foundation.errors import visible
 from ..foundation.gitio import Git, failed, remembered
-from ..foundation.runtime import read_bytes, remove, remove_tree, rename, freshen, write_atomic
+from ..foundation.runtime import Scratch, discard, read_bytes, remove, remove_tree, rename, freshen, write_atomic
 from ..foundation.opened import make_folder
 from ..foundation.leftout import reading
 from ..foundation.wire import build_digest, canonical_json
@@ -388,7 +388,7 @@ class DerivedIndex:
             return
         for path in [*self._records(), *(self.root / name for name in clonefiles.names(self.root))]:
             if path.name.startswith(".") and path.name.endswith(TEMPORARY_SUFFIX):
-                remove(path)
+                discard(Scratch(path), wait=False)
 
     def _records(self) -> Iterator[Path]:
         """Each file in a folder of the build's, a record's kind."""
@@ -440,10 +440,7 @@ class DerivedIndex:
         """The background half of `prune`: the renamed entries deleted, a file among them as a directory is, then the
         age pass when it is due, `PRUNED` written last (`_mark_pruned`)."""
         for path in doomed:
-            if clonefiles.is_folder(path) and not clonefiles.is_link(path):
-                remove_tree(path, quiet=True)
-            else:
-                remove(path)
+            discard(Scratch(path), wait=False)
         if not due:
             return
         cutoff = min(started, time.time_ns()) - PRUNE_AGE_SECONDS * 1_000_000_000

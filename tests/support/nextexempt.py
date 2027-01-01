@@ -24,7 +24,7 @@ CLOSED = listed("""
 EXEMPTIONS = {
     "the key, the prefix or the name of a declared Registry or of a Scope: the schema, a Citation or a Ledger commit was read by its grammar":
         listed("""
- @ citations/check.py: renamed_key = key; _reused_next = key; declaration_parts = keys; behind_relocation = keys; offered = registry.key; committed_route = key; in_flight_route = key; _revived = registry.key;
+ @ citations/check.py: renamed_key = key; _reused_next = key; _revived = registry.key;
    count_error = registry.key; padded_error = prefix; width_error = prefix; from_error = registry.key; former_error =
    key; scope_error = citation.scope
  @ citations/resolution.py: former_refusal = key | prefix; vacant_next = registry.key | registry.prefix;
@@ -37,16 +37,15 @@ EXEMPTIONS = {
  @ doors/cli.py: _links_notice_lines = notice['registry']; _shape_notice_lines = notice['registry']
  @ engine/service.py: command = key; _misnamed = state.names.key | state.registries | key; _global_only =
    state.names.key; _renumber_target = registry.key; _check_count = reg.key; _move = key; _draft = item['prefix'] |
-   item['registry']; _form_next = proposed.key; _unmixed = change.relocates | change.reforms; _restore = key
+   item['registry']; _form_next = proposed.key; _restore = key
  @ foundation/wire.py: level_next = behind['registry']
  @ kb/policy.py: read = match['prefix']
  @ recovery/purge.py: plan = key; route = key; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
  @ recovery/restore.py: of_entry = registry.key; of_name = registry.key
- @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; off_template_error =
-   registry.key; _renaming = registry.prefix
+ @ registries/adoption.py: plan_adoption = registry.key
  @ registries/allocator.py: _partial_next = registry
- @ registries/converge.py: _scan_files = registry.key; reused_error = registry.key; prefix_error = key | prefix;
+ @ registries/converge.py: reused_error = registry.key; prefix_error = key | prefix;
    require_word = key; _ledger_actions = key
  @ registries/drafted.py: errors = line.key
  @ registries/ledger.py: ledger_ref = registry; undo_first = key; floor_ref = prefix
@@ -56,7 +55,6 @@ EXEMPTIONS = {
  @ citations/check.py: error = segment; remedy = entry.entry_id; padded_error = segments | lookalike.address;
    width_error = segments; next = address | self.entry_id; _section_error = citation.address;
    from_error = entry_id; former_error = address | new; draft_error = citation.address[len(head):] | final
- @ citations/identity.py: _broken = address; _before_boundary = address
  @ citations/released.py: choice_next = address; _adoption = entry.entry_id
  @ citations/resolution.py: _resolve_global = parsed.entry_id; _addressed = node[0] | entry_id
  @ citations/rewritten.py: next = self.address; _then = self.address; _now = self.address
@@ -80,7 +78,7 @@ EXEMPTIONS = {
  @ citations/rewritten.py: short = commit[:12]
  @ citations/scopes.py: _newer = view.tip[:TIP_HEX]; addressed = view.tip[:TIP_HEX]
  @ config/config.py: clear_taken = cleared[:12]
- @ doors/cli.py: unread_notice = unread['was'][:12]; alike_notices = commit[:12]; rewrite_notices = item['was'][:12];
+ @ doors/cli.py: alike_notices = commit[:12]; rewrite_notices = item['was'][:12];
    passed_lines = head
  @ engine/service.py: refusal = found.removed[number]; _identity_unreadable = self.git.refs(ref)[ref]; _as_granting =
    draft.lacking[0][:12]; _restore = plan['digest']; _validation_plan = planned['digest']; _unbound_refusal = last.text.strip()[:12]
@@ -136,7 +134,7 @@ EXEMPTIONS = {
  @ engine/service.py: _misnamed = given | request.command(key); _also_global = replace(request, also=()).command(key);
    _init_empty_next = proposal['command']; choose = value; _keyed_prefixes = declared[key]; _given_back =
    brought(f'tessr resolve {entry}') | brought(relink); _refuse_dirty = then.partition(AGAIN)[2]; _draft =
-   root['command']; _declare_debt = given; _landing_then = lead | then
+   root['command']; _landing_then = lead | then
  @ foundation/landing.py: land = then; after_fetch = then; after_operation = line
  @ registries/allocator.py: owned = command
  @ registries/ledger.py: undo_first = otherwise | undo
@@ -149,6 +147,7 @@ EXEMPTIONS = {
    | name(listed); _value = rule['values']
  @ citations/rewritten.py: next = self.plain
  @ config/detect.py: toml_string = json.dumps(value, ensure_ascii=False)
+ @ config/exclusion.py: _escaped = written
  @ doors/client.py: named_clones = clones[:NAMED_CLONES]
  @ registries/converge.py: prefix_error = guard.table
 """),

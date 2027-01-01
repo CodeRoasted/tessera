@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shlex
+from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -17,7 +18,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import Uninstalled, quantity, stated_version, version_witness
-from .errors import Diagnostic, TesseraError, command, fail, json_escaped, operand, visible
+from .errors import Diagnostic, TesseraError, command, fail, json_escaped, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 POLICY_FILE = "views.toml"
@@ -456,6 +457,28 @@ def level_next(behind: dict[str, str], local_mode: bool) -> str:
     return f"git update-ref {LEDGER_PREFIX}{behind['registry']} {behind['mark']} {behind['view']}" if local_mode else FETCH_NEXT
 
 
+DECLARATION_VERBS = ("declares", "redeclares", "edits", "removes")
+"""The words of a declaration, which `--json` lists together, the empty ones included (AC-141)."""
+CONFIGURATION_VERBS = (*DECLARATION_VERBS, "relocates", "reforms", "changes")
+"""The words of the stamp on what a judged tree's configuration changes, in its order (UGD-7.1.12)."""
+IGNORE_LIST_KEY, DIRECTIVE_KEY = "ignore", "tessr:ignore"
+"""The keys of `configuration.loosens` that are no configuration key: their part names its file in its own words."""
+
+
+def loosened_part(part: dict[str, Any]) -> str:
+    """One part of `configuration.loosens` as `notice[config]` prints it (UGD-7.1.11)."""
+    said = part["key"] + ("" if part["change"].startswith(":") else " ") + part["change"]
+    return said if part["files"] is None or part["key"] in (IGNORE_LIST_KEY, DIRECTIVE_KEY) \
+        else f"{said} ({quantity(len(part['files']), 'file', 'files')})"
+
+
+def names_left_out(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """What an answer says of the names that the Ledger does not hold (ADR-23.2.6), None where it says nothing. The
+    `unregistered` of `check` is a list, of files with no number (ADR-8.2)."""
+    left = payload.get("unregistered")
+    return left if isinstance(left, dict) else None
+
+
 def count_next(landed: bool, fetchable: bool) -> str:
     """The `next:` beside a name's number that only counts the rows (ADR-23.2.6): `landed`, whether the default branch
     declares the Global registry; `fetchable`, whether a fetch could bring its Ledger."""
@@ -757,23 +780,6 @@ def horizon_text(item: dict[str, Any]) -> str:
     return f"{item['label']}: the horizon {at} frees {span} ({behind} lie behind it); {HORIZON_LIMIT}"
 
 
-DEBT_ANSWER, HISTORY_ANSWER, EXCLUDE_ANSWER, FIX_ANSWER = "debt", "history", "exclude", "fix"
-"""The four answers to a folder's debt question (ADR-26.2.25.3): its words, which the engine asks and the command
-line prints, live here, where the thin client reads them."""
-DEBT_ANSWERS = (DEBT_ANSWER, HISTORY_ANSWER, EXCLUDE_ANSWER, FIX_ANSWER)
-"""The four answers to a folder's debt_question, in the order the debt_question names them."""
-DEBT_STAKES = ("For each one asked below: debt (judged and counted, never blocks a commit), history (read, never judged), "
-               "exclude (not read), or fix (judged, blocks a commit until fixed).")
-"""What the debt line says of the four answers, so the debt_question needs no guide."""
-DEBT_QUESTION = "Keep it as debt, record it as history, exclude it, or fix it?"
-DEBT_INIT_SUBJECT = "the registries declared above give"
-"""What `init`'s debt line says gives the findings; `setup declare` says `declaring <key> gives`."""
-
-DEBT_UNKNOWN_HISTORY, DEBT_UNKNOWN_UNJUDGED = "history", "unjudged"
-"""Why a debt file of `status` has no count at its adoption D_f (ADR-26.2.25.6 as amended on 2026-12-08), its `--json`
-`unknown`: D_f beyond this clone's history, or a commit no check can judge."""
-
-
 INIT_COMMAND = "tessr init"
 """`init` as the debt record's `wrapped_next` names it, before `--plan --json` (ADR-26.2.25.2)."""
 
@@ -817,68 +823,63 @@ def debt_unjudged_line(debt: dict[str, Any]) -> str:
     return f"debt: not computed: {debt_unjudged_text(debt)}"
 
 
-def debt_root_file(unit: dict[str, Any]) -> bool:
-    """Whether a unit is a file at the repository root, asked about alone (RUL-169.1)."""
-    return "/" not in unit["unit"] and unit["paths"] == [unit["unit"]]
+DEBT_WRONG = ("E-CITE-IDENTITY", "E-CITE-RELEASED", "E-CITE-REMOVED", "E-CITE-DROPPED")
+"""The wrong citations, which the debt lines name first whatever their count: each names a text that changed or went, and
+among many dead links a count would hide them (ADR-26.2.25.3)."""
+DEBT_FOLDERS = 3
+"""The folders that the debt lines name, those that hold the most findings; the others are one count (ADR-26.2.25.3)."""
+DEBT_UNREAD = 5
+"""The most files not read whole that the debt lines name (ADR-26.2.25.3)."""
 
 
-def debt_stake_line(subject: str, units: list[dict[str, Any]]) -> str:
-    """The line before the questions: `subject`, then what the questions below ask about, each folder and each file
-    at the repository root, which is asked about alone (`debt_root_file`), counted as what it is."""
-    findings = sum(unit["findings"] for unit in units)
-    files = sum(unit["files"] for unit in units)
-    alone = sum(1 for unit in units if debt_root_file(unit))
-    asked = " and ".join(part for count, part in (
-        (len(units) - alone, quantity(len(units) - alone, "folder", "folders")),
-        (alone, quantity(alone, "file at the repository root", "files at the repository root"))) if count)
-    return (f"debt: {subject} {quantity(findings, 'finding', 'findings')} in {quantity(files, 'file', 'files')}, in "
-            f"{asked}. {DEBT_STAKES}")
+def debt_kept_lines(debt: dict[str, Any], plan: bool) -> list[str]:
+    """What a run prints of the debt record `debt` that it computed (ADR-26.2.25.3): what is kept, the files to mend, and
+    each file that debt does not cover; under `plan`, none of what to do next."""
+    return [*_debt_counted(debt["units"], plan), *_debt_to_mend(debt["unread"], plan), *_debt_candidates(debt)]
 
 
-def debt_facts(unit: dict[str, Any]) -> str:
-    """A unit's findings as its debt_question states them: counted, then by code, most first."""
-    codes = ", ".join(f"{code} {count}" for code, count in unit["codes"].items())
-    files = "" if debt_root_file(unit) else f" in {quantity(unit['files'], 'file', 'files')}"
-    return f"{quantity(unit['findings'], 'finding', 'findings')}{files} ({codes})"
+def _debt_counted(units: list[dict[str, Any]], plan: bool) -> list[str]:
+    if not units:
+        return []
+    codes: Counter[str] = Counter()
+    for unit in units:
+        codes.update(unit["codes"])
+    others = sorted(codes.keys() - set(DEBT_WRONG), key=lambda code: (-codes[code], code))
+    by_code = ", ".join(f"{code} {codes[code]}" for code in (*DEBT_WRONG, *others) if code in codes)
+    ranked = sorted(units, key=lambda unit: (-unit["findings"], unit["unit"].encode("utf-8", "surrogateescape")))
+    by_folder = [f"{'root files' if unit['unit'] == '.' else unit['unit']} {unit['findings']}"
+                 for unit in ranked[:DEBT_FOLDERS]]
+    rest = ranked[DEBT_FOLDERS:]
+    if rest:
+        by_folder.append(f"and {quantity(len(rest), 'more folder', 'more folders')} "
+                         f"{sum(unit['findings'] for unit in rest)}")
+    lines = [f"debt: {quantity(codes.total(), 'finding', 'findings')} in "
+             f"{quantity(sum(unit['files'] for unit in units), 'file', 'files')}, {'would be ' if plan else ''}kept as debt: "
+             "counted, never blocking", f"  by code: {by_code}", f"  by folder: {', '.join(by_folder)}"]
+    return lines if plan else [
+        *lines, "  to pay it: tessr check --debt lists each finding with what to do",
+        "  to leave a folder out, or to keep it as history (read, never judged): add a pattern to citations.exclude or "
+        f"citations.history in {REGISTRIES_FILE}"]
 
 
-def debt_question(unit: dict[str, Any]) -> str:
-    """A unit's question, its default `debt` in brackets."""
-    return f"{unit['unit']}: {debt_facts(unit)}. {DEBT_QUESTION} [{DEBT_ANSWER}]"
+def _debt_to_mend(unread: list[dict[str, str]], plan: bool) -> list[str]:
+    if not unread:
+        return []
+    named = [f"{item['path']} ({item['code']})" for item in unread[:DEBT_UNREAD]]
+    if len(unread) > DEBT_UNREAD:
+        named.append(f"and {len(unread) - DEBT_UNREAD} more")
+    line = (f"to mend: {quantity(len(unread), 'file', 'files')} that tessr check cannot read whole, and refuses: "
+            f"{', '.join(named)}")
+    return [line] if plan else [line, "  before you commit the configuration: mend each as tessr check says, commit it, then "
+                                      "run tessr fix; the findings it then holds are debt"]
 
 
-def debt_candidate_lines(unit: dict[str, Any]) -> tuple[str, ...]:
-    """The lines that follow a unit's question, whatever the answer (ADR-26.2.24.7): each file of the unit that stays
-    an unregistered candidate of a Registry the run declares, since debt never covers that refusal, with the adoption
-    once the declaration lands or the exclusion."""
-    return tuple(f"{item['path']} is a candidate of registry {item['registry']} that debt does not cover, so every "
-                 "commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr "
-                 f"{command('adopt', [item['path']], '--plan')}; if it is not: exclude it in "
-                 f"registries.{item['registry']}.storage.exclude" for item in unit.get("unregistered", ()))
-
-
-def debt_default_pattern(unit: dict[str, Any]) -> str:
-    """The pattern `history` and `exclude` propose: the folder's `<folder>/**`, a root file's own path."""
-    return unit["unit"] if debt_root_file(unit) else f"{unit['unit']}/**"
-
-
-def debt_pattern_prompt(unit: dict[str, Any], answer: str) -> str:
-    """The debt_question after `history` or `exclude`, its default in brackets."""
-    asked = "Pattern to record as history?" if answer == HISTORY_ANSWER else "Pattern to exclude?"
-    return f"{asked} [{debt_default_pattern(unit)}]"
-
-
-def debt_answer_problem(value: str) -> str | None:
-    """Why `value` answers no folder's debt_question: none of its four words, in any case."""
-    return None if value.lower() in DEBT_ANSWERS else \
-        f"{value if value else 'an empty answer'} is none of {', '.join(DEBT_ANSWERS)}"
-
-
-def debt_plan_comment(unit: dict[str, Any]) -> str:
-    """The comment `init --plan` writes above a unit's paths in `debt`, which the owner edits to his answer."""
-    return visible(f"# {unit['unit']}: {quantity(unit['findings'], 'finding', 'findings')} in "
-            f"{quantity(unit['files'], 'file', 'files')}. For history, add \"{debt_default_pattern(unit)}\" to "
-            "citations.history, or to exclude it, to citations.exclude, and delete these lines; to fix it, delete them.")
+def _debt_candidates(debt: dict[str, Any]) -> list[str]:
+    """The line of each file kept as debt that has no number in a Registry the run declares, since debt never covers that
+    (ADR-26.2.24.7)."""
+    return [f"{item['path']} has no number in {item['registry']}, and debt does not cover that; if it is a record of "
+            f"{item['registry']}, once this has landed: {command('tessr adopt', [item['path']], '--plan')}; if it is not: {words}"
+            for item, words in zip(debt.get("unregistered", ()), debt.get("exclusions", ()))]
 
 
 def debt_growth_line(item: dict[str, Any]) -> str:

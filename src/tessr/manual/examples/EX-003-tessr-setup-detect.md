@@ -44,7 +44,8 @@ decisions: file_name {PREFIX}-{n}.md (unchanged)
   shape: 2 entries, the longest 7 lines
   shape: the largest entry 83 bytes, the largest own text of a heading 45 bytes, the most direct child sections 1
   shape: section Decision, the longest 3 lines
-configuration: working tree (detect proposes against it); declared set from default branch at fb2b8e0a7b19
+configuration: working tree (detect proposes against it); declared set from default branch at cb2e3865e028
+next: git add .tessera/registries.toml && git commit -m "Change Tessera registries" -- .tessera/registries.toml && git push origin main
 ```
 
 ## 3. See how one Registry's files fit its Entry shape, writing nothing
@@ -60,5 +61,5 @@ decisions: file_name {PREFIX}-{n}.md (unchanged)
   shape rule fields.Status: refuses no entry
   shape rule sections.Decision: refuses no entry
   shape rule headings: refuses no entry
-configuration: working tree (detect proposes against it); declared set from default branch at fb2b8e0a7b19
+configuration: working tree (detect proposes against it); declared set from default branch at cb2e3865e028
 ```

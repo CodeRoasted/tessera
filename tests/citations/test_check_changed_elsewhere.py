@@ -102,10 +102,10 @@ def test_ac74_a_pattern_added_over_an_ignore_item_makes_the_item_stale(world, ke
 
 @pytest.mark.parametrize("change", [{OTHER: "Any other file.\n"}, {"d/a.md": "See REC-9.\n\nOne line more.\n"}],
                          ids=["another-file", "the-listed-file"])
-def test_ac74_a_debt_entry_that_waits_to_land_and_turns_stale_by_the_lists_alone_passes(world, change):
+def test_ac74_a_debt_entry_that_waits_to_land_is_judged_by_the_lists_of_its_own_tree(world, change):
     """The control: a branch narrows a landed pattern and lists as debt the file it no longer covers, alone. The next
-    commit, which touches no list, ends that change, so the landed pattern covers the file again: the entry is stale by the
-    lists that judge the tree, and the base judged with them gives the same finding."""
+    commit, which touches no list, is judged by the lists its tree holds (ADR-8.2): the entry is not stale, and the full check
+    passes with the hook."""
     excluding = REGISTRIES + "\n[citations]\nexclude = "
     repo = landed(world, {"d/a.md": "See REC-9.\n", "d/b.md": "See REC-8.\n"}, excluding + '["d/**"]\n')
     world.git(repo, "checkout", "-q", "-b", "topic")
@@ -113,7 +113,7 @@ def test_ac74_a_debt_entry_that_waits_to_land_and_turns_stale_by_the_lists_alone
     committed(world, repo, {}, "the pattern narrowed, the file listed as debt")
     clean(world, repo)
     staged(world, repo, change)
-    assert_left_out(world, repo, [("E-DEBT-STALE", CONFIGURATION)])
+    assert_left_out(world, repo, [])
 
 
 # -- a message that gives a line in another file ----------------------------------------------------------------------

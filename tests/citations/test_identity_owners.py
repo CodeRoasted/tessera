@@ -13,15 +13,19 @@ import pytest
 
 from support.appending import APPEND
 from support.identity import DEC_DOC, SPEC_DOC, commit, write
-from support.world import (FORMS_REGISTRIES, SPEC_FORM, SRC, configured, local_repo_with, path_first, run_bounded,
+from support.world import (FORMS_REGISTRIES, SPEC_FORM, SRC, local_repo_with, path_first, run_bounded,
                            write_lf, write_sitecustomize)
-from tessr.citations.identity import _form_tag, _is_form_step
-from tessr.config.config import REGISTRIES_FILE, declared_registries
-from tessr.foundation.gitio import Git
 
 CHANGED = SPEC_DOC.replace("### 4.1 Registry form\n\nThe registry form names documents.\nIt has two lines.",
                            "### 4.1 Naming\n\nNames are chosen.\nBy a template.")
 """Section 4.1 retitled with a new body: a Citation of it written before is `E-CITE-IDENTITY` in either form."""
+
+def stale(result, expected: str, step: str, tree: str = "HEAD") -> None:
+    """The one finding of `check --json`: the section stands at `expected`, and `step` is the change that moved it there."""
+    assert result.code == 1, f"{tree}: exit {result.code}\n{result.out}\n{result.err}"
+    [error] = result.json()["errors"]
+    assert (error["code"], error["expected"]) == ("E-CITE-STALE", expected) and f", which {step} " in error["message"], (tree, error)
+
 
 SPEC_CITATION = "SPEC-1.4.1"
 DEC_CITATION = "DEC-3.4-forms.4-1-registry-form"
@@ -142,10 +146,7 @@ def test_a_form_step_after_a_relocation_is_read_under_the_declaration_that_owns_
     form = world.commit_all(repo, "spec takes the default form")
     commit(world, repo, {"notes.md": "# Notes\n"}, "a later commit")
     result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-        ("E-CITE-STALE", f'SPEC-1.4.1 cites "Registry form", which the form declared by commit {form[:12]} (Test) gives '
-                         "the address SPEC-1.4-forms.4-1-registry-form")], result.out
+    stale(result, "SPEC-1.4-forms.4-1-registry-form", f"commit {form[:12]} (Test)")
 
 
 MOVED = FORMS_REGISTRIES.replace('path = "docs/spec"', 'path = "docs/specs"')
@@ -173,10 +174,7 @@ def test_a_configuration_only_commit_before_a_relocation_is_read_under_the_forme
     world.write_config(repo, moved.replace(SPEC_FORM, ""), remote="")
     form = world.commit_all(repo, "spec takes the default form")
     result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-        ("E-CITE-STALE", f'SPEC-1.4.1 cites "Registry form", which the form declared by commit {form[:12]} (Test) gives '
-                         "the address SPEC-1.4-forms.4-1-registry-form")], result.out
+    stale(result, "SPEC-1.4-forms.4-1-registry-form", f"commit {form[:12]} (Test)")
 
 
 SCHEMA_8 = FORMS_REGISTRIES.replace("schema = 15\n", "schema = 8\n", 1) + '\n[allocator]\nremote = ""\n'
@@ -230,10 +228,7 @@ def test_an_exact_relocation_reads_the_judged_tree_under_the_relocated_declarati
     resolved = world.tessr(repo, "resolve", "SPEC-1.4.1")
     assert resolved.code == 1 and "E-RESOLVE-SECTION" in resolved.err, f"{resolved.out}{resolved.err}"
     result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-        ("E-CITE-STALE", f'SPEC-1.4.1 cites "Registry form", which the form declared by commit {form[:12]} (Test) gives '
-                         "the address SPEC-1.4-forms.4-1-registry-form")], result.out
+    stale(result, "SPEC-1.4-forms.4-1-registry-form", f"commit {form[:12]} (Test)")
 
 
 def test_a_relocation_moved_back_reads_each_side_under_its_own_declaration(world):
@@ -255,13 +250,10 @@ def test_a_relocation_moved_back_reads_each_side_under_its_own_declaration(world
     resolved = world.tessr(repo, "resolve", "SPEC-1.4.1")
     assert resolved.code == 1 and "E-RESOLVE-SECTION" in resolved.err, f"{resolved.out}{resolved.err}"
     result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-        ("E-CITE-STALE", f'SPEC-1.4.1 cites "Registry form", which the form declared by commit {form[:12]} (Test) gives '
-                         "the address SPEC-1.4-forms.4-1-registry-form")], result.out
+    stale(result, "SPEC-1.4-forms.4-1-registry-form", f"commit {form[:12]} (Test)")
 
 
-def merging_with_a_relocation(world, name: str, judged_before: bool) -> list[tuple[str, str]]:
+def merging_with_a_relocation(world, name: str, judged_before: bool) -> list[tuple[str, str, str]]:
     """A branch cites `SPEC-1.4.1` in the numbered form; main gives `spec` the default form; during their merge the
     working tree alone moves `spec` to `docs/specs`. With `judged_before`, `check` judges the merge once before the
     move. The findings of `check --tree worktree` after the move."""
@@ -279,7 +271,7 @@ def merging_with_a_relocation(world, name: str, judged_before: bool) -> list[tup
     assert world.git(repo, "diff", "--cached", "--name-only", "HEAD") == "branch.md", "the premise: only the merge staged"
     result = world.tessr(repo, "check", "--tree", "worktree", "--json")
     assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    return [(error["code"], error["message"]) for error in result.json()["errors"]]
+    return [(error["code"], error["expected"], re.sub(r"[0-9a-f]{12}", "<commit>", error["message"])) for error in result.json()["errors"]]
 
 
 def test_a_merged_citation_during_a_merge_is_read_under_the_index_declaration(world):
@@ -288,9 +280,8 @@ def test_a_merged_citation_during_a_merge_is_read_under_the_index_declaration(wo
     without the move (a relocation keeps every identity verdict). Read under the working tree's declaration, a
     relocation that commit does not declare, it is read in the default form, where `SPEC-1.4.1` held no section:
     `E-CITE-SECTION`."""
-    assert merging_with_a_relocation(world, "merging", judged_before=False) == [
-        ("E-CITE-STALE", 'SPEC-1.4.1 cites "Registry form", which your change\'s form gives the address '
-                         "SPEC-1.4-forms.4-1-registry-form")]
+    [(code, expected, _)] = merging_with_a_relocation(world, "merging", judged_before=False)
+    assert (code, expected) == ("E-CITE-STALE", "SPEC-1.4-forms.4-1-registry-form")
 
 
 def test_a_merged_citation_s_verdict_does_not_depend_on_an_earlier_judgement(world):
@@ -320,38 +311,10 @@ def test_fix_during_the_merge_stages_the_form_and_the_relocation_its_rewrite_fol
     assert (committed.code, committed.json()["errors"]) == (0, []), committed.out + committed.err
 
 
-DECLARATIONS = {
-    "numbered": FORMS_REGISTRIES,
-    "numbered-moved": MOVED,
-    "default": FORMS_REGISTRIES.replace(SPEC_FORM, ""),
-    "default-moved": MOVED.replace(SPEC_FORM, ""),
-    "numbered-renamed": FORMS_REGISTRIES.replace('path = "docs/spec"\n', 'path = "docs/spec"\nfile_name = "S-{n}.md"\n'),
-    "numbered-retitled": FORMS_REGISTRIES.replace('title = "Specs"', 'title = "Specifications"'),
-}
-"""`spec` declared in two forms, two storage paths and two file-name templates, and once retitled alone."""
-
-
-def test_a_lineage_record_s_key_holds_every_input_of_a_form_step(world):
-    """The `lineage` record's key reads each step's declaration through `_form_tag`: two declarations whose step is a
-    form step (`_is_form_step`, two Document forms whatever their storage, ADR-6.2) never share a tag, so a lineage
-    judged across a form step is never the answer for one judged without it, a cold and a warm engine alike."""
-    repo = world.repo("declarations")
-    git = Git(repo)
-    declared = {name: declared_registries(git, {REGISTRIES_FILE: configured(text, "").encode("utf-8")})["spec"]
-                for name, text in DECLARATIONS.items()}
-    steps = {True: 0, False: 0}
-    for (one, a), (other, b) in itertools.combinations(declared.items(), 2):
-        step = _is_form_step(a, b)
-        assert not step or _form_tag(a) != _form_tag(b), f"{one} and {other}: a form step under one tag"
-        steps[step] += 1
-    assert steps == {True: 8, False: 7}, f"the premise: each numbered declaration and each default one is a form step; {steps}"
-
-
-def test_a_configuration_only_commit_before_a_relocation_reads_a_later_rename_in_the_former_form(world):
-    """SPEC-1.4.1 cited; a commit retitling `spec` alone; the move to `docs/specs` that also renames 4.1 in place, its
-    body kept, in the numbered form; then the default form: the Citation is `E-CITE-STALE` naming the form commit, the
-    rename in place followed at the move. Read under the relocated declaration, the retitle would be read in the tip's
-    default form, a form step there, and the rename at the move a form step with an edited heading: a break."""
+def test_a_configuration_only_commit_before_a_relocation_reads_a_later_move_in_the_former_form(world):
+    """SPEC-1.4.1 cited; a commit retitling `spec` alone; the move to `docs/specs` that also gives 4.1 the number
+    4.3, in the numbered form; then the default form: the Citation is `E-CITE-STALE` naming the form commit, the section
+    followed at the move."""
     repo = local_repo_with(world, {"docs/spec/SPEC-1.md": SPEC_DOC}, FORMS_REGISTRIES, name="configured-renamed")
     commit(world, repo, {"docs/plan.md": "# Plan\n\nSee SPEC-1.4.1.\n"}, "plan cites 4.1")
     world.write_config(repo, FORMS_REGISTRIES.replace('title = "Specs"', 'title = "Specifications"'), remote="")
@@ -359,36 +322,29 @@ def test_a_configuration_only_commit_before_a_relocation_reads_a_later_rename_in
     moved = MOVED.replace('title = "Specs"', 'title = "Specifications"')
     world.write_config(repo, moved, remote="")
     world.git(repo, "mv", "docs/spec", "docs/specs")
-    renamed = SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Naming form")
-    write_lf(repo / "docs/specs/SPEC-1.md", renamed)
-    world.commit_all(repo, "spec relocated, 4.1 renamed in place")
+    shifted = SPEC_DOC.replace("### 4.1 Registry form", "### 4.3 Registry form")
+    write_lf(repo / "docs/specs/SPEC-1.md", shifted)
+    world.commit_all(repo, "spec relocated, 4.1 now 4.3")
     world.write_config(repo, moved.replace(SPEC_FORM, ""), remote="")
     form = world.commit_all(repo, "spec takes the default form")
     result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-        ("E-CITE-STALE", f'SPEC-1.4.1 cites "Registry form", which the form declared by commit {form[:12]} (Test) gives '
-                         "the address SPEC-1.4-forms.4-1-naming-form")], result.out
+    stale(result, "SPEC-1.4-forms.4-3-registry-form", f"commit {form[:12]} (Test)")
 
 
-def test_a_merged_citation_follows_the_index_s_rename_then_the_working_tree_s_form(world):
-    """A branch cites SPEC-1.4.1; main renames 4.1 in place, its body kept; during their merge the working tree alone
-    gives `spec` the default form: the Citation is `E-CITE-STALE`, the rename followed at the index, read in the
-    index's numbered form, then the form followed at the working tree. Straight from the merged commit to the working
-    tree, or with the index read in the working tree's form, the rename and the form would be one step: a break."""
+def test_a_merged_citation_follows_the_index_s_move_then_the_working_tree_s_form(world):
+    """A branch cites SPEC-1.4.1; main gives 4.1 the number 4.3; during their merge the working tree alone
+    gives `spec` the default form: the Citation is `E-CITE-STALE`, the section followed at the index, read in
+    the index's numbered form, then at the working tree, in the default one."""
     repo = local_repo_with(world, {"docs/spec/SPEC-1.md": SPEC_DOC}, FORMS_REGISTRIES, name="merged-renamed")
     world.git(repo, "switch", "-q", "-c", "b")
-    commit(world, repo, {"branch.md": "# Branch\n\nSee SPEC-1.4.1.\n"}, "the branch cites 4.1")
+    branch = commit(world, repo, {"branch.md": "# Branch\n\nSee SPEC-1.4.1.\n"}, "the branch cites 4.1")
     world.git(repo, "switch", "-q", "main")
-    commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Naming form")},
-           "4.1 renamed in place")
+    commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("### 4.1 Registry form", "### 4.3 Registry form")},
+           "4.1 now 4.3")
     world.git(repo, "merge", "-q", "--no-ff", "--no-commit", "b")
     world.write_config(repo, FORMS_REGISTRIES.replace(SPEC_FORM, ""), remote="")
     result = world.tessr(repo, "check", "--tree", "worktree", "--json")
-    assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-        ("E-CITE-STALE", 'SPEC-1.4.1 cites "Registry form", which your change\'s form gives the address '
-                         "SPEC-1.4-forms.4-1-naming-form")], result.out
+    stale(result, "SPEC-1.4-forms.4-3-registry-form", f"your merge of {branch[:12]}", "worktree")
 
 
 def test_a_slug_policy_change_is_a_form_step(world):
@@ -402,63 +358,36 @@ def test_a_slug_policy_change_is_a_form_step(world):
                        remote="")
     form = world.commit_all(repo, "unicode slugs")
     result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-        ("E-CITE-STALE", f'DEC-3.section cites "Ελληνικά", which the form declared by commit {form[:12]} (Test) gives '
-                         "the address DEC-3.ελληνικά")], result.out
+    stale(result, "DEC-3.ελληνικά", f"commit {form[:12]} (Test)")
 
 
 def reformed_working_tree(world, name: str, judged_before: bool) -> list[tuple[str, str]]:
-    """SPEC-1.4.1 cited, then 4.1 renamed in place, its body kept, so its Citation's lineage is walked; with
+    """SPEC-1.4.1 cited, then 4.1 given the number 4.3; with
     `judged_before`, the clean working tree judged once; then the working tree alone gives `spec` the default form, its
     bytes unchanged. The findings of `check --tree worktree` then."""
     repo = local_repo_with(world, {"docs/spec/SPEC-1.md": SPEC_DOC}, FORMS_REGISTRIES, name=name)
     commit(world, repo, {"docs/plan.md": "# Plan\n\nSee SPEC-1.4.1.\n"}, "plan cites 4.1")
-    commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Naming form")},
-           "4.1 renamed in place")
+    commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("### 4.1 Registry form", "### 4.3 Registry form")},
+           "4.1 now 4.3")
     if judged_before:
-        assert world.tessr(repo, "check", "--tree", "worktree", "--json").code == 0
+        assert world.tessr(repo, "check", "--tree", "worktree", "--json").code == 1
     world.write_config(repo, FORMS_REGISTRIES.replace(SPEC_FORM, ""), remote="")
     result = world.tessr(repo, "check", "--tree", "worktree", "--json")
-    return [(error["code"], error["message"]) for error in result.json()["errors"]]
+    return [(error["code"], error["expected"]) for error in result.json()["errors"]]
 
 
 def test_a_lineage_record_is_keyed_by_each_step_s_form(world):
-    """The same steps and document ids, the working tree read first in the numbered form, where the rename in place
-    resolves, and then in the default one: the second judgement is not answered by the first one's `lineage` record,
+    """The same steps and document ids, the working tree read first in the numbered form, where the section
+    stands at 4.3, and then in the default one: the second judgement is not answered by what the first one kept,
     and gives what a cold engine gives."""
     cold = reformed_working_tree(world, "reformed-cold", judged_before=False)
-    assert cold == [("E-CITE-STALE", 'SPEC-1.4.1 cites "Registry form", which your change\'s form gives the address '
-                                     "SPEC-1.4-forms.4-1-naming-form")], cold
+    assert cold == [("E-CITE-STALE", "SPEC-1.4-forms.4-3-registry-form")], cold
     assert reformed_working_tree(world, "reformed-warm", judged_before=True) == cold
-
-
-def test_a_slug_policy_brought_by_a_merge_names_the_merged_side_s_form_commit(world):
-    """`DEC-3.section` cites `## Ελληνικά` on main; a branch commits an unrelated note, then `slugs = "unicode"`;
-    main merges it: the Citation is `E-CITE-STALE` naming the branch's slug commit, brought by the merge. The side's
-    commits are compared in their slug policy too: compared in the Document form alone, the note's commit would read
-    as declaring the same form and would be named."""
-    greek = "# DEC-3\n\n## Ελληνικά\n\nSome text.\n"
-    repo = local_repo_with(world, {"docs/dec/DEC-3.md": greek}, FORMS_REGISTRIES, name="merged-slugs")
-    commit(world, repo, {"docs/plan.md": "# Plan\n\nSee DEC-3.section.\n"}, "plan cites the Greek section")
-    world.git(repo, "switch", "-q", "-c", "b")
-    commit(world, repo, {"notes.md": "# Notes\n"}, "a note on the branch")
-    world.write_config(repo, FORMS_REGISTRIES.replace('name = "forms"\n', 'name = "forms"\nslugs = "unicode"\n'),
-                       remote="")
-    form = world.commit_all(repo, "unicode slugs on the branch")
-    world.git(repo, "switch", "-q", "main")
-    world.git(repo, "merge", "-q", "--no-ff", "-m", "the merge of b", "b")
-    merge = world.git(repo, "rev-parse", "HEAD")
-    result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert result.code == 1, f"exit {result.code}\n{result.out}\n{result.err}"
-    assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-        ("E-CITE-STALE", f'DEC-3.section cites "Ελληνικά", which the form declared by commit {form[:12]} (Test) gives '
-                         f"the address DEC-3.ελληνικά, brought by merge {merge[:12]}")], result.out
 
 
 @pytest.mark.parametrize("warm", [False, True], ids=["cold", "warm"])
 def test_a_merge_that_relocates_the_registry_keeps_its_merged_citation_s_verdict(world, warm):
-    """A branch cites `SPEC-1.4.1`; main renames 4.1 in place, its body kept, so the Address still holds it and the
+    """A branch cites `SPEC-1.4.1`; main edits its text, so the Address still holds it and the
     Citation resolves during the merge. The merge also moves `spec` to `docs/specs`: staged, then committed, the
     Citation still resolves (a relocation keeps every identity verdict). The introducing commit's document lies in the
     storage that commit declares, `docs/spec`, which a diff limited to the entry point's storage never sees. `warm`:
@@ -467,8 +396,8 @@ def test_a_merge_that_relocates_the_registry_keeps_its_merged_citation_s_verdict
     world.git(repo, "switch", "-q", "-c", "b")
     commit(world, repo, {"branch.md": "# Branch\n\nSee SPEC-1.4.1.\n"}, "the branch cites 4.1")
     world.git(repo, "switch", "-q", "main")
-    commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Naming form")},
-           "main renames 4.1 in place")
+    commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("It has two lines.", "It has three lines.")},
+           "main edits 4.1")
     world.git(repo, "merge", "-q", "--no-ff", "--no-commit", "b")
     if warm:
         assert world.tessr(repo, "check", "--tree", "staged", "--json").json()["errors"] == []
@@ -530,9 +459,8 @@ CRITERIA = "# Criteria\n\n## CRIT-1 — One\n\nBody one.\n\n### Alpha\n\nAlpha b
 
 
 def test_a_merge_that_relocates_a_file_registry_reads_its_merged_citation_in_the_introducing_file(world):
-    """A branch cites `CRIT-1.alpha`, a section of the row CRIT-1; main renames it in place to "Alpha prime", its body
-    kept; the merge also moves the file to `docs/crit.md`. The introducing commit declares the former file: the row is
-    found there by its key and its lineage followed, so the Citation is `E-CITE-STALE` naming the rename in place:
+    """A branch cites `CRIT-1.alpha`, a section of the row CRIT-1; main puts it under a new heading, "Prime"; the merge also moves the file to `docs/crit.md`. The introducing commit declares the former file: the row is
+    found there by its key and its lineage followed, so the Citation is `E-CITE-STALE` naming the move:
     your merge, staged and in the working tree; the merge commit, committed; as without the move. Looked for in the
     relocated file alone, which the introducing commit does not hold, the row is never found, and the Citation falls
     to `E-CITE-IDENTITY` naming the oldest commit."""
@@ -540,21 +468,16 @@ def test_a_merge_that_relocates_a_file_registry_reads_its_merged_citation_in_the
     world.git(repo, "switch", "-q", "-c", "b")
     branch = commit(world, repo, {"branch.md": "# Branch\n\nSee CRIT-1.alpha.\n"}, "the branch cites alpha")
     world.git(repo, "switch", "-q", "main")
-    commit(world, repo, {"docs/criteria.md": CRITERIA.replace("### Alpha\n", "### Alpha prime\n")}, "alpha renamed in place")
+    commit(world, repo, {"docs/criteria.md": CRITERIA.replace("### Alpha\n", "### Prime\n\n#### Alpha\n")}, "alpha under a heading")
     world.git(repo, "merge", "-q", "--no-ff", "--no-commit", "b")
     world.write_config(repo, ROWS.replace('path = "docs/criteria.md"', 'path = "docs/crit.md"'), remote="")
     world.git(repo, "mv", "docs/criteria.md", "docs/crit.md")
     world.git(repo, "add", "-A")
-    merging = f"your merge of {branch[:12]} renames"
     for tree in ("staged", "worktree", "HEAD"):
-        step = merging
+        step = f"your merge of {branch[:12]}"
         if tree == "HEAD":
-            step = f"commit {world.commit_all(repo, 'the merge of b, the file relocated')[:12]} (Test) renamed"
-        result = world.tessr(repo, "check", "--tree", tree, "--json")
-        assert result.code == 1, f"{tree}: exit {result.code}\n{result.out}\n{result.err}"
-        assert [(error["code"], error["message"]) for error in result.json()["errors"]] == [
-            ("E-CITE-STALE", f'CRIT-1.alpha cites "Alpha", which {step} in place to "Alpha prime" at '
-                             "CRIT-1.alpha-prime")], f"{tree}: {result.out}"
+            step = f"commit {world.commit_all(repo, 'the merge of b, the file relocated')[:12]} (Test)"
+        stale(world.tessr(repo, "check", "--tree", tree, "--json"), "CRIT-1.prime.alpha", step, tree)
 
 
 ADR = """\
@@ -608,7 +531,7 @@ def prefixed_then_relocated(world, name: str, relocate: bool, warm: bool = False
 
 
 def test_a_merged_citation_before_a_prefix_change_and_a_relocation_keeps_its_verdict(world):
-    """Without the move the Citation is `E-CITE-STALE`, "moved unchanged to DEC-1.4.3"; the move keeps that verdict.
+    """Without the move the Citation is `E-CITE-STALE`, "moved to DEC-1.4.3"; the move keeps that verdict.
     The introducing commit declares `adr` in `docs/adr` under `PROP`, a former prefix: its document is that storage's
     `PROP-1.md`. Skipped because its prefix differs, the document is looked for in `docs/dec` alone and the Citation is
     `E-CITE-SECTION`, "did not where the line was written", which the introducing commit contradicts."""
@@ -616,7 +539,7 @@ def test_a_merged_citation_before_a_prefix_change_and_a_relocation_keeps_its_ver
         return [(code, re.sub(r"commit [0-9a-f]{12} ", "commit <merge> ", message)) for code, message in findings]
 
     expected = merge_named(prefixed_then_relocated(world, "prefixed", relocate=False))
-    assert expected == [("E-CITE-STALE", 'DEC-1.4.1 cites "Registry form", which commit <merge> (Test) moved unchanged '
+    assert expected == [("E-CITE-STALE", 'DEC-1.4.1 cites "Registry form", which commit <merge> (Test) moved '
                                          "to DEC-1.4.3")], expected
     assert merge_named(prefixed_then_relocated(world, "prefixed-relocated", relocate=True)) == expected
     assert merge_named(prefixed_then_relocated(world, "prefixed-relocated-warm", relocate=True, warm=True)) == expected
@@ -671,12 +594,12 @@ def chain_prefixed_and_relocated(world, name: str, order: str, warm: bool = Fals
 
 def test_a_citation_before_a_prefix_change_and_a_relocation_on_the_chain_keeps_its_verdict(world):
     """The same Citation, the prefix change and the move in either order or in one commit: `E-CITE-STALE`, "moved
-    unchanged to DEC-1.4.3", as with the prefix change alone, from a fresh engine and from one that judged the tree
+    to DEC-1.4.3", as with the prefix change alone, from a fresh engine and from one that judged the tree
     before the renumbering. A move whose parent declares the former prefix is crossed like any other, to that storage's
     file."""
     expected = chain_prefixed_and_relocated(world, "chain", "none")
     assert expected == [("E-CITE-STALE", 'DEC-1.4.1 cites "Registry form", which commit <renumber> (Test) moved '
-                                         "unchanged to DEC-1.4.3")], expected
+                                         "to DEC-1.4.3")], expected
     for order in ("prefix-first", "move-first", "together"):
         assert chain_prefixed_and_relocated(world, f"chain-{order}", order) == expected, order
         assert chain_prefixed_and_relocated(world, f"chain-{order}-warm", order, warm=True) == expected, f"{order}, warm"
@@ -702,45 +625,24 @@ file_name = "{PREFIX}-{n}.md"
 LEDGERED_FORM = SPEC_FORM.replace("registries.spec", "registries.adr")
 
 
-def unrecorded_prefix(world, name: str, on_branch: bool) -> tuple[str, list[tuple[str, str]]]:
+def test_a_form_changed_under_a_prefix_the_ledger_never_recorded_names_its_form_commit(world):
     """`plan.md` cites `DEC-1.4.1`; then, with no converge, `adr` takes the prefix `MID` (nothing rewritten), then the
-    default form, then the prefix `DEC` again: the Ledger records `DEC` alone. With `on_branch`, those three commits
-    are a branch's, merged into main after a commit of main's. The form commit's id and the findings of `check`."""
+    default form, then the prefix `DEC` again: the Ledger records `DEC` alone. The form commit is still `adr`'s declaration,
+    read in the form it declares, so it is the commit that moved the section. Read as `adr`'s own declaration instead, the
+    commit taking `MID`, still numbered, is read in the default form and named."""
     mid = LEDGERED.replace('prefix = "DEC"', 'prefix = "MID"')
-    repo = local_repo_with(world, {"docs/adr/DEC-1.md": SPEC_DOC.replace("# Spec 1", "# DEC-1")}, LEDGERED, name=name)
+    repo = local_repo_with(world, {"docs/adr/DEC-1.md": SPEC_DOC.replace("# Spec 1", "# DEC-1")}, LEDGERED, name="unrecorded")
     commit(world, repo, {"plan.md": "# Plan\n\nSee DEC-1.4.1.\n"}, "plan cites DEC-1.4.1")
-    if on_branch:
-        world.git(repo, "switch", "-q", "-c", "b")
     world.write_config(repo, mid, remote="")
     world.commit_all(repo, "adr takes the prefix MID")
     world.write_config(repo, mid.replace(LEDGERED_FORM, ""), remote="")
     form = world.commit_all(repo, "adr takes the default form")
     world.write_config(repo, LEDGERED.replace(LEDGERED_FORM, ""), remote="")
     world.commit_all(repo, "adr takes the prefix DEC again")
-    if on_branch:
-        world.git(repo, "switch", "-q", "main")
-        commit(world, repo, {"notes.md": "# Notes\n"}, "main moves on")
-        world.git(repo, "merge", "-q", "--no-ff", "-m", "the merge of b", "b")
     result = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    return form, [(error["code"], error["message"]) for error in result.json()["errors"]]
-
-
-def test_a_form_changed_under_a_prefix_the_ledger_never_recorded_names_its_form_commit(world):
-    """The form commit declares `MID`, a prefix no converge recorded: it is still `adr`'s declaration, read in the form
-    it declares, so the Citation's form step is that commit. Read as `adr`'s own declaration instead, the commit
-    taking `MID`, still numbered, is read in the default form and named as the form commit."""
-    form, findings = unrecorded_prefix(world, "unrecorded", on_branch=False)
-    assert findings == [("E-CITE-STALE", f'DEC-1.4.1 cites "Registry form", which the form declared by commit {form[:12]} (Test) '
-                                         "gives the address DEC-1.4-forms.4-1-registry-form")], findings
-
-
-def test_a_merged_side_s_form_commit_under_a_prefix_the_ledger_never_recorded_is_named(world):
-    """The same three commits on a merged branch: the merge brings the form, and the form commit named is the
-    branch's, which declares `MID`. A walk of the branch's configurations that stops at a prefix no converge recorded
-    names the commit taking `DEC` again."""
-    form, findings = unrecorded_prefix(world, "unrecorded-merged", on_branch=True)
-    assert len(findings) == 1 and findings[0][0] == "E-CITE-STALE" and \
-        f"which the form declared by commit {form[:12]} (Test) gives" in findings[0][1], findings
+    findings = [(error["code"], error["message"]) for error in result.json()["errors"]]
+    assert findings == [("E-CITE-STALE", f'DEC-1.4.1 cites "Registry form", which commit {form[:12]} (Test) moved to '
+                                         "DEC-1.4-forms.4-1-registry-form")], findings
 
 
 def head_under_an_unrecorded_prefix(world, name: str, relocate: bool, warm: bool) -> list[tuple[str, str]]:
@@ -772,11 +674,11 @@ def head_under_an_unrecorded_prefix(world, name: str, relocate: bool, warm: bool
 def test_head_under_a_prefix_the_ledger_never_recorded_is_read_in_its_own_storage(world):
     """HEAD, a branch, declares `adr` under `MID`, a prefix no converge recorded, in `docs/adr`; its working tree moves
     it to `docs/dec` under main's `DEC`: HEAD's state is still `adr`'s, found in the storage HEAD declares, and the Citation is `E-CITE-STALE`,
-    "moved unchanged to DEC-1.4.3", as without the move, from a fresh engine and a warm one. Taken as no declaration
+    "moved to DEC-1.4.3", as without the move, from a fresh engine and a warm one. Taken as no declaration
     of `adr`, HEAD would be looked up in `docs/dec`, where it holds nothing."""
     expected = head_under_an_unrecorded_prefix(world, "unrecorded-head", relocate=False, warm=False)
     assert expected == [("E-CITE-STALE", 'DEC-1.4.1 cites "Registry form", which commit <renumber> (Test) moved '
-                                         "unchanged to DEC-1.4.3")], expected
+                                         "to DEC-1.4.3")], expected
     for warm in (False, True):
         found = head_under_an_unrecorded_prefix(world, f"unrecorded-head-moved-{warm}", relocate=True, warm=warm)
         assert found == expected, f"warm {warm}: {found}"
@@ -846,7 +748,7 @@ def learned_rows(prefix: str, alpha: str = "Alpha") -> str:
 
 def judged_after_the_ledger_learns_a_prefix(world, name: str, judged_before: bool) -> list[tuple[str, str]]:
     """`a` holds `P-1` under `P`, never converged, and `early.md` cites `X-1.alpha`; `a` then declares `X`, its rows
-    still in `P`; then its rows are written in `X` and `alpha` renamed in place; then it is relocated, converged and
+    still in `P`; then its rows are written in `X` and `alpha` put under a heading; then it is relocated, converged and
     adopted, so the Ledger records `X` alone: its rows, written after the declaration and never converged, make its
     first convergence the first install of ADR-2.2 that `--new-ledger` creates. With `judged_before`, that commit is judged now. Then `a` takes `P` and
     `X` again, each converged, so the Ledger records `P` too. The findings of `check --tree <the relocation>` then."""
@@ -856,8 +758,8 @@ def judged_after_the_ledger_learns_a_prefix(world, name: str, judged_before: boo
     world.commit_all(repo, "a under P, never converged")
     world.write_config(repo, learned("X", "docs/a.md"), remote="")
     world.commit_all(repo, "a declares X, its rows still in P")
-    write(repo, {"docs/a.md": learned_rows("X", "Alpha prime")})
-    world.commit_all(repo, "rows in X, alpha renamed in place")
+    write(repo, {"docs/a.md": learned_rows("X", "Prime\n\n#### Alpha")})
+    world.commit_all(repo, "rows in X, alpha under a heading")
     world.write_config(repo, learned("X", "docs/aa.md"), remote="")
     world.git(repo, "mv", "docs/a.md", "docs/aa.md")
     relocated_at = world.commit_all(repo, "a relocated")
@@ -868,7 +770,7 @@ def judged_after_the_ledger_learns_a_prefix(world, name: str, judged_before: boo
         assert world.tessr(repo, "check", "--tree", relocated_at, "--json").code == 1
     for prefix in ("P", "X"):
         world.write_config(repo, learned(prefix, "docs/aa.md"), remote="")
-        write(repo, {"docs/aa.md": learned_rows(prefix, "Alpha prime")})
+        write(repo, {"docs/aa.md": learned_rows(prefix, "Prime\n\n#### Alpha")})
         world.commit_all(repo, f"a takes {prefix}")
         assert world.tessr(repo, "setup", "converge", "--json").code == 0
     result = world.tessr(repo, "check", "--tree", relocated_at, "--json")
@@ -878,11 +780,11 @@ def judged_after_the_ledger_learns_a_prefix(world, name: str, judged_before: boo
 
 def test_a_row_timeline_judged_before_the_ledger_learns_a_prefix_is_not_reused_after(world):
     """Once the Ledger records `P`, the rows `P-1` of the commit that declared `X` are `a`'s, the timeline below the
-    relocation reaches the rename, and the Citation is `E-CITE-STALE` renamed in place, a cold engine and one that
+    relocation reaches the move, and the Citation is `E-CITE-STALE`, a cold engine and one that
     judged the same commit before the Ledger learned `P` alike. A `timelines` record keyed without the prefixes its
     reading knew, or a timeline below the relocation read under the raw declaration, would hand the second engine the
-    first judgement's timeline, which stops at the rename: `E-CITE-IDENTITY`."""
+    first judgement's timeline, which stops at the move: `E-CITE-IDENTITY`."""
     cold = judged_after_the_ledger_learns_a_prefix(world, "learned-cold", judged_before=False)
-    assert cold == [("E-CITE-STALE", 'X-1.alpha cites "Alpha", which commit <commit> (Test) renamed in place to '
-                                     '"Alpha prime" at X-1.alpha-prime')], cold
+    assert cold == [("E-CITE-STALE", 'X-1.alpha cites "Alpha", which commit <commit> (Test) moved to '
+                                     'X-1.prime.alpha')], cold
     assert judged_after_the_ledger_learns_a_prefix(world, "learned-warm", judged_before=True) == cold
