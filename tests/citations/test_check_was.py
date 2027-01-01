@@ -157,6 +157,59 @@ def test_a_section_that_the_fork_held_is_asked_about_when_a_later_commit_brings_
     assert [code for code, *_ in here.told(old)] == ["E-CITE-IDENTITY"]
 
 
+MOVED = "docs/dec/v2/DEC-1.md"
+
+
+HAD = {"nowhere": (page(REST), page(REST)), "at the fork and with the line": (page(X, REST), page(X, REST)),
+       "at the fork alone": (page(X, REST), page(REST)), "a namesake with the line alone": (page(REST), page(REST, Y))}
+
+
+@pytest.mark.parametrize("told", [True, False], ids=["known to the record", "not told"])
+@pytest.mark.parametrize("fork, entered", HAD.values(), ids=HAD)
+def test_a_document_moved_edited_and_tied_back_is_not_absent_where_it_had_its_other_name(world, fork, entered, told):
+    # refs: AC-640, ADR-6.2
+    """The document has its first name at the fork and at the line. One commit then moves it, edits it and ties it back, and a later
+    one brings the section. Only a page that the record tells, and that lacks the title, is passed over: a document retitled, its
+    title never recorded, is not told."""
+    here, line = desk(world), {NOTES: "It is DEC-1.x.\n"}
+
+    def titled(text: str) -> str:
+        return text if told else text.replace("Rules", "Another title")
+    here.land({DEC_1: titled(fork)})
+    old = here.topic(line) if fork == page(X, REST) else here.topic({DEC_1: titled(page(X, REST))}, line)
+    here.must("switch", "-q", "-C", "topic", here.land({"other.md": "Main moves.\n"}))
+    here.commit({DEC_1: titled(entered), **line})
+    here.write({DEC_1: None, MOVED: titled(page(("Gamma", "Text three."), REST))})
+    done = here.tessr("relink", "DEC-1", MOVED)
+    assert done.code == 0, done.out + done.err
+    here.commit({})
+    here.commit({MOVED: titled(page(X, REST))})
+    passed = told and (fork, entered) == HAD["nowhere"]
+    assert [code for code, *_ in here.told(old)] == ([] if passed else ["E-CITE-IDENTITY"])
+    here.tessr("fix", "--was", old)
+    assert here.read() == line[NOTES]
+
+
+@pytest.mark.parametrize("sections, codes", [([(X, REST)], []), ([(REST, Y), (X, REST, Y)], ["E-CITE-IDENTITY"])],
+                         ids=["its own section", "the namesake first"])
+def test_a_line_put_before_the_row_of_its_section_means_it_or_is_asked_about(world, sections, codes):
+    # refs: AC-640, ADR-6.2
+    """A row that the work creates in the file of a Registry: the file is there, and the row is not."""
+    here, line = desk(world, jobs=True), {NOTES: "It is JOB-2.x.\n"}
+    table = here.read(JOBS)
+
+    def row(*held: tuple[str, str]) -> dict[str, str]:
+        return {JOBS: f"{table}\n## JOB-2 — Two\n" + "".join(f"\n### {title}\n\n{text}\n" for title, text in held)}
+    here.commit(row(X, REST))
+    assert here.tessr("adopt", JOBS).code == 0
+    here.must("reset", "-q", "--hard", "origin/main")
+    old = here.topic(row(X, REST), line, row(X, REST, Y))
+    here.must("switch", "-q", "-C", "topic", here.land({"other.md": "Main moves.\n"}))
+    for files in (line, row(REST), *(row(*held) for held in sections)):
+        here.commit(files)
+    assert [code for code, *_ in here.told(old)] == codes
+
+
 @pytest.mark.parametrize("declared", ["by main", "by the work"])
 def test_the_page_at_the_fork_is_read_in_its_own_form(world, declared):
     # refs: AC-640, ADR-6.2, AC-280
@@ -187,12 +240,13 @@ CREATED = {
     pytest.param(*CREATED["its own section next"], True, id="its own section next, the document within the commit of the line")])
 def test_a_line_put_before_the_document_of_its_section_means_it_or_is_asked_about_and_no_repair_moves_it(world, pages, codes, within):
     # refs: AC-640, ADR-6.2
-    """As above, neither `main` nor the fork holding the document."""
+    """As above, neither `main` nor the fork holding the document. A file of its folder that is no Entry tells nothing of it."""
     here, line, path = desk(world), "It is DEC-3.x.\n", "docs/dec/DEC-3.md"
     pages = [text.replace("DEC-1", "DEC-3") for text in (*pages, page(X, REST), page(X, REST, Y))]
     here.commit({path: pages[-1]})
     assert here.tessr("adopt", path).code == 0
     here.must("reset", "-q", "--hard", "origin/main")
+    here.land({"docs/dec/README.md": "# About\n\nDecisions.\n"})
     old = here.topic({path: pages[-2]}, {NOTES: line}, {path: pages[-1]})
     here.must("switch", "-q", "-C", "topic", here.land({"other.md": "Main moves.\n"}))
     made = pages[:-2]

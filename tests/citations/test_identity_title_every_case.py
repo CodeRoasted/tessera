@@ -284,6 +284,12 @@ def test_an_old_line_that_no_one_section_answers_for_enters_at_the_rewritten_com
     assert meanings.core().enters(line, before, [before, after], meanings.address(1)) == 0
 
 
+def test_an_old_line_whose_own_page_is_not_told_enters_at_the_rewritten_commit():
+    # refs: AC-640, ADR-6.2
+    before, after = meanings.version(()), meanings.version((section(A),))
+    assert meanings.core().enters(meanings.version(meanings.core().Untold()), before, [before, after], meanings.address(1)) == 0
+
+
 def test_an_old_line_enters_by_the_titles_that_two_forms_both_leave():
     # refs: AC-640, ADR-6.2, AC-280
     """One section at most on each page: that of the line, that of the fork, and the two after, each in one of two forms, of
