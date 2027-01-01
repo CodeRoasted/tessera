@@ -505,7 +505,7 @@ CATALOG: dict[str, Code] = {
         (
          "The file or row states a number at or below its prefix's floor, which a purge or a reset keeps "
          "from being given again."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
+        "docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand"),
     "E-ADOPT-CONFIG": Code(
         EXIT_REFUSED,
         (
@@ -1062,25 +1062,25 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "A purge was applied without the Registry's key typed, or with another key."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
+        "docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand"),
     "E-PURGE-MOVED": Code(
         EXIT_REFUSED,
         (
          "The purge plan changed since it was shown, or a ref or the default branch moved before the purge landed. "
          "Nothing was deleted. Read the new plan and confirm again."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
+        "docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand"),
     "E-PURGE-DECLARED": Code(
         EXIT_REFUSED,
         (
          "tessr ledger purge names a Registry the default branch still declares. Remove its declaration "
          "and land that change first."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
+        "docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand"),
     "E-PURGE-PREFIX": Code(
         EXIT_REFUSED,
         (
          "The Ledger to purge granted numbers and records no prefix, so neither its floor nor its freed "
          "ids can be named."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
+        "docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand"),
     "E-CITE-RELEASED": Code(
         EXIT_REFUSED,
         (

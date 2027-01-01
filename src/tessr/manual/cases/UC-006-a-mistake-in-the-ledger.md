@@ -123,7 +123,7 @@ Declare the Registry again and land it, then run the command of the line that be
 tessr ledger reset <registry> --plan --include <deleted head> --floor <recorded counter>
 ```
 
-See: [a purge made by mistake: putting the Ledger back](../../../../docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare), [backing up the ledgers, and putting one back](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
+See: [a purge made by mistake: putting the Ledger back](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand), [backing up the ledgers, and putting one back](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
 
 ## 15. I cleared Tessera, and regret it
 
@@ -193,7 +193,7 @@ See: [what adopt numbers and what it refuses](../../../../docs/user-guide/002-ex
 
 No: closing gaps is a non-goal. A number is never given twice, so a gap stays a gap, and a reset only moves forward. The one way to start a Registry's numbers again is to end it whole: retire its entries, remove it, purge it, and move the Horizon past it.
 
-See: [gaps, and why none is closed](../../../../docs/user-guide/010-working-in-a-team.md#2-numbers-do-not-live-on-branches), [restarting the numbers of a purged Registry](../../../../docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare), [moving the Horizon](../../../../docs/user-guide/018-recovery-and-leaving.md#5-the-horizon).
+See: [gaps, and why none is closed](../../../../docs/user-guide/010-working-in-a-team.md#2-numbers-do-not-live-on-branches), [restarting the numbers of a purged Registry](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand), [moving the Horizon](../../../../docs/user-guide/018-recovery-and-leaving.md#5-the-horizon).
 
 ## 24. Can I repair the Ledger by hand?
 

@@ -54,7 +54,7 @@ Retire each of its entries, then remove its tables from the configuration and la
 tessr ledger purge <registry> --plan
 ```
 
-See: [when you remove a Registry from the configuration](../../../../docs/user-guide/016-changing-a-registry.md#5-dropping-a-registry), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare), [printing the purge of a Registry no longer declared](../examples/EX-027-tessr-ledger-purge.md#2-print-the-purge-of-a-registry-no-longer-declared-and-its-digest).
+See: [when you remove a Registry from the configuration](../../../../docs/user-guide/016-changing-a-registry.md#5-dropping-a-registry), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand), [printing the purge of a Registry no longer declared](../examples/EX-027-tessr-ledger-purge.md#2-print-the-purge-of-a-registry-no-longer-declared-and-its-digest).
 
 ## 8. How do I remove what `tessr setup agents` wrote?
 
@@ -66,7 +66,7 @@ See: [what setup agents writes](../../../../docs/user-guide/006-your-agent.md), 
 
 A clear removes them. Removing one Registry from the configuration does not: its Ledger stays on the remote until you purge it.
 
-See: [clearing Tessera, and what it removes](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare).
+See: [clearing Tessera, and what it removes](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand).
 
 ## 10. I removed Tessera and want to come back. Do I keep my numbers?
 

@@ -61,7 +61,7 @@ each number kept and each Released number, and the citations of released ids on 
 
 A reset cannot be undone.
 
-## 3. Purge: the Ledger of a Registry you no longer declare
+## 3. Deleting a Ledger by hand
 
 <!-- replay: not run: a synopsis; a red button the replay does not press -->
 
