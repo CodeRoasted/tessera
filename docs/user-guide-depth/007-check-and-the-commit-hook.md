@@ -1904,10 +1904,10 @@ once a rebase or an amend is made. Each hook runs its own command,
   which of the lines you commit again name another section now: `tessr check --was` tells it (UGD-8.3).
 - `tessr system pre-merge-commit` judges the merge's staged tree the same way, against `HEAD`, and refuses the merge on
   a finding that tree decides: a conflict marker, a row union keeping a number twice, an Address never allocated. It
-  gives no verdict that reads the commit that wrote a line: neither the identity of a cited section nor the landing
-  step. Git runs this hook before it records the commits merged, so such a verdict would read the merge as a squash
-  and could pass a merge CI refuses. A Citation naming no node of the merged tree gets no verdict here either: its
-  code, and so its fix, depends on when its line was written.
+  gives no verdict on the identity of a cited section, which reads the commit that wrote a line. Git runs this hook
+  before it records the commits merged, so such a verdict would read the merge as a squash and could pass a merge CI
+  refuses. A Citation naming no node of the merged tree gets no verdict here either: its code, and so its fix, depends
+  on when its line was written.
 - `tessr system post-merge` gives those verdicts. When `HEAD` is a merge commit whose first parent is `ORIG_HEAD`, it
   judges `HEAD` as `tessr check --tree HEAD` does, which is what CI judges. On a finding it prints the findings, then
   `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git reset

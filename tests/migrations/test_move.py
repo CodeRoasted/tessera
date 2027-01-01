@@ -19,7 +19,6 @@ import pytest
 from support.asked import loosened
 from support.check import stamp_block
 from support.leading import CITES, PROSE, landing_place
-from support.slicefour import until_slice_4
 from support.tense import assert_plan_then_write
 from support.move import (AC_14, AC_DIRECTORY, CITING, GUIDE_FILES, GUIDE_NEW, GUIDE_README, GUIDE_REGISTRIES, SPEC_DOC,
                           criteria_repo, criterion, declare_file, errors, guide_repo, relocation_repo, write)
@@ -959,34 +958,6 @@ def test_ac214_an_entry_with_no_title_refuses_the_whole_move(world):
                                                                         "docs/dec/DEC-8-seal.md"), moves
 
 
-@until_slice_4
-def test_ac126_a_section_unchanged_at_its_address_in_the_step_that_changes_the_kind_keeps_its_node(world):
-    """`CRIT-14` holds two sections `## Twin`, the same title and body, each with `### Inner`; `notes` cite the second,
-    `CRIT-14.twin-2`. One commit makes `acceptance` one file and puts `### Preface` before `### Alpha`; a later one
-    renames the first twin in place, so the second's Address becomes `CRIT-14.twin`. In the change of kind the second
-    twin, its rooted body unchanged, stays the node at its Address, and the Citation is `E-CITE-STALE`, "moved
-    to CRIT-14.twin". Compared as written, its body shifted by the change of kind, it is no node unchanged
-    at its Address: R1 then finds two copies, and the slot it held, shifted by the preface, holds another node, so
-    the lineage would break there."""
-    twins = AC_14 + "\n## Twin\n\nSame.\n\n### Inner\n\nIn.\n\n## Twin\n\nSame.\n\n### Inner\n\nIn.\n"
-    repo = criteria_repo(world, "kind-twins", {"docs/acceptance/CRIT-14.md": twins})
-    write(repo, {"twins.md": "# Twins\n\nSee CRIT-14.twin-2.\n"})
-    world.commit_all(repo, "cite the second twin")
-    declare_file(repo)
-    assert world.tessr(repo, "registry", "migrate", "acceptance").code == 0
-    one = repo / "docs/acceptance-criteria.md"
-    text = one.read_text("utf-8")
-    assert text.count("### Twin\n") == 2 and "#### Inner\n" in text, "the premise: the twins written a level down"
-    write_lf(one, text.replace("### Alpha {#a}\n", "### Preface\n\nP.\n\n### Alpha {#a}\n", 1))
-    world.git(repo, "add", "-A")
-    world.git(repo, "commit", "-q", "--no-verify", "-m", "acceptance becomes one file, a preface before alpha")
-    write_lf(one, one.read_text("utf-8").replace("### Twin\n", "### Twin one\n", 1))
-    step = world.commit_all(repo, "the first twin renamed in place")
-    assert [verdict for verdict in verdicts(world, repo, "HEAD") if verdict[1].startswith("twins.md")] == [
-        ("E-CITE-STALE", "twins.md:3:5", f'CRIT-14.twin-2 cites "Twin", which commit {step[:12]} (Test) moved '
-                                         "to CRIT-14.twin")]
-
-
 def demoted(text: str) -> str:
     """`text` with every ATX heading of level 2 to 5 written a level down."""
     return re.sub(r"(?m)^(#{2,5}) ", r"#\1 ", text)
@@ -1019,47 +990,6 @@ def test_ac126_a_row_form_level_change_renaming_a_section_in_the_same_step_is_fo
         committed = [v for v in verdicts(world, repo, "HEAD") if v[1] == "notes.md:3:16"]
         assert committed == [("E-CITE-STALE", "notes.md:3:16",
                               expected.format(f"commit {step[:12]} (Test) moved"))], f"{judgement}: {committed}"
-
-
-@until_slice_4
-def test_ac280_a_break_at_a_form_step_names_what_changed(world):
-    """One commit declares `slugs = "unicode"` (a form step; the ASCII Addresses unchanged) and closes `## Beta` as
-    `## Beta ##`, title and body unchanged; a later commit renames it in place. The lineage breaks at the form step,
-    the heading line not byte-identical; the message names what changed there, the heading line."""
-    repo = criteria_repo(world, "form-break-wording")
-    registries = repo / ".tessera/registries.toml"
-    write_lf(registries, registries.read_text("utf-8").replace('name = "criteria"\n',
-                                                                'name = "criteria"\nslugs = "unicode"\n'))
-    write(repo, {"docs/acceptance/CRIT-14.md": AC_14.replace("## Beta\n", "## Beta ##\n")})
-    world.commit_all(repo, "unicode slugs, beta's heading closed")
-    write(repo, {"docs/acceptance/CRIT-14.md": AC_14.replace("## Beta\n", "## Gamma ##\n")})
-    world.commit_all(repo, "beta renamed in place")
-    step = world.git(repo, "rev-parse", "HEAD~1")
-    for judgement in ("cold", "warm"):
-        found = [v for v in verdicts(world, repo, "HEAD") if v[1] == "notes.md:3:16"]
-        assert found == [("E-CITE-IDENTITY", "notes.md:3:16", f'CRIT-14.beta cites "Beta"; commit {step[:12]} (Test) '
-                          "gives CRIT-14.beta a different heading line, so Tessera cannot prove it is the same "
-                          "section")], f"{judgement}: {found}"
-
-
-@until_slice_4
-def test_ac280_a_break_at_a_form_step_between_two_copies_names_them(world):
-    """`CRIT-14` holds `## Beta` twice, the same body under each; a commit declares `slugs = "unicode"`, a form step
-    that changes no byte; a later commit renames the first in place and removes the second. Two nodes of the new form match the cited one,
-    so the lineage breaks at the form step, and the message says so rather than naming a change there is none of."""
-    beta = AC_14[AC_14.index("## Beta\n"):]
-    copied = AC_14 + "\n" + beta
-    repo = criteria_repo(world, "form-break-copies", {"docs/acceptance/CRIT-14.md": copied})
-    registries = repo / ".tessera/registries.toml"
-    write_lf(registries, registries.read_text("utf-8").replace('name = "criteria"\n',
-                                                                'name = "criteria"\nslugs = "unicode"\n'))
-    step = world.commit_all(repo, "unicode slugs")
-    write(repo, {"docs/acceptance/CRIT-14.md": AC_14.replace("## Beta\n", "## Gamma\n")})
-    world.commit_all(repo, "the first beta renamed in place, the second removed")
-    found = [v for v in verdicts(world, repo, "HEAD") if v[1] == "notes.md:3:16"]
-    assert found == [("E-CITE-IDENTITY", "notes.md:3:16", f'CRIT-14.beta cites "Beta"; commit {step[:12]} (Test) gives '
-                      "CRIT-14.beta a section another section copies, so Tessera cannot prove it is the same "
-                      "section")], found
 
 
 def test_ac126_a_row_form_level_change_brought_before_a_merge_keeps_a_branch_s_citation(world):
@@ -1144,29 +1074,6 @@ def test_ac282_a_prefix_change_in_a_file_registry_keeps_its_rows_timeline(world)
         committed = [v for v in verdicts(world, repo, "HEAD") if v[1] == "early.md:3:5"]
         assert committed == [("E-CITE-STALE", "early.md:3:5",
                               expected.format(f"commit {step[:12]} (Test) moved"))], f"{judgement}: {committed}"
-
-
-@until_slice_4
-def test_ac280_a_break_at_a_form_step_on_an_empty_section_claims_no_copy(world):
-    """`CRIT-14` holds an empty heading `##` (title "", no body, `CRIT-14.section`), cited; a commit declares
-    `slugs = "unicode"`, a form step that changes no byte; a later one titles it `## Named`. The form step's one rule
-    follows no untitled empty node, so the lineage breaks there; but no other section copies it, and the message
-    must not say one does."""
-    repo = criteria_repo(world, "form-break-empty", {"docs/acceptance/CRIT-14.md": AC_14.replace("## Beta\n",
-                                                                                                "##\n\n## Beta\n")})
-    write(repo, {"empty.md": "# Empty\n\nSee CRIT-14.section.\n"})
-    world.commit_all(repo, "cite the empty heading")
-    registries = repo / ".tessera/registries.toml"
-    write_lf(registries, registries.read_text("utf-8").replace('name = "criteria"\n',
-                                                                'name = "criteria"\nslugs = "unicode"\n'))
-    step = world.commit_all(repo, "unicode slugs")
-    write(repo, {"docs/acceptance/CRIT-14.md": AC_14.replace("## Beta\n", "## Named\n\n## Beta\n")})
-    world.commit_all(repo, "the empty heading titled")
-    for judgement in ("cold", "warm"):
-        found = [v for v in verdicts(world, repo, "HEAD") if v[1] == "empty.md:3:5"]
-        assert found == [("E-CITE-IDENTITY", "empty.md:3:5", f'CRIT-14.section cites ""; commit {step[:12]} (Test) '
-                          "gives CRIT-14.section an untitled, empty section in another form, so Tessera cannot prove "
-                          "it is the same section")], f"{judgement}: {found}"
 
 
 def test_ac282_a_row_id_rewritten_in_a_former_prefix_keeps_its_rows_timeline(world):

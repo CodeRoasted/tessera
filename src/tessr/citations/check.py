@@ -102,7 +102,7 @@ from ..registries.kept_places import LastTitles, Retitled, SecondDocument, in_in
 from ..registries.mapped import with_drafts
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
                                 name_errors, name_key, named_by_number, projected_only)
-from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, head_commit, merge_heads, open_tree,
+from ..registries.trees import (DEFAULT, CommitTree, Tree, head_commit, open_tree,
                                 parse_raw, shallow_short_of, WorktreeTree)
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
 from .compared import compared_with, loosened, parsed
@@ -3766,99 +3766,6 @@ def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement],
                                          grammar.parse(item["id"]).number))
 
 
-def landing_base(git: Git, state: DesiredState, tree: Tree, merging: tuple[str, ...] = ()) -> str | None:
-    """B, where a branch's landing step starts (ADR-6.2): the newest commit of the default branch's first-parent chain
-    that the judged tree holds, the commit beneath it or, during a merge, the merge commit it becomes, whose parents
-    are that commit and the `MERGE_HEAD` commits (`merging`, AC-243): a branch merging the default branch in holds
-    that branch's tip. None when there is no default branch's commit or no commit beneath the judged tree, and when
-    that commit is B itself, a branch with no commit of its own to land."""
-    if tree.commit is None or state.coordinate is None:
-        return None
-    held = (tree.commit, *merging)
-    chain = git.check("rev-list", "--first-parent", state.coordinate).text.split()
-    # note: `merge-base A B C` answers the bases of A and a merge of B and C, the merge commit `held` becomes.
-    bases = set(git.merge_bases(state.coordinate, *held))
-    base = next((commit for commit in chain if commit in bases), None)
-    if base is None:
-        base = next((commit for commit in chain if any(git.is_ancestor(commit, head) for head in held)), None)
-    return None if base == tree.commit else base
-
-
-def _landing_tree(tree: IndexTree | WorktreeTree, base: str) -> Tree:
-    """The judged tree's bytes over `base`: the tree a merge commit or a squash of its branch makes on the default
-    branch, the branch's commits entering it there as one step."""
-    if isinstance(tree, IndexTree):
-        return IndexTree(tree.git, identity.LANDING, base, tree.index_listing())
-    return WorktreeTree(tree.git, identity.LANDING, base, tree.overlay, tree.proposed)
-
-
-def _landed(verdict: identity.Verdict) -> bool:
-    """Whether the branch's own walk resolves or follows a Citation: it resolves at its Address, or its title leads
-    to another Address (`E-CITE-STALE`)."""
-    return verdict.kind == identity.RESOLVES or verdict.kind == identity.STALE and verdict.target is not None
-
-
-def landing_lines(git: Git, state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
-                  judge: Callable[[], identity.CitationJudge], table: CitationTable | None = None,
-                  resolved: Callable[[identity.Verdict], bool] = _landed) -> list[dict[str, str]]:
-    """The `confirm` and `section` lines a branch's landing needs (ADR-6.2, a branch writes the lines its landing
-    needs): for each Citation of an Entry whose file differs between B (`landing_base`) and the judged tree, a staged
-    or working tree on a branch other than the default, that the branch's own walk resolves or follows (`resolved`) and
-    that the landing step breaks, the branch's commits after B entering the default branch's chain at the judged tree
-    (`E-CITE-IDENTITY` there), the line that break needs: a `confirm` line when the Address is kept, a `section` line to
-    the Address the branch followed it to otherwise, its titles and `<body>` the landing step's. `judge` makes a
-    citation judge of the request; `table`, the judged tree's citations, by default the judge's own reading.
-    `{"address", "location", "kind", "line"}` each, `location` the citing line, `line` without its line feed, in the
-    order of the Address, then of the location."""
-    if not isinstance(tree, (IndexTree, WorktreeTree)):
-        return []
-    merging = merge_heads(git)
-    base = landing_base(git, state, tree, merging)
-    if base is None:
-        return []
-    landed = CommitTree(git, "landing", base)
-    changed: set[str] = set()
-    for judgement in judgements.values():
-        paths = {entry.path for entry in judgement.entries.values() if entry.path is not None}
-        if paths:
-            mine, theirs = tree.files(judgement.registry.path), landed.files(judgement.registry.path)
-            changed |= {path for path in paths if mine.get(path) != theirs.get(path)}
-    if not changed:
-        return []
-    own_judge = judge()
-    table = table if table is not None else own_judge.table(tree)
-    prefixes = {registry.prefix: registry for registry in state.registries.values()}
-    keep = set()
-    for citation in table.citations:
-        parsed = grammar.parse(citation.address) if identity.has_segments(citation) else None
-        registry = prefixes.get(parsed.prefix) if parsed is not None else None
-        entry = judgements[registry.key].entries.get(parsed.number) if registry is not None else None
-        if entry is not None and entry.path in changed:
-            keep.add(citation)
-    if not keep:
-        return []
-    restricted = table.restricted(lambda citation: citation in keep)
-    own = {verdict.citation: verdict for verdict in own_judge.judge(tree, restricted).verdicts}
-    out = []
-    for verdict in judge().judge(_landing_tree(tree, base), restricted, (tree.commit, *merging)).verdicts:
-        mine = own.get(verdict.citation)
-        if verdict.kind != identity.IDENTITY or mine is None or not resolved(mine) or verdict.broken_body is None:
-            continue
-        address = verdict.citation.address
-        line: moving.SectionMove | moving.Confirmation
-        if mine.kind == identity.STALE:
-            line = moving.SectionMove(verdict.broken_at, verdict.broken_from, mine.target, mine.effective or "",
-                                      verdict.broken_body)
-        elif verdict.broken_at == address and verdict.broken_to is not None:
-            line = moving.Confirmation(address, verdict.broken_from, verdict.broken_to, verdict.broken_body)
-        else:
-            continue
-        out.append({"address": address, "location": f"{verdict.citation.path}:{verdict.citation.line}",
-                    "kind": "section" if isinstance(line, moving.SectionMove) else "confirm",
-                    "line": line.line().rstrip("\n")})
-    return sorted(out, key=lambda item: (item["address"].encode("utf-8"), item["location"].encode("utf-8")))
-
-
 def branch_of(git: Git, state: DesiredState, tree: Tree, proposed: str | None) -> str | None:
     """The branch whose drafts `check --tree staged` counts in its draft notice instead of refusing them (RUL-153): the
     branch `HEAD` names, when the judged tree is the staged tree and that branch is not the default
@@ -4536,8 +4443,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         refreshed: bool = False, validating: bool = False, history: bool = True, editor: bool = False,
         asked: "Asked | None" = None, looked: bool = False, was: Told | None = None) -> Outcome:
     """`check` over one judged tree; without `history`, the merge hook's judgement (ADR-26.2.18), no verdict that reads
-    the commit that wrote a line: neither the identity of cited sections (`citation_verdicts`) nor the landing step
-    (`landing_lines`); `validating`, the validation's own judgement of the working tree
+    the commit that wrote a line, the identity of cited sections (`citation_verdicts`); `validating`, the validation's own judgement of the working tree
     (ADR-34.2.11.1): its drafts read as a branch's are, on the Default branch's checkout and with `HEAD` detached
     too, since the validation grants every one of them, a draft another clone's validation already recorded included
     (`Drafts.validating`); `first`, `check`'s own request, judges the first configuration by its own while the
@@ -4909,12 +4815,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     held = branch is not None and moving.read(tree, state.as_declared).drafting
     drafting = branch is not None and (held or state.draft_all)
     ends = branch is not None and not held and moving.head_line(git) is not None and not ungranted()
-    moving_on = [*unfollowed(git, state, judgements, changes),
-                 *(landing_lines(git, state, tree, judgements,
-                                 lambda: identity.CitationJudge(git, index, state, heads, judge_tree,
-                                                                {(tree.kind, tree.commit): located}),
-                                 table) if history else [])] \
-        if branch is not None else []
+    moving_on = unfollowed(git, state, judgements, changes) if branch is not None else []
     kept += [error for error in leftout.findings(leftout.files()) if in_scope(error)]
     return Outcome(coordinate, ledgers, _sorted(kept), arms, judged, projection.projected, listed,
                    ignored if lists.present else None, tokens,

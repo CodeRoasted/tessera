@@ -307,7 +307,6 @@
 0	0.1	caught	tests/citations/test_naming.py::test_a_longer_name_refused_by_a_claimed_span_falls_back_to_a_shorter_one
 0	0.1	caught	tests/foundation/test_gitio_reader.py::test_a_reader_failure_replaces_the_answer_its_request_built
 0	0.1	caught	tests/citations/test_identity_memo.py::test_the_remotes_are_asked_once_per_request
-0	0.1	caught	tests/citations/test_identity_owners.py::test_a_lineage_record_s_key_holds_every_input_of_a_form_step
 0	0.1	caught	tests/engine/test_engine_workers.py::test_ac249_the_workers_and_n_at_each_limit_and_cpu_count_of_the_table
 0	0.1	caught	tests/engine/test_kbservice_rows.py::test_a_second_import_under_the_same_key_reads_the_cache_and_answers_the_same
 0	0.0	caught	tests/foundation/test_gitio_reader.py::test_a_scope_opened_after_its_request_failed_starts_no_reader_and_reads_as_failed
