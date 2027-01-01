@@ -27,12 +27,12 @@ def snapshot(world, repo: Path) -> dict:
 
 
 def planned_repo(world, name: str = "repo") -> Path:
-    """A stale citation (DEC-3.decision, its heading renamed), an unprovable one (SPEC-1.4.1, retitled and rewritten),
+    """A stale citation (DEC-3.decision, put under a new section), an unprovable one (SPEC-1.4.1, retitled and rewritten),
     a padded lookalike with no segment, one with a segment, and a link to no file, the last three uncommitted. `dec`
     names its files `{PREFIX}-{n:03}.md`, so `DEC-003` is padded to its own width (ADR-7.2)."""
     repo = fixture(world, name, width=3)
-    commit(world, repo, {dec_path(3): DEC_DOC.replace("## Decision", "## Outcome"),
-                         "docs/spec/SPEC-1.md": RETITLED}, "rename Decision; rewrite 4.1")
+    commit(world, repo, {dec_path(3): DEC_DOC.replace("## Decision", "## Outcome\n\n### Decision"),
+                         "docs/spec/SPEC-1.md": RETITLED}, "Decision under a new section; rewrite 4.1")
     write_lf(repo / "docs/plan.md", PLAN + DRAFTED)
     return repo
 
@@ -71,7 +71,7 @@ def test_ac177_each_single_rewrite_is_planned_and_each_choice_is_listed(world):
 
     assert payload["fix_plan"]["rewrites"] == [
         {"location": "docs/plan.md:5:6", "code": "E-CITE-STALE",
-         "rewrites": [rewrite(5, 6, "DEC-3.decision", "DEC-3.outcome")], "planned": True, "outside": False},
+         "rewrites": [rewrite(5, 6, "DEC-3.decision", "DEC-3.outcome.decision")], "planned": True, "outside": False},
         {"location": "docs/plan.md:6:5", "code": "E-CITE-PADDED", "rewrites": [rewrite(6, 5, "DEC-003", "DEC-3")],
          "planned": True, "outside": False},
         {"location": "docs/plan.md:7:5", "code": "E-CITE-PADDED",
@@ -84,7 +84,7 @@ def test_ac177_each_single_rewrite_is_planned_and_each_choice_is_listed(world):
     assert plan["diff"] == (
         "--- a/docs/plan.md\n+++ b/docs/plan.md\n@@ -2,7 +2,7 @@\n \n See SPEC-1.4.1 for naming.\n"
         " The slot SPEC-1.4.2.D4 holds.\n-Also DEC-3.decision and DEC-3.d4.\n-See DEC-003 here.\n"
-        "+Also DEC-3.outcome and DEC-3.d4.\n+See DEC-3 here.\n And DEC-003.2 there.\n A [link](missing.md).\n"), \
+        "+Also DEC-3.outcome.decision and DEC-3.d4.\n+See DEC-3 here.\n And DEC-003.2 there.\n A [link](missing.md).\n"), \
         plan["diff"]
 
     human = fix_plan(world, repo)

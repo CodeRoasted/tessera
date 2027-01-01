@@ -8,7 +8,7 @@ import pytest
 
 from support.check import shim
 from support.exchanged import (ACTS, ENDS, EXCHANGE, MOVES, REGISTRIES, Names, answered, at, exchanged,
-                               line_of, new_name, new_text, own, plan, refused, relink, relinks)
+                               line_of, new_name, new_text, own, refused, relink, relinks, unnumbered)
 from support.world import local_repo_with, run_bounded, write_lf
 from tessr.engine.service import Service
 
@@ -238,7 +238,7 @@ def test_a_line_to_a_former_name_counts_for_nothing_while_the_document_stands_at
     names.holds({"old": names.text("fresh")})
     names.typed((5, "old"))
     answer = names.answer()
-    assert [(error["location"], error["next"]) for error in answer["errors"]] == [(at("old"), plan("old"))]
+    assert [(error["location"], error["next"]) for error in answer["errors"]] == [(at("old"), unnumbered("old"))]
     assert "DEC-5" in str(answer["old_lines"]), answer
     assert names.ends(5) == own(_5="fresh")
 
@@ -361,4 +361,4 @@ def test_a_new_page_at_the_name_of_an_old_line_is_asked_for_and_never_taken(worl
     names.typed((5, "third"))
     names.holds({"third": new_text("Arrivals")})
     assert names.ends(5) == own(_5="fourth")
-    assert names.lines() == {("E-ENTRY-UNREGISTERED", at("third")): f"tessr adopt {at('third')} --plan"}
+    assert names.lines() == {("E-ENTRY-UNREGISTERED", at("third")): unnumbered("third")}

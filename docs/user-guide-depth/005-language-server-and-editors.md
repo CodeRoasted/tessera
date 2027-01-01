@@ -279,8 +279,9 @@ The server answers for the documents of a Tessera clone.
 In a Tessera clone:
 
 - The diagnostics show its configuration errors as `check` does (UGD-7.1).
-- While your working tree's `.tessera/registries.toml` is unreadable, refused `E-CONFIG-SYNTAX`, `E-CONFIG-SCHEMA`
-  or `E-CONFIG-SOURCE`, hover, definition, references, completion and colours keep answering, in two steps:
+- While your working tree's `.tessera/registries.toml` is unreadable, refused `E-CONFIG-SYNTAX`, `E-CONFIG-SCHEMA`,
+  `E-CONFIG-SEMANTIC` or `E-CONFIG-SOURCE`, hover, definition, references, completion and colours keep
+  answering, in two steps:
   1. the server finds the remote, and in Local mode the Default branch, in that file or, when it cannot name them, in
      the `.tessera/registries.toml` that `HEAD` commits;
   2. it reads the configuration on that Default branch, and the card carries the line

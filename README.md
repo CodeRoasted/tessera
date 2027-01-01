@@ -9,10 +9,10 @@ another's documents by its Scope, as in `tessera::ADR-3`, and each repository ke
 
 ## See it in action
 
-![tessr brief prints a decision record, what it cites and what cites it; a heading renamed in place makes the commit hook refuse two citations E-CITE-STALE; tessr fix rewrites them and the commit passes](docs/readme/tessera-cast.svg)
+![tessr brief prints a decision record, what it cites and what cites it; a section put under a new heading makes the commit hook refuse two citations E-CITE-STALE; tessr fix rewrites them and the commit passes](docs/readme/tessera-cast.svg)
 
 A real run in a small repository: `tessr brief` reads a decision with what it cites and what cites it, the commit hook
-refuses a commit whose renamed heading two citations still name, and `tessr fix` rewrites them.
+refuses a commit that moves a section two citations still name, and `tessr fix` rewrites them.
 
 ![In VS Code, pointing at a Citation shows the cited record's card, and a Citation of a number no clone took reads red](docs/readme/vscode-hover.gif)
 

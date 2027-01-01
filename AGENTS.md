@@ -8,7 +8,8 @@ This repository's numbered documents are managed by Tessera (`tessr`).
 - Never choose an id yourself: `tessr mint` allocates it and prints it.
 - Cite an entry by writing its id in plain prose, `<PREFIX>-<n>`, or `<PREFIX>-<n>.<section>` for a section; an id in backticks, as here, cites nothing.
 - Before you cite an id, run `tessr brief <id>` and read what it holds.
-- Run `tessr check` before you commit. When a `tessr` command refuses, do what its `next:` line says.
+- Run `tessr check` before you commit. When a `tessr` command refuses, do what its `next:` line says. A line that asks (`if …: …; if …: …`) is a choice: take the route that is true, and ask the human when you cannot tell.
+- A document in a registry's folder that is no record of it, such as meeting notes, goes into that registry's `exclude`, in the same commit: never adopt it to pass the check.
 - Commit the file `tessr mint` writes (an entry file, or the registry file it adds a row to), on your branch; the number is already owned.
 - `tessr status` lists the registries and their counters.
 - `tessr retire`, `tessr ledger reset` and `tessr ledger purge` end or rewrite what others rely on: run them only when the human asks, `ledger reset` and `ledger purge` only with `--plan`, and show the plan to the human, who decides.
@@ -17,6 +18,7 @@ This repository's numbered documents are managed by Tessera (`tessr`).
 - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
 - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
 - When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only the owner of these numbers answers.
+- Before you write `candidates = "numbered"` or a line of `registries.<key>.reused`, or run `tessr relink`, ask the human, even where a `next:` line prints it: each says for good whose a number is.
 
 | Registry | Prefix | Title | Storage |
 |---|---|---|---|

@@ -145,12 +145,12 @@ def note(number: int, count: int, body: str = "Body") -> str:
             f"See NOTE-{cited}.body for the next one, and JOB-{number}.steps for its job.\n")
 
 
-def jobs(count: int, renamed: int | None = None, edited: str = "") -> str:
+def jobs(count: int, moved: int | None = None, edited: str = "") -> str:
     rows = []
     for number in range(1, count + 1):
-        steps = "Plan" if number == renamed else "Steps"
+        steps = "### Plan\n\n#### Steps" if number == moved else "### Steps"
         rows.append(f"## JOB-{number} — Job {number}\n\nJob {number}.{edited if number == 1 else ''}\n\n"
-                    f"### {steps}\n\nThe steps of job {number}.\n")
+                    f"{steps}\n\nThe steps of job {number}.\n")
     return "# Jobs\n\n" + "\n".join(rows)
 
 
@@ -160,13 +160,13 @@ def write(repo: Path, files: dict[str, str]) -> None:
 
 
 def history_repo(world, count: int) -> Path:
-    """`count` notes and job rows committed and adopted, then a second commit renaming note 2's cited section in
-    place and job 2's, so two citations are stale and every timeline holds more than its first step."""
+    """`count` notes and job rows committed and adopted, then a second commit putting note 2's cited section
+    under a heading, and job 2's, so two citations are stale and every timeline holds more than its first step."""
     files = {f"docs/notes/NOTE-{number}.md": note(number, count) for number in range(1, count + 1)}
     files["docs/jobs.md"] = jobs(count)
     repo = local_repo_with(world, files, registries=REGISTRIES, name=f"history-{count}")
-    write(repo, {"docs/notes/NOTE-2.md": note(2, count, "Main"), "docs/jobs.md": jobs(count, renamed=2)})
-    world.commit_all(repo, "rename two cited sections in place")
+    write(repo, {"docs/notes/NOTE-2.md": note(2, count, "Main\n\n### Body"), "docs/jobs.md": jobs(count, moved=2)})
+    world.commit_all(repo, "put two cited sections under a heading")
     return repo
 
 
@@ -249,7 +249,7 @@ def test_ac196_one_history_pass_per_storage_path_and_tip(world, tmp_path):
 
         old = tip
         write(repo, {"docs/notes/NOTE-3.md": note(3, count).replace("note 3.", "note 3, edited."),
-                     "docs/jobs.md": jobs(count, renamed=2, edited=" Edited.")})
+                     "docs/jobs.md": jobs(count, moved=2, edited=" Edited.")})
         world.commit_all(repo, "one more commit on the first-parent chain")
         tip = head(world, repo)
         where = f"{count} entries per registry, one commit after {old[:12]}, tip {tip[:12]}"

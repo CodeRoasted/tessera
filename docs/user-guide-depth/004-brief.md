@@ -111,7 +111,7 @@ Step 2 applies only when your project declares a Global registry.
   Those are the folders `tessr init` would find (UG-2.1). Otherwise it is left as `<folder>`.
 - Text that is no Address under any prefix, such as `DEC 6`, is read as a name (step 2), and refused `E-BRIEF-TERM` when
   it is none. `resolve` refuses it `E-RESOLVE-ADDRESS`, as text that does not parse.
-- An Address of a Registry whose Ledger is absent is read against its projection, as `check` judges it (UGD-7.1.19).
+- An Address of a Registry whose Ledger is absent is read against its projection, as `check` itself judges it (UGD-7.1.19).
   Where the projection does not decide everything, `brief` is refused `E-CHECK-LEDGER`, exit 2, with the `found` and
   the `next:` `check` gives; where nothing shows the ledgers were fetched (the MCP door, a failed fetch), its `next:` is
   `tessr system fetch && tessr brief <address>`.
@@ -369,7 +369,7 @@ With `--verbose`, the stamp is printed in full, its three lines in place of its 
 The blocks are separated by one empty line, and printed in the order of section 4. The separator `·` is U+00B7. The text
 is UTF-8, with LF line endings between lines.
 
-## 7. The `--json` output
+## 7. The `--json` output of `brief`
 
 `--json` prints the Tessera engine's response unchanged. The MCP door's `brief` tool answers the same JSON, with no
 bound on a table row's `node.text` and `node.table_header` (UGD-6).

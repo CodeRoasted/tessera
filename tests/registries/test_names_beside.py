@@ -8,7 +8,7 @@ import pytest
 
 from support.check import shim
 from support.exchanged import (REGISTRIES, SUBJECTS, Names, actions, at, beside, document, new_text, offers, own, plan,
-                               relink)
+                               relink, unnumbered)
 from support.world import run_bounded
 
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
@@ -28,7 +28,7 @@ def kept(world, how: str, **options) -> Names:
     else:
         names.holds({"third": names.text("old")})
         names.commit("copied")
-        assert names.lines() == {(UNREGISTERED, at("third")): plan("third")}, "the premise: a copy is a new document"
+        assert names.lines() == {(UNREGISTERED, at("third")): unnumbered("third")}, "the premise: a copy is a new document"
         names.append("old")
         names.git("add", "-A")
     return names
@@ -83,7 +83,7 @@ def test_a_document_that_main_moved_takes_its_number_once_the_new_text_has_anoth
     names.holds({"old": new_text("Arrivals")})
     for line in actions(beside(5, "old", "fourth"), at("new"))[0]:
         names.run(line)
-    assert names.lines() == {(UNREGISTERED, at("new")): plan("new")}
+    assert names.lines() == {(UNREGISTERED, at("new")): unnumbered("new")}
     names.run(plan("new"))
     ends = {**own(_5="fourth", _6="other"), "DEC-7": (at("new"), "Arrivals")}
     assert (names.errors(), names.ends(5, 6, 7)) == ([], ends)
@@ -120,7 +120,7 @@ def test_a_document_moved_takes_its_number_once_the_new_text_is_out_of_its_name(
     names.run(relink(6, "third"))
     ends = own(_5="old", _6="third")
     if act == "renamed":
-        assert names.lines() == {(UNREGISTERED, at("fourth")): plan("fourth")}
+        assert names.lines() == {(UNREGISTERED, at("fourth")): unnumbered("fourth")}
         names.run(plan("fourth"))
         ends["DEC-7"] = (at("fourth"), "Arrivals")
     numbers = [int(entry[4:]) for entry in ends]

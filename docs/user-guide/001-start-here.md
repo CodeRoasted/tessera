@@ -225,9 +225,10 @@ UG-7 says more about a refused commit.
 
 ## 4. The rule behind most surprises
 
-Tessera reads your configuration from your Default branch, as your clone last fetched it. A Registry declared only on
-your branch does not exist yet. Numbers live in the Ledger, on your remote and outside every branch. `git fetch` and
-`git pull` bring them in a clone where `tessr init` or `tessr setup hooks` ran; `tessr system fetch` brings them alone.
+Tessera gives numbers by the configuration of your Default branch, as your clone last fetched it. A Registry declared
+only on your branch gives none yet. `tessr check` alone judges your files by the configuration beside them. Numbers live
+in the Ledger, on your remote and outside every branch. `git fetch` and `git pull` bring them in a clone where `tessr
+init` or `tessr setup hooks` ran; `tessr system fetch` brings them alone.
 
 Most commands that write take `--plan`, which prints what the command would do and writes nothing.
 

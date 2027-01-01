@@ -55,7 +55,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   `tessr system graph [--tree <tree>] [--json]` its command, under `system` (ADR-26.2.6), `--tree` `worktree` by
   default as for every read. Its text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> names`,
   then the stamp; the answer itself is read with `--json`. A tree whose judgement `check` stops before arm C4 (an
-  invalid configuration, a form change refused `E-CHECK-FORM`) is refused with the findings `check` gives; the
+  invalid configuration) is refused with the findings `check` gives; the
   findings that do not stop it are the citations' `code`. It answers, for one Judged tree, under one Ledger view and
   one stamp, what a brief answers for every node at once:
 

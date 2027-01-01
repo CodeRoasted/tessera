@@ -126,7 +126,7 @@ class Held:
                 found.setdefault(number, []).append(locator)
         for locator in self.files:
             if registry.is_candidate(registry.repo_path(locator)):
-                named = registry.template.parse(locator)
+                named = registry.read(locator)
                 if named.kind == NUMBERED:
                     found.setdefault(named.number, []).append(locator)
         return {number: locators[0] for number, locators in found.items() if len(locators) == 1}

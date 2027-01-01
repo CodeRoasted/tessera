@@ -125,10 +125,11 @@ CHANGES = {
 @pytest.mark.parametrize("change", CHANGES)
 def test_a_planted_change_is_refused_naming_the_file_or_the_row(world, change):
     # refs: AC-17
-    """The tree passes before the change, and its findings after it are those of the change and no other."""
+    """On a branch: the tree passes before the change, and its findings after it are those of the change and no other."""
     repo = fixture(world)
     assert verdict(world, repo) == (0, [])
     plant, expected = CHANGES[change]
+    world.git(repo, "switch", "-q", "-c", "change")
     plant(repo)
     world.commit_all(repo, change)
     code, found = verdict(world, repo, "--tree", "HEAD")

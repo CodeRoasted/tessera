@@ -407,7 +407,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/restore` | plan | | `tessr ledger restore` |
 | `POST /v1/clear` | plan | | `tessr setup clear` |
 | `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--shape] [--plan] [--verbose]` |
-| `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--debt <folder>]… [--fix <folder>]… [--history <pattern>]… [--exclude <pattern>]… [--record <file>]… [--candidates named\|all] [--reused <id>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
+| `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--record <file>]… [--candidates named\|numbered\|all] [--reused <id>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
 | `POST /v1/horizon` | plan | | `tessr setup horizon` |
 | `POST /v1/mint` | plan | | `tessr mint <registry> <title> [--also <title>]… [--provisional] [--alias <name>]… [--in <file>] [--plan]` |
 | `POST /v1/retire` | plan | | `tessr retire` |
@@ -590,15 +590,13 @@ With `"list"`, the answer holds one list (section 17).
 
 The request is `{"tree", "changed", "index_file", "fetched", "lazy_fetch"?, "files"?, "first"?, "hook"?,
 "history"?}`, and the further fields of section 16. The commit hook sends `{"tree": "staged", "changed": true, "first":
-true, "hook": true, "index_file", "lazy_fetch": true, "files": true, "left"?}`, `left` the commits the branch was reset
-from, whose moved lines are answered in `"rewritten"` (section 16.3) and never as findings, and the merge hook the same
-with `"history": false`.
+true, "hook": true, "index_file", "lazy_fetch": true, "files": true}`, and the merge hook the same with `"history":
+false`.
 
 - `"hook": true` reads the Desired state as the commit hook does. A remote that does not answer, and that this clone
   holds no ref of, is read as empty when the branch's upstream names it.
-- `"history": false`, which the merge hook sends, gives no verdict that reads the commit that wrote a line: neither the
-  identity of a cited section nor the landing step (UGD-7.3). A Citation naming no node of the tree gets no verdict
-  either.
+- `"history": false`, which the merge hook sends, gives no verdict on the identity of a cited section, which reads the
+  commit that wrote a line (UGD-7.3). A Citation naming no node of the tree gets no verdict either.
 - `"first": true`, which the CLI client and the commit hook send, judges a tree that declares the first configuration,
   while the Default branch holds none, by its own (UGD-7.3). Without it, as the editor's diagnostics ask, that tree is
   refused `E-CONFIG-SOURCE`.
@@ -852,16 +850,16 @@ refs each part removes, the digest), or the applied clear (what it removed, `und
 
 ### 14.7. `POST /v1/detect` and `POST /v1/declare`
 
-`/v1/detect` takes `{"registries": [..], "plan": bool, "shape": bool}`, `shape` optional, as `--shape`. It answers the
-declaration diff and the per-registry coverage (UGD-2), shaped in section 20.
+`/v1/detect` takes `{"registries": [..], "plan": bool, "shape": bool, "answers"}`, `shape` optional, as `--shape`, and
+`answers`, a terminal's answers so far, absent with no terminal. It answers the declaration diff and the per-registry
+coverage (UGD-2), shaped in section 20, or `{"ask"}` while it has a question left (section 20.2).
 
-`/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool, "debt", "fix", "history", "exclude", "answers"}`:
+`/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool, "answers"}`:
 
 - `path` is relative to the repository root;
 - each of `key`, `prefix` and `title` is null for its default;
-- the four outcome lists are as given;
 - `record`, `reused` and `candidates`, each optional, are what those options name;
-- `answers` holds a terminal's answers so far, null with no terminal (`tessr help setup declare`);
+- `answers` holds a terminal's answers so far, null with no terminal;
 - with `--global`, the body adds `"global": true` and `"column"`.
 
 It answers `/v1/detect`'s answer for the Registry declared, without `deferred`, with `"declared": {"key", "prefix",
@@ -892,7 +890,8 @@ next number would give and the bytes the file or the row would hold, with `"also
 An answer that gives a number, or its plan, here, in `/v1/adopt` and in `/v1/sync`, adds `"passed_over"` when it passes
 over a number that a Ledger head this clone holds records (UGD-17.11): one `{"registry", "remote", "first", "last",
 "head"}` for each run of numbers, `first` and `last` ids, `head` that head's commit id. Where that head records greater
-numbers too, `"beyond"` lists them, one `{"first", "last"}` for each run.
+numbers too, `"beyond"` lists them, one `{"first", "last"}` for each run. A number that a file's name holds is passed
+over too: `{"registry", "first", "last", "paths"}`, `paths` each such file, in byte order.
 
 For the Global registry's key (UG-12.1), the answer is `{"plan": false, "id", "number", "address", "path",
 "provisional": false, "ledger", "names"}`. Each of `names` is `{"name", "citations", "files", "lines": [{"path", "line",
@@ -941,7 +940,8 @@ action is `{"action", "registry"}` with its target, `"path"` or `"ref"`, and the
 
 A plan adds `"configuration"`. An applied convergence adds `"next"`: the line that its text answer ends on, else null.
 
-With `"asks": true`, a refusal `E-ALLOC-ABSENT` adds `"question"` and `"ledgers"`, the keys it asks about. The same
+With `"asks": true`, a refusal `E-ALLOC-ABSENT` adds `"question"`, `"ledgers"`, the keys it asks about, and `"history"`,
+the lines to show before the question, when the first number follows one that the history alone bears (UGD-17.7). The same
 request with `"answered"`, those keys, starts their ledgers.
 
 ### 15.4. `POST /v1/relink`
@@ -1049,12 +1049,12 @@ earlier fetch answers for a Ledger that the view lacks, else `null`.
 | `"old_lines": [{"line", "id", "path", "at"}]` | the tree's `.tessera/moves` holds a `relink` line that counts for nothing (UGD-9.3.7): its line number, its Entry, its path, and `at`, the path where the Entry is, or `null` for an Entry that is at none |
 | `"lines_again": [{"line", "id", "path"}]` | `relink` lines of the tree's `.tessera/moves`, each to a path that the Ledger had for its Entry before, answer a whole exchange or turn of names (UGD-9.3.7) |
 | `"sync": {"count"}` | `--tree staged` prints the sync notice |
-| `"branch"` and `"unfollowed": [{"id", "path", "held"?}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number, with `"held": true` where the Default branch still holds a file at `path`; then one `{"address", "location", "kind", "line"}` per Citation the branch's landing breaks, the line `sync` writes for it (UGD-8.3.4), in the order of the Address, then of the location |
+| `"branch"` and `"unfollowed": [{"id", "path", "held"?}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number, with `"held": true` where the Default branch still holds a file at `path` |
 | `"default_branch"` | an item of `"unfollowed"` holds `"held"`: the Default branch's name, which the notice prints |
 | `"retitled": [{"id", "path", "was", "title", "of"?, "on"?, "next"?}]` | `check` prints the title notice (UGD-9.1): `was` the title before; `of` the Entry whose title it now is (UGD-9.3.7); `on` the Default branch's name, where `was` is a title it holds or held; `next` where the notice has a `next:` |
 | `"drafts": {"branch", "count", "acts"}` | `--tree staged` on a branch other than the default prints the draft notice (UGD-7.1); `acts` is the drafted acts it counts (UGD-3) |
-| `"ignored"` beside `errors`, and `"ignore_list"` (`"tree"` or `"intersection"`) | the Judged tree or the Default branch holds `.tessera/ignore.toml` (UGD-7.3) |
-| `"held_shapes"` | a staged tree's shape notice prints (UGD-7.1) |
+| `"ignored"` beside `errors` | the Judged tree holds `.tessera/ignore.toml` (UGD-7.3) |
+| `"unregistered": [{"registry", "path", "next"}]` | `check` tells candidates that hold no number and refuses none of them (UGD-7.1) |
 | `"untracked_links"` | C5 left a link unjudged under `links.untracked` (UGD-7.2) |
 | `"unfinished"` | the working tree holds an unfinished finding: its unfinished findings, each as an error (UGD-7.2) |
 | `"repair": {"code", "key", "next"}` | the Default branch's configuration is refused and the Judged tree's own repairs it: the notice `notice[config]` prints (UGD-7.3) |
@@ -1071,8 +1071,6 @@ only when it applies:
 | `"whole"` | `"stage"` for a squash not yet committed, else `"commit"`: each choice takes several lines |
 | `"alike": [{"path", "lines", "was", "squash", "several", "back", "files"}]` | the lines not judged: their file and numbers, the old tips, whether a squash brought them, whether the old work cites several sections on them, whether one is back as an earlier old commit wrote it, and the files to compare |
 | `"right": [{"location", "address", "title", "was", "word"}]` | the right lines that every later check refuses, with the title they name, the old tip, and `word`: `rebase`, `amend` or `rewrite` |
-| `"left": [{"location", "address", "meaning", "now", "was", "next"}]` | the lines a commit writes again after a `git reset`, with the title each cited, the title it cites now, and its choice |
-| `"unread": {"cause", "was"}` | what stopped the reading of the commits a `git reset` left, and the last of them, null where the reflog did not give it |
 | `"kept": [{"was", "lines"}]` | per old tip, how many lines of a squash are kept as written |
 | `"absent": [<commit>…]` | the commits a squash lists that the clone does not hold |
 | `"works"` | how many heads a squash has, where they are more than 32 and none is judged |
@@ -1146,11 +1144,10 @@ before it.
 ### 19.1. An applied sync
 
 The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "rewritten", "links", "days"}], "stale":
-[{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "landing": [{"address", "location", "kind",
-"line"}], "moves", "removed", "acts": [{"registry",
+[{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "moves", "removed", "acts": [{"registry",
 "line"}], "refused", "deleted_lines": [{"id", "path"} | {"line"}], "next", "fetch", "configuration"}`. It adds `"known":
-[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before, and `"waiting": ["<id>"]` when
-a move waits.
+[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before, and `"waiting": ["<id>"]`
+when a move waits.
 
 | Field | Holds |
 |---|---|
@@ -1158,7 +1155,6 @@ a move waits.
 | `"known"` | each drafted adoption whose document was given its number before, with that number; its line is deleted and nothing is granted |
 | `"stale"` | each stale Citation rewritten, after the mappings |
 | `"relinks"` | the `relink` lines sync writes on a branch (UGD-9) |
-| `"landing"` | the `confirm` and `section` lines sync writes on a branch for its landing, one per Citation that needs one, `"location"` its citing line and `"kind"` `confirm` or `section` (UGD-8.3.4) |
 | `"moves"` | `[{"id", "from", "to"}]`, the moves and the `relink` lines of the Default branch it records |
 | `"waiting"` | the ids of the entries whose move on the Default branch is not recorded and waits for a file name in UTF-8; absent when there is none |
 | `"acts"` | the drafted acts of the Default branch it recorded, in order (UGD-3) |
@@ -1171,10 +1167,10 @@ a move waits.
 ### 19.2. A planned sync
 
 With `"plan": true`, nothing is written. The answer lists every write of the apply: `{"grants": [{"draft" | "adopt",
-"id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves",
-"removed", "deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads",
-"above": [{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path",
-"row", "id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"` and `"waiting"`, as an applied sync does.
+"id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "acts", "refused", "moves", "removed",
+"deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads", "above":
+[{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path", "row", "id",
+"number", "names": [{"name"}]}]` when it would bind a name, and `"known"` and `"waiting"`, as an applied sync does.
 
 | Field | Holds |
 |---|---|
@@ -1238,13 +1234,15 @@ Three draft answers end the chain, a draft written once the step `hooks` has run
 
 `preset` is null without `--preset`.
 
+`one_document` lists the folders that hold one numbered document each and that the draft does not propose (UGD-2.5),
+absent when there is none.
+
 ### 20.3. `tessr init`: the proposals
 
 `proposals` lists, in this order:
 
 1. Each folder the draft declares or holds, in the order of the answers.
-   - A declared folder is its `/v1/detect` report without `renames`, `withheld`, `renames_next`, `form_next`, `kind` and
-     `shape`, with `"declared": true` and `"check_links"`, the value its table declares. Beside a preset's registries it
+   - A declared folder is its `/v1/detect` report without `form_next`, `kind` and `shape`, with `"declared": true` and `"check_links"`, the value its table declares. Beside a preset's registries it
      also has `"drafted": "added"`, or `"drafted": "moved"` with `"from"`, the folder the preset named.
    - A folder whose key is held is `{"path", "registry", "declared": false, "reason", "file_name": null, "template":
      null, "files"}`, `reason` saying what holds it.
@@ -1273,25 +1271,17 @@ Under `plan`, the answer is `{"plan": true, "files", "questions": [{"path", "dif
 
 ### 20.5. `/v1/detect`'s answer
 
-The answer is `{"plan", "diff", "written", "deferred": [{"key", "value", "shown"}], "next", "registries": [{"registry",
+The answer is `{"plan", "diff", "written", "next", "registries": [{"registry",
 "path", "declared", "template", "file_name", "files": [{"path", "outcome", "id", "stated"}], "exclude",
 "declared_exclude", "document", "declared_document", "rules": [{…rule, "matched", "unmatched", "unlabelled"}],
-"dropped", "held_rule", "kind", "shape", "renames": [{"from", "to", "number", "tracked"}], "withheld": [{"path",
-"number", "reason"}], "renames_next", "form_next"}]}`.
+"dropped", "held_rule", "duplicates", "not_proposed", "names", "no_entry", "kind", "shape", "form_next"}]}`.
 
 A File registry's item is `{"registry", "path", "kind": "file", "shape"}`.
 
 `shape` is the shape's coverage (UG-14.1): `{"proposed", "not_proposed", "declared", "entries", "longest", "sections",
 "unordered", "refused", "rules", "most"}`. It is there only under `"shape": true`.
 
-`diff` covers the configuration file. When a proposal mixed on its own is written part by part (`tessr help setup
-detect`), `diff` covers the part written, and:
-
-- `deferred` lists each key of the later parts, with its value as the proposal writes it, `null` for a key it removes,
-  and `shown` as its `would also propose` line prints it;
-- `next` lands the written part and runs the same detect again.
-
-Otherwise `deferred` is `[]` and `next` is `null`.
+`diff` covers the configuration file.
 
 | Field | Values |
 |---|---|
@@ -1301,15 +1291,14 @@ Otherwise `deferred` is `[]` and `next` is `null`.
 | `duplicates` | each number two files or more state that no Ledger row holds (UGD-2), in the order of the ids, `{"id", "paths", "redirects": [{"path", "to"}]}`: `paths` its files, `redirects` each of them that is a redirect to another, `to`, in the order of `paths`, `[]` when none is; and `"record"`, the file its owner named the record, when one is named |
 | `not_proposed` | why no shape is proposed although the entries hold fields or sections, such as `two sections share the title "Rules"`, else `null` |
 | `stated` | `{"template", "number"}` for a file the proposed template does not number whose name another candidate template numbers (UGD-2), else `null` |
-| `renames`, `withheld` | the renames detection proposes (UGD-2), each ascending by path; `tracked` whether the git index holds the file; `mkdir` the directory the command creates, or `null` |
-| `reason` | `shallow`, `date`, `duplicate`, `taken`, `no-title` or `target` |
-| `renames_next` | `git fetch --unshallow`, or the words about grafts, when a file is withheld `shallow`, else `null` |
+| `names` | the files whose names hold a number that the template does not read (UGD-2.4), absent when there is none: `{"template", "files": [{"path", "holds"}], "twice", "take", "line"}`, `twice` the files of a number that two of them would get, `take` the `{"key", "value"}` that takes the numbers, `null` where nobody is asked, `line` the `names:` line |
+| `no_entry` | the files that hold a number and get no Entry (UGD-2.5), absent when there is none: `{"files": [{"path", "holds", "reason"}], "line"}`, `reason` one of `markdown`, `naming` and `excluded` |
 | `form_next` | the `next:` text (UGD-2) when the Default branch declares the Registry with a Document form (how its documents are addressed, UG-8) other than the proposed one, else `null` |
 
-A Registry's report names each of its `next:` lines after the part of the output the line ends: `renames_next` ends the
-rename lines, `form_next` the Document form's lines. Each holds the text its line prints after `next: `, or `null` when
-the line is not printed. The answer's own `next` lands the written part of a proposal, and no Registry's report holds
-it.
+A Registry's report names its `next:` line after the part of the output that the line ends: `form_next` ends the Document
+form's lines. It holds the text the line prints after `next: `, or `null` when the line is not printed. The answer's own
+`next` lands what was written. It is `null` where nothing was, where a Registry's `form_next` is not, and before the
+first landing.
 
 ## 21. `/v1/retire`'s answer, and bounded answers
 

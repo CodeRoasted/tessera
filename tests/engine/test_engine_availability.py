@@ -229,7 +229,10 @@ class _Flood:
 
 
 @linux
+@pytest.mark.slow
 def test_ac245_a_flood_of_2000_trickling_connections_leaves_status_answered_within_2_s(world):
+    """The 2 s are of a machine that serves this flood alone: beside three other test workers on a hosted runner's four
+    cores, `status` took 2.41 s where it takes 0.5 s."""
     import resource  # here: Windows has no resource module, and this module's other tests run there
 
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)

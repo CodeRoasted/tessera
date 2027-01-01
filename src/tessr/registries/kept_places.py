@@ -23,22 +23,23 @@ from functools import cache, cached_property
 from typing import TYPE_CHECKING
 
 from ..config.config import REGISTRIES_FILE, Registry, registries_at_many
-from ..config.template import NUMBERED, Field
+from ..config.template import Field
 from ..documents.forms import document_title
 from ..documents.markdown import plain_text
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, read_rows
 from ..foundation import leftout
-from ..foundation.errors import Diagnostic, command, literal, title_in_next
+from ..foundation.errors import Blank, Diagnostic, adoption, command, literal, operand, pattern_in_next, renaming, title_in_next
 from ..foundation.gitio import Git, remembered
 from . import moves as moving
 from .index import UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, Row, granted_titles, title_line
 from .states import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND
-from .trees import Tree, history_cut, merge_heads, tree_records, versions_before, blobs_at
+from .trees import Tree, WorktreeTree, history_cut, merge_heads, tree_records, versions_before, blobs_at
 
 if TYPE_CHECKING:
     from .entries import Judgement
 
+NEW_PATH = Blank("<new path>")
 _LOGGED = re.compile(rb"\x01[0-9a-f]{40,64}")
 TREE = ""
 """The judged tree, where a walk begins, as a commit is named."""
@@ -98,8 +99,8 @@ def says_number_alone(registry: Registry, row: Row) -> bool:
     if row.locator.startswith(LOCATOR_MARK) \
             or any(isinstance(part, Field) and part.kind == "title" for part in registry.template.template.parts):
         return False
-    stated = registry.template.parse(row.locator)
-    return stated.kind == NUMBERED and stated.number == row.number
+    return registry.bears(row.locator) == row.number and any(
+        row.locator == registry.template.template.bind(prefix).render_text(row.number, "") for prefix in registry.prefixes)
 
 
 # -- what is said of a place ------------------------------------------------------------------------------------------
@@ -117,6 +118,42 @@ def own_number(registry: Registry, entry_id: str, title: str) -> str:
         return (f"move its text into the row that this writes, delete it here, and {cited}: "
                 f"{command('tessr mint', [registry.key, title])}")
     return f"take {entry_id} out of its name and its first line, adopt it with this, then {cited}: tessr adopt <its path> --plan"
+
+
+def template_in_next(registry: Registry) -> str:
+    source, parts = registry.template.source, registry.template.template.parts
+    return pattern_in_next(source, [part for part in parts if isinstance(part, str)],
+                           "its registry's file_name")
+
+
+def renamed_as_template(registry: Registry, path: str, tracked: bool) -> str:
+    """The rename of the file at `path` to a name of its author's choice, which the Registry's template numbers, then the plan of
+    its adoption there; `tracked`, whether `git mv` renames it (`in_index`)."""
+    return (f"rename it as {template_in_next(registry)} names a record, then adopt it there: "
+            f"{renaming(tracked, [path, NEW_PATH])} && tessr adopt <new path> --plan")
+
+
+def in_index(tree: Tree, path: str) -> bool:
+    """Whether `git mv` renames `path` (`renaming`): not a file of the working tree that the index does not hold."""
+    return not isinstance(tree, WorktreeTree) or tree.tracked(path)
+
+
+def new_record(registry: Registry, path: str, tracked: bool) -> str:
+    """The clause that makes the file at `path`, whose name bears another document's number, a record of its own: under a name
+    with no number, or, where the declaration takes no such name, under one of its author's choice (ADR-5.2)."""
+    folder = path.rpartition("/")[0]
+    another = f"{folder}/another.md" if folder else "another.md"
+    return "if it is a new record: " + (renamed_as_template(registry, path, tracked) if registry.named else
+                                        f"{renaming(tracked, [path, another])} && {adoption(another)}")
+
+
+def rewritten_or_new(registry: Registry, number: int, member: str, tracked: bool) -> str:
+    """The choice of the author of the document at `member`, which bears `number`, the number of an entry whose document is
+    gone and which nothing tells it to be (ADR-26.2.24.7)."""
+    entry_id = registry.entry_id(number)
+    held, own = ("row", "if it is a new row: change its key, then adopt it") if registry.is_file else \
+        ("file", new_record(registry, member, tracked))
+    return f"if this {held} is {entry_id}, rewritten: {command('tessr relink', [entry_id, member])}; {own}"
 
 
 def relink_or_own(registry: Registry, number: int, was: str | None, member: str, title: str) -> str:
@@ -144,6 +181,14 @@ class SecondDocument:
     title: str
     was: str
     standing: str
+    titled: bool = False
+    """Whether the place says a title beside the number, so that the document there needs another name."""
+    tracked: bool = True
+    """Whether `git mv` renames its file (`in_index`)."""
+    moved: bool = False
+    """Whether a new storage path made this the place of the Entry (`moved_storage`), so that another name is the way out."""
+    gone: bool = False
+    """Whether, there, the Entry's own document is gone, and the file is none that the default branch holds."""
 
     @property
     def entry_id(self) -> str:
@@ -152,10 +197,14 @@ class SecondDocument:
     @property
     def relinks(self) -> bool:
         """Whether its author may say that it is the Entry's document."""
-        return self.standing in (DELETED, GIVEN)
+        return self.gone if self.moved else self.standing in (DELETED, GIVEN)
 
     @property
     def next(self) -> str:
+        if self.moved:
+            return renamed_or_own(self)
+        if self.titled:
+            return rewritten_or_new(self.registry, self.number, self.member, self.tracked)
         if not self.relinks:
             return own_number(self.registry, self.entry_id, self.title)
         return relink_or_own(self.registry, self.number, self.was, self.member, self.title)
@@ -167,6 +216,18 @@ class SecondDocument:
         return Diagnostic(code, location, f"{self.entry_id} {was}, and the {'row' if self.registry.is_file else 'file'} "
                           "added at its place is another document", f"{self.entry_id}'s document", literal(self.title),
                           self.next, path=path)
+
+
+def renamed_or_own(second: SecondDocument) -> str:
+    """The way out of another document where a new storage path puts an entry: another name, or, where the Entry's own is gone,
+    the word of its author."""
+    folder = second.member.rpartition("/")[0]
+    other = renaming(second.tracked, [second.member, Blank(f"{operand(folder)}/<another name>.md" if folder
+                                                           else "<another name>.md")])
+    if not second.relinks:
+        return other
+    entry_id, shown = second.registry.entry_id(second.number), title_in_next(second.was, "")
+    return (f"if it is {entry_id}{f', {shown}' if shown else ''}: {command('tessr relink', [entry_id, second.member])}; if it is another document: {other}")
 
 
 @dataclass(frozen=True)
@@ -204,8 +265,8 @@ class Retitled:
 
 class _Commits:
     """The documents that commits hold at the places of a registry, each file read once, by the request's object reader,
-    which starts no process. A place is read as the judged tree's configuration gives it, else as the default branch's
-    does, so a change of path, of prefix or of Row form moves no document."""
+    which starts no process. A place is read as the configuration of its own commit gives it, else as the judged tree's or
+    the default branch's does, so a change of path, of prefix or of Row form moves no document."""
 
     def __init__(self, git: Git, index: DerivedIndex, judgement: Judgement, default: str):
         self.git, self.index, self.judgement, self.default = git, index, judgement, default
@@ -436,10 +497,12 @@ def given_titles(git: Git, index: DerivedIndex, registry: Registry, head: str) -
             for number, titles in stored.items()}
 
 
-def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | None, keys_seen: KeysSeen) -> None:
+def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | None, keys_seen: KeysSeen,
+         emptied: frozenset[int] = frozenset()) -> None:
     """Take from each Entry of `judgement` the second document at its place, against the default branch's commit
-    `default`: `Judgement.seconds`, and the changed titles, `Judgement.retitled`. With no suspect it starts no git
-    process."""
+    `default`: `Judgement.seconds`, and the changed titles, `Judgement.retitled`. A place under a name that says a title, which
+    that branch emptied, is judged for the numbers of `emptied` alone, and any other suspect there is named in
+    `Judgement.emptied`. With no suspect it starts no git process."""
     registry, head, tree = judgement.registry, judgement.head, judgement.tree
     if head is None or head.projected or not head.commit or default is None or tree.commit is None:
         return
@@ -449,6 +512,9 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
     if tree.kind == "commit" and tree.commit == default:
         return
     here, absent = _suspects(git, index, judgement, commits)
+    judgement.emptied = frozenset(number for number in here if number not in emptied
+                                  and not says_number_alone(registry, judgement.entries[number].row))
+    here = {number: document for number, document in here.items() if number not in judgement.emptied}
     if not here and not absent or history_cut(git, tree.commit, registry.horizon) is not None:
         return
     branch = _Branch(git, judgement, commits, here)
@@ -472,9 +538,11 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
         recorded = {title for title in [*told[number], *(document.title for document in past)] if title}
         retired = entry.row.state == RETIRED
         was = next((document.title for document in landed[number]), None)
-        if was == "" or not recorded or not any(document.title for document in life.own):
+        if was == "" or not recorded or not any(document.title for document in life.own) and (landed[number] or not past):
             continue
         last = next((document.title for document in past if document.title), None)
+        if not says_number_alone(registry, entry.row) and (landed[number] or retired or not past):
+            continue  # the default branch emptied no place here, and a name that says a title takes no second document
         lined = not landed[number] and not retired and entry.member is not None \
             and (entry.entry_id, moving.row_declared(entry.member, registry.declared_form)) in lines
         its_own = bool(life.had) or any(document.title in recorded or _records(git, entry.row, document)
@@ -489,9 +557,10 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
                     judgement.entries[number] = replace(entry, state=RELINKED)
             continue
         if now is not None:
-            standing = ENDED if retired else HELD if landed[number] else DELETED if last is not None else GIVEN
+            standing = ENDED if retired else HELD if landed[number] else DELETED if past else GIVEN
             judgement.seconds[entry.member] = SecondDocument(
-                registry, number, entry.member, now.title, was or last or given[number][0], standing)
+                registry, number, entry.member, now.title, was or last or next(iter(given.get(number, ())), ""), standing,
+                not says_number_alone(registry, entry.row), registry.is_file or in_index(judgement.tree, entry.member))
         landed_beneath = branch.beneath(number) or last is not None and not landed[number]
         judgement.entries[number] = replace(entry, state=RETIRED if retired else UNBOUND if landed_beneath else PENDING,
                                             path=None, followed_from=None)
@@ -505,18 +574,23 @@ def _suspects(git: Git, index: DerivedIndex, judgement: Judgement, commits: _Com
     registry, head = judgement.registry, judgement.head
     doubled = {row.number for row in judgement.rows.duplicates} if registry.is_file else set()
     judged = {number: entry for number, entry in judgement.entries.items()
-              if number not in doubled and entry.row is not None and says_number_alone(registry, entry.row)}
+              if number not in doubled and number not in judgement.earlier and entry.row is not None
+              and says_number_alone(registry, entry.row)}
+    emptied = {} if registry.is_file else {
+        number: entry for number, entry in judgement.entries.items()
+        if number not in judged and number not in judgement.earlier and entry.row is not None and entry.state == BOUND and entry.row.state == ACTIVE
+        and entry.path == registry.repo_path(entry.row.locator) and commits.blob(commits.default, entry.path) is None}
     standing = {number: entry for number, entry in judged.items()
                 if entry.path is not None and entry.state in (BOUND, RETIRED)}
     given = cache(lambda: given_titles(git, index, registry, head.commit))
 
     def suspect(number: int, document: Document) -> bool:
         titles = [each.title for each in commits.at(commits.default, number)]
-        if not document.title or not titles and _records(git, head.row(number), document):
+        if not document.title and number not in emptied or not titles and _records(git, head.row(number), document):
             return False
         return document.title not in (titles or given().get(number, []))
 
-    suspects = _standing(git, judgement, commits, standing, suspect)
+    suspects = _standing(git, judgement, commits, {**standing, **emptied}, suspect)
     absent = [number for number, entry in judged.items() if entry.row.state == ACTIVE and (
         entry.state == UNBOUND or entry.state == REMOVED
         or entry.state == FOLLOWED and not _followed_own(judgement, commits, number))]

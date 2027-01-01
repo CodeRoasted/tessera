@@ -137,8 +137,10 @@ must never change shared state, and must be closable at once without stopping th
   every answer. The byte default sits under 50 000 because Claude Code shows a tool result inline up
   to 50,000 characters, and an answer never holds more characters than bytes. Each bounded list is cut by count at an `offset`, then filled greedily in a fixed
   order (neighbours before the node's text) while the encoding fits; a Truncation record states what
-  was cut and the `next_offset`. An answer that cannot fit even emptied is refused `E-MCP-BOUND`. A
-  table row's cells are never cut.
+  was cut and the `next_offset`. In `check`, `errors` and then `unregistered` are one list, with one count, one `offset`
+  and at most one record: its `field` is the list that holds the item at `next_offset`, and its `total` and positions
+  count both lists. So a client that follows `next_offset` reads each item once. An answer that cannot fit even emptied
+  is refused `E-MCP-BOUND`. A table row's cells are never cut.
   - *Amended* (decided on 2026-12-18; built on 2026-12-18):
     **`max_bytes` bounds the content, and the stamp has the rest.**
     The bytes counted are the answer's content: the response less its stamp, `coordinate`, `fetched`,

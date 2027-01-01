@@ -147,31 +147,15 @@ Tessera must work on their documents as they are, without guessing.
       as they do. Without a dash the width is read too (ADR-7.2): where a dashed id is read whatever its padding, a
       change of `id_width` on such a Registry changes which of its tokens are citations, and it lands with the
       rewrite of the tokens it leaves behind, which no command of Tessera plans.
-    - **Read from the Desired state, the default branch's configuration.** `id_width`, `id_separator` and
-      `cite_separator` are read as `cite_policy` and every key that loosens judging are (ADR-8.2): from the default
-      branch, but for a Registry the Judged tree declares, whose keys come with its declaration. One change is read
-      from the Judged tree, as ADR-8.2 reads a tightening: `cite_separator = "either"` where the Desired state holds
-      `"written"`, which reads every token the Desired state reads and more. The keys are no structure in ADR-8.2's
-      sense: identity is the number, so neither key changes what an Address is, only how its id is written and which
-      tokens are read.
-      - **The order that passes**, for a Registry that changes its separator: `cite_separator = "either"` first, read
-        from the branch, so that every token of both spellings is judged there; then `id_separator`, with the rewrite
-        of the tokens, which under `"either"` changes nothing that is read; then `cite_separator = "written"`, a
-        loosening, which lands alone (ADR-8.2) and takes the other spelling out of the reading once it has landed.
-      - **What breaks if this is wrong.** Read from the Judged tree, a branch drops its own findings by declaring a
-        key: a dashed `ADR-99` refused `E-CITE-UNKNOWN` cites nothing once the branch writes `id_separator = ""`, a
-        token `E0999` nothing once it writes `id_width = 5`, and the branch is green with no finding. It would be the
-        one change of what is read that leaves nothing behind it, where a prefix changed leaves `E-CITE-STALE` on
-        each old token and a form changed the rewrites of its moved citations (ADR-8.2). Read from the Desired state
-        with no exception, `"either"` lands judged under `"written"`, and each token of the other spelling is judged
-        first on the default branch, red there for findings no pull request showed.
-      - **Accepted.** A change out of this order, `id_separator` and the rewrite of its tokens in one commit, is
-        judged under the old reading: its rewritten tokens are read nowhere on the branch, and their findings stand
-        first on the default branch; in a File registry the rows whose ids it rewrites are not read as its entries
-        on the branch either. A width change on a Registry read without a dash has no such order, since `"either"`
-        reads a token without a dash at the exact digits too: the tokens its rewrite writes are judged first on the
-        default branch. Both changes are rare, made once by a team that migrates its spelling, and their failure is a
-        finding, never a silence.
+    - **Read from the Judged tree, and told.** `id_width`, `id_separator` and `cite_separator` are read as every key is
+      (ADR-8.2). Identity is the number, so none changes what an Address is, only how its id is written and which tokens
+      are read. A change of any of them is told as what the change stops judging, but for `cite_separator` from
+      `"written"` to `"either"`, which reads every token it read and more. One commit may change the separator or the
+      width and rewrite the tokens.
+      - **What breaks if this is wrong.** Read from the Default branch, `"either"` lands judged under `"written"`: each
+        token of the other spelling is judged first on the Default branch, red there for findings that no pull request
+        showed. Read from the tree and not told, a branch drops its own findings by one key: a dashed `ADR-99` refused
+        `E-CITE-UNKNOWN` cites nothing once the branch writes `id_separator = ""`.
     - **The drafts propose it from the tree.** `init` and `setup declare` write `id_separator = ""` for a Registry
       when, among the tokens of its prefix in the Citation scope, more are written without a separator than with the
       dash, whatever their digits. They print `ids: written without a separator, as <an id>: <p> of <t> tokens of
@@ -244,8 +228,8 @@ Tessera must work on their documents as they are, without guessing.
       to the default template and proposes to rename every record.
     - `E-FORM-NAME` for such a name says what it found: `<path>: the file name states 0, and an id's number is at
       least 1, so the file holds no number; expected a number of 1 or more, found the digits <digits>`. Its `next:`
-      reads `if it is no record, exclude it (registries.<key>.storage.exclude); if it is one, rename it so that its
-      name states a number no file states`. The line built offers the template's rendering of the number, which is the
+      reads `if it is a record: rename it so that its name states a number no file states; if it is no record: ` and
+      the exclusion (ADR-26.2.24.7). The line built offers the template's rendering of the number, which is the
       name the file has, or a template that owns it, which no template does.
   - **What breaks if this is wrong.** The limit leaves one record of such a repository without an id, and a Citation
     of it inert. Lifted wrongly, it changes what an empty counter means in every Ledger.
@@ -294,19 +278,26 @@ Tessera must work on their documents as they are, without guessing.
     `status` name nothing, the Prompt hint matches no title, and `registry move` to a template with `{title}`
     refuses every Entry `E-MOVE-TITLE`. With a guessed multi-line value, a title would differ from what the
     site that renders the document shows.
-- **A date lead is never a number** (from the build of ADR-26.2.21; built on 2026-11-17). Where a
-  template's number field would read a **date lead**, four digits from 1900 to 2099, then `-` and two digits from 01
-  to 12, optionally `-` and two digits from 01 to 31, as in `2026-08-18-v1.md` or `2026-01-standup.md`, that template
-  does not number the name: the name states no number. One reader decides it for every template, declared or a
-  candidate, so `setup detect`, `adopt`, convergence and `check` read a dated name alike: not numbered, adopted under
-  the counter's next number like any unnumbered file, and never `E-ADOPT-NAME-NUMBER`. Each surface says it in its
-  own column's grammar (RUL-167.2; built so): `setup detect`'s outcome column, whose labels stand bare
-  (`excluded`, `refused (E-FORM-NAME)`), reads `not numbered (a date)`, and `adopt`'s note column, whose notes are
-  parenthesised whole (`(at ledger creation)`), reads `(not numbered: a date)`, as the build prints them. A bare year,
-  `2024-roadmap.md`, is no date lead and keeps the year rule above. An Entry already bound at a dated name stays bound
-  by its recorded locator; its name states no number, so nothing contradicts it. **What breaks if this is wrong:**
-  read as numbers, five dated audits are five files stating 2026, and every route that numbers them, a proposal or a
-  `next:`, ends in `E-CONVERGE-DUPLICATE` or grants a date as an id for good.
+- **A date lead is never a number** (from the build of ADR-26.2.21; built on 2026-11-17). Where a template's number
+  field would read a **date lead**, four digits from 1900 to 2099, then `-` and two digits from 01 to 12, optionally `-`
+  and two digits from 01 to 31, as in `2026-08-18-v1.md`, that template does not number the name. One reader decides it
+  for every template, declared or a candidate, so `setup detect`, `adopt`, convergence and `check` read a dated name
+  alike: not numbered, adopted under the counter's next number like any unnumbered file. Each surface says it in its own
+  column's grammar (RUL-167.2): `setup detect` reads `not numbered (a date)`, and `adopt` `(not numbered: a date)`. A
+  bare year, `2024-roadmap.md`, is no date lead and keeps the year rule above. An Entry already bound at a dated name
+  stays bound by its recorded locator; its name states no number, so nothing contradicts it. **What breaks if this is
+  wrong:** read as numbers, five dated audits are five files stating 2026, and every route that numbers them, a proposal
+  or a `next:`, ends in `E-CONVERGE-DUPLICATE` or grants a date as an id for good.
+- **The number a document bears** (AC-670) is the one that its Registry's declaration reads in its
+  name.
+  - **The file-name template reads first**, and names every new document.
+  - **`candidates = "numbered"`** (ADR-5.2) then reads any other name that holds a number: the one after the Registry's
+    prefix or a Former prefix, in any case, where the prefix starts a word, with at most one of `-`, `_`, `.` and a
+    space before the digits; else the first one, unless a date written `2024-01-12` or `2024-01` opens the name. So
+    `0229a.md` bears 229. Where the number so found is 0, the name bears none.
+  - **It leaves out** the ending of the name and a provisional id. For a `README` or an `index` file it reads the name
+    of the folder that holds it. It reads no text.
+  - **A name that holds a number the declaration does not read** bears none (ADR-2.2, ADR-5.2, ADR-26.2.21).
 - **Label shapes**: `number` (`4`, `4.1`), `section` (`7a`, `14a.1`, RUL-49), `code` (`D4`), and
   `token` (for delimited syntaxes such as `{#d4}`). An anchored or labelled node has exactly one
   Address; its slug path stops resolving (RUL-30). Anchors may stand on list items (RUL-31).
@@ -368,7 +359,7 @@ Tessera must work on their documents as they are, without guessing.
     that reads `kinds` to learn which Addresses exist meets every Address the form serves. With no declared form the
     item stays `{"form": "default"}`, every node's.
   - **One schema bump.** The identity fields and `unlabelled` are values and a key an earlier build refuses, so they
-    arrive together with the next schema, whose bump lands alone (ADR-1.2).
+    arrive together with the next schema (ADR-1.2).
   - **What breaks if this is wrong.** A convention that holds the Entry's id, the commonest way to make a decision
     citable across files, cannot be declared, and every Citation written to it is refused with a `next:` that asks
     the team to rewrite a true Citation. Read loosely, a label that names another Entry's id would give a node two
@@ -454,13 +445,8 @@ Tessera must work on their documents as they are, without guessing.
   is visible on the plan and costs a rename, while a title served by `brief` with a guessed lead removed is
   a fact about the document nobody reviews. A heading naming another number than the file's keeps its
   text, so the contradiction stays visible in the proposed name.
-- **Why a year is never proposed**: a rename line run as printed grants the number its new name states, for
-  good, at the adoption after it; `notes/2026-01-standup.md -> notes/NOTE-2026.md` would make a standup
-  `NOTE-2026`. A withheld line costs one hand rename; a false one costs an id.
-- **Why only a candidate template states a number**: `adr_02.md`, `spec-2-wire-format.md` and `Spec 03.md` may mean
-  2 and 3, but reading a number from a lower-cased prefix, an underscore or a space is a guess no template declares,
-  and a rename line run as printed grants that number for good. Such a file stays not numbered, and is renamed or
-  excluded by hand.
+- **Why a declaration, and no list of doubtful names** (AC-670): `0229a.md` may be 229 or no record. The person who
+  declares the form knows, and no rule on names does. Asked once, the doubt has one place.
 
 - **Portable names**: a Registry valid on Linux must not break a Windows checkout or collide on a
   case-insensitive filesystem (NTFS, and APFS by default), and validity must be a function of the
@@ -489,8 +475,6 @@ Tessera must work on their documents as they are, without guessing.
   such an Entry reds with `E-FORM-PORTABLE` until it is renamed (an exact move, followed). Path
   length is not ruled: it depends on where a clone lives, not on the repository.
 - **Repetition**: a team with five registries in one convention writes the label rules five times.
-- **The year rule withholds real ids**: entries numbered 1900 to 2099 named under another template get no
-  rename line, each withheld `date`, and are renamed by hand.
 - **The id lead is a fixed set**: a project writing `ADR-18 |` or `[ADR-18] ` before its titles keeps the id
   in proposed names, visible on the plan.
 
@@ -530,6 +514,7 @@ Tessera must work on their documents as they are, without guessing.
 - AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 - AC-347 — setup detect reads only what a template reads: padding from the number field, no date as a number, no number twice, and no proposal it would refuse
 - AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
+- AC-670 — A document bears the number that its Registry's declaration reads in its name
 - AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 - AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
 - AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes

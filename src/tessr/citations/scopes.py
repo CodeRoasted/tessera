@@ -20,7 +20,7 @@ from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_fo
 from ..foundation import environment as environments
 from ..foundation import clonefiles, gitio, leftout, objectview, toml
 from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
-from ..foundation.runtime import read_bytes, remove, remove_tree, write_atomic
+from ..foundation.runtime import Scratch, discard, read_bytes, remove, remove_tree, write_atomic
 from ..foundation.opened import Misplaced, is_root, make_folder
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
@@ -81,8 +81,8 @@ NO_ANSWER = f"the remote did not answer within {ANSWER_SECONDS:g} s"
 STALLED = f"the remote sent nothing for {IDLE_SECONDS:g} s"
 TOO_LONG = SCOPE_TOO_LONG
 TRACE_PACKET, TRACE_PACK = "fetch.packet", "fetch.pack"
-"""The files in a store a git fetch traces its pkt-lines and its pack to (`GIT_TRACE_PACKET`, `GIT_TRACE_PACKFILE`),
-read while it runs to see the remote answer and its bytes flow (`Watch`), deleted after it."""
+"""How the files are named that a git fetch traces its pkt-lines and its pack to (`GIT_TRACE_PACKET`, `GIT_TRACE_PACKFILE`),
+read while it runs to see the remote answer and its bytes flow (`Watch`), deleted with their folder."""
 _RECEIVED = re.compile(rb"packet:\s+\S+< ")
 LEDGER_PREFIXES = (ledger.REF_PREFIX, ledger.RESET_PREFIX, ledger.FLOOR_PREFIX)
 """The foreign refs fetched whole, under their own names: the Ledgers, the reset refs and the floors (ADR-33.2.3)."""
@@ -122,7 +122,7 @@ def forget_failures(git_dir: Path) -> None:
     for name in clonefiles.names(root):
         record = root / name
         if name.endswith(f".git{FORMER_FAILED}") and (not clonefiles.is_folder(record) or clonefiles.is_link(record)):
-            remove(record)
+            discard(Scratch(record), wait=False)
 
 
 def store_git(path: Path, tip: str | None = None) -> Git:
@@ -436,20 +436,15 @@ def _brought(git: Git, scope: str, url: str, until: float | None, held_slot: Slo
     """The refs of `scope` fetched under `INCOMING`, git's traces written in `traces`; None, or the failure. A trace is a
     scratch file: git opens it by its path, with no check of who owns the folder it is in (ADR-3.2.2)."""
     path = store(git, scope)
-    packet, pack = traces / TRACE_PACKET, traces / TRACE_PACK
-    traced = held.tracing({"GIT_TRACE_PACKET": str(packet), "GIT_TRACE_PACKFILE": str(pack)})
     quiet = ("--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph")
     repository = scope_repository(url)
-    for argv in (("fetch", *quiet, repository, *(f"+{prefix}*:{_incoming(prefix)}*" for prefix in LEDGER_PREFIXES),
-                  f"+{ledger.IDENTITY_REF}*:{_incoming(ledger.IDENTITY_REF)}*"),
-                 ("fetch", *quiet, "--depth=1", repository, f"+HEAD:{_incoming(TIP_REF)}")):
-        for trace in (packet, pack):
-            trace.unlink(missing_ok=True)
-        try:
-            result, reason = traced.run_watched(Watch(packet, pack, until, held_slot, pulse), *argv)
-        finally:
-            for trace in (packet, pack):
-                trace.unlink(missing_ok=True)
+    fetches = (("fetch", *quiet, repository, *(f"+{prefix}*:{_incoming(prefix)}*" for prefix in LEDGER_PREFIXES),
+                f"+{ledger.IDENTITY_REF}*:{_incoming(ledger.IDENTITY_REF)}*"),
+               ("fetch", *quiet, "--depth=1", repository, f"+HEAD:{_incoming(TIP_REF)}"))
+    for turn, argv in enumerate(fetches):
+        packet, pack = traces / f"{TRACE_PACKET}-{turn}", traces / f"{TRACE_PACK}-{turn}"
+        traced = held.tracing({"GIT_TRACE_PACKET": str(packet), "GIT_TRACE_PACKFILE": str(pack)})
+        result, reason = traced.run_watched(Watch(packet, pack, until, held_slot, pulse), *argv)
         if result is None:
             _unlocked(path)
         if result is None or result.returncode != 0:
@@ -810,7 +805,7 @@ class Foreign:
                 row = self.index.read_rows(data, registry).find(entry.key)
                 data = data[row.start:row.end]
             facts = identity.node_facts(self.git, data, entry.entry_id, registry) if data is not None else None
-            return next((node.body for node in facts or () if node.address == address), None)
+            return next((node.body for node in identity.held_once(facts or ()) if node.address == address), None)
         return None
 
 

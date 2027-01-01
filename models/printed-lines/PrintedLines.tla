@@ -8,7 +8,7 @@
 (* commit at most; and a command that follows a landing fetches first.      *)
 (*                                                                          *)
 (* Two routes are followed here from start to end: a folder is declared     *)
-(* (its documents land, then the configuration, then the numbers start),    *)
+(* (it lands in one commit with its documents, then the numbers start),     *)
 (* and provisional numbers become final. The declaration is the first one   *)
 (* or a further one, beside agents' files that name what stood before, or   *)
 (* none. A reader does each act that the line says, or skips them and runs  *)
@@ -76,8 +76,8 @@ Finish(r) ==
     [] r.op = "rebase" -> (IF Stops(r) # {} /\ Broken # "the rebase is not told" THEN <<Say("stage", "ours")>> ELSE <<>>)
                           \o <<Say("finish", "the rebase")>>
 \* The acts that bring one change to main: its commit, then its landing.
-\* The agents' files go with the configuration that they name, and what is left goes in one commit.
-With(what) == CASE what = "conf" -> {"conf", "agents"} [] what = "the rest" -> {"docs", "agents"} [] OTHER -> {what}
+\* The documents and the agents' files go with the configuration, and what is left goes in one commit.
+With(what) == CASE what = "conf" -> {"conf", "docs", "agents"} [] what = "the rest" -> {"docs", "agents"} [] OTHER -> {what}
 Unstaged(r, f) == r[f] = Files /\ (r.op # "rebase" \/ f \notin Tracked(r))
 Waits(r, what) == \E f \in With(what) : Unstaged(r, f)
 Commit(r, what) == IF Waits(r, what) THEN <<Say("commit", what)>> ELSE <<>>
@@ -90,7 +90,6 @@ Acts(r, what) == Finish(r) \o Commit(r, what) \o Landing(r)
 OnMain(r) == r.further \/ r.conf = Known \/ Broken = "the agents before a landing"
 Declared(r) ==
   IF r.agents # None /\ ~r.fresh /\ OnMain(r) THEN Line(<<>>, FALSE, "setup agents")
-  ELSE IF r.docs # Known /\ r.conf = Files /\ Broken # "one commit for both" THEN Line(Acts(r, "docs"), TRUE, "init")
   ELSE IF r.conf # Known THEN Line(Acts(r, "conf"), TRUE, "init")
   ELSE IF ~r.ledger THEN Line(<<>>, FALSE, "converge")
   ELSE IF ~r.numbered THEN Line(<<>>, FALSE, "adopt --plan")
@@ -119,9 +118,8 @@ Init ==
 (* THE READER *)
 \* Where a commit made here stands at once.
 Made == IF Branch = "main" /\ ~Remote THEN Known ELSE Here
-\* The commit hook refuses a document that has no number in a tree that declares its folder.
-HookPasses(what) == "docs" \in With(what) => s.conf = Files \/ s.numbered
-Together(what) == what = "conf" /\ s.docs # Known /\ Broken = "one commit for both"
+\* The commit hook refuses a document that has no number, but in a change that declares its folder.
+HookPasses(what) == "docs" \in With(what) /\ s.docs = Files => s.conf # Known \/ s.numbered
 Holds(what) == [r \in DOMAIN s |-> IF r \in With(what) /\ s[r] = Files THEN Made ELSE s[r]]
 Moved(to) == [r \in DOMAIN s |-> IF r \in Places /\ s[r] = Here THEN to ELSE s[r]]
 
@@ -136,7 +134,7 @@ Do ==
      \/ a.act = "stage" /\ Done([r \in DOMAIN s |-> IF r \in Stops(s) THEN Staged ELSE s[r]], {})
      \/ a.act = "finish" /\ (s.op = "rebase" => Stops(s) = {})
         /\ Done([r \in DOMAIN s |-> IF r = "op" THEN "none" ELSE IF r \in Places /\ s[r] = Staged THEN Made ELSE s[r]], {})
-     \/ a.act = "commit" /\ Broken # "no file is named" /\ s.op = "none" /\ HookPasses(a.on) /\ ~Together(a.on)
+     \/ a.act = "commit" /\ Broken # "no file is named" /\ s.op = "none" /\ HookPasses(a.on)
         /\ Done(Holds(a.on), {})
      \/ a.act = "commit" /\ Broken = "no file is named" /\ HookPasses(a.on)
         /\ Done([Holds(a.on) EXCEPT !.op = "none", !.other = "clean"],

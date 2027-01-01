@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from support.asked import question
 from support.world import local_repo_with, write_lf
 
 CONFIG = """\
@@ -26,7 +27,7 @@ SHARD = "docs/decisions/shard.md"
 def test_only_the_heading_that_mint_writes_states_the_id_of_a_pending_entry(world):
     # refs: AC-30
     """DEC-1 is minted and its file renamed before any commit, so it is pending. A file that cites it on its first line
-    is another document: its `next:` is its adoption, and never the relink that would bind it as DEC-1."""
+    is another document: its `next:` asks whether it is a record, and never the relink that would bind it as DEC-1."""
     repo = local_repo_with(world, {}, CONFIG)
     minted = world.tessr(repo, "mint", "decisions", "Shard", "--json").json()
     assert minted["id"] == "DEC-1", minted
@@ -39,4 +40,4 @@ def test_only_the_heading_that_mint_writes_states_the_id_of_a_pending_entry(worl
         judged = world.tessr(repo, "check", "--tree", "staged", "--json").json()["errors"]
         [nexts[first]] = [error["next"] for error in judged
                           if (error["code"], error["location"]) == ("E-ENTRY-UNREGISTERED", SHARD)]
-    assert nexts == {lines[0]: f"tessr relink DEC-1 {SHARD}", **{line: f"tessr adopt {SHARD} --plan" for line in lines[1:]}}
+    assert nexts == {lines[0]: f"tessr relink DEC-1 {SHARD}", **{line: question("decisions", SHARD, "shard.md") for line in lines[1:]}}

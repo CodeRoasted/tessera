@@ -10,6 +10,7 @@ import json
 
 import pytest
 
+from support.asked import question
 from support.coins import HERS, KINDS, Clone, Coins, local, place, refusal, storage, told
 from tessr.engine.service import MintRequest
 
@@ -108,7 +109,7 @@ def test_a_template_filled_in_and_copied_again_asks_only_for_the_copys_number(wo
     a.save("the blank, copied again")
     found = a.found()
     assert ([(code, printed) for code, _, printed in found], a.answer().get("retitled", [])) == (
-        [("E-ENTRY-UNREGISTERED", "tessr adopt docs/coins/again.md --plan")], [])
+        [("E-ENTRY-UNREGISTERED", question("coins", "docs/coins/again.md", "again.md"))], [])
     assert a.ends(3) == {3: ("docs/coins/one.md", "Filled")}
 
 

@@ -111,9 +111,13 @@ def translate(pattern: str) -> str | None:
     return "".join(out)
 
 
+MARKS = "*?[\\"
+"""The characters that a pattern reads otherwise than as themselves."""
+
+
 def literal(locator: str) -> str:
     """The pattern that matches `locator` alone: each character a pattern reads otherwise escaped."""
-    return "".join(f"\\{char}" if char in "*?[\\" else char for char in locator)
+    return "".join(f"\\{char}" if char in MARKS else char for char in locator)
 
 
 def check(pattern: str) -> str | None:

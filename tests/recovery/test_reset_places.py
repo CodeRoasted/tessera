@@ -312,12 +312,14 @@ def test_a_row_keyed_by_its_text_is_released_whatever_digits_it_holds(world):
 def test_a_number_kept_by_chance_is_said_in_the_plan_and_ended_by_retire(world):
     # refs: AC-637, ADR-13.2, RUL-53
     remote, author, old = stale(world)
-    write_lf(author / "docs/adr/chapter-3.md", "# A chapter\n")
-    (author / "docs/adr/4").mkdir()
-    write_lf(author / "docs/adr/4/notes.md", "# Notes\n")
-    for number, path in ((3, "chapter-3.md"), (4, "4/notes.md")):
-        assert f"DEC-{number}" in ok(world, author, "adopt", f"docs/adr/{path}").out
+    for number, name in ((3, "loose"), (4, "more")):
+        write_lf(author / f"docs/adr/{name}.md", f"# {name}\n\nThe text of {name}, which no other file holds.\n")
+        assert f"DEC-{number}" in ok(world, author, "adopt", f"docs/adr/{name}.md").out
     land(world, author, "Two files adopted by mistake")
+    (author / "docs/adr/4").mkdir()
+    for name, path in (("loose", "chapter-3.md"), ("more", "4/notes.md")):
+        world.git(author, "mv", f"docs/adr/{name}.md", f"docs/adr/{path}")
+    land(world, author, "Moved to names that hold their numbers by chance")
     for repo in (cloned(world, remote, "fresh"), old):
         lines = printed(world, repo)
         keeps(lines, "DEC-1", "DEC-2", "DEC-3", "DEC-4")

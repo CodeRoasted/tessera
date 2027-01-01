@@ -1,6 +1,5 @@
 """The ignore list (ADR-11): AC-122. A finding the project judges a false positive is ignored by name in
-`.tessera/ignore.toml`: the entries that apply are the default branch's list intersected with the judged tree's, or the
-judged tree's own when only the list differs from the default branch; an entry of the judged tree's list beyond its
+`.tessera/ignore.toml`, the judged tree's own list; an entry of the judged tree's list beyond its
 findings is stale, under `--changed` too where the change makes it so; nothing else silences `check`."""
 
 from __future__ import annotations
@@ -9,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.check import located, shim, stamp_block
+from support.check import located, shim
 from support.identity import DEC_DOC
 from support.world import FORMS_REGISTRIES, local_repo_with, padded_storage, run_bounded, strict_policy, write_lf
 
@@ -49,7 +48,7 @@ def test_ac122_an_entry_on_the_default_branch_ignores_its_one_finding(world):
     assert ignored == [f"ignored[E-CITE-UNKNOWN]: {QUOTED_AT}: DEC-41 was never allocated in registry dec; "
                        f"reason: {REASON}"], judged.out
     payload = world.tessr(repo, "check", "--tree", "default", "--json").json()
-    assert payload["errors"] == [] and payload["exit"] == 0 and payload["ignore_list"] == "intersection", payload
+    assert payload["errors"] == [] and payload["exit"] == 0 and "ignore_list" not in payload, payload
     assert [(item["code"], item["location"], item["reason"]) for item in payload["ignored"]] == \
         [("E-CITE-UNKNOWN", QUOTED_AT, REASON)], payload["ignored"]
 
@@ -79,8 +78,6 @@ def branch_commit(world, repo: Path, files: dict[str, str | None], message: str)
 
 FIXED = "# History\n\nThe former project's numbering is gone.\n"
 OTHER = "docs/other.md"
-OTHER_TEXT = "# Other\n\nIt also quotes DEC-52.\n"
-OTHER_AT = f"{OTHER}:3:{OTHER_TEXT.splitlines()[2].index('DEC-52') + 1}"
 OTHER_ENTRY = f"""
 [[ignore]]
 code = "E-CITE-UNKNOWN"
@@ -88,35 +85,6 @@ path = "{OTHER}"
 address = "DEC-52"
 reason = "Another quotation."
 """
-ENTRY_APPLIES = ("an item applies once it is on the default branch, and only to a finding already there: fix a "
-                 "finding your change brings at its line (a code span or a quotation for a citation), or land the "
-                 "item alone if the finding is on the default branch")
-
-
-def brought_with_its_entry(world) -> tuple[Path, str, str]:
-    """A branch commit that brings a new finding, `DEC-52` quoted in `docs/other.md`, with an entry for it; and one
-    that brings the same finding without the entry."""
-    repo = history_repo(world)
-    bare = branch_commit(world, repo, {OTHER: OTHER_TEXT}, "a new quotation, no entry")
-    entered = branch_commit(world, repo, {OTHER: OTHER_TEXT, LIST_FILE: LISTED + OTHER_ENTRY},
-                            "a new quotation and its entry")
-    return repo, bare, entered
-
-
-def test_ac122_an_entry_for_a_finding_the_change_brings_ignores_nothing_and_its_next_says_why(world):
-    repo, bare, entered = brought_with_its_entry(world)
-    without = world.tessr(repo, "check", "--tree", bare, "--json").json()["errors"]
-    refused = world.tessr(repo, "check", "--tree", entered, "--json")
-    errors = refused.json()["errors"]
-    assert (refused.code, [(error["code"], error["location"]) for error in errors]) == (
-        1, [("E-CITE-UNKNOWN", OTHER_AT)]), refused.out
-    assert errors[0]["next"] != without[0]["next"], "the entry the branch holds changes the finding's next"
-
-
-def test_ac122_the_next_of_a_finding_the_change_brings_as_the_contract_writes_it(world):
-    repo, _, entered = brought_with_its_entry(world)
-    refused = world.tessr(repo, "check", "--tree", entered)
-    assert f"  next: {ENTRY_APPLIES}" in refused.err.splitlines(), refused.err
 
 
 def test_ac122_a_branch_that_fixes_the_finding_drops_its_entry(world):
@@ -143,59 +111,6 @@ def test_ac122_a_branch_that_drops_the_entry_keeps_the_finding_red(world):
     dropped = branch_commit(world, repo, {LIST_FILE: None}, "drop the entry alone")
     judged = world.tessr(repo, "check", "--tree", dropped)
     assert (judged.code, located(judged)) == (1, [("E-CITE-UNKNOWN", QUOTED_AT)]), judged.err
-
-
-def test_ac122_a_list_only_change_is_judged_with_its_own_list(world):
-    repo = history_repo(world)
-    write_lf(repo / OTHER, OTHER_TEXT)
-    world.commit_all(repo, "a second quotation, no entry")
-    added = branch_commit(world, repo, {LIST_FILE: LISTED + OTHER_ENTRY}, "ignore the second quotation")
-    judged = world.tessr(repo, "check", "--verbose", "--tree", added)
-    assert (judged.code, judged.err) == (0, ""), judged.err
-    status = [line for line in world.tessr(repo, "status").out.splitlines() if line.startswith("configuration: ")]
-    assert len(status) == 1 and stamp_block(judged.out).configuration == (
-        f"{status[0]}; your working tree differs (.tessera/ignore.toml); ignore list: commit (only the list differs "
-        "from the default branch)"), (status, judged.out)
-    payload = world.tessr(repo, "check", "--tree", added, "--json").json()
-    assert payload["ignore_list"] == "tree" and [item["location"] for item in payload["ignored"]] == \
-        [QUOTED_AT, OTHER_AT], payload
-    default = world.tessr(repo, "check", "--tree", "default", "--json").json()
-    assert default["ignore_list"] == "intersection", default
-    mixed = branch_commit(world, repo, {LIST_FILE: LISTED + OTHER_ENTRY, "docs/notes.md": "# Notes\n"},
-                          "ignore the second quotation beside another change")
-    refused = world.tessr(repo, "check", "--tree", mixed)
-    assert (refused.code, located(refused)) == (1, [("E-CITE-UNKNOWN", OTHER_AT)]), refused.err
-    assert f"  next: {ENTRY_APPLIES}" in refused.err.splitlines(), refused.err
-    payload = world.tessr(repo, "check", "--tree", mixed, "--json").json()
-    assert payload["ignore_list"] == "intersection", payload
-    world.git(repo, "checkout", "-q", "main")
-    write_lf(repo / LIST_FILE, LISTED + OTHER_ENTRY)
-    write_lf(repo / "scratch.md", "# Scratch\n")
-    beside = world.tessr(repo, "check", "--json").json()
-    assert (beside["exit"], beside["ignore_list"]) == (0, "tree"), \
-        ("an untracked file nothing reads changes neither the stamp nor the list (UG-7.3)", beside)
-    (repo / "scratch.md").unlink()
-    alone = world.tessr(repo, "check", "--json").json()
-    assert (alone["exit"], alone["ignore_list"]) == (0, "tree"), alone
-    assert beside["coordinate"] == alone["coordinate"], (beside["coordinate"], alone["coordinate"])
-    write_lf(repo / "docs/dec/DEC-9.md", "# DEC-9 — A draft\n")
-    drafted = world.tessr(repo, "check", "--json").json()
-    assert drafted["ignore_list"] == "intersection" and drafted["coordinate"] != alone["coordinate"], \
-        ("an untracked candidate of a Registry's storage changes the stamp and the list", drafted)
-    assert OTHER_AT in [error["location"] for error in drafted["errors"]], drafted["errors"]
-
-
-def test_ac122_a_tree_equal_to_the_default_branch_is_no_list_only_change(world):
-    """The staged tree equal to the default branch's commit, `0 paths differ`, its list the default branch's own: no
-    list-only change, so no `; ignore list:` clause and `ignore_list` `"intersection"`."""
-    repo = history_repo(world)
-    judged = world.tessr(repo, "check", "--verbose", "--tree", "staged")
-    assert (judged.code, judged.err) == (0, ""), judged.err
-    block = stamp_block(judged.out)
-    assert block.coordinate.endswith(", 0 paths differ"), block.coordinate
-    assert block.configuration is not None and "; ignore list:" not in block.configuration, block.configuration
-    payload = world.tessr(repo, "check", "--tree", "staged", "--json").json()
-    assert payload["ignore_list"] == "intersection", payload
 
 
 def test_ac122_a_list_only_entry_matching_nothing_is_stale(world):

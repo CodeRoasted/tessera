@@ -536,7 +536,7 @@ def test_ac275_the_plan_names_the_numbers_a_stated_number_makes_the_counter_skip
 
 # -- AC-275: the plan -----------------------------------------------------------------------------------------------
 
-PLAN_KEYS = {"grants", "gaps", "relinks", "landing", "acts", "refused", "moves", "removed", "deleted_lines", "rewrites", "links",
+PLAN_KEYS = {"grants", "gaps", "relinks", "acts", "refused", "moves", "removed", "deleted_lines", "rewrites", "links",
              "days", "stale", "heads", "above", "claim", "digest", "fetch", "configuration"}
 """The plan's keys: each grant, rewrite and record it would make, the drafted acts it would record and the findings
 that keep them back (ADR-34.2.9), the heads it read, the numbers the default branch states above the ledgers it
@@ -780,7 +780,8 @@ def test_ac277_a_text_keyed_row_an_adopt_line_names_is_a_draft_in_every_clone(wo
     world.git(a, "add", "-A")
     plain = notes_findings(a, "staged")
     assert len(plain) == 2 and plain[0].startswith("tessr: error[E-ENTRY-UNREGISTERED]: docs/notes.md:5:"), plain
-    assert plain[1] == "  next: tessr adopt docs/notes.md#quokka --plan", plain
+    assert plain[1] == ("  next: if it is a record of notes: tessr adopt docs/notes.md#quokka --plan; if it is not: move "
+                        'it to a table without the column "Term"'), plain
 
 
 NOTICE = "tessr: notice[draft]: branch drafts holds {} {}; a draft lands only through tessr sync"
@@ -929,14 +930,14 @@ def test_ac275_an_unreachable_remote_or_a_regressed_ledger_grants_nothing(world)
 
 
 def test_ac275_a_taken_final_path_is_found_before_the_push_and_no_later_draft_or_registry_is_granted(world):
-    """The final path of `DEC-draft-<a6>-1`, `docs/adr/DEC-2.md`, is held by another file; the moves file lists
+    """The final path of `DEC-draft-<a6>-1`, `docs/adr/DEC-2.md`, is held by a folder; the moves file lists
     `DEC-draft-<a6>-1` and `CHORE-draft-<a6>-2`. `adr`'s Ledger head is unchanged, so `DEC-draft-<a6>-3` is not
     granted, and `tasks`, whose key sorts after `adr`, is not tried; no moves-file line is deleted."""
     built = drafted(world)
     world, a, remote = built.world, built.a, built.remote
     write_lf(a / "docs/plan.md", f"# Plan\n\nSee {built.d1}.\n")
     write_lf(a / MOVES, f"draft\t{built.d1}\ndraft\t{built.t2}\n")
-    write_lf(a / "docs/adr/DEC-2.md", "# Another file\n")
+    (a / "docs/adr/DEC-2.md").mkdir()
     adr_before, heads, before = built.head(ADR), world.remote_refs(remote), files_of(a)
     result = world.tessr(a, "sync", "--json")
     refused(result, "E-SYNC-CONFLICT")
@@ -944,7 +945,7 @@ def test_ac275_a_taken_final_path_is_found_before_the_push_and_no_later_draft_or
     assert world.remote_refs(remote) == heads, "a refusal found before adr's commit was pushed moved a Ledger head"
     assert files_of(a) == before, "the refused sync wrote the working tree"
 
-    (a / "docs/adr/DEC-2.md").unlink()
+    (a / "docs/adr/DEC-2.md").rmdir()
     again = world.tessr(a, "sync", "--json")
     assert again.code == 0, again.out
     assert granted(again) == [(built.d1, "DEC-2"), (built.d3, "DEC-3"), (built.t2, "CHORE-2")], again.out

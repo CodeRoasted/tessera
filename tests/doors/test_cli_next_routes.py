@@ -123,8 +123,15 @@ def test_a_deleted_document_the_default_branch_binds_offers_its_drafted_retireme
     assert "notice[draft]" in passed.out + passed.err, passed.out + passed.err
 
 
-def test_a_branch_behind_the_default_branchs_relocation_is_told_to_merge_it_and_the_merge_passes(world,
-                                                                                                        tmp_path):
+def changed(result) -> dict[str, list[str]]:
+    """What the configuration line of `result` says the tree changes."""
+    configuration = result.json()["configuration"]
+    return {verb: configuration[verb] for verb in ("declares", "redeclares", "edits", "removes", "relocates", "reforms",
+                                                   "changes", "loosens") if configuration.get(verb)}
+
+
+def test_a_branch_behind_the_default_branchs_relocation_is_judged_alone_and_the_merge_passes(world, tmp_path):
+    # refs: ADR-8.2, AC-681
     _, a = two_registries(world)
     world.git(a, "checkout", "-q", "-b", "behind")
     world.git(a, "checkout", "-q", "main")
@@ -136,17 +143,15 @@ def test_a_branch_behind_the_default_branchs_relocation_is_told_to_merge_it_and_
     ok(world.tessr(a, "setup", "converge"), "converge the relocation")
     world.git(a, "checkout", "-q", "behind")
     write_lf(toml, toml.read_text("utf-8").replace('title = "Decisions"', 'title = "Choices"'))
-    refused = world.tessr(a, "check")
-    assert refused.code == 1 and "error[E-CHECK-RELOCATE]" in refused.out + refused.err, refused.out + refused.err
-    [line] = [text for text in nexts(refused) if "behind" in text]
-    assert pasted(line) == ("this branch is behind origin/main, which relocated the storage of notes: merge it first: "
-                            "git merge origin/main"), line
+    edits = {"edits": ["adr"]}
+    assert changed(ok(world.tessr(a, "check", "--json"), "the title, on the branch's own base")) == edits
     world.git(a, "commit", "-qam", "retitle adr")
-    run(world, a, f"{after(line, 'merge it first')} -q --no-edit", tmp_path)
-    ok(world.tessr(a, "check"), "the branch, merged, changes the title alone")
+    run(world, a, "git merge -q --no-edit origin/main", tmp_path)
+    assert changed(ok(world.tessr(a, "check", "--json"), "the branch, merged, changes the title alone")) == edits
 
 
-def test_a_branch_behind_the_default_branch_that_relocates_on_its_own_is_told_to_split_it(world):
+def test_a_branch_behind_the_default_branch_relocates_and_retitles_in_one_commit(world, tmp_path):
+    # refs: ADR-8.2, AC-125
     _, a = two_registries(world)
     world.git(a, "checkout", "-q", "-b", "own")
     world.git(a, "checkout", "-q", "main")
@@ -158,10 +163,11 @@ def test_a_branch_behind_the_default_branch_that_relocates_on_its_own_is_told_to
     toml = a / ".tessera/registries.toml"
     write_lf(toml, toml.read_text("utf-8").replace('path = "docs/notes"', 'path = "docs/n2"')
              .replace('title = "Decisions"', 'title = "Choices"'))
-    refused = world.tessr(a, "check")
-    assert refused.code == 1 and "error[E-CHECK-RELOCATE]" in refused.out + refused.err, refused.out + refused.err
-    [line] = [text for text in nexts(refused) if "relocation of notes" in text]
-    assert pasted(line).startswith("land the relocation of notes alone on main"), line
+    both = {"edits": ["adr"], "relocates": ["notes"]}
+    assert changed(ok(world.tessr(a, "check", "--json"), "both, on the branch's own base")) == both
+    world.git(a, "commit", "-qam", "relocate notes, retitle adr")
+    run(world, a, "git merge -q --no-edit origin/main", tmp_path)
+    assert changed(ok(world.tessr(a, "check", "--json"), "the branch, merged")) == both
 
 
 def test_a_released_names_brief_reads_the_entry_it_named(world, tmp_path):

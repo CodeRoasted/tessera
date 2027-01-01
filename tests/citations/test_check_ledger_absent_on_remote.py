@@ -382,13 +382,12 @@ def test_ac391_status_counts_the_debt_check_lists_once_its_fetch_finds_no_ledger
     listed = world.tessr(clone, "check", "--tree", "default", "--debt", "--json")
     assert (listed.code, len(listed.json()["debt"])) == (0, 1), f"check lists one debt finding:\n{listed.out}"
     shown = world.tessr(clone, "status", "--color=never")
-    assert (shown.code, debt_lines(shown.out)) == (0, ["debt: 1 finding in 1 file (+0 since adoption)"]), \
+    assert (shown.code, debt_lines(shown.out)) == (0, ["debt: 1 finding in 1 file"]), \
         f"status counts the finding check lists, judged with the projection its own fetch reads:\n{shown.out}"
     assert counter_row(shown.out)[:3] == ["ercs", "ERC", "721"] and PROJECTED_LINE in shown.out.splitlines(), \
         f"the counter beside the count reads the same projection:\n{shown.out}"
     payload = world.tessr(clone, "status", "--json").json()["debt"]
-    assert payload["by_file"] == [{"path": "ERCS/erc-721.md", "findings": 1, "adopted": payload["commit"],
-                                   "at_adoption": 1, "unknown": None}], f"by_file:\n  actual: {payload['by_file']!r}"
+    assert payload["by_file"] == [{"path": "ERCS/erc-721.md", "findings": 1}], f"by_file:\n  actual: {payload['by_file']!r}"
 
 
 UNKNOWN_DEBT = ("debt: 1 file listed, findings unknown (tessr check --tree default cannot judge the default branch's "
@@ -433,5 +432,5 @@ def test_ac391_debt_growth_reads_the_base_with_the_projection_the_runs_fetch_rea
     assert judged.code == 0, f"exit {judged.code}:\n{judged.out}{judged.err}"
     assert judged.json()["fetched"] == "run", f"the run fetched, so its judgement is the projection's:\n{judged.out}"
     grown = judged.json()["debt_grown"]["files"]
-    assert grown == [{"path": "ERCS/erc-721.md", "added": 1, "before": 1, "after": 2}], \
+    assert grown == [{"path": "ERCS/erc-721.md", "line": 5, "added": 1, "before": 1, "after": 2}], \
         f"the base holds ERC-791 as debt, judged with the same projection, so one finding is added:\n  actual: {grown!r}"

@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import exclusion, loosened, no_record, question, told
+from support.caused import ignoring, item
 from support.fixing import offered
 from support.check import (FIXTURE, NEXT_FETCH, TOKENS_REGISTRIES, located, offline, shim, stale_clone, stamp_block,
                            token_repo)
@@ -110,8 +112,8 @@ def test_ac68_the_token(world):
     assert rewritten == sorted(tuple(row) for row in rows if row[3].startswith("DEC-1.options.")), rewritten
     world.write_config(repo, TOKENS_REGISTRIES, remote="")
     text = (repo / "docs/dec/DEC-1.md").read_text("utf-8")
-    write_lf(repo / "docs/dec/DEC-1.md", text.replace("## Context", "## Background"))
-    world.commit_all(repo, "rename the cited Context section")
+    write_lf(repo / "docs/dec/DEC-1.md", text.replace("## Context", "## Background\n\n### Context"))
+    world.commit_all(repo, "the cited section Context goes under a new one")
     fixed = world.tessr(repo, "fix", "--plan", "--json")
     assert fixed.code == 1, fixed.out
     stale = sorted((*error["location"].split(":"), error["found"]) for error in offered(world, repo)
@@ -491,12 +493,13 @@ def test_ac70_one_verdict_per_citation(world):
     world.commit_all(repo, "4.1 rewritten")
     one_verdict(check(world, repo, "--tree", "HEAD"))
     stale = fixture(world, "stale")
-    write_lf(stale / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome"))
-    world.commit_all(stale, "rename Decision")
-    renamed = check(world, stale, "--tree", "HEAD")
-    assert located(renamed) == [("E-CITE-STALE", "docs/plan.md:5:6")], renamed.err
-    one_verdict(renamed)
+    write_lf(stale / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome\n\n### Decision"))
+    world.commit_all(stale, "Decision goes under a new section")
+    moved = check(world, stale, "--tree", "HEAD")
+    assert located(moved) == [("E-CITE-STALE", "docs/plan.md:5:6")], moved.err
+    one_verdict(moved)
     unbound = fixture(world, "unbound")
+    world.git(unbound, "switch", "-q", "-c", "work")
     world.git(unbound, "mv", "docs/dec/DEC-3.md", "docs/dec/moved.md")
     write_lf(unbound / "docs/dec/moved.md", DEC_DOC + "\nEdited in the same step.\n")
     world.commit_all(unbound, "move and edit the cited DEC")
@@ -522,10 +525,11 @@ def test_a_moved_and_edited_entry_offers_relink_and_retire(world):
             "to restore it: put docs/dec/DEC-3.md back; to bind it to another file: tessr relink DEC-3 docs/dec/moved.md; "
             "to end it, drafted, if it is superseded: tessr retire DEC-3 --by <its successor>; if it is withdrawn for "
             "good: tessr retire DEC-3 --force",
-        ("E-ENTRY-UNREGISTERED", "docs/dec/moved.md"):
-            "if it is that entry: tessr relink DEC-3 docs/dec/moved.md; if it is a new document: tessr adopt "
-            "docs/dec/moved.md --plan",
     }, result.out
+    assert told(result.json()) == [
+        ("docs/dec/moved.md",
+         "if it is that entry: tessr relink DEC-3 docs/dec/moved.md; if it is a new document: tessr adopt "
+         "docs/dec/moved.md --plan" + no_record("dec", "moved.md", refused=False))], result.out
 
 
 def test_a_deleted_entry_offers_retire(world):
@@ -541,45 +545,47 @@ def test_a_deleted_entry_offers_retire(world):
 
 
 def test_an_unregistered_candidate_offers_relink_to_the_unbound_entries_of_its_registry(world):
-    """AC-30: `adopt` alone only in a registry holding no unbound entry, or for a name stating a number no unbound entry
-    has, or relink alone for a name stating the unbound entry's number; else the choice between the two, beside one
-    unbound entry or several."""
+    """AC-30: `adopt` alone only for a name stating a number no unbound entry has, or relink alone for a name stating the
+    unbound entry's number; else, beside one unbound entry of its registry or several, the choice between the two and the
+    exclusion, and with none the question of a file with no number."""
     repo = local_repo_with(world, {"docs/dec/DEC-3.md": DEC_DOC, "docs/dec/DEC-4.md": "# DEC-4\n",
                                    "docs/spec/SPEC-1.md": SPEC_DOC}, name="adoptable")
+    world.git(repo, "switch", "-q", "-c", "work")
     write_lf(repo / "docs/dec/draft.md", "# A draft\n")
     world.commit_all(repo, "nothing unbound")
-    assert nexts(check(world, repo, "--tree", "HEAD", "--json"))[("E-ENTRY-UNREGISTERED", "docs/dec/draft.md")] \
-        == "tessr adopt docs/dec/draft.md --plan"
+    asks = question("dec", "docs/dec/draft.md", "draft.md")
+    assert nexts(check(world, repo, "--tree", "HEAD", "--json")) == {("E-ENTRY-UNREGISTERED", "docs/dec/draft.md"): asks}
     world.git(repo, "rm", "-q", "docs/spec/SPEC-1.md")
     world.commit_all(repo, "an unbound entry in another registry")
     other = nexts(check(world, repo, "--tree", "HEAD", "--json"))
-    assert other[("E-ENTRY-UNREGISTERED", "docs/dec/draft.md")] == "tessr adopt docs/dec/draft.md --plan", other
+    assert other[("E-ENTRY-UNREGISTERED", "docs/dec/draft.md")] == asks, other
     world.git(repo, "rm", "-q", "docs/dec/DEC-3.md", "docs/dec/DEC-4.md")
     world.commit_all(repo, "two unbound entries in its registry")
     two = nexts(check(world, repo, "--tree", "HEAD", "--json"))
     assert two[("E-ENTRY-UNREGISTERED", "docs/dec/draft.md")] == (
         "if it is one of the unbound entries DEC-3, DEC-4: tessr relink <its id> docs/dec/draft.md; if it is a new "
-        "document: tessr adopt docs/dec/draft.md --plan"), two
+        "document: tessr adopt docs/dec/draft.md --plan" + no_record("dec", "draft.md")), two
     write_lf(repo / "docs/dec/DEC-4.md", "# DEC-4\n")
     write_lf(repo / "docs/dec/DEC-9.md", "# DEC-9\n")
     world.commit_all(repo, "one unbound entry; a candidate naming another number")
     one = nexts(check(world, repo, "--tree", "HEAD", "--json"))
     assert one[("E-ENTRY-UNREGISTERED", "docs/dec/draft.md")] == (
         "if it is that entry: tessr relink DEC-3 docs/dec/draft.md; if it is a new document: tessr adopt "
-        "docs/dec/draft.md --plan"), one
+        "docs/dec/draft.md --plan" + no_record("dec", "draft.md")), one
     assert one[("E-ENTRY-UNREGISTERED", "docs/dec/DEC-9.md")] == "tessr adopt docs/dec/DEC-9.md --plan", \
         "relink refuses a name the template numbers with another number (E-RELINK-TARGET)"
 
 
 def test_a_new_file_beside_one_unbound_entry_is_never_told_to_relink_alone(world):
-    """AC-30: beside one unbound `SPEC-9`, a new `docs/spec/limits.md`, whose name states no number, is offered relink
-    or adopt; `docs/spec/SPEC-9-limits.md`, whose name states 9 under the template `{PREFIX}-{n}-{title}.md`, keeps
+    """AC-30: beside one unbound `SPEC-9`, a new `docs/spec/limits.md`, whose name states no number, is offered relink,
+    adopt or the exclusion; `docs/spec/SPEC-9-limits.md`, whose name states 9 under the template `{PREFIX}-{n}-{title}.md`, keeps
     relink alone: the name is the evidence."""
     template = 'file_name = "{PREFIX}-{n}-{title}.md"\n'
     titled = FORMS_REGISTRIES.replace('path = "docs/spec"\n', 'path = "docs/spec"\n' + template)
     assert titled != FORMS_REGISTRIES
     repo = local_repo_with(world, {"docs/spec/SPEC-9-first.md": SPEC_DOC}, titled, name="limits")
     assert world.tessr(repo, "resolve", "SPEC-9", "--json").json()["path"] == "docs/spec/SPEC-9-first.md", "the premise"
+    world.git(repo, "switch", "-q", "-c", "work")
     write_lf(repo / "docs/spec/limits.md", SPEC_DOC)
     write_lf(repo / "docs/spec/SPEC-9-limits.md", SPEC_DOC)
     world.git(repo, "rm", "-q", "docs/spec/SPEC-9-first.md")
@@ -587,7 +593,7 @@ def test_a_new_file_beside_one_unbound_entry_is_never_told_to_relink_alone(world
     found = nexts(check(world, repo, "--tree", "HEAD", "--json"))
     assert {location: text for (code, location), text in found.items() if code == "E-ENTRY-UNREGISTERED"} == {
         "docs/spec/limits.md": "if it is that entry: tessr relink SPEC-9 docs/spec/limits.md; if it is a new document: "
-                               "tessr adopt docs/spec/limits.md --plan",
+                               "tessr adopt docs/spec/limits.md --plan" + no_record("spec", "limits.md"),
         "docs/spec/SPEC-9-limits.md": "tessr relink SPEC-9 docs/spec/SPEC-9-limits.md"}, found
 
 
@@ -606,10 +612,7 @@ def arms_main(world) -> Path:
 def every_arm_commit(world) -> tuple[Path, str]:
     repo = arms_main(world)
     world.git(repo, "checkout", "-q", "-b", "defects")
-    config = (repo / ".tessera/registries.toml").read_text("utf-8")
-    assert config.count('[registries.dec]\nprefix = "DEC"\n') == 1, config
-    write_lf(repo / ".tessera/registries.toml",
-             config.replace('[registries.dec]\nprefix = "DEC"\n', '[registries.dec]\nprefix = "DEC"\nmax_age = 30\n', 1))
+    write_lf(repo / ".tessera/ignore.toml", ignoring(item("E-CHECK-SHALLOW", "docs/plan.md")))
     world.git(repo, "rm", "-q", "docs/dec/DEC-3.md")
     write_lf(repo / "docs/spec/SPEC-2.md", LABEL_DOC)
     (repo / "docs/dec").mkdir(exist_ok=True)
@@ -623,7 +626,7 @@ def test_ac71_one_run_every_arm(world):
     repo, rev = every_arm_commit(world)
     result = check(world, repo, "--verbose", "--tree", rev)
     assert (result.code, located(result)) == (1, [
-        ("E-CONFIG-SEMANTIC", ".tessera/registries.toml#registries.dec.max_age"),
+        ("E-IGNORE-CODE", ".tessera/ignore.toml#ignore[0].code"),
         ("E-ENTRY-UNBOUND", "docs/dec/DEC-3.md"),
         ("E-ENTRY-UNREGISTERED", "docs/dec/draft.md"),
         ("E-CITE-IDENTITY", "docs/plan.md:3:5"),
@@ -665,16 +668,27 @@ def test_ac71_a_clean_commit_prints_only_the_stamp_block(world):
                          f"  dec {ledgers['dec']}\n  spec {ledgers['spec']}\n"), clean.out
 
 
-def test_ac71_a_run_stopped_after_c1_stamps_no_configuration_and_no_ledger(world):
-    """A configuration syntax error stops the run after C1: the stamp is the coordinate and `ledgers: none read`,
-    with no `configuration:` line, after the `not run:` line that says why."""
+def with_max_age(text: str) -> str:
+    return text.replace('[registries.dec]\nprefix = "DEC"\n', '[registries.dec]\nprefix = "DEC"\nmax_age = 30\n')
+
+
+@pytest.mark.parametrize("broken_by, code", [
+    pytest.param(lambda text: "schema = 15\n[project\n", "E-CONFIG-SYNTAX", id="syntax"),
+    pytest.param(with_max_age, "E-CONFIG-SEMANTIC", id="max-age"),
+    pytest.param(lambda text: text + "\n[mcp]\nclients = []\nmax_results = 0\n", "E-CONFIG-SCHEMA", id="mcp")])
+def test_ac71_a_run_stopped_after_c1_stamps_no_configuration_and_no_ledger(world, broken_by, code):
+    """Any defect of the configuration stops the run after C1, a dangling citation beside it not judged: the stamp is the
+    coordinate and `ledgers: none read`, with no `configuration:` line, after the `not run:` line that says why."""
     repo = arms_main(world)
     world.git(repo, "checkout", "-q", "-b", "broken")
-    write_lf(repo / ".tessera/registries.toml", "schema = 15\n[project\n")
-    broken = world.commit_all(repo, "a configuration syntax error")
+    whole = (repo / ".tessera/registries.toml").read_text("utf-8")
+    assert broken_by(whole) != whole
+    write_lf(repo / ".tessera/registries.toml", broken_by(whole))
+    write_lf(repo / "docs/plan.md", PLAN + "See DEC-77.\n")
+    broken = world.commit_all(repo, "a defect of the configuration beside a dangling citation")
     stopped = check(world, repo, "--tree", broken, "--json")
     assert stopped.code == 1 and stopped.json()["arms_run"] == ["C1"], stopped.out
-    assert [code for code, _ in payload_errors(stopped)] == ["E-CONFIG-SYNTAX"], stopped.out
+    assert [code for code, _ in payload_errors(stopped)] == [code], stopped.out
     short = check(world, repo, "--tree", broken)
     assert short.out.endswith(f"\nstamp: commit {broken[:12]} · ledgers none read\n"), short.out
     human = check(world, repo, "--tree", broken, "--verbose")
@@ -1263,8 +1277,10 @@ UNDECIDED_PREFIX = ("refs/tessera/fetched/origin/old", {
 FLOOR_NEXT = ("rename docs/notes/NOTE-1.md to a name stating no number and land it, then converge and adopt the renamed "
               "file: tessr setup converge && tessr adopt <renamed file> --plan")
 """The floor's `next:` (AC-134, decided 2026-11-11): the first file stating a number at or below the floor."""
-DUPLICATE_NEXT = ("if both are records, rename one to a name stating no number: git mv docs/notes/NOTE-1-first.md "
-                  "<new path>; if one is not: exclude it in registries.notes.storage.exclude")
+DUPLICATE_NEXT = "; ".join(
+    ["if both are records, rename one to a name stating no number: git mv docs/notes/NOTE-1-first.md <new path>",
+     *(f"if docs/notes/{name} is no record: {exclusion('notes', name, refused=False)}"
+       for name in ("NOTE-1-again.md", "NOTE-1-first.md"))])
 """`E-CONVERGE-DUPLICATE`'s own `next:`."""
 PREFIX_NEXT = ("if it is that registry: declare it again in [registries.old]; if nothing cites that ledger's ids: tessr "
                "ledger purge old --plan; if something does: choose another prefix")
@@ -1521,45 +1537,47 @@ def test_ac135_a_declaring_commit_is_judged_by_its_own_configuration(world):
         f"a declaration decides the numbers it never granted (ADR-8.2):\n{cited.out}"
     assert cited.json()["errors"][0]["next"] == DECIDED_NEXT, cited.out
     drafted = judged_after(ABSENT_REGISTRIES + NOTES_DECLARATION, {**note, "docs/notes/draft.md": "# Draft\n"})
-    assert [error["next"] for error in drafted.json()["errors"]] == [
-        "land the declaration without docs/notes/draft.md, or with a name stating its number; then converge and adopt it: "
-        "tessr setup converge && tessr adopt docs/notes/draft.md --plan"], drafted.out
-    rows = judged_after(ABSENT_REGISTRIES + CHORES_DECLARATION,
-                        {"docs/chores.md": "# Chores\n\n## Water the plants\n\n## Feed the cat\n"})
-    assert [error["next"] for error in rows.json()["errors"]] == [
-        "land the declaration without the unnumbered rows of docs/chores.md, or with each row stating its number; then "
-        "converge and adopt it: tessr setup converge && tessr adopt docs/chores.md --plan"], rows.out
+    assert (drafted.code, payload_errors(drafted), told(drafted.json())) == (0, [], [
+        ("docs/notes/draft.md", question("notes", "docs/notes/draft.md", "draft.md", refused=False, landed=False))]), drafted.out
+    rows = judged_after(ABSENT_REGISTRIES + CHORES_DECLARATION, {"docs/chores.md": CHORES_ROWS})
+    assert (rows.code, payload_errors(rows), told(rows.json())) == (0, [], CHORES_TOLD), rows.out
 
-    carried = judged_after(ABSENT_REGISTRIES + '\n[citations]\nexclude = ["docs/generated/**"]\n' + NOTES_DECLARATION,
-                           note)
-    assert (carried.code, carried.json()["errors"]) == (0, []), \
-        f"a declaration carries the entries it adds to the outcome lists (ADR-8.2, AC-343):\n{carried.out}"
+    notes, document = ["notes"], {"reforms": ["dec"]}
+    excluding = '\n[citations]\nexclude = ["docs/generated/**"]\n' + NOTES_DECLARATION
+    excluded = ("citations.exclude", "+= docs/generated/**")
     alongside = {
-        "links.untracked": (ABSENT_REGISTRIES + '\n[links]\nuntracked = ["https://example.org/**"]\n'
-                            + NOTES_DECLARATION, "E-CHECK-DECLARE"),
-        "a document form of dec": (ABSENT_REGISTRIES + DEC_FORM + NOTES_DECLARATION, "E-CHECK-FORM"),
-        "dec's storage path": (ABSENT_REGISTRIES.replace("docs/dec", "docs/decisions") + NOTES_DECLARATION,
-                               "E-CHECK-DECLARE"),
-        "an edit of dec, which carries no list entry": (
-            ABSENT_REGISTRIES.replace('title = "Decisions"', 'title = "Decided"')
-            + '\n[citations]\nexclude = ["docs/generated/**"]\n' + NOTES_DECLARATION, "E-CHECK-DECLARE"),
+        "citations.exclude": (ABSENT_REGISTRIES + excluding, {"changes": ["citations.exclude"]}, [excluded], []),
+        "links.untracked": (ABSENT_REGISTRIES + '\n[links]\nuntracked = ["https://example.org/**"]\n' + NOTES_DECLARATION,
+                            {"changes": ["links.untracked"]}, [("links.untracked", "+= https://example.org/**")], []),
+        "a document form of dec": (ABSENT_REGISTRIES + DEC_FORM + NOTES_DECLARATION, document,
+                                   [("registries.dec.document", "changed")], []),
+        "dec's storage path, its file left behind": (
+            ABSENT_REGISTRIES.replace("docs/dec", "docs/decisions") + NOTES_DECLARATION, {"relocates": ["dec"]},
+            [("registries.dec.storage", "changed")], [("E-ENTRY-UNBOUND", "docs/decisions/DEC-1.md")]),
+        "an edit of dec": (ABSENT_REGISTRIES.replace('title = "Decisions"', 'title = "Decided"') + excluding,
+                           {"changes": ["citations.exclude"], "edits": ["dec"]}, [excluded], []),
     }
-    for what, (registries, code) in alongside.items():
-        refused = judged_after(registries, note)
-        payload = refused.json()
-        assert (refused.code, [(error["code"], error["location"]) for error in payload["errors"]]) == (
-            1, [(code, ".tessera/registries.toml")]), f"{what}: {refused.out}"
-        assert payload["arms_run"] == ["C1"], f"{what}: {payload['arms_run']}"
-        if what.startswith("an edit"):
-            assert payload["errors"][0]["next"].startswith("commit the change to citations.exclude alone"), \
-                f"an edit splits its list entries, the lists first (ADR-8.2, AC-345): {payload['errors'][0]}"
+    for what, (registries, named, parts, errors) in alongside.items():
+        whole = judged_after(registries, note)
+        payload = whole.json()
+        assert (whole.code, payload_errors(whole), loosened(payload)) == (1 if errors else 0, errors, parts), f"{what}: {whole.out}"
+        said = {key: value for key, value in payload["configuration"].items()
+                if value and key not in ("baseline", "loosens", "source", "tree")}
+        assert said == {"declares": notes, **named}, f"{what}: {whole.out}"
+        assert payload["arms_run"] == ["C1", "C2", "C3", "C4", "C5", "C6"], f"{what}: {payload['arms_run']}"
 
 
 DECIDED_NEXT = "correct the id"
 """The `next:` of a number a declaration's projection decides (ADR-8.2): no fetch can grant it, and the Registry is not
 the default branch's to mint in."""
-CHORES_NEXT = ("land the declaration without the unnumbered rows of docs/chores.md, or with each row stating its "
-               "number; then converge and adopt it: tessr setup converge && tessr adopt docs/chores.md --plan")
+CHORES_ROWS = "# Chores\n\n## Water the plants\n\nWeekly.\n\n## Feed the cat\n\nDaily.\n"
+CHORES_TOLD = [
+    ("docs/chores.md:3:4", "if it is a record of chores, once this has landed: tessr adopt docs/chores.md#water-the-plants "
+                           "--plan; if it is not: write it with no level 2 heading"),
+    ("docs/chores.md:7:4", "if all are records of chores, once this has landed: tessr adopt docs/chores.md#water-the-plants "
+                           "docs/chores.md#feed-the-cat --plan; if none is: write it with no level 2 heading; if some are: "
+                           "adopt those by name, and exclude the others")]
+"""The rows of `CHORES_ROWS` with no number, as `check` tells them where the tree declares `chores` (AC-685)."""
 
 
 def forget(clone: Path, key: str) -> None:
@@ -1572,12 +1590,11 @@ def forget(clone: Path, key: str) -> None:
 
 
 def test_ac135_the_hook_refuses_a_declaration_its_initialisation_does_not_decide(world, tmp_path):
-    """AC-135 through the commit hook, on a branch: a File registry `chores` declared with two unnumbered rows, and
-    `notes` declared with an unnumbered file, each refused `E-CHECK-LEDGER` naming the landing of the declaration
-    first; `notes` declared with a citation of NOTE-2 refused `E-CITE-UNKNOWN`, exit 1, the number decided by the
-    declaration (ADR-8.2); and `notes` declared under a floor, with a duplicate number, or under a prefix an
-    undeclared Ledger records, each with AC-134's `next:` for that item, word for word. The same staged trees judged
-    without the hook give the same `next:`."""
+    """AC-135 through the commit hook, on a branch: `notes` declared with a citation of NOTE-2 refused `E-CITE-UNKNOWN`,
+    exit 1, the number decided by the declaration (ADR-8.2); and `notes` declared under a floor, with a duplicate number,
+    or under a prefix an undeclared Ledger records, each refused `E-CHECK-LEDGER` with AC-134's `next:` for that item, word
+    for word. The same staged trees judged without the hook give the same `next:`. A File registry `chores` declared with
+    two unnumbered rows, and `notes` declared with an unnumbered file, pass and are told."""
     remote = world.seeded_remote(ABSENT_REGISTRIES, {"docs/dec/DEC-1.md": "# DEC-1 — First\n\nBody.\n"})
     seeded = world.clone(remote, "seeded")
     assert world.tessr(seeded, "setup", "converge").code == 0
@@ -1587,17 +1604,8 @@ def test_ac135_the_hook_refuses_a_declaration_its_initialisation_does_not_decide
     assert world.tessr(clone, "setup", "hooks").code == 0
     world.git(clone, "checkout", "-q", "-b", "declare")
     note = {"docs/notes/NOTE-1.md": NOTE_DOC.format(n=1)}
-    cases = [
-        ("chores", ABSENT_REGISTRIES + CHORES_DECLARATION,
-         {"docs/chores.md": "# Chores\n\n## Water the plants\n\nWeekly.\n\n## Feed the cat\n\nDaily.\n"},
-         "refs/tessera/alloc/chores", CHORES_NEXT),
-        ("an unnumbered file", ABSENT_REGISTRIES + NOTES_DECLARATION, {**note, "docs/notes/draft.md": "# A draft\n"},
-         "refs/tessera/alloc/notes",
-         "land the declaration without docs/notes/draft.md, or with a name stating its number; then converge and adopt it: "
-         "tessr setup converge && tessr adopt docs/notes/draft.md --plan"),
-    ]
     titled = NOTES_DECLARATION + 'file_name = "{PREFIX}-{n}-{title}.md"\n'
-    cases += [
+    cases = [
         ("a floor at 3", ABSENT_REGISTRIES + NOTES_DECLARATION, note, "refs/tessera/alloc/notes", FLOOR_NEXT),
         ("a duplicate number", ABSENT_REGISTRIES + titled, {"docs/notes/NOTE-1-first.md": NOTE_DOC.format(n=1),
                                                            "docs/notes/NOTE-1-again.md": NOTE_DOC.format(n=1)},
@@ -1637,14 +1645,30 @@ def test_ac135_the_hook_refuses_a_declaration_its_initialisation_does_not_decide
     code, out = commit_through_hook(world, clone, tmp_path, "a citation of NOTE-2")
     assert code == 1 and "error[E-CITE-UNKNOWN]: docs/dec/DEC-1.md:3:13: " in out, out
     assert f"  next: {DECIDED_NEXT}\n" in out, out
+    world.git(clone, "reset", "-q", "--hard", "HEAD")
+    world.git(clone, "clean", "-q", "-fd", "docs")
+    for registries, files, listed in (
+            (ABSENT_REGISTRIES + CHORES_DECLARATION, {"docs/chores.md": CHORES_ROWS}, CHORES_TOLD),
+            (ABSENT_REGISTRIES + NOTES_DECLARATION, {**note, "docs/notes/draft.md": "# A draft\n"},
+             [("docs/notes/draft.md", question("notes", "docs/notes/draft.md", "draft.md", refused=False, landed=False))])):
+        world.write_config(clone, registries)
+        for rel, text in files.items():
+            (clone / rel).parent.mkdir(parents=True, exist_ok=True)
+            write_lf(clone / rel, text)
+        world.git(clone, "add", "-A")
+        staged = check(world, clone, "--tree", "staged", "--json")
+        assert (staged.code, payload_errors(staged), told(staged.json())) == (0, [], listed), staged.out
+        code, out = commit_through_hook(world, clone, tmp_path, "a declaration over what has no number")
+        assert code == 0 and "notice[unregistered]" in out and f"  next: {listed[-1][1]}\n" in out, out
+        world.git(clone, "reset", "-q", "--hard", "HEAD~1")
 
 
 def test_ac135_a_declaration_over_unnumbered_documents_main_holds_lands_through_the_hook(world, tmp_path):
     """AC-135: on a default branch that already holds `docs/notes/auth.md`, unnumbered, beside
     `docs/notes/NOTE-1.md`, and `docs/chores.md` with two unnumbered rows, the commit that declares `notes` and `chores`
-    passes the hook with no finding, the projection adopting NOTE-1 alone; a declaration that also adds the unnumbered
-    `docs/notes/draft.md` is still refused, naming that file alone. Landed, the default branch names `tessr setup
-    converge, then tessr adopt docs/notes/auth.md`, and once `tessr adopt` ran, `check` exits 0."""
+    passes the hook with no finding, the projection adopting NOTE-1 alone; one that also adds the unnumbered
+    `docs/notes/draft.md` tells it as it tells the others. Landed, the default branch names `tessr setup converge, then tessr
+    adopt docs/notes/auth.md`, and once `tessr adopt` ran, `check` exits 0."""
     held = {"docs/dec/DEC-1.md": "# DEC-1 — First\n\nBody.\n", "docs/notes/NOTE-1.md": NOTE_DOC.format(n=1),
             "docs/notes/auth.md": "# Auth\n\nThe auth note, already on main.\n",
             "docs/chores.md": "# Chores\n\n## Water the plants\n\nWeekly.\n\n## Feed the cat\n\nDaily.\n"}
@@ -1665,10 +1689,8 @@ def test_ac135_a_declaration_over_unnumbered_documents_main_holds_lands_through_
     write_lf(clone / "docs/notes/draft.md", "# A draft\n")
     world.git(clone, "add", "-A")
     added = check(world, clone, "--tree", "staged", "--json")
-    assert (added.code, [(error["code"], error["found"], error["next"]) for error in added.json()["errors"]]) == (
-        2, [("E-CHECK-LEDGER", "docs/notes/draft.md, a candidate of notes its initialisation does not adopt",
-             "land the declaration without docs/notes/draft.md, or with a name stating its number; then converge and adopt it: "
-             "tessr setup converge && tessr adopt docs/notes/draft.md --plan")]), added.out
+    assert (added.code, added.json()["errors"], [path for path, _ in told(added.json())]) == (
+        0, [], ["docs/chores.md:3:4", "docs/chores.md:7:4", "docs/notes/auth.md", "docs/notes/draft.md"]), added.out
     world.git(clone, "rm", "-q", "--cached", "docs/notes/draft.md")
     (clone / "docs/notes/draft.md").unlink()
     code, out = commit_through_hook(world, clone, tmp_path, "declare notes and chores")
@@ -1878,17 +1900,17 @@ def test_check_judges_file_registries(world):
     result = check(world, repo, "--tree", "HEAD")
     assert (result.code, located(result)) == (1, [("E-CITE-SECTION", "docs/plan.md:1:29")]), result.err
     assert "a table row holds no address inside it" in result.err
-    write_lf(repo / "docs/wip.md", wip.replace("### Status", "### State") + "\n## Gamma\n")
+    write_lf(repo / "docs/wip.md", wip.replace("### Status", "### State\n\n#### Status") + "\n## Gamma\n")
     write_lf(repo / "docs/lexicon.md", lexicon + "| Ledger | again |\n")
     world.git(repo, "add", "-A")
     staged = check(world, repo, "--tree", "staged")
     assert (staged.code, located(staged)) == (1, [("E-FORM-ROWS", "docs/lexicon.md:4:3"),
                                                   ("E-CITE-STALE", "docs/plan.md:1:5"),
                                                   ("E-CITE-SECTION", "docs/plan.md:1:29"),
-                                                  ("E-ENTRY-UNREGISTERED", "docs/wip.md:13:4")]), staged.err
-    assert "your change renames in place to \"State\" at WIP-1.state" in staged.err, staged.err
+                                                  ("E-ENTRY-UNREGISTERED", "docs/wip.md:15:4")]), staged.err
+    assert "your change moves to WIP-1.state.status" in staged.err, staged.err
     worktree = check(world, repo, "--tree", "worktree")
-    assert ("E-ENTRY-UNREGISTERED", "docs/wip.md:13:4") not in located(worktree), "the working tree allows unregistered rows"
+    assert ("E-ENTRY-UNREGISTERED", "docs/wip.md:15:4") not in located(worktree), "the working tree allows unregistered rows"
 
 
 def test_a_never_allocated_entry_is_reported_once(world):
@@ -1921,14 +1943,14 @@ def test_identity_follows_a_heading_row_across_commits(world):
     world.commit_all(repo, "cite a row's section")
     write_lf(repo / "docs/wip.md", wip.replace("Second.", "Second, edited."))
     world.commit_all(repo, "edit another row only")
-    write_lf(repo / "docs/wip.md", wip.replace("### Status", "### State").replace("Second.", "Second, edited."))
-    renamed = world.commit_all(repo, "rename the cited section")
+    write_lf(repo / "docs/wip.md", wip.replace("### Status", "### State\n\n#### Status").replace("Second.", "Second, edited."))
+    moved = world.commit_all(repo, "the cited section goes under a new one")
     write_lf(repo / "docs/wip.md", "# WIP\n\n## Beta\n\nSecond, edited.\n\n" + wip.split("## Beta")[0].split("# WIP\n\n")[1]
-                                      .replace("### Status", "### State"))
+                                      .replace("### Status", "### State\n\n#### Status"))
     world.commit_all(repo, "reorder the rows")
     result = check(world, repo, "--tree", "HEAD")
     assert (result.code, located(result)) == (1, [("E-CITE-STALE", "docs/plan.md:1:5")]), result.err
-    assert f'which commit {renamed[:12]} (Test) renamed in place to "State" at WIP-1.state' in result.err, result.err
+    assert f"which commit {moved[:12]} (Test) moved to WIP-1.state.status" in result.err, result.err
 
 
 SCHEMA_LINE = re.compile(r"^schema = \d+$", re.MULTILINE)
@@ -1967,8 +1989,10 @@ def on_baseline(world, repo: Path) -> str:
     return table
 
 
-def bumped(tree: str) -> str:
-    return f"configuration: {tree} (default branch at schema {SCHEMA_VERSION - 1}, this tool reads schema {SCHEMA_VERSION})"
+def bumped(tree: str, changes: str = "", older: int = SCHEMA_VERSION - 1) -> str:
+    """The configuration line of a bump from the schema `older`; `changes`, what it names before the schemas."""
+    return (f"configuration: {tree} ({f'{changes}; ' if changes else ''}default branch at schema {older}, this tool reads "
+            f"schema {SCHEMA_VERSION})")
 
 
 def test_ac119_a_bump_is_judged_by_its_own_configuration(world):
@@ -2019,47 +2043,41 @@ def test_ac119_a_landed_bump_is_judged_as_before(world):
     assert payload["configuration"]["baseline"]["effective"] == head, payload
 
 
-BUMP_NEXTS = {"a registry added": "commit the schema bump alone, then the change to the registry set",
-              "citations.exclude changed": "commit the schema bump alone, then the change to citations.exclude",
-              "a document form changed": "commit the schema bump alone, then the change to the document form of "
-                                         "registry spec"}
-"""AC-343: `E-CHECK-BUMP`'s `next:` names its parts in the words of every split refusal, landing in Local mode a
-commit. The bump comes first: this tool reads no configuration of the schema before it, so no other part can pass its
-gate ahead of the bump."""
+ARMS = ["C1", "C2", "C3", "C4", "C5", "C6"]
 
 
-def test_ac119_a_bump_lands_alone(world):
+def test_ac119_a_bump_beside_another_change_is_judged_by_its_own_configuration(world):
+    # refs: AC-119, AC-681, ADR-8.2
+    """Each change is judged with the bump, and what it stops judging is told; a dangling citation beside it is refused."""
     changes = {
         "a registry added": ('\n[registries.rfc]\nprefix = "RFC"\ntitle = "Requests"\ncounter_start = 1\n\n'
-                             '[registries.rfc.storage]\nkind = "directory"\npath = "docs/rfc"\n'),
-        "citations.exclude changed": '\n[citations]\nexclude = ["excluded/**"]\n',
-        "a document form changed": None,
+                             '[registries.rfc.storage]\nkind = "directory"\npath = "docs/rfc"\n', "declares rfc", []),
+        "citations.exclude changed": ('\n[citations]\nexclude = ["excluded/**"]\n', "changes citations.exclude",
+                                      [("citations.exclude", "+= excluded/**")]),
+        "a document form changed": (("required = true", "required = false"), "reforms spec",
+                                    [("registries.spec.document", "changed")]),
+        "a title changed": (('title = "Specs"', 'title = "Stages"'), "edits spec", []),
     }
-    for name, change in changes.items():
+    for name, (change, stamp, parts) in changes.items():
         repo = bump_repo(world, name.replace(" ", "-").replace(".", "-"))
         registries = repo / ".tessera/registries.toml"
-        if change is None:
-            text = registries.read_text("utf-8")
-            assert text.count("required = true") == 1, text
-            write_lf(registries, text.replace("required = true", "required = false"))
+        text = registries.read_text("utf-8")
+        if isinstance(change, tuple):
+            assert text.count(change[0]) == 1, text
+            write_lf(registries, text.replace(*change))
         else:
-            write_lf(registries, registries.read_text("utf-8") + change)
+            write_lf(registries, text + change)
         world.git(repo, "add", ".tessera")
-        refused = check(world, repo, "--tree", "staged", "--json")
-        payload = refused.json()
-        assert (refused.code, payload_errors(refused), payload["arms_run"]) == (
-            1, [("E-CHECK-BUMP", ".tessera/registries.toml")], ["C1"]), f"{name}: {refused.out}"
-        assert payload["errors"][0]["next"] == BUMP_NEXTS[name], f"{name}: {payload['errors'][0]}"
-        human = check(world, repo, "--tree", "staged")
-        assert human.out.splitlines()[0] == "1 finding in 1 file" and \
-            human.out.splitlines()[1].startswith("not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes"), f"{name}: {human.out}"
-    titled = bump_repo(world, "titled")
-    registries = titled / ".tessera/registries.toml"
-    write_lf(registries, registries.read_text("utf-8").replace('title = "Specs"', 'title = "Stages"'))
-    world.git(titled, "add", ".tessera")
-    retitled = check(world, titled, "--tree", "staged")
-    assert (retitled.code, retitled.err) == (0, ""), \
-        f"a title is none of the registry set, citations.exclude or a document form: {retitled.err}"
+        passed = check(world, repo, "--tree", "staged", "--json")
+        assert (passed.code, payload_errors(passed), passed.json()["arms_run"], loosened(passed.json())) == (
+            0, [], ARMS, parts), f"{name}: {passed.out}"
+        human = check(world, repo, "--tree", "staged", "--verbose")
+        assert stamp_block(human.out).configuration == bumped("staged", stamp), f"{name}: {human.out}"
+        write_lf(repo / "docs/plan.md", PLAN + DANGLING_LINE)
+        world.git(repo, "add", "docs/plan.md")
+        dangling = check(world, repo, "--tree", "staged")
+        line = len((PLAN + DANGLING_LINE).splitlines())
+        assert (dangling.code, located(dangling)) == (1, [("E-CITE-UNKNOWN", f"docs/plan.md:{line}:10")]), f"{name}: {dangling.err}"
 
 
 IDENTITY_KEYS = {
@@ -2083,7 +2101,10 @@ def test_ac339_an_earlier_schema_holding_an_identity_field_is_refused_as_that_sc
             f"{name}: a schema-{SCHEMA_VERSION - 1} configuration is refused as that schema's, by its schema key alone"
 
 
-def test_ac339_the_bump_that_admits_the_identity_fields_lands_alone(world):
+def test_ac339_the_bump_may_carry_the_identity_fields_it_admits(world):
+    # refs: AC-339, AC-119, ADR-8.2
+    """The bump's own configuration judges the tree: a field of the syntax that no heading of the tree carries leaves each
+    citation of a label refused at the citation, and a key that changes no address leaves the tree clean."""
     for name, (before, after) in IDENTITY_KEYS.items():
         repo = bump_repo(world, name.replace(" ", "-"))
         registries = repo / ".tessera/registries.toml"
@@ -2091,13 +2112,13 @@ def test_ac339_the_bump_that_admits_the_identity_fields_lands_alone(world):
         assert text.count(before) == 1, (name, text)
         write_lf(registries, text.replace(before, after))
         world.git(repo, "add", ".tessera")
-        refused = check(world, repo, "--tree", "staged", "--json")
-        assert (refused.code, payload_errors(refused), refused.json()["arms_run"]) == (
-            1, [("E-CHECK-BUMP", ".tessera/registries.toml")], ["C1"]), f"{name}: {refused.out}"
-        assert refused.json()["errors"][0]["message"].endswith("and also the document form of registry spec"), \
-            f"{name}: {refused.json()['errors'][0]}"
-    alone = check(world, bump_repo(world, "alone"), "--tree", "staged")
-    assert (alone.code, alone.err) == (0, ""), f"the bump alone passes: {alone.err}"
+        judged = check(world, repo, "--tree", "staged", "--json")
+        payload = judged.json()
+        assert "errors" in payload and payload["arms_run"] == ARMS, f"{name}: {judged.out}"
+        assert loosened(payload) == [("registries.spec.document", "changed")], f"{name}: {judged.out}"
+        assert not [found for found in payload_errors(judged) if not found[1].startswith("docs/")], f"{name}: {judged.out}"
+        if name == "unlabelled":
+            assert judged.code == 0, judged.out
 
 
 DEC_DECLARED = '[registries.dec]\nprefix = "DEC"\ntitle = "Architecture decision records"\ncounter_start = 1\n'
@@ -2105,92 +2126,82 @@ TASKS_DECLARED = '\n[registries.tasks]\nprefix = "TASK"\ntitle = "Tasks"\ncounte
 TASKS_STORAGE = '\n[registries.tasks.storage]\nkind = "directory"\npath = "docs/tasks"\n'
 
 
-def policy_bump_repo(world, name: str, default: str, staged: str, dec_key: str = "") -> Path:
-    """`bump_repo`'s bump in flight on the identity baseline, the default branch's configuration (read as plain TOML)
-    appended with `default`, the staged one with `staged`, and `dec_key` added to the staged `[registries.dec]`
-    table."""
+def policy_bump_repo(world, name: str, default: str, staged: str, dec_key: str = "", older: int = SCHEMA_VERSION - 1) -> Path:
+    """`bump_repo`'s bump in flight from the schema `older` on the identity baseline, the default branch's configuration
+    (read as plain TOML) appended with `default`, the staged one with `staged`, and `dec_key` added to the staged
+    `[registries.dec]` table."""
     repo = fixture(world, name)
     registries = repo / ".tessera/registries.toml"
     base = registries.read_text("utf-8")
     assert base.count(DEC_DECLARED) == 1, base
     write_lf(registries, base + default)
-    at_schema(repo, SCHEMA_VERSION - 1)
-    world.commit_all(repo, f"the default branch at schema {SCHEMA_VERSION - 1}")
+    at_schema(repo, older)
+    world.commit_all(repo, f"the default branch at schema {older}")
     identity = on_baseline(world, repo)
     write_lf(registries, base.replace(DEC_DECLARED, DEC_DECLARED + dec_key) + staged + identity)
     world.git(repo, "add", ".tessera")
     return repo
 
 
-def test_ac119_a_bump_never_loosens_its_own_judging(world):
-    """AC-119's amended clause (UGD-7.1): a bump that also loosens `citations.history`, a `check_links`, a shape or
-    `links.untracked`, each compared after its default and a list as written, is refused E-CHECK-BUMP; a
-    `links.untracked` that only removes patterns rides as a tightening; the defaults written out, and a
-    `max_age`, which changes no verdict of check, pass; a shape added where none was only tightens (ADR-8.2), so it rides
-    the bump and judges the tree."""
-    none = ""
-    refused_cases = {
-        "citations-history": (none, '\n[citations]\nhistory = ["CHANGELOG.md"]\n', "", "citations.history"),
-        "record-reordered": ('\n[citations]\nhistory = ["a.md", "b.md"]\n', '\n[citations]\nhistory = ["b.md", "a.md"]\n',
-                             "", "citations.history"),
-        "check-links-false": (none, none, "check_links = false\n", "the check_links of registry dec"),
-        "links-untracked-added": ('\n[links]\nuntracked = ["site/**"]\n',
-                                  '\n[links]\nuntracked = ["site/**", "dist/**"]\n', "", "links.untracked"),
+def test_ac119_a_bump_tells_what_it_also_stops_judging(world):
+    # refs: AC-119, AC-681, ADR-8.2
+    """A bump that also loosens `citations.history`, a `check_links` or `links.untracked` passes and tells each, compared after
+    its default; a list written in another order, an item taken out, the defaults written out and a `max_age`, which changes
+    no verdict of check, are told by the stamp alone; a shape added where none was only tightens (ADR-8.2), and judges the
+    tree."""
+    none, site = "", '\n[links]\nuntracked = ["site/**", "dist/**"]\n'
+    cases = {
+        "citations-history": (none, '\n[citations]\nhistory = ["CHANGELOG.md"]\n', "", "citations.history",
+                              [("citations.history", "+= CHANGELOG.md")]),
+        "check-links-false": (none, none, "check_links = false\n", "registries.dec.check_links",
+                              [("registries.dec.check_links", "= false")]),
+        "links-untracked-added": ('\n[links]\nuntracked = ["site/**"]\n', site, "", "links.untracked",
+                                  [("links.untracked", "+= dist/**")]),
+        "links-untracked-removed": (site, '\n[links]\nuntracked = ["site/**"]\n', "", "links.untracked", []),
+        "history-reordered": ('\n[citations]\nhistory = ["a.md", "b.md"]\n', '\n[citations]\nhistory = ["b.md", "a.md"]\n',
+                              "", "citations.history", []),
+        "check-links-true": (none, none, "check_links = true\n", "registries.dec.check_links", []),
+        "history-empty": (none, '\n[citations]\nhistory = []\n', "", "citations.history", []),
+        "links-untracked-empty": (none, '\n[links]\nuntracked = []\n', "", "links.untracked", []),
+        "max-age": (TASKS_DECLARED + TASKS_STORAGE, TASKS_DECLARED + "max_age = 30\n" + TASKS_STORAGE, "",
+                    "registries.tasks.max_age", []),
     }
-    for name, (default, staged, dec_key, change) in refused_cases.items():
+    for name, (default, staged, dec_key, change, parts) in cases.items():
         repo = policy_bump_repo(world, name, default, staged, dec_key)
-        refused = check(world, repo, "--tree", "staged", "--json")
-        payload = refused.json()
-        assert (refused.code, payload_errors(refused), payload["arms_run"]) == (
-            1, [("E-CHECK-BUMP", ".tessera/registries.toml")], ["C1"]), f"{name}: {refused.out}"
-        assert payload["errors"][0]["message"].endswith(f"and also {change}"), f"{name}: {payload['errors'][0]}"
-    passing_cases = {
-        "check-links-true": (none, none, "check_links = true\n"),
-        "record-empty": (none, '\n[citations]\nhistory = []\n', ""),
-        "links-untracked-empty": (none, '\n[links]\nuntracked = []\n', ""),
-        "max-age": (TASKS_DECLARED + TASKS_STORAGE, TASKS_DECLARED + "max_age = 30\n" + TASKS_STORAGE, ""),
-    }
-    for name, (default, staged, dec_key) in passing_cases.items():
-        repo = policy_bump_repo(world, name, default, staged, dec_key)
-        passed = check(world, repo, "--verbose", "--tree", "staged")
-        assert (passed.code, passed.err) == (0, ""), f"{name}: {passed.err}"
-        assert stamp_block(passed.out).configuration == bumped("staged"), f"{name}: {passed.out}"
-    removed = policy_bump_repo(world, "links-untracked-removed", '\n[links]\nuntracked = ["site/**", "dist/**"]\n',
-                               '\n[links]\nuntracked = ["site/**"]\n')
-    tightening = check(world, removed, "--tree", "staged", "--json")
-    assert (tightening.code, payload_errors(tightening), tightening.json()["configuration"].get("tightened")) == (
-        0, [], ["links.untracked"]), f"a bump that only removes a pattern rides as a tightening: {tightening.out}"
+        passed = check(world, repo, "--tree", "staged", "--json")
+        assert (passed.code, payload_errors(passed), loosened(passed.json())) == (0, [], parts), f"{name}: {passed.out}"
+        human = check(world, repo, "--verbose", "--tree", "staged")
+        assert stamp_block(human.out).configuration == bumped("staged", f"changes {change}"), f"{name}: {human.out}"
+        assert ("notice[config]" in human.out) is bool(parts), f"{name}: {human.out}"
     repo = policy_bump_repo(world, "shape-cited-from-only", none, '\n[registries.dec.shape]\ncited_from = ["dec"]\n',
                             "")
     tightened = check(world, repo, "--tree", "staged", "--json")
     payload = tightened.json()
-    assert (tightened.code, {code for code, _ in payload_errors(tightened)}, payload["arms_run"]) == (
-        1, {"E-CITE-FROM"}, ["C1", "C2", "C3", "C4", "C5", "C6"]), f"a shape added rides the bump and judges the tree: {tightened.out}"
+    assert (tightened.code, {code for code, _ in payload_errors(tightened)}, payload["arms_run"], loosened(payload)) == (
+        1, {"E-CITE-FROM"}, ARMS, []), f"a shape added rides the bump and judges the tree: {tightened.out}"
 
 
-def test_ac388_the_bump_renaming_citations_record_to_history_is_a_bump_alone(world):
-    """ADR-26.2.25.1: the bump's shape renames `citations.record` to `citations.history`, its patterns unchanged, and
-    nothing else: the rename alone passes and is judged by its own configuration; a bump that also changes a pattern,
-    or adds a `citations.debt` entry, is refused E-CHECK-BUMP naming that list."""
+def test_ac388_the_bump_reads_citations_record_as_citations_history(world):
+    # refs: AC-119, AC-388, ADR-26.2.25
+    """Schema 14 renamed `citations.record`, which a configuration of schema 13 holds: the two are compared after the rename,
+    so the rename alone tells nothing, and a pattern or a debt entry that the bump adds is told alone."""
     default = '\n[citations]\nrecord = ["CHANGELOG.md", "docs/history/**"]\n'
     renamed = '\n[citations]\nhistory = ["CHANGELOG.md", "docs/history/**"]\n'
-    repo = policy_bump_repo(world, "record-renamed", default, renamed)
-    passed = check(world, repo, "--verbose", "--tree", "staged")
-    assert (passed.code, passed.err) == (0, ""), f"the rename alone is the bump's shape: {passed.err}"
-    assert stamp_block(passed.out).configuration == bumped("staged"), passed.out
-    refused_cases = {
+    cases = {
+        "record-renamed": (renamed, "", []),
         "record-renamed-and-widened": ('\n[citations]\nhistory = ["CHANGELOG.md", "docs/history/**", "x.md"]\n',
-                                       "citations.history"),
-        "record-renamed-and-debt": (renamed + 'debt = ["README.md"]\n', "citations.debt"),
-        "record-dropped": ("", "citations.history"),
+                                       "changes citations.history", [("citations.history", "+= x.md")]),
+        "record-renamed-and-debt": (renamed + 'debt = ["README.md"]\n', "changes citations.debt",
+                                    [("citations.debt", "+= README.md")]),
+        "record-dropped": ("", "changes citations.history", []),
     }
-    for name, (staged, change) in refused_cases.items():
-        repo = policy_bump_repo(world, name, default, staged)
-        refused = check(world, repo, "--tree", "staged", "--json")
-        payload = refused.json()
-        assert (refused.code, payload_errors(refused), payload["arms_run"]) == (
-            1, [("E-CHECK-BUMP", ".tessera/registries.toml")], ["C1"]), f"{name}: {refused.out}"
-        assert payload["errors"][0]["message"].endswith(f"and also {change}"), f"{name}: {payload['errors'][0]}"
+    for name, (staged, changes, parts) in cases.items():
+        repo = policy_bump_repo(world, name, default, staged, older=13)
+        judged = check(world, repo, "--tree", "staged", "--json")
+        stale = [("E-DEBT-STALE", ".tessera/registries.toml:45:9")] if "debt" in staged else []
+        assert (payload_errors(judged), loosened(judged.json())) == (stale, parts), f"{name}: {judged.out}"
+        human = check(world, repo, "--verbose", "--tree", "staged")
+        assert stamp_block(human.out).configuration == bumped("staged", changes, older=13), f"{name}: {human.out}"
 
 
 def test_ac119_the_default_tree_is_unchanged(world):
@@ -2202,18 +2213,14 @@ def test_ac119_the_default_tree_is_unchanged(world):
     assert "configuration" not in payload, payload
 
 
-def hooked_bump_repo(world, tmp_path: Path, name: str, registries_at_default: str | None = None,
-                     older: int = SCHEMA_VERSION - 1) -> tuple[Path, dict[str, str]]:
+def hooked_bump_repo(world, tmp_path: Path, name: str, older: int = SCHEMA_VERSION - 1) -> tuple[Path, dict[str, str]]:
     """`bump_repo`'s schema bump in flight, from the schema `older`, on the identity baseline, its default branch consenting
-    to adoption on commit (`policy.adopt_on_commit = true` in the old-schema file), or holding `registries_at_default`
-    as its registries file instead, with `tessr setup hooks` run; and the environment its hook finds tessr in."""
+    to adoption on commit (`policy.adopt_on_commit = true` in the old-schema file), with `tessr setup hooks` run; and the environment its hook finds tessr in."""
     repo = fixture(world, name)
     registries = repo / ".tessera/registries.toml"
     write_lf(registries, registries.read_text("utf-8") + "\n[policy]\nadopt_on_commit = true\n")
     staged = registries.read_text("utf-8")
     at_schema(repo, older)
-    if registries_at_default is not None:
-        write_lf(registries, registries_at_default)
     world.commit_all(repo, f"the default branch at schema {older}, consenting to adoption on commit")
     identity = on_baseline(world, repo)
     write_lf(registries, staged + identity)
@@ -2242,8 +2249,8 @@ def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path, older, ref
     # `E-CHECK-BUMP` (AC-119, AC-614).
     """AC-119's hook clause: while the default branch is of another schema, the hook's adoption writes
     nothing, prints nothing and exits 0, whatever the old-schema file consents to; an unregistered file staged with
-    the bump is refused, whatever the schema before it, and never adopted; a default branch
-    this tool cannot parse still refuses from the adopt line."""
+    the bump is refused, whatever the schema before it, and never adopted; over a default branch
+    this tool cannot parse, the bump is judged as a repair, and nothing is adopted either."""
     from support.mcp import engine_post
 
     repo, env = hooked_bump_repo(world, tmp_path, "hooked", older=older)
@@ -2270,14 +2277,21 @@ def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path, older, ref
         f"the hooked bump printed: out {landed.stdout!r}, err {landed.stderr!r}"
     assert ledger_heads(world, repo) == before, "the hook's adoption moved a ledger head during a bump"
 
-    broken, env = hooked_bump_repo(world, tmp_path, "broken", registries_at_default="schema = [\n")
+    if older not in RELEASED:
+        return  # no commit before the bump holds a configuration that this build reads
+    broken, env = hooked_bump_repo(world, tmp_path, "broken", older=older)
+    staged = (broken / ".tessera/registries.toml").read_text("utf-8")
+    write_lf(broken / ".tessera/registries.toml", "schema = [\n")
+    world.git(broken, "add", ".tessera")
+    world.git(broken, "commit", "-q", "--no-verify", "-m", "a configuration that is no TOML")
+    write_lf(broken / ".tessera/registries.toml", staged)
+    world.git(broken, "add", ".tessera")
     before = ledger_heads(world, broken)
-    unreadable = hooked_commit(broken, env)
-    assert unreadable.returncode != 0 and "error[E-CONFIG-SYNTAX]" in unreadable.stderr, \
-        f"exit {unreadable.returncode}; stderr {unreadable.stderr!r}"
-    assert "coordinate: " not in unreadable.stdout + unreadable.stderr, \
-        f"check ran after the adopt line refused: {unreadable.stdout!r}"
-    assert ledger_heads(world, broken) == before
+    repaired = hooked_commit(broken, env)
+    assert repaired.returncode == 0, f"exit {repaired.returncode}; stderr {repaired.stderr!r}"
+    assert "the default branch's configuration is refused (E-CONFIG-SYNTAX at " in repaired.stdout + repaired.stderr, \
+        f"out {repaired.stdout!r}, err {repaired.stderr!r}"
+    assert ledger_heads(world, broken) == before, "the hook's adoption moved a ledger head over a configuration no one reads"
 
 
 @pytest.mark.parametrize("token", [

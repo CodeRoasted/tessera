@@ -14,12 +14,12 @@ from dataclasses import dataclass, replace
 from importlib import import_module
 from pathlib import Path, PurePosixPath
 from collections.abc import Callable, Iterator
-from typing import TYPE_CHECKING, Any, NoReturn
+from typing import TYPE_CHECKING, Any, Iterable, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
 from ..foundation import clonefiles, deal, wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, plain, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, asked_by, branch_in_next, fail, file_operand, in_next, literal, operand, pattern_in_next, plain, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
@@ -27,7 +27,7 @@ from ..foundation.opened import beyond
 from ..foundation.runtime import current_folder, is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
-                               withheld_reason, yes_no)
+                               unread_line, withheld_reason, yes_no)
 
 if TYPE_CHECKING:
     from ..foundation.walk import Folder
@@ -208,6 +208,8 @@ class Command:
     operands: str = ""
     """What a word that acts alone takes after it, as its usage writes it (`[<path>…]`, ADR-26.2.25.7), read by the
     door itself before the parser (`_fix_operands`)."""
+    reads: bool = False
+    """Whether the command, and each command below it, only reads: any other refuses a blank (ADR-26.2.24.2)."""
 
 
 def _checked(command: Command, depth: int) -> None:
@@ -331,7 +333,7 @@ COMMANDS = _sections((
         Command("setup", "declare, detect, validate, converge, hooks, agents, horizon, clear", subcommands=(
             Command("declare", "declare a registry over a folder of documents already there", ("Adds one registry to the working tree's .tessera/registries.toml, over a folder", 'of documents already there, or with --global the global registry, over the file', "whose table declares its names. It reads the default branch's configuration and", "writes the working tree's: the change takes effect once it lands on the default", 'branch. It never moves, renames or numbers a file; --plan prints the', 'declaration and writes nothing.')),
             Command("detect", "propose a configuration that fits the files already there", ('Reads the files already in the folders the registries declare, and writes into', "the working tree's configuration the forms and file-name templates that fit", 'them; --plan prints the proposal and writes nothing. It reads the default', "branch's configuration, and the change it writes takes effect once it lands", 'there. It never renames or edits a document.')),
-            Command("validate", "check the configuration: the default branch's, or --worktree", ('Checks the configuration against its schema and its rules across keys: the', "default branch's, which every command reads, or with --worktree the one in your", 'working tree, before you commit it. It writes nothing.')),
+            Command("validate", "check the configuration: the default branch's, or --worktree", ('Checks the configuration against its schema and its rules across keys: the', "default branch's, which every command reads, or with --worktree the one in your", 'working tree, before you commit it. It writes nothing.'), reads=True),
             Command("converge", "create each declared registry's ledger and storage folder", ("Creates what the default branch's configuration declares and this clone lacks:", "each registry's ledger and its storage folder. A command that needs them", 'converges first on its own, so it is rarely run by hand; --plan prints the', 'actions and performs none. It never removes a ledger, a folder or a file.')),
             Command("hooks", "install the hooks: tessr check on what you commit or merge", ("Installs this clone's git hooks, which run tessr check on what a commit or a", 'merge commits, so that no commit lands a citation that leads nowhere, and the', "fetch lines that make git pull bring the ledgers. It writes in this clone's", "git directory alone. A hook it did not write, such as husky's or lefthook's,", 'is never overwritten: it is kept, and the notice names the line to add.')),
             Command("agents", "write the instructions, skills and plugin for coding agents", ('Writes what coding agents read to use Tessera: the instruction block, llms.txt,', 'the Claude Code skills, and the tessera plugin with its marketplace, each from', "the working tree's configuration. A file the project already holds is edited", 'once you agree, or as --edit and --leave say; --plan prints each file and diff', 'and writes nothing. What it writes takes effect once it lands.')),
@@ -341,7 +343,7 @@ COMMANDS = _sections((
     )),
     ("Every day", (
         Command("mint", "take the next number and write the entry's file, or declare a name", ("Takes the next number of a registry from its ledger and writes the new entry's", "file; given the global registry's key, it declares a name, with its aliases, in", 'a declaring file instead. A number it grants is never granted again. --also', 'adds a title of the same registry: the titles take the next numbers in the', 'order typed, all granted in one ledger commit or none. It reads the default', "branch's configuration; --plan prints each id and the bytes it would write,", 'and writes nothing.')),
-        Command("check", "find what is broken: files with no number, citations to nowhere", ('Judges a tree: every file with no number, every citation that leads nowhere,', 'every link and every shape the configuration declares. It reads the default', "branch's configuration and writes nothing. Each finding prints with its next:", 'line, then a summary by code and by folder; --code and --path select the', 'findings printed, never the verdict or the exit. The commit hook runs it on', 'the staged tree.')),
+        Command("check", "find what is broken: files with no number, citations to nowhere", ('Judges a tree: every file with no number, every citation that leads nowhere,', 'every link and every shape the configuration declares. It reads the default', "branch's configuration and writes nothing. Each finding prints with its next:", 'line, then a summary by code and by folder; --code and --path select the', 'findings printed, never the verdict or the exit. The commit hook runs it on', 'the staged tree.'), reads=True),
         Command("fix", "repair what check finds, or: renumber, confirm, name",
                 ("With no action, tessr fix writes every rewrite a finding's next: line names",
                  "alone, outside the files citations.debt lists, and prints each file it wrote;",
@@ -353,7 +355,7 @@ COMMANDS = _sections((
             Command("confirm", "record that a renamed section is the one its citers meant", ('Records in .tessera/moves that each section renamed since its citers wrote', 'them is still the section they meant, so that their citations resolve again. It', "reads the default branch's configuration and rewrites no citation; --plan", 'prints the lines and writes nothing.')),
             Command("name", "rewrite citations of a retired name to its successor", ('Rewrites every refused citation of a retired name, <old>, to its successor,', "<new>. It reads the default branch's configuration; --plan prints the diff and", 'writes nothing.')),
         ), acts=True),
-        Command("brief", "everything the repository declares about an address or a name", ('Prints everything the repository declares about an address or a declared name:', 'its node, its text, what it cites, what cites it, and how much lies beyond. It', "reads the tree --tree names under the default branch's configuration, and", "writes nothing. For a word of tessr's own output, ask tessr explain.")),
+        Command("brief", "everything the repository declares about an address or a name", ('Prints everything the repository declares about an address or a declared name:', 'its node, its text, what it cites, what cites it, and how much lies beyond. It', "reads the tree --tree names under the default branch's configuration, and", "writes nothing. For a word of tessr's own output, ask tessr explain."), reads=True),
         Command("find", "search one registry by words, each hit in its entry",
                 ("Searches one registry and prints each hit inside the entry that holds it, with",
                  "its address, its state and its successor; with --every-registry, words or one",
@@ -362,8 +364,8 @@ COMMANDS = _sections((
                  "depth and kind, then by a declared field, the state or the successor, then by",
                  "words or one pattern. --plan prints what the registry declares and what each",
                  "filter leaves; with no registry, it lists every registry. It reads the tree",
-                 "--tree names under the default branch's configuration, and writes nothing.")),
-        Command("status", "the registries and their counters, or one registry's entries", ("Lists each registry the default branch's configuration declares, with its key,", 'prefix, counter, pending drafts and epoch, then the global registry and every', "ledger no longer declared. With a registry's key, it lists that registry's", 'entries, each with its number, state and file, in the tree --tree names. It', 'writes nothing.')),
+                 "--tree names under the default branch's configuration, and writes nothing."), reads=True),
+        Command("status", "the registries and their counters, or one registry's entries", ("Lists each registry the default branch's configuration declares, with its key,", 'prefix, counter, pending drafts and epoch, then the global registry and every', "ledger no longer declared. With a registry's key, it lists that registry's", 'entries, each with its number, state and file, in the tree --tree names. It', 'writes nothing.'), reads=True),
         Command("explain", "what a word or an error code in tessr's output means",
                 ("Prints what a word or an error code of tessr's output means, read from this",
                  "build alone: no repository, no engine, no network. A word prints its names,",
@@ -371,14 +373,14 @@ COMMANDS = _sections((
                  "its exit and its meaning. tessr explain cases lists the questions a user meets,",
                  "and UC-<n>.<k> prints one answer. Alone, it lists every word and code it",
                  "explains, then the cases."),
-                prints=False),
+                prints=False, reads=True),
     )),
     ("Now and then", (
         Command("sync", "fetch, give drafts their numbers, rewrite citations that moved", ("Fetches the remote's ledgers and default branch. Gives each draft of the", 'working tree its final number and renames its file. Rewrites the citations of', 'what moved, as .tessera/moves records it. Records in the ledger each', "retirement, release and restore written in the default branch's .tessera/moves.", "It reads the default branch's configuration; --plan lists each grant, rewrite", 'and act, and ends with a digest that --digest applies.')),
         Command("retire", "end an entry; its number is never given to another", ('Ends an entry: its number is never given to another document, and every', 'citation of it reads it as retired; only tessr ledger restore returns it. It', 'writes a line of .tessera/moves, read as made in every tree that holds it,', 'which tessr sync records in the ledger once it lands; --now writes the ledger', 'at once. Name its successor with --by; with no successor, --force ends an', 'entry the default branch still binds. With --name it ends one name of a global', "entry. It reads the default branch's configuration; --plan prints what it", 'would record and writes nothing.')),
         Command("adopt", "give existing files a number, in place, without changing them", ("Gives files already in a registry's folder a number, in place: each file whose", 'name states a number is recorded under it in the ledger, and no file is renamed', "or edited. It reads the default branch's configuration; --plan prints the ids", 'it would record, and --provisional leaves each grant to tessr sync.')),
         Command("relink", "tie a file moved and edited in one step back to its number", ("Ties an entry's number to its file again when the file was moved and edited in", 'one commit, so that git cannot follow the move: it records the new path in', ".tessera/moves. It reads the default branch's configuration and edits no", 'document.')),
-        Command("resolve", "the file and the lines one address points to", ('Prints the file and the lines an address points to in the tree --tree names,', "under the default branch's configuration, or refuses it and says why. It", 'writes nothing.')),
+        Command("resolve", "the file and the lines one address points to", ('Prints the file and the lines an address points to in the tree --tree names,', "under the default branch's configuration, or refuses it and says why. It", 'writes nothing.'), reads=True),
         Command("draft", "draft every act of a branch, shared only once validated", subcommands=(
             Command("start", "draft every act of this tree from now on", ('Writes the line "drafting" at the head of .tessera/moves: from then on every', 'act of this tree is drafted, a number as a Provisional id, an adoption as its', 'adopt line, a name as its declaring row alone, an ending as its line, and', 'nothing the tree runs writes a ledger or the remote. tessr draft stop, the', 'validation, grants the drafts and ends it.')),
             Command("stop", "validate the draft: sync, then stop drafting", ('Validates the draft of this tree: runs tessr sync, which grants its drafts and', 'binds its names, then deletes the line "drafting" from .tessera/moves. Until', 'then nothing this tree runs writes a ledger or the remote. --plan prints what', 'it would write and a digest that --digest applies.')),
@@ -413,12 +415,12 @@ COMMANDS = _sections((
                      "file alone: the zip whole, each member's size before it is inflated, and each",
                      "member's SHA-256 against its manifest. It prints the file's SHA-256 and its",
                      "content identity. --expect refuses a file whose SHA-256 is another; --trust",
-                     "verifies its signature under that trust file and prints its publisher.")),
+                     "verifies its signature under that trust file and prints its publisher."), reads=True),
             Command("text", "print a file as one Markdown text",
                     ("Prints a knowledge base file as one Markdown text, its reading instructions",
                      "and index then its text, for an agent that takes pasted text alone. It reads",
                      "the file alone: no repository, no engine. Past 400 000 bytes it says so on",
-                     "standard error.")),
+                     "standard error."), reads=True),
             Command("import", "add a file to what a knowledge folder's engine serves",
                     ("Adds one knowledge base file to what the engine of a knowledge folder serves,",
                      "until that engine stops, under the folder's trust file, as if the file stood in",
@@ -459,7 +461,7 @@ COMMANDS = _sections((
                     prints=False),
             Command("completion", "print the script your shell loads to complete tessr", ("Prints the script your shell loads to complete tessr's commands, options and", 'operands. The script asks tessr system complete for every candidate, so it', 'stays true to the build installed.'), prints=False),
             Command("complete", "the words that complete a command line, for that script", ("The completion script's callback: given the words after tessr, the last the", 'one to complete, it prints their candidates. The script runs it; it is not', 'meant to be run by hand.'), prints=False),
-        ), prints=False),
+        ), prints=False, reads=True),
     )),
 ))
 """Every command of the command line, once, under its section, in the order the short help lists them, each word that
@@ -584,6 +586,10 @@ class _Once(argparse.Action):
         setattr(namespace, self.dest, values)
 
 
+class _Unread(Exception):
+    """A command line that argparse refuses, with argparse's words."""
+
+
 class _Parser(argparse.ArgumentParser):
     """The command line's parser, one per word of the command table. It records each option string added to it, in a
     group or not, and whether the option takes a value, and the parser of each of its subcommands; a failed parse is
@@ -600,6 +606,7 @@ class _Parser(argparse.ArgumentParser):
         self.declared: Command | None = None
         self.root: _Parser | None = None
         self.path: tuple[str, ...] = ()
+        self.reads = False
         self.words: tuple[str, ...] = ()
         self.parsed = argparse.Namespace()
         super().__init__(*args, **{"formatter_class": _Formatter, **kwargs, **UNCOLOURED_HELP})
@@ -675,6 +682,7 @@ class _Parser(argparse.ArgumentParser):
         parser.root = self.root or self
         parser.declared = declared
         parser.path = (*self.path, declared.name)
+        parser.reads = self.reads or declared.reads
         parser.set_defaults(command_path=parser.path)
         self.commands[declared.name] = parser
         return parser
@@ -719,6 +727,22 @@ class _Parser(argparse.ArgumentParser):
         flag = "never" if _json_written((self.root or self).words) else getattr(self.parsed, "color", "auto")
         stream.write(self.painted_help(_Paint(_coloured(stream, flag))))
 
+    def parse_args(self, args: Any = None, namespace: Any = None) -> Any:
+        """The one door of a command line: AC-268's defects are refused first, then a blank, then what else argparse
+        refuses. `namespace` may hold the line as `typed`, where `args` is not all of it."""
+        try:
+            read = super().parse_args(args, namespace)
+            _refuse_before_action(self)
+        except _Unread as unread:
+            _refuse_debt_options(self)
+            _refuse_dash_led(self, self.words)
+            _refuse_missing(self, self.words)
+            _refuse_blank(self)
+            raise fail("E-CLI-USAGE", "tessr", "the command line is not valid", "a valid tessr command",
+                       str(unread), "tessr --help")
+        _refuse_blank(self)
+        return read
+
     def parse_known_args(self, args: Any = None, namespace: Any = None) -> Any:
         if self.root is None:
             self.words = tuple(sys.argv[1:] if args is None else args)
@@ -726,11 +750,7 @@ class _Parser(argparse.ArgumentParser):
         return super().parse_known_args(args, self.parsed)
 
     def error(self, message: str) -> NoReturn:
-        root = self.root or self
-        _refuse_dash_led(root, root.words)
-        _refuse_missing(root, root.words)
-        raise fail("E-CLI-USAGE", "tessr", "the command line is not valid", "a valid tessr command",
-                   message, "tessr --help")
+        raise _Unread(message)
 
     def option(self, word: str) -> tuple[bool, bool] | None:
         """For the option argparse takes `word` as: whether it takes a value, and whether `word` carries that value;
@@ -784,12 +804,14 @@ class _Parser(argparse.ArgumentParser):
                 at += 1
         return operands, given
 
-    @staticmethod
-    def dash_led(word: str) -> bool:
-        """Whether argparse reads `word` as an option string rather than as an operand, asked of a parser that has no
-        option and one optional operand. Its reading is this parser's: every CPython's argparse reads a word that
-        looks like a negative number as an operand unless an option string looks like one, which `_recorded` refuses
-        (each CPython's form starts with `-` and a digit, or `-.`)."""
+    def dash_led(self, word: str) -> bool:
+        """Whether argparse reads `word` as an option string rather than as an operand: an option of this parser, its
+        joined value with a space or not (`--reason=two words`), else as a parser that has no option and one optional
+        operand reads it. That reading is this parser's: every CPython's argparse reads a word that looks like a
+        negative number as an operand unless an option string looks like one, which `_recorded` refuses (each
+        CPython's form starts with `-` and a digit, or `-.`)."""
+        if self.known(word) is not None:
+            return True
         probe = argparse.ArgumentParser(prog="tessr", add_help=False)
         probe.add_argument("operand", nargs="?")
         return probe.parse_known_args([word])[0].operand != word
@@ -823,6 +845,24 @@ def _levels(root: _Parser, words: tuple[str, ...]) -> list[tuple[_Parser, tuple[
             return levels
         levels.append((parser, words[start:at]))
         parser, start = child, at + 1
+
+
+DEBT_OPTIONS = ("--debt", "--fix", "--history", "--exclude")
+"""The options by which `setup declare` took the outcome of a folder in an earlier build (ADR-26.2.25.4)."""
+
+
+def _refuse_debt_options(root: _Parser) -> None:
+    """Refuse a `setup declare` that types one of `DEBT_OPTIONS`, so a script written for an earlier build never declares
+    something else than it asked (ADR-26.2.25.4)."""
+    parser, after = _levels(root, root.words)[-1]
+    options = after[:after.index("--")] if "--" in after else after
+    typed = [word for word in options if word.partition("=")[0] in DEBT_OPTIONS]
+    if parser.location() == "tessr setup declare" and typed:
+        raise fail("E-CLI-USAGE", "tessr setup declare", "no option gives the outcome of a folder: what stood before the "
+                   "declaration is kept as debt", "a declaration without --debt, --fix, --history and --exclude", typed[0],
+                   "run it again without --debt, --fix, --history and --exclude: each file that holds a finding is kept as "
+                   "debt; to leave a folder out, or to keep it as history (read, never judged), then add a pattern to "
+                   f"citations.exclude or citations.history in {REGISTRIES_FILE}")
 
 
 def _refuse_dash_led(root: _Parser, words: tuple[str, ...]) -> None:
@@ -962,6 +1002,38 @@ def _refuse_missing(root: _Parser, words: tuple[str, ...]) -> None:
     for slot in parser.required:
         if not set(given) & set(slot):
             raise _usage(command, "a required option is missing", _alternatives(slot), "none")
+
+
+def is_blank(text: str) -> bool:
+    """Whether `text` is a blank that a printed line left to fill in, `<title>` (ADR-26.2.24.2)."""
+    bare = text.strip()
+    within = bare[1:-1]
+    return bare.startswith("<") and bare.endswith(">") and within != "" and "<" not in within and ">" not in within
+
+
+def _values(parser: _Parser, words: Iterable[str]) -> Iterator[str]:
+    """Each of `words`, the value alone where a word joins one to an option of `parser` (`--reason=<why>`)."""
+    remaining = iter(words)
+    for word in remaining:
+        if word == "--":
+            break
+        known = parser.known(word)
+        yield word.partition("=")[2] if known is not None and known[1] else word
+    yield from remaining
+
+
+def _refuse_blank(root: _Parser) -> None:
+    """Refuse the first blank of the line as typed, given to a command that writes (AC-678)."""
+    found = _after(root)
+    if found is None or found[0].reads:
+        return
+    parser, _ = found
+    blank = next(filter(is_blank, _values(parser, getattr(root.parsed, "typed", root.words))), None)
+    if blank is not None:
+        named = pattern_in_next(visible(blank), [blank.strip()[1:-1]], "the blank named above", quotes=True)
+        raise fail("E-CLI-USAGE", parser.location(), f"{literal(blank)} is a blank to fill in",
+                   "your own words or value in its place", literal(blank),
+                   f"write what {named} stands for, then run it again")
 
 
 NEAREST_COMMANDS = 3
@@ -1320,20 +1392,12 @@ def _parser() -> _Parser:
     declared.add_argument("--column", metavar="header", help="with --global: the header cell of the column that holds "
                                                              "the names; default: Name, else Term", kind=NONE)
     declared.add_argument("--plan", action="store_true", help="print the declaration diff, write nothing")
-    declared.add_argument("--debt", action="append", default=[], metavar="folder",
-                          help="keep as debt each file of this folder that brings a finding, written to citations.debt: "
-                               "judged and counted, never blocking", kind=FILES)
-    declared.add_argument("--fix", action="append", default=[], metavar="folder",
-                          help="fix the findings this folder brings: they block a commit until fixed", kind=FILES)
-    declared.add_argument("--history", action="append", default=[], metavar="pattern",
-                          help="record the files the pattern matches as history: read, never judged", kind=FILES)
-    declared.add_argument("--exclude", action="append", default=[], metavar="pattern",
-                          help="exclude the files the pattern matches: not read", kind=FILES)
     declared.add_argument("--record", action="append", default=[], metavar="file",
                           help="of the files that state one number, the record: kept a candidate, the others "
                                "excluded", kind=FILES)
-    declared.add_argument("--candidates", choices=["named", "all"],
-                          help="named: the folder's candidates are the files its template names; all: every markdown "
+    declared.add_argument("--candidates", choices=["named", "numbered", "all"],
+                          help="named: the folder's candidates are the files its template names; numbered: the files whose "
+                               "names hold a number, each its document's; all: every markdown "
                                "file (the default, but for the root and a folder holding a numbering of its own)",
                           kind=CHOICE)
     declared.add_argument("--reused", action="append", default=[], metavar="id",
@@ -1650,8 +1714,7 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
     if command == "setup agents":
         return "POST", "/v1/init", _agents_body(args, args.plan, worktree)
     if command == "setup detect":
-        return "POST", "/v1/detect", {"registries": args.registries, "plan": args.plan,
-                                      **({"shape": True} if args.shape else {})}
+        return "POST", "/v1/detect", _detect_body(args, None)
     if command == "setup declare":
         if args.column is not None and not args.declares_global:
             raise fail("E-CLI-USAGE", "tessr setup declare", "--column names the global registry's column of names",
@@ -1770,17 +1833,17 @@ def _index_file() -> str | None:
 
 ANCHOR_NOTICE = "tessr: notice[anchor]"
 HOOK_NOTICES = {"tessr: notice[squash]": 2, "tessr: notice[rewrite]": 2, ANCHOR_NOTICE: 1,
-                "tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
-                "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
+                "tessr: notice[draft]": 2, "tessr: notice[move]": 2,
+                "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[unregistered]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
                 "tessr: notice[moves]": 1, "tessr: notice[ledger]": 2, "tessr: notice[title]": 1}
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
-a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
-horizon notice and a debt notice, one each; a moves notice, one (ADR-26.2.24.13, ADR-5.2); a ledger notice, two
+a move notice, a sync notice, a configuration notice, an unregistered notice, a scope notice and a name notice, two each,
+and a horizon notice and a debt notice, one each; a moves notice, one (ADR-26.2.24.13, ADR-5.2); a ledger notice, two
 (ADR-2.2); a title notice, one (ADR-5.2); a notice of a squash or of a rewritten work, two, but for `ONE_LINE_NOTICES`,
 and an Anchor's after it, one (ADR-6.2). A `next:` line that follows those goes with them."""
 ONE_LINE_NOTICES = ("tessr: notice[squash]: this squash lists", f"tessr: notice[rewrite]: {EACH_CHOICE}",
-                    "tessr: notice[unread]: ")
+                    "tessr: notice[unread]: ", "tessr: notice[config]: this change stops judging: ")
 """The first words of the notices that name nothing to run, so have one line."""
 
 
@@ -1796,10 +1859,7 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     --changed`, its whole output, its verdict, its refusals then the rest of its standard output, as the hook's capture
     read it: printed on standard output when it exits other than 0, its trailing newlines become one; on a pass, only
     the lines of each notice of `HOOK_NOTICES`, a line's notice read with its colour removed. After a refusal that names
-    an item a squash moved, `anchor_notice`, once for the items of `check`'s own too. Then, or on a
-    pass, `left_notices`, and `unread_notice`. The exit code is `check`'s."""
-    from .rewrite_hook import Left, left_tips
-
+    an item a squash moved, `anchor_notice`. The exit code is `check`'s."""
     index_file = _index_file()
     _, adopted = client.request("POST", "/v1/adopt", {**HOOK_ADOPT, "index_file": index_file})
     for remote in adopted.get("offline", []):
@@ -1811,18 +1871,13 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
         return code
     captured = io.StringIO()
     positions: list[str] = []
-    said: dict[str, Any] = {}
-    left = left_tips(Git(client.worktree), client.runtime.dir.parent) if history else Left([])
     with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
         try:
             _, payload = client.request("POST", "/v1/check", {"tree": "staged", "changed": True, "first": True,
                                                                "hook": True, "index_file": index_file,
                                                                **({} if history else {"history": False}),
-                                                               **({"left": left.tips} if left.tips else {}),
                                                                **LAZY_FETCH, **VERDICT_FILES})
-            said, payload = _left_apart(payload, left.unread)
-            said = shown_answer(said)
-            positions = said.get("positions", [])
+            positions = shown_answer(payload.get("rewritten", {})).get("positions", [])
             code = _print(payload, "check", False, colour)
         except TesseraError as exc:
             print(colour.errors(str(exc)), file=sys.stderr)
@@ -1830,9 +1885,8 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     lines = captured.getvalue().rstrip("\n").split("\n")
     if code != EXIT_OK:
         print("\n".join(line for line in lines if not SPAN.sub("", line).startswith(ANCHOR_NOTICE)))
-        for notice in (*left_notices(said, colour.out), *([anchor_notice(positions, colour.out)] if positions else []),
-                       *unread_notice(said, colour.out)):
-            print(notice)
+        if positions:
+            print(anchor_notice(positions, colour.out))
         return code
     shown: list[str] = []
     at = 0
@@ -1844,50 +1898,9 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
             count += 1
         shown.extend(lines[at:at + count])
         at += max(count, 1)
-    told = left_notices(said, colour.out)
-    if told:
-        shown = [line for line in shown if not SPAN.sub("", line).startswith(ANCHOR_NOTICE)]
-        told += [*([anchor_notice(positions, colour.out)] if positions else []), LEFT_COMMITTED]
-    if shown or told or said.get("unread"):
-        print("\n".join([*shown, *told, *unread_notice(said, colour.out)]))
+    if shown:
+        print("\n".join(shown))
     return code
-
-
-def _left_apart(payload: dict[str, Any], unread: dict[str, Any] | None) -> tuple[dict[str, Any], dict[str, Any]]:
-    """What `check`'s answer says of the commits a `git reset` left, which `left_notices` prints after the rest, and the
-    answer without it. `unread`, what the hook itself could not read of them; not said where the check read no Citation,
-    whose refusal says why."""
-    said = payload.get("rewritten", {})
-    alike = said.get("alike", [])
-    kept = {**said, "alike": [item for item in alike if item["squash"]]}
-    apart = {**said, "alike": [item for item in alike if not item["squash"]]}
-    if unread is not None and "unread" not in said and "C4" in payload.get("arms_run", ()):
-        apart["unread"] = unread
-    return apart, {**payload, "rewritten": kept}
-
-
-LEFT_COMMITTED = ("tessr: the commit is not stopped, and no later check repeats this: settle it before your next commit or "
-                  "rebase, which can move the addresses above")
-"""What ends the commit hook's notices of the lines written again after a `git reset` (ADR-6.2)."""
-
-
-def left_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
-    """What the commit hook says of each line this commit writes again after a `git reset`, that cites another section
-    here (ADR-6.2), each with its own choice, then of the lines alike that no commit left matches."""
-    return [f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} cited {literal(item['meaning'])} in "
-           f"{item['was'][:12]}, which you left, and cites {literal(item['now'])} in this commit\n"
-           + paint.next(item["next"], "  ") for item in said.get("left", ())] + alike_notices(said, paint)
-
-
-def unread_notice(said: dict[str, Any], paint: _Paint) -> list[str]:
-    """What the commit hook says where the commits a `git reset` left could not be read (ADR-6.2): why, and the command
-    that asks."""
-    unread = said.get("unread")
-    if unread is None:
-        return []
-    was = "<the commit you left>" if unread["was"] is None else unread["was"][:12]
-    return [f"tessr: {paint.notice('rewrite')}: what a git reset may have moved is not checked: {unread['cause']}\n"
-            + paint.next(f"if you reset this branch: tessr check --was {was}", "  ")]
 
 
 POST_MERGE_REFUSED = "tessr: CI will refuse this merge commit; undo or repair it before you push"
@@ -2045,7 +2058,7 @@ def _stdin_text(command: str, refused: str, next_action: str) -> str:
 
 
 ASKING = ("ledger reset", "ledger purge", "ledger restore", "setup clear", "kb export", "init", "setup agents",
-          "setup declare", "setup converge", "draft stop")
+          "setup declare", "setup detect", "setup converge", "draft stop")
 """The commands that may ask a person at a terminal: `_run` loads `doorlog` for them before any request, since Python
 drops an interrupt raised while it imports."""
 
@@ -2098,15 +2111,12 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
             del answers[asked["answered"]:]
             if asked["refused"] is not None:
                 print(f"refused: {asked['refused']}")
-            elif asked.get("before") is not None:
-                print(asked["before"])
             line = typed.line(f"{asked['prompt']} ")
             if line == "":
                 print()
                 refusal = init_ask_refusal(args.preset, _question(asked["prompt"]))
                 print(colour.errors(str(refusal)), file=sys.stderr)
                 return refusal.exit_code
-            _after_answer(asked)
             answers.append(line.rstrip("\r\n"))
 
 
@@ -2139,6 +2149,8 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
                 print(_init_step(step, False, colour, args.verbose))
             sys.stdout.flush()
             unshown = []
+            for shown in payload.get("history", ()):
+                print(visible(shown), file=sys.stderr)
             line = typed.line(f"{visible(payload['question'])} ")
         if line == "":
             print(file=sys.stderr)
@@ -2240,45 +2252,39 @@ def _declare_body(args: argparse.Namespace, worktree: Path, answers: list[str] |
     """`setup declare`'s request: the folder relative to the repository root, the options as given, a terminal's
     answers so far, None with no terminal (ADR-26.2.25.4), and `ended`, the question its input ended at."""
     return {"path": _path_from_cwd(args.path, worktree), "key": args.key, "prefix": args.prefix, "title": args.title,
-            "plan": args.plan, "debt": args.debt, "fix": args.fix, "history": args.history, "exclude": args.exclude,
+            "plan": args.plan,
             "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "candidates": args.candidates, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
 
 
-def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
-    """`tessr setup declare` on a terminal (ADR-26.2.25.3): each folder whose debt it asks about, as `init` asks it,
-    the growth lines and the debt line printed once before the first; an end of input refuses `E-DECLARE-ASK`, an
-    interrupt ends with status 130; neither writes anything."""
+def _detect_body(args: argparse.Namespace, answers: list[str] | None, ended: str | None = None) -> dict[str, Any]:
+    """`setup detect`'s request, with a terminal's `answers` so far and `ended`, as `_declare_body`'s."""
+    return {"registries": args.registries, "plan": args.plan, **({"shape": True} if args.shape else {}),
+            **({"answers": answers} if answers is not None else {}), **({"ended": ended} if ended is not None else {})}
+
+
+def _asked_setup(client: Client, args: argparse.Namespace, colour: _Colour, command: str, path: str,
+                 body: Callable[[list[str] | None, str | None], dict[str, Any]]) -> int:
+    """`tessr setup declare` or `tessr setup detect` on a terminal (ADR-26.2.21, ADR-26.2.25.3): each question of the
+    engine, as `init` asks it; an end of input
+    refuses `E-DECLARE-ASK`, an interrupt ends with status 130; neither writes anything."""
     from .doorlog import Answers
 
     answers: list[str] = []
     with Answers() as typed:
         while True:
-            _, payload = client.request("POST", "/v1/declare", _declare_body(args, client.worktree, answers))
+            _, payload = client.request("POST", path, body(answers, None))
             asked = shown_answer(payload.get("ask"))
             if asked is None:
-                return _print(payload, "setup declare", False, colour, args.verbose)
+                return _print(payload, command, False, colour, args.verbose)
             del answers[asked["answered"]:]
             if asked["refused"] is not None:
                 print(f"refused: {asked['refused']}")
-            elif asked.get("before") is not None:
-                print(asked["before"])
             line = typed.line(f"{asked['prompt']} ")
             if line == "":
                 print()
-                _, payload = client.request("POST", "/v1/declare",
-                                            _declare_body(args, client.worktree, None, _question(asked["prompt"])))
-                return _print(payload, "setup declare", False, colour, args.verbose)
-            _after_answer(asked)
+                _, payload = client.request("POST", path, body(None, _question(asked["prompt"])))
+                return _print(payload, command, False, colour, args.verbose)
             answers.append(line.rstrip("\r\n"))
-
-
-def _after_answer(asked: dict[str, Any]) -> None:
-    """The lines a question of `init` or `setup declare` prints once it is answered the first time, whatever the
-    answer (ADR-26.2.24.7): each file of its debt unit that stays an unregistered candidate. A question asked again
-    after a refused answer printed them already."""
-    if asked["refused"] is None:
-        for line in asked.get("after", ()):
-            print(line)
 
 
 def _question(prompt: str) -> str:
@@ -2624,28 +2630,10 @@ def _as_listed(path: str, worktree: Path) -> str:
 
 
 def _configured(payload: dict[str, Any]) -> str:
-    """The configuration a plan or a judgement read (UGD-7.1), as its line names it after `configuration: `, ending
-    with the keys read from the judged tree as tightenings (ADR-8.2): `; tightened by the working tree: <key>, …`, the
-    tree named as a reader says it (ADR-26.2.24.5), `the staged tree` for the staged tree. Then,
-    on an outcome-only change, the tree whose outcome lists judged it (AC-141): `; outcome lists: <tree> (only the
-    lists differ from the default branch)`."""
+    """The configuration a plan or a judgement read (UGD-7.1.10.4), as its line names it after `configuration: `: the working
+    tree for `detect`, the judged tree with what its configuration changes, or the default branch's commit with what else the
+    verb read."""
     configuration = payload["configuration"]
-    line = _source_line(payload, configuration)
-    if configuration.get("tightened"):
-        tree = TREE_WORDS.get(configuration["tree"], f"the {configuration['tree']} tree")
-        line += f"; tightened by {tree}: {', '.join(configuration['tightened'])}"
-    if payload.get("outcome_lists") is not None:
-        line += f"; outcome lists: {payload['outcome_lists']} (only the lists differ from the default branch)"
-    return line
-
-
-TREE_WORDS = {"worktree": "the working tree", "staged": "the staged tree"}
-"""A judged tree's kind, as a sentence names it."""
-
-
-def _source_line(payload: dict[str, Any], configuration: dict[str, Any]) -> str:
-    """The configuration line's source (UGD-7.1): the working tree for `detect`, the judged tree's own configuration
-    with its kind of change, or the default branch's commit with what else the verb read."""
     if configuration["source"] == "worktree":
         declared = configuration.get("declared_from")
         return "working tree (detect proposes against it)" + (
@@ -2654,16 +2642,12 @@ def _source_line(payload: dict[str, Any], configuration: dict[str, Any]) -> str:
         if "next" in configuration:
             return (f"{configuration['tree']} (this clone holds no default branch; to read the default branch's: "
                     f"{configuration['next']})")
-        if "relocates" in configuration:
-            return f"{configuration['tree']} (relocates {', '.join(configuration['relocates'])})"
-        if "reforms" in configuration:
-            return f"{configuration['tree']} (reforms {', '.join(configuration['reforms'])})"
-        if "declares" in configuration:
-            parts = "; ".join(f"{verb} {', '.join(configuration[verb])}"
-                              for verb in ("declares", "redeclares", "edits", "removes") if configuration[verb])
-            return f"{configuration['tree']} ({parts})"
-        return (f"{configuration['tree']} (default branch at schema {configuration['default_schema']}, this tool "
-                f"reads schema {configuration['tool_schema']})")
+        parts = [f"{verb} {', '.join(configuration[verb])}" for verb in wire.CONFIGURATION_VERBS if configuration.get(verb)]
+        if "default_schema" in configuration:
+            parts.append(f"default branch at schema {configuration['default_schema']}, this tool reads schema "
+                         f"{configuration['tool_schema']}")
+        changed = f" ({'; '.join(parts)})" if parts else ""
+        return f"{configuration['tree']}{changed}{_differs(configuration)}"
     line = f"default branch at {configuration['commit'][:CONFIGURATION_HEX]}"
     if configuration.get("target") == "worktree":
         line += ", target working tree"
@@ -2687,7 +2671,7 @@ def _differs(configuration: dict[str, Any]) -> str:
     (ADR-32.2.11): `; your working tree's .tessera/registries.toml differs, and takes effect once it lands on <default
     branch>`, since the verb read the default branch's; `; your working tree differs (<paths>)` for any other file
     that differs (the ignore list); nothing when none does."""
-    differs = configuration["worktree_differs"]
+    differs = configuration.get("worktree_differs", ())
     others = [path for path in differs if path != REGISTRIES_FILE]
     said = (f"; your working tree's {REGISTRIES_FILE} differs, and takes effect once it lands on "
             f"{configuration['branch']}" if REGISTRIES_FILE in differs else "")
@@ -2857,11 +2841,10 @@ def _tree_part(coordinate: dict[str, Any]) -> str:
 
 def _configuration_part(payload: dict[str, Any]) -> str:
     """The stamp line's configuration (ADR-26.2.20): the default branch's commit, and whether the working tree's
-    configuration differs from it; or the judged tree's own, as its `configuration:` line writes it. A tightening and
-    the list-only ignore list are named under `--verbose` alone."""
+    configuration differs from it; or the judged tree's own, as its `configuration:` line writes it."""
     configuration = payload["configuration"]
     if configuration["source"] != "default":
-        return _source_line(payload, configuration)
+        return _configured(payload)
     lands = (f", and takes effect once it lands on {configuration.get('branch')}"
              if REGISTRIES_FILE in configuration["worktree_differs"] else "")
     differs = f" (your working tree differs{lands})" if configuration["worktree_differs"] else ""
@@ -2975,7 +2958,7 @@ def _shape_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
 
 def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False) -> list[str]:
     """`detect`'s coverage of one registry (UGD-2): its file-name template, its files' outcomes, counted unless
-    `verbose` (`_coverage`), its renames, its exclude patterns, the evidence lines of what the tree's evidence sets
+    `verbose` (`_coverage`), its exclude patterns, the evidence lines of what the tree's evidence sets
     and the `held:` lines of what it does not (ADR-26.2.26), its document form and, when it was read, its entry
     shape; a file registry's shape alone, and nothing when no shape was read (ADR-26.2.24.12)."""
     shaped = _shape_lines(report["shape"]) if "shape" in report else []
@@ -2984,8 +2967,7 @@ def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False
             if "shape" in report else []
     change = "unchanged" if report["template"] == report["declared"] else f"declared {report['declared']}"
     lines = [f"{report['registry']}: file_name {report['template']} ({change})", *_coverage(report["files"], verbose),
-             *_naming_lines(report),
-             *_rename_lines(report["renames"], report["withheld"], report["renames_next"], paint)]
+             *_naming_lines(report)]
     plain = report.get("not_numbered", ())
     if plain:
         one = len(plain) == 1
@@ -3214,25 +3196,18 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
 
 
 def status_debt_line(debt: dict[str, Any]) -> str:
-    """`status`'s one debt line (ADR-26.2.25.6): the debt findings at the default branch's commit, the files listed,
-    and how the findings moved since each file first became debt; with no count where no check can judge (as
-    amended on 2026-12-08): the files listed alone when the default branch's commit is not judged, else for how many
-    files the movement is unknown and why, never a partial sum."""
-    files = quantity(debt["files"], "file", "files")
+    """`status`'s one debt line (ADR-26.2.25.6): the debt findings at the default branch's commit and the files they are
+    counted in, never 0 for what is not known."""
     if not debt["judged"]:
-        return (f"debt: {files} listed, findings unknown (tessr check --tree default cannot judge the default "
-                f"branch's commit)")
-    if debt["since_adoption"] is None:
-        causes = [(sum(1 for item in debt["by_file"] if item["unknown"] == cause), words) for cause, words in (
-            (wire.DEBT_UNKNOWN_HISTORY, "beyond this clone's history"),
-            (wire.DEBT_UNKNOWN_UNJUDGED, "whose adoption commit cannot be judged"))]
-        causes = [(count, words) for count, words in causes if count]
-        unknown = quantity(sum(count for count, _ in causes), "file", "files")
-        why = f", {causes[0][1]}" if len(causes) == 1 else ": " + ", ".join(f"{count} {words}" for count, words in causes)
-        moved = f"since adoption: unknown for {unknown}{why}"
-    else:
-        moved = f"{debt['since_adoption']:+d} since adoption"
-    return f"debt: {quantity(debt['findings'], 'finding', 'findings')} in {files} ({moved})"
+        return (f"debt: {quantity(debt['files'], 'file', 'files')} listed, findings unknown (tessr check --tree default "
+                "cannot judge the default branch's commit)")
+    counted = [item["findings"] for item in debt["by_file"] if item["findings"] is not None]
+    unread = debt["files"] - len(counted)
+    said = [f"{quantity(sum(counted), 'finding', 'findings')} in {quantity(len(counted), 'file', 'files')}"] \
+        if counted or not unread else []
+    if unread:
+        said.append(f"findings unknown in {quantity(unread, 'file', 'files')} (tessr check --tree default says why)")
+    return f"debt: {', '.join(said)}"
 
 
 def _left_line(item: dict[str, Any]) -> str:
@@ -3277,17 +3252,39 @@ AT_WORDS = {"creation": "at ledger creation", "convergence": "at convergence"}
 of a Ledger that had granted no number."""
 
 
+def _unread_said(payload: dict[str, Any], line: str) -> str:
+    """What a drafted adoption adds to its `line` when the name of its file holds a number that nothing reads."""
+    held = payload.get("holds", {}).get(line.split("\t")[-1])
+    return f"\t(not numbered: the name holds {held})" if held is not None else ""
+
+
+def _withheld_lines(withheld: Iterable[dict[str, Any]], paint: _Paint) -> list[str]:
+    """What an adoption left aside: one line for each folder's files whose names hold a number that nothing reads, with the
+    choice of their author, then one line for each other file, with its reason."""
+    lines, unread = [], {}
+    for item in withheld:
+        if "holds" in item:
+            unread.setdefault(item["folder"], []).append(item)
+        else:
+            lines.append(f"withheld\t{item['path']}\t({withheld_reason(item)})")
+    said = []
+    for folder, items in unread.items():
+        said += [unread_line("withheld", folder, items[0]["template"], [(item["path"], item["holds"]) for item in items]),
+                 paint.next(items[0]["next"], "  ")]
+    return said + lines
+
+
 def _adopted_line(plan: bool, row: dict[str, Any]) -> str:
     """One assignment of `adopt`: a plan's assignment stating a number above the ledger view is `may adopt`,
     in the view notice's words, since the plan cannot tell a number granted since from one written by hand. A dated
-    name's assignment ends `(not numbered: a date)`, and one whose name states an id of another numbering `(not
-    numbered: the name states <ID>)` (ADR-5.2)."""
+    name's assignment ends `(not numbered: a date)`, and one whose name holds a number that the declaration does not read `(not
+    numbered: the name holds <n>)` (ADR-5.2)."""
     if "above_view" in row:
         return f"may adopt {row['id']}\t{row['path']}\t({above_view(row['above_view'])})"
     verb = "would adopt" if plan else "adopted"
     return (f"{verb} {row['id']}\t{row['path']}" + (f"\t({AT_WORDS[row['at']]})" if row.get("at") else "")
             + ("\t(not numbered: a date)" if row.get("dated") else "")
-            + (f"\t(not numbered: the name states {row['states']})" if row.get("states") else ""))
+            + (f"\t(not numbered: the name holds {row['holds']})" if "holds" in row else ""))
 
 
 def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = False, debt: str | None = None) -> str:
@@ -3406,15 +3403,18 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                                  for item in proposal.get("evidence", ()) if item["key"] != "prefix"),
                                *(item["line"] for proposal in payload["proposals"] for item in proposal.get("held", ())),
                                *(item["line"] for item in payload.get("held", ())),
-                               *_debt_questions(payload.get("debt"), wire.DEBT_INIT_SUBJECT),
+                               *_one_document_lines(payload),
+                               *_debt_lines(payload.get("debt"), True),
                                *(_numbering_line(item) for item in payload.get("numbering", ())),
                                *([f"would write {REGISTRIES_FILE}:", payload["draft"].removesuffix("\n")]
                                  if payload["draft"] is not None
                                  else [PLAN_NOTHING, paint.next(payload["next"])])])
         if not payload["drafted"]:
             return f"unchanged {payload['path']}"
-        lines = [*(f"drafted {path}" for path in payload["files"]), f"default branch: {payload['default_branch']}",
-                 *_newest_horizon(payload)]
+        debt = payload.get("debt")
+        unjudged_debt = debt is not None and not debt["computed"]
+        lines = [*([] if unjudged_debt else _debt_lines(debt, False)), *(f"drafted {path}" for path in payload["files"]),
+                 f"default branch: {payload['default_branch']}", *_newest_horizon(payload)]
         for proposal in payload["proposals"]:
             if not proposal["declared"]:
                 lines.append(_undeclared_line(proposal))
@@ -3439,8 +3439,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             if proposal.get("cite_policy") == "strict":
                 lines.append(_strict_line(proposal))
         lines.extend(item["line"] for item in payload.get("held", ()))
-        if payload.get("debt") is not None and not payload["debt"]["computed"]:
-            lines.extend(_debt_questions(payload["debt"], wire.DEBT_INIT_SUBJECT))
+        lines.extend(_one_document_lines(payload))
+        lines.extend(_debt_lines(debt, False) if unjudged_debt else ())
         lines.extend(_numbering_line(item) for item in payload.get("numbering", ()))
         if payload["next"] is not None:
             lines.extend(_further(payload))
@@ -3454,8 +3454,6 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                      for path in payload.get("debt_dropped", ()))
         if payload["written"]:
             lines.append("wrote the working-tree configuration (not committed)")
-        lines.extend(f"would also propose {item['key']}: {item['shown']}, after this part lands"
-                     for item in payload.get("deferred", ()))
         for report in payload["registries"]:
             lines.extend(_detected_lines(report, paint, verbose))
         return "\n".join(lines)
@@ -3482,9 +3480,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines = [f'{"would declare" if payload["plan"] else "declared"} {declared["key"]} at {declared["path"]}: '
                  f'prefix {declared["prefix"]}, title "{declared["title"]}"', *_newest_horizon(payload),
                  payload["diff"].rstrip("\n"),
-                 *(wire.debt_growth_line(item) for item in payload["grown"])]
-        if payload["plan"] or not payload["debt"]["computed"]:
-            lines.extend(_debt_questions(payload["debt"], f"declaring {declared['key']} gives"))
+                 *(wire.debt_growth_line(item) for item in payload["grown"]),
+                 *_debt_lines(payload["debt"], payload["plan"])]
         lines.extend(f"{'carried' if payload['written'] else 'would carry'} debt: {item['from']} -> {item['to']}"
                      for item in payload.get("debt_renames", ()))
         lines.extend(f"{'dropped' if payload['written'] else 'would drop'} debt: {path} (no finding left)"
@@ -3510,10 +3507,10 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             return "\n".join([*(f"drafted {drafted}" for drafted in payload["lines"]),
                               "wrote .tessera/moves (not committed); tessr sync binds each in its turn"])
         if payload.get("provisional") is True:
-            return "\n".join([*(f"appended to .tessera/moves: {_drafted_text(line)}" for line in payload["lines"]),
+            return "\n".join([*(f"appended to .tessera/moves: {_drafted_text(line)}{_unread_said(payload, line)}"
+                                for line in payload["lines"]),
                               "wrote .tessera/moves (not committed); tessr sync adopts each in its turn",
-                              *(f"withheld\t{item['path']}\t({withheld_reason(item)})"
-                                for item in payload.get("withheld", ()))])
+                              *_withheld_lines(payload.get("withheld", ()), paint)])
         lines = []
         for item in payload.get("names", ()):
             entry = item["id"] or "the next number"
@@ -3539,8 +3536,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             lines.extend(_skipped_line(payload["plan"], item) for item in report.get("skipped", ()))
             if payload["plan"]:
                 lines.append(f"{report['registry']}: computed against ledger {report['ledger'] or '(not created yet)'}")
-        lines.extend(f"withheld\t{item['path']}\t({withheld_reason(item)})"
-                     for item in payload.get("withheld", ()))
+        lines.extend(_withheld_lines(payload.get("withheld", ()), paint))
         lines.extend(_left_line(item) for item in payload.get("leave", ()))
         if "next" in payload:
             at = len(lines) if qualified is None else qualified
@@ -4131,8 +4127,6 @@ def _synced_text(payload: dict[str, Any]) -> str:
     lines.extend(f"rewrote stale {item['from']} -> {item['to']} at {item['path']}:{item['line']}:{item['column']}"
                  for item in payload["stale"])
     lines.extend(f"relinked {item['id']} {item['path']} (line in .tessera/moves)" for item in payload["relinks"])
-    lines.extend(f"appended to .tessera/moves for the landing of {item['address']}: {item['line']}"
-                 for item in _landing_lines(payload))
     lines.extend(_bound_line("bound", row) for row in payload.get("bound", ()))
     lines.extend(f"recorded {_drafted_text(item['line'])} in {item['registry']}" for item in payload.get("acts", ()))
     lines.extend(f"recorded nothing in its registry: {item['code']} at {item['location']}: {item['message']}"
@@ -4226,8 +4220,6 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
                      else f"would leave {prefix}-{gap['from']} to {prefix}-{gap['to']} ungranted (a stated number skips "
                           "them)")
     lines += [f"would relink {item['id']} {item['path']}" for item in payload["relinks"]]
-    lines += [f"would append to .tessera/moves for the landing of {item['address']}: {item['line']}"
-              for item in _landing_lines(payload)]
     lines += [f"would rewrite {item['from']} -> {item['to']} {item['path']}:{item['line']}:{item['column']}"
               for item in payload["rewrites"]]
     lines += [f"would rewrite link {item['from']} -> {item['to']} {item['path']}:{item['line']}:{item['column']}"
@@ -4270,6 +4262,7 @@ CONVERGED = {"create-directory": ("created directory", "would create directory")
              "publish-floors": ("published", "would publish"),
              "record-prefix": ("recorded prefix", "would record prefix"),
              "record-start": ("recorded start", "would record start"),
+             "record-removed": ("recorded removed numbers", "would record removed numbers"),
              "merge-union": ("wrote union merge", "would write union merge")}
 """What `init` and `setup converge` print for each action of a convergence, by its kind (ADR-26.2.24.9): a verb in the
 past tense and what it acted on after the write, and the same under `would` for a plan, as every other write of the
@@ -4302,27 +4295,6 @@ def move_notice(branch: str, item: dict[str, Any], default: str | None, paint: _
             f"tessr sync writes its relink line\n{paint.next('tessr sync', '  ')}")
 
 
-def _landing_lines(payload: dict[str, Any]) -> list[dict[str, str]]:
-    """The distinct lines `sync` writes, or would write, for a branch's landing (ADR-6.2), one per line however many
-    Citations need it, in the order given."""
-    return list({item["line"]: item for item in payload.get("landing", ())}.values())
-
-
-def landing_notice(branch: str, item: dict[str, str], paint: _Paint) -> str:
-    """One landing notice of `check --tree staged` on a branch other than the default (ADR-6.2): a Citation the branch
-    resolves or follows and a merge commit or a squash of it breaks, and `sync`, which writes the line that step
-    needs."""
-    verb = "renames" if item["kind"] == "confirm" else "moves"
-    return (f"tessr: {paint.notice('move')}: branch {branch} {verb} {item['address']}, which {item['location']} cites: "
-            f"a merge or a squash will not follow it until tessr sync writes its {item['kind']} line\n"
-            f"{paint.next('tessr sync', '  ')}")
-
-
-def held_shape_notice(item: dict[str, Any], paint: _Paint) -> str:
-    """A shape notice of `check --tree staged` on a branch other than the default (ADR-8.2): a shape edit read
-    from the default branch until it lands, and the entries it refuses then; one line."""
-    return (f"tessr: {paint.notice('shape')}: this change edits registries.{item['registry']}.shape; read from the "
-            f"default branch until it lands, then it refuses {', '.join(item['refuses'])}")
 
 
 def config_notice(repair: dict[str, Any], paint: _Paint) -> str:
@@ -4333,13 +4305,22 @@ def config_notice(repair: dict[str, Any], paint: _Paint) -> str:
             f"{repair['key']}), and this tree repairs it: land it\n{paint.next(repair['next'], '  ')}")
 
 
-def outcome_notice(held: dict[str, Any], paint: _Paint) -> str:
-    """The outcome notice of `check` and of the commit hook (UGD-7.1.10.1), printed before the findings it explains: the
-    judged tree changes the outcome lists `held` names beside other files, so the Default branch's lists judge it, and
-    each finding they leave stands, until the configuration lands alone; its `next:` that landing."""
-    return (f"tessr: {paint.notice('config')}: this change edits {' and '.join(held['lists'])} beside other files, "
-            f"so the default branch's lists judge it until {REGISTRIES_FILE} lands alone\n"
-            f"{paint.next(held['next'], '  ')}")
+def loosened_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The notice of `check` and of the commit hook on what the change stops judging (ADR-8.2), one line, every part of it: it
+    changes no exit code."""
+    parts = payload.get("configuration", {}).get("loosens")
+    return [f"tessr: {paint.notice('config')}: this change stops judging: {'; '.join(map(wire.loosened_part, parts))}"] if parts else []
+
+
+def unregistered_notices(items: list[dict[str, Any]], paint: _Paint) -> list[str]:
+    """The notices on the files with no number that a change does not add (ADR-8.2), one for the files of a Registry that one
+    `next:` asks about."""
+    asked: dict[tuple[str, str], list[str]] = {}
+    for item, at in zip(items, asked_by([item["next"] for item in items])):
+        asked.setdefault((item["registry"], items[at]["next"]), []).append(item["path"])
+    return [f"tessr: {paint.notice('unregistered')}: {quantity(len(paths), 'file', 'files')} of {key} "
+            f"{'has' if len(paths) == 1 else 'have'} no number: {', '.join(paths)}\n{paint.next(then, '  ')}"
+            for (key, then), paths in asked.items()]
 
 
 def offline_notice(remote: str, paint: _Paint) -> str:
@@ -4450,6 +4431,19 @@ def debt_grown_notice(coordinate: dict[str, Any], item: dict[str, Any], paint: _
             f"debt of {item['path']} ({item['before']} → {item['after']})")
 
 
+def debt_unknown_notice(path: str, paint: _Paint) -> str:
+    """One debt file that the base holds not read whole (ADR-8.2): what the judged tree adds to it is told unknown."""
+    return (f"tessr: {paint.notice('debt')}: {path} could not be read whole before this change, so what it adds to the "
+            "debt is unknown")
+
+
+def debt_growth_notices(coordinate: dict[str, Any], grown: dict[str, Any], paint: _Paint) -> list[str]:
+    """The notices of `debt_grown`, one per file in path order (ADR-8.2)."""
+    said = {**{item["path"]: debt_grown_notice(coordinate, item, paint) for item in grown["files"]},
+            **{path: debt_unknown_notice(path, paint) for path in grown.get("unread", ())}}
+    return [said[path] for path in sorted(said, key=lambda path: path.encode("utf-8", "surrogateescape"))]
+
+
 CHECK_SUGGESTS = "tessr brief"
 """The command of each address a finding of `check` suggests (ADR-26.2.24.8): its brief, which shows what that address
 names, so that a `did you mean:` line runs as printed and is read before the citation is rewritten."""
@@ -4539,7 +4533,7 @@ def names_notices(payload: dict[str, Any], text: str, paint: _Paint) -> list[str
             key not in payload.get("configuration", {}).get("declares", ()), _unfetched(payload))
         lines.append(f"tessr: {paint.notice('ledger')}: {key}: this clone holds no ledger of {key}: its numbers here only "
                      f"count the rows\n{paint.next(then, '  ')}")
-    left = payload.get("unregistered")
+    left = wire.names_left_out(payload)
     if left is not None:
         names, key = [literal(name) for name in left["names"]], left["registry"]
         rest = max(len(names) - 3, 0) + left.get("more", 0)
@@ -4617,11 +4611,20 @@ def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | 
     return [*out, anchor_notice(offered, paint)] if offered else out
 
 
+def held_by_name_lines(payload: dict[str, Any]) -> list[str]:
+    """What a grant, or its plan, says of each number that it stepped over because the name of a file holds it (ADR-2.2)."""
+    return [f"{item['first']} is not given: {_in_words([visible(path) for path in item['paths']])} "
+            f"{'holds it in its name' if len(item['paths']) == 1 else 'hold it in their names'}"
+            for item in payload.get("sync", payload).get("passed_over", ()) if "paths" in item]
+
+
 def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each run of numbers that a grant, or its plan, stepped over because a Ledger head git still
     holds records them (ADR-2.2); a validation's are its sync's."""
     lines = []
     for item in payload.get("sync", payload).get("passed_over", ()):
+        if "paths" in item:
+            continue
         key, first, last, head = item["registry"], item["first"], item["last"], item["head"]
         several = first != last
         passed, them, were = (f"{first} to {last} are", "them", "they were") if several else (f"{first} is", "it", "it was")
@@ -4713,10 +4716,7 @@ def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = No
         skipped = [f"{arm} {word}" for arm, word in CHECK_ARMS if arm in skipped]
         codes = {error["code"] for error in payload["errors"]}
         why = ("this clone is shallow" if "E-CHECK-SHALLOW" in codes
-               else "a schema bump changes more than the schema" if "E-CHECK-BUMP" in codes
-               else "a relocation changes more than the storage" if "E-CHECK-RELOCATE" in codes
-               else "a declaration changes more than the registries it adds" if "E-CHECK-DECLARE" in codes
-               else "a form change changes more than the forms" if "E-CHECK-FORM" in codes
+               else "a schema bump changes what locates the default branch" if "E-CHECK-BUMP" in codes
                else "the configuration cannot be read, or a ledger is absent")
         lines.append(f"not run: {', '.join(skipped)} ({why})")
     if "history" in payload:
@@ -4743,9 +4743,7 @@ def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = No
     proposed = payload["coordinate"].get("proposed")
     lines.append(_stamp(payload["coordinate"]) + (f"; proposed: {proposed['path']} {proposed['blob']}" if proposed else ""))
     if "configuration" in payload:
-        listed = (f"; ignore list: {payload['coordinate']['tree']} (only the list differs from the default branch)"
-                  if payload.get("ignore_list") == "tree" else "")
-        lines.append(f"configuration: {_configured(payload)}{listed}")
+        lines.append(f"configuration: {_configured(payload)}")
     if payload["ledgers"]:
         lines.append("ledgers:" + LEDGERS_FETCHED.get(payload["fetched"], ""))
         lines.extend(f"  {read(key, head)}" for key, head in sorted(payload["ledgers"].items()))
@@ -4834,7 +4832,8 @@ def _naming_lines(report: dict[str, Any]) -> list[str]:
     """What a coverage says of the template it kept or proposed (ADR-26.2.21), in every mode: each number two files
     state that no Ledger row holds, `duplicate:`, in the order of the ids, `none numbered` until its owner names the
     record, which the line then names, and each file that is a redirect to another followed by its mark; and, when an
-    incumbent stays though a challenger numbers more files, why that challenger was not proposed, `not proposed:`."""
+    incumbent stays though a challenger numbers more files, why that challenger was not proposed, `not proposed:`; then the
+    `names:` line, the numbers that its files' names hold and that nobody took, and the `no entry:` line."""
     lines = []
     for item in report.get("duplicates", ()):
         redirects = {found["path"]: found["to"] for found in item["redirects"]}
@@ -4847,7 +4846,18 @@ def _naming_lines(report: dict[str, Any]) -> list[str]:
         lines.append(f"  {counted}refuses {held['refused']} ({held['first_refused']}"
                      f"{' …' if held['refused'] > 1 else ''})" if held["refused"]
                      else f"  {counted}finds {held['duplicated']} duplicates of them")
-    return lines
+    return lines + [f"  {report[name]['line']}" for name in ("names", "no_entry") if name in report]
+
+
+def _one_document_lines(payload: dict[str, Any]) -> list[str]:
+    """`init`'s line on the folders that hold one numbered document each (ADR-26.2.21), the first three shown."""
+    folders = payload.get("one_document", ())
+    if not folders:
+        return []
+    one = len(folders) == 1
+    return [f"not proposed: {len(folders)} {'folder holds one numbered document' if one else 'folders hold one numbered document each'}"
+            f" ({', '.join(folders[:3])}{', …' if len(folders) > 3 else ''}); to declare one: tessr setup declare <folder> "
+            "--prefix <PREFIX>"]
 
 
 COVERAGE_LABELS = {"numbered": "numbered", "not-numbered": "not numbered (unregistered until adopted)",
@@ -4859,17 +4869,17 @@ ZERO_RENAME = "  to give such a document an id, rename it to a number no file st
 
 
 def _covered(row: dict[str, Any]) -> str:
-    """A file as a coverage names it: its path, then `(states <ID>)` when its name states an id of another numbering
-    (ADR-5.2)."""
-    return f"{row['path']} (states {row['states']})" if row.get("states") else row["path"]
+    """A file as a coverage names it: its path, then `(holds <n>)` when its name holds a number that the declaration does
+    not read (ADR-5.2)."""
+    return f"{row['path']} (holds {row['holds']})" if "holds" in row else row["path"]
 
 
 def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     """A coverage (UGD-2, ADR-26.2.24.12): under `verbose`, one line per file, its id or its outcome; else one line
     per outcome that holds a file, in the table's order, with its count: the ids numbered, first to last, a count
     alone for the files excluded, and the first path of every other outcome, ` …` after it when it counts more than
-    one; the `not numbered` line names every file whose name states an id of another numbering, each `<path>
-    (states <ID>)`, then the first other file (ADR-5.2). Either way, a coverage that excludes a file for stating 0
+    one; the `not numbered` line names three files whose names hold a number that it does not read, each `<path>
+    (holds <n>)`, then the first other file (ADR-5.2). Either way, a coverage that excludes a file for stating 0
     ends with `ZERO_RENAME` (ADR-4.2)."""
     renamed = [ZERO_RENAME] if any(row["outcome"] == "zero" for row in rows) else []
     if verbose:
@@ -4884,8 +4894,8 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     for outcome in ("not-numbered", "date", "refused", "zero"):
         found = [row for row in rows if not row["id"] and row["outcome"] == outcome and not row.get("stated")]
         if found:
-            shown = [row for row in found if row.get("states")]
-            shown += [row for row in found if not row.get("states")][:1]
+            shown = [row for row in found if "holds" in row][:3]
+            shown += [row for row in found if "holds" not in row][:1]
             lines.append(f"  {len(found)} {COVERAGE_LABELS[outcome]}: {', '.join(_covered(row) for row in shown)}"
                          f"{' …' if len(found) > len(shown) else ''}")
     stated = [row for row in rows if not row["id"] and row.get("stated")]
@@ -4893,30 +4903,6 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
         lines.append(f"  {len(stated)} numbered by another template, not by the proposed "
                      f"{stated[0]['stated']['proposed']}: {stated[0]['path']}{' …' if len(stated) > 1 else ''}")
     return lines + renamed
-
-
-_SHELL_SAFE = re.compile(r"[A-Za-z0-9._/-]+")
-
-
-def _shell_quoted(path: str) -> str:
-    """`path` as a POSIX shell word: as is when it holds only `A`-`Z`, `a`-`z`, `0`-`9`, `.`, `_`, `/` and `-`, else
-    single-quoted, a `'` written `'\\''` (UGD-2)."""
-    path = as_written(path)
-    return path if _SHELL_SAFE.fullmatch(path) else "'" + path.replace("'", "'\\''") + "'"
-
-
-def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]], unshallow: str | None,
-                  paint: _Paint) -> list[str]:
-    """`detect`'s renames (UGD-2): one command per file, `git mv` for a file the git index holds and `mv -n` for an
-    untracked one, after `mkdir -p` when the target's directory is missing; one line per file withheld with its
-    reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
-    fetches the history it lacks."""
-    lines = [(item["from"], "  rename: " + worded(_moved(
-        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renaming(item["tracked"], [])
-        + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}", paint.top))) for item in renames]
-    lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
-    ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]
-    return ordered + ([paint.next(unshallow, "  ")] if unshallow is not None else [])
 
 
 def _outcome(row: dict[str, Any], labels: dict[str, str]) -> str:
@@ -5056,20 +5042,12 @@ AGENTS_GLOSS = "for coding agents: instructions, skills and the Claude Code plug
 (ADR-26.2.3): the `next:` holds the command alone, runnable as pasted."""
 
 
-def _debt_questions(debt: dict[str, Any] | None, subject: str) -> list[str]:
-    """The debt a plan prints (ADR-26.2.25.4): `debt: not computed: ` and the stop's cause, rendered from the record's
-    `stop`, `wrapped` and `wrapped_next`, when it could not be computed (ADR-26.2.25.2, `wire.debt_unjudged_line`):
-    the stop and what it found, or the finding it wraps, or the first of several, the others counted and routed to;
-    else, when a unit holds a finding, the debt line, then each unit's question with its default, in the order asked,
-    each followed by the line of each of its files that stays an unregistered candidate (ADR-26.2.24.7)."""
+def _debt_lines(debt: dict[str, Any] | None, plan: bool) -> list[str]:
+    """What `init` and `setup declare` print of the debt record `debt` (ADR-26.2.25.3), None where the draft declares
+    nothing; the stop's cause where it could not be computed (ADR-26.2.25.2)."""
     if debt is None:
         return []
-    if not debt["computed"]:
-        return [wire.debt_unjudged_line(debt)]
-    if not debt["units"]:
-        return []
-    return [wire.debt_stake_line(subject, debt["units"]),
-            *(line for unit in debt["units"] for line in (wire.debt_question(unit), *wire.debt_candidate_lines(unit)))]
+    return wire.debt_kept_lines(debt, plan) if debt["computed"] else [wire.debt_unjudged_line(debt)]
 
 
 def _numbering_line(item: dict[str, Any]) -> str:
@@ -5175,9 +5153,8 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
             print(f"not adopted: {item['path']}, which {item['registry']}'s include lists, states no number; its "
                   "adoption gives it the next one")
             continue
-        if "states" in item:
-            print(f"not adopted: {item['path']} is not numbered; the name states {item['states']}, an id of another "
-                  "numbering")
+        if "holds" in item:
+            print(unread_line("not adopted:", item["folder"], item["template"], list(zip(item["files"], item["holds"]))))
             print(colour.out.next(item["next"], "  "))
             continue
         files, one = item["files"], len(item["files"]) == 1
@@ -5275,8 +5252,6 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
             if command == "check":
                 print(colour.out.span(GREEN if payload["exit"] == EXIT_OK else RED,
                                       _verdict(payload, None if selection is None else len(shown))), flush=True)
-            if shown and "outcome_held" in payload:
-                print(outcome_notice(payload["outcome_held"], colour.out), flush=True)
             if shown:
                 print(colour.errors(rendered(shown, CHECK_SUGGESTS)), file=sys.stderr)
             if command == "check" and payload.get("unfinished"):
@@ -5284,19 +5259,28 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                       file=sys.stderr)
             if command == "check" and debt and payload.get("debt"):
                 print(colour.errors("\n".join(debt_notice(error) for error in payload["debt"])), file=sys.stderr)
-            if command == "check" and payload.get("debt_grown", {}).get("files"):
-                print("\n".join(debt_grown_notice(payload["coordinate"], item, colour.err)
-                                for item in payload["debt_grown"]["files"]), file=sys.stderr)
+            if command == "check" and payload.get("debt_grown"):
+                for notice in debt_growth_notices(payload["coordinate"], payload["debt_grown"], colour.err):
+                    print(notice, file=sys.stderr)
             if command == "check":
                 for notice in rewrite_notices(payload.get("rewritten", {}), colour.out):
                     print(notice)
             if payload.get("drafts") is not None:
                 print(draft_notice(payload["drafts"], colour.out))
             for item in payload.get("unfollowed", []):
-                print(move_notice(payload["branch"], item, payload.get("default_branch"), colour.out) if "id" in item
-                      else landing_notice(payload["branch"], item, colour.out))
-            for item in payload.get("held_shapes", []):
-                print(held_shape_notice(item, colour.out))
+                print(move_notice(payload["branch"], item, payload.get("default_branch"), colour.out))
+            if "moves" in payload:
+                print("tessr: " + "\n".join(moves_notice_lines(payload["moves"], colour.out)))
+            if "sync" in payload:
+                print(sync_notice(payload["sync"]["count"], colour.out))
+            if "repair" in payload:
+                print(config_notice(payload["repair"], colour.out))
+            if "first" in payload and payload["exit"] == EXIT_OK:
+                print(first_config_notice(payload["first"], colour.out))
+            for notice in [*loosened_notices(payload, colour.out),
+                           *unregistered_notices(payload.get("unregistered", []), colour.out)] \
+                    if command == "check" else []:
+                print(notice)
             for item in payload.get("name_notices", []):
                 print("tessr: " + "\n".join(name_notice_lines(item, colour.out)))
             for item in payload.get("retitled", []):
@@ -5305,16 +5289,8 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                 print(old_line_notice(item, colour.out))
             if "lines_again" in payload:
                 print(lines_again_notice(payload["lines_again"], colour.out))
-            if "sync" in payload:
-                print(sync_notice(payload["sync"]["count"], colour.out))
             if "adopt" in payload:
                 print(adopt_notice(payload["adopt"]["count"], colour.out))
-            if "moves" in payload:
-                print("tessr: " + "\n".join(moves_notice_lines(payload["moves"], colour.out)))
-            if "repair" in payload:
-                print(config_notice(payload["repair"], colour.out))
-            if "first" in payload and payload["exit"] == EXIT_OK:
-                print(first_config_notice(payload["first"], colour.out))
             for item in payload.get("horizon", []):
                 print(horizon_notice(item, colour.out))
             for notice in scope_notices(payload, colour.out):
@@ -5350,7 +5326,7 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                 print(notice)
         for line in [*([*behind_notices(payload, colour.out), *missing_notices(payload, colour.out)]
                        if command == "status" else []),
-                     *floor_notices(payload, colour.out)]:
+                     *floor_notices(payload, colour.out), *held_by_name_lines(payload)]:
             print(line)
         for line in [*passed_lines(payload, colour.err),
                      *names_notices(payload, text, colour.err)]:
@@ -5924,10 +5900,7 @@ def _run(argv: list[str] | None, clients: list[tuple[str, Client]]) -> int:
     parser = _parser()
     top = None
     try:
-        args = parser.parse_args(_find_operands(words, parser))
-        args.fix_paths = paths
-        args.typed = typed
-        _refuse_before_action(parser)
+        args = parser.parse_args(_find_operands(words, parser), argparse.Namespace(fix_paths=paths, typed=typed))
         _refuse_served_options(parser)
         colour = _colour_of(parser)
         command = " ".join(args.command_path)
@@ -6007,7 +5980,10 @@ def _run(argv: list[str] | None, clients: list[tuple[str, Client]]) -> int:
         if command == "setup agents" and not (args.json or args.plan) and is_terminal(sys.stdin) and is_terminal(sys.stdout):
             return _asked_agents(client, args, colour)
         if command == "setup declare" and not (args.json or args.plan) and is_terminal(sys.stdin) and is_terminal(sys.stdout):
-            return _asked_declare(client, args, colour)
+            return _asked_setup(client, args, colour, command, "/v1/declare",
+                                lambda answers, ended: _declare_body(args, client.worktree, answers, ended))
+        if command == "setup detect" and not (args.json or args.plan) and is_terminal(sys.stdin) and is_terminal(sys.stdout):
+            return _asked_setup(client, args, colour, command, "/v1/detect", lambda answers, ended: _detect_body(args, answers, ended))
         method, path, body = _request(args, command, client.worktree)
         if located.kb is not None and body is not None and not _names_tree(typed):
             body.pop("tree", None)  # an import holds one tree, its part's commit, which the engine reads by default

@@ -265,11 +265,13 @@ class _Package:
             return [(module, item) for item in node.elts]
         if isinstance(node, (ast.ListComp, ast.GeneratorExp)):
             return [(module, node.elt)]
+        if isinstance(node, ast.DictComp):
+            return [(module, node.value)]
         if isinstance(node, ast.Starred):
             return [(module, node.value)]
         if isinstance(node, ast.Subscript):
             return [(where, value) for where, value in self._binding(module, node.value)
-                    if isinstance(value, (ast.Dict, ast.List, ast.Tuple))]
+                    if isinstance(value, (ast.Dict, ast.List, ast.Tuple, ast.Call))]
         if isinstance(node, ast.Dict):
             return [(module, value) for value in node.values]
         if isinstance(node, (ast.Name, ast.Attribute)):
@@ -523,14 +525,14 @@ def test_paste_defects_passes_a_command_that_pastes(text):
 
 # -- ADR-26.2.24.7: where the command of a next: stands ---------------------------------------------------------------
 
-RECORD_CHOICE = "if it is a record: "
-"""How the `next:` of `E-ENTRY-UNREGISTERED` for a candidate `citations.debt` lists starts (ADR-26.2.24.7): its
-second clause, the exclusion, is words holding `: `, which the re-ruled reader judges (`clause_defects`)."""
+RECORD_CHOICE = "if it is a record of "
+"""How the `next:` of `E-ENTRY-UNREGISTERED` for a file with no number starts (ADR-26.2.24.7): its second clause, the
+exclusion, is words holding `: `, which the re-ruled reader judges (`clause_defects`)."""
 CHOICES = ("if the section moved: ", "if it is that entry: ", "if it is one of the unbound entries ",
            "to retire it now, ", "to answer at a terminal: ", "to take every default, ", RECORD_CHOICE)
 """How the `next:` of each code of ADR-26.2.24.7's table of named choices starts: `E-CITE-IDENTITY`,
 `E-ENTRY-UNREGISTERED` beside one unbound entry and beside several, `E-RETIRE-STATE` for a relinked entry,
-`E-AGENTS-ASK`, `E-INIT-ASK`, and `E-ENTRY-UNREGISTERED` for a candidate `citations.debt` lists."""
+`E-AGENTS-ASK`, `E-INIT-ASK`, and `E-ENTRY-UNREGISTERED` for a file with no number."""
 LINE_TO_EDIT = "edit or delete the line of .tessera/moves that says where it is"
 """What ADR-5.2 prescribes for an entry whose document moved on from the file its relink line names: an edit by hand,
 which no command makes. A clause of a choice that ends on it is judged by the re-ruled reader (`reading_defect`), under
@@ -553,7 +555,7 @@ def clause_defects(clause: str, opening: str = "") -> list[str]:
     after a comma, or, where the clause holds `: `, anything but a command line after its last one. A clause that is
     a command whole is read first, so a title it holds may hold `: `. A clause that ends on `LINE_TO_EDIT`, and a clause
     of a choice whose `opening` is `RECORD_CHOICE`, is read by the re-ruled reader (`reading_defect`), under which words may hold `: `: its second
-    clause, `if it is not: exclude it in registries.<key>.storage.exclude`, names no command."""
+    clause, `if it is not: add "<file>" to exclude under [registries.<key>.storage] in …`, names no command."""
     if opening == RECORD_CHOICE or clause.endswith(LINE_TO_EDIT):
         defect = reading_defect(clause)
         return [f"{defect}: {clause!r}"] if defect else []
@@ -596,28 +598,29 @@ def test_the_judge_of_a_named_choice_names_each_shape_of_defect(text, defect):
 
 
 @pytest.mark.parametrize("text, defect", [
-    ("if it is a record: tessr adopt docs/spec/notes.md; if it is not: exclude it in registries.spec.storage.exclude",
+    ('if it is a record of spec: tessr adopt docs/spec/notes.md; if it is not: add "notes.md" to exclude under '
+     "[registries.spec.storage] in .tessera/registries.toml",
      "an adoption with no plan"),
-    ("if it is a record: tessr adopt docs/spec/notes.md --plan; if it is not: exclude it with git rm --cached "
+    ("if it is a record of spec: tessr adopt docs/spec/notes.md --plan; if it is not: exclude it with git rm --cached "
      "docs/spec/notes.md", "a command in its prose"),
-    ("if it is a record: tessr adopt docs/spec/notes.md --plan; or move it away: mv docs/spec/notes.md notes.md",
+    ("if it is a record of spec: tessr adopt docs/spec/notes.md --plan; or move it away: mv docs/spec/notes.md notes.md",
      "an alternative before its command"),
-    ("if it is a record: tessr adopt docs/spec/notes.md --plan; if it is not: exclude it; or adopt it: tessr adopt "
+    ("if it is a record of spec: tessr adopt docs/spec/notes.md --plan; if it is not: exclude it; or adopt it: tessr adopt "
      "docs/spec/notes.md --plan", "3 clauses"),
 ])
 def test_the_judge_of_the_adoption_or_the_exclusion_names_each_shape_of_defect(text, defect):
-    """ADR-26.2.24.7: the choice a candidate `citations.debt` lists is offered is judged by the re-ruled reader, clause
+    """ADR-26.2.24.7: the choice a file with no number is offered is judged by the re-ruled reader, clause
     by clause; proven first on planted texts, each refused."""
     found = choice_defects(text)
     assert len(found) == 1 and found[0].startswith(defect), (text, found)
 
 
 def test_the_judge_passes_the_adoption_or_the_exclusion_as_printed():
-    """ADR-26.2.24.7: the line AC-30 prints for `docs/spec/notes.md`, listed in `citations.debt`, passes: its first
+    """ADR-26.2.24.7: the line of AC-685 for `docs/spec/notes.md` passes: its first
     clause ends on the adoption's plan, its second is words that name no command, though they hold `: `; the judge as
     first built, reading prose after the last `: `, refuses it."""
-    line = ("if it is a record: tessr adopt docs/spec/notes.md --plan; if it is not: exclude it in "
-            "registries.spec.storage.exclude")
+    line = ('if it is a record of spec: tessr adopt docs/spec/notes.md --plan; if it is not: add exclude = ["notes.md"] '
+            "under [registries.spec.storage] in .tessera/registries.toml, in the same commit")
     assert choice_defects(line) == [] and line_defects(line) == []
     assert [defect for clause in line.split("; ") for defect in clause_defects(clause)] != [], \
         "the choice's second clause is prose after its last `: ` under the judge as first built"
@@ -878,11 +881,9 @@ ROUTED = (
     "list its pattern in links.untracked; if neither: link a tracked file",
     "if its work is done: delete this row; if it goes on, reopen it under a new number, move its text there and "
     'delete this row: tessr mint tasks "<title>"',
-    "to adopt it as DEC-9, the number its name states: mv -n docs/decisions/0009-retry-jobs.md "
-    "docs/decisions/DEC-9-retry-jobs.md && tessr adopt docs/decisions/DEC-9-retry-jobs.md --plan; to number every "
-    "such file by its name: declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect "
-    "once .tessera/registries.toml lands on the default branch; if it is no record: exclude it in "
-    "registries.decisions.storage.exclude",
+    'to take each number from its name: candidates = "numbered" in [registries.decisions.storage]; if it is no record: '
+    'add exclude = ["0009-retry-jobs.md"] under [registries.decisions.storage] in .tessera/registries.toml; if it is a '
+    "record of another number: tessr adopt docs/decisions/0009-retry-jobs.md --plan",
     'if this branch has not merged the release yet: git merge origin/main; if you declared it since: remove "Cache" '
     "from the row, since a released name is never bound again",
     "if a table there names its rows in another column: tessr setup declare docs/lexicon.md --global --column "

@@ -122,8 +122,9 @@ def marked(command: list[str], operand: str) -> str | None:
 
 
 def by_git(here, name: str = "recording") -> Path:
-    """Every git the hooks and the engine of `here` run from now on, recorded in the file returned."""
-    env, log = recording(here.world, name)
+    """Every git the hooks and the engine of `here` run from now on, recorded in the file returned. The engine is started
+    here, by a command that `one_start` holds to one start: a hook's `tessr` is not held to it."""
+    env, log = counting(here.world, name)
     programs = here.world.root / f"{name}-programs"
     programs.mkdir()
     real = Path(run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout.strip())
@@ -133,7 +134,7 @@ def by_git(here, name: str = "recording") -> Path:
     shutil.copy(here.world.root / name / "git", programs / "git")
     here.world.env.update(env)
     here.env["GIT_EXEC_PATH"] = str(programs)
-    assert here.tessr("system", "engine", "stop").code == 0
+    assert here.tessr("status").code == 0
     return log
 
 

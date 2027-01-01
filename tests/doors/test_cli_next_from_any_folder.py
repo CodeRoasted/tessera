@@ -116,47 +116,29 @@ def test_an_adoptions_json_names_the_top_from_every_folder(world, tmp_path):
 # -- the lines that show, and the lines that rename ---------------------------------------------------------------------
 
 def in_flight(world, tmp_path) -> Path:
-    """A change of the configuration in flight, and a folder to declare beside it."""
+    """A change of the configuration in flight."""
     repo = project(world, tmp_path, True, True)
     write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('title = "Decisions"', 'title = "Choices"'))
-    (repo / "docs/specs").mkdir(parents=True)
-    write_lf(repo / "docs/specs/a.md", "# A\n")
+    (repo / "docs").mkdir(exist_ok=True)
     return repo
 
 
 def test_the_diff_that_a_refusal_names_shows_the_change_from_below_the_top(world, tmp_path):
-    # refs: AC-39, AC-318, ADR-26.2.24.2
+    # refs: AC-39, ADR-26.2.24.2
     repo = in_flight(world, tmp_path)
-    refused = world.tessr(repo / "docs", "setup", "declare", "specs", "--prefix", "SPEC")
-    assert refused.code == 1 and "E-DECLARE-MIXED" in refused.err, refused.err
+    start = world.git(repo, "rev-parse", "HEAD")
+    refused = world.tessr(repo / "docs", "setup", "horizon", start)
+    assert refused.code == 1 and "E-HORIZON-MIXED" in refused.err, refused.err
     line = refused.err.splitlines()[-1].removeprefix("  next: ")
-    assert line.startswith(f"see the configuration change in flight: cd {repo.as_posix()} && git diff origin/main -- {CONFIG}; "), line
+    assert line.startswith(f"see the configuration change in flight: cd {repo.as_posix()} && git diff -- {CONFIG}; "), line
     shows, again = commands(line)
     for _ in range(2):
         ran = sh(world, tmp_path, repo / "docs", shows)
         assert ran.returncode == 0 and '+title = "Choices"' in ran.stdout, "a change in flight is shown as none"
-    assert again == f"cd {repo.as_posix()} && tessr setup declare docs/specs --prefix SPEC", line
+    assert again == f"cd {repo.as_posix()} && tessr setup horizon {start}", line
     world.git(repo, "checkout", "-q", "--", CONFIG)
     ran = sh(world, tmp_path, repo / "docs", again)
-    assert ran.returncode == 0 and 'path = "docs/specs"' in (repo / CONFIG).read_text("utf-8"), ran.stderr
-
-
-@pytest.mark.parametrize("tracked", [True, False], ids=["git-mv", "mv"])
-def test_a_rename_line_runs_where_it_is_printed(world, tmp_path, tracked):
-    # refs: AC-39, ADR-26.2.24.2
-    repo = project(world, tmp_path, True, True)
-    third = f"SPEC-{4}-it's.md"
-    (repo / "docs/specs").mkdir(parents=True)
-    for name in ("0001-wire.md", "0002-auth.md", third):
-        write_lf(repo / "docs/specs" / name, f"# {name}\n")
-    if tracked:
-        world.commit_all(repo, "documents")
-    done = ok(world.tessr(repo / "docs", "setup", "declare", "specs", "--prefix", "SPEC"), "declare")
-    [rename] = [text.removeprefix("  rename: ") for text in done.out.splitlines() if text.startswith("  rename: ")]
-    assert rename.startswith(f"cd {repo.as_posix()} && {'git mv' if tracked else 'mv -n'} -- "), rename
-    ran = sh(world, tmp_path, repo / "docs", rename)
-    assert ran.returncode == 0, ran.stderr
-    assert (repo / "docs/specs/0004-it's.md").is_file() and not (repo / "docs/specs" / third).exists()
+    assert ran.returncode == 0 and f'start = "{start}"' in (repo / CONFIG).read_text("utf-8"), ran.stderr
 
 
 def test_the_lines_that_load_the_plugin_name_the_top(world, tmp_path):
@@ -362,7 +344,7 @@ def test_from_the_folder_above_the_clone_a_line_runs_in_the_clone(world, tmp_pat
     assert named == [f"next: cd {repo.as_posix()} && tessr setup agents"], status.out + status.err
     ran = sh(world, tmp_path, above, named[0].removeprefix("next: "))
     assert ran.returncode == 0 and "docs/other" in (repo / "AGENTS.md").read_text("utf-8"), ran.stderr
-    write_lf(repo / "docs/other/draft.md", "# A draft\n")
+    write_lf(repo / "docs/other/draft.md", "# A draft\n\nSee docs/other/DEC-1.md and DEC-1.9.\n")
     world.git(repo, "add", "docs/other/draft.md")
     checked = world.tessr(above, "check")
     lines = [line.strip().removeprefix("next: ") for line in (checked.out + checked.err).splitlines() if "next: " in line]

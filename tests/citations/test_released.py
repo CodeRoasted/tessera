@@ -34,6 +34,18 @@ def test_a_file_stating_a_released_number_is_told_to_rename_before_adopting(worl
         ("E-ADOPT-NUMBER-TAKEN", STATED, RENAME_NEXT)], refused.out
 
 
+@pytest.mark.parametrize("tracked", [True, False], ids=["in the index", "not in the index"])
+def test_the_rename_of_a_file_that_states_a_released_number_runs_as_printed(world, tracked):
+    # refs: AC-273
+    _, b, _, _, _ = released_twice(world)
+    if not tracked:
+        world.git(b, "rm", "-q", "--cached", STATED)
+    [error] = errors(world.tessr(b, "adopt", STATED, "--json"))
+    printed = error["next"].partition("then adopt it there: ")[2].replace("<new path>", RENAMED)
+    ran = run_bounded(["sh", "-c", printed.partition(" && ")[0]], cwd=b, env=world.env, capture_output=True, encoding="utf-8")
+    assert ran.returncode == 0 and (b / RENAMED).is_file() and not (b / STATED).exists(), (printed, ran.stderr)
+
+
 def test_the_adopt_plan_lists_each_line_left_citing_a_released_number_and_names_the_renumber(world):
     _, b, _, _, _ = released_twice(world)
     world.git(b, "mv", STATED, RENAMED)
@@ -85,6 +97,27 @@ def test_renumber_rewrites_a_released_ids_citations_and_records_the_released_lin
     again = ok(world.tessr(b, "fix", "renumber", "DEC-2=DEC-3", "--json"), "renumber again").json()
     assert again["rewrites"] == [] and (b / ".tessera/moves").read_text("utf-8") == "released\tDEC-2\tDEC-3\n", \
         "an identical released line counts once: the pair applied again adds no line"
+
+
+def test_a_released_id_and_a_section_retitled_where_it_stands_are_answered_in_one_command(world):
+    # refs: AC-57, AC-273
+    """The released pair goes its own way; the pair that names one Address twice is judged as in any repository."""
+    _, b, _, _, _ = released_twice(world)
+    world.git(b, "mv", STATED, RENAMED)
+    ok(world.tessr(b, "adopt", RENAMED), "adopt")
+    write_lf(b / "docs/plan.md", "It is DEC-3.decision.\n")
+    world.commit_all(b, "adopt DEC-2's document again, and cite it")
+    text = (b / RENAMED).read_text("utf-8")
+    assert text.count("## Decision\n") == 1, text
+    for heading in ("Decision {#d1}", "Choice {#d1}"):
+        write_lf(b / RENAMED, text.replace("## Decision\n", f"## {heading}\n"))
+        world.commit_all(b, heading)
+    refused = errors(world.tessr(b, "fix", "renumber", "DEC-2=DEC-2", "--json"))
+    assert [(error["code"], error["next"]) for error in refused] == [("E-CLI-USAGE", "tessr check --tree worktree")], refused
+    done = ok(world.tessr(b, "fix", "renumber", "DEC-2=DEC-3", "DEC-3.d1=DEC-3.d1", "--json"), "renumber").json()
+    assert [(one["path"], one["from"], one["to"]) for one in done["rewrites"]] == [
+        (RENAMED, "DEC-2", "DEC-3"), ("docs/plan.md", "DEC-3.decision", "DEC-3.d1")], done
+    ok(world.tessr(b, "check", "--tree", "worktree"), "check")
 
 
 def test_renumber_refuses_before_writing_when_a_released_line_gives_the_id_another_target(world):
