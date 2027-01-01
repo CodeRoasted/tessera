@@ -465,18 +465,16 @@ def default_refusal(git: Git, state: DesiredState, refs: dict[str, str], view: d
 @dataclass(frozen=True)
 class Freed:
     """One notice of a move (RUL-158.4): `label`, a Registry's key or a folder; `prefix`, None for a folder; the numbers
-    the move frees, ascending; the floor behind it, None for none; the deleted files behind it."""
+    the move frees, ascending; the deleted files behind it."""
 
     label: str
     prefix: str | None
     numbers: tuple[int, ...]
-    floor: int | None
     deleted: int
-    kept_rows: bool = False
 
     def to_json(self, start: str) -> dict[str, Any]:
-        return {"label": self.label, "prefix": self.prefix, "numbers": list(self.numbers), "floor": self.floor,
-                "deleted": self.deleted, "kept_rows": self.kept_rows, "start": start}
+        return {"label": self.label, "prefix": self.prefix, "numbers": list(self.numbers),
+                "deleted": self.deleted, "start": start}
 
 
 def _behind(git: Git, commit: str, start: str | None) -> bool:
@@ -520,74 +518,22 @@ def _folder_numbers(git: Git, folder: str, number_of: Callable[[str], int | None
     return {number: path for number, path in last.items() if not held.get(number)}
 
 
-def _last_storage(git: Git, coordinate: str, key: str) -> str | None:
-    """The storage path of the newest configuration on the default branch's first-parent history that declares the
-    Registry `key` as a directory; None when none does."""
-    commits = git.first_parent_changes(coordinate, REGISTRIES_FILE)
-    read = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
-    for commit in commits:
-        data = read[f"{commit}:{REGISTRIES_FILE}"]
-        try:
-            registries = toml.loads(data.decode("utf-8")).get("registries", {}) if data is not None else {}
-        except (UnicodeDecodeError, toml.TOMLDecodeError):
-            continue
-        storage = registries.get(key, {}).get("storage", {}) if isinstance(registries.get(key), dict) else {}
-        if isinstance(storage, dict) and storage.get("kind") == "directory" and isinstance(storage.get("path"), str):
-            return storage["path"]
-    return None
-
-
 def freed(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
-          floors: dict[str, ledger.Floor], old: str | None, new: str) -> list[Freed]:
-    """What a move of the horizon from `old` (the root when None) to `new` frees, every prefix (RUL-158.4), in label
-    order: for each Registry the Desired state declares whose Ledger is absent, the numbers its folder's deleted files
-    stated behind `new`, with its prefix's floor when that floor's purges now lie behind it; for each floor whose purges
-    `new` leaves behind it, under the key of the Registry its newest such purge removed, the numbers at or below it,
-    with the files its last storage path deleted; for a declared Registry whose Ledger exists, the numbers at or below
-    such a floor no row holds; for each numbered folder no Registry declares (ADR-26.2.21), the numbers its deleted
-    files stated. Each is its own notice, in byte order of its label, then of its prefix: a floor whose key a declared
-    Registry of another prefix holds is named beside that Registry's notice, never in its place."""
+          old: str | None, new: str) -> list[Freed]:
+    """What a move of the horizon from `old` (the root when None) to `new` frees (RUL-158.4), in byte order of its label: for
+    each Registry the Desired state declares whose Ledger is absent, the numbers its folder's deleted files stated behind
+    `new`; for each numbered folder no Registry declares (ADR-26.2.21), the numbers its deleted files stated."""
     out: list[Freed] = []
     declared_paths = {registry.path for registry in state.registries.values() if not registry.is_file}
-    by_prefix = {registry.prefix: key for key, registry in state.registries.items()}
-    floor_behind: dict[str, tuple[int, str]] = {}
-    for prefix, floor in floors.items():
-        lines = [line for line in floor.purged if _behind(git, line[3], new)
-                 and not _behind(git, line[3], old)]
-        if not lines:
-            continue
-        in_force = floor.in_force(lambda commit: _behind(git, commit, new))
-        top = max(line[2] for line in lines)
-        if in_force is not None and in_force.counter >= top:
-            continue
-        floor_behind[prefix] = (top, lines[-1][0])
     for key in sorted(state.registries):
         registry = state.registries[key]
         if registry.is_file:
             continue
-        head = heads.get(key)
-        floor = floor_behind.get(registry.prefix)
-        if head is not None:
-            if floor is not None:
-                held = {row.number for row in head.rows}
-                numbers = tuple(number for number in range(1, floor[0] + 1) if number not in held)
-                if numbers:
-                    out.append(Freed(key, registry.prefix, numbers, floor[0], 0, kept_rows=True))
+        if heads.get(key) is not None:
             continue
         removed = stated_history(git, index, registry, new, old)["removed"] if state.coordinate else {}
-        numbers = sorted({*removed, *(range(1, floor[0] + 1) if floor is not None else ())})
-        if numbers:
-            out.append(Freed(key, registry.prefix, tuple(numbers), floor[0] if floor else None, len(removed)))
-    for prefix, (top, key) in sorted(floor_behind.items()):
-        if prefix in by_prefix:
-            continue
-        path = _last_storage(git, state.coordinate, key) if state.coordinate else None
-        deleted: dict[int, str] = {}
-        if path is not None and path not in declared_paths:
-            declared_paths.add(path)
-            deleted = _folder_numbers(git, path, lambda name, prefix=prefix: _number(prefix, name), old, new)
-        numbers = sorted({*range(1, top + 1), *deleted})
-        out.append(Freed(key, prefix, tuple(numbers), top, len(deleted)))
+        if removed:
+            out.append(Freed(key, registry.prefix, tuple(sorted(removed)), len(removed)))
     paths = git.check("ls-tree", "-r", "-z", "--name-only", new).stdout
     folders = discover(raw.decode("utf-8", "surrogateescape") for raw in paths.split(b"\0") if raw)
     for folder in folders:
@@ -595,7 +541,7 @@ def freed(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, L
             continue
         deleted = _folder_numbers(git, folder.path, lambda name, prefix=folder.prefix: _number(prefix, name), old, new)
         if deleted:
-            out.append(Freed(folder.path, None, tuple(sorted(deleted)), None, len(deleted)))
+            out.append(Freed(folder.path, None, tuple(sorted(deleted)), len(deleted)))
     return sorted(out, key=lambda item: (item.label.encode("utf-8", "surrogateescape"), (item.prefix or "").encode("utf-8")))
 
 

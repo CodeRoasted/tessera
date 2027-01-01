@@ -18,7 +18,7 @@ from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import LOCATOR_MARK, read_rows
 from ..foundation import clonefiles, leftout, ownfiles, toml
 from ..foundation.errors import (NOWHERE, Blank, Diagnostic, TesseraError, branch_in_next, command, fail, file_in_next, flagged,
-                                 in_next, key_in_next, operand, renaming, toml_in_next, unrepeated, visible)
+                                 in_next, key_in_next, renaming, toml_in_next, unrepeated, visible)
 from ..foundation.gitio import Git, Pathspec, overlaid, stripped
 from ..foundation.opened import repair
 from ..foundation.runtime import no_room
@@ -168,25 +168,18 @@ class Initial:
 
 
 def cleared_counter(git: Git, state: DesiredState, prefix: str) -> int | None:
-    """The counter the clear's witness, as this clone last saw it, records for `prefix` (ADR-13.2), read where the start
-    in force reads it: None when it records none, or when the Default branch commit its clear read is at or behind
-    `state.horizon`, since a horizon moved past a clear frees its numbers (RUL-158)."""
+    """The counter the clear's witness, as this clone last saw it, records for `prefix` (ADR-13.2), None for none."""
     witness = ledger.cleared_at(git, state.remote)
-    return witness.in_force(prefix, ledger.behind(git, state.horizon)) if witness is not None else None
+    line = witness.counter(prefix) if witness is not None else None
+    return line[0] if line is not None else None
 
 
-def records(git: Git, state: DesiredState, registry: Registry) -> tuple[int, list[str]]:
-    """The greatest counter that the floor of `registry`'s prefix and the clear's witness record, as this clone last saw them
-    and as the horizon reads them, 0 for none, and every head of its Ledger that a floor or the witness lists as deleted."""
+def recorded_counter(git: Git, state: DesiredState, registry: Registry) -> int:
+    """The greatest counter that the floor of `registry`'s prefix and the clear's witness record, as this clone last saw
+    them, 0 for none."""
     base = ledger.FLOOR_PREFIX if state.local_mode else f"{ledger.FETCHED_FLOOR_PREFIX}{state.remote}/"
-    witness = ledger.cleared_ref(state.remote)
-    listed = git.refs(base, witness)
-    floors, lies_behind = ledger.read_floors(git, listed, base).held, ledger.behind(git, state.horizon)
-    cleared = ledger.read_cleared(git, listed[witness]) if witness in listed else None
-    floor = floors[registry.prefix].in_force(lies_behind) if registry.prefix in floors else None
-    recorded = cleared.in_force(registry.prefix, lies_behind) if cleared is not None else None
-    return (max(floor.counter if floor is not None else 0, recorded or 0),
-            ledger.deleted_heads(registry.key, floors.values(), cleared))
+    floor = ledger.read_floors(git, git.refs(base), base).held.get(registry.prefix)
+    return max(floor.counter if floor is not None else 0, cleared_counter(git, state, registry.prefix) or 0)
 
 
 def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor: int | None,
@@ -829,9 +822,8 @@ def removal_next(key: str, head: ledger.LedgerHead, active: str, taker: str | No
             f"record it: tessr sync; once it is recorded, remove {table}")
 
 
-def granted_nothing(git: Git, state: DesiredState, key: str, head: ledger.LedgerHead) -> bool:
-    """Whether the ledger `key`, whose head is `head`, granted no number by the facts held in refs by which `tessr
-    purge` leaves no floor: no commit beyond its first, no row, and no reset ref, this clone's
+def _granted_nothing(git: Git, state: DesiredState, key: str, head: ledger.LedgerHead) -> bool:
+    """Whether the ledger `key`, whose head is `head`, granted no number by the facts held in refs: no commit beyond its first, no row, and no reset ref, this clone's
     `refs/tessera/reset/<key>/*` or, from a remote, its view of the remote's."""
     if git.has_parent(head.commit) or head.rows:
         return False
@@ -873,21 +865,19 @@ def grantless_projection(git: Git, index: DerivedIndex, state: DesiredState, reg
 
 @dataclass(frozen=True)
 class Guard:
-    """A ledger that records a prefix: its key, whether it is undeclared, whether it is undeclared and granted no
-    number (`granted_nothing`), the table that declares it again when it is undeclared (else None), and, where
+    """A ledger that records a prefix: its key, whether it is undeclared, the table that declares it again when it is undeclared (else None), and, where
     another ledger records the prefix too, whether it owns it (`ledger.owned_prefixes`); None where it alone records
     it."""
 
     owner: str
     undeclared: bool
-    empty: bool
     table: str | None
     owns: bool | None = None
 
 
 def prefix_guards(git: Git, state: DesiredState, heads: dict[str, str]) -> dict[str, tuple[Guard, ...]]:
     """Every prefix a ledger records, with every ledger that records it, in key order: a declared ledger's prefixes,
-    its former ones included, and every undeclared ledger's, one that owns no number included. Where two
+    its former ones included, and every undeclared ledger's, one that granted no number apart: it holds no prefix. Where two
     ledgers record a prefix, each says whether it owns it (ADR-1.2). The `prefixes` records are those `check` reads
     (`ledger.recorded_prefixes`); only the whole head of a ledger that records another prefix than the one its key is
     declared under is read, by one batch, and a ref that holds no ledger records none."""
@@ -900,11 +890,12 @@ def prefix_guards(git: Git, state: DesiredState, heads: dict[str, str]) -> dict[
     guarded: dict[str, list[Guard]] = {}
     for key in sorted(recorded):
         head = read[heads[key]] if not state.declares_ledger(key) else None
-        empty = head is not None and granted_nothing(git, state, key, head)
+        if head is not None and _granted_nothing(git, state, key, head):
+            continue
         table = declaring_table(key, head) if head is not None else None
         for prefix in recorded[key]:
             owns = key in owners[prefix] if prefix in owners else None
-            guarded.setdefault(prefix, []).append(Guard(key, head is not None, empty, table, owns))
+            guarded.setdefault(prefix, []).append(Guard(key, head is not None, table, owns))
     return {prefix: tuple(guards) for prefix, guards in guarded.items()}
 
 
@@ -914,8 +905,7 @@ def prefix_error(key: str, prefix: str, guarded: dict[str, tuple[Guard, ...]],
     table, `registries.<key>` unless named (`global` for the global registry). A prefix one ledger alone records is
     that ledger's, its own or another's; where two record it, only an owner counts, and one that only records it is
     inert (ADR-1.2): a registry may keep or take again a prefix its own ledger records unless another ledger owns it,
-    and a prefix two ledgers own refuses the registry that declares it, naming them. An undeclared ledger's prefix is
-    freed by purging that ledger."""
+    and a prefix two ledgers own refuses the registry that declares it, naming them."""
     guards = guarded.get(prefix, ())
     table = table or f"registries.{key}"
     if len(guards) >= 2:
@@ -935,13 +925,10 @@ def prefix_error(key: str, prefix: str, guarded: dict[str, tuple[Guard, ...]],
     guard = blocking[0]
     owner = guard.owner
     if guard.undeclared:
-        recorded = (f"the undeclared registry {owner}, whose ledger {ledger.ledger_ref(owner)} granted no number"
-                    if guard.empty else
-                    f"the registry {owner}, no longer declared, whose ledger {ledger.ledger_ref(owner)} granted its ids")
+        recorded = f"the registry {owner}, no longer declared, whose ledger {ledger.ledger_ref(owner)} granted its ids"
         return fail("E-CONVERGE-PREFIX", f"{table}.prefix", f"the prefix {prefix} is recorded by {recorded}",
                     "a prefix no other ledger records", f'prefix = "{prefix}" under {table}',
-                    f"if it is that registry: declare it again in {guard.table}; if nothing cites that ledger's ids: "
-                    f"tessr ledger purge {operand(owner)} --plan; if something does: choose another prefix", path=NOWHERE)
+                    f"if it is that registry: declare it again in {guard.table}; else: choose another prefix", path=NOWHERE)
     return fail("E-CONVERGE-PREFIX", f"{table}.prefix",
                 f"the prefix {prefix} is recorded by the registry {owner}, whose ledger "
                 f"{ledger.ledger_ref(owner)} granted its ids under it",

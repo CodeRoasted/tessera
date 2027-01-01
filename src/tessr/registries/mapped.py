@@ -99,7 +99,7 @@ class _Judge:
                  versions: "_Versions", ids: set[str]) -> None:
         self.git, self.index, self.state, self.registry, self.versions = git, index, state, registry, versions
         self.head = head
-        self._records: tuple[int, list[str]] | None = None
+        self._recorded: int | None = None
         self.finals: dict[str, list[tuple[str, int]]] = {}
         for draft, final in head.giving:
             if state.as_declared(draft) in ids:
@@ -108,41 +108,28 @@ class _Judge:
         self.under = ledger.granted_under(git, head.commit, {number for found in self.finals.values() for _, number in found})
         self._landed: dict[int, tuple[str, ...]] | None = None
 
-    def number_of(self, statement: _Statement) -> tuple[str | None, tuple[int, ...], tuple[str, ...]]:
+    def number_of(self, statement: _Statement) -> tuple[str | None, tuple[int, ...]]:
         """The final id the `map` gives the draft of `statement`, None where each line of its id is another document's: the
         line whose number was given under its title or place now, else under the newest earlier one that matches. Then the
-        numbers it was given that another document had (`_taken`), which it does not keep, and the deleted heads this clone
-        lacks to tell so of the number it is read to keep."""
+        numbers it was given that a record of a deleted Ledger holds (`_taken`), which it does not keep."""
         taken: list[int] = []
         for value in self.versions.values(statement):
             for final, number in self.finals[statement.entry_id]:
                 given = self.under.get(number)
                 own = [one for one in given or () if self._same(statement, value, one) and not self._landed_elsewhere(number, one)]
-                judged = [self._taken(number, one) for one in own]
-                if given is None or False in judged:
-                    return final, tuple(taken), ()
-                if None in judged:
-                    held = ledger.held_heads(self.git, self._records[1])
-                    return final, tuple(taken), tuple(head for head in self._records[1] if head not in held)
+                if given is None or own and not self._taken(number):
+                    return final, tuple(taken)
                 taken += [number] if own and number not in taken else []
-        return None, tuple(taken), ()
+        return None, tuple(taken)
 
-    def _taken(self, number: int, given: GrantedUnder) -> bool | None:
-        """Whether a floor or the clear's witness holds `number` though no Ledger that either lists as deleted gave it as
-        `given` did: another document had it, and the commit that releases this grant never landed (ADR-2.2, *Until that
-        release lands*). Not where the default branch states it, which `_landed_elsewhere` found in this very document. None
-        where this clone lacks one of those ledgers, and no other holds that commit: nothing is known of it."""
+    def _taken(self, number: int) -> bool:
+        """Whether a floor or the clear's witness holds `number` (ADR-13.2): another document may have had it. Not where the
+        default branch states it, which `_landed_elsewhere` found in this very document."""
         if self.registry is None or self._landed and number in self._landed:
             return False
-        if self._records is None:
-            self._records = converge.records(self.git, self.state, self.registry)
-        counter, deleted = self._records
-        if number > counter:
-            return False
-        held = ledger.held_heads(self.git, deleted)
-        if any(ledger.descends(self.git, head, given.commit) for head in held):
-            return False
-        return True if len(held) == len(deleted) else None
+        if self._recorded is None:
+            self._recorded = converge.recorded_counter(self.git, self.state, self.registry)
+        return number <= self._recorded
 
     @staticmethod
     def _same(statement: _Statement, value: str, given: GrantedUnder) -> bool:

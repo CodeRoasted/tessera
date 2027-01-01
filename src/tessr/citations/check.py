@@ -98,7 +98,7 @@ from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
 from ..registries.changed_names import ChangedNames, changed_names
-from ..registries.converge import landed as landed_numbers, records, taken_message, taken_next, taken_over
+from ..registries.converge import landed as landed_numbers, recorded_counter, taken_message, taken_next, taken_over
 from ..registries.drafts import Draft, choices, given, granted_all as granted_drafts, stated as stated_drafts
 from ..registries.entries import (BOUND, FOLLOWED, PENDING, answered_again, declared_place, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
@@ -4626,7 +4626,7 @@ def _landed_stops(git: Git, index: DerivedIndex, state: DesiredState, key: str, 
     registry = state.registries[key]
     if head is None or head.projected:
         return False
-    counter = max(head.counter, records(git, state, registry)[0])
+    counter = max(head.counter, recorded_counter(git, state, registry))
     given = Given({next(following(counter, registry.reused_numbers)): ""})
     return landed_numbers(git, index, state, registry, state.coordinate).stops(given, counter) is not None
 
@@ -6056,8 +6056,7 @@ def horizon_notices(git: Git, index: DerivedIndex, state: DesiredState,
         return []
     view = viewing(state)
     old, new = state.horizon_move
-    floors = horizon.floors_in_view(git, state, view.view).held
-    return [item.to_json(new) for item in horizon.freed(git, index, state, view.heads, floors, old, new)]
+    return [item.to_json(new) for item in horizon.freed(git, index, state, view.heads, old, new)]
 
 
 DEBT_ARMS = ("E-CITE-", "E-LINK-")

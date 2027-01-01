@@ -105,7 +105,6 @@ if TYPE_CHECKING:
     # The migrations, the recovery verbs and `setup agents` are imported by the methods that run them, so an engine
     # start does not load them; these names serve the annotations alone.
     from ..migrations import move as moving
-    from ..recovery import purge as purging
     from ..recovery import reset as resetting
 
 T = TypeVar("T")
@@ -2858,7 +2857,7 @@ class Service:
                 undeclared.append({"registry": key, "ref": ledger.ledger_ref(key), "ledger": head,
                                    "counter": info.counter if info else None, "is_ledger": info is not None,
                                    "status": withdrawal, "prefixes": list(info.prefixes) if info else [],
-                                   "next": f"tessr ledger purge {visible(operand(key))}" if withdrawal == converge.EMPTY else None})
+                                   "next": None})
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
@@ -6921,32 +6920,6 @@ class Service:
         """`heads` with their `map` read as `tree`'s drafts read it (`mapped.with_drafts`), as `checking.project` does."""
         return mapped.with_drafts(self.git, self.index, state, heads, tree)
 
-    def _as_granting(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree
-                     ) -> dict[str, ledger.LedgerHead | None]:
-        """`_as_drafted` for an act that gives `tree`'s drafts their numbers, or its plan: each deleted Ledger head that alone
-        tells whether a draft's number was another document's (`DraftState.lacking`) is brought by its id, its objects only.
-        Refused `E-RESOLVE-SHALLOW` where the remote gives it no more: a number is released on proof alone."""
-        judged = self._as_drafted(state, heads, tree)
-        lacking = list(dict.fromkeys(commit for head in judged.values() if head is not None
-                                     for draft in head.stated for commit in draft.lacking))
-        if not lacking:
-            return judged
-        if not state.local_mode:
-            for commit in lacking:
-                self.git.run("fetch", "--quiet", "--no-tags", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=",
-                             state.remote, commit)
-            judged = self._as_drafted(state, heads, tree)
-        for key, head in judged.items():
-            for draft in head.stated if head is not None else ():
-                if draft.lacking:
-                    again = "tessr draft stop --plan" if movesfile.VALIDATING.get() or self._drafting() is not None else "tessr sync --plan"
-                    raise fail("E-RESOLVE-SHALLOW", ledger.ledger_ref(key), f"{draft.draft} was given {draft.final}, a number "
-                               "that a purge or a clear recorded, and only the ledger it deleted tells whether another "
-                               f"document had {draft.final}; nothing is granted", f"the ledger head {draft.lacking[0]} in this "
-                               "clone", "no such commit" + ("" if state.local_mode else f", and {state.remote} does not give it"),
-                               f"validate this branch in a clone that holds {draft.lacking[0][:12]}: {again}")
-        return judged
-
     def _worktree_overlay(self, state: DesiredState, refs: dict[str, str]) -> drafted.Overlay:
         """The working tree's drafted acts applied over the heads among `refs` (ADR-34.2.9): what a drafted act reads,
         since the tree's lines are made in it."""
@@ -7862,8 +7835,8 @@ class Service:
 
     def _granting_heads(self, state: DesiredState, refs: dict[str, str], tree: WorktreeTree
                         ) -> dict[str, ledger.LedgerHead | None]:
-        """The heads among `refs` a sync writes on, their `map` read as `tree`'s drafts read it (`_as_granting`)."""
-        return self._as_granting(state, {**self._act_heads(state, refs), **self._projected(state, refs)}, tree)
+        """The heads among `refs` a sync writes on, their `map` read as `tree`'s drafts read it (`_as_drafted`)."""
+        return self._as_drafted(state, {**self._act_heads(state, refs), **self._projected(state, refs)}, tree)
 
     def _sync_layout(self, state: DesiredState, tree: WorktreeTree, heads: dict[str, ledger.LedgerHead | None]
                      ) -> _Layout:
@@ -8030,7 +8003,7 @@ class Service:
                    if action.kind == "init-ledger"]
         heads = self._heads(state, fetched)
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        judged = self._as_granting(state, {key: head if head is not None else self._simulated_initial(
+        judged = self._as_drafted(state, {key: head if head is not None else self._simulated_initial(
             state, state.registries[key]) for key, head in self._act_heads(state, fetched).items()}, tree)
         layout = self._sync_layout(state, tree, judged)
         allocator = layout.allocator
@@ -8145,7 +8118,7 @@ class Service:
 
         def compute(head: ledger.LedgerHead, key: str):
             registry = state.registries[key]
-            head = heads[key] if head.commit == heads[key].commit else self._as_granting(state, {key: head}, tree)[key]
+            head = heads[key] if head.commit == heads[key].commit else self._as_drafted(state, {key: head}, tree)[key]
             items = layout.grants.get(key, [])
             numbered = _numbered(allocator, registry, items, head)
             candidates = [grant.candidate for grant, (_, _, fresh) in zip(items, numbered)
@@ -10919,6 +10892,11 @@ class Service:
                 for member in sorted(judged[key].unregistered, key=lambda path: path.encode("utf-8", "surrogateescape"))
                 if state.registries[key].read(state.registries[key].locator(member)).kind != REFUSED]
 
+    def _refuse_second_draft(self) -> None:
+        from ..recovery import clear as clearing
+
+        clearing.refuse_second_draft(self.git)
+
     def _draft(self, preset: str | None, plan: bool, defaults: bool, answers: list[str] | None) -> dict[str, Any]:
         """The chain's first step (ADR-26.2.3, ADR-26.2.14, ADR-26.2.21, ADR-26.2.23): with no configuration file in
         the working tree, the draft its owner decides (`_decide`), rendered by its one writer (`_drafted`) and
@@ -10940,6 +10918,7 @@ class Service:
                            "by hand")
             self._declares_something()
             return {"drafted": False, "path": REGISTRIES_FILE}
+        self._refuse_second_draft()
         if answers is None and not plan and not defaults:
             raise init_ask_refusal(preset)
         given = _Answers(None if plan or defaults else answers)
@@ -12158,6 +12137,8 @@ class Service:
             include = ()
         path = path or ROOT
         present = ownfiles.is_file(self.worktree, REGISTRIES_FILE)
+        if not present:
+            self._refuse_second_draft()
         horizon = None
         if present:
             state = validate_worktree(self.git)
@@ -12340,6 +12321,8 @@ class Service:
                                lambda true: declaring.global_command(true, key, prefix, title, column))
         data = clonefiles.held(full)
         present = ownfiles.is_file(self.worktree, REGISTRIES_FILE)
+        if not present:
+            self._refuse_second_draft()
         if present:
             state = validate_worktree(self.git)
             _, commit, branch, remote = locate_coordinate(self.git)
@@ -12764,8 +12747,7 @@ class Service:
         if refused:
             raise TesseraError(refused if len(refused) > 1 else refused[0])
         floors = horizons.floors_in_view(self.git, state, view)
-        frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, floors.held, start,
-                                                                 commit)]
+        frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, start, commit)]
         if not plan_only:
             self._write_configuration(raw, detect.with_ending(horizons.with_start(text, commit), ending))
         _, _, branch, remote = locate_coordinate(self.git)
@@ -12819,37 +12801,8 @@ class Service:
         self._take(read)
         return landed
 
-    def purger(self, state: DesiredState) -> purging.Purge:
-        from ..recovery import purge as purging
-
-        return purging.Purge(self.git, self.runtime, state)
-
-    def purge(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger purge <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply, each
-        judging what is declared by the default branch as the remote holds it now (`_default_now`). The git floor is
-        checked before any other git call, as for `reset` (UGD-18)."""
-        from ..recovery import purge as purging
-
-        identity.check_git_version(self.git, purging.GIT_NEEDS)
-        request = purging.request_of(body)
-        _, _, branch, remote = locate_coordinate(self.git)
-        again = f"tessr ledger purge {operand(request.registry)} --plan"
-        read = self._default_now(remote, branch, again)
-        with gitio.overlaid(read):
-            state = self.desired()
-            purger = self.purger(state)
-            if plan_only:
-                return {**purger.plan(request).json, "configuration": self._configuration(state)}
-            self._shared("tessr ledger purge")
-            confirm, digest = body.get("confirm"), body.get("digest")
-            landed = purger.apply(request, None if confirm is None else str(confirm),
-                                  None if digest is None else str(digest))
-        self._take(read)
-        return landed
-
     def _default_now(self, remote: str, branch: str, again: str) -> dict[str, str | None]:
-        """The default branch `branch` of `remote` as the remote holds it now, for a red button, which deletes a Ledger once
-        its Registry is no longer declared, or releases a number once its document no longer states it (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
+        """The default branch `branch` of `remote` as the remote holds it now, for a reset, which releases a number once its document no longer states it (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
         that moves no ref and writes no `FETCH_HEAD`, and answered by the name of its remote-tracking ref, for
         `gitio.overlaid`. The clone's own view may be older than a landing that declares the Registry again or moves its files, and
         nothing is deleted or released on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
@@ -12872,7 +12825,7 @@ class Service:
 
     def _default_tip(self, remote: str, branch: str, again: str) -> str:
         """The commit `branch` stands at on `remote`, whose HEAD must name it, both asked in one `git ls-remote`, before
-        a purge, a clear or a reset reads anything else (ADR-13.2): where the HEAD names another branch than the clone
+        a reset reads anything else (ADR-13.2): where the HEAD names another branch than the clone
         records, or none that the remote holds, the answer of `branch` says nothing of the registries that are declared,
         and the button is refused `E-CONFIG-SOURCE` (`Allocator.refuse_other_default`); a remote that does not answer,
         `E-ALLOC-REMOTE`, its `next:` naming `again`. A High-water file that does not read is refused before the remote
@@ -12893,48 +12846,25 @@ class Service:
         return tip
 
     def clear(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr setup clear [--plan]` (ADR-13, ADR-26.2.22): the plan, which writes nothing, or the confirmed apply,
-        in two runs (ADR-13.2). While the Default branch declares a Registry, its configuration, located by the working
-        tree's, makes the first run, the tree part; once a commit of it removed the configuration, the configuration
-        that commit removed (`clear.cleared_state`) makes the second, the ledgers and the clone's part; with neither,
-        only the clone's part is read. Which run it is follows from the default branch as the remote holds it now
-        (`_default_now`), never from the clone's last fetch: a configuration that landed again since declares its
-        ledgers live."""
+        """`tessr setup clear [--plan]` (ADR-13.2): the plan, which writes nothing, or the apply, once a person answered
+        `y` (`confirm`). It reads the configuration that the working tree locates, None where nothing does."""
         from ..recovery import clear as clearing
 
-        identity.check_git_version(self.git, clearing.GIT_NEEDS)
-        read: dict[str, str | None] = {}
-        while True:
-            with gitio.overlaid(read):
-                state, removed = self._clears()
-                unread = [(remote, branch) for remote, branch in clearing.rests_on(self.git, state)
-                          if _tracking(remote, branch) not in read]
-            if not unread:
-                break
-            for remote, branch in unread:
-                read.update(self._default_now(remote, branch, "tessr setup clear --plan"))
-        with gitio.overlaid(read):
-            clearer = clearing.Clear(self.git, self.index, self.worktree, self.runtime.dir, state, removed,
-                                     self.runtime.high_water())
-            typed = " ".join(["tessr setup clear", *(["--plan"] if plan_only else []), *(
-                f"--{name} {operand(str(body[name]))}" for name in ("confirm", "digest") if body.get(name) is not None)])
+        state = self._cleared_state()
+        clearer = clearing.Clear(self.git, self.worktree, self.runtime.dir, state)
 
-            def refuse(plan: clearing.Plan) -> TesseraError | None:
-                """The first run's refusal over a git operation under way, or an uncommitted change of a file it writes and stages."""
-                if plan.phase != clearing.TREE or not plan.tracked:
-                    return None
-                return self._refuse_operation(typed, plan_only) or self._refuse_dirty(
-                    [edit.path for edit in plan.tracked], MOVE_DIRTY + typed, plan_only)
+        def refuse(plan: clearing.Plan) -> TesseraError | None:
+            """The refusal over a git operation under way, or an uncommitted change of a file the clear writes and stages."""
+            if not plan.tracked:
+                return None
+            typed = "tessr setup clear --plan" if plan_only else "tessr setup clear"
+            return self._refuse_operation(typed, plan_only) or self._refuse_dirty(
+                [edit.path for edit in plan.tracked], MOVE_DIRTY + typed, plan_only)
 
-            if plan_only:
-                plan = clearer.plan()
-                return _with_refusal(plan.json, refuse(plan))
-            self._shared("tessr setup clear")
-            confirm, digest = body.get("confirm"), body.get("digest")
-            applied = clearer.apply(None if confirm is None else str(confirm), None if digest is None else str(digest), refuse)
-        if not applied["nothing"]:
-            self._take(read)
-        return applied
+        if plan_only:
+            plan = clearer.plan()
+            return _with_refusal(plan.json, refuse(plan))
+        return clearer.apply(body.get("confirm") is True, refuse)
 
     def _take(self, read: dict[str, str | None]) -> None:
         """The clone's view of each default branch moved to what an apply that landed read (`_default_now`), as a fetch
@@ -12943,19 +12873,19 @@ class Service:
         if lines:
             self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8"))
 
-    def _clears(self) -> tuple[DesiredState | None, str | None]:
-        """The configuration a clear reads, and the commit that removed it from the default branch: None and None for
-        a clone whose default branch locates none, the commit None while the default branch still holds it."""
+    def _cleared_state(self) -> DesiredState | None:
+        """The configuration whose installation a clear removes: the one the working tree or a default branch locates, None
+        where neither does."""
         from ..recovery import clear as clearing
 
         held = ownfiles.is_file(self.worktree, REGISTRIES_FILE)
         pointers = None if held else clearing.declaring(self.git)
-        if held or pointers is not None:
-            try:
-                return self.desired(pointers), None
-            except DesiredAbsent:
-                pass
-        return clearing.cleared_state(self.git) or (None, None)
+        if not held and pointers is None:
+            return None
+        try:
+            return self.desired(pointers)
+        except DesiredAbsent:
+            return None
 
     def restore(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr ledger restore <id> | --name "<name>" [--plan]` (ADR-34.2.3): an ending returned to the same

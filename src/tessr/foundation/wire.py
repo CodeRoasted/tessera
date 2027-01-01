@@ -206,7 +206,6 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/confirm", PLAN),
     Endpoint("POST", "/v1/fix", PLAN),
     Endpoint("POST", "/v1/reset", PLAN),
-    Endpoint("POST", "/v1/purge", PLAN),
     Endpoint("POST", "/v1/restore", PLAN),
     Endpoint("POST", "/v1/clear", PLAN),
     Endpoint("POST", "/v1/detect", PLAN),
@@ -235,7 +234,7 @@ _ROWS = {(row.method, row.path): row for row in ENDPOINTS}
 KEPT_STATE_READS = frozenset({("POST", "/v1/find"), ("POST", "/v1/brief"), ("POST", "/v1/hint")})
 """The three reads that the kept state is for (ADR-15.2). Over the working tree, each is a question."""
 LEDGER_WRITES = frozenset({"/v1/mint", "/v1/adopt", "/v1/retire", "/v1/relink", "/v1/sync", "/v1/draft/stop", "/v1/init",
-                           "/v1/converge", "/v1/reset", "/v1/purge", "/v1/restore"})
+                           "/v1/converge", "/v1/reset", "/v1/restore"})
 """The paths of the side effects that write a Ledger. `tessr status` reads each Ledger as last fetched, so what one of
 these wrote on the remote may show there only after a fetch. `/v1/clear` is none: it deletes the Ledgers once the
 configuration is gone, and neither `tessr status` nor the fetch reads a clone without one."""
@@ -749,13 +748,8 @@ def horizon_text(item: dict[str, Any]) -> str:
                 f"({numbers[0]} to {numbers[-1]}), for a registry declared there from now on")
     prefix = item["prefix"]
     span = f"{prefix}-{numbers[0]} to {prefix}-{numbers[-1]}"
-    if item["kept_rows"]:
-        return (f"{item['label']}: the horizon {at} frees {span}, the numbers at or below the floor ref of {prefix} at "
-                f"{item['floor']} that no row holds, which adoption no longer refuses; its rows keep every grant; "
-                f"{HORIZON_LIMIT}")
-    behind = (f"the floor ref of {prefix} at {item['floor']}, and {item['deleted']} deleted files," if item["floor"] is not None
-              else f"{item['deleted']} deleted files")
-    return f"{item['label']}: the horizon {at} frees {span} ({behind} lie behind it); {HORIZON_LIMIT}"
+    return (f"{item['label']}: the horizon {at} frees {span} ({item['deleted']} deleted files lie behind it); "
+            f"{HORIZON_LIMIT}")
 
 
 INIT_COMMAND = "tessr init"

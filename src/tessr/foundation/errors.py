@@ -1058,29 +1058,6 @@ CATALOG: dict[str, Code] = {
          "This clone saw numbers granted that no reachable Ledger history records. Fetch that history, or,"
          " if it is lost, reset with --unknown released."),
         "docs/user-guide-depth/018-reset.md"),
-    "E-PURGE-CONFIRM": Code(
-        EXIT_REFUSED,
-        (
-         "A purge was applied without the Registry's key typed, or with another key."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
-    "E-PURGE-MOVED": Code(
-        EXIT_REFUSED,
-        (
-         "The purge plan changed since it was shown, or a ref or the default branch moved before the purge landed. "
-         "Nothing was deleted. Read the new plan and confirm again."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
-    "E-PURGE-DECLARED": Code(
-        EXIT_REFUSED,
-        (
-         "tessr ledger purge names a Registry the default branch still declares. Remove its declaration "
-         "and land that change first."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
-    "E-PURGE-PREFIX": Code(
-        EXIT_REFUSED,
-        (
-         "The Ledger to purge granted numbers and records no prefix, so neither its floor nor its freed "
-         "ids can be named."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
     "E-CITE-RELEASED": Code(
         EXIT_REFUSED,
         (
@@ -1226,11 +1203,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide/018-recovery-and-leaving.md#5-the-horizon"),
     "E-CLEAR-CONFIRM": Code(
         EXIT_REFUSED,
-        "tessr setup clear was applied without the project's name typed, with another name, or without the plan's digest.",
-        "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
-    "E-CLEAR-MOVED": Code(
-        EXIT_REFUSED,
-        "tessr setup clear was applied with a digest other than the plan computed again now, or a ref or the default branch moved before the clear landed. Nothing was deleted. Read the new plan and confirm again.",
+        "tessr setup clear was applied and nobody answered yes to its question.",
         "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
     "E-KB-POLICY": Code(
         EXIT_REFUSED,
