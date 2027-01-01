@@ -110,23 +110,18 @@ def test_ac392_a_deleted_file_names_the_move_in_its_next(world, tmp_path):
     assert f"found no such file.\n  next: {MOVED_NEXT.format(path='b.md')}\n" in refused.stdout + refused.stderr
 
 
-def test_ac392_a_debt_file_moved_whole_keeps_its_debt_and_one_edited_does_not(world, tmp_path):
+@pytest.mark.parametrize("text", [B_LINE, B_LINE + "One more line.\n"], ids=["whole", "edited"])
+def test_ac392_a_debt_file_moved_with_its_entry_keeps_its_debt_whole_or_edited(world, tmp_path, text):
     clone = stale_clone(world, tmp_path, "moved")
     (clone / "docs").mkdir(exist_ok=True)
     world.git(clone, "mv", "b.md", "docs/b.md")
+    write_lf(clone / "docs/b.md", text)
     relisted(clone, 'debt = ["a.md", "docs/b.md"]\n')
-    world.git(clone, "add", CONFIG)
+    world.git(clone, "add", CONFIG, "docs/b.md")
     payload = world.tessr(clone, "check", "--tree", "staged", "--json").json()
     assert payload["errors"] == [], payload["errors"]
     assert sorted(debt_path(item) for item in payload["debt"]) == ["a.md", "docs/b.md"], payload["debt"]
-    write_lf(clone / "docs/b.md", B_LINE + "One more line.\n")
-    world.git(clone, "add", "docs/b.md")
-    edited = commit(world, clone, tmp_path, "b.md moved and edited")
-    assert edited.returncode == 1, edited.stdout + edited.stderr
-    assert "error[E-LINK-TARGET]: docs/b.md:1:" in edited.stdout + edited.stderr, edited.stdout + edited.stderr
-    write_lf(clone / "docs/b.md", B_LINE)
-    world.git(clone, "add", "docs/b.md")
-    moved = commit(world, clone, tmp_path, "b.md moved whole")
+    moved = commit(world, clone, tmp_path, "b.md moved")
     assert moved.returncode == 0, moved.stdout + moved.stderr
 
 
@@ -192,9 +187,9 @@ def test_ac392_a_copy_is_no_move(world, tmp_path):
     relisted(clone, 'debt = ["a.md", "docs/b.md"]\n')
     world.git(clone, "add", "-A")
     payload = world.tessr(clone, "check", "--tree", "staged", "--json").json()
-    assert ("E-LINK-TARGET", "docs/b.md") in [(item["code"], debt_path(item)) for item in payload["errors"]], \
-        f"a file copied, its old path kept, takes no debt: {payload['errors']}"
-    assert sorted(debt_path(item) for item in payload["debt"]) == ["a.md", "b.md"], payload["debt"]
+    assert [(item["code"], debt_path(item)) for item in payload["errors"]] == [("E-LINK-TARGET", "b.md")], \
+        f"the file that the tree lists no more is no debt, whatever copy it has: {payload['errors']}"
+    assert sorted(debt_path(item) for item in payload["debt"]) == ["a.md", "docs/b.md"], payload["debt"]
 
 
 def test_ac392_a_configuration_change_under_changed_judges_every_debt_file(world, tmp_path):

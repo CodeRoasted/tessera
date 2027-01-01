@@ -178,7 +178,6 @@ class Graph:
         self._releases: Memo[str, dict[int, int]] = Memo()
         self._removals: Memo[tuple[str, int], str | None] = Memo()
         self._deletions: Memo[tuple[str, int], str | None] = Memo()
-        self._ignore_lists: Memo[str, check.IgnoreLists] = Memo()
         self.last_titles: Memo[str, str | None] = Memo()
         """The title each Entry the tree no longer holds has in its last text, by its Address, once `node_of` read it."""
         self._routed: Memo[tuple[Citation, ...], list[Diagnostic]] = Memo()
@@ -440,12 +439,10 @@ class Graph:
         """The identity of cited sections refused as a whole (`identity.history_refusal`), read once per graph."""
         return identity.history_refusal(self.git)
 
-    def ignore_lists(self, tree_label: str) -> check.IgnoreLists:
-        """The ignore lists `check` reads over this graph's tree judged as `tree_label` (`check.ignore_lists`), read
-        once per graph: the default branch's list, the tree's, and the list-only test."""
-        if tree_label in self._ignore_lists:
-            return self._ignore_lists[tree_label]
-        return self._ignore_lists.keep(tree_label, check.ignore_lists(self.git, self.state, self.tree, tree_label))
+    @kept_property
+    def ignore_list(self) -> check.IgnoreList:
+        """The ignore list `check` reads over this graph's tree (`check.ignore_list`), read once per graph."""
+        return check.ignore_list(self.git, self.tree)
 
     def routed_verdicts(self, routed: tuple[Citation, ...]) -> list[Diagnostic]:
         """The refusals the identity of cited sections gives these `ROUTED` citations of the graph's table

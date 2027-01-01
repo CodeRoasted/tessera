@@ -36,7 +36,7 @@ In depth: UGD-15 (every key and rule); detection is UGD-2's.
 4. Run `tessr setup converge`. It creates what each new Registry needs, its folder and its Ledger, and never deletes
    anything. It asks you, at a terminal, before it starts a Registry's numbers (UG-1.2).
 
-An edit takes effect once it lands. Until then nothing is created from it.
+`check` judges your branch by your edit at once. Nothing is created from it until it lands.
 
 `tessr setup declare <folder> --prefix <PREFIX>` writes a Registry's tables for you, and `tessr setup detect` proposes
 the naming, the exclusions and the shape that fit the files already there. Each takes `--plan`.
@@ -83,7 +83,7 @@ file_name = "{PREFIX}-{n:03}-{title}.md"
 | `registries.<key>.storage.path` | the folder or the file; `.` for the repository root |
 | `registries.<key>.storage.file_name` | how files are named, default `"{PREFIX}-{n}.md"` (UG-16) |
 | `registries.<key>.storage.candidates` | which files are documents: `"all"`, `"named"` or `"numbered"` (section 4) |
-| `registries.<key>.storage.exclude` | files of the folder that are no documents |
+| `registries.<key>.storage.exclude` | documents of the folder that are no records of this Registry (section 4) |
 | `registries.<key>.shape` | what each document must hold (UG-14) |
 | `registries.<key>.document` | your own section labels as addresses (UG-16) |
 | `registries.<key>.check_links` | `false` leaves the relative links of this Registry's files unjudged |
@@ -92,7 +92,7 @@ file_name = "{PREFIX}-{n:03}-{title}.md"
 | `links.untracked` | patterns of link targets that only your build writes |
 | `global` | the glossary of declared names (UG-12) |
 | `scopes.<scope>.url` | another repository this one may cite (UG-8) |
-| `policy.adopt_on_commit` | `true` makes the commit hook adopt staged files that have no number |
+| `policy.adopt_on_commit` | `true` makes the commit hook give a number to each staged file that has none and that `exclude` does not list, without asking |
 | `policy.draft` | `"all"` makes every branch draft every act (UG-3) |
 | `mcp` | the agent hosts admitted to the MCP door, and the bounds of its answers (UG-6) |
 | `horizon.start` | the commit behind which Tessera reads nothing (UG-18) |
@@ -107,7 +107,22 @@ package, `tessera-config-<schema>.json`, and each refusal names the key, what wa
 
 A directory Registry's candidates are the `.md` files under its path, at any depth. A file named `README.md`,
 `index.md`, `template.md` or `_template.md` is never one, unless `include` lists it. A candidate with no number is
-refused at the commit until you adopt it or exclude it.
+refused in the change that adds it, until you adopt it or exclude it.
+
+A folder may hold documents that are no records, such as meeting notes. List them in `exclude`, in the same commit as
+the file:
+
+<!-- replay: not run: a configuration the reader writes -->
+
+```toml
+[registries.decisions.storage]
+kind = "directory"
+path = "docs/decisions"
+exclude = ["meeting-notes.md", "notes/**"]
+```
+
+Each item is relative to the Registry's path: a file, or a folder and everything below it with `/**`. The document stays
+where it is, takes no number, and its citations and links are still judged.
 
 `include` in the storage table lists exact paths, relative to the Registry's path, that are candidates whatever their
 name:

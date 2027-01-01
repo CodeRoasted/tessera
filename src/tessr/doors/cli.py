@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Iterable, NoReturn
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
 from ..foundation import clonefiles, deal, wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, fail, file_operand, in_next, literal, operand, pattern_in_next, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, asked_by, fail, file_operand, in_next, literal, operand, pattern_in_next, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
@@ -1836,17 +1836,17 @@ def _index_file() -> str | None:
 
 ANCHOR_NOTICE = "tessr: notice[anchor]"
 HOOK_NOTICES = {"tessr: notice[squash]": 2, "tessr: notice[rewrite]": 2, ANCHOR_NOTICE: 1,
-                "tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
-                "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
+                "tessr: notice[draft]": 2, "tessr: notice[move]": 2,
+                "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[unregistered]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
                 "tessr: notice[moves]": 1, "tessr: notice[ledger]": 2, "tessr: notice[title]": 1}
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
-a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
-horizon notice and a debt notice, one each; a moves notice, one (ADR-26.2.24.13, ADR-5.2); a ledger notice, two
+a move notice, a sync notice, a configuration notice, an unregistered notice, a scope notice and a name notice, two each,
+and a horizon notice and a debt notice, one each; a moves notice, one (ADR-26.2.24.13, ADR-5.2); a ledger notice, two
 (ADR-2.2); a title notice, one (ADR-5.2); a notice of a squash or of a rewritten work, two, but for `ONE_LINE_NOTICES`,
 and an Anchor's after it, one (ADR-6.2). A `next:` line that follows those goes with them."""
 ONE_LINE_NOTICES = ("tessr: notice[squash]: this squash lists", f"tessr: notice[rewrite]: {EACH_CHOICE}",
-                    "tessr: notice[unread]: ")
+                    "tessr: notice[unread]: ", "tessr: notice[config]: this change stops judging: ")
 """The first words of the notices that name nothing to run, so have one line."""
 
 
@@ -2537,28 +2537,10 @@ def _as_listed(path: str, worktree: Path) -> str:
 
 
 def _configured(payload: dict[str, Any]) -> str:
-    """The configuration a plan or a judgement read (UGD-7.1), as its line names it after `configuration: `, ending
-    with the keys read from the judged tree as tightenings (ADR-8.2): `; tightened by the working tree: <key>, …`, the
-    tree named as a reader says it (ADR-26.2.24.5), `the staged tree` for the staged tree. Then,
-    on an outcome-only change, the tree whose outcome lists judged it (AC-141): `; outcome lists: <tree> (only the
-    lists differ from the default branch)`."""
+    """The configuration a plan or a judgement read (UGD-7.1.10.4), as its line names it after `configuration: `: the working
+    tree for `detect`, the judged tree with what its configuration changes, or the default branch's commit with what else the
+    verb read."""
     configuration = payload["configuration"]
-    line = _source_line(payload, configuration)
-    if configuration.get("tightened"):
-        tree = TREE_WORDS.get(configuration["tree"], f"the {configuration['tree']} tree")
-        line += f"; tightened by {tree}: {', '.join(configuration['tightened'])}"
-    if payload.get("outcome_lists") is not None:
-        line += f"; outcome lists: {payload['outcome_lists']} (only the lists differ from the default branch)"
-    return line
-
-
-TREE_WORDS = {"worktree": "the working tree", "staged": "the staged tree"}
-"""A judged tree's kind, as a sentence names it."""
-
-
-def _source_line(payload: dict[str, Any], configuration: dict[str, Any]) -> str:
-    """The configuration line's source (UGD-7.1): the working tree for `detect`, the judged tree's own configuration
-    with its kind of change, or the default branch's commit with what else the verb read."""
     if configuration["source"] == "worktree":
         declared = configuration.get("declared_from")
         return "working tree (detect proposes against it)" + (
@@ -2567,16 +2549,12 @@ def _source_line(payload: dict[str, Any], configuration: dict[str, Any]) -> str:
         if "next" in configuration:
             return (f"{configuration['tree']} (this clone holds no default branch; to read the default branch's: "
                     f"{configuration['next']})")
-        if "relocates" in configuration:
-            return f"{configuration['tree']} (relocates {', '.join(configuration['relocates'])})"
-        if "reforms" in configuration:
-            return f"{configuration['tree']} (reforms {', '.join(configuration['reforms'])})"
-        if "declares" in configuration:
-            parts = "; ".join(f"{verb} {', '.join(configuration[verb])}"
-                              for verb in ("declares", "redeclares", "edits", "removes") if configuration[verb])
-            return f"{configuration['tree']} ({parts})"
-        return (f"{configuration['tree']} (default branch at schema {configuration['default_schema']}, this tool "
-                f"reads schema {configuration['tool_schema']})")
+        parts = [f"{verb} {', '.join(configuration[verb])}" for verb in wire.CONFIGURATION_VERBS if configuration.get(verb)]
+        if "default_schema" in configuration:
+            parts.append(f"default branch at schema {configuration['default_schema']}, this tool reads schema "
+                         f"{configuration['tool_schema']}")
+        changed = f" ({'; '.join(parts)})" if parts else ""
+        return f"{configuration['tree']}{changed}{_differs(configuration)}"
     line = f"default branch at {configuration['commit'][:CONFIGURATION_HEX]}"
     if configuration.get("target") == "worktree":
         line += ", target working tree"
@@ -2600,7 +2578,7 @@ def _differs(configuration: dict[str, Any]) -> str:
     (ADR-32.2.11): `; your working tree's .tessera/registries.toml differs, and takes effect once it lands on <default
     branch>`, since the verb read the default branch's; `; your working tree differs (<paths>)` for any other file
     that differs (the ignore list); nothing when none does."""
-    differs = configuration["worktree_differs"]
+    differs = configuration.get("worktree_differs", ())
     others = [path for path in differs if path != REGISTRIES_FILE]
     said = (f"; your working tree's {REGISTRIES_FILE} differs, and takes effect once it lands on "
             f"{configuration['branch']}" if REGISTRIES_FILE in differs else "")
@@ -2770,11 +2748,10 @@ def _tree_part(coordinate: dict[str, Any]) -> str:
 
 def _configuration_part(payload: dict[str, Any]) -> str:
     """The stamp line's configuration (ADR-26.2.20): the default branch's commit, and whether the working tree's
-    configuration differs from it; or the judged tree's own, as its `configuration:` line writes it. A tightening and
-    the list-only ignore list are named under `--verbose` alone."""
+    configuration differs from it; or the judged tree's own, as its `configuration:` line writes it."""
     configuration = payload["configuration"]
     if configuration["source"] != "default":
-        return _source_line(payload, configuration)
+        return _configured(payload)
     lands = (f", and takes effect once it lands on {configuration.get('branch')}"
              if REGISTRIES_FILE in configuration["worktree_differs"] else "")
     differs = f" (your working tree differs{lands})" if configuration["worktree_differs"] else ""
@@ -3387,8 +3364,6 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                      for path in payload.get("debt_dropped", ()))
         if payload["written"]:
             lines.append("wrote the working-tree configuration (not committed)")
-        lines.extend(f"would also propose {item['key']}: {item['shown']}, after this part lands"
-                     for item in payload.get("deferred", ()))
         for report in payload["registries"]:
             lines.extend(_detected_lines(report, paint, verbose))
         return "\n".join(lines)
@@ -4228,11 +4203,6 @@ def move_notice(branch: str, item: dict[str, Any], default: str | None, paint: _
             f"tessr sync writes its relink line\n{paint.next('tessr sync', '  ')}")
 
 
-def held_shape_notice(item: dict[str, Any], paint: _Paint) -> str:
-    """A shape notice of `check --tree staged` on a branch other than the default (ADR-8.2): a shape edit read
-    from the default branch until it lands, and the entries it refuses then; one line."""
-    return (f"tessr: {paint.notice('shape')}: this change edits registries.{item['registry']}.shape; read from the "
-            f"default branch until it lands, then it refuses {', '.join(item['refuses'])}")
 
 
 def config_notice(repair: dict[str, Any], paint: _Paint) -> str:
@@ -4243,13 +4213,22 @@ def config_notice(repair: dict[str, Any], paint: _Paint) -> str:
             f"{repair['key']}), and this tree repairs it: land it\n{paint.next(repair['next'], '  ')}")
 
 
-def outcome_notice(held: dict[str, Any], paint: _Paint) -> str:
-    """The outcome notice of `check` and of the commit hook (UGD-7.1.10.1), printed before the findings it explains: the
-    judged tree changes the outcome lists `held` names beside other files, so the Default branch's lists judge it, and
-    each finding they leave stands, until the configuration lands alone; its `next:` that landing."""
-    return (f"tessr: {paint.notice('config')}: this change edits {' and '.join(held['lists'])} beside other files, "
-            f"so the default branch's lists judge it until {REGISTRIES_FILE} lands alone\n"
-            f"{paint.next(held['next'], '  ')}")
+def loosened_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The notice of `check` and of the commit hook on what the change stops judging (ADR-8.2), one line, every part of it: it
+    changes no exit code."""
+    parts = payload.get("configuration", {}).get("loosens")
+    return [f"tessr: {paint.notice('config')}: this change stops judging: {'; '.join(map(wire.loosened_part, parts))}"] if parts else []
+
+
+def unregistered_notices(items: list[dict[str, Any]], paint: _Paint) -> list[str]:
+    """The notices on the files with no number that a change does not add (ADR-8.2), one for the files of a Registry that one
+    `next:` asks about."""
+    asked: dict[tuple[str, str], list[str]] = {}
+    for item, at in zip(items, asked_by([item["next"] for item in items])):
+        asked.setdefault((item["registry"], items[at]["next"]), []).append(item["path"])
+    return [f"tessr: {paint.notice('unregistered')}: {quantity(len(paths), 'file', 'files')} of {key} "
+            f"{'has' if len(paths) == 1 else 'have'} no number: {', '.join(paths)}\n{paint.next(then, '  ')}"
+            for (key, then), paths in asked.items()]
 
 
 def offline_notice(remote: str, paint: _Paint) -> str:
@@ -4462,7 +4441,7 @@ def names_notices(payload: dict[str, Any], text: str, paint: _Paint) -> list[str
             key not in payload.get("configuration", {}).get("declares", ()), _unfetched(payload))
         lines.append(f"tessr: {paint.notice('ledger')}: {key}: this clone holds no ledger of {key}: its numbers here only "
                      f"count the rows\n{paint.next(then, '  ')}")
-    left = payload.get("unregistered")
+    left = wire.names_left_out(payload)
     if left is not None:
         names, key = [literal(name) for name in left["names"]], left["registry"]
         rest = max(len(names) - 3, 0) + left.get("more", 0)
@@ -4645,10 +4624,7 @@ def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = No
         skipped = [f"{arm} {word}" for arm, word in CHECK_ARMS if arm in skipped]
         codes = {error["code"] for error in payload["errors"]}
         why = ("this clone is shallow" if "E-CHECK-SHALLOW" in codes
-               else "a schema bump changes more than the schema" if "E-CHECK-BUMP" in codes
-               else "a relocation changes more than the storage" if "E-CHECK-RELOCATE" in codes
-               else "a declaration changes more than the registries it adds" if "E-CHECK-DECLARE" in codes
-               else "a form change changes more than the forms" if "E-CHECK-FORM" in codes
+               else "a schema bump changes what locates the default branch" if "E-CHECK-BUMP" in codes
                else "the configuration cannot be read, or a ledger is absent")
         lines.append(f"not run: {', '.join(skipped)} ({why})")
     if "history" in payload:
@@ -4675,9 +4651,7 @@ def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = No
     proposed = payload["coordinate"].get("proposed")
     lines.append(_stamp(payload["coordinate"]) + (f"; proposed: {proposed['path']} {proposed['blob']}" if proposed else ""))
     if "configuration" in payload:
-        listed = (f"; ignore list: {payload['coordinate']['tree']} (only the list differs from the default branch)"
-                  if payload.get("ignore_list") == "tree" else "")
-        lines.append(f"configuration: {_configured(payload)}{listed}")
+        lines.append(f"configuration: {_configured(payload)}")
     if payload["ledgers"]:
         lines.append("ledgers:" + LEDGERS_FETCHED.get(payload["fetched"], ""))
         lines.extend(f"  {read(key, head)}" for key, head in sorted(payload["ledgers"].items()))
@@ -5186,8 +5160,6 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
             if command == "check":
                 print(colour.out.span(GREEN if payload["exit"] == EXIT_OK else RED,
                                       _verdict(payload, None if selection is None else len(shown))), flush=True)
-            if shown and "outcome_held" in payload:
-                print(outcome_notice(payload["outcome_held"], colour.out), flush=True)
             if shown:
                 print(colour.errors(rendered(shown, CHECK_SUGGESTS)), file=sys.stderr)
             if command == "check" and payload.get("unfinished"):
@@ -5205,8 +5177,18 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                 print(draft_notice(payload["drafts"], colour.out))
             for item in payload.get("unfollowed", []):
                 print(move_notice(payload["branch"], item, payload.get("default_branch"), colour.out))
-            for item in payload.get("held_shapes", []):
-                print(held_shape_notice(item, colour.out))
+            if "moves" in payload:
+                print("tessr: " + "\n".join(moves_notice_lines(payload["moves"], colour.out)))
+            if "sync" in payload:
+                print(sync_notice(payload["sync"]["count"], colour.out))
+            if "repair" in payload:
+                print(config_notice(payload["repair"], colour.out))
+            if "first" in payload and payload["exit"] == EXIT_OK:
+                print(first_config_notice(payload["first"], colour.out))
+            for notice in [*loosened_notices(payload, colour.out),
+                           *unregistered_notices(payload.get("unregistered", []), colour.out)] \
+                    if command == "check" else []:
+                print(notice)
             for item in payload.get("name_notices", []):
                 print("tessr: " + "\n".join(name_notice_lines(item, colour.out)))
             for item in payload.get("retitled", []):
@@ -5215,16 +5197,8 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                 print(old_line_notice(item, colour.out))
             if "lines_again" in payload:
                 print(lines_again_notice(payload["lines_again"], colour.out))
-            if "sync" in payload:
-                print(sync_notice(payload["sync"]["count"], colour.out))
             if "adopt" in payload:
                 print(adopt_notice(payload["adopt"]["count"], colour.out))
-            if "moves" in payload:
-                print("tessr: " + "\n".join(moves_notice_lines(payload["moves"], colour.out)))
-            if "repair" in payload:
-                print(config_notice(payload["repair"], colour.out))
-            if "first" in payload and payload["exit"] == EXIT_OK:
-                print(first_config_notice(payload["first"], colour.out))
             for item in payload.get("horizon", []):
                 print(horizon_notice(item, colour.out))
             for notice in scope_notices(payload, colour.out):

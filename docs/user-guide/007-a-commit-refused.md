@@ -30,7 +30,7 @@ git add docs/decisions/expiry.md
 $ tessr check --tree staged  # exits 1
 1 finding in 1 file
 tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/expiry.md: the file is a candidate of registry decisions and no ledger row resolves to it; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
-  next: tessr adopt docs/decisions/expiry.md --plan
+  next: if it is a record of decisions: tessr adopt docs/decisions/expiry.md --plan; if it is not: add exclude = ["expiry.md"] under [registries.decisions.storage] in .tessera/registries.toml, in the same commit
 stamp: staged ce39e0aa111c, 1 path differs (62fff2e6dbd7) · default branch ce39e0aa111c · ledgers 235a1137050f
 ```
 
@@ -73,7 +73,7 @@ tessr: notice[unfinished]: E-ENTRY-UNREGISTERED: docs/decisions/expiry.md: the f
 |---|---|---|
 | an id `is above this clone's view` | your clone may be behind: someone may have taken that number since your last fetch. The commit hook fetches once when the commit is refused for nothing else; offline, it cannot | run the whole `next:` line, `tessr system fetch && tessr check --tree staged --fetched`, before you mint anything |
 | an id `was never allocated` | nobody ever took that number: a typo, or a document planned and never created | correct the id. For a planned document, mint first, then cite the id the mint prints |
-| a file has no number (`E-ENTRY-UNREGISTERED`) | a file sits in a Registry's folder and the Ledger does not know it | `tessr adopt <path> --plan`, then the adoption; or list it in the Registry's `exclude` when it is no document |
+| a file has no number (`E-ENTRY-UNREGISTERED`) | a file sits in a Registry's folder and the Ledger does not know it | a record: `tessr adopt <path> --plan`, then the adoption. Any other document, such as meeting notes: add its name to `exclude` in `[registries.<key>.storage]` of `.tessera/registries.toml`, in the same commit (UG-15.4) |
 | `E-CITE-STALE` | a section you cite moved, and Tessera knows where | `tessr fix` (UG-8) |
 | `E-CITE-IDENTITY` | a section you cite changed, and Tessera cannot prove where it went | `tessr fix renumber` or `tessr fix confirm` (UG-8) |
 | the document you cite is pending | its number exists and its file is not in your tree | merge your Default branch, or the branch that holds it |
@@ -94,8 +94,7 @@ From the narrowest way to the widest:
 1. In markdown, write the id as code, between backticks. An id in code is an example. Or take its line out with a
    directive that says why, `tessr:ignore <reason>`, in a comment on that line, in any file (UG-8.7). Both work in the
    commit that writes the line.
-2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason, when your Default branch already
-   holds the finding. The item applies once that branch holds it too:
+2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason:
 
    <!-- replay
    git rm -q --cached docs/decisions/expiry.md && rm docs/decisions/expiry.md
@@ -119,8 +118,8 @@ From the narrowest way to the widest:
    reason = "A quotation of a former project's numbering, kept verbatim."
    ```
 
-   Land the change to the list alone. An item names one finding, never a whole code, path or pattern, and `check`
-   lists what it ignores:
+   The item may stand in the commit that brings the finding, and your reviewer reads its reason on the pull request. An
+   item names one finding, never a whole code, path or pattern, and `check` lists what it ignores:
 
    <!-- replay: shows tessr check 2>&1 | grep ignored -->
 
@@ -130,7 +129,7 @@ From the narrowest way to the widest:
    ```
 
 3. Exclude the whole file with `citations.exclude`, or declare it history with `citations.history` when it is a
-   changelog whose old ids must stay (UG-2). That change lands on your Default branch first, on its own.
+   changelog whose old ids must stay (UG-2), in the same commit. `check` says what it stops judging.
 
 No flag, environment variable or hook option silences the check. git lets you skip a hook, and the finding then goes
 into your commit, where CI or the next `tessr check` refuses it.

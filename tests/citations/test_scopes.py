@@ -426,6 +426,8 @@ def test_ac426_system_fetch_deletes_the_store_of_a_scope_no_table_declares(world
     table = f'\n[scopes.pub]\nurl = "{scopes.pub_remote.as_posix()}"\n'
     assert path.read_text("utf-8").count(table) == 1
     write_lf(path, path.read_text("utf-8").replace(table, "\n"))
+    for name in world.git(scopes.priv, "grep", "-lF", "pub::").splitlines():
+        write_lf(scopes.priv / name, "# Notes\n\nNothing cited.\n")
     world.commit_all(scopes.priv, "priv no longer cites pub")
     world.git(scopes.priv, "push", "-q", "origin", "main")
     ok(world.tessr(scopes.priv, "system", "fetch"), "fetch without pub")

@@ -8,8 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import loosened, told
 from support.caused import (CONFIGURATION, ENGINE, HEADER, IGNORE, MOVES, NAMES_1, NAMES_2, NAMING, ONE, OTHER, README,
-                            REC_1, REC_2, REGISTRIES, TWO, assert_left_out, assert_refused_alike, clean, committed,
+                            REC_1, REC_2, REGISTRIES, TWO, assert_hook, assert_refused_alike, clean, committed,
                             configure, ignoring, item, judged, landed, listed_debt, small, staged, write)
 from tessr.citations.directives import IGNORE as DIRECTIVE
 
@@ -51,7 +52,7 @@ def test_ac74_a_relink_line_taken_back_is_refused(world):
     write(repo, {REC_1: None, MOVED: "# One\n\nRewritten from end to end.\n"})
     assert world.tessr(repo, "relink", "REC-1", MOVED).code == 0
     committed(world, repo, {}, "the move and the line that states it")
-    alone(world, repo, {MOVES: None}, [("E-ENTRY-UNBOUND", REC_1), ("E-ENTRY-UNREGISTERED", MOVED)])
+    alone(world, repo, {MOVES: None}, [("E-ENTRY-UNBOUND", REC_1)])
 
 
 def test_ac74_a_confirm_line_taken_back_is_refused(world):
@@ -115,9 +116,17 @@ def test_ac74_a_storage_path_changed_whose_files_stay_is_refused_at_each_entry(w
              [("E-ENTRY-UNBOUND", "docs/records/REC-1.md"), ("E-ENTRY-UNBOUND", "docs/records/REC-2.md")])
 
 
-def test_ac74_a_storage_path_widened_over_a_file_with_no_number_is_refused_at_that_file(world):
-    declared(world, landed(world, {"docs/guide.md": "# Guide\n\nNo number.\n"}),
-             REGISTRIES.replace("docs/adr", "docs"), [("E-ENTRY-UNREGISTERED", "docs/guide.md")])
+def test_a_storage_path_widened_over_a_file_with_no_number_passes_and_tells_that_file(world):
+    # refs: AC-683, ADR-26.2.24.7
+    repo = landed(world, {"docs/guide.md": "# Guide\n\nNo number.\n"})
+    clean(world, repo)
+    configure(world, repo, REGISTRIES.replace("docs/adr", "docs"))
+    world.git(repo, "add", "-A")
+    full, changed = (world.tessr(repo, "check", "--tree", "staged", *argv, "--json") for argv in ((), ("--changed",)))
+    for judged_so in (full, changed):
+        assert (judged_so.code, judged_so.json()["errors"], [path for path, _ in told(judged_so.json())]) == (
+            0, [], ["docs/guide.md"]), judged_so.out
+    assert_hook(world, repo, 0, [])
 
 
 # -- a name that collides ----------------------------------------------------------------------------------------------
@@ -215,11 +224,11 @@ def accepting(world, accepted: str) -> Path:
 
 @ACCEPTED
 def test_ac74_a_file_added_over_a_branch_whose_one_change_accepts_a_finding_passes(world, accepted):
-    """A list changed alone is judged by its own; the next file ends that, and the full check gives the finding again. Both
-    trees hold it, and only the lists that judge them differ, so the commit did not cause it."""
+    """The branch's own lists judge it whatever else it changes (ADR-8.2): the acceptance holds beside the next file."""
     repo = accepting(world, accepted)
     staged(world, repo, {OTHER: "Any other file.\n"})
-    assert_left_out(world, repo, [("E-CITE-UNKNOWN", README)])
+    assert judged(world, repo) == judged(world, repo, "--changed") == (0, [])
+    assert_hook(world, repo, 0, [])
 
 
 @ACCEPTED
@@ -266,11 +275,17 @@ def test_ac74_a_cleared_finding_whose_item_goes_with_it_passes(world):
 
 # -- a finding the commit brings, and what would accept it ----------------------------------------------------------------------------
 
-def test_ac122_a_finding_and_its_item_in_one_commit_are_refused(world):
-    """The item serves only a finding the default branch holds."""
+def test_ac122_a_finding_and_its_item_in_one_commit_pass_and_the_item_is_told(world):
+    # refs: AC-122, AC-681
     repo = small(world)
     staged(world, repo, {"new.md": "See REC-9.\n", IGNORE: ignoring(item("E-CITE-UNKNOWN", "new.md", "REC-9"))})
-    assert_refused_alike(world, repo, [("E-CITE-UNKNOWN", "new.md")])
+    for argv in ((), ("--changed",)):
+        passed = world.tessr(repo, "check", "--tree", "staged", *argv, "--json")
+        payload = passed.json()
+        assert (passed.code, payload["errors"], [(each["code"], each["location"].split(":")[0]) for each in payload["ignored"]],
+                loosened(payload)) == (0, [], [("E-CITE-UNKNOWN", "new.md")],
+                                       [("ignore", "+= E-CITE-UNKNOWN of REC-9 in new.md, reason: Quoted.")]), passed.out
+    assert_hook(world, repo, 0, [])
 
 
 def test_ac122_a_finding_and_a_directive_in_one_commit_pass_and_the_directive_is_counted(world):

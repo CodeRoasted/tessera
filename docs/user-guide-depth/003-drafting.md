@@ -465,8 +465,8 @@ run `tessr draft stop` without `--plan`; the red pull request waits for your rev
 validation, but the last line of its plan.
 
 The commit hook adopts nothing in a drafting tree, whatever `policy.adopt_on_commit` says, and counts each draft in
-its `notice[draft]`. It refuses an Unregistered file no line names, `E-ENTRY-UNREGISTERED`, with
-`next: tessr adopt <path>`, which drafts it.
+its `notice[draft]`. It refuses an Unregistered file no line names, `E-ENTRY-UNREGISTERED`, and
+the `tessr adopt` of its `next:` drafts it.
 
 Under `policy.draft = "all"` every tree of every clone drafts, with or without a line: each branch, your Default
 branch's checkout and a detached `HEAD`. Everything above holds there, `E-DRAFT-SHARED` naming `policy.draft = "all"

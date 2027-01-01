@@ -97,8 +97,9 @@ whether it is the document's, so Tessera never takes it away in silence. Such a 
   ERCS/RFC_7231-notes.md holds 7231, ERCS/eip-1.md holds 1`. `--json` lists each under `withheld` as `{"registry",
   "path", "holds", "folder", "template", "next"}`.
 - The `next:` under that line gives the three ways out: `to take each number from its name: candidates = "numbered" in
-  [registries.ercs.storage]; if it is no record: exclude it in registries.ercs.storage.exclude; if it is a record of
-  another number: tessr adopt ERCS/eip-1.md --plan`.
+  [registries.ercs.storage]; if it is no record: add exclude = ["RFC_7231-notes.md"] under
+  [registries.ercs.storage] in .tessera/registries.toml; if it is a record of another number: tessr adopt
+  ERCS/RFC_7231-notes.md --plan`. It is about the first file alone.
 - `tessr adopt ERCS/eip-1.md --plan` gives it the next number: `would adopt ERC-723<TAB>ERCS/eip-1.md<TAB>(not
   numbered: the name holds 1)`. It keeps that number when `candidates = "numbered"` is declared later, and the number in
   its name is then given to no document.

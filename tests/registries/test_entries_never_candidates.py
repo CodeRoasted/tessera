@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from support.asked import no_record, question
 from support.check import shim
 from support.world import local_repo_with, run_bounded, write_lf as write_file
 from tessr.config.config import Registry
@@ -71,7 +72,7 @@ def test_ac25_the_four_names_are_never_candidates_and_notes_md_is(world):
     judged = world.tessr(repo, "check", "--tree", "staged", "--json")
     found = [(error["code"], error["location"], error["message"], error["next"]) for error in errors(judged)]
     expected = [("E-ENTRY-UNREGISTERED", NOTES, "the file is a candidate of registry spec and no ledger row resolves to "
-                 f"it{FOR_GOOD}", f"tessr adopt {NOTES} --plan")]
+                 f"it{FOR_GOOD}", question("spec", NOTES, "notes.md"))]
     assert (judged.code, found) == (1, expected), f"actual:   {found!r}\nexpected: {expected!r}"
     text = world.tessr(repo, "check", "--tree", "staged")
     first = f"tessr: error[E-ENTRY-UNREGISTERED]: {NOTES}: {expected[0][2]}; expected every candidate an entry, " \
@@ -81,50 +82,47 @@ def test_ac25_the_four_names_are_never_candidates_and_notes_md_is(world):
 
 OTHER = "docs/spec/other.md"
 OLD = "docs/spec/old.md"
-DEBT_CHOICE = (f"if it is a record: tessr adopt {NOTES} --plan; if it is not: exclude it in "
-               "registries.spec.storage.exclude")
 
 
-def test_ac30_a_candidate_listed_in_debt_is_offered_the_adoption_or_the_exclusion(world, tmp_path):
-    """AC-30 (ADR-26.2.24.7): `notes.md`, listed in `citations.debt` on the Default branch, is offered the adoption or
-    the exclusion, its message unchanged; `other.md`, listed by no list, keeps the adoption's plan alone; the first
-    clause, run as printed, plans the adoption; with `notes.md` also excluded (`exclude` reads paths relative to the
-    storage path), it raises nothing; `old.md`, listed too, beside an unbound Entry keeps the relink or the adoption."""
+def test_ac30_a_candidate_listed_in_debt_has_the_line_of_any_other(world, tmp_path):
+    """AC-30 (ADR-26.2.24.7): `notes.md`, listed in `citations.debt` on the Default branch, has the question of `other.md`,
+    listed by no list; the first route, run as printed, plans the adoption; with `notes.md` excluded (`exclude` reads paths
+    relative to the storage path), it raises nothing; `old.md`, listed too, beside an unbound Entry has its choice."""
     repo = landed_spec(world, "debt", SPEC + f'\n[citations]\ndebt = ["{NOTES}", "{OLD}"]\n')
-    write_lf(repo / NOTES, "# Notes\n\nSee SPEC-9.\n")
-    write_lf(repo / OTHER, "# Other\n\nAnother note.\n")
-    world.git(repo, "add", NOTES, OTHER)
-    judged = world.tessr(repo, "check", "--tree", "staged", "--json")
-    found = {error["location"]: (error["code"], error["message"], error["next"]) for error in errors(judged)
-             if error["code"] == "E-ENTRY-UNREGISTERED"}
+    world.git(repo, "checkout", "-q", "-b", "work")
     message = f"the file is a candidate of registry spec and no ledger row resolves to it{FOR_GOOD}"
-    assert found == {NOTES: ("E-ENTRY-UNREGISTERED", message, DEBT_CHOICE),
-                     OTHER: ("E-ENTRY-UNREGISTERED", message, f"tessr adopt {OTHER} --plan")}, \
-        f"exit {judged.code}\n{judged.out}{judged.err}"
-    printed = world.tessr(repo, "check", "--tree", "staged")
-    assert f"  next: {DEBT_CHOICE}" in printed.err.splitlines(), printed.err
-    first = DEBT_CHOICE.split("; ")[0].removeprefix("if it is a record: ")
-    planned = run_bounded(["sh", "-c", first], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
-                          encoding="utf-8")
-    assert planned.returncode == 0 and f"would adopt SPEC-2\t{NOTES}" in planned.stdout, \
-        planned.stdout + planned.stderr
-    world.git(repo, "reset", "-q")
+
+    def unregistered() -> dict[str, tuple[str, str]]:
+        """The message and the `next:` of each `E-ENTRY-UNREGISTERED` of the staged tree, by its file."""
+        found = errors(world.tessr(repo, "check", "--tree", "staged", "--json"))
+        return {error["location"]: (error["message"], error["next"]) for error in found
+                if error["code"] == "E-ENTRY-UNREGISTERED"}
+
+    for path, text in ((NOTES, "# Notes\n\nSee SPEC-9.\n"), (OTHER, "# Other\n\nAnother note.\n")):
+        write_lf(repo / path, text)
+        world.git(repo, "add", path)
+        asks = question("spec", path, Path(path).name)
+        assert unregistered() == {path: (message, asks)}, path
+        printed = world.tessr(repo, "check", "--tree", "staged")
+        assert f"  next: {asks}" in printed.err.splitlines(), printed.err
+        first = asks.split("; ")[0].removeprefix("if it is a record of spec: ")
+        planned = run_bounded(["sh", "-c", first], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
+                              encoding="utf-8")
+        assert planned.returncode == 0 and f"would adopt SPEC-2\t{path}" in planned.stdout, \
+            planned.stdout + planned.stderr
+        world.git(repo, "reset", "-q")
     config = repo / ".tessera/registries.toml"
     write_lf(config, config.read_text("utf-8").replace('file_name = "{PREFIX}-{n}-{title}.md"\n',
                                                        'file_name = "{PREFIX}-{n}-{title}.md"\nexclude = ["notes.md"]\n'))
-    world.git(repo, "add", ".tessera/registries.toml")
-    world.git(repo, "commit", "-q", "-m", "exclude notes.md")
-    world.git(repo, "add", NOTES, OTHER)
-    excluded = world.tessr(repo, "check", "--tree", "staged", "--json")
-    assert [error["location"] for error in errors(excluded) if error["code"] == "E-ENTRY-UNREGISTERED"] == [OTHER], \
-        excluded.out
+    world.git(repo, "add", ".tessera/registries.toml", NOTES, OTHER)
+    assert unregistered() == {OTHER: (message, question("spec", OTHER, "other.md", listed=True))}
+    world.git(repo, "rm", "-q", "-f", OTHER)
     world.git(repo, "rm", "-q", "docs/spec/SPEC-1-wire.md")
     write_lf(repo / OLD, "# Old\n\nSee SPEC-9.\n")
     world.git(repo, "add", OLD)
-    beside = {error["location"]: error["next"] for error in errors(world.tessr(repo, "check", "--tree", "staged",
-                                                                                 "--json"))}
-    assert beside[OLD] == (f"if it is that entry: tessr relink SPEC-1 {OLD}; if it is a new document: tessr adopt {OLD} "
-                           "--plan"), f"beside an unbound Entry, the relink or the adoption: {beside}"
+    assert unregistered()[OLD][1] == (
+        f"if it is that entry: tessr relink SPEC-1 {OLD}; if it is a new document: tessr adopt {OLD} --plan"
+        + no_record("spec", "old.md", listed=True))
 
 
 def test_ac25_without_notes_the_commit_passes_the_hook_and_the_hooks_adoption_adopts_none(world, tmp_path):

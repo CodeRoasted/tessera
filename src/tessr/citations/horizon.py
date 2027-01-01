@@ -372,15 +372,6 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
     return [], proposed, Move(start, proposed)
 
 
-def aligned(judged: dict[str, Any], desired: dict[str, Any]) -> dict[str, Any]:
-    """A judged configuration that makes no move of the horizon, read with the Desired state's `[horizon]` table, so
-    that a start it inherits or repairs is no change the other gates of C1 compare (ADR-6.2)."""
-    out = {name: value for name, value in judged.items() if name != "horizon"}
-    if "horizon" in desired:
-        out["horizon"] = desired["horizon"]
-    return out
-
-
 def declared_baseline(document: dict[str, Any]) -> str | None:
     table = document.get("identity")
     value = table.get("baseline") if isinstance(table, dict) else None

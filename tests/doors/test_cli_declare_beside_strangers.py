@@ -258,9 +258,10 @@ def test_many_numbered_documents_at_the_root_take_no_other_markdown_file(world, 
 
 
 # -- the names a shell reads otherwise ---------------------------------------------------------------------------------
-# A `"` and a `*` are in none: a document's name holds neither, `E-FORM-PORTABLE`.
+# A `"` and a `*` are in none: a document's name holds neither, `E-FORM-PORTABLE`. No name holds a
+# digit: its file would have a line of its own, which asks what its number is (AC-672).
 
-NAMES = ("a day.md", "it's.md", "-draft.md", "été.md", "cost $5 & more.md")
+NAMES = ("a day.md", "it's.md", "-draft.md", "été.md", "cost $x & more.md")
 FOLDERS = [
     pytest.param("docs/specs", id="plain"),
     pytest.param("docs/my specs", id="a-space"),

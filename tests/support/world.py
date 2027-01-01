@@ -1000,6 +1000,8 @@ by `tessr resolve` and `tessr brief` for one they answer at its last fetch, a la
 CONFIG_NOTICE = "tessr: notice[config]: "
 """The notice `check`, on any tree, and the commit hook print while the judged tree repairs a configuration the default
 branch holds refused (AC-381, ADR-8.2), or declares the first one while that branch holds none (AC-421)."""
+UNREGISTERED_NOTICE = "tessr: notice[unregistered]: "
+"""The notice `check`, on any tree, and the commit hook print of the files with no number that they do not refuse."""
 FOREIGN_HOOK_NOTICE = "tessr: notice[hook]: "
 """The notice every command that installs the hooks, `setup hooks`, `init` and a `setup declare` that creates the
 configuration, prints on standard output at a hook Tessera did not write and does not recognise as running the gate
@@ -1072,7 +1074,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if line.startswith(CHECK_NOTICES) and _gate(argv):
                 continue
-            if line.startswith(CONFIG_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
+            if line.startswith((CONFIG_NOTICE, UNREGISTERED_NOTICE)) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
             if line.startswith(FOREIGN_HOOK_NOTICE) and (argv[:1] == ("init",)
                                                          or argv[:2] in (("setup", "declare"), ("setup", "hooks"))):

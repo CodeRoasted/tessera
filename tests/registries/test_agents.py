@@ -149,7 +149,11 @@ RULES_AFTER = (
     "- Cite an entry by writing its id in plain prose, `<PREFIX>-<n>`, or `<PREFIX>-<n>.<section>` for a section; an "
     "id in backticks, as here, cites nothing.\n"
     "- Before you cite an id, run `tessr brief <id>` and read what it holds.\n"
-    "- Run `tessr check` before you commit. When a `tessr` command refuses, do what its `next:` line says.\n"
+    "- Run `tessr check` before you commit. When a `tessr` command refuses, do what its `next:` line says. "
+    "A line that asks (`if …: …; if …: …`) is a choice: take the route that is true, and ask the human when you cannot "
+    "tell.\n"
+    "- A document in a registry's folder that is no record of it, such as meeting notes, goes into that registry's "
+    "`exclude`, in the same commit: never adopt it to pass the check.\n"
     "- Commit the file `tessr mint` writes (an entry file, or the registry file it adds a row to), on your branch; the "
     "number is already owned.\n"
     "- `tessr status` lists the registries and their counters.\n"
@@ -190,8 +194,8 @@ SKILL_BODY = (
     "## Check and repair\n"
     "- `tessr check` judges your working tree; `tessr check --tree staged` judges what your commit holds, as the "
     "commit hook does.\n"
-    "- Every finding ends with a `next:` line: do what it says. `tessr fix --plan` shows every finding that has "
-    "exactly one repair, and `tessr fix` writes them.\n"
+    "- Every finding ends with a `next:` line: do what it says, and where it asks, take the route that is true. "
+    "`tessr fix --plan` shows every finding that has exactly one repair, and `tessr fix` writes them.\n"
     "\n"
     "## Draft\n"
     "- Before you mint, adopt, retire, relink or restore anything, make sure you draft, unless the human told you not "
@@ -343,8 +347,8 @@ def description(repo) -> str:
     return next(line for line in front.splitlines() if line.startswith("description: "))
 
 
-def test_ac297_the_block_teaches_fourteen_rules_and_the_skill_is_the_how_to(world):
-    """The block holds the fourteen rules of ADR-26.2.12 and ADR-34.2.11.8 in order between the intro line and the table; the skill's
+def test_ac297_the_block_teaches_the_decisions_rules_and_the_skill_is_the_how_to(world):
+    """The block holds the rules of ADR-26.2.12 and ADR-34.2.11.8 in order between the intro line and the table; the skill's
     description names the declared registries' titles in key order, its body is the decided how-to and repeats no
     rule of the block; `tessr check` then exits 0: nothing either file holds cites an id."""
     repo = world.clone(world.seeded_remote(DECISIONS), "decisions")
@@ -354,7 +358,7 @@ def test_ac297_the_block_teaches_fourteen_rules_and_the_skill_is_the_how_to(worl
     rules = RULE_FIRST + RULES_AFTER
     block = (repo / "AGENTS.md").read_text("utf-8")
     assert block == f"{BEGIN}\n## Tessera registries\n\n{INTRO}{rules}\n{TABLE_HEAD}{rows}{END}\n", block
-    assert len(rules.splitlines()) == 14, rules
+    assert len(rules.splitlines()) == 15, rules
     assert description(repo) == (
         "description: \"Create, cite and check this repository's numbered documents (Architecture decision records, "
         "Design notes) through tessr. Use whenever a new entry is needed, before citing an id, and when a tessr "

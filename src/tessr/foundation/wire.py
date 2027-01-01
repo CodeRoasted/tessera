@@ -455,6 +455,28 @@ def level_next(behind: dict[str, str], local_mode: bool) -> str:
     return f"git update-ref {LEDGER_PREFIX}{behind['registry']} {behind['mark']} {behind['view']}" if local_mode else FETCH_NEXT
 
 
+DECLARATION_VERBS = ("declares", "redeclares", "edits", "removes")
+"""The words of a declaration, which `--json` lists together, the empty ones included (AC-141)."""
+CONFIGURATION_VERBS = (*DECLARATION_VERBS, "relocates", "reforms", "changes")
+"""The words of the stamp on what a judged tree's configuration changes, in its order (UGD-7.1.12)."""
+IGNORE_LIST_KEY, DIRECTIVE_KEY = "ignore", "tessr:ignore"
+"""The keys of `configuration.loosens` that are no configuration key: their part names its file in its own words."""
+
+
+def loosened_part(part: dict[str, Any]) -> str:
+    """One part of `configuration.loosens` as `notice[config]` prints it (UGD-7.1.11)."""
+    said = part["key"] + ("" if part["change"].startswith(":") else " ") + part["change"]
+    return said if part["files"] is None or part["key"] in (IGNORE_LIST_KEY, DIRECTIVE_KEY) \
+        else f"{said} ({quantity(len(part['files']), 'file', 'files')})"
+
+
+def names_left_out(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """What an answer says of the names that the Ledger does not hold (ADR-23.2.6), None where it says nothing. The
+    `unregistered` of `check` is a list, of files with no number (ADR-8.2)."""
+    left = payload.get("unregistered")
+    return left if isinstance(left, dict) else None
+
+
 def count_next(landed: bool, fetchable: bool) -> str:
     """The `next:` beside a name's number that only counts the rows (ADR-23.2.6): `landed`, whether the default branch
     declares the Global registry; `fetchable`, whether a fetch could bring its Ledger."""
@@ -860,12 +882,11 @@ def _debt_to_mend(unread: list[dict[str, str]], plan: bool) -> list[str]:
 
 
 def _debt_candidates(debt: dict[str, Any]) -> list[str]:
-    """The line of each file kept as debt that stays an unregistered candidate of a Registry the run declares, since debt
-    never covers that refusal (ADR-26.2.24.7)."""
-    return [f"{item['path']} is a candidate of registry {item['registry']} that debt does not cover, so every "
-            "commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr "
-            f"{command('adopt', [item['path']], '--plan')}; if it is not: exclude it in "
-            f"registries.{item['registry']}.storage.exclude" for item in debt.get("unregistered", ())]
+    """The line of each file kept as debt that has no number in a Registry the run declares, since debt never covers that
+    (ADR-26.2.24.7)."""
+    return [f"{item['path']} has no number in {item['registry']}, and debt does not cover that; if it is a record of "
+            f"{item['registry']}, once this has landed: {command('tessr adopt', [item['path']], '--plan')}; if it is not: {words}"
+            for item, words in zip(debt.get("unregistered", ()), debt.get("exclusions", ()))]
 
 
 def debt_growth_line(item: dict[str, Any]) -> str:
