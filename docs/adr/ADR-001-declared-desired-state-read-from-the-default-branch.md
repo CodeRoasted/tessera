@@ -148,16 +148,10 @@ about which registries exist, and so about which numbers they own.
   candidate without converging it. A purge, a clear and a reset read it as the branch stands on the remote (ADR-13.2).
   `allocator.remote`, and in Local mode `project.default_branch`, are read from the
   working tree's own `.tessera/registries.toml`.
-- **A draft carries structure** (RUL-153, decision 9; the second step, not built). A structural change is
-  part of drafting, so a tree is judged by the structure it declares, and one branch may hold several
-  structural changes at once, in any order, beside its provisional ids and its moves. ADR-8.2 already judges a
-  declaration or a prefix change by the tree's own configuration when it is the tree's only structural change;
-  the second step lifts "only".
-  - *Read from the Judged tree:* each Registry's declaration, a new one or a withdrawn one; its storage, a
-    relocation; its prefix; its Registry form and its Document form. A tree is read in the forms it declares.
-  - *Read from the default branch until they land:* the keys that loosen judging, `check_links`, a Cite-from
-    policy, a shape's `enforce`, `citations.exclude` and `citations.history`, `policy.*` and the ignore list.
-    Such a change lands alone, as today, so a branch never grants itself leniency.
+- **A draft carries structure** (RUL-153, decision 9). A change of the configuration is part of drafting, so a tree is judged by
+  the configuration it holds, and one branch may hold several such changes at once, in any order, beside its provisional
+  ids and its moves. ADR-8.2 says what is still read from the Default branch, and how a change that stops judging
+  something is told.
   - *A Registry the tree declares and the default branch does not* has no Ledger until its declaration lands (ADR-2.2).
     It is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever else the
     tree changes. One exception: `tessr system graph` and `tessr kb export` are refused with that code while the tree
@@ -262,8 +256,7 @@ about which registries exist, and so about which numbers they own.
         readable: `kinds`, `list`, and `status` naming a Registry. **What breaks if this is wrong:** a session that
         runs `status` first stops there, told the one fetch that serves everything after it, and loses no read.
       - **`tessr system graph`, and with it `tessr kb export`.** The graph carries `check`'s verdict, and an export
-        publishes a view. Judged by the branch's own configuration, a branch could publish a view that loosens its
-        own rules. The Publish template already checks out the whole history (ADR-30.2.7), so the full clone an
+        publishes a view, which the Default branch alone vouches for. The Publish template already checks out the whole history (ADR-30.2.7), so the full clone an
         export needs costs nothing new. **What breaks if this is wrong:** an export from a single-branch clone is
         refused, as one from a shallow clone already is.
     - **The ledger fetch runs.** The session's fetch (ADR-22.2.5), the door's first admission and `tessr system
@@ -283,7 +276,8 @@ about which registries exist, and so about which numbers they own.
       configuration is read under that change where `main` is not held, and under `main`'s where it is. The stamp
       says which, and a reader comparing answers must compare stamps. An entry landed on `main` after the branch
       forked reads `pending` here, true of this tree but not of `main`. If `check` were served the same way, a CI
-      job or a hook in a single-branch clone would pass a branch that loosens its own judging; so it refuses.
+      job or a hook in a single-branch clone could not tell what the branch stops judging, nor compare the keys that
+      guard the numbers; so it refuses.
 - **Strict, and fatal.** The configuration is validated against a published JSON Schema; any
   defect is a hard failure naming the file, the key, what was expected and what was found. There
   are no warnings in any verdict: `setup validate`, `check`, the hook, CI and every refusal are binary, and a

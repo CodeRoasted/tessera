@@ -11,6 +11,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
+from support.asked import exclusion
 from support.check import shim
 from support.routes import run_route
 from support.world import World, run_bounded, write_lf
@@ -23,8 +24,8 @@ EXCLUDED = f"  1 excluded (states 0, and an id's number is at least 1): {FOLDER}
 RENAME_LINE = "  to give such a document an id, rename it to a number no file states before you declare"
 TEMPLATE = "{n:04}-{title}.md"
 ZERO_MESSAGE = "the file name states 0, and an id's number is at least 1"
-ZERO_NEXT = ("if it is no record, exclude it (registries.decisions.storage.exclude); if it is one, rename it so that "
-             "its name states a number no file states")
+ZERO_NEXT = ("if it is a record: rename it so that its name states a number no file states; if it is no record: "
+             + exclusion("decisions", "0000-other.md", listed=True, refused=False))
 
 
 def clone_of(world: World, files: dict[str, str], name: str = "madr") -> Path:

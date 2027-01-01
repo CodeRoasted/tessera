@@ -321,6 +321,16 @@ def _break_schema(repo: Path) -> str:
     return ".tessera/registries.toml"
 
 
+def _break_a_rule(repo: Path) -> str:
+    """A `max_age` on a Registry of durable entries, a rule between two keys each well formed."""
+    config = repo / ".tessera/registries.toml"
+    before = config.read_text("utf-8")
+    after = before.replace('title = "Decisions"\n', 'title = "Decisions"\nmax_age = 30\n')
+    assert after != before, before
+    write_lf(config, after)
+    return ".tessera/registries.toml"
+
+
 def _lenient_reads(session: Session, path: str, line: int, column: int) -> tuple:
     hover = session.request("textDocument/hover", session.at(path, line, column + 1))
     definition = session.request("textDocument/definition", session.at(path, line, column))
@@ -350,8 +360,9 @@ def _published_configuration_error(world, repo: Path, session: Session, path: st
 
 
 @pytest.mark.parametrize("unreadable, code", [(_break_syntax, "E-CONFIG-SYNTAX"),
-                                              (_break_schema, "E-CONFIG-SCHEMA")],
-                         ids=["syntax", "schema"])
+                                              (_break_schema, "E-CONFIG-SCHEMA"),
+                                              (_break_a_rule, "E-CONFIG-SEMANTIC")],
+                         ids=["syntax", "schema", "max-age"])
 def test_ac83_an_unreadable_working_tree_configuration_answers_with_the_default_branch(world, unreadable, code):
     """UGD-7.1: while the working tree's `.tessera/` is unreadable, hover, definition,
     references and completion answer with the default branch's configuration (located from `HEAD`'s committed

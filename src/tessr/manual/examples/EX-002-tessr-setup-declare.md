@@ -52,7 +52,7 @@ next: git add .tessera/registries.toml docs/notes/NOTE-1.md && git commit -m "De
 
 ## 3. See the Global registry a glossary file would declare, writing nothing
 
-A declaration lands alone, so the notes' declaration is on the Default branch before this one.
+The notes' declaration is on the Default branch already.
 
 ```sh
 git add . && git commit -q -m "Declare the notes" && git push -q origin main

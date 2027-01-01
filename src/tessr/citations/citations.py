@@ -390,6 +390,19 @@ def _directives(data: bytes, lines: list[SourceLine], fenced: set[int], spans: d
     return out
 
 
+def lines_unread(path: str, data: bytes) -> list[str]:
+    """The text of each line that a directive of the file at `path` names (ADR-7.2), in line order."""
+    if _WORD_BYTES not in data:
+        return []
+    fenced: set[int] = set()
+    spans: dict[int, list[tuple[int, int]]] = {}
+    if path.endswith(".md"):
+        _, spans, _, _, fenced, _, _ = _parsed(data)
+    lines = split_lines(data)
+    named = {target for _, _, target in _directives(data, lines, fenced, spans) if target is not None}
+    return [lines[number - 1].text for number in sorted(named)]
+
+
 def _reasons(found: list[tuple[int, directing.Written, int | None]]) -> dict[int, list[tuple[int, int]]]:
     """The character ranges nothing reads, by line: each directive's word and reason (ADR-7.2)."""
     out: dict[int, list[tuple[int, int]]] = {}

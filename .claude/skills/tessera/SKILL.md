@@ -16,7 +16,7 @@ description: "Create, cite and check this repository's numbered documents (Accep
 
 ## Check and repair
 - `tessr check` judges your working tree; `tessr check --tree staged` judges what your commit holds, as the commit hook does.
-- Every finding ends with a `next:` line: do what it says. `tessr fix --plan` shows every finding that has exactly one repair, and `tessr fix` writes them.
+- Every finding ends with a `next:` line: do what it says, and where it asks, take the route that is true. `tessr fix --plan` shows every finding that has exactly one repair, and `tessr fix` writes them.
 
 ## Draft
 - Before you mint, adopt, retire, relink or restore anything, make sure you draft, unless the human told you not to: `tessr status` prints `drafting: on`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says.

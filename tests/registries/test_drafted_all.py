@@ -13,6 +13,7 @@ import random
 
 import pytest
 
+from support.asked import question
 from support.drafted import LEXICON_REF, drafted_fixture, findings, moves_lines, second
 from support.restore import land, names
 from support.view import ok
@@ -91,7 +92,8 @@ def test_ac455_with_adopt_on_commit_the_hook_adopts_nothing_passes_a_drafted_ado
     refused = world.tessr(a, "check", "--tree", "staged", "--json")
     assert refused.code == 1 and [(error["code"], error["location"], error["next"])
                                   for error in refused.json()["errors"]] == [
-        ("E-ENTRY-UNREGISTERED", "docs/decisions/notes.md", "tessr adopt docs/decisions/notes.md --plan")], refused.out
+        ("E-ENTRY-UNREGISTERED", "docs/decisions/notes.md",
+         question("decisions", "docs/decisions/notes.md", "notes.md"))], refused.out
     ok(world.tessr(a, "adopt", "docs/decisions/notes.md"), "adopt, drafted")
     world.git(a, "add", "-A")
     hooked = world.tessr(a, "system", "pre-commit")

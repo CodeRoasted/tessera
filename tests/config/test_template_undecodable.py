@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 import pytest
 
+from support.asked import told
 from support.kb import unzipped
 from support.view import ok
 from support.world import World, local_repo_with, write_lf
@@ -280,9 +281,12 @@ def test_the_same_name_with_a_portable_character_is_accepted(world, case):
 @pytest.mark.parametrize("case", JUDGE.values(), ids=JUDGE)
 def test_a_document_with_a_portable_character_waits_for_its_adoption_alone(world, case):
     # refs: UGD-16.1.6, ADR-4.2
-    found = refusals(world.tessr(case.made(world, PORTABLE), *case.argv, "--json").json())
-    assert [(error["code"], error["location"]) for error in found] == [
-        ("E-ENTRY-UNREGISTERED", DOCUMENT.format(PORTABLE))], found
+    answer = world.tessr(case.made(world, PORTABLE), *case.argv, "--json").json()
+    found, path = refusals(answer), DOCUMENT.format(PORTABLE)
+    if case is JUDGE["check HEAD"]:
+        assert (found, [at for at, _ in told(answer)]) == ([], [path]), "the default branch holds it: told, not refused"
+        return
+    assert [(error["code"], error["location"]) for error in found] == [("E-ENTRY-UNREGISTERED", path)], found
 
 
 def test_the_document_renamed_takes_the_next_number(world):

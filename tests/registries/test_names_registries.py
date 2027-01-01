@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import loosened
 from support.check import stamp_block
 from support.names import (ENTRIES, LEDGER_REF, NAMES, NAMES_HEADER, clone_state, counter,
                            ledger_commit, ledger_head, name_bindings, name_citers, named_fixture, names_configuration,
@@ -250,13 +251,15 @@ def test_a_description_edit_alone_needs_no_ledger_act(world):
     assert ledger_head(world, repo) == before
 
 
-def test_a_name_changed_beside_a_citations_exclude_change_is_refused_as_a_mixed_declaration(world):
+def test_a_name_changed_beside_a_citations_exclude_change_is_judged_as_each_alone(world):
+    # refs: ADR-8.2
     repo = written(world)
     edit(repo, 'names = ["Decisions", "DR"]', 'names = ["Records", "DR"]')
     write_lf(repo / CONFIG, (repo / CONFIG).read_text(encoding="utf-8") + '\n[citations]\nexclude = ["drafts/**"]\n')
     checked = staged(world, repo)
-    assert (checked.code, [(c, loc) for c, loc, _, _ in errors(checked)]) == (1, [("E-CHECK-DECLARE", CONFIG)]), \
-        checked.out
+    assert (checked.code, [(c, loc) for c, loc, _, _ in errors(checked)]) == (
+        1, [("E-NAME-UNBOUND", CONFIG), ("E-NAME-UNREGISTERED", at(repo, 'names = ["Records", "DR"]', 11))]), checked.out
+    assert loosened(checked.json()) == [("citations.exclude", "+= drafts/**"), ("registries.dec.names", "-= Decisions")]
 
 
 # -- a registry declared beside a global registry that has a ledger ------------------------------------------------

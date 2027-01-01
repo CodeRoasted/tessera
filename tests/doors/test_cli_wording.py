@@ -81,15 +81,15 @@ HISTORY = "\n[citations]\nhistory = [\"docs/history/**\"]\n"
 
 
 def test_ac385_fix_plan_names_the_working_tree(world):
-    """A working tree that drops `citations.history`'s pattern tightens it (ADR-8.2): `fix --plan`'s configuration line
-    names the working tree as a sentence names it."""
+    """A working tree that drops `citations.history`'s pattern is judged by its own configuration (ADR-8.2): `fix --plan`'s
+    configuration line names it, and the key it changes."""
     repo = local_repo_with(world, {"docs/adr/DEC-1.md": "# DEC-1 — One\n\nBody.\n",
                                    "docs/history/v1.md": "# History\n\nOnce DEC-1.\n"}, REGISTRIES + HISTORY,
                            adopt=("docs/adr",))
     world.write_config(repo, REGISTRIES + HISTORY.replace('["docs/history/**"]', "[]"), remote="")
     planned = world.tessr(repo, "fix", "--plan")
     configuration = next(line for line in planned.out.splitlines() if line.startswith("configuration: "))
-    assert configuration.endswith("; tightened by the working tree: citations.history"), planned.out
+    assert configuration == "configuration: worktree (changes citations.history)", planned.out
     assert "worktree tree" not in planned.out + planned.err, planned.out
 
 

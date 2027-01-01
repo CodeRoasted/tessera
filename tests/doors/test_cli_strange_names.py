@@ -8,6 +8,7 @@ import os
 import random
 import re
 import sys
+import tomllib
 
 import pytest
 
@@ -198,9 +199,14 @@ MARK = "Zqx"
 """What every random name holds, so that no word of it goes unseen."""
 
 
-NUMBERED = ('to take each number from its name: candidates = "numbered" in [registries.dec.storage]; if it is no record: exclude '
-            "it in registries.dec.storage.exclude; if it is a record of another number: ")
-"""The two choices before the command, for a name that holds a number which the template does not read."""
+NUMBERED = 'to take each number from its name: candidates = "numbered" in [registries.dec.storage]; if it is no record: add exclude = ['
+OF_ANOTHER = "; if it is a record of another number: "
+"""What stands before the exclusion and between it and the command, for a name that holds a number which the template does
+not read."""
+
+
+ASKED, EXCLUDED = "if it is a record of dec: ", "; if it is not: add exclude = ["
+"""What stands before the command and after it for a name that holds no number (ADR-26.2.24.7)."""
 
 
 def test_a_random_name_is_one_word_of_the_command_that_takes_it_or_no_word_of_it(world, tmp_path):
@@ -228,7 +234,15 @@ def test_a_random_name_is_one_word_of_the_command_that_takes_it_or_no_word_of_it
     empty.mkdir()
     for shell in SHELLS:
         for name, step in commands.items():
-            assert words_in(shell, step.removeprefix(NUMBERED), empty) == [["tessr", "adopt", name, "--plan"]], (shell, step)
+            if step.startswith(NUMBERED):
+                other, _, route = step.removeprefix(NUMBERED).rpartition(OF_ANOTHER)
+            else:
+                route, _, other = step.removeprefix(ASKED).partition(EXCLUDED)
+            assert words_in(shell, route, empty) == [["tessr", "adopt", name, "--plan"]], (shell, step)
+            listed, _, rest = other.partition("] under ")
+            [item] = tomllib.loads(f"exclude = [{listed}]")["exclude"]
+            assert re.sub(r"\\(.)", r"\1", item) == name.removeprefix("docs/dec/"), (name, step)
+            assert rest == "[registries.dec.storage] in .tessera/registries.toml, in the same commit", step
 
 
 def test_a_document_whose_name_holds_a_line_feed_is_refused_as_any_other_that_no_system_shares(world):

@@ -101,8 +101,15 @@ def twins(world, repo: Path) -> None:
     world.git(repo, "commit", "-q", "--no-verify", "-m", "two names that differ by case alone")
 
 
-def test_ac74_a_file_whose_twin_by_case_goes_is_left_out(world):
+def branched(world) -> Path:
+    """`small` on a branch: what it adds with no number is refused there, and told on the default branch (ADR-8.2)."""
     repo = small(world)
+    world.git(repo, "checkout", "-q", "-b", "topic")
+    return repo
+
+
+def test_ac74_a_file_whose_twin_by_case_goes_is_left_out(world):
+    repo = branched(world)
     twins(world, repo)
     before = at_head(world, repo, ("E-FORM-PORTABLE", LOWER), ("E-FORM-PORTABLE", UPPER))
     world.git(repo, "rm", "-q", "--cached", UPPER)
@@ -145,7 +152,7 @@ def test_ac74_a_name_that_waits_and_gains_a_rival_is_refused_as_a_duplicate(worl
 
 
 def test_ac74_a_file_that_waits_and_gains_a_twin_by_case_is_refused(world):
-    repo = small(world)
+    repo = branched(world)
     committed(world, repo, {LOWER: "# Later\n"})
     at_head(world, repo, ("E-ENTRY-UNREGISTERED", LOWER))
     indexed(world, repo, UPPER, "# Later still\n")
@@ -169,7 +176,7 @@ def test_ac74_a_file_whose_draft_line_goes_with_its_twin_by_case_is_refused(worl
 def test_ac74_a_file_that_an_entry_leaves_as_its_twin_by_case_goes_is_refused(world):
     """An exact move brought `REC-1` to `LOWER`; the change puts its file back at the path the Ledger records, and no line
     of the Moves file changes."""
-    repo = small(world)
+    repo = branched(world)
     world.git(repo, "mv", REC_1, LOWER)
     world.git(repo, "commit", "-q", "-m", "an exact move, followed")
     text = (repo / LOWER).read_text("utf-8")

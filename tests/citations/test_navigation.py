@@ -34,7 +34,7 @@ class Files(Tree):
 class Stand:
     """What `citations` reads of a `brief.Graph`, counting each resolution. `DANGLING-1` was never allocated, so
     `check` refuses it (AC-223). It holds no repository: `git` is a name no read can open, and `index` is absent, so
-    any read of the repository other than the test's stand-ins (`Reach`, `Graph.ignore_lists`) fails. It declares no
+    any read of the repository other than the test's stand-ins (`Reach`, `Graph.ignore_list`) fails. It declares no
     global registry, and no Registry the drafts read for `DANGLING-1` would find (`check.draft_facts`): its tree holds
     no Moves file and no Ledger head is read."""
 
@@ -86,21 +86,21 @@ class Reach:
 
 def test_ac217_each_distinct_address_is_resolved_once_and_only_the_file_is_read(monkeypatch):
     """Amended by AC-223: each distinct address is classified once, and where `check` stops (`Reach.stop`, which reads
-    the repository) and the ignore lists are each read once per request, only for a file that holds a refused
+    the repository) and the ignore list are each read once per request, only for a file that holds a refused
     citation."""
     reads: list[tuple[str, str]] = []
-    monkeypatch.setattr(Stand, "ignore_lists", lambda self, label: reads.append(("lists", label))
-                        or SimpleNamespace(applies={}), raising=False)
+    monkeypatch.setattr(Stand, "ignore_list", property(lambda self: reads.append(("list", "worktree"))
+                        or SimpleNamespace(applies={})), raising=False)
     graph = Stand()
     answer = citations(graph, "a.md", "utf-16", Reach(reads))
     assert answer == {"ranges": [{"line": 1, "start": 0, "end": 6},
                                  {"line": 1, "start": 7, "end": 17, "refused": True},
                                  {"line": 1, "start": 18, "end": 24}, {"line": 2, "start": 0, "end": 6}]}, answer
     assert sorted(graph.resolved) == ["DANGLING-1", "LIVE-1"], graph.resolved
-    assert reads == [("stop", "worktree"), ("lists", "worktree")], reads
+    assert reads == [("stop", "worktree"), ("list", "worktree")], reads
     reads.clear()
     assert citations(Stand(), "b.md", "utf-16", Reach(reads)) == {"ranges": [{"line": 1, "start": 0, "end": 6}]}
-    assert reads == [], f"nothing is refused in b.md, so neither where check stops nor the lists are read: {reads}"
+    assert reads == [], f"nothing is refused in b.md, so neither where check stops nor the list is read: {reads}"
 
 
 def _error(location: str, path: str | None) -> Diagnostic:

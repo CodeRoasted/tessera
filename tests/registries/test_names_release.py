@@ -48,10 +48,10 @@ def release(world, repo: Path, name: str = "Ledger", *flags: str):
 
 
 def selection(configuration: dict) -> dict:
-    """`check --json`'s configuration less its `baseline`, which `check` alone reports (UGD-7.1) and which is null on
-    this fixture: the configuration a plan names is the one `check` selects."""
+    """`check --json`'s configuration less its `baseline`, which is null on this fixture, and its `loosens`, both of which
+    `check` alone reports (UGD-7.1): the configuration a plan names is the one `check` selects."""
     assert configuration["baseline"] is None, configuration
-    return {key: value for key, value in configuration.items() if key != "baseline"}
+    return {key: value for key, value in configuration.items() if key not in ("baseline", "loosens")}
 
 def test_ac257_the_release_plan_lists_every_line_citing_the_name_and_what_it_becomes_and_writes_nothing(world):
     repo = cited(world, landed(world))

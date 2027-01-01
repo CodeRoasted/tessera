@@ -1,6 +1,5 @@
 """AC-381 (ADR-8.2, RUL-167.10): a commit that repairs a configuration the default branch holds refused passes the
-commit hook when its own configuration validates; what loosens judging, the ignore list here, comes from the newest
-first-parent commit of the default branch whose configuration validated, never from the repair itself.
+commit hook when its own configuration validates, and says how it lands.
 
 The fixture: a bare `origin` whose `main` declares `adr`, binds `ADR-1`, and holds `docs/old.md` citing a section
 `ADR-1` never had, a finding its ignore list accepts; then a commit, pushed from a clone with no hook, that sets
@@ -111,19 +110,6 @@ def test_ac381_the_ignore_list_comes_from_the_last_valid_configuration(world, tm
     assert committed["repair"]["next"] == "git push origin main", "a judged commit is pushed as it stands"
 
 
-def test_ac381_an_ignore_entry_beside_the_repair_is_not_applied_to_its_own_judgement(world, tmp_path):
-    _, clone = broken_main(world, tmp_path)
-    world.write_config(clone, REGISTRIES, remote=None)
-    write_lf(clone / "docs/new.md", f"# New\n\nSee {NEW_SECTION}.\n")
-    write_lf(clone / IGNORE, ACCEPTED + ACCEPTED.split("\n", 2)[2].replace("docs/old.md", "docs/new.md")
-             .replace(OLD_SECTION, NEW_SECTION))
-    world.git(clone, "add", "-A")
-    refused = git(world, clone, tmp_path, "commit", "-m", "Repair and accept a new finding")
-    assert refused.returncode != 0, refused.stdout + refused.stderr
-    assert f"tessr: error[E-CITE-SECTION]: docs/new.md:3:5: {NEW_SECTION}" in refused.stdout + refused.stderr, \
-        refused.stdout + refused.stderr
-
-
 def test_ac381_a_tree_refused_too_is_refused_at_its_own_key_and_the_default_branch_at_its_ref(world, tmp_path):
     _, clone = broken_main(world, tmp_path)
     world.write_config(clone, BROKEN.replace("title = 7", "title = 8"), remote=None)
@@ -155,37 +141,6 @@ def test_ac381_mint_refuses_until_the_repair_lands_then_mints(world, tmp_path):
     world.git(clone, "push", "-q", "origin", "main")
     minted = world.tessr(clone, "mint", "adr", "X")
     assert minted.code == 0, minted.out + minted.err
-
-
-def test_ac381_an_exclusion_beside_the_repair_grants_no_leniency(world, tmp_path):
-    _, clone = broken_main(world, tmp_path)
-    world.write_config(clone, REGISTRIES + '\n[citations]\nexclude = ["docs/new.md"]\n', remote=None)
-    write_lf(clone / "docs/new.md", f"# New\n\nSee {NEW_SECTION}.\n")
-    world.git(clone, "add", "-A")
-    refused = git(world, clone, tmp_path, "commit", "-m", "Repair and exclude a new finding")
-    assert refused.returncode != 0, refused.stdout + refused.stderr
-    assert f"tessr: error[E-CITE-SECTION]: docs/new.md:3:5: {NEW_SECTION}" in refused.stdout + refused.stderr, \
-        refused.stdout + refused.stderr
-
-
-def test_ac381_an_ignore_entry_the_refused_commit_added_is_not_applied(world, tmp_path):
-    """The ignore list comes from the last configuration that validated, never from the refused tip: an entry the
-    refused commit itself added accepts nothing in the repair."""
-    seed, clone = broken_main(world, tmp_path)
-    write_lf(seed / "docs/new.md", f"# New\n\nSee {NEW_SECTION}.\n")
-    write_lf(seed / IGNORE, ACCEPTED + ACCEPTED.split("\n", 2)[2].replace("docs/old.md", "docs/new.md")
-             .replace(OLD_SECTION, NEW_SECTION).replace("E-CITE-SECTION", "E-CITE-HISTORY"))
-    world.commit_all(seed, "a finding accepted by the refused configuration's commit")
-    world.git(seed, "push", "-q", "origin", "main")
-    world.git(clone, "pull", "-q", "--ff-only", "origin", "main")
-    world.write_config(clone, REGISTRIES, remote=None)
-    world.git(clone, "add", CONFIG)
-    checked = world.tessr(clone, "check", "--tree", "staged", "--json")
-    assert checked.code == 1, checked.out
-    answer = checked.json()
-    assert ("E-CITE-HISTORY", "docs/new.md:3:5") in [(error["code"], error["location"]) for error in answer["errors"]], \
-        checked.out
-    assert [item["location"] for item in answer["ignored"]] == ["docs/old.md:3:5"], checked.out
 
 
 def test_ac381_in_local_mode_the_repair_lands_by_its_commit_on_the_default_branch(world):

@@ -170,12 +170,10 @@ def test_ac319_the_line_says_how_fresh_the_ledgers_are_and_which_configuration_j
     assert last(lazy.out).endswith(f" · ledgers {fetched} (fetched by this run)"), lazy.out
     stated = run(world, clone, "check", "--fetched")
     assert last(stated.out).endswith(f" · ledgers {fetched} (stated fetched)"), stated.out
-    at = world.git(clone, "rev-parse", "origin/main")[:12]
     toml = clone / ".tessera/registries.toml"
     write_lf(toml, toml.read_text("utf-8") + '\n[citations]\nexclude = ["docs/scratch/**"]\n')
     differs = run(world, clone, "check")
-    assert LINE.fullmatch(last(differs.out))["configuration"] == f"default branch {at} (your working tree differs, and takes effect once it lands on origin/main)", \
-        differs.out
+    assert LINE.fullmatch(last(differs.out))["configuration"] == "worktree (changes citations.exclude)", differs.out
     world.git(clone, "checkout", "-q", "--", ".tessera/registries.toml")
     write_lf(toml, toml.read_text("utf-8") + '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\n'
              'counter_start = 1\n\n[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\n')

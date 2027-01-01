@@ -40,10 +40,11 @@ def test_a_scope_declared_again_is_fetched_whatever_failed_before_it_was_removed
     for _ in range(2):
         said = world.tessr(clone, "check")
     assert "not fetched again until" in said.out + said.err, f"the premise: the failure is remembered: {said.out}{said.err}"
-    landed(world, clone, {name: declared.replace(table, "")}, "no scope")
+    citing = (clone / "docs/notes.md").read_text("utf-8")
+    landed(world, clone, {name: declared.replace(table, ""), "docs/notes.md": "# Notes\n"}, "no scope, and nothing that cites it")
     world.tessr(clone, "system", "fetch")
     assert not store.exists(), "the premise: the store is deleted"
-    landed(world, clone, {name: declared}, "the scope again")
+    landed(world, clone, {name: declared, "docs/notes.md": citing}, "the scope again")
     said = world.tessr(clone, "check")
     assert "not fetched again until" not in said.out + said.err, f"the scope is not fetched: {said.out}{said.err}"
     assert (store / "HEAD").exists(), "the scope has no store"

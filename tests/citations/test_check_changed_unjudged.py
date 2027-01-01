@@ -43,8 +43,7 @@ def test_ac74_an_entry_whose_state_the_grafts_hide_exits_2(world):
 
 REFUSED = {
     "syntax": ("schema = 15\n[project\n", "E-CONFIG-SYNTAX"),
-    "a-split-change": (REGISTRIES.replace('path = "docs/adr"', 'path = "docs/adrs"').replace(
-        "[registries.adr]", '[citations]\nexclude = ["old/**"]\n\n[registries.adr]'), "E-CHECK-RELOCATE"),
+    "a-key-of-no-schema": (REGISTRIES.replace("[registries.adr]\n", '[registries.adr]\ncolour = "red"\n'), "E-CONFIG-SCHEMA"),
 }
 
 

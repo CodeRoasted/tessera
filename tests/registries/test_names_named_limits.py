@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.exchanged import SECTIONED, Names, at, document, new_text, plan, relink
+from support.exchanged import SECTIONED, Names, at, document, new_text, plan, relink, unnumbered
 from support.world import write_lf
 
 UNTITLED = {"old": "The cold store keeps its doors shut from dusk.\n", "other": "A night shift is two people.\n"}
@@ -68,7 +68,7 @@ def test_names_changed_again_never_offer_a_second_number_alone(world, answered):
     names.git("checkout", "-q", "-B", "work", "main")
     names.renamed([("fresh", "far"), ("page" if answered else "old", "fresh")])
     offered = [error["next"] for error in names.errors()]
-    assert plan("far") not in offered, offered
+    assert offered and unnumbered("far") not in offered, offered
 
 
 @pytest.mark.parametrize("act", [
@@ -90,7 +90,7 @@ def test_a_page_numbered_then_changed_before_its_first_commit_is_never_offered_a
         names.retitle(name, "Departures")
     names.git("add", "-A")
     offered = [error["next"] for error in names.errors()]
-    assert plan(name) not in offered, offered
+    assert unnumbered(name) not in offered, offered
 
 
 @pytest.mark.parametrize("line", [

@@ -254,7 +254,7 @@ def test_ac28_squashed_without_the_line_main_relinks_it(world):
     moved_and_edited(world, a, steps=2)
     land(world, a, "refactor", "squash")
     found = findings(world, a, "default")
-    assert ("E-ENTRY-UNBOUND", OLD) in found and ("E-ENTRY-UNREGISTERED", NEW) in found, found
+    assert ("E-ENTRY-UNBOUND", OLD) in found and ("E-ENTRY-UNREGISTERED", NEW) not in found, f"the default branch tells a new file, and refuses none: {found}"
     relinked = world.tessr(a, "relink", "DEC-1", NEW)
     assert relinked.code == 0, relinked.err
     assert moves_of(a) == LINE

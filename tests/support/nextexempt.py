@@ -24,7 +24,7 @@ CLOSED = listed("""
 EXEMPTIONS = {
     "the key, the prefix or the name of a declared Registry or of a Scope: the schema, a Citation or a Ledger commit was read by its grammar":
         listed("""
- @ citations/check.py: renamed_key = key; _reused_next = key; declaration_parts = keys; behind_relocation = keys; offered = registry.key; committed_route = key; in_flight_route = key; _revived = registry.key;
+ @ citations/check.py: renamed_key = key; _reused_next = key; _revived = registry.key;
    count_error = registry.key; padded_error = prefix; width_error = prefix; from_error = registry.key; former_error =
    key; scope_error = citation.scope
  @ citations/resolution.py: former_refusal = key | prefix; vacant_next = registry.key | registry.prefix;
@@ -37,16 +37,15 @@ EXEMPTIONS = {
  @ doors/cli.py: _links_notice_lines = notice['registry']; _shape_notice_lines = notice['registry']
  @ engine/service.py: command = key; _misnamed = state.names.key | state.registries | key; _global_only =
    state.names.key; _renumber_target = registry.key; _check_count = reg.key; _move = key; _draft = item['prefix'] |
-   item['registry']; _form_next = proposed.key; _unmixed = change.relocates | change.reforms; _restore = key
+   item['registry']; _form_next = proposed.key; _restore = key
  @ foundation/wire.py: level_next = behind['registry']
  @ kb/policy.py: read = match['prefix']
  @ recovery/purge.py: plan = key; route = key; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
  @ recovery/restore.py: of_entry = registry.key; of_name = registry.key
- @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; off_template_error =
-   registry.key; _renaming = registry.prefix
+ @ registries/adoption.py: plan_adoption = registry.key
  @ registries/allocator.py: _partial_next = registry
- @ registries/converge.py: _scan_files = registry.key; reused_error = registry.key; prefix_error = key | prefix;
+ @ registries/converge.py: reused_error = registry.key; prefix_error = key | prefix;
    require_word = key; _ledger_actions = key
  @ registries/drafted.py: errors = line.key
  @ registries/ledger.py: ledger_ref = registry; undo_first = key; floor_ref = prefix
@@ -148,6 +147,7 @@ EXEMPTIONS = {
    | name(listed); _value = rule['values']
  @ citations/rewritten.py: next = self.plain
  @ config/detect.py: toml_string = json.dumps(value, ensure_ascii=False)
+ @ config/exclusion.py: _escaped = written
  @ doors/client.py: named_clones = clones[:NAMED_CLONES]
  @ registries/converge.py: prefix_error = guard.table
 """),

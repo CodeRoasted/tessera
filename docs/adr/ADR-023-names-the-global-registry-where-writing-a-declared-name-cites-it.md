@@ -145,17 +145,11 @@
     changed declaring row (section 2.8) already built for retired names; until a use states the need, it is a rule
     no one asked for, whose rollout could not grandfather (section 5).
   - Each declaring file is markdown with row tables as UG-12.1 defines them, whose header holds the `Name` column.
-  - **Declaring the Global registry is a declaration in ADR-8.2's sense.** A tree whose configuration differs from the
-    Desired state only by the `[global]` table it adds, and by registries it adds, edits or removes (section 2.6), is
-    judged by C2 to C4 with its own configuration. The Global registry is then judged as its initialisation: its
+  - **Declaring the Global registry is a declaration in ADR-8.2's sense.** A tree that adds the `[global]` table is judged with its
+    own configuration, as every tree is. The Global registry is then judged as its initialisation: its
     Ledger's creation, which binds every Registry the tree declares and every declaring row its declaring files hold
     that the tree accepts (section 2.6). So a declaring row in that tree resolves, and
-    only a row the tree refuses keeps its own finding. Any other configuration change alongside is refused
-    `E-CHECK-DECLARE`, and a schema bump that changes the `[global]` table is refused `E-CHECK-BUMP` (ADR-8.2). Every
-    other change to `[global]` is judged by the Desired state, as every configuration change is (UGD-7.1). **What
-    breaks without this rule**: the commit that adds `[global]` with written rows is judged by a configuration that
-    has no Global registry, so it passes, and the default branch is red with `E-NAME-UNREGISTERED` from the merge
-    until someone adopts the rows. That is the false green the declaration rule exists to remove.
+    only a row the tree refuses keeps its own finding.
   - **The schema.** `[global]` arrived with schema 8, and schema 9 makes it one table, in the one configuration
     file (ADR-1). The keys of this record still to build, `names` and `description` (section 2.6), join schema 9 in
     the slice that builds them, with registries as entries. A key that validates and does nothing is never
@@ -935,11 +929,11 @@ order:
   Its `--plan` names every Registry that has a title and no `names`, as a display string that binds nothing, so
   the user who wants a title as a name sees where to write it, and nothing is bound that no one listed.
   - `<name>`, any one of a Registry's names, bound or not, names the Registry, as `#<name>` names a declaring row;
-    `.tessera/registries.toml` alone names every Registry. The act reads the registries of the configuration
-    `tessr check --tree worktree` selects (UGD-7.1): during a declaration, the working tree's, named on its line
+    `.tessera/registries.toml` alone names every Registry. The act reads the registries of the configuration `tessr
+    check --tree worktree` selects (UGD-7.1): during a declaration, the working tree's, named on its line
     (`configuration: default branch at <commit>, <key>… as the working tree declares it`, each key the declaration
-    declares or edits), as `registry move` names the declaration it moves; otherwise the Desired state's. So the count its preview signs is the count `check` then finds in that
-    commit (section 2.2).
+    declares or edits), as `registry move` does; otherwise the Desired state's. So the count its preview signs is the
+    count `check` then finds in that commit (section 2.2).
   - It binds every name of the Registry that no Ledger row binds, to the Entry the Registry's other names are bound
     to; else, for a Registry the Desired state declares under the same key, to the Entry the Desired state's
     declaration of that Registry is bound to; else to the next number of the Global registry. The whole-file form
@@ -987,30 +981,28 @@ order:
     fixed identity, its op `adopt <n>…` then one `bind <n> <name>` line per name, its message one `bind` line per name
     with the citations the name scan finds in that commit, `at <commit>`. Two clones creating it build the same
     object.
-  - **It binds the declaring rows that commit holds** (RUL-174.2, RUL-178.1). After the registries, the
-    creation binds every row the declaring files hold at that commit, in the order of `files`, then of the rows in
-    each file, each row's names to the next number, as `tessr adopt <file>` would bind them one row after another:
-    one `bind` line per name, the citations each makes counted `at <commit>`. A row the tree refuses, a name the
-    grammar refuses or one colliding with another row's, a Registry's title or a local term, is not bound: it keeps
-    its own finding, never `E-NAME-UNREGISTERED`, and is bound by `tessr adopt <file>#<name>` once corrected, while
-    every other row is bound. A name's number is an internal handle (RUL-174.2), so numbering the rows in file
-    order decides nothing a person reads; and adopting a project whose glossary already exists is the case this
-    serves: its rows are the vocabulary the project already uses, and binding none would leave the adopted default
-    branch red with one `E-NAME-UNREGISTERED` per row until fifty acts. Only the creation does this: a row added to a
-    declaring file once the Global registry's Ledger exists is bound by an act, `mint` or `adopt`, as before, and so
-    is every row of a declaring file added to `files` later.
-  - **The window before the creation**. Until a clone writes the creation, a tree is judged
-    against its projection on that tree, so a row a branch adds reads as bound there. If the branch lands after a
-    convergence wrote the creation from an earlier default-branch commit, its rows are `E-NAME-UNREGISTERED` on the
-    default branch until `tessr adopt <file>#<name>`, as a numbered file a branch adds is unregistered once its
-    Registry's first adoption ran without it. Accepted, and narrowed: the window runs from the declaration's landing
-    to the first convergence, which the `next:` lines of `tessr init` and `tessr setup declare` run at once; CI
-    fetches the ledgers first and judges the branch against the written creation before it lands; and a command-line
-    `check` whose verdict reads a row as bound only through the projection, a row the default branch's commit does not
-    hold, fetches the ledgers once, as for a finding that names the refresh (UG-1.2), and judges again. The commit
-    hook does not fetch for it, since a commit that passes never fetches (ADR-26.2.8), and adds no notice: it cannot
-    know whether the creation exists, and a notice on every commit that adds a row in that window would be noise once it
-    closes.
+  - **It binds the declaring rows that commit holds** (RUL-174.2, RUL-178.1). After the registries, the creation binds
+    every row the declaring files hold at that commit, in the order of `files`, then of the rows in each file, each
+    row's names to the next number, as `tessr adopt <file>` would bind them one row after another: one `bind` line per
+    name, the citations each makes counted `at <commit>`. A row the tree refuses, a name the grammar refuses or one
+    colliding with another row's, a Registry's title or a local term, is not bound: it keeps its own finding, never
+    `E-NAME-UNREGISTERED`, and is bound by `tessr adopt <file>#<name>` once corrected, while every other row is bound. A
+    name's number is an internal handle (RUL-174.2), so numbering the rows in file order decides nothing a person reads.
+    This serves a project whose glossary already exists: binding none of its rows would leave the adopted default branch
+    red with one `E-NAME-UNREGISTERED` per row. Only the creation does this: a row added once the Global registry's
+    Ledger exists is bound by an act, `mint` or `adopt`. So is every row of a file added to `files` later: `tessr adopt
+    <file>#<name>` reads the `files` of the configuration that `check --tree worktree` selects, as it does for a
+    Registry's names, so it runs before the commit that adds the file lands.
+  - **The window before the creation**. Until a clone writes the creation, a tree is judged against its projection on
+    that tree, so a row a branch adds reads as bound there. If the branch lands after a convergence wrote the creation
+    from an earlier default-branch commit, its rows are `E-NAME-UNREGISTERED` on the default branch until `tessr adopt
+    <file>#<name>`. Accepted, and narrowed: the window runs from the declaration's landing to the first convergence,
+    which the `next:` lines of `tessr init` and `tessr setup declare` run at once; CI fetches the ledgers first and
+    judges the branch against the written creation before it lands; and a command-line `check` whose verdict reads a row
+    as bound only through the projection, a row the default branch's commit does not hold, fetches the ledgers once, as
+    for a finding that names the refresh (UG-1.2), and judges again. The commit hook does not fetch for it, since a
+    commit that passes never fetches (ADR-26.2.8), and adds no notice: it cannot know whether the creation exists, and a
+    notice on every commit that adds a row in that window would be noise once it closes.
   - **Without a Ledger, a name's number is a count of the rows** (AC-660). It is the Ledger's only where
     nobody added, moved or removed a row, and nothing in the clone tells.
     - *Remote mode*: the absent Ledger is one that a fetch could bring (ADR-22.2.5). A read that needs a name's number
@@ -1122,23 +1114,11 @@ order:
   - **A creation that binds no Registry.** No project holding a Registry could add the Global registry green: every
     Registry's title is `E-NAME-UNREGISTERED` in the declaring commit, and no act can bind it before a Ledger
     exists. Every project that has a Registry is such a project.
-- **Editing or removing a Registry is judged by its own configuration, its Ledger act before it lands.** UGD-7.1
-  judges every other configuration change by the configuration it replaces, which still declares the old names, so
-  such a commit would pass whatever it does to them. So the declaration rule (ADR-8.2) widens. A tree whose
-  configuration differs from the Desired state only by registries it adds, registries it removes (each its
-  `[registries.<key>]` table, its `storage` table included), and the `title`, `names` and `description` of
-  registries it keeps, and by the `[global]` table when the Desired state has none, is judged by C2 to C4 with its own
-  configuration, in every project. Its stamp's configuration line names each part present,
-  `configuration: <tree> (declares <key>…; edits <key>…; removes <key>…)`, and `--json`'s `configuration` gains
-  `"edits"` and `"removes"` beside `"declares"`. Any other change alongside is refused `E-CHECK-DECLARE`, as before.
-  **The parts compose**: a commit that adds `log` and retitles `dec` is one declaration, its stamp
-  `(declares log; edits dec)`, and every act before it lands reads that one configuration, `adopt` for `log`'s names
-  as `retire --name --by` for `dec`'s title. **Why**: each part's names are judged against the same Ledger whether
-  the commit holds one part or three, so judging them together judges nothing less, and a limit would refuse a
-  commit no defect is found in. **What breaks if a declaration had to be one part**: a title change would be a
-  declaration alone and "another change" beside a new Registry, a verdict that depends on what else the commit
-  holds; refused `E-CHECK-DECLARE`, the commit is split for no defect; judged by the configuration it replaces, its
-  retitle passes unjudged, the defect this widening exists to remove.
+- **Editing or removing a Registry is judged by the tree's own configuration, its Ledger act before it lands**
+  (ADR-8.2). The stamp's configuration line names each part present, `configuration: <tree> (declares <key>…; edits
+  <key>…; removes <key>…)`, and `--json`'s `configuration` holds `"declares"`, `"edits"` and `"removes"`. **The parts
+  compose**: a commit that adds `log` and retitles `dec` has the stamp `(declares log; edits dec)`, and every act before
+  it lands reads that one configuration, `adopt` for `log`'s names as `retire --name --by` for `dec`'s title.
   Where the Global registry is declared, each part has its act, before the commit lands, on a Ledger the Desired state
   declares:
   - **A title changed**: `tessr retire --name "<old>" --by "<new>"` (section 2.4), which binds the new title to the
