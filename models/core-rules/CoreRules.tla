@@ -42,6 +42,9 @@
 (* - A line is written, and committed before the page changes again. Two    *)
 (*   sections with one title are ../one-title's.                            *)
 (* - A section moved to another page leaves its line in the moves file.     *)
+(* - A prefix under which no number was given is free. Where a clone that is *)
+(*   behind gives a number under it, the read-back of its push refuses the  *)
+(*   act once another Ledger has given one, and tells the number to nobody. *)
 (* - Who runs `tessr fix prefix` knows that no word stands under the prefix.*)
 (*                                                                          *)
 (* WHAT IT DOES NOT CHECK.                                                  *)
@@ -131,16 +134,16 @@ Reads(T, p, from) ==
                 THEN "ended" ELSE "none"
   ELSE "none"
 
-\* The prefixes of k in a commit C: its own, and those that the Ledger recorded up to the one of the commit of main that the
-\* branch of C left. They are all of them where that one is not recorded yet. A commit of main is itself that commit.
+\* The prefixes of k in a commit C: its own, that of the commit of main that the branch of C left, and those that the Ledger
+\* recorded before that one, or all of them where it is not recorded yet. A commit of main is itself that commit.
 NamesAt(C, k) ==
   LET last == C.old[k]
       upto == {m \in DOMAIN led[k].own : \E q \in m..Len(led[k].own) : led[k].own[q] = last}
-  IN  {C.cfg[k].p} \cup IF last \notin Owned(k) THEN Owned(k) ELSE {led[k].own[n] : n \in upto}
+  IN  {C.cfg[k].p, last} \cup IF last \notin Owned(k) THEN Owned(k) ELSE {led[k].own[n] : n \in upto}
 \* Whether l, a line of C and of T, was a word in C: T declares for k a prefix that is not one of k in C, and is nobody's
 \* there. C declares k, or k is declared again, under a prefix that its Ledger never had.
 WasWord(T, from, C, k, l) ==
-  /\ T.cfg[k].on /\ \A j \in Keys : C.cfg[j].p # l.p
+  /\ T.cfg[k].on /\ \A j \in Keys \ {k} : ~(C.cfg[j].on /\ l.p \in NamesAt(C, j)) /\ C.cfg[j].p # l.p
   /\ T.cfg[k].p = l.p \/ \E D \in from : D.cfg[k].on /\ l.p \in NamesAt(D, k)
   /\ IF C.cfg[k].on \/ C.old[k] # "-" THEN l.p \notin NamesAt(C, k) ELSE Numbered(k) /\ l.p \notin Owned(k)
 
@@ -153,7 +156,10 @@ Landed(from) == {C \in from : C.landed}
 Clash(T, from) ==
   {k \in Keys : T.cfg[k].on /\ \E j \in Keys \ {k} :
      \/ T.cfg[j].on /\ T.cfg[j].p = T.cfg[k].p
-     \/ On("a prefix has one registry") /\ T.cfg[k].p \in Owned(j)}
+     \/ On("a prefix has one registry")
+        /\ \/ T.cfg[k].p \in Owned(j)
+           \/ /\ Numbered(j) /\ T.cfg[k].p \notin Owned(k) /\ \A C \in Landed(from) : C.cfg[k].p # T.cfg[k].p
+              /\ \E C \in from : C.cfg[j].on /\ C.cfg[j].p = T.cfg[k].p}
 Active(k) == \E n \in DOMAIN led[k].row : led[k].row[n].st = "active"
 Removed(T, from) ==
   {k \in Keys : ~T.cfg[k].on /\ Active(k)
@@ -192,10 +198,12 @@ Written(T, d, s) ==
   IF TitleAt(T, d, s) = "-" THEN Says("asked", d, "-", NoPlace) ELSE Says("ok", d, TitleAt(T, d, s), NoPlace)
 
 \* The line l, at the section l.s of d, where the line q of a parent stood with another Address.
-Changed(T, d, l, q, from) ==
-  LET r == Reads(T, q.p, from)
-        e == IF r \in Keys /\ q.n \in DOMAIN led[r].row THEN led[r].row[q.n].d ELSE "-"
-        m == Meant(q, T, e)
+Changed(T, d, l, C, i) ==
+  LET q == C.line[i]
+      r == {k \in Keys : q.p \in NamesAt(C, k)}    \* read by its own commit, its Registry may have left since
+      was == CHOOSE k \in r : TRUE
+      e == IF r # {} /\ q.n \in DOMAIN led[was].row THEN led[was].row[q.n].d ELSE "-"
+      m == Meant(q, T, e)
   IN  IF q.s = 0 \/ e \notin {"x", "y"} THEN Written(T, d, l.s)
       ELSE IF e = d
       THEN IF Once(T, d, m) /\ Place(T, d, m) = l.s THEN Says("ok", d, m, NoPlace)
@@ -221,17 +229,19 @@ Section(i, T, pars, from, d) ==
       ELSE IF same # {} THEN (IF \A j \in same : says(j) = says(Min(same)) THEN says(Min(same)) ELSE Says("asked", d, "-", NoPlace))
       ELSE IF near # {} THEN Follow(T, d, l.s, Meant(pars[Min(near)].line[i], T, d))
       ELSE IF held = {} \/ l.h THEN Written(T, d, l.s)
-      ELSE IF \E j \in held : Changed(T, d, l, pars[j].line[i], from).kind = "asked"
-      THEN Changed(T, d, l, pars[CHOOSE j \in held : Changed(T, d, l, pars[j].line[i], from).kind = "asked"].line[i], from)
+      ELSE IF \E j \in held : Changed(T, d, l, pars[j], i).kind = "asked"
+      THEN Changed(T, d, l, pars[CHOOSE j \in held : Changed(T, d, l, pars[j], i).kind = "asked"], i)
       ELSE Written(T, d, l.s)
 
 \* What a line says in T: what it reads as, or why it is refused.
 Verdict(i, T, pars, from) ==
   LET l == T.line[i]
       r == Reads(T, l.p, from)
-      other == {C \in from : /\ Bytes(C.line[i]) = Bytes(l)
-                             /\ \E k \in Keys : C.cfg[k].on /\ Numbered(k)
-                                                /\ (C.cfg[k].p = l.p \/ l.p \in Owned(k)) /\ k # r}
+      \* C declares its prefix for another Registry than T reads. The id is C's where C holds it, and, where no table
+      \* of T declares the prefix, where no commit holds it.
+      held == {C \in from : Bytes(C.line[i]) = Bytes(l)}
+      other == {C \in from : /\ \E k \in Keys \ {r} : C.cfg[k].on /\ Numbered(k) /\ C.cfg[k].p = l.p
+                             /\ (C \in held \/ (held = {} /\ ~(r \in Keys /\ T.cfg[r].p = l.p)))}
   IN  IF On("an id left behind is refused") /\ other # {} THEN Says("left", "-", "-", NoPlace)
       ELSE IF r = "ended" THEN Says("left", "-", "-", NoPlace)
       ELSE IF r = "none" THEN Says("word", "word", "", NoPlace)
@@ -262,21 +272,23 @@ Clean(T, pars, from) ==
 ----------------------------------------------------------------------------
 (* THE PRINTED LINES, each followed as it says.                              *)
 
-\* The prefix that Tessera writes: main's, once the Ledger has recorded it.
-Prefix(T, k) == IF led[k].own = <<>> \/ ~On("tessera writes the recorded prefix of main") THEN T.cfg[k].p
-                ELSE IF main.cfg[k].on /\ main.cfg[k].p \in Owned(k) THEN main.cfg[k].p ELSE led[k].own[Len(led[k].own)]
-Put(T, i, d, s, hand) ==
+\* The prefix that Tessera writes: that of the last commit of main compared, once the Ledger has recorded it.
+Prefix(T, k, from) ==
+  LET C == IF Landed(from) \subseteq {base} THEN base ELSE CHOOSE D \in Landed(from) \ {base} : TRUE
+  IN  IF led[k].own = <<>> \/ ~On("tessera writes the recorded prefix of main") THEN T.cfg[k].p
+      ELSE IF C.cfg[k].on /\ C.cfg[k].p \in Owned(k) THEN C.cfg[k].p ELSE led[k].own[Len(led[k].own)]
+Put(T, i, d, s, hand, from) ==
   LET k == KeyOfDoc(d)
       n == IF \E m \in DOMAIN led[k].row : led[k].row[m].d = d /\ led[k].row[m].st # "released"
            THEN CHOOSE m \in DOMAIN led[k].row : led[k].row[m].d = d /\ led[k].row[m].st # "released" ELSE 0
   IN  IF n = 0 \/ ~T.cfg[k].on THEN [T EXCEPT !.line[i] = None, !.debt = @ \ {i}]
-      ELSE [T EXCEPT !.line[i] = [@ EXCEPT !.p = Prefix(T, k), !.n = n, !.s = s, !.h = hand], !.debt = @ \ {i}]
+      ELSE [T EXCEPT !.line[i] = [@ EXCEPT !.p = Prefix(T, k, from), !.n = n, !.s = s, !.h = hand], !.debt = @ \ {i}]
 Out(T, i) == [T EXCEPT !.line[i] = None, !.debt = @ \ {i}]
 
 \* `tessr fix`: what is certain.
 FixLine(T, i, pars, from) ==
   LET v == IF T.line[i] = None THEN Says("ok", "-", "-", NoPlace) ELSE Verdict(i, T, pars, from)
-      P == Put(T, i, v.to[1], v.to[2], FALSE)
+      P == Put(T, i, v.to[1], v.to[2], FALSE, from)
   IN  IF v.kind # "moved" THEN T
       ELSE IF Reads(T, T.line[i].p, from) = KeyOfDoc(v.to[1]) THEN [P EXCEPT !.line[i].p = T.line[i].p]    \* kept as written
       ELSE P
@@ -291,11 +303,11 @@ AnswerLine(T, i, pars, from) ==
       v == Verdict(i, T, pars, from)
       d == l.t[1]
       to == IF d = "word" THEN Out(T, i)
-            ELSE IF l.s = 0 THEN (IF d \in {"x", "y"} THEN Put(T, i, d, 0, TRUE) ELSE Out(T, i))
-            ELSE IF PlacesOf(T, d, l.t[2]) # {} THEN Put(T, i, d, Min(PlacesOf(T, d, l.t[2])), TRUE)
-            ELSE IF PlacesOf(T, "y", l.t[2]) # {} THEN Put(T, i, "y", Min(PlacesOf(T, "y", l.t[2])), TRUE)
+            ELSE IF l.s = 0 THEN (IF d \in {"x", "y"} THEN Put(T, i, d, 0, TRUE, from) ELSE Out(T, i))
+            ELSE IF PlacesOf(T, d, l.t[2]) # {} THEN Put(T, i, d, Min(PlacesOf(T, d, l.t[2])), TRUE, from)
+            ELSE IF PlacesOf(T, "y", l.t[2]) # {} THEN Put(T, i, "y", Min(PlacesOf(T, "y", l.t[2])), TRUE, from)
             ELSE Out(T, i)
-  IN  IF l = None \/ (Fine(v) /\ i \notin Asked(T, from)) \/ Accepted(T, i, pars, from) THEN l
+  IN  IF l = None \/ (i \notin Asked(T, from) /\ (Fine(v) \/ Accepted(T, i, pars, from))) THEN l
        ELSE IF i \in Asked(T, from) /\ d # "word"
        THEN LET C == CHOOSE C \in from : C.line[i].p = l.p /\ \E k \in Keys : WasWord(T, from, C, k, l)
                 k == CHOOSE j \in Keys : WasWord(T, from, C, j, l)
@@ -310,7 +322,7 @@ AnswerLine(T, i, pars, from) ==
 \* The answer to a refused configuration. Its `next:` says too to write again each id written in the refused prefix.
 Config(T, from) ==
   LET was(k) == {p \in {C.cfg[k].p : C \in {D \in Landed(from) : D.cfg[k].on}} :
-                      \A j \in Keys \ {k} : p \notin Owned(j) /\ T.cfg[j].p # p}
+                      \A j \in Keys \ {k} : p \notin Owned(j) /\ T.cfg[j].p # p /\ \A C \in from : C.cfg[j].p # p}
       gave == {k \in Clash(T, from) : \A C \in Landed(from) : C.cfg[k].p # T.cfg[k].p}
       cfg == TLCEval([k \in Keys |->
         IF k \in Removed(T, from) THEN (CHOOSE C \in from : C.cfg[k].on).cfg[k]
@@ -319,7 +331,7 @@ Config(T, from) ==
                                            /\ \A C \in from : \A j \in Keys \ {k} : C.cfg[j].p # p
                                            /\ \A i \in Lines : T.line[i].p # p}
              IN  IF was(k) # {} THEN [T.cfg[k] EXCEPT !.p = CHOOSE p \in was(k) : TRUE]
-                 ELSE IF Owned(k) # {} THEN [T.cfg[k] EXCEPT !.p = Prefix(T, k)]
+                 ELSE IF Owned(k) # {} THEN [T.cfg[k] EXCEPT !.p = Prefix(T, k, from)]
                  ELSE IF free = {} THEN Gone ELSE [T.cfg[k] EXCEPT !.p = CHOOSE p \in free : TRUE]
         ELSE T.cfg[k]])
       mine(i) == {k \in Keys : cfg[k].on /\ cfg[k].p # T.cfg[k].p /\ T.line[i].h /\ T.line[i].p = T.cfg[k].p
@@ -423,8 +435,9 @@ Renames(T, from) ==
   IF "fix prefix" \notin Acts \/ (Refused(T, from) /\ On("a refused configuration writes nothing")) THEN {}
   ELSE {[T EXCEPT !.line = [i \in Lines |->
           IF T.line[i].p = old /\ Reads(T, old, from) = "a"
-          THEN [T.line[i] EXCEPT !.p = Prefix(T, "a")] ELSE T.line[i]]] :
-        old \in {p \in Names(T, "a") \ {Prefix(T, "a")} : \A i \in Lines : T.line[i].p = p => T.line[i].t[1] # "word"}} \ {T}
+             /\ Verdict(i, T, <<>>, from).kind # "left"    \* not one that is refused as another Registry's
+          THEN [T.line[i] EXCEPT !.p = Prefix(T, "a", from)] ELSE T.line[i]]] :
+        old \in {p \in Names(T, "a") \ {Prefix(T, "a", from)} : \A i \in Lines : T.line[i].p = p => T.line[i].t[1] # "word"}} \ {T}
 
 ----------------------------------------------------------------------------
 OldWord == Line("R", 1, 0, "-", "-", "word", "")
@@ -533,8 +546,12 @@ Wrong(i, T, pars, from) ==
          t == T.line[i].t
               id == IF v.kind = "ok" /\ T.line[i].s > 0 THEN IdAt(T, v.d, T.line[i].s) ELSE ""
      IN  Fine(v) /\ ~(id = t[2] /\ (v.d = t[1] \/ t[2] = "B"))    \* B alone can move to another page
-\* A word of a branch that is behind, under a prefix that its own configuration does not have yet.
-Behind(T, i) == T.line[i].t[1] = "word" /\ \A k \in Keys : T.cfg[k].p # T.line[i].p
+\* A line of a branch that is behind, read as a word there: its own configuration does not have the prefix yet, or main
+\* declared that Registry again meanwhile. The merge judges it.
+Behind(T, i) ==
+  /\ \A k \in Keys : T.cfg[k].p # T.line[i].p
+  /\ \/ T.line[i].t[1] = "word"
+     \/ \E k \in Keys : T.line[i].p \in Owned(k) /\ ~T.cfg[k].on /\ main.cfg[k].on
 KeptOrQuestioned ==
   /\ \A i \in Lines : ~Wrong(i, main, <<main>>, {main})
   /\ \A i \in Lines : Wrong(i, head, <<head>>, {base, head}) => Behind(head, i)

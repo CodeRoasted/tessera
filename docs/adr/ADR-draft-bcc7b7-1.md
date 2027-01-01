@@ -35,19 +35,22 @@ What cannot be told is asked, and nothing is guessed (RUL-26). The rules for eac
 ### 2.2. A new prefix is a second name
 
 - **A prefix belongs to the Ledger that held a number while it declared it**, and to no other. Another Registry that
-  declares it is refused `E-CONVERGE-PREFIX`, at its `prefix` key, its `next:` `if it is that registry: declare it again
-  in [registries.<key>]; if not: choose another prefix`. A prefix declared and changed before any number was given
-  belongs to nobody, so a slip costs nothing.
+  declares it is refused `E-CONVERGE-PREFIX`, at its `prefix` key, its `next:` `if it is that registry: declare it
+  again in [registries.<key>]; if not: choose another prefix`. Nor does a prefix pass from one Registry with numbers to
+  another in one change, recorded or not: the change that gives it back is committed first. A prefix declared and
+  changed before any number was given belongs to nobody, so a slip costs nothing.
 - **The names of a Registry** in a tree are the prefix that the tree declares for it and those that are its Ledger's.
   Each reads the same Address: an Address holds the key of its Registry, never a prefix. `DEC-1` and `LAW-1` are one
   Entry, `DEC-1.2` and `LAW-1.2` one section, and neither is a finding. This holds wherever an id is read: a Citation, a
   heading, a file name, a row, an argument, a prompt.
-- **Tessera writes the prefix that the Default branch declares**, once the Ledger has recorded it. So no command writes
-  on a branch a prefix that its author can still take back.
+- **Tessera writes the prefix that the Default branch's commit declares**, the last one that the tree is compared with
+  (section 2.3), once the Ledger has recorded it. So no command writes on a branch a prefix that its author can still
+  take back, or one that the branch does not have yet, which the merge would ask about.
 - **An id keeps the prefix that its author wrote.** `tessr fix`, `fix renumber`, `sync`, `registry migrate` and
   `registry move` change its number or its section, never its prefix. `tessr fix prefix DEC=LAW` alone changes it, when a
   person asks: each `DEC-<n>` of the working tree becomes `LAW-<n>`, in the files and with the plan of `tessr fix`. Both
-  are names of one Registry, and the Ledger has recorded `LAW`. It writes nothing while the configuration is refused.
+  are names of one Registry, and the Ledger has recorded `LAW`. It writes nothing while the configuration is refused,
+  and leaves an id that is refused as another Registry's (section 2.3).
 - **Asked once.** A prefix can take in words that stood before it, as `ISO-1` in an old note. `check` asks where the
   tree, or a commit compared (section 2.3), gives a Registry a prefix that names nobody in another commit compared, and
   where a line of that commit which still stands holds an id of it. It gives one `E-CONVERGE-PREFIX` at
@@ -55,24 +58,30 @@ What cannot be told is asked, and nothing is guessed (RUL-26). The rules for eac
   dec: choose another prefix, or write each as code; if they are: tessr fix prefix ISO=DEC`. That command is the one
   that runs while this is asked. Convergence never asks it: it reads no line.
   - **What a prefix names in a commit** is told by the Ledger, which records prefixes in their order. The names of a
-    Registry there are the prefix that the commit declares, and those recorded up to the one of the Default branch's commit
-    that it comes from. Where neither declares the Registry, all that were recorded are. So a prefix taken since is a word
-    there, and one that the Registry left long ago is not.
+    Registry there are the prefix that the commit declares, the one of the Default branch's commit that it comes from, and
+    those recorded before that one. Where neither declares the Registry, all that were recorded are. So a prefix taken
+    since is a word there, and one that the Registry left long ago is not.
 - **A Registry declared for the first time** asks nothing here: an id that no Ledger gave is `E-CITE-UNKNOWN` at its line.
 
 ### 2.3. What a change is compared with
 
 A tree is compared with the commit that its branch left, the merge base, and with each of its parents, never with the
-Default branch as it stands now.
+Default branch as it stands now, but for one fact named below.
 
 - **A branch answers for its own change.** A branch that left before the Default branch added a prefix or a Registry,
-  or removed one, is judged by its own configuration, and none of it is refused. A prefix that is recorded for a Registry
-  which the branch never declared is a word there. The merge holds both sides, and asks what is to ask.
-- **A prefix that the change takes away.** Where a prefix names a Registry in a commit compared, and another one or none
-  in the tree, each id of it that one file holds on both sides is refused there. It is `E-CITE-STALE`, with its rewrite,
-  where the tree still declares that Registry. So `LAW-1`, written in a change that is then taken back, is told to be
-  `DEC-1`. Where the prefix is now another Registry's, the `next:` names both readings, and `tessr fix` writes neither.
-  Where the Registry left, it is `E-CITE-UNKNOWN`, as below.
+  or removed one, is judged by its own configuration, and none of it is refused. Where no commit compared declares a
+  Registry that the Default branch declares now, its ids are words on the branch. Where the Default branch does not
+  declare it either, it is one that left (section 2.4). The merge holds both sides, and asks what is to ask.
+- **A prefix that goes, or changes hands.** A commit compared declares a prefix for a Registry, and the tree reads it
+  as nobody's, or as another Registry's. An id of it still means the first Registry's Entry where that commit holds it
+  in the same file, and, if no table of the tree declares the prefix, where no commit compared holds it. It is refused
+  `E-CITE-STALE`, with its rewrite. So `LAW-1`, written in a change that is then taken back, is told to be `DEC-1`.
+  Where the prefix is another Registry's now, the `next:` names both readings, and `tessr fix` writes neither. Where
+  the first Registry left, the id is `E-CITE-UNKNOWN`, as below.
+- **A prefix that two branches took.** At a merge, the Default branch's Registry keeps it, and the other one is refused
+  until it takes another. Its ids are then told as above, and those that the Default branch alone wrote stand.
+- **A line whose Address changed** is judged by what the old Address meant in its own commit (ADR-6.2), under the
+  prefixes of that commit. A Registry that has left since still names its page there.
 
 ### 2.4. A Registry that leaves
 

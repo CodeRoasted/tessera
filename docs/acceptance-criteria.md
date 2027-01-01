@@ -6690,7 +6690,8 @@ The Default branch declares `adr` (prefix `ADR`, folder `docs/adr`, `file_name =
   keeps its own after `rul` takes the prefix `RL`. `tessr mint adr` writes `docs/adr/DEC-2.md`. `tessr adopt --plan` of a
   file named `ADR-2.md` is refused `E-ADOPT-NUMBER-TAKEN`.
 - **Tessera writes the landed prefix.** On a branch that declares `DEC` and has not landed, `tessr mint adr` writes
-  `ADR-2`. With the change taken back there, every id that a command wrote still reads.
+  `ADR-2`. With the change taken back there, every id that a command wrote still reads. On a branch left before `DEC` landed
+  it writes `ADR-2` too, and the merge asks nothing.
 - **A line keeps its prefix when its section moves.** With `DEC` landed, a section put above `Alpha`, and `tessr fix` run,
   `docs/c.md` reads `ADR-1.2`. With the prefix changed and the section put above in one commit, it reads the same, and the
   line means `Alpha` all along.
@@ -6698,9 +6699,10 @@ The Default branch declares `adr` (prefix `ADR`, folder `docs/adr`, `file_name =
   leaves each file name, code span and history file as it is. `--plan` prints the same and writes nothing. It is refused
   `E-RENUMBER-SOURCE` where `ADR` is no name of a Registry, and `E-RENUMBER-TARGET` where `DEC` is not one of the same
   Registry that its Ledger recorded, its `next:` the landing of the change, or `tessr setup converge`. It writes nothing
-  while the configuration is refused.
+  while the configuration is refused, and leaves an id that names two readings as it is.
 - **A change taken back.** On a branch, `DEC` is declared and `DEC-1` written and committed, then the prefix is `ADR`
-  again. `DEC-1` is refused `E-CITE-STALE`, its `expected` `ADR-1`, `tessr fix` writes it, and `check` then exits 0.
+  again. Each id under `DEC` in the tree, `DEC-1.2` that no commit holds yet included, is refused `E-CITE-STALE`, its
+  `expected` in `ADR`. `tessr fix` writes them, and `check` then exits 0.
 - **The guard.** A prefix under which another Ledger held a number is refused `E-CONVERGE-PREFIX` at
   `registries.adr.prefix`, by `check` and by convergence, and a switch back to `ADR` is accepted. Each `TERM-1` of a
   Global registry whose prefix changed is still refused `E-CITE-NAME-NUMBER` (AC-432).
@@ -19958,9 +19960,15 @@ Decided, not built (ADR-draft-bcc7b7-1.2.3 and 2.4).
   the verdict of the tree that results, compared with the commit it left and with each side.
 - **A removal with an active Entry.** The change that takes out the table of a Registry with an active Entry is refused
   `E-CONVERGE-REMOVED`. A branch that merely never had the table is not.
-- **A prefix that changes hands in one change.** A branch declares `LAW` for `adr`, writes `LAW-1` and commits. It then gives
-  `LAW` to a new Registry. `LAW-1` is refused `E-CITE-STALE` at its line, its `next:` names `ADR-1` and the new Registry, and
-  `tessr fix` writes neither.
+- **A prefix that changes hands in one change.** A branch declares `LAW` for `adr`, writes `LAW-1` and commits. A change that
+  then gives `LAW` to `run` is refused `E-CONVERGE-PREFIX` at `registries.run.prefix`, whatever it declares for `adr`. With
+  `ADR` declared again and committed, and `LAW-1` rewritten, the same change is accepted.
+- **A prefix that two branches took.** The branch has `LAW` for `adr` and `LAW-1` in `docs/c.md`. The Default branch gives
+  `LAW` to `run` and a number under it. At the merge, `adr` is refused `E-CONVERGE-PREFIX`. With `ADR` declared for it, `LAW-1`
+  is refused `E-CITE-STALE` at its line, its `next:` names `ADR-1` and `RUN-1`, and `tessr fix` writes neither. A `LAW-2` that the
+  Default branch alone wrote is no finding.
+- **A line whose old Registry left.** `docs/c.md` held `PLN-1.2` in `HEAD`. Its section moved to `ADR-1.2`, the line was
+  rewritten, and another title then took `ADR-1.2`. The line is asked about, whether or not the tree still declares `plan`.
 
 ## AC-draft-bcc7b7-4 — A title is counted over every heading of its page, one with no Address included
 
@@ -20001,9 +20009,10 @@ Decided, not built (ADR-draft-bcc7b7-1). The folder `models/core-rules` exists; 
 not.
 
 - **One function for the prefix.** What an id names comes from one function of values: for the tree and for each commit compared,
-  the prefix of each key, and the prefixes that each Ledger recorded, in order. It gives the key, a word, an id to refuse, or an
-  id to ask about. It reads no git, no disk and no clock. `check`, `fix`, `resolve`, `brief`, the Prompt hint, the exported graph
-  and the readers of a file name and of a row call it, and no other code compares two prefixes.
+  the prefix of each key; the prefixes that each Ledger recorded, in order; which of those commits hold the id in the same
+  file; and the keys that the Default branch declares now. It gives the key, a word, an id to refuse, or an id to ask about.
+  It reads no git, no disk and no clock. `check`, `fix`, `resolve`, `brief`, the Prompt hint, the exported graph and the
+  readers of a file name and of a row call it, and no other code compares two prefixes.
 - **An Address holds a key.** Its type has no field for a prefix, so two spellings are equal by construction. The prefix that an
   author wrote stands beside it, for the rewriters alone.
 - **Every small input.** For every state of 3 keys and 4 prefixes, with up to 3 recorded prefixes a key and up to 2 commits

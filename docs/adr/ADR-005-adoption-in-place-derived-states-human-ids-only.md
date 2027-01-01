@@ -915,7 +915,7 @@ guessing which file a vanished one became.
       author's side, where `check` is not told the commits it replaced; one commit that writes another document over a
       landed one; and a second document merged, then put in place of the first.
     - Two documents with one title are one to this rule.
-    - `tessr mint` writes the prefix that the default branch declares (ADR-draft-bcc7b7-1.2.2), also on a branch that changes it.
+    - `tessr mint` writes the prefix that ADR-draft-bcc7b7-1.2.2 says, not one that the branch declares.
     - A second document that lands with no check is the default branch's. The first author, whose branch still holds his
       own, is told nothing before he merges.
     - A number adopted with no `title` line, as builds that write none leave it, is not judged until its document lands,
