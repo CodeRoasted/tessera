@@ -19942,7 +19942,7 @@ In a repository with `adr` declared, a Global registry, and no engine running, a
   `E-NAME-SHAPE`. A document titled `# <podName>`, adopted, is retired by its id.
 - **The other doors.** The engine takes a mint whose title is `<title>` from a client that is no command line.
 
-## AC-draft-5e7241-1 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
+## AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
 
 Decided, not built: the search of the page.
 
@@ -19966,7 +19966,7 @@ Decided, not built: the search of the page.
 - **It cannot be written.** Building the verdict `OUTSIDE` without an `Absent` raises an error, and so does the truth value
   of a page absent or not told.
 
-## AC-draft-5e7241-2 — The rule of a cited section is one pure function, checked on every small page, and its model is run
+## AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run
 
 A clause marked `not built` is the job that runs the model.
 

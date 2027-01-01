@@ -30,7 +30,7 @@ def section(one: small.S):
 
 @pytest.mark.parametrize("first", range(4), ids=lambda size: f"{size} sections before")
 def test_every_step_of_a_page_leads_where_the_rule_says(first):
-    # refs: AC-draft-5e7241-2, AC-54, AC-55, AC-56
+    # refs: AC-680, AC-54, AC-55, AC-56
     pages = small.pages(("", "A", "B", "C"), ("x", "y"), 3)
     coded = [(page, tuple(section(one) for one in page)) for page in pages]
     step, seen = meanings.core().step, 0
@@ -46,7 +46,7 @@ def test_every_step_of_a_page_leads_where_the_rule_says(first):
 
 
 def test_a_section_is_at_its_address_wherever_the_page_puts_it():
-    # refs: AC-draft-5e7241-2, AC-56
+    # refs: AC-680, AC-56
     """Two sections in either order, the Addresses given: the place in the page is no Address."""
     one = [small.S(*held) for held in product("AB", "xy", (1, 2))]
     pages = [(first, second) for first, second in product(one, repeat=2) if first.address != second.address]
@@ -61,22 +61,22 @@ def test_a_section_is_at_its_address_wherever_the_page_puts_it():
 
 @pytest.mark.parametrize("first", [page for page in small.TINY if page], ids=lambda page: "".join(one.title for one in page))
 def test_every_small_history_with_answers_ends_where_the_rule_says(first):
-    # refs: AC-draft-5e7241-2, AC-57
+    # refs: AC-680, AC-57
     assert agreed(small.answered(first)) == len(first) * 83_307, "833,070 in all"
 
 
 def test_every_small_history_that_leaves_the_page_ends_where_the_rule_says():
-    # refs: AC-draft-5e7241-2
+    # refs: AC-680
     assert agreed(small.leaving()) == 23_520
 
 
 def test_every_small_history_whose_first_page_nothing_tells_is_asked_or_answered():
-    # refs: AC-draft-5e7241-2
+    # refs: AC-680
     assert agreed(small.untold()) == 56_644
 
 
 def test_two_sections_that_share_an_address_are_asked_about_where_it_is_cited_and_where_it_ends():
-    # refs: AC-draft-5e7241-2
+    # refs: AC-680
     count = 0
     for versions, number in small.sharing():
         held = [k for k, one in enumerate(versions[0].page) if one.address == number]
@@ -87,7 +87,7 @@ def test_two_sections_that_share_an_address_are_asked_about_where_it_is_cited_an
 
 
 def test_two_versions_of_two_forms_are_compared_by_the_titles_that_both_leave():
-    # refs: AC-draft-5e7241-2, AC-280
+    # refs: AC-680, AC-280
     """One of the two forms reads `D1. ` as a label; the pages of two versions, in either order."""
     headings, count = ("D1. A", "D2. A", "A", "D1. B"), 0
     pages = [held for size in (1, 2) for held in product(headings, repeat=size)]
@@ -126,7 +126,7 @@ def answers_by_the_titles_of_each_version(asks, bringing, k: int) -> None:
 
 
 def test_the_answer_names_the_version_where_the_section_last_changed_its_address():
-    # refs: AC-draft-5e7241-2
+    # refs: AC-680
     """`Stands.moved`, by which the message names a commit: None where the Address never changed."""
     seen = set()
     for held in product(small.TINY, repeat=4):
@@ -158,7 +158,7 @@ def agreed(every) -> int:
 
 
 def test_an_answer_is_written_as_often_as_it_takes():
-    # refs: AC-draft-5e7241-2, AC-57
+    # refs: AC-680, AC-57
     """Three versions that hold one line up to twice each: the last must hold it once more than any since the one that asks."""
     line, page = small.LINES[1], small.TINY[1]
     counts = list(product(range(3), repeat=3))
@@ -170,7 +170,7 @@ def test_an_answer_is_written_as_often_as_it_takes():
 
 
 def test_a_line_that_differs_by_its_last_field_alone_is_another_line():
-    # refs: AC-draft-5e7241-2, AC-57
+    # refs: AC-680, AC-57
     """`<body>` is not read to follow, but the version that takes one line out and puts the other in brings an answer."""
     a, b = ((meanings.section(1, title, "x"),) for title in "AB")
     first, second = (meanings.answer(1, "A", 1, "B", body) for body in ("one", "two"))
@@ -179,7 +179,7 @@ def test_a_line_that_differs_by_its_last_field_alone_is_another_line():
 
 
 def test_the_parents_of_a_merge_are_asked_only_where_an_answer_of_it_is_needed():
-    # refs: AC-draft-5e7241-2
+    # refs: AC-680
     """The parents cost a second history: a merge that every step passes reads none."""
     asked = []
 
@@ -198,7 +198,7 @@ def test_the_parents_of_a_merge_are_asked_only_where_an_answer_of_it_is_needed()
                          ids=lambda held: " and ".join(
                              f"{'its' if page == 'P' else 'another'} page {'asked' if asks else 'quiet'}" for page, asks in held) or "none")
 def test_a_merge_answers_where_no_parent_asks_or_one_with_its_page_does_not(parents):
-    # refs: AC-draft-5e7241-2, AC-57
+    # refs: AC-680, AC-57
     pages = {name: (meanings.section(1, name, "x"),) for name in "PQ"}
     expected = not any(asks for _, asks in parents) or ("P", False) in parents
     got = meanings.core().vouched(pages["P"], [(pages[name], lambda asks=asks: asks) for name, asks in parents])
@@ -206,7 +206,7 @@ def test_a_merge_answers_where_no_parent_asks_or_one_with_its_page_does_not(pare
 
 
 def test_every_small_folder_gives_the_page_its_absence_or_neither():
-    # refs: AC-draft-5e7241-2
+    # refs: AC-680
     """Four files at most, each this Entry's, another's or nobody's, a merge having brought in any of them or none."""
     seen = 0
     for size in range(5):
@@ -223,7 +223,7 @@ def test_every_small_folder_gives_the_page_its_absence_or_neither():
 
 
 def test_a_page_absent_or_not_told_has_no_truth_value():
-    # refs: AC-draft-5e7241-2
+    # refs: AC-680
     """So no `if` reads the one as the other."""
     for files in ({}, {"a.md": ANOTHERS}, {"a.md": NOBODYS}):
         found = meanings.core().page(files, frozenset())

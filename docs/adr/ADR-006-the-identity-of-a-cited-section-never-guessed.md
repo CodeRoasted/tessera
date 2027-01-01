@@ -745,7 +745,7 @@ stopped for editing a section nobody cites.
     the number stayed as it stands, it is the Entry's own path. The record of the Ledger tells the two, and the `relink`
     lines tell them where it does not know the document (ADR-5.2). A merge that brings the change of names is such a
     step.
-  - **The page of an old commit is found, absent by a proof, or not told** (AC-draft-5e7241-1). The meaning of a Citation
+  - **The page of an old commit is found, absent by a proof, or not told** (AC-679). The meaning of a Citation
     is read at its introducing commit, in the configuration that commit declares. Where the chain does not hold that
     commit, the Ledger's record comes first: its texts, its titles and its grants of drafts
     say of each file of the storage whether it is this Entry's, another's or nobody's. Where it does not name one file, and
@@ -1434,5 +1434,5 @@ stopped for editing a section nobody cites.
 - AC-352 — The horizon bounds every read of Tessera, is moved by tessr setup horizon, verified and landed alone, never moves back, and names every number it frees
 - AC-353 — A Registry restarts its numbers from 1 by the purge of its Ledger and a move of the horizon past it, and every next line of the route runs as printed
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge
-- AC-draft-5e7241-1 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
-- AC-draft-5e7241-2 — The rule of a cited section is one pure function, checked on every small page, and its model is run
+- AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
+- AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run

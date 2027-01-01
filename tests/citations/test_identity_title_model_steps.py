@@ -125,7 +125,7 @@ class Code:
 
 @pytest.mark.reads_repository
 def test_the_machine_is_that_of_the_model():
-    # refs: AC-draft-5e7241-2
+    # refs: AC-680
     """The model's text changed: port the change to `support/titlemodel.py`, compare each count of states with TLC's, then
     write the new digest."""
     assert model.rules() == model.RULES
@@ -133,7 +133,7 @@ def test_the_machine_is_that_of_the_model():
 
 @pytest.mark.parametrize(("bounds", "states"), cases())
 def test_the_code_keeps_each_promise_of_the_model_in_every_state(bounds, states):
-    # refs: AC-draft-5e7241-2
+    # refs: AC-680
     """`KeptOrQuestioned`, `RightRepair` and `OneCommand`, and never a question that the model does not ask."""
     count, found, met = 0, Counter(), set()
     for state in model.graph(bounds):
