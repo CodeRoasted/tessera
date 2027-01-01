@@ -273,10 +273,38 @@ def test_an_old_line_enters_where_its_section_comes_and_no_question_is_lost(fork
     assert settled > twins > 0, (settled, twins)
 
 
-def test_an_old_line_whose_section_has_no_title_or_shares_its_address_enters_at_the_rewritten_commit():
+A, B, BARE, OTHER = small.S("A", "x", 1), small.S("B", "x", 1), small.S("", "x", 1), small.S("A", "y", 2)
+
+
+@pytest.mark.parametrize(("written", "comes"), [((BARE,), (BARE,)), ((A, B), (A,)), ((A, B), (A, B)), ((A, A), (A, A)), ((A,), (A, OTHER))],
+                         ids=["no title", "a shared address, one comes", "a shared address", "a shared address and title", "two at once"])
+def test_an_old_line_that_no_one_section_answers_for_enters_at_the_rewritten_commit(written, comes):
     # refs: AC-640, ADR-6.2
-    for held in ((small.S("", "x", 1),), (small.S("A", "x", 1), small.S("B", "x", 1))):
-        page = tuple(map(section, held))
-        for one in page:
-            after = [meanings.version(()), meanings.version((one,))]
-            assert meanings.core().enters(meanings.version(page), meanings.version(()), after, meanings.address(1)) == 0, held
+    line, before, after = (meanings.version(tuple(map(section, page))) for page in (written, (), comes))
+    assert meanings.core().enters(line, before, [before, after], meanings.address(1)) == 0
+
+
+def test_an_old_line_enters_by_the_titles_that_two_forms_both_leave():
+    # refs: AC-640, ADR-6.2, AC-280
+    """One section at most on each page: that of the line, that of the fork, and the two after, each in one of two forms, of
+    which one reads `D1. ` as a label."""
+    pages, count, late = [None, *product(("D1. A", "D2. A", "A"), "xy")], 0, 0
+
+    def titled(heading: str, form: str, other: str) -> str:
+        return heading if form == other == "plain" else heading.rpartition(". ")[2]
+
+    @cache
+    def coded(held: tuple[str, str] | None, form: str):
+        other = "plain" if form == "labels" else "labels"
+        page = () if held is None else (meanings.section(1, titled(held[0], form, form), held[1]),)
+        return meanings.version(page, form=form, titles={other: () if held is None else (titled(held[0], form, other),)})
+    for written, *others in product(pages[1:], pages, pages, pages):
+        for own, *forms in product(("plain", "labels"), repeat=4):
+            lacks, passed, enters = (held is None or titled(held[0], form, own) != titled(written[0], own, form)
+                                     for held, form in zip(others, forms))
+            expected = int(lacks and passed and not enters and others[-1][1] == written[1])
+            fork, *after = map(coded, others, forms)
+            got = meanings.core().enters(coded(written, own), fork, after, meanings.address(1))
+            assert got == expected, (written, own, others, forms)
+            count, late = count + 1, late + got
+    assert count == 6 * 7 ** 3 * 2 ** 4 and late

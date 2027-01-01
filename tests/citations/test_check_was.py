@@ -103,6 +103,106 @@ def test_a_line_put_before_its_section_means_it_or_is_asked_about_and_no_repair_
     assert "+It is" not in planned.out and here.must("status", "--porcelain") == "", planned.out + done.out
 
 
+LABELS = """
+[registries.dec.document]
+kind = "markdown"
+
+[[registries.dec.document.labels]]
+on = "heading"
+shape = "code"
+syntax = "{label}. "
+required = false
+"""
+ONE, TWO = ("D1. Alpha", "Text one."), ("D2. Alpha", "Another section.")
+OWN_FIRST, NAMESAKE_FIRST = [page(ONE, REST), page(ONE, REST, TWO)], [page(REST, TWO), page(ONE, REST, TWO)]
+
+
+@pytest.mark.parametrize("declared", ["by main", "after the line"])
+@pytest.mark.parametrize("pages, found", [(OWN_FIRST, ("E-CITE-STALE", "DEC-1.D1")), (NAMESAKE_FIRST, ("E-CITE-IDENTITY", '"D1. Alpha"'))],
+                         ids=["its own section first", "the namesake first"])
+def test_a_line_put_before_its_section_is_compared_by_the_titles_that_two_forms_leave(world, pages, found, declared):
+    # refs: AC-640, ADR-6.2, AC-280
+    """The old work reads the heading `D1. Alpha` whole, the new one reads `D1. ` as a label."""
+    here, line = desk(world), {NOTES: "It is DEC-1.d1-alpha.\n"}
+    here.land({DEC_1: page(REST)})
+    old = here.topic({DEC_1: page(ONE, REST)}, line, {DEC_1: page(ONE, REST, TWO)})
+    form = {CONFIGURATION: here.read(CONFIGURATION) + LABELS}
+    here.must("switch", "-q", "-C", "topic", here.land(form if declared == "by main" else {"other.md": "Main moves.\n"}))
+    for files in (line, {"other.md": "Work.\n"} if declared == "by main" else form, *({DEC_1: text} for text in pages)):
+        here.commit(files)
+    assert [(code, expected) for code, _, expected, _ in here.told(old)] == [found]
+
+
+def test_an_old_line_enters_at_the_first_page_that_holds_its_section_and_not_at_a_later_one(world):
+    # refs: AC-640, ADR-6.2
+    """The line is written beside a namesake, which the rewrite drops; the section then gets another text, which the line follows."""
+    here, line = desk(world), {NOTES: "It is DEC-1.x.\n"}
+    here.land({DEC_1: page(REST)})
+    old = here.topic({DEC_1: page(X, REST)}, {DEC_1: page(X, REST, Y)}, line)
+    here.must("switch", "-q", "-C", "topic", here.land({"other.md": "Main moves.\n"}))
+    for files in (line, {DEC_1: page(X, REST)}, {DEC_1: page((X[0], "Its text edited."), REST)}):
+        here.commit(files)
+    assert here.told(old) == []
+
+
+def test_a_section_that_the_fork_held_is_asked_about_when_a_later_commit_brings_it_back(world):
+    # refs: AC-640, ADR-6.2
+    """`main` adds the section, then the work cites it, then `main` takes it out: a commit after the rewrite is no proof."""
+    here, line = desk(world), {NOTES: "It is DEC-1.x.\n"}
+    here.land({DEC_1: page(REST)}, {DEC_1: page(X, REST)})
+    old = here.topic(line)
+    here.must("switch", "-q", "-C", "topic", here.land({DEC_1: page(REST)}))
+    for files in (line, {DEC_1: page(X, REST)}):
+        here.commit(files)
+    assert [code for code, *_ in here.told(old)] == ["E-CITE-IDENTITY"]
+
+
+@pytest.mark.parametrize("declared", ["by main", "by the work"])
+def test_the_page_at_the_fork_is_read_in_its_own_form(world, declared):
+    # refs: AC-640, ADR-6.2, AC-280
+    """At the fork, `D2. Alpha` is the whole title of a namesake, which `main` then drops. The labels are declared since."""
+    here, line = desk(world), {NOTES: f"It is DEC-1.{'d1-alpha' if declared == 'by main' else 'D1'}.\n"}
+    form = {CONFIGURATION: here.read(CONFIGURATION) + LABELS}
+    main, work = (form, {}) if declared == "by main" else ({}, form)
+    here.land({DEC_1: page(*([TWO] if declared == "by main" else []), REST)})
+    old = here.topic({DEC_1: page(ONE, REST), **work}, line)
+    here.must("switch", "-q", "-C", "topic", here.land({DEC_1: page(REST), "other.md": "Main moves.\n", **main}))
+    for files in ({"more.md": "Work.\n", **work}, line, {DEC_1: page(ONE, REST)}):
+        here.commit(files)
+    assert [(code, expected) for code, _, expected, _ in here.told(old)] == (
+        [("E-CITE-STALE", "DEC-1.D1")] if declared == "by main" else [])
+
+
+CREATED = {
+    "with its own section": ([page(X, REST), page(X, REST, Y)], []),
+    "its own section next": ([page(REST), page(X, REST), page(X, REST, Y)], []),
+    "with the namesake": ([page(REST, Y), page(X, REST, Y)], ["E-CITE-IDENTITY"]),
+    "with the namesake alone": ([page(REST, Y)], ["E-CITE-IDENTITY"]),
+    "the namesake next": ([page(REST), page(REST, Y), page(X, REST, Y)], ["E-CITE-IDENTITY"])}
+"""What the commits after the line make of a document that the work creates."""
+
+
+@pytest.mark.parametrize(("pages", "codes", "within"), [
+    *(pytest.param(*case, False, id=name) for name, case in CREATED.items()),
+    pytest.param(*CREATED["its own section next"], True, id="its own section next, the document within the commit of the line")])
+def test_a_line_put_before_the_document_of_its_section_means_it_or_is_asked_about_and_no_repair_moves_it(world, pages, codes, within):
+    # refs: AC-640, ADR-6.2
+    """As above, neither `main` nor the fork holding the document."""
+    here, line, path = desk(world), "It is DEC-3.x.\n", "docs/dec/DEC-3.md"
+    pages = [text.replace("DEC-1", "DEC-3") for text in (*pages, page(X, REST), page(X, REST, Y))]
+    here.commit({path: pages[-1]})
+    assert here.tessr("adopt", path).code == 0
+    here.must("reset", "-q", "--hard", "origin/main")
+    old = here.topic({path: pages[-2]}, {NOTES: line}, {path: pages[-1]})
+    here.must("switch", "-q", "-C", "topic", here.land({"other.md": "Main moves.\n"}))
+    made = pages[:-2]
+    for files in ({NOTES: line, path: made.pop(0)} if within else {NOTES: line}, *({path: text} for text in made)):
+        here.commit(files)
+    assert [code for code, *_ in here.told(old)] == codes
+    done = here.tessr("fix", "--was", old)
+    assert here.read() == line, done.out + done.err
+
+
 def test_the_finding_names_the_rewrite_and_each_of_the_two_meanings(world):
     # refs: AC-640, ADR-6.2, ADR-26.2.24.7
     here, old = rebased(world)
