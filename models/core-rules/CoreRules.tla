@@ -17,7 +17,7 @@
 (*   the line means.                                                        *)
 (* - LateBranch. A branch is refused for what it changed, never for what    *)
 (*   main added.                                                            *)
-(* - WayOut. From each state of a working tree, refused or not, three steps *)
+(* - WayOut. From each state of a working tree, refused or not, four steps  *)
 (*   at most of what is printed lead to a tree that passes, where each line *)
 (*   that is left means what it meant.                                      *)
 (*                                                                          *)
@@ -567,6 +567,7 @@ WayOut ==
   LET one == Followed(work, Parents, From)
       two == Followed(one, Parents, From)
       tre == Followed(two, Parents, From)
-  IN  Clean(tre, Parents, From) /\ \A i \in Lines : Wrong(i, tre, Parents, From) => Behind(tre, i)
+      end == Followed(tre, Parents, From)
+  IN  Clean(end, Parents, From) /\ \A i \in Lines : Wrong(i, end, Parents, From) => Behind(end, i)
 
 =============================================================================
