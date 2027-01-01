@@ -1,7 +1,8 @@
-"""A schema bump judged by its own configuration never carries a shape that asks less than the one that has landed."""
+"""A schema bump judged by its own configuration tells a shape that asks less than the one that has landed."""
 
 from __future__ import annotations
 
+from support.asked import loosened
 from support.bump import appended, at_schema
 from support.identity import fixture
 from support.world import write_lf
@@ -10,8 +11,8 @@ from tessr.config.config import SCHEMA_VERSION
 REGISTRIES = ".tessera/registries.toml"
 
 
-def test_a_bump_that_opens_a_shape_to_more_citers_is_refused_and_nothing_else_is_judged(world):
-    # refs: AC-119
+def test_a_bump_that_opens_a_shape_to_more_citers_is_judged_whole_and_tells_it(world):
+    # refs: AC-119, AC-draft-2b4b1f-1
     repo = fixture(world, "opened")
     base = (repo / REGISTRIES).read_text("utf-8")
     shape = '\n[registries.dec.shape]\ncited_from = ["dec"]\n'
@@ -23,8 +24,7 @@ def test_a_bump_that_opens_a_shape_to_more_citers_is_refused_and_nothing_else_is
     world.commit_all(repo, "the identity baseline")
     write_lf(repo / REGISTRIES, base + shape.replace('["dec"]', '["dec", "spec", "unregistered"]') + identity)
     world.git(repo, "add", ".tessera")
-    refused = world.tessr(repo, "check", "--tree", "staged", "--json")
-    payload = refused.json()
-    assert (refused.code, [(error["code"], error["location"]) for error in payload["errors"]], payload["arms_run"]) == (
-        1, [("E-CHECK-BUMP", REGISTRIES)], ["C1"]), refused.out
-    assert payload["errors"][0]["message"].endswith("and also the shape of registry dec"), payload["errors"][0]
+    passed = world.tessr(repo, "check", "--tree", "staged", "--json")
+    payload = passed.json()
+    assert (passed.code, payload["errors"], payload["arms_run"], loosened(payload)) == (
+        0, [], ["C1", "C2", "C3", "C4", "C5", "C6"], [("registries.dec.shape", "changed")]), passed.out

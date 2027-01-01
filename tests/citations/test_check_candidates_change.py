@@ -1,6 +1,6 @@
 """AC-125 as amended on 2026-12-07 (ADR-8.2, UGD-7.1.3.4): `storage.candidates` decides which files are the
 Registry's, as its path, kind and template do, so a tree that changes it is a relocation, or a redeclaration while the
-Registry holds no Entry: judged by its own configuration and landed alone.
+Registry holds no Entry: judged by its own configuration, whatever else the commit holds.
 
 The fixture is the case the amendment was read from: a Registry `ercs` declared with `check_links = false`, whose folder
 also holds `eip-1.md`, a file of another numbering with a dead link. Under `candidates = "all"` the link is the
@@ -12,6 +12,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from support.asked import loosened
 from support.check import shim, stamp_block
 from support.world import run_bounded, write_lf
 
@@ -105,14 +106,24 @@ def test_ac125_with_the_file_in_history_landed_first_the_relocation_passes_and_l
     assert (landed.code, landed.json()["errors"]) == (0, []), f"the Default branch stays green:\n{landed.out}"
 
 
-def test_ac125_a_candidates_change_beside_another_configuration_change_is_refused_relocate(world):
+def test_ac125_a_candidates_change_beside_another_configuration_change_is_judged_the_same_way(world):
     clone = adopted(world)
     configure(clone, TEMPLATE, NAMED)
     configure(clone, 'title = "ERCs"', 'title = "Proposals"')
     world.git(clone, "add", ".tessera/registries.toml")
-    code, findings, _, _ = staged(world, clone)
-    assert (code, [found[0] for found in findings]) == (1, ["E-CHECK-RELOCATE"]), \
-        f"a relocation lands alone:\n  actual: {(code, findings)!r}"
+    code, findings, configuration, _ = staged(world, clone)
+    assert (code, findings) == (1, [DEAD_LINK]), f"actual: {(code, findings)!r}"
+    assert configuration == "configuration: staged (edits ercs; relocates ercs)", configuration
+
+
+def test_ac125_with_the_file_in_history_in_the_same_commit_the_relocation_passes_and_tells_it(world):
+    # refs: AC-125, AC-draft-2b4b1f-1
+    clone = adopted(world)
+    configure(clone, TEMPLATE, NAMED + '\n[citations]\nhistory = ["ERCS/eip-1.md"]\n')
+    world.git(clone, "add", ".tessera/registries.toml")
+    code, findings, _, payload = staged(world, clone)
+    assert (code, findings) == (0, []), f"actual: {(code, findings)!r}"
+    assert ("citations.history", "+= ERCS/eip-1.md") in loosened(payload), payload["configuration"]
 
 
 def test_ac125_before_the_ledger_exists_the_change_is_a_redeclaration_projected_under_named(world):

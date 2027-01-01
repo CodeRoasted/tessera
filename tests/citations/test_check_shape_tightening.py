@@ -1,6 +1,5 @@
-"""A shape tightened on a branch (ADR-8.2, UGD-7.1): AC-160's shape clause. A shape that tightens the default branch's
-in every key is read from the judged tree, so the branch that adds a requirement is red on the branch, never on the
-default branch after the merge; any other shape edit is judged by the default branch's shape."""
+"""A shape changed on a branch (ADR-8.2): AC-160's shape clause. The judged tree's shape judges it, so the branch that adds
+a requirement is red on the branch, never on the default branch after the merge, and one that loosens is told."""
 
 from __future__ import annotations
 
@@ -8,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import loosened
+from support.check import stamp_block
 from support.world import local_repo_with, write_lf
 
 REGISTRIES = """\
@@ -62,6 +63,11 @@ def located(result) -> list[tuple[str, str]]:
     return [(error["code"], error["location"]) for error in errors_of(result)]
 
 
+def named(result) -> list[str] | None:
+    """What the configuration line of `result` names: the keys that the tree changes outside its Registries' declarations."""
+    return result.json()["configuration"].get("changes")
+
+
 def shaped_repo(world, name: str, shape: str = SHAPE) -> Path:
     """The default branch declaring `notes` with `shape`, and NOTE-1 holding no `Owner` line, all committed."""
     return local_repo_with(world, {NOTE_1: NOTE_TEXT}, registries=REGISTRIES + shape, name=name)
@@ -80,10 +86,10 @@ def test_ac160_a_required_field_added_on_a_branch_is_judged_on_the_branch(world)
     stage_config(world, repo, REGISTRIES + OWNER_REQUIRED)
     staged = world.tessr(repo, "check", "--tree", "staged", "--json")
     assert (staged.code, located(staged)) == (1, [("E-SHAPE-FIELD", f"{NOTE_1}:1:3")]), staged.out
-    assert staged.json()["configuration"]["tightened"] == ["registries.notes.shape"], staged.out
+    assert (named(staged), loosened(staged.json())) == (["registries.notes.shape"], []), staged.out
     assert "baselines" not in staged.json(), f"no registry declares enforce = \"new\": {staged.out}"
     text = world.tessr(repo, "check", "--tree", "staged", "--verbose")
-    assert "; tightened by the staged tree: registries.notes.shape" in text.out, text.out
+    assert stamp_block(text.out).configuration == "configuration: staged (changes registries.notes.shape)", text.out
     write_lf(repo / NOTE_1, "# NOTE-1 — One\n\n**Owner:** Ana\n\nFirst.\n")
     world.git(repo, "add", "-A")
     fixed = world.tessr(repo, "check", "--tree", "staged", "--json")
@@ -148,20 +154,21 @@ def test_ac160_a_shape_edit_that_loosens_anything_is_judged_by_the_default_branc
     assert "held_shapes" not in staged.json(), f"on the default branch no notice is printed: {staged.out}"
 
 
-def test_ac160_a_red_default_branch_is_left_by_the_commit_that_writes_the_field(world):
-    """The default branch already red for the required `Owner` (landed outside the gate): the commit that removes the
-    field is a loosening judged by the shape that holds it, and the commit that writes it in NOTE-1 passes."""
+def test_ac160_a_red_default_branch_is_left_by_the_commit_that_drops_the_field_or_writes_it(world):
+    """The default branch already red for the required `Owner` (landed outside the gate): the commit that stops requiring
+    the field passes and tells it, and so does, telling nothing, the commit that writes it in NOTE-1."""
     repo = shaped_repo(world, "red")
     world.write_config(repo, REGISTRIES + OWNER_REQUIRED, remote="")
     world.commit_all(repo, "Owner required, landed outside the gate")
     stage_config(world, repo, REGISTRIES + SHAPE)
     removal = world.tessr(repo, "check", "--tree", "staged", "--json")
-    assert (removal.code, located(removal)) == (1, [("E-SHAPE-FIELD", f"{NOTE_1}:1:3")]), removal.out
+    assert (removal.code, located(removal), loosened(removal.json())) == (
+        0, [], [("registries.notes.shape", "changed")]), removal.out
     world.git(repo, "checkout", "-q", "HEAD", "--", ".tessera")
     write_lf(repo / NOTE_1, "# NOTE-1 — One\n\n**Owner:** Ana\n\nFirst.\n")
     world.git(repo, "add", "-A")
     fixed = world.tessr(repo, "check", "--tree", "staged", "--json")
-    assert (fixed.code, errors_of(fixed)) == (0, []), fixed.out
+    assert (fixed.code, errors_of(fixed), loosened(fixed.json())) == (0, [], []), fixed.out
 
 
 HELD = "tessr: notice[shape]: this change edits registries.notes.shape; read from the default branch until it lands, " \

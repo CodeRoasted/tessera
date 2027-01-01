@@ -10,6 +10,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
+from support.asked import question
 from support.check import shim
 from support.terminal import POSIX_ONLY, Asked
 from support.world import World, run_bounded, write_lf
@@ -229,9 +230,8 @@ def test_ac394_the_debt_reads_no_untracked_file_beside_the_storage_it_does_not_d
 
 NOTES = {**FIXTURE, "docs/adr/notes.md": "# Notes\n\nSee ADR-9.\n"}
 """AC-394's repository with `docs/adr/notes.md`, citing `ADR-9`: a file no number names, a candidate of `adr`."""
-CANDIDATE = ("docs/adr/notes.md is a candidate of registry adr that debt does not cover, so every commit that changes "
-             "it is refused; if it is a record, adopt it once the declaration lands: tessr adopt docs/adr/notes.md "
-             "--plan; if it is not: exclude it in registries.adr.storage.exclude")
+CANDIDATE = ("docs/adr/notes.md has no number in adr, and debt does not cover that; "
+             + question("adr", "docs/adr/notes.md", "notes.md", refused=False, landed=False))
 
 
 def test_ac394_a_debt_file_inside_a_storage_folder_is_named_once_after_what_is_kept(world):
@@ -248,4 +248,4 @@ def test_ac394_a_debt_file_inside_a_storage_folder_is_named_once_after_what_is_k
         assert ran.code == 0 and named in lines, ran.out + ran.err
         after = lines[lines.index(named) + 1 + between:]
         assert after[:2] == [CANDIDATE, CANDIDATE.replace("notes.md", "raw.md")], ran.out
-        assert len([line for line in lines if " is a candidate of registry " in line]) == 2, ran.out
+        assert len([line for line in lines if " has no number in adr" in line]) == 2, ran.out

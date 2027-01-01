@@ -780,7 +780,8 @@ def test_ac277_a_text_keyed_row_an_adopt_line_names_is_a_draft_in_every_clone(wo
     world.git(a, "add", "-A")
     plain = notes_findings(a, "staged")
     assert len(plain) == 2 and plain[0].startswith("tessr: error[E-ENTRY-UNREGISTERED]: docs/notes.md:5:"), plain
-    assert plain[1] == "  next: tessr adopt docs/notes.md#quokka --plan", plain
+    assert plain[1] == ("  next: if it is a record of notes: tessr adopt docs/notes.md#quokka --plan; if it is not: move "
+                        'it to a table without the column "Term"'), plain
 
 
 NOTICE = "tessr: notice[draft]: branch drafts holds {} {}; a draft lands only through tessr sync"
