@@ -606,8 +606,10 @@ stopped for editing a section nobody cites.
     the `next:` line first asks to give the other section another title.
   - **Anything else is asked**, a new title too: `E-CITE-IDENTITY`, with the choice between `tessr fix renumber
     <from>=<to>`, "it moved", `tessr fix confirm <addresses>`, "it is the same section", and to take the Citation out.
-    Both commands take the Address where the section last stood, never another one that the Citation still has: the
-    answer is for each Citation whose section stood there.
+    Both commands take the Address where the section last stood, never another one that the Citation still has.
+  - **One answer serves one question** (decided on 2027-01-01, not built). A question is a change that does not tell, asked
+    from one version. Citations of one Address can be asked about from two, and mean two sections. A line of the Moves file
+    could not say which, so both commands refuse, and each citing line is answered where it stands.
   - **`<to>` can be `<from>`** (decided on 2026-12-31, not built: AC-57), for a Citation that still has an older Address:
     `fix renumber` rewrites it. Under `--was` nothing else says "it is the same section": `fix confirm` is told no old tip.
     A pair that would change no Citation is refused, and its `next:` is `tessr check --tree worktree`.
@@ -624,10 +626,7 @@ stopped for editing a section nobody cites.
     a branch merged into `main`, or `main` merged into a branch.
   - **What breaks if this is wrong.** "The same place and the same text" was read as "the same section, renamed". Two
     sections share the text `To be written.`: take the first out, and its Citation went to the second in silence.
-  - **What it costs.** One command for a retitle. Over the histories of two repositories, 23 more questions than the
-    1,409 of the rule before. In processor seconds, `check` goes from 122 to 125 on this repository with an empty index,
-    and from 5.7 to 6.9 with a full one; the judge of 7,443 Citations over 8,069 commits, from 108 to 124 and from 6.9 to
-    8.1.
+  - **What it costs.** One command for a retitle, and few more questions.
 - **The moves file merges by union.** `.tessera/.gitattributes` holds the line `moves merge=union`, written with the
   moves file by the first command that creates it (`fix renumber`, `fix confirm`, `relink`, `adopt --provisional`, `mint
   --provisional`, `sync`, `registry migrate`), and never rewritten once it exists. Two branches that each append lines

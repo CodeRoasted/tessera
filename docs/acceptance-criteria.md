@@ -20005,8 +20005,10 @@ conflict, which is solved and staged. The hooks that `tessr setup hooks` writes 
 
 - **Its `next:` leads to the commit.** `main` is merged into `work`, and `git commit` is refused, `E-CITE-IDENTITY`. The `tessr
   fix confirm --plan DEC-1.1` of its `next:`, run again without `--plan`, adds one line to `.tessera/moves`. That file added,
-  `git commit` makes the merge, and `tessr check --tree HEAD` exits 0. So it is with `work` merged into `main`, and where
-  `main` also inserts an item above and the answer is `tessr fix renumber DEC-1.1=DEC-1.2`.
+  `git commit` makes the merge, and `tessr check --tree HEAD` exits 0. So it is where `main` also inserts an item above and
+  the answer is `tessr fix renumber DEC-1.1=DEC-1.2`.
+- **On the branch that asks already.** With `work` merged into `main`, `tessr check --tree staged` asks the same, and the same
+  answer ends it. The hook does not refuse: `HEAD` holds the question, and the merge adds none.
 - **It outlives the landing.** That merge of `work` lands on `main`: `tessr check --tree HEAD` exits 0 after `git merge --no-ff`
   and after `git merge --squash`. A rebase drops the merge with its answer, and `check` asks as it did on `main`.
 - **Two sides that hold the line already.** `main` and `work` each gave the same answer once, in a commit of its own. `main`
@@ -20015,3 +20017,29 @@ conflict, which is solved and staged. The hooks that `tessr setup hooks` writes 
 - **The price.** Each side changes `notes.md` in several commits, and none of them touches its citing lines, no two alike. From 5
   commits a side to 20, the calls of functions that a first `tessr check --tree staged` of the merge in progress makes grow as
   much for 10 citing lines as for 40, to a tenth of the calls of the smallest check. So it is once the merge is committed.
+
+## AC-draft-fab8ce-2 — One answer serves one question
+
+Decided, not built.
+
+`old.md` cites `DEC-1.1`, the item "Alpha." A commit puts "New." in its place, past the hook. The next one puts another item
+"Alpha." there, and adds `new.md`, which cites it. A third gives that item the title "Red." `tessr check --tree HEAD` asks
+about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` from the third.
+
+- **Refused, nothing written.** `tessr fix confirm DEC-1.1` exits 1 with `E-CONFIRM-STATE`, and `tessr fix renumber
+  DEC-1.1=DEC-1.2` with `E-RENUMBER-SOURCE`, under `--plan` too. Each names one citing line for each question, and writes
+  neither `.tessera/moves` nor a citing file. So it is where the second commit keeps "New." and `new.md` cites that.
+- **Its `next:` ends both.** It is `on each line that means what DEC-1.1 holds now: add a word that no such line holds; on each
+  other line: cite the section it meant, or take the citation out; where the file takes no word: commit without the line,
+  then write it again`. A word added in `new.md`, `tessr check` asks about `old.md` alone. Its Citation taken out, it exits 0.
+- **In a merge.** With these three commits on `main`, merged into a `work` that parted before them, and not committed, both
+  commands refuse the same way, and the same edits let `git commit` make the merge. With the Citation of `old.md` taken out
+  first, `tessr fix confirm DEC-1.1` answers for `new.md`.
+- **One section cited many times is one question.** Three files cite `DEC-1.1`, each added by a commit of its own, and `work`
+  adds a fourth. `main` retitles the item. On `main`, and in a merge of `main` into `work`, one `tessr fix confirm DEC-1.1`
+  answers them all. In a merge of `work` into that `main`, the fourth is asked about from another version: refused.
+- **Every small history.** Over one page and two Citations, each told what it meant, after each sequence of five acts (a section
+  retitled or replaced, a commit that leaves the page, a Citation written, an answer, a merge made or in progress), or of
+  four where a section is put above too, no answer that the commands accept makes the other Citation silent on a section that
+  it did not mean. So it is with texts that differ, and with none at five acts. With the refusal taken out it does, and with a
+  question known by its title, by its title and text, or by its change alone.
