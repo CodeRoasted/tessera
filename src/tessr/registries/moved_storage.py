@@ -179,9 +179,3 @@ def second_documents(git: Git, judgement: Judgement, found: dict[int, Earlier], 
         judgement.seconds[place] = SecondDocument(registry, number, place, was.second, was.title, was.standing,
                                                   tracked=in_index(tree, place), moved=True,
                                                   gone=entry.state not in RESOLVING and new)
-
-
-def stays(judgement: Judgement, was: Earlier) -> bool:
-    """Whether an Entry's document is still where it stood, a file that the new path holds too."""
-    return judgement.registry.contains(was.path) and was.path in judgement.tree.files(judgement.registry.path)
-

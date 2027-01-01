@@ -274,7 +274,6 @@ class _Commits:
         self._names: dict[str, dict[str, str]] = {}
         self._versions: dict[tuple[str, str], dict[int, tuple[Document, ...]] | Document | None] = {}
         self._before: dict[tuple[str, str, str], list[str]] = {}
-        self._declared: dict[str | None, Registry | None] = {}
 
     @cached_property
     def former(self) -> Registry | None:
@@ -309,23 +308,10 @@ class _Commits:
     def at(self, commit: str, number: int) -> tuple[Document, ...]:
         """The documents `commit` holds at the place of entry `number`: none, one, or two: rows of one id, or what the two
         sides of a merge held where its own version does not read."""
-        own = self.declared(commit)
-        if own is not None:
-            return self._documents_of(own, commit, number)
         found = self._documents_of(self.judgement.registry, commit, number)
         if any(document.title for document in found) or self.former is None:
             return found
         return self._documents_of(self.former, commit, number) or found
-
-    def declared(self, commit: str) -> Registry | None:
-        """The registry as the configuration of `commit` declares it, None where nothing there reads it."""
-        ours = self.judgement.registry
-        source = self.blob(commit, REGISTRIES_FILE)
-        if source not in self._declared:
-            declared = (registries_at_many(self.git, [commit])[commit] or {}).get(ours.key) if source is not None else None
-            self._declared[source] = None if declared is None or declared.is_file != ours.is_file else declared.reading(
-                tuple(prefix for prefix in ours.prefixes if prefix != declared.prefix))
-        return self._declared[source]
 
     def _documents_of(self, registry: Registry, commit: str, number: int) -> tuple[Document, ...]:
         path = self.file_of(registry, number)

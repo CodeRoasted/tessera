@@ -419,7 +419,7 @@ def _at_earlier_places(git: Git, index: DerivedIndex, judgement: Judgement, defa
     for number, was in judgement.earlier.items():
         entry = judgement.entries.pop(number, None)
         row = entry.row if entry is not None else judgement.head.row(number)
-        if moved_storage.stays(judgement, was) and not _written_since(git, judgement, row, was.path, default):
+        if was.path in judgement.tree.files(registry.path) and not _written_since(git, judgement, row, was.path, default):
             judgement.entries[number] = EntryState(row, registry.entry_id(number), FOLLOWED, was.path, followed_from=was.path)
         elif entry is not None:
             gone.append(row)
