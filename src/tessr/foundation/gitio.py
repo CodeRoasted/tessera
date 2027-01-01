@@ -449,7 +449,7 @@ _TOLD: dict[str, str] = {}
 """The binary of each launcher as the engine's log last told it: the environments that find the same one share its line."""
 _REPORT: list[Callable[[str], None]] = []
 """The engine's log, once `look_behind_launcher` named it: only the engine looks behind a launcher (ADR-29.2.3), and
-only the engine says that it skipped a remote (`_skipped_remote`)."""
+only the engine says that it skipped a remote (`_skipped_remote`) or left a scratch path (`_scratch_deleted`)."""
 _SKIPPED: set[str] = set()
 _SKIPPING = threading.Lock()
 
@@ -2574,6 +2574,16 @@ _STANDING = {stat.S_IFLNK: "a symbolic link", stat.S_IFDIR: "a folder", stat.S_I
 """What stands in the place of an ordinary file, as a refusal names it."""
 
 
+def _scratch_deleted(delete: Callable[[Path], None], path: str) -> None:
+    """`path`, a scratch file or directory whose reads are over, deleted by `delete`; one that the system still refuses once
+    `delete` has waited is left, and the engine's log names it: no answer depends on it."""
+    try:
+        delete(Path(path))
+    except OSError as refusal:
+        if _REPORT:
+            _REPORT[0](f"left {path}, which the system did not let it delete: {refusal.strerror}")
+
+
 @contextmanager
 def scratch_directory() -> Iterator[str]:
     """A directory of its own under the temporary directory, named `SCRATCH_PREFIX`, deleted with everything under it
@@ -2585,7 +2595,7 @@ def scratch_directory() -> Iterator[str]:
     try:
         yield scratch
     finally:
-        remove_tree(scratch)
+        _scratch_deleted(remove_tree, scratch)
 
 
 def ignored_paths(gitignores: dict[str, bytes], paths: list[str]) -> set[str]:
@@ -3102,7 +3112,7 @@ class _Reader:
             self._proc = self._git.popen(("cat-file", "--batch"), subprocess.PIPE, subprocess.PIPE, fd, True)
         except BaseException:
             os.close(fd)
-            os.unlink(self._stderr)
+            _scratch_deleted(remove, self._stderr)
             self._stderr = None
             raise
         os.close(fd)
@@ -3226,7 +3236,7 @@ class _Reader:
             with open(path, "rb") as err:
                 data = unrepeated(err.read())
         finally:
-            remove(Path(path))
+            _scratch_deleted(remove, path)
         said = [line.strip() for line in _lines(data) if line.strip()]
         return f"git said: {' | '.join(said)}" if said else NO_OUTPUT
 

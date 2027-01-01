@@ -301,3 +301,64 @@ def test_a_reader_whose_error_file_is_held_a_moment_after_its_end_still_ends_in_
             held.pop().close()
     assert found[0][2] == b"plain\n", found
     assert len(made) == 1 and not os.path.exists(made[0]), f"the reader's error file is left: {made}"
+
+
+@pytest.fixture
+def held_scratch(monkeypatch) -> list[str]:
+    """Every scratch path refuses its deletion, as Windows refuses what another process holds, and the wait for it costs no
+    time: the paths refused."""
+    import shutil
+
+    from tessr.foundation import runtime
+
+    refused: list[str] = []
+    now = [0.0]
+
+    class Clock:
+        monotonic = staticmethod(lambda: now[0])
+
+        @staticmethod
+        def sleep(seconds: float) -> None:
+            now[0] += seconds
+
+    def holding(real):
+        def delete(path, *args, **kwargs):
+            if os.path.basename(path).startswith(gitio.SCRATCH_PREFIX):
+                refused.append(str(path))
+                raise PermissionError(13, "The process cannot access the file", str(path))
+            return real(path, *args, **kwargs)
+        return delete
+
+    monkeypatch.setattr(os, "unlink", holding(os.unlink))
+    monkeypatch.setattr(shutil, "rmtree", holding(shutil.rmtree))
+    monkeypatch.setattr(runtime, "time", Clock)
+    return refused
+
+
+def told_by(monkeypatch) -> list[str]:
+    lines: list[str] = []
+    monkeypatch.setattr(gitio, "_REPORT", [lines.append])
+    return lines
+
+
+def test_a_reader_whose_error_file_stays_held_still_answers_and_the_log_names_the_file(world, monkeypatch, held_scratch):
+    repo, commit = commit_of(world, {b"a": b"plain\n"})
+    told = told_by(monkeypatch)
+    found = gitio.serve(lambda: Git(repo).objects([f"{commit}:a"]))
+    assert found[0][2] == b"plain\n", found
+    left = sorted(set(held_scratch))
+    assert len(left) == 1 and len(told) == 1 and left[0] in told[0], (left, told)
+
+
+def test_a_scratch_directory_that_stays_held_changes_neither_an_answer_nor_a_refusal(monkeypatch, held_scratch):
+    told = told_by(monkeypatch)
+
+    def answered() -> str:
+        with gitio.scratch_directory():
+            return "the answer"
+
+    assert answered() == "the answer"
+    with pytest.raises(ValueError, match="the refusal"), gitio.scratch_directory():
+        raise ValueError("the refusal")
+    left = list(dict.fromkeys(held_scratch))
+    assert len(left) == len(told) == 2 and all(path in line for path, line in zip(left, told)), (left, told)
