@@ -1,6 +1,6 @@
-"""A merge in progress (UGD-8.3): what its check costs, and whether the `next:` of its finding ends the question.
-
-The cost is a count of calls of the product's functions, the same on every machine and under every load, never a time."""
+"""AC-draft-fab8ce-1: a merge in progress is finished by the answer given in it, and its check reads no more history than its
+commit's. Which answers count is enumerated in `test_identity_title_model_steps.py` and `test_identity_title_every_case.py`; here
+are git, the hook and the price, a count of calls of the product's functions, the same on every machine and under every load."""
 
 from __future__ import annotations
 
@@ -10,10 +10,8 @@ import threading
 
 import pytest
 
-from support.arranging import arranging
 from support.check import shim
-from support.pending import ALPHA, BETA, GAMMA, Scene, at, built, unindexed
-from support.printed import commands
+from support.pending import ALPHA, BETA, GAMMA, NEW, RED, Scene, at, built, unindexed
 from support.world import SRC, run_bounded
 from tessr.engine.service import Service
 
@@ -31,8 +29,8 @@ def notes(lines: int, top: object, bottom: object) -> str:
             + f"\n## End\n\nBottom {bottom}.\n")
 
 
-def calls(scene: Scene, tree: str) -> int:
-    """The calls of the product's functions that a first `check` of `tree` makes, in this process; it finds nothing."""
+def calls(scene: Scene) -> int:
+    """The calls of the product's functions that a first `check --tree staged` makes, in this process; it finds nothing."""
     unindexed(scene)
     made = [0]
 
@@ -44,7 +42,7 @@ def calls(scene: Scene, tree: str) -> int:
     sys.setprofile(seen)
     try:
         service.begin_operation()
-        errors = service.check(tree, False, None)["errors"]
+        errors = service.check("staged", False, None)["errors"]
     finally:
         sys.setprofile(None)
         threading.setprofile(None)
@@ -70,89 +68,103 @@ def merging(world, lines: int, commits: int) -> Scene:
     return scene
 
 
-@pytest.mark.parametrize("committed", [
-    pytest.param(False, id="in progress", marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-        "while a merge is in progress, check reads the whole history of a file that both sides changed once for each "
-        "citing line of it, so its work is lines times versions"))),
-    pytest.param(True, id="committed")])
-def test_a_longer_history_costs_the_check_of_a_merge_no_more_for_many_citing_lines_than_for_few(world, committed):
-    # refs: ADR-6.2, AC-243
-    counts = {}
-    with arranging("the merges and their checks"):
-        for lines in (FEW, MANY):
-            for commits in (SHORT, LONG):
-                scene = merging(world, lines, commits)
-                if committed:
-                    scene.commit("the merge")
-                counts[lines, commits] = calls(scene, "HEAD" if committed else "staged")
+def test_a_longer_history_costs_the_check_of_a_merge_no_more_for_many_citing_lines_than_for_few(world):
+    # refs: AC-draft-fab8ce-1, ADR-6.2
+    counts = {(lines, commits): calls(merging(world, lines, commits)) for lines in (FEW, MANY) for commits in (SHORT, LONG)}
     few, many = (counts[lines, LONG] - counts[lines, SHORT] for lines in (FEW, MANY))
     assert many - few <= counts[FEW, SHORT] // TENTH, (
         f"{LONG - SHORT} commits more on each side add {few} calls for {FEW} lines and {many} for {MANY}: {counts}")
 
 
-RETITLED = "Alpha, said otherwise."
-SAID = "if it is the same section renamed: "
-TRIES = 3
-"""How often the author does what the refusal says, before the scene says that it never ends."""
+ASKED = "E-CITE-IDENTITY"
+BEFORE = {"notes.md": f"See {at(1)} for the cache.\n", "same.md": "Before.\n"}
 
 
-def asking(world, main_asks: bool) -> Scene:
-    """A merge of `main` into `work` in progress, its one conflict resolved and staged. `main` gave a section another title. Where
-    `main_asks`, the line that cites the section is older than both branches, so `main` was landed with the question; else
-    `work` alone holds the line, and the merge alone asks."""
-    cites = f"See {at(1)} for the cache.\n"
-    scene = Scene(world, {"notes.md": cites if main_asks else "Nothing yet.\n"})
-    scene.git("switch", "-q", "-c", "work")
-    scene.write("notes.md", cites)
-    scene.write("same.md", "Work.\n")
-    scene.commit("work")
-    scene.git("switch", "-q", "main")
-    scene.items(RETITLED, BETA, GAMMA)
-    scene.write("same.md", "Main.\n")
-    scene.commit("main")
-    asked = scene.tessr("check", "--tree", "HEAD").code
-    scene.git("switch", "-q", "work")
-    if asked != int(main_asks) or scene.tessr("check", "--tree", "HEAD").code != 0:
-        raise RuntimeError("the two branches are not as the scene says")
-    hooks = scene.tessr("setup", "hooks")
-    if hooks.code != 0:
-        raise RuntimeError(hooks.err)
-    world.git(scene.repo, "merge", "main", check=False)
-    scene.write("same.md", "Work and main.\n")
-    return scene
+def solved(scene: Scene) -> None:
+    """The one conflict of the merge in progress solved, and all staged."""
+    scene.write("same.md", "Both.\n")
+    scene.add()
 
 
-@pytest.mark.parametrize("main_asks", [
-    pytest.param(True, id="main was landed with the question", marks=pytest.mark.xfail(
-        strict=True, raises=AssertionError, reason=(
-            "an answer given in a merge in progress does not count where a parent asks the same question, and the next: "
-            "line gives that answer all the same: the hook refuses the merge however often it is followed"))),
-    pytest.param(False, id="the merge alone asks")])
-def test_the_next_line_of_a_question_in_a_merge_in_progress_leads_to_a_commit(world, tmp_path, main_asks):
-    # refs: ADR-6.2, RUL-167.2
-    """The author knows that the section was renamed, and does what the refusal says for that, each command as printed, then
-    without its `--plan`."""
-    with arranging("the merge in progress"):
-        scene = asking(world, main_asks)
-    env = {**world.env, **shim(tmp_path)}
+def committed(scene: Scene, env: dict[str, str]) -> subprocess.CompletedProcess:
+    solved(scene)
+    return run_bounded(["git", "commit", "-q", "-m", "the merge"], cwd=scene.repo, env=env, capture_output=True, encoding="utf-8")
 
-    def committed() -> subprocess.CompletedProcess:
-        scene.add()
-        return run_bounded(["git", "commit", "-q", "-m", "the merge"], cwd=scene.repo, env=env, capture_output=True,
-                           encoding="utf-8")
 
-    done, ran = committed(), []
-    with arranging("the first refusal"):
-        assert done.returncode == 1 and f'"{ALPHA}"' in done.stderr and SAID in done.stderr, done.stderr
-    for _ in range(TRIES):
-        if done.returncode == 0:
-            break
-        said = [line.partition("next: ")[2] for line in done.stderr.splitlines() if "next: " in line]
-        for command in [command for line in said for command in commands(line) if SAID not in line or " renumber " not in command]:
-            for words in dict.fromkeys((command, command.replace(" --plan", ""))):
-                one = run_bounded(words.split(), cwd=scene.repo, env=env, capture_output=True, encoding="utf-8")
-                ran.append((words, one.returncode))
-        done = committed()
-    assert done.returncode == 0, f"still refused once {ran} ran: {done.stderr}"
-    checked = scene.tessr("check", "--tree", "HEAD")
-    assert checked.code == 0, checked.err
+def merge(scene: Scene, onto: str, other: str) -> None:
+    scene.git("switch", "-q", onto)
+    scene.world.git(scene.repo, "merge", other, check=False)
+    if not (scene.repo / ".git" / "MERGE_HEAD").exists():
+        raise RuntimeError("no merge is in progress: the scene proves nothing")
+
+
+def verdict(scene: Scene) -> list[str]:
+    return [one.code for one in scene.found("HEAD")]
+
+
+@pytest.mark.parametrize(("onto", "other", "items", "told", "answer"), [
+    ("work", "main", (RED, BETA, GAMMA), "tessr fix confirm --plan DEC-1.1", "fix confirm DEC-1.1"),
+    ("main", "work", (NEW, RED, BETA, GAMMA), "tessr fix renumber --plan DEC-1.1=", "fix renumber DEC-1.1=DEC-1.2")],
+    ids=["confirmed on work", "renumbered on main"])
+def test_the_answer_that_a_merge_in_progress_asks_for_ends_it_and_outlives_its_landing(world, tmp_path, onto, other, items, told,
+                                                                                       answer):
+    # refs: AC-draft-fab8ce-1, ADR-6.2, RUL-167.2
+    """`main` was landed with the question, past the hook."""
+    scene, env = Scene(world, BEFORE), {**world.env, **shim(tmp_path)}
+    scene.git("branch", "work")
+    for branch in ("work", "main"):
+        scene.git("switch", "-q", branch)
+        scene.write("same.md", f"{branch}.\n")
+        if branch == "main":
+            scene.items(*items)
+        scene.commit(branch)
+    assert verdict(scene) == [ASKED]
+    assert scene.tessr("setup", "hooks").code == 0
+    merge(scene, onto, other)
+    if onto == "work":  # the hook lets through a question that `HEAD` already holds
+        refused = committed(scene, env)
+        assert refused.returncode == 1 and ASKED in refused.stderr, refused.stderr
+    solved(scene)
+    (asked,) = scene.found("staged")
+    assert asked.code == ASKED and told in asked.next, asked
+    assert scene.tessr(*answer.split()).code == 0
+    done = committed(scene, env)
+    assert done.returncode == 0, done.stderr
+    assert verdict(scene) == []
+    if onto == "main":
+        return
+    for landing, owed in {("merge", "-q", "--no-ff", "--no-edit", "work"): [], ("merge", "-q", "--squash", "work"): [],
+                          ("rebase", "-q", "-X", "theirs", "main", "work"): [ASKED]}.items():
+        scene.git("switch", "-q", "-C", "landed", "main")
+        scene.world.git(scene.repo, *landing)
+        if "--squash" in landing:
+            scene.commit("squashed")
+        assert verdict(scene) == owed, landing
+
+
+def test_a_merge_s_own_answer_is_written_once_more_than_its_two_sides_hold_it_together(world, tmp_path):
+    # refs: AC-draft-fab8ce-1, ADR-6.2
+    scene, env = Scene(world, BEFORE), {**world.env, **shim(tmp_path)}
+
+    def retitled(*items: str, answered: bool = True) -> None:
+        scene.items(*items)
+        assert not answered or scene.tessr("fix", "confirm", at(1)).code == 0
+        scene.commit(f"{items[0]} {len(items)}")
+    scene.git("branch", "work")
+    for branch in ("work", "main"):
+        scene.git("switch", "-q", branch)
+        scene.write("same.md", f"{branch}.\n")
+        retitled(RED, BETA, GAMMA)
+    retitled(ALPHA, BETA, GAMMA)
+    retitled(RED, BETA, GAMMA, NEW, answered=False)
+    assert verdict(scene) == [ASKED]
+    assert scene.tessr("setup", "hooks").code == 0
+    merge(scene, "main", "work")
+    solved(scene)
+    assert [one.code for one in scene.found("staged")] == [ASKED]
+    assert scene.tessr("fix", "confirm", at(1)).code == 0
+    lines = scene.text(".tessera/moves").splitlines()
+    assert sum(f"\t{ALPHA}\t{RED}\t" in line for line in lines) == 3, lines
+    done = committed(scene, env)
+    assert done.returncode == 0, done.stderr
+    assert verdict(scene) == []

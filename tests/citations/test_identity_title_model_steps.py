@@ -3,8 +3,9 @@ the code says what the model says of the citing line, and one answer ends what i
 *The model*). The model proves its promises of its own rule; here the rule is the code's.
 
 Each configuration has the bounds of the `.cfg` file of its name; "answers in turn", those of `broken-answers-apart.cfg`, with
-no clause taken out. By day most make one act fewer. At night, or with `TESSERA_TESTS_EVERY_CASE` set, those of no more than
-2,100,000 states are run whole. The counts of states are TLC's own, at the same bounds."""
+no clause taken out; "merges in turn", two merges in progress, one after the other, those of no file. By day most make one act
+fewer. At night, or with `TESSERA_TESTS_EVERY_CASE` set, those of no more than 2,100,000 states are run whole. The counts of
+states are TLC's own, at the same bounds, but that of "merges in turn", which is this machine's."""
 
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ NIGHT = pytest.mark.skipif(not os.environ.get("TESSERA_TESTS_EVERY_CASE"),
                            reason="millions of states: TESSERA_TESTS_EVERY_CASE=1 runs them, as the nightly run does")
 EDITS = ("insert", "remove", "retitle", "reword")
 ANSWERS = ("insert", "retitle", "answer")
+OPEN = (*ANSWERS, "open")
 ALONE = {  # the bounds, then the count of states with one act fewer, and with all of them
     "answers": (Bounds(("stubs",), (1, 2, 3), (*EDITS, "back", "answer"), 4, 3, old=True), 66_282, 1_009_126),
     "answers-not-told": (Bounds(("stubs",), (1, 3), ("insert", "head", "answer"), 6, 3, ("a", "b")), 61_548, 158_330),
@@ -35,6 +37,8 @@ MERGED = {  # with None, the whole is run by day, or is more than Python holds
     "answers-cited": (Bounds(("cited",), (1, 2), ANSWERS, 4, 5, branches=True), 333_966, None),
     "answers-merged": (Bounds(("one",), (1, 2, 3), ("retitle", "reword", "answer"), 4, 5, branches=True), 96_640, None),
     "answers-old-merged": (Bounds(("cited",), (1, 2), ANSWERS, 3, 5, branches=True, old=True), 34_508, 667_932),
+    "merge-open": (Bounds(("cited",), (1, 2), OPEN, 3, 5, branches=True), 25_906, 573_866),
+    "merges in turn": (Bounds(("cited",), (1, 2), ("retitle", "answer", "open"), 5, 6, branches=True), 67_090, None),
     "answers in turn": (Bounds(("one",), (1, 2, 3), ("retitle", "answer"), 5, 5, branches=True), 99_554, None),
     "titles-merged": (Bounds(("stubs",), (1, 3), ("insert", "retitle"), 4, 5, branches=True), 469_914, None),
     "two-branches": (Bounds(("stubs",), (1,), ("insert", "remove"), 4, 5, ("a", "b"), branches=True), 350_512, None)}
@@ -43,7 +47,7 @@ MERGED = {  # with None, the whole is run by day, or is more than Python holds
 def cases() -> list:
     out = []
     for name, (bounds, day, night) in {**ALONE, **MERGED}.items():
-        whole = name in ("answers-merged", "answers in turn")
+        whole = name in ("answers-merged", "answers in turn", "merges in turn")
         out.append(pytest.param(bounds if whole else bounds._replace(acts=bounds.acts - 1), day, id=name))
         if night is not None:
             out.append(pytest.param(bounds, night, id=f"{name}, whole", marks=NIGHT))
@@ -55,7 +59,12 @@ class Code:
 
     def __init__(self, bounds: Bounds, state: State):
         self.bounds, self.state = bounds, state
-        self.of = model.Judge(bounds, state.commits, state.record)
+        self.becomes(state.tree)
+
+    def becomes(self, tree: model.Tree) -> None:
+        """A merge in progress is the commit it becomes, `tree` its files."""
+        self.commits, self.tip = model.becoming(self.state, tree)
+        self.of = model.Judge(self.bounds, self.commits, self.state.record)
 
     @staticmethod
     @cache
@@ -63,20 +72,30 @@ class Code:
         return tuple(meanings.section(k, str(one.title), str(one.text)) for k, one in enumerate(doc.secs, 1)) if doc else ()
 
     def versions(self, tree: model.Tree, tip: int) -> list:
-        found, names = model.pages(self.bounds, self.state.commits, self.state.record, tree, tip), meanings.core()
+        found, names = model.pages(self.bounds, self.commits, self.state.record, tree, tip), meanings.core()
         first = self.page(found.docs[0])
         if found.whose is not None:
             word, path = meanings.page(dict(found.whose), found.came)
-            files = dict(self.state.commits[tree.line.by - 1].tree.files)
+            files = dict(self.commits[tree.line.by - 1].tree.files)
             first = {FOUND: lambda: self.page(files[path]), ABSENT: lambda: names.Absent("every file is another Entry's"),
                      UNTOLD: lambda: names.Untold(tuple(files))}[word]()
-        return [meanings.version(page, [meanings.answer(a.addr, str(a.title), a.at, str(a.to), str(a.text)) for a in said],
-                                 self.vouched(made, tree.line))
-                for page, said, made in zip([first, *map(self.page, found.docs[1:])], found.said, found.made)]
+        out = [meanings.version(page, self.lines(said), self.vouched(made, tree.line), beneath=self.beneath(made))
+               for page, said, made in zip([first, *map(self.page, found.docs[1:])], found.said, found.made)]
+        return out[:-1] if self.state.merging and tip == self.tip else out  # a merge in progress is one change, the last version
+
+    @staticmethod
+    @cache
+    def lines(said: frozenset[model.Answer]) -> list:
+        return [meanings.answer(a.addr, str(a.title), a.at, str(a.to), str(a.text)) for a in said]
+
+    def beneath(self, commit: int) -> list:
+        """What each parent of a merge holds; nothing for a version that is no merge."""
+        _, *parents = self.commits[commit - 1] if commit else (None, 0)
+        return [self.lines(self.commits[p - 1].tree.answers) for p in parents] if all(parents) else []
 
     def vouched(self, commit: int, line: model.Line):
         """None for a version that is no merge."""
-        commits = self.state.commits
+        commits = self.commits
         if not commit or not commits[commit - 1].second:
             return None
         parents = [(self.page(commits[p - 1].tree.doc), lambda p=p: self.says(commits[p - 1].tree, p)[0] == ASKED)
@@ -107,9 +126,10 @@ class Code:
         title = doc.secs[spot - 1].title
         tree = state.tree.put(doc._replace(secs=tuple(
             one._replace(title=30 + one.id) if k != spot and one.title == title else one for k, one in enumerate(doc.secs, 1))))
-        if self.says(tree, state.tip)[0] != ASKED or not self.bound(tree, state.tip):
+        self.becomes(tree)
+        if self.says(tree, self.tip)[0] != ASKED or not self.bound(tree, self.tip):
             return None
-        versions = self.versions(tree, state.tip)
+        versions = self.versions(tree, self.tip)
         word, *more = meanings.told(versions, tree.line.addr)
         if word != "asks":
             return None
@@ -119,8 +139,9 @@ class Code:
         line = meanings.answer(number, was.title, spot, str(title), was.text)
         times = meanings.core().copies(tuple(versions), at, line)
         written = {model.Answer(number, int(was.title), spot, title, int(was.text), n) for n in range(1, times + 1)}
-        return tree._replace(answers=tree.answers | written,
-                             line=tree.line if spot == tree.line.addr else model.Line(spot))
+        after = tree._replace(answers=tree.answers | written, line=tree.line if spot == tree.line.addr else model.Line(spot))
+        self.becomes(after)
+        return after
 
 
 @pytest.mark.reads_repository
@@ -138,19 +159,19 @@ def test_the_code_keeps_each_promise_of_the_model_in_every_state(bounds, states)
     count, found, met = 0, Counter(), set()
     for state in model.graph(bounds):
         count += 1
-        tree, question = state.tree, (state.commits, state.tip, state.tree, state.record)
+        tree, question = state.tree, (state.commits, state.tip, state.tree, state.record, state.merging)
         if not tree.line.addr or tree.at == DRAFT or question in met:
             continue
         met.add(question)
         code, expected = Code(bounds, state), model.judge(bounds, state)
-        kind, to = said = code.says(tree, state.tip)
+        kind, to = said = code.says(tree, code.tip)
         assert said == (expected.kind, expected.to), state
         found[kind] += 1
         spot = model.here(state)
         if not expected.taken and kind != ASKED:
             assert spot == (to or tree.line.addr), state
         if kind == ASKED and spot and not expected.taken and "answer" in bounds.kinds and (after := code.answered()):
-            assert code.says(after, state.tip) == (SILENT, 0), state
+            assert code.says(after, code.tip) == (SILENT, 0), state
             found["answered"] += 1
     assert count == states
     assert found[SILENT] and found[STALE if "insert" in bounds.kinds else ASKED], found
