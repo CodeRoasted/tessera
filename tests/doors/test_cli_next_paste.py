@@ -1007,10 +1007,10 @@ def test_a_floor_left_to_the_reader_is_read_as_a_number_and_another_word_there_i
 
 
 def test_each_routed_line_opens_as_a_text_of_the_package_does():
-    """The ruled lines are an instrument: there are 25, the 23 rows' and the two forms rows 22 and 23 gained for a
+    """The ruled lines are an instrument: there are 24, the 22 rows' and the two forms rows 22 and 23 gained for a
     request sent again, and each is printed by its own text, so no line of the list stands for another."""
     printing = [{template.text for template in held(line)} for line in ROUTED]
-    assert len(ROUTED) == 25 and all(printing), [line for line, texts in zip(ROUTED, printing) if not texts]
+    assert len(ROUTED) == 24 and all(printing), [line for line, texts in zip(ROUTED, printing) if not texts]
 
 
 @pytest.mark.parametrize("line, defect", [

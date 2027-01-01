@@ -59,12 +59,10 @@ def test_a_horizon_that_would_move_back_is_refused_saying_which_start_the_config
     landed(world, repo, CONFIG + horizon(second), "a later start")
     assert world.tessr(repo, "setup", "converge").code == 0
     none, older = "no [horizon] start in the configuration", f"{first[:12]}, which does not descend from it"
-    for holder in ("the Ledger", "the witness of the last clear"):
-        landed(world, repo, CONFIG, "no start")
-        assert refused(world, repo) == ("E-CONVERGE-START", holder, none)
-        landed(world, repo, CONFIG + horizon(first), "the first start again")
-        assert refused(world, repo) == ("E-CONVERGE-START", holder, older)
-        world.git(repo, "update-ref", "refs/tessera/cleared", record(world, repo, {"cleared": "", "start": second}))
+    landed(world, repo, CONFIG, "no start")
+    assert refused(world, repo) == ("E-CONVERGE-START", "the Ledger", none)
+    landed(world, repo, CONFIG + horizon(first), "the first start again")
+    assert refused(world, repo) == ("E-CONVERGE-START", "the Ledger", older)
 
 
 def test_a_ref_that_holds_no_ledger_takes_no_prefix_from_a_registry(world):

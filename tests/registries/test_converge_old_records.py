@@ -230,27 +230,40 @@ def test_a_mark_above_the_record_is_a_lost_ledgers_and_a_person_puts_its_head_ba
     assert old.counts("plan") == 10
 
 
-def test_a_mark_of_a_registry_that_no_line_names_is_not_covered_whatever_the_floor_counts(old):
+def test_a_mark_of_another_registry_is_dropped_where_every_prefix_it_recorded_is_counted_and_kept_where_one_is_not(old):
     # refs: AC-130
+    """No record names `ideas`. Its Ledger counted under `PLN`, whose floor is at 7; then under `QRS` too, which none counts."""
     old.purged()
-    other = dev7.commit(old.world, old.a, {"counter": "2\n", "registry": "ideas\n", "prefixes": "PLN\n"}, "Ledger ideas")
-    held = dev7.mark(old.a, "ideas", other, 2)
-    told = old.refused(REFUSED, dev7.ALLOC + "ideas", "system", "fetch")
-    assert "purge" not in told["next"] and dev7.marks(old.a)["ideas"] == held["ideas"], told
+    for prefixes, dropped in (("PLN\n", True), ("PLN\nQRS\n", False)):
+        other = dev7.commit(old.world, old.a, {"counter": "5\n", "registry": "ideas\n", "prefixes": prefixes}, "Ledger ideas")
+        held = dev7.mark(old.a, "ideas", other, 5)
+        if dropped:
+            told = old.ok("system", "fetch")
+            assert "ideas" not in told.out + told.err and "ideas" not in dev7.marks(old.a), told
+        else:
+            refused = old.refused(REFUSED, dev7.ALLOC + "ideas", "system", "fetch")
+            assert "purge" not in refused["next"] and dev7.marks(old.a)["ideas"] == held["ideas"], refused
 
 
 # -- the prefix of a record --------------------------------------------------------------------------------------------
 
-def test_a_registry_that_gave_a_number_never_takes_the_prefix_of_a_floor_and_one_that_gave_none_does(old):
+@pytest.mark.parametrize("record", ["floor", "witness"])
+def test_a_registry_that_gave_a_number_never_takes_the_prefix_of_a_record_and_one_that_gave_none_does(old, record):
     # refs: AC-130, AC-132
-    read = old.purged().read
+    ended = old.purged()
+    read, name = ended.read, PLN
+    if record == "witness":
+        name = dev7.CLEARED
+        set_ref(old.world, old.remote, PLN, None)
+        dev7.witness(old.world, old.remote, {LEDGER: ended.head}, {"PLN": 7}, read)
+        old.recorded()
     taking = HEAD + ADR.replace('"ADR"', '"PLN"')
     for start in (None, read):
         old.land(ADR.replace('"ADR"', '"PLN"'), start=start)
         before = old.held()
         for argv in (("setup", "converge"), ("mint", "adr", "Two")):
             told = old.refused("E-CONVERGE-PREFIX", "registries.adr.prefix", *argv)
-            assert PLN in told["message"] + told["found"] and told["next"] == "choose another prefix", told
+            assert name in told["message"] + told["found"] and told["next"] == "choose another prefix", told
         assert old.held() == before, taking
     old.land(ADR + declared("ideas", "IDL"))
     old.ok("setup", "converge")

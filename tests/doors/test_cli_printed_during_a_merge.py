@@ -137,9 +137,15 @@ def test_an_act_refused_there_runs_once_the_operation_has_ended(world, tmp_path,
     assert again == (f"cd {at.repo.as_posix()} && " if where else "") + "tessr " + " ".join(argv), at.story()
     end(at, how)
     ended = world.git(at.repo, "rev-parse", "HEAD")
-    ran = at.run(again)
-    assert ran.returncode == 0, at.story()
-    [then] = [text.removeprefix("next: ") for text in ran.stdout.splitlines() if text.startswith("next: ")]
+    if name == "clear":  # its question needs a terminal, which a shell of a test is not
+        at.at = at.repo
+        ran = at.tessr(*argv)
+        code, out = ran.code, ran.out
+    else:
+        ran = at.run(again)
+        code, out = ran.returncode, ran.stdout
+    assert code == 0, at.story()
+    [then] = [text.removeprefix("next: ") for text in out.splitlines() if text.startswith("next: ")]
     assert at.run(then).returncode == 0, at.story()
     assert [plain(paths) for paths in at.commits(ended)] == [plain(ACTS[name].files)], at.story()
 

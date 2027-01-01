@@ -192,6 +192,7 @@ def test_the_printed_reset_joins_a_copy_whose_number_an_earlier_reset_released(w
     s, copy = beyond(world)
     repo = s.clone("new")
     s.reset(repo, "--floor", "4", "--unknown", "released")
+    s.ok(repo, *FETCH)
     assert joining(copy) in s.ok(repo, "status").out
     s.printed(repo, f"tessr ledger reset dec --include {copy} --plan")
     s.reset(repo, "--include", copy)
