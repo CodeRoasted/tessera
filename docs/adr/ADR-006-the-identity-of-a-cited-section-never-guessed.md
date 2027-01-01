@@ -339,8 +339,8 @@ stopped for editing a section nobody cites.
     order. A commit from N on is passed over while its page holds the title of the cited section nowhere, if the page at
     the fork did not hold it either. W enters at the first page that holds it, where one section alone has it, with the
     text it had in W. Else, or where one of these pages is not read or not told, W enters at N.
-    - A commit where the document is absent, by a proof (below), is a page that holds no title. So where N has no document
-      and W enters at N, `check` asks.
+    - A commit where the document is absent, by a proof (below), is a page that holds no title: a W that enters there is
+      asked about.
     - It can ask with no need, as where the text was edited before the line was written. It drops no question but where
       another section has the same title and text. By the title alone, `tessr fix --was` moved a right line to a namesake.
   - **Which line is one of O's.** Neither its bytes nor blame can say. The repair of the row `- DEC-1.1` writes
@@ -567,8 +567,7 @@ stopped for editing a section nobody cites.
   - **Where it gives more than the merge.** The Default branch and the branch each add a row for one item, which the
     Default branch moved: `- DEC-1.2` there, and `- DEC-1.1` here. The merge holds both rows, and the branch cannot tell
     its own, as it was or as repaired, so `check` asks about the row `- DEC-1.1` (above). Told O, the row `- DEC-1.1` is
-    O's by its place among the rows that the rewritten commits brought, and is repaired. The tip is one more thing that
-    git says, so neither answer changes. The told check can ask about a right row, but it writes no
+    O's by its place among the rows that the rewritten commits brought, and is repaired. The told check can ask about a right row, but it writes no
     other Address there.
   - **What a finding found can differ.** The rebase meets each commit of N alone, the merge all at once, so the `found`
     of a finding can differ from the merge's. Its code and its expected value are the same, but for a row that one of the
