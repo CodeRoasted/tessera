@@ -220,6 +220,24 @@ def test_a_relink_is_offered_only_where_the_document_is_gone_and_the_file_at_the
     assert (f"tessr relink DEC-1 {PLACE}" in line) is not held, line
 
 
+@pytest.mark.parametrize("landed", ("the document gone", "the new path, then the document gone"))
+def test_another_document_where_the_lost_one_stood_gets_no_number(world, landed):
+    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    """`main` lost the Entry's document. A later file at the path where it stood is refused under the same path
+    (`E-ENTRY-UNREGISTERED`), and a new storage path in the same commit, or landed before, hides nothing of it."""
+    work = Branch(world, ALPHA, {WAS: TEXTS[OWN]}, (WAS,))
+    if landed != "the document gone":
+        work.configure(UP).past_the_hook()
+        work.land()
+        work.branch()
+    work.put({WAS: None}).past_the_hook()
+    work.land()
+    work.branch()
+    found = work.configure(UP).put({WAS: TEXTS[OTHER]}).check()
+    assert found.code == 1 and found.errors, found.said
+    assert WAS not in world.tessr(work.repo, "resolve", "DEC-1").out
+
+
 @pytest.mark.parametrize("text", (OWN, EDITED))
 def test_the_document_moved_over_another_keeps_its_number(world, text):
     # refs: AC-draft-2b4b1f-4, ADR-5.2
@@ -228,6 +246,43 @@ def test_the_document_moved_over_another_keeps_its_number(world, text):
     assert work.configure(UP).put({PLACE: TEXTS[text]}).check().errors == []
     assert (work.commit()[0], leads_to(work)) == (0, PLACE)
     assert TEXTS[text].splitlines()[-1] in work.run("brief", "DEC-1")
+
+
+@pytest.mark.parametrize("first", ("the title", "the path"))
+def test_a_document_under_the_title_that_landed_last_is_the_entrys_at_its_new_place(world, first):
+    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    """The document is retitled and its storage moves, in two landings: whichever comes first, the number follows it."""
+    work = Branch(world, ALPHA, {WAS: TEXTS[OWN]}, (WAS,))
+
+    def moved(text: str) -> None:
+        work.git("mv", WAS, PLACE)
+        work.configure(UP).put({PLACE: text})
+
+    later = TEXTS[RETITLED] + "\nA line more.\n"
+    steps = [lambda: work.put({WAS: TEXTS[RETITLED]}), lambda: moved(later)] if first == "the title" else \
+        [lambda: moved(TEXTS[OWN]), lambda: work.put({PLACE: later})]
+    for step in steps:
+        step()
+        found = work.check()
+        assert (found.code, found.errors) == (0, []), found.said
+        assert work.commit()[0] == 0
+        work.land()
+        work.branch()
+    assert leads_to(work) == PLACE
+
+
+def test_a_path_that_comes_back_gives_no_number_to_what_took_the_first_place(world):
+    # refs: AC-draft-2b4b1f-4, ADR-5.2
+    """The new path's place held the Entry's own document once, before an earlier move: that says nothing of the file there."""
+    work = Branch(world, UP, {PLACE: TEXTS[OWN]}, (PLACE,))
+    (work.repo / WAS).parent.mkdir()
+    work.git("mv", PLACE, WAS)
+    assert work.configure(ALPHA).commit()[0] == 0
+    work.land()
+    work.branch()
+    found = work.configure(UP).put({PLACE: TEXTS[OTHER]}).check()
+    assert found.errors == [("E-ENTRY-UNREGISTERED", PLACE)], found.said
+    assert leads_to(work) == WAS
 
 
 def test_a_path_that_holds_neither_place_leaves_the_entry_unbound(world):

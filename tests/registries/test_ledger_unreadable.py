@@ -16,7 +16,7 @@ import pytest
 
 from support.restore import hand_commit
 from support.view import ok
-from support.world import run_bounded
+from support.world import run_bounded, write_lf
 from tessr.config.config import SCHEMA_VERSION
 
 REGISTRIES = f"schema = {SCHEMA_VERSION}\n" + """\
@@ -140,3 +140,19 @@ def test_ac449_a_counter_the_head_states_above_every_other_witness_sets_the_floo
     assert ok(world.tessr(a, "ledger", "reset", "decisions", "--confirm", "decisions", "--digest", planned["digest"]),
               "apply")
     assert ok(world.tessr(a, "mint", "decisions", "Three", "--json"), "mint").json()["id"] == "DEC-10"
+
+
+@pytest.mark.parametrize("kind", ["garbage", "no granted"])
+def test_ac449_removing_the_registry_of_an_unreadable_ledger_is_refused_in_every_tree(world, kind):
+    """With a Ledger that reads, `E-CONVERGE-REMOVED` keeps the active numbers: with one that does not, the refusal says so,
+    and the removal passes nowhere."""
+    remote, *_ = fixture(world, kind)
+    repo = world.clone(remote, "fresh")
+    config = (repo / ".tessera/registries.toml").read_text("utf-8")
+    kept = config[:config.index("[registries.decisions]")] + config[config.index("[registries.notes]"):]
+    write_lf(repo / ".tessera/registries.toml", kept)
+    world.git(repo, "add", "-A")
+    for argv in (("check",), ("check", "--tree", "staged"), ("check", "--changed")):
+        regression(world.tessr(repo, *argv, "--json"), " ".join(argv))
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "the Registry removed")
+    regression(world.tessr(repo, "check", "--tree", "HEAD", "--json"), "check --tree HEAD")
