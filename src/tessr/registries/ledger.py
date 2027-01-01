@@ -1227,7 +1227,7 @@ _OWNED: dict[tuple[str, str], frozenset[str]] = {}
 
 def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     """The prefixes the ledger whose head is `head` owns (ADR-1.2): each that is the last line of its `prefixes` file
-    at a commit of its first-parent chain whose `op` first records a number, minted or adopted; a number recorded
+    at a commit of its first-parent chain where a number is held, minted or adopted there or before; a number recorded
     before the ledger records any prefix counts under the first prefix it records, and one that the act that gave it released
     makes no owner. Ownership is history: a head's answer in one object view never changes, so each is walked once per
     process."""
@@ -1236,19 +1236,22 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
         return _OWNED[slot]
     commits = git.check("rev-list", "--first-parent", "--reverse", head).text.split()
     found = git.read_paths([f"{commit}:{name}" for commit in commits for name in ("prefixes", "op")])
-    under: dict[str, str | None] = {}
+    since: dict[str, int] = {}
+    declared: list[str | None] = []
     first: str | None = None
-    for commit in commits:
+    for at, commit in enumerate(commits):
         prefixes = [line for line in (found[f"{commit}:prefixes"] or b"").decode("utf-8", "replace").splitlines() if line]
         first = first or next(iter(prefixes), None)
+        declared.append(prefixes[-1] if prefixes else None)
         ops = (found[f"{commit}:op"] or b"").decode("utf-8", "replace").splitlines()
         reset = bool(ops) and ops[0].startswith("reset ")
         for verb, _, rest in (line.partition(" ") for line in ops):
             if verb == "release" and not reset:
-                under.pop(rest, None)
+                since.pop(rest, None)
             for number in rest.split(" ")[:1] if verb == "mint" else rest.split() if verb == "adopt" else ():
-                under.setdefault(number, prefixes[-1] if prefixes else None)
-    answer = frozenset({prefix or first for prefix in under.values()} - {None})
+                since.setdefault(number, at)
+    held = declared[min(since.values(), default=len(commits)):]
+    answer = frozenset({prefix or first for prefix in held} - {None})
     if not failed():
         if len(_OWNED) >= _RECORDED_KEPT:
             _OWNED.clear()
