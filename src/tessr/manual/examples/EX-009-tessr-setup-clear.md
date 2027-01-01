@@ -17,17 +17,21 @@ git push -q origin main
 tessr init > /dev/null
 ```
 
-## 2. See what clearing Tessera would remove, and the digest that confirms it
+## 2. See what clearing Tessera would remove
 
 ```console
 $ tessr setup clear --plan
 clear acme (remote origin)
-reads 1bf37a791c2320decbbfd2d470b39b868f502394 on the default branch main
 delete .tessera/registries.toml
 delete .git/hooks/pre-commit, which tessr setup hooks wrote
 delete .git/hooks/pre-merge-commit, which tessr setup hooks wrote
 delete .git/hooks/post-merge, which tessr setup hooks wrote
 delete .git/hooks/post-rewrite, which tessr setup hooks wrote
-digest dbd36aee2c58ceff
-after main declares no registry: delete refs/tessera/alloc/decisions at 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e on origin
+remove remote.origin.fetch +refs/tessera/alloc/*:refs/tessera/fetched/origin/*, which tessr setup hooks wrote
+remove remote.origin.fetch +refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*, which tessr setup hooks wrote
+remove remote.origin.fetch +refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*, which tessr setup hooks wrote
+remove remote.origin.fetch +refs/tessera/cleared*:refs/tessera/fetched-cleared/origin*, which tessr setup hooks wrote
+delete .git/tessera/, once the engine stops
+delete refs/tessera/fetched/origin/decisions at 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e
+kept: the ledgers of decisions on origin, so an installation later goes on counting
 ```

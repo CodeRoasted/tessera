@@ -2664,9 +2664,9 @@ by that configuration, each Registry as its creation would adopt it. They write 
 `tessr: notice[config]: the default branch holds no configuration, and this tree declares the first one: land it`, then
 the landing that remains.
 
-A tree that installs Tessera again after a clear is judged first against the start a reinstall's draft takes. That start
-is your clone's view of the clear's witness, else the newest `[horizon] start` your Default branch's history declares. A
-tree that does not descend from it is refused `E-CHECK-START`, `next: tessr fix` (UG-18.6).
+A tree that installs Tessera again after a clear is judged first against the newest `[horizon] start` that your Default
+branch's history declares. A tree that does not descend from it is refused `E-CHECK-START`, `next: tessr fix`
+(UG-18.6).
 
 The editor keeps answering nothing until the configuration lands (UG-5.3).
 

@@ -236,8 +236,7 @@ KEPT_STATE_READS = frozenset({("POST", "/v1/find"), ("POST", "/v1/brief"), ("POS
 LEDGER_WRITES = frozenset({"/v1/mint", "/v1/adopt", "/v1/retire", "/v1/relink", "/v1/sync", "/v1/draft/stop", "/v1/init",
                            "/v1/converge", "/v1/reset", "/v1/restore"})
 """The paths of the side effects that write a Ledger. `tessr status` reads each Ledger as last fetched, so what one of
-these wrote on the remote may show there only after a fetch. `/v1/clear` is none: it deletes the Ledgers once the
-configuration is gone, and neither `tessr status` nor the fetch reads a clone without one."""
+these wrote on the remote may show there only after a fetch. `/v1/clear` is none: it keeps every Ledger."""
 NATIVE_PARTS = ("command", "search", "hint")
 """The routines a native part may do (ADR-3.2.1), in the order the engine's status names them."""
 

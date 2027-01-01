@@ -653,7 +653,7 @@ CATALOG: dict[str, Code] = {
     "E-REWRITE-DIRTY": Code(
         EXIT_REFUSED,
         (
-         "tessr registry move, registry migrate or the first run of setup clear would write a file that has an "
+         "tessr registry move, registry migrate or setup clear would write a file that has an "
          "uncommitted change or that git is told to skip, or stage files during a merge, a rebase or another git "
          "operation, whose commit would take them. Nothing is written; do what the next: line says, then run it "
          "again."),
@@ -1203,11 +1203,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide/018-recovery-and-leaving.md#5-the-horizon"),
     "E-CLEAR-CONFIRM": Code(
         EXIT_REFUSED,
-        "tessr setup clear was applied without the project's name typed, with another name, or without the plan's digest.",
-        "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
-    "E-CLEAR-MOVED": Code(
-        EXIT_REFUSED,
-        "tessr setup clear was applied with a digest other than the plan computed again now, or a ref or the default branch moved before the clear landed. Nothing was deleted. Read the new plan and confirm again.",
+        "Nobody answered y to the question of tessr setup clear, so it wrote nothing. Read its plan, then run it at a terminal.",
         "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
     "E-KB-POLICY": Code(
         EXIT_REFUSED,

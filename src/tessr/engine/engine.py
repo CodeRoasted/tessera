@@ -1197,7 +1197,7 @@ def _session_fetch(engine: Engine, remote: str) -> bool:
 
 
 WRITE_LEDGERS = frozenset({"/v1/mint", "/v1/adopt", "/v1/retire", "/v1/sync", "/v1/converge", "/v1/draft/stop", "/v1/reset",
-                           "/v1/restore", "/v1/clear"})
+                           "/v1/restore"})
 """The acts that write a Ledger, refused in a clone whose place a copy took before they judge anything (ADR-3.2.2)."""
 
 FIND = ("POST", "/v1/find")

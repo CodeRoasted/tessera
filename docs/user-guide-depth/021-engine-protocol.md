@@ -827,7 +827,7 @@ Nothing is committed, staged or written to a Ledger.
 ### 14.6. `POST /v1/reset`, `POST /v1/restore` and `POST /v1/clear`
 
 `/v1/reset` takes `{"registry", "plan": bool, "include": [sha…], "floor"?, "unknown"?, "confirm"?, "digest"?}`. It
-answers the plan, or the applied reset (UGD-18). The plan's `"read"`, as a clear's, is the commit of the
+answers the plan, or the applied reset (UGD-18). The plan's `"read"` is the commit of the
 Default branch it read. Its `"kept_by_path"` holds one `{"id", "number", "path"}` for each number that only its file's
 path states. Its `"kept_twice"`, absent when there is none, holds one `{"id", "number", "path", "titles"}` for each
 number that two histories gave under different titles at one path.
@@ -840,8 +840,10 @@ number that two histories gave under different titles at one path.
   (UGD-3);
 - with `now`, the applied restore (`ledger`, `entry`, `names`) (UG-18.4).
 
-`/v1/clear` takes `{"plan": bool, "confirm"?, "digest"?}`. It answers the plan (its phase, the files, blocks, hooks and
-refs each part removes, the digest), or the applied clear (what it removed, `undo`, its way back, and `next`) (UG-18.6).
+`/v1/clear` takes `{"plan": bool, "question"?: true, "confirm"?: bool}`. `question` says that the plan is shown before
+the question of a run, which is then refused as the run is. `confirm` says that a person answered `y`. It answers the
+plan (the files, blocks, hooks, fetch lines and refs it removes, `ledgers`, the keys it keeps), or the applied clear
+(what it removed, `undo`, its way back, and `next`) (UG-18.6).
 
 ### 14.7. `POST /v1/detect` and `POST /v1/declare`
 

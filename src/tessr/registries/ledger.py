@@ -1763,16 +1763,6 @@ def build_cleared(git: Git, deleted: tuple[tuple[str, str], ...], start: str | N
     return _build(git, files, (parent,) if parent else (), "Clear Tessera\n")
 
 
-def merged_counters(earlier: Cleared | None, recorded: dict[str, int], read: str) -> tuple[tuple[str, int, str], ...]:
-    """The `counters` lines of a new witness (ADR-13.2): each line of `earlier` carried, and each prefix of `recorded`
-    rewritten with the commit `read` and a counter that never decreases below the line it replaces."""
-    lines = {prefix: (counter, commit) for prefix, counter, commit in (earlier.counters if earlier is not None else ())}
-    for prefix, counter in recorded.items():
-        kept = lines.get(prefix, (0, read))[0]
-        lines[prefix] = (max(kept, counter), read)
-    return tuple((prefix, counter, commit) for prefix, (counter, commit) in lines.items())
-
-
 @_or_none
 def read_cleared(git: Git, commit: str) -> Cleared | None:
     """The witness at `commit`, or None when `commit` is not a witness commit: a malformed line of its `cleared`,

@@ -618,10 +618,8 @@ Read this section when a plan surprises you.
 
 ## 14. When git stops the undo of a clear
 
-Each run of `tessr setup clear` prints a line that undoes it, beginning `if this clear was a mistake`. Where git stops
-that line, no work is lost.
-
-The first run's line puts the files back with `git apply`:
+`tessr setup clear` prints a line that undoes it, beginning `if this clear was a mistake`. Where git stops that line, no
+work is lost. The line puts the files back with `git apply`:
 
 - **git refuses it whole.** You edited one of its files since, and nothing changed. Take that edit out, keeping a copy,
   then run the line again.
@@ -631,11 +629,3 @@ The first run's line puts the files back with `git apply`:
   2. Run the line with `--cached` in place of `--index`.
   3. Run `git checkout-index -- <each file of the line>`, which writes the missing files. It says `already exists` of
      each other one, and writes over none.
-
-The second run's line pushes the ledgers back, then reverts the clear on your Default branch. Run it there, up to date
-and with nothing uncommitted:
-
-- **`git revert` refuses to start.** Commit your changes, or finish the merge or the rebase under way, then run the line
-  again.
-- **`git revert` stops on a conflict.** Resolve it, then run `git revert --continue` and push that branch. Do not run
-  the line again: its revert would find nothing left to do.

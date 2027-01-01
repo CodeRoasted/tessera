@@ -4,13 +4,13 @@ For whoever removes Tessera from a clone, a repository or a machine, and wants t
 
 ## 1. How do I remove Tessera from my repository?
 
-One command removes what Tessera installed: the configuration, the files written for agents, the hooks, and every Ledger on your remote. It is a red button: read its plan, apply it with the project's name typed, then commit and push what it staged.
+One command removes what Tessera installed: the configuration, the files written for agents and the hooks. Read its plan, run it without `--plan`, answer `y`, then commit and push what it staged. The ledgers stay on your remote.
 
 ```sh
 tessr setup clear --plan
 ```
 
-See: [removing Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [clearing Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [seeing what clearing Tessera would remove](../examples/EX-009-tessr-setup-clear.md#2-see-what-clearing-tessera-would-remove-and-the-digest-that-confirms-it), [what every red button asks of you](../../../../docs/user-guide/018-recovery-and-leaving.md#1-what-every-red-button-asks).
+See: [removing Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [clearing Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [seeing what clearing Tessera would remove](../examples/EX-009-tessr-setup-clear.md#2-see-what-clearing-tessera-would-remove).
 
 ## 2. What happens to my documents, and to the ids written in them?
 
@@ -20,7 +20,7 @@ See: [what stays when you remove Tessera](../../../../docs/user-guide/018-recove
 
 ## 3. What does a clear leave for me to remove?
 
-It leaves what it did not write, and what is not in your clone: lines you edited in the agents' files, each colleague's own hooks, the Claude Code plugin where it was loaded, your CI workflow, and the program. On your remote it leaves a ref that records what it removed, and the ref of the repository's fingerprint, if `tessr system identity` created it.
+It leaves what it did not write, and what is not in your clone: lines you edited in the agents' files, each colleague's own hooks, the Claude Code plugin where it was loaded, your CI workflow, and the program. On your remote it leaves the ledgers, and the ref of the repository's fingerprint, if `tessr system identity` created it.
 
 See: [clearing Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [what stays when you remove Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera).
 
@@ -42,7 +42,7 @@ See: [the first hour, to back out](../../../../docs/user-guide/001-start-here.md
 
 ## 6. I want Tessera off in my clone only
 
-Remove your hooks, and close the MCP door there if an agent uses it. Do not run a clear: it stages the removal of Tessera for the whole team, and the team's ledgers wait to be deleted once that commit lands.
+Remove your hooks, and close the MCP door there if an agent uses it. Do not run a clear: it stages the removal of Tessera for the whole team.
 
 See: [the first hour, to back out](../../../../docs/user-guide/001-start-here.md), [closing the door at once](../../../../docs/user-guide/006-your-agent.md#5-cutting-an-agents-access), [what your clone keeps to itself](../../../../docs/user-guide-depth/015-configuration-keys.md).
 
@@ -60,15 +60,15 @@ See: [what setup agents writes](../../../../docs/user-guide/006-your-agent.md), 
 
 ## 9. Are the ledgers removed from my remote too?
 
-A clear removes them. Removing one Registry from the configuration does not: its Ledger stays on the remote.
+No. No command deletes a Ledger, so an installation later goes on counting. A person can delete one with git: the guide says what it costs.
 
-See: [clearing Tessera, and what it removes](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [why its Ledger stays](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand).
+See: [clearing Tessera, and what it removes](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [deleting a Ledger by hand](../../../../docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand).
 
 ## 10. I removed Tessera and want to come back. Do I keep my numbers?
 
-Mostly. A new setup rebuilds each Ledger from the files your Default branch ever held, so every number a file stated is taken again. It does not rebuild what no file states: retirements, successors, your declared names. A number whose file never reached your Default branch stays taken too: once the file lands, adopt it under that number.
+Yes, and your retirements, successors and declared names with them. Put back the files of `.tessera` as they stood before the clear, with `git revert` of its commit. Once you land them, each Registry goes on counting.
 
-See: [clearing Tessera, and what a clear frees](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [which existing files a new Ledger adopts](../../../../docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there).
+See: [clearing Tessera, and coming back](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera).
 
 ## 11. How do I remove the CI check?
 
@@ -84,7 +84,7 @@ See: [uninstalling tessr, and what it leaves](../../../../docs/user-guide/001-st
 
 ## 13. I do not want to leave: I want to start Tessera over
 
-For one Registry whose numbers went wrong, a reset starts its bindings over. For everything, clear Tessera and set it up again: the numbers your files state are kept.
+For one Registry whose numbers went wrong, a reset starts its bindings over. No command starts them all over: a clear keeps the ledgers, and an installation goes on from them. To start at 1, declare another Registry, with another key and another prefix.
 
 ```sh
 tessr ledger reset <registry> --plan

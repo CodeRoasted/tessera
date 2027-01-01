@@ -170,6 +170,15 @@ def is_terminal(stream: Any) -> bool:
     return bool(kernel32.GetConsoleMode(msvcrt.get_osfhandle(stream.fileno()), ctypes.byref(mode)))
 
 
+def forget_all_but_marks(folder: Path) -> None:
+    """Delete everything under `folder`, a clone's runtime state, but its High-water marks, which the Ledgers outlive."""
+    for path in folder.iterdir():
+        if path.is_dir() and not path.is_symlink():
+            remove_tree(path)
+        elif path.name != HIGH_WATER_FILE:
+            remove(path)
+
+
 def remove_tree(path: Path | str, quiet: bool = False) -> None:
     """The directory `path` deleted with everything under it, retried as `_retried` says. On Windows a read-only file
     cannot be deleted (`PermissionError [WinError 5]`), and git writes its pack files and loose objects read-only, so

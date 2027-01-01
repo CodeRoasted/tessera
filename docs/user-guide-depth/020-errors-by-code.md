@@ -207,7 +207,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | Code | When | Exit |
 |---|---|---|
 | `E-MIGRATE-FORM` | unsupported form pair, a generated label over 32 characters, a heading at level 6 that the migration to a File registry would move down, or the Global registry's key, a Registry with no form migration (UGD-16.2) | 1 |
-| `E-REWRITE-DIRTY` | `registry move`, `registry migrate` or the first run of `setup clear`, `--plan` included, would write, move or stage a file that has an uncommitted change, staged, unstaged or untracked, or that is marked `--assume-unchanged` or `--skip-worktree`, or would stage files while a git operation is under way; nothing is written (UG-16.3, UG-16.2); its `next:` says what to do first, for `registry migrate` a commit that leaves out `.tessera/registries.toml`, then names the command again | 1 |
+| `E-REWRITE-DIRTY` | `registry move`, `registry migrate` or `setup clear`, `--plan` included, would write, move or stage a file that has an uncommitted change, staged, unstaged or untracked, or that is marked `--assume-unchanged` or `--skip-worktree`, or would stage files while a git operation is under way; nothing is written (UG-16.3, UG-16.2); its `next:` says what to do first, for `registry migrate` a commit that leaves out `.tessera/registries.toml`, then names the command again | 1 |
 | `E-MIGRATE-STATE` | Registry holds unbound entries or unregistered candidates (for `registry move`, a tracked unregistered candidate; an untracked one is listed, UG-16.2), or, for `registry migrate`, the working tree declares it under another prefix than the default branch | 1 |
 | `E-MIGRATE-ORPHAN` | a Citation's node has no Address under the target form (UG-16.3) | 1 |
 | `E-MIGRATE-TARGET` | `registry move` or migrate pair 3 would write to a path that already holds a file, tracked or untracked, or two entries render one path (UGD-7.1, UG-16.2) | 1 |
@@ -331,8 +331,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | `E-RESTORE-STATE` | `ledger restore` of an active Entry or name, of a number or a name the Ledger never recorded, of a Released or a removed number, or of a Global entry whose retirement retired no name; `ledger restore --now` while the working tree drafts an act on what it returns (UG-9.6) | 1 |
 | `E-RESTORE-UNBOUND` | `ledger restore` of a numbered Entry whose document the Default branch, just fetched, holds neither at its recorded path nor at a path it followed; `next:` the commit that puts the file back, in words where work of yours stands at that path, its landing, then the plan again (UG-9.6) | 1 |
 | `E-RESTORE-TREE` | `ledger restore` of a name, or of a Global entry, that the working tree declares no row of; `next:` put the row back, then the plan again (UG-9.6) | 1 |
-| `E-CLEAR-CONFIRM` | `tessr setup clear` applied without the project's name typed, with another name, or without `--digest` (UG-18.6) | 1 |
-| `E-CLEAR-MOVED` | `tessr setup clear` applied with a digest other than the recomputed plan's, or a ref or the Default branch moved before the push (UG-18.1, UG-18.6) | 1 |
+| `E-CLEAR-CONFIRM` | `tessr setup clear` with any other answer than `y` to its question, or with no terminal to ask at (UG-18.6) | 1 |
 
 ### 3.12. The knowledge base
 
