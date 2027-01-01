@@ -1435,5 +1435,5 @@ stopped for editing a section nobody cites.
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge
 - AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
 - AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run
-- AC-draft-fab8ce-1 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
-- AC-draft-fab8ce-2 — One answer serves one question
+- AC-686 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
+- AC-687 — One answer serves one question

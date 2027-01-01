@@ -19995,7 +19995,7 @@ A clause marked `not built` is the job that runs the model.
   `found-*.cfg` ends with the violation it states.
 - It starts no process, and takes less than 60 s without the model.
 
-## AC-draft-fab8ce-1 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
+## AC-686 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
 
 `main` and `work` part at a commit whose `notes.md` cites `DEC-1.1`, "Alpha.". `main` gives that item another title and is
 landed with the question: `tessr check --tree HEAD` exits 1 there. Each side also writes `same.md`, so a merge stops on that
@@ -20016,7 +20016,7 @@ conflict, which is solved and staged. The hooks that `tessr setup hooks` writes 
   commits a side to 20, the calls of functions that a first `tessr check --tree staged` of the merge in progress makes grow as
   much for 10 citing lines as for 40, to a tenth of the calls of the smallest check. So it is once the merge is committed.
 
-## AC-draft-fab8ce-2 — One answer serves one question
+## AC-687 — One answer serves one question
 
 `old.md` cites `DEC-1.1`, the item "Alpha." A commit puts "New." in its place, past the hook. The next one puts another item
 "Alpha." there, and adds `new.md`, which cites it. A third gives that item the title "Red." `tessr check --tree HEAD` asks

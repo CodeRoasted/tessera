@@ -128,7 +128,7 @@ def test_ac125_confirm_re_affirms_it_with_a_moves_line_and_no_ledger_commit_and_
 
 
 def test_two_lines_older_than_the_readable_history_are_two_questions(world):
-    # refs: AC-draft-fab8ce-2, AC-125
+    # refs: AC-687, AC-125
     """SPEC-1.2 was "Errors" for NOTES.md, then "Limits" for LATER.md, both before the boundary: one answer would settle both."""
     repo = world.repo("repo")
     write_lf(repo / ".tessera/registries.toml", SCHEMA_8_REGISTRIES)

@@ -192,7 +192,7 @@ KNOWN_BY = {"nothing": lambda asked: 0, "its title": lambda asked: asked.title, 
     pytest.param(("note",), 1, 5, 573_399, {"nothing", "its title"}, id="texts that differ, 5 acts", marks=NIGHT),
     pytest.param(("note", "insert"), 1, 4, 223_346, {"nothing", "its title"}, id="a section put above, 4 acts", marks=NIGHT)])
 def test_one_answer_never_silences_the_other_of_two_citations_on_a_section_it_did_not_mean(kinds, text, acts, states, fail):
-    # refs: AC-draft-fab8ce-2, ADR-6.2
+    # refs: AC-687, ADR-6.2
     """A question is known by its change and by the commit that wrote the line where the page's own line does not hold it: one
     answer ends each Citation that one question asks about. Known by less, an answer makes one silent and wrong."""
     bounds, count, met, wrong = Bounds(("cited",), (1, 2), kinds, acts, acts + 2, branches=True), 0, set(), set()

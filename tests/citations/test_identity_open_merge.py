@@ -1,4 +1,4 @@
-"""AC-draft-fab8ce-1 and -2: a merge in progress is finished by the answer given in it, and its check reads no more history than its
+"""AC-686 and -2: a merge in progress is finished by the answer given in it, and its check reads no more history than its
 commit's; one answer serves one question. Which answers count, and which questions are one, is enumerated in
 `test_identity_title_model_steps.py` and `test_identity_title_every_case.py`; here are git, the hook, the commands and the price, a
 count of calls of the product's functions, the same on every machine and under every load."""
@@ -70,7 +70,7 @@ def merging(world, lines: int, commits: int) -> Scene:
 
 
 def test_a_longer_history_costs_the_check_of_a_merge_no_more_for_many_citing_lines_than_for_few(world):
-    # refs: AC-draft-fab8ce-1, ADR-6.2
+    # refs: AC-686, ADR-6.2
     counts = {(lines, commits): calls(merging(world, lines, commits)) for lines in (FEW, MANY) for commits in (SHORT, LONG)}
     few, many = (counts[lines, LONG] - counts[lines, SHORT] for lines in (FEW, MANY))
     assert many - few <= counts[FEW, SHORT] // TENTH, (
@@ -110,7 +110,7 @@ def verdict(scene: Scene) -> list[str]:
     ids=["confirmed on work", "renumbered on work", "confirmed on main"])
 def test_the_answer_that_a_merge_in_progress_asks_for_ends_it_and_outlives_its_landing(world, tmp_path, onto, other, items, told,
                                                                                        answer):
-    # refs: AC-draft-fab8ce-1, ADR-6.2, RUL-167.2
+    # refs: AC-686, ADR-6.2, RUL-167.2
     """`main` was landed with the question, past the hook."""
     scene, env = Scene(world, BEFORE), {**world.env, **shim(tmp_path)}
     scene.git("branch", "work")
@@ -149,7 +149,7 @@ def test_the_answer_that_a_merge_in_progress_asks_for_ends_it_and_outlives_its_l
 
 
 def test_a_merge_s_own_answer_is_written_once_more_than_its_two_sides_hold_it_together(world, tmp_path):
-    # refs: AC-draft-fab8ce-1, ADR-6.2
+    # refs: AC-686, ADR-6.2
     scene, env = Scene(world, BEFORE), {**world.env, **shim(tmp_path)}
 
     def retitled(*items: str, answered: bool = True) -> None:
@@ -208,7 +208,7 @@ def asked_twice(world, second: str = ALPHA) -> tuple[Scene, str, str]:
 
 @pytest.mark.parametrize("second", [ALPHA, NEW], ids=["a title that came back", "the title that the first change gave"])
 def test_two_questions_of_one_address_are_answered_on_each_line(world, second):
-    # refs: AC-draft-fab8ce-2, ADR-6.2
+    # refs: AC-687, ADR-6.2
     scene, first, last = asked_twice(world, second)
     found = {one.file: one for one in scene.found("HEAD")}
     assert {name: one.code for name, one in found.items()} == {"old.md": ASKED, "new.md": ASKED}
@@ -222,7 +222,7 @@ def test_two_questions_of_one_address_are_answered_on_each_line(world, second):
 
 @pytest.mark.parametrize("answer", ["on the line", "by the command"])
 def test_two_questions_that_a_merge_in_progress_brings_end_in_its_commit(world, tmp_path, answer):
-    # refs: AC-draft-fab8ce-2, ADR-6.2
+    # refs: AC-687, ADR-6.2
     scene, _, _ = asked_twice(world)
     scene.git("switch", "-q", "work")
     scene.write("same.md", "work.\n")
@@ -243,7 +243,7 @@ def test_two_questions_that_a_merge_in_progress_brings_end_in_its_commit(world, 
 
 @pytest.mark.parametrize("onto", ["main alone", "main that merged it before", "work", "main"])
 def test_one_section_cited_many_times_is_one_question_unless_a_line_enters_by_a_merge(world, onto):
-    # refs: AC-draft-fab8ce-2, ADR-6.2
+    # refs: AC-687, ADR-6.2
     scene = Scene(world, {"old.md": f"Old {at(1)}.\n", "same.md": "Before.\n"})
     for name in ("new", "third"):
         scene.write(f"{name}.md", f"The {name} {at(1)}.\n")
@@ -271,7 +271,7 @@ def test_one_section_cited_many_times_is_one_question_unless_a_line_enters_by_a_
 
 
 def test_the_index_and_the_working_tree_ask_two_questions(world):
-    # refs: AC-draft-fab8ce-2, ADR-6.2
+    # refs: AC-687, ADR-6.2
     """Both are "your change". The index leaves the first section no title it had; the working tree, the second, moved there."""
     scene = Scene(world, {"new.md": f"The second {at(2)}.\n", "old.md": f"The first {at(1)}.\n"})
     scene.items(BETA, GAMMA)
@@ -281,7 +281,7 @@ def test_the_index_and_the_working_tree_ask_two_questions(world):
 
 
 def test_lines_older_than_the_page_s_own_history_are_asked_from_the_version_of_each(world):
-    # refs: AC-draft-fab8ce-2, ADR-6.2
+    # refs: AC-687, ADR-6.2
     """The document is moved and rewritten in one commit, and relinked: both lines are asked about from before its first version."""
     scene = Scene(world, {"old.md": f"Old {at(1)}.\n"})
     scene.items(NEW, BETA, GAMMA)
