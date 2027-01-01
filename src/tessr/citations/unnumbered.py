@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from functools import cached_property
 from typing import Any
 
 from ..config import exclusion, judging
@@ -15,7 +16,7 @@ from ..foundation import deal, toml
 from ..foundation.errors import ASKS_OF_ALL, ASKS_OF_ONE, Diagnostic, adoption, file_in_next, in_next, key_in_next
 from ..foundation.gitio import Git
 from ..foundation.landing import after_fetch
-from ..registries.adoption import storage_changes, unread_next
+from ..registries.adoption import served, storage_changes, unread_next
 from ..registries.entries import Judgement
 from ..registries.index import DerivedIndex
 from ..registries.trees import CommitTree, Tree
@@ -82,59 +83,86 @@ def added(state: DesiredState, compared: Compared | None, registry: Registry, me
 
 
 @dataclass(frozen=True)
-class _Asking:
-    """What the lines of one Registry's files say: `text` its configuration, `standing` each document that it reads with
-    whether it is an Entry's, final or Provisional, `landed` the Registry as the Default branch declares it, None where it
-    declares none, and `moves` whether what the Default branch says of its storage keeps an adoption waiting
-    (`storage_changes`)."""
+class Asking:
+    """What the lines of the candidates of `judgement`, one Registry's, say under the configuration `state`: `landed` is that of
+    the Default branch, None where nothing reads it."""
 
-    registry: Registry
-    text: str
-    standing: dict[str, bool]
-    landed: Registry | None
-    moves: bool
-    remote: str
+    state: DesiredState
+    landed: DesiredState | None
+    judgement: Judgement
+
+    @property
+    def registry(self) -> Registry:
+        return self.judgement.registry
 
     @property
     def record(self) -> str:
         return f"of {key_in_next(self.registry.key)}"
 
+    @cached_property
+    def standing(self) -> dict[str, bool]:
+        """Each document that the Registry reads, with whether it is an Entry's, final or Provisional."""
+        registry, entries = self.registry, self.judgement.entries.values()
+        drafts = [] if registry.is_file else [member for member in self.judgement.tree.files(registry.path)
+                                              if registry.contains(member) and registry.draft_of(member) is not None]
+        return {**dict.fromkeys(self.judgement.candidates, False), **dict.fromkeys(drafts, True),
+                **{entry.path: True for entry in entries if entry.resolves and entry.path}}
+
+    @cached_property
+    def moves(self) -> bool:
+        """Whether the Default branch declares no such Registry, or places it otherwise (`storage_changes`)."""
+        if self.landed is None or self.registry.key not in self.landed.registries:
+            return True
+        return self.landed is not self.state and bool(storage_changes(
+            toml.loads(self.landed.text), toml.loads(self.state.text), [self.registry.key]))
+
     def excluded(self, members: Sequence[str]) -> str:
         rows = self.registry.rows
         if not self.registry.is_file:
-            return exclusion.words(self.text, self.registry.key, list(members), self.standing)
+            return exclusion.words(self.state.text, self.registry.key, list(members), self.standing)
         if rows.on == HEADING:
             return f"write it with no level {rows.level} heading"
         return f"move it to a table without the column {in_next(rows.column, 'that the declaration names', quotes=True)}"
 
-    def adopted(self, members: Sequence[str], refused: bool) -> tuple[str, str]:
-        """What stands between "a record" and the adoption, and the adoption of `members`: what it waits for."""
+    def adopted(self, asks: str, members: Sequence[str], refused: bool) -> str:
+        """The adoption of `members`, where `asks` holds: after what it waits for, while the Default branch does not declare
+        the storage that takes them (`E-ADOPT-CONFIG`, ADR-26.2.21)."""
         plan = adoption(*members) if len(members) <= NAMED_AT_MOST else adoption(self.registry.path)
-        if refused and self.moves:
-            it = file_in_next(members[0]) if len(members) == 1 else "them"
-            back = "it" if len(members) == 1 else "them"
-            return f", land the change of registries.{key_in_next(self.registry.key)}.storage without {it}, then add {back} back", \
-                after_fetch(self.remote, plan)
-        waits = not refused and (self.moves or not self.registry.is_file and any(
-            not self.landed.is_candidate(member) for member in members))
-        return ", once this has landed" if waits else "", plan
+        waits = ""
+        if self.moves or any(not served(self.landed.registries[self.registry.key], self.registry, member) for member in members):
+            them, back = (file_in_next(members[0]), "it") if len(members) == 1 else ("them", "them")
+            waits = f"land the change of registries.{key_in_next(self.registry.key)}.storage without {them}, then add {back} back" \
+                if refused else "once this has landed"
+            plan = after_fetch(self.state.remote, plan) if refused else plan
+        return ": ".join(filter(None, (", ".join(filter(None, (asks, waits))), plan)))
+
+    def refusal(self, error: Diagnostic, member: str) -> Diagnostic:
+        """`error`, the finding on `member`, which asks no question, each of its lines as `waiting` writes it."""
+        after = error.after_fetch
+        return replace(error, next=self.waiting(error.next, member, True), after_fetch=after and replace(
+            after, built_next=self.waiting(after.built_next, member, True), next=self.waiting(after.next, member, True)))
+
+    def waiting(self, line: str, member: str, refused: bool) -> str:
+        """`line`, the `next:` of the finding on `member`, where it ends with its adoption, with what that one waits for."""
+        plan = adoption(member)
+        return self.adopted(line.removesuffix(plan).removesuffix(": "), [member], refused) if line.endswith(plan) else line
 
     def one(self, item: Unnumbered) -> str:
         """The question of one file: the choice that its finding already asks, with the exclusion, or the adoption or it."""
         same = SAME_COMMIT if item.refused and not self.registry.is_file else ""
         if self.registry.unread(item.member) is not None:
-            return unread_next(self.registry, self.text, item.member, same=same)
+            return self.waiting(unread_next(self.registry, self.state.text, item.member, same=same), item.member, item.refused)
         if item.error.next != adoption(item.member):
-            return f"{item.error.next}; if it is no record {self.record}: {self.excluded([item.member])}{same}"
-        waits, plan = self.adopted([item.member], item.refused)
-        return f"{ASKS_OF_ONE}{key_in_next(self.registry.key)}{waits}: {plan}; if it is not: {self.excluded([item.member])}{same}"
+            return f"{self.waiting(item.error.next, item.member, item.refused)}; if it is no record {self.record}: " \
+                   f"{self.excluded([item.member])}{same}"
+        return f"{self.adopted(ASKS_OF_ONE + key_in_next(self.registry.key), [item.member], item.refused)}; if it is not: " \
+               f"{self.excluded([item.member])}{same}"
 
     def all(self, items: Sequence[Unnumbered]) -> str:
         members, refused = [item.member for item in items], items[0].refused
-        waits, plan = self.adopted(members, refused)
         same = SAME_COMMIT if refused and not self.registry.is_file else ""
-        return (f"{ASKS_OF_ALL}{key_in_next(self.registry.key)}{waits}: {plan}; if none is: {self.excluded(members)}{same}; "
-                "if some are: adopt those by name, and exclude the others")
+        return (f"{self.adopted(ASKS_OF_ALL + key_in_next(self.registry.key), members, refused)}; if none is: "
+                f"{self.excluded(members)}{same}; if some are: adopt those by name, and exclude the others")
 
     def lines(self, items: Sequence[Unnumbered]) -> dict[str, str]:
         """The line of each of `items`, all refused or all told, by its location: of several that ask the same question, the
@@ -143,25 +171,13 @@ class _Asking:
         together = [item for item in items if said[item.location].startswith(ASKS_OF_ONE)]
         return {**said, together[-1].location: self.all(together)} if len(together) > 1 else said
 
-
-@deal.ensure(lambda _: {error.location for error in _.result[0]} | {item["path"] for item in _.result[1]}
-             == {item.location for item in _.asking}, message="each file is refused or told")
-def questions(state: DesiredState, landed: DesiredState | None, judgement: Judgement, asking: Sequence[Unnumbered]
-              ) -> tuple[list[Diagnostic], list[dict[str, Any]]]:
-    """The findings on those of `asking`, the candidates of one Registry with no number, that the change adds, and what is told
-    of the others, as `--json` lists it: `landed` is the configuration of the Default branch, None where nothing reads it."""
-    registry = judgement.registry
-    standing = {member: False for member in judgement.candidates}
-    if not registry.is_file:
-        standing.update((member, True) for member in judgement.tree.files(registry.path)
-                        if registry.contains(member) and registry.draft_of(member) is not None)
-    standing.update((entry.path, True) for entry in judgement.entries.values() if entry.resolves and entry.path)
-    text = state.text
-    there = landed.registries.get(registry.key) if landed is not None else None
-    moves = there is None or landed is not state and bool(storage_changes(
-        toml.loads(landed.text), toml.loads(text), [registry.key]))
-    lines = _Asking(registry, text, standing, there, moves, state.remote)
-    refused = lines.lines([item for item in asking if item.refused])
-    told = lines.lines([item for item in asking if not item.refused])
-    return ([replace(item.error, next=refused[item.location]) for item in asking if item.refused],
-            [{"registry": registry.key, "path": item.location, "next": told[item.location]} for item in asking if not item.refused])
+    @deal.ensure(lambda _: {error.location for error in _.result[0]} | {item["path"] for item in _.result[1]}
+                 == {item.location for item in _.asking}, message="each file is refused or told")
+    def questions(self, asking: Sequence[Unnumbered]) -> tuple[list[Diagnostic], list[dict[str, Any]]]:
+        """The findings on those of `asking`, the candidates with no number, that the change adds, and what is told of the
+        others, as `--json` lists it."""
+        refused = self.lines([item for item in asking if item.refused])
+        told = self.lines([item for item in asking if not item.refused])
+        return ([replace(item.error, next=refused[item.location]) for item in asking if item.refused],
+                [{"registry": self.registry.key, "path": item.location, "next": told[item.location]}
+                 for item in asking if not item.refused])

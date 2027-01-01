@@ -37,13 +37,14 @@ from ..citations.citations import (Citation, CitationTable, ForeignCitation, Nam
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
 from ..citations.again import WrittenAgain
+from ..citations.compared import parsed
 from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, in_number, told_by_hand
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
 from ..config import declare as declaring
 from ..documents import address as grammar
 from ..config import debt as owed, wildmatch
 from ..config import detect
-from ..config.changes import Change, changed, relocated_keys
+from ..config.changes import PLACE_KEYS, Change, changed, relocated_keys
 from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, CANDIDATES_NUMBERED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DefaultUnlocated, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
                              GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state, fetch_coordinate,
@@ -131,8 +132,6 @@ SESSION_FETCH_SECONDS = 5.0
 Refresh = Callable[[], "Fetched | None"]
 """A lazy fetch of the ledgers, run on the engine's serial queue (ADR-26.2.8): True when they were fetched. The engine
 gives one to `check`, `brief` and `resolve` asked by the CLI door alone; every other door's request gets None."""
-BIND_FIRST = "bind each first, as its own finding says: tessr check --tree worktree"
-"""The `next:` of a move or a migration refused while an entry is unbound or a candidate unregistered."""
 AGAIN = "then run it again: "
 MIGRATE_DIRTY = ("commit those changes in a commit that leaves out .tessera/registries.toml, " + AGAIN +
                  "tessr registry migrate {key}")
@@ -2711,6 +2710,10 @@ class Service:
             return validate_worktree(self.git).names
         except TesseraError:
             return None
+
+    def _declaring(self, state: DesiredState, path: str) -> bool:
+        """Whether the file of `path`, or of its row, declares names, landed or in the working tree (ADR-23.2.2)."""
+        return any(names is not None and names.declares_in(path.partition("#")[0]) for names in (state.names, self._worktree_global()))
 
     def _worktree_registries(self) -> frozenset[str]:
         """The registry keys the working tree's configuration declares; none when it holds none, or one that does not
@@ -8795,8 +8798,7 @@ class Service:
                 return self._plan_counting(state, lambda: self.adopt_registries(configured, True))
             return self.adopt_registries(configured, False)
         DRAFTS.set(not plan_only)
-        names = state.names if state.names is not None else self._worktree_global()
-        named = [path for path in paths if names is not None and names.declares_in(path.partition("#")[0])]
+        named = [path for path in paths if self._declaring(state, path)]
         if named and len(named) != len(paths):
             raise fail("E-CLI-USAGE", "tessr adopt", "a declaring row's names are adopted apart from files",
                        "tessr adopt <declaring file>[#<name>]…, or tessr adopt <path>…", " ".join(paths),
@@ -8906,11 +8908,11 @@ class Service:
             owners = {registry.key for registry in (adoption.owning_registry(state, member),
                                                     adoption.owning_registry(worktree, member)) if registry is not None}
             both = sorted(key for key in owners if key in state.registries and key in worktree.registries)
-            changes = adoption.storage_changes(desired, written, both) \
-                or [change for key in both if not clonefiles.is_folder(self.worktree / member)
-                    and not adoption.served(state.registries[key], worktree.registries[key], member)
-                    for change in adoption.storage_changes(desired, written, [key], adoption.TAKING_KEYS)]
-            if changes:
+            waiting = [key for key in both if adoption.storage_changes(desired, written, [key])
+                       or not clonefiles.is_folder(self.worktree / member)
+                       and not adoption.served(state.registries[key], worktree.registries[key], member)]
+            if waiting:
+                changes = adoption.storage_changes(desired, written, waiting, (*PLACE_KEYS, *adoption.TAKING_KEYS))
                 errors.append(adoption.config_error(member, changes, partial(self._config_landing, state), paths))
         if errors:
             raise TesseraError(errors)
@@ -9020,7 +9022,7 @@ class Service:
         paths name, a folder's in order (`adopt_provisional`); a declaring row's names, read as drafted names, write
         nothing."""
         names = state.names
-        if names is not None and all(names.declares_in(path.partition("#")[0]) for path in paths):
+        if names is not None and all(self._declaring(state, path) for path in paths):
             reading = self._worktree_reading()
             head = checking.names_head(self.git, state, self.allocator(state).local_view())
             judged = naming_rows.judge_names(self.git, reading.judging, head, reading.tree, self.index)
@@ -9060,7 +9062,7 @@ class Service:
         judgements = self._judge(state, heads, tree)
         members = [path.strip("/") for path in paths]
         changes = checking.names_changed(self.git, self.index, state, judgements)
-        adoption.plan_adoption(state, tree, judgements, members, {}, state, changes)
+        adoption.plan_adoption(state, tree, judgements, members, {}, validate_worktree(self.git), changes)
         for member in members:
             if checking.adoptable(state, judgements, member, changes) is None:
                 raise fail("E-CLI-USAGE", member, "an adopt line names one unregistered file or row",
@@ -9256,18 +9258,18 @@ class Service:
 
     def _storage_in_flight(self, state: DesiredState, staged: DesiredState | None, git: Git, tree: IndexTree,
                            heads: dict[str, ledger.LedgerHead | None]) -> dict[str, list[str]]:
-        """For each registry, by key, declared by the Desired state and by `staged`, the configuration the commit records, that
-        the two place otherwise (`adoption.storage_changes`), the candidates that `staged` gives it in the staged `tree`,
-        read through `git`: the hook's adoption withholds them with the Desired state's own, as `tessr adopt` refuses them
-        `E-ADOPT-CONFIG`."""
-        if staged is None:
-            return {}
+        """For each registry, by key, declared by the Desired state and by the configuration the commit records, that the two
+        place otherwise (`adoption.storage_changes`), the candidates that `staged`, that configuration read, gives it in the
+        staged `tree`, read through `git`, none where it does not validate: the hook's adoption withholds them with the Desired
+        state's own, as `tessr adopt` refuses them `E-ADOPT-CONFIG`."""
         desired = checking.plain_config(self.git, state.coordinate)[REGISTRIES_FILE]
-        written = toml.loads(staged.source.decode("utf-8"))
-        moving = replace(staged, registries={key: registry for key, registry in staged.registries.items()
-                                             if key in state.registries and adoption.storage_changes(desired, written, [key])})
-        if not moving.registries:
-            return {}
+        written = parsed(tree.read(REGISTRIES_FILE))
+        declared = written.get("registries")
+        changed = [key for key in state.registries if isinstance(declared, dict) and key in declared
+                   and adoption.storage_changes(desired, written, [key])]
+        if staged is None or not changed:
+            return {key: [] for key in changed}
+        moving = replace(staged, registries={key: staged.registries[key] for key in changed})
         tree.prepare(moving.registries.values())
         judgements = {key: judge(git, registry, heads[key], tree, self.index, state.coordinate)
                       for key, registry in moving.registries.items()}
@@ -10341,12 +10343,9 @@ class Service:
                        "nothing to migrate: name another registry")
         target_state = self._declared_in_both(state, key)
         registry = state.registries[key]
-        declared = target_state.registries[key].prefix
-        if declared != registry.prefix:
-            raise fail("E-MIGRATE-STATE", f"{REGISTRIES_FILE}#registries.{key}.prefix",
-                       "the working tree declares the registry under a prefix the default branch does not",
-                       f"the prefix the default branch declares, {registry.prefix}", declared,
-                       "land the prefix change alone first, then plan again")
+        moved = checking.prefix_moved(registry, target_state.registries[key])
+        if moved is not None:
+            raise moved
         for each in (registry, target_state.registries[key]):
             converge.allow_storage(self.git, state, key, each.path, each.is_file)
         if not registry.is_file and target_state.registries[key].is_file:
@@ -10364,11 +10363,9 @@ class Service:
                                        f"{'the default form' if target is None else 'another declared form'}",
                                        migration.FORM_CHANGE_NEXT)
         tree, judgement = self._judged_in_worktree(state, registry)
-        broken = [entry.entry_id for entry in judgement.entries.values() if entry.state == UNBOUND]
-        if broken or judgement.unregistered:
-            raise fail("E-MIGRATE-STATE", key, "the registry holds unbound or unregistered entries in the working tree",
-                       "every entry bound and every candidate registered",
-                       ", ".join([*broken, *judgement.unregistered]), BIND_FIRST)
+        unsettled = checking.entries_unsettled(judgement)
+        if unsettled is not None:
+            raise unsettled
         if pair == SAME:
             return {"plan": plan_only, "pair": pair, "diff": "", "rewrites": [], "moves": [], "written": []}
         changes: dict[str, migration.DocumentChange] = {}
@@ -10492,7 +10489,7 @@ class Service:
             raise fail("E-MIGRATE-STATE", key,
                        "the registry holds unbound entries or tracked unregistered candidates in the working tree",
                        "every entry bound and every tracked candidate registered",
-                       ", ".join([*broken, *unregistered]), BIND_FIRST)
+                       ", ".join([*broken, *unregistered]), checking.BIND_FIRST)
         entries = ([self._move_entry(registry, entry, tree) for entry in sorted(
                        (entry for entry in judgement.entries.values() if entry.resolves), key=lambda entry: entry.row.number)]
                    if renamed else [])
@@ -10912,7 +10909,7 @@ class Service:
                        "the registry holds unbound, unregistered or unnumbered entries in the working tree",
                        "every entry bound, every candidate registered, every file name numbered by the template",
                        ", ".join([*broken, *judgement.unregistered, *unnumbered]),
-                       f"rename each unnumbered file to its id, and {BIND_FIRST}")
+                       f"rename each unnumbered file to its id, and {checking.BIND_FIRST}")
         rows = [migration.row_text(entry.path, entry.entry_id, entry.row.number, tree.shown(entry.path), target.rows,
                                    registry.prefixes)
                 for entry in sorted(entries, key=lambda entry: entry.row.number)]

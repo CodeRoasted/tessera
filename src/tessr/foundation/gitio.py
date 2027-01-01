@@ -2048,7 +2048,7 @@ class Git:
     def merge_heads(self) -> tuple[str, ...]:
         """The commits `MERGE_HEAD` names while a merge is in progress, each there; none when none is. One that names no
         commit is damaged: git would end the merge with a commit of one parent."""
-        held = self.private_file("MERGE_HEAD")
+        held = read_private(self.git_dir() / "MERGE_HEAD")
         if held is None:
             return ()
         named = held.decode("ascii", "replace").split()

@@ -31,7 +31,8 @@ def _read(git: Git, commit: str, path: str) -> bytes | None:
     return git.read_paths([spec])[spec]
 
 
-def _parsed(data: bytes | None) -> dict[str, Any]:
+def parsed(data: bytes | None) -> dict[str, Any]:
+    """A configuration's bytes as plain TOML, empty where they are none."""
     try:
         return toml.loads((data or b"").decode("utf-8"))
     except (UnicodeDecodeError, toml.TOMLDecodeError):
@@ -44,8 +45,10 @@ def left_at(git: Git, tree: Tree, tip: str | None) -> str | None:
     head = tree.commit if tree.commit is not None else git.resolve("HEAD")
     if tip is None or head is None:
         return None
+    if tip == head:
+        return tip
     merged = () if tree.kind == "commit" else merge_heads(git)
-    return tip if tip in (head, *merged) else git.merge_base(tip, head, *merged)
+    return tip if tip in merged else git.merge_base(tip, head, *merged)
 
 
 def _defaults(documents: Documents) -> Documents:
@@ -59,6 +62,13 @@ def _defaults(documents: Documents) -> Documents:
                                  if name in document}, "registries": registries}}
 
 
+def _down(git: Git, commit: str) -> Iterator[str]:
+    """`commit`, then each commit of its first-parent history that changes the configuration, the newest first, listed only
+    once one is asked for."""
+    yield commit
+    yield from git.first_parent_changes(commit, REGISTRIES_FILE)
+
+
 def compared_with(git: Git, tree: Tree, now: Documents, tip: str | None, landed: DesiredState | None) -> Compared:
     """What the judged tree, which holds the configuration `now`, is compared with: the configuration at the commit where it
     left the Default branch, whose commit is `tip` and configuration `landed`, None where this build reads none; where that
@@ -66,16 +76,14 @@ def compared_with(git: Git, tree: Tree, now: Documents, tip: str | None, landed:
     key at its default."""
     left = left_at(git, tree, tip)
     if landed is not None and left == tip:
-        return Compared(left, {REGISTRIES_FILE: _parsed(landed.source)}, landed, True, True, landed)
+        return Compared(left, {REGISTRIES_FILE: parsed(landed.source)}, landed, True, True, landed)
     horizon = landed.horizon if landed is not None else None
     data = _read(git, left, REGISTRIES_FILE) if left is not None else None
     if data is None:
         return Compared(left, {REGISTRIES_FILE: {}}, None, False, False, landed)
     context = history_context(git)
-    earlier = iter(git.first_parent_changes(left, REGISTRIES_FILE))
     seen: set[bytes] = set()
-    commit: str | None = left
-    while commit is not None:
+    for commit in _down(git, left):
         read = _read(git, commit, REGISTRIES_FILE)
         if read is not None and read not in seen:
             seen.add(read)
@@ -86,7 +94,8 @@ def compared_with(git: Git, tree: Tree, now: Documents, tip: str | None, landed:
             if type(schema) is int and schema < SCHEMA_VERSION:
                 older, state = _older(git, documents[REGISTRIES_FILE], read)
                 return Compared(left, older, state, True, state is not None and commit == left, landed)
-        commit = None if commit == horizon else next(earlier, None)
+        if commit == horizon:
+            break
     defaults = _defaults(now)
     return Compared(left, defaults, state_from(defaults, None, None), True, False, landed)
 
@@ -165,18 +174,15 @@ def _directives(git: Git, moved: Moved, tree: Tree, directives: Iterable[Directi
     counted = [item for item in directives if item.target is not None and item.same_as is None]
     if not counted:
         return
-    held = [path for path in moved.before if moved.after.get(path) is None or moved.after[path] != moved.before[path]] \
-        if tree.kind != "worktree" else list(moved.before)
-    texts = {path: tree.shown_lines(path) or [] for path in {item.path for item in counted}}
-    same = {path for path, blob in tree.blobs([path for path in texts if path in moved.before]).items()
-            if blob == moved.before[path]}
+    now = tree.blobs([path for path in moved.before if path in moved.after])
+    same = {path for path, blob in now.items() if blob == moved.before[path]}
     counted = [item for item in counted if item.path not in same]
     if not counted:
         return
+    texts = {path: tree.shown_lines(path) or [] for path in {item.path for item in counted}}
     base = CommitTree(git, "base", moved.commit)
-    paths = [path for path in held if path not in same]
-    left = Counter((path, line) for path, data in base.read_many(paths).items() if data is not None
-                   for line in lines_unread(path, data))
+    left = Counter((path, line) for path, data in base.read_many([path for path in moved.before if path not in same]).items()
+                   if data is not None for line in lines_unread(path, data))
     new = []
     for item in counted:
         slot = moved.origin(item.path), texts[item.path][item.target - 1]
@@ -202,7 +208,7 @@ def loosened(git: Git, tree: Tree, state: DesiredState, compared: Compared, list
     if compared.commit is None or not compared.held or tree.kind == "commit" and tree.commit == compared.commit:
         return []
     moved, source = Moved(git, compared.commit, tree), tree.read(REGISTRIES_FILE) or b""
-    now = _parsed(source)
+    now = parsed(source)
     out: list[Loosened] = []
     was = compared.documents[REGISTRIES_FILE]
     if was != now:

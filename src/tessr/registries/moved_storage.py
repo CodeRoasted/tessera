@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TYPE_CHECKING
 
 from ..config.config import REGISTRIES_FILE, ROOT, Registry, check_storage_path
@@ -23,6 +24,8 @@ if TYPE_CHECKING:
 
 EARLIER_FOLDERS = "earlier-folders"
 """The derived index's record of the storage paths that the Default branch's configurations gave each Registry."""
+CONFIGURED = "configured"
+"""The derived index's record of the commits of the Default branch that changed the configuration, up to the last one asked of."""
 STOOD = "stood"
 """The derived index's record of the document each place of a Ledger's head had under an earlier path."""
 
@@ -45,13 +48,29 @@ def _folders(git: Git, index: DerivedIndex, key: str, default: str) -> list[tupl
     slot = {"commit": default}
     stored = index.get(EARLIER_FOLDERS, slot)
     if stored is None:
-        stored = _read_folders(git, default)
+        stored = _read_folders(git, _changes(git, index, default), default)
         index.put(EARLIER_FOLDERS, slot, stored)
     return [(folder, commit) for folder, commit in stored.get(key, ())]
 
 
-def _read_folders(git: Git, default: str) -> dict[str, list[list[str]]]:
-    changes = git.first_parent_changes(default, REGISTRIES_FILE)
+def _changes(git: Git, index: DerivedIndex, default: str) -> list[str]:
+    """The commits of the first-parent history of `default` that change the configuration, the newest first: those since the
+    last commit asked of, where that history holds it, then what was recorded of that one."""
+    last = index.get(CONFIGURED, {})
+    since = [line.split() for line in git.check("rev-list", "--first-parent", "--parents", "--ignore-missing", default,
+                                                f"^{last['commit']}").lines] if last is not None else []
+    if since and since[-1][1:2] == [last["commit"]]:
+        chain = [*(commit for commit, *_ in since), last["commit"]]
+        held = git.object_ids([f"{commit}:{REGISTRIES_FILE}" for commit in chain])
+        changes = [commit for commit, before in pairwise(chain)
+                   if held[f"{commit}:{REGISTRIES_FILE}"] != held[f"{before}:{REGISTRIES_FILE}"]] + list(last["changes"])
+    else:
+        changes = git.first_parent_changes(default, REGISTRIES_FILE)
+    index.put(CONFIGURED, {}, {"commit": default, "changes": changes})
+    return changes
+
+
+def _read_folders(git: Git, changes: list[str], default: str) -> dict[str, list[list[str]]]:
     read = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in changes])
     parsed: dict[bytes | None, dict[str, str]] = {}
     out: dict[str, list[list[str]]] = {}
@@ -104,15 +123,21 @@ def earlier(git: Git, index: DerivedIndex, judgement: Judgement, default: str | 
     registry, head, tree = judgement.registry, judgement.head, judgement.tree
     if default is None or head is None or head.projected or not head.commit:
         return {}
-    folders = _folders(git, index, registry.key, default)
-    if all(folder == registry.path for folder, _ in folders):
-        return {}
-    landed = folders[0][0] == registry.path
     rows = [row for row in head.rows if row.state == ACTIVE and not row.locator.startswith(LOCATOR_MARK)]
     places = {row.number: registry.repo_path(row.locator) for row in rows}
     held = tree.files(registry.path)
     here = {path: blob for path, blob in tree.blobs([path for path in places.values() if path in held]).items() if blob}
     recorded = judgement.recorded
+    rows = [row for row in rows if here.get(places[row.number]) != row.blob]
+    recorded.read_titles(dict.fromkeys(blob for row in rows if (now := here.get(places[row.number])) is not None
+                                       for blob in (now, row.blob)))
+    seen = {row.number: recorded.title(here[place], lambda place=place: tree.read(place), place)
+            for row in rows if (place := places[row.number]) in here}
+    rows = [row for row in rows if row.number not in seen or not its_own(row, here[places[row.number]])]
+    folders = _folders(git, index, registry.key, default) if rows else []
+    if all(folder == registry.path for folder, _ in folders):
+        return {}
+    landed = folders[0][0] == registry.path
     out: dict[int, Earlier] = {}
     for folder, commit in folders:
         if folder == registry.path:
@@ -120,18 +145,17 @@ def earlier(git: Git, index: DerivedIndex, judgement: Judgement, default: str | 
         stood = _stood(git, index, registry, head.commit, rows, folder, commit)
         asked = [(row, *stood[row.number], here.get(places[row.number])) for row in rows
                  if row.number in stood and row.number not in out]
-        asked = [(row, path, was, now) for row, path, was, now in asked if now is None or now not in (was, row.blob)]
-        recorded.read_titles(dict.fromkeys(blob for _, _, was, now in asked for blob in (was, now) if blob is not None))
+        asked = [(row, path, was, now) for row, path, was, now in asked if now != was]
+        recorded.read_titles(dict.fromkeys(was for _, _, was, _ in asked))
         for row, path, was, now in asked:
             place, title = places[row.number], recorded.title(was)
-            seen = recorded.title(now, lambda place=place: tree.read(place), place) if now is not None else None
-            if now is not None and (not title or not seen or seen == title or its_own(row, now)):
+            if now is not None and (not title or seen[row.number] in ("", title)):
                 continue
             if landed and any(its_own(row, blob) for blob in ever_at(place, default)):
                 continue
             if its_own(row, was) or any(its_own(row, blob) for blob in ever_at(path, commit)):
                 standing = HELD if git.object_ids([f"{default}:{path}"])[f"{default}:{path}"] is not None else DELETED
-                out[row.number] = Earlier(path, title, standing, seen)
+                out[row.number] = Earlier(path, title, standing, seen.get(row.number))
     return out
 
 
