@@ -12,7 +12,7 @@ import threading
 import pytest
 
 from support.check import shim
-from support.pending import ALPHA, BETA, GAMMA, NEW, RED, Scene, at, built, unindexed
+from support.pending import ALPHA, BETA, GAMMA, NEW, RED, RULES, Scene, at, built, rules, unindexed
 from support.world import SRC, run_bounded
 from tessr.engine.service import Service
 
@@ -241,7 +241,7 @@ def test_two_questions_that_a_merge_in_progress_brings_end_in_its_commit(world, 
     assert verdict(scene) == []
 
 
-@pytest.mark.parametrize("onto", ["main alone", "work", "main"])
+@pytest.mark.parametrize("onto", ["main alone", "main that merged it before", "work", "main"])
 def test_one_section_cited_many_times_is_one_question_unless_a_line_enters_by_a_merge(world, onto):
     # refs: AC-draft-fab8ce-2, ADR-6.2
     scene = Scene(world, {"old.md": f"Old {at(1)}.\n", "same.md": "Before.\n"})
@@ -253,10 +253,12 @@ def test_one_section_cited_many_times_is_one_question_unless_a_line_enters_by_a_
     scene.write("same.md", "work.\n")
     scene.commit("work")
     scene.git("switch", "-q", "main")
+    if onto == "main that merged it before":
+        scene.git("merge", "-q", "--no-ff", "--no-edit", "work")
     scene.items(RED, BETA, GAMMA)
     scene.write("same.md", "main.\n")
     scene.commit("main")
-    if onto != "main alone":
+    if onto in ("work", "main"):
         merge(scene, onto, "main" if onto == "work" else "work")
         solved(scene)
     assert len(scene.found("staged")) == (3 if onto == "main alone" else 4)
@@ -266,3 +268,31 @@ def test_one_section_cited_many_times_is_one_question_unless_a_line_enters_by_a_
     assert scene.tessr(*ONE.split()).code == 0
     scene.add()
     assert scene.found("staged") == []
+
+
+def test_the_index_and_the_working_tree_ask_two_questions(world):
+    # refs: AC-draft-fab8ce-2, ADR-6.2
+    """Both are "your change". The index leaves the first section no title it had; the working tree, the second, moved there."""
+    scene = Scene(world, {"new.md": f"The second {at(2)}.\n", "old.md": f"The first {at(1)}.\n"})
+    scene.items(BETA, GAMMA)
+    scene.add()
+    scene.items(RED, GAMMA)
+    refused(scene, ("new",), ("old",))
+
+
+def test_lines_older_than_the_page_s_own_history_are_asked_from_the_version_of_each(world):
+    # refs: AC-draft-fab8ce-2, ADR-6.2
+    """The document is moved and rewritten in one commit, and relinked: both lines are asked about from before its first version."""
+    scene = Scene(world, {"old.md": f"Old {at(1)}.\n"})
+    scene.items(NEW, BETA, GAMMA)
+    scene.commit("another section")
+    scene.write("new.md", f"Now {at(1)}.\n")
+    scene.commit("cited")
+    moved = "docs/dec/v2/DEC-1.md"
+    (scene.repo / moved).parent.mkdir()
+    scene.git("mv", RULES, moved)
+    scene.write(moved, rules(RED, "Other.", "Else.", "More.", "Much."))
+    scene.commit("moved and rewritten")
+    assert scene.tessr("relink", "DEC-1", moved).code == 0
+    scene.commit("relinked")
+    refused(scene, ("new",), ("old",))
