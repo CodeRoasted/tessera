@@ -380,7 +380,7 @@ commit that adopted nothing. Its lines:
 - `release-name <n> <name>`, a name's release, after the lines of the retirement that retires it in the same act
   (UG-12.4);
 - `relink <n>`, `retire <n>[ <reason>]`, `supersede <n> <address>`, `record-move <n>…`, `confirm <address>…`, `remove
-  <n>`, `prefix <P>`, `reset <k>` with `release <n>` lines, and `release <n>` alone, before the `mint` or `adopt` line
+  <n>`, `prefix <P>`, `unprefix <P>` (a prefix that another Ledger guards, taken out), `reset <k>` with `release <n>` lines, and `release <n>` alone, before the `mint` or `adopt` line
   that replaces that number.
 
 `minter` holds `<clone-id> <nonce>`. It is absent on the initial commit.

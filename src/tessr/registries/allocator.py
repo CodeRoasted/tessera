@@ -472,6 +472,11 @@ class Allocator:
         self._heads: dict[str, ledger.LedgerHead] = {}
         self._given: dict[str, Act] = {}
         self._unsettled: dict[str, list[tuple[str, str | None]]] = {}
+        self._stamped: set[str] = set()
+        """The commits of this write that record a prefix their Ledger did not record (`child`)."""
+        self._unprefixed: dict[str, tuple[str, tuple[str, ...]]] = {}
+        """By key, the prefix that another Ledger guarded on the read-back of its record (`_overtaken`), which the next commit
+        takes out, and the prefixes recorded before it."""
         self._barred: set[str] = set()
         """The commits of this write whose grant was refused its prefix on its read-back (`_guarded`)."""
         self._kept: dict[str, dict[str, int]] = {}
@@ -1253,16 +1258,19 @@ class Allocator:
     def _overtaken(self, commits: dict[str, tuple[str, str]], heads: dict[str, str]) -> dict[str, TesseraError]:
         """The refusal of each grant that its read-back `heads` shows given to nobody (ADR-2.2, *Every grant compares again
         on its read-back*): of `commits`, by key, the commit that landed with the head it was built on, those that gave a
-        number (`child`) under a prefix that another Ledger guards (`_guarded`), or that a name or a number of the default
-        branch overtakes (`stands`). A remote lists its
-        branches before the refs of Tessera, so the Ledger that read-back brings holds each number its default branch
-        shows, where nothing was lost."""
+        number or recorded a prefix (`child`), where another Ledger guards the prefix (`_guarded`) or a name or a number of
+        the default branch overtakes the grant (`stands`). A remote lists its branches before the refs of Tessera, so the
+        Ledger that read-back brings holds each number its default branch shows, where nothing was lost."""
         below: dict[str, TesseraError] = {}
         for key, (commit, parent) in commits.items():
-            if commit in self._given and (guarded := self._guarded(key, parent, heads)) is not None:
-                self._barred.add(commit)
-                self._unsettled.setdefault(key, []).append((commit, parent))
-                self._heads.pop(heads[key], None)
+            gave = commit in self._given
+            if (gave or commit in self._stamped) and (guarded := self._guarded(key, parent, heads)) is not None:
+                if commit in self._stamped:
+                    self._unprefixed[key] = self._prefix(key)[0], self._read_head(key, parent).prefixes
+                if gave:
+                    self._barred.add(commit)
+                    self._unsettled.setdefault(key, []).append((commit, parent))
+                    self._heads.pop(heads[key], None)
                 below[key] = guarded
                 continue
             act = self._given.pop(commit, None)
@@ -1281,16 +1289,20 @@ class Allocator:
                                                            act.given.places.get(number)), settled=True)
         return below
 
-    def _guarded(self, key: str, parent: str, heads: dict[str, str]) -> TesseraError | None:
-        """The refusal of a grant built on `parent` under a prefix that another Ledger of its read-back `heads` guards
-        (ADR-1.2, *The read-back judges the prefix again*): that Ledger may have given its first number since the view this
-        grant was built on."""
+    def _guarded(self, key: str, parent: str | None, heads: dict[str, str]) -> TesseraError | None:
+        """The refusal of a commit of `key` built on `parent`, None for its first, whose prefix another Ledger of its
+        read-back `heads` guards (ADR-1.2, *The read-back judges the prefix again*): that Ledger may have given its first
+        number, or recorded the prefix, since the view this commit was built on."""
         from .converge import prefix_error
 
+        prefix, table = self._prefix(key)
+        before = {**{other: head for other, head in heads.items() if other != key}, **({key: parent} if parent else {})}
+        return prefix_error(self.git, self.state, before, key, prefix, table)
+
+    def _prefix(self, key: str) -> tuple[str, str | None]:
+        """The prefix that the configuration declares for `key`, and its table where that is not `registries.<key>`."""
         names = self.state.names
-        prefix, table = (names.prefix, "global") if names is not None and key == names.key else (
-            self.state.registries[key].prefix, None)
-        return prefix_error(self.git, self.state, {**heads, key: parent}, key, prefix, table)
+        return (names.prefix, "global") if names is not None and key == names.key else (self.state.registries[key].prefix, None)
 
     def _remote_error(self, message: str, stderr: bytes):
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",
@@ -1682,19 +1694,23 @@ class Allocator:
 
     def release(self) -> None:
         """Write alone what the next commit of each Ledger of `_unsettled` was to write (`_freed`), where no act wrote one: a
-        refusal came first, or there was nothing left to give. Nothing is written once a mark could not be (`unmarked`):
+        refusal came first, or there was nothing left to give; and take out each prefix of `_unprefixed`. Nothing is written once a mark could not be (`unmarked`):
         no push is made until it stands, and what is not released is told apart until it is (ADR-2.2)."""
-        if not self._unsettled or self.unmarked is not None or self.regressed is not None:
+        keys = self._unsettled.keys() | self._unprefixed.keys()
+        if not keys or self.unmarked is not None or self.regressed is not None:
             return
 
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, None]:
-            if head.commit not in self._releasing:
+            guarded, before = self._unprefixed.get(head.registry, (None, ()))
+            if head.commit not in self._releasing and guarded not in head.prefixes:
                 return None, None
-            return self.child(head, head.counter, [], "",
-                              f"Release in {head.registry}\n"), None
+            left = dict.fromkeys([*before, *(prefix for prefix in head.prefixes if prefix != guarded)])
+            return self.child(head, head.counter, [], f"unprefix {guarded}\n" if guarded in head.prefixes else "",
+                              f"Release in {head.registry}\n", prefixes=tuple(left)), None
 
-        self._write(dict.fromkeys(self._unsettled, compute), self._ledgers_of(self.listed()))
+        self._write(dict.fromkeys(keys, compute), self._ledgers_of(self.listed()))
         self._unsettled.clear()
+        self._unprefixed.clear()
 
     def _refusal(self, registry: str, result: Completed):
         """A refused ledger write that left its ref where it was: the ref below it, `<ref>/<name>`, that keeps git from
@@ -1735,6 +1751,11 @@ class Allocator:
         if self.unmarked is not None:
             raise self._unmarked(Landing({registry: []}), [])
         acted.land(registry)
+        guarded = self._guarded(registry, None, settled.heads) if settled.verdicts[registry] == WON else None
+        if guarded is not None:
+            self._unprefixed[registry] = self._prefix(registry)[0], ()
+            self.release()
+            raise guarded
         return head
 
     def publish_records(self) -> None:
@@ -2078,7 +2099,8 @@ class Allocator:
         others from (`drafts_start`). Refused where another Entry holds the place
         of a row it adds (`taken_refusal`), `taken` giving the act's own refusal: an act that adds rows to a declared
         registry names one. A number that the commit releases (`_freed`) has its row, whatever `rows` holds. A commit that gives
-        a number, or one that is `recording`, records each removed number that no row holds (`unrecorded`)."""
+        a number, or one that is `recording`, records each removed number that no row holds (`unrecorded`); one that gives a
+        number records the prefix it gives it under, where a clone behind a change of prefix gives it (ADR-1.2)."""
         held = head.by_number()
         new = [row for row in rows if row.state != ledger.RELEASED and (
             row.number not in held or held[row.number].state == ledger.REMOVED and row.state == ledger.ACTIVE)]
@@ -2090,11 +2112,15 @@ class Allocator:
             gone = self.unrecorded(head, counter, {row.number for row in rows})
             rows, op = [*rows, *gone], op + "".join(map(ledger.remove_op, gone))
             dates = {**(dates or {}), **{row.number: self.today() for row in gone}}
+        if act is not None and prefixes is None and (declared := self._prefix(head.registry)[0]) not in head.prefixes:
+            prefixes, op = ledger.with_prefix(head.prefixes, declared), f"{op}prefix {declared}\n"
         built = ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
                                    message, prefixes, dates, superseded, names, author, drafts, start, acts,
                                    act.grants if act is not None else ())
         if act is not None:
             self._given[built.commit] = act
+        if not set(prefixes or ()) <= set(head.prefixes):
+            self._stamped.add(built.commit)
         return built
 
     def unrecorded(self, head: ledger.LedgerHead, counter: int, given: Collection[int] = ()) -> list[ledger.Row]:

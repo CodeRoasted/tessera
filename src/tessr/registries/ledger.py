@@ -44,7 +44,7 @@ answers every question:
             retires it in the same act), `restore <n>` (an ended entry returned to active, ADR-34.2.3), and
             `restore-name <n> <name>` (one line per name a restore returns, after the `restore <n>` of the entry
             it returns with it),
-            `confirm <address>`, `prefix <P>`,
+            `confirm <address>`, `prefix <P>`, `unprefix <P>` (a prefix taken out, which another ledger guarded),
             `reset <k>` then one `release <n>` line per number the reset released, ascending, then, for the Global
             registry, one `unbind-name <n> <name>` line per binding of a name two histories bound twice it voids
             (ADR-34.2.4); absent on an
@@ -1226,32 +1226,23 @@ _OWNED: dict[tuple[str, str], frozenset[str]] = {}
 
 
 def owned_prefixes(git: Git, head: str) -> frozenset[str]:
-    """The prefixes the ledger whose head is `head` owns (ADR-1.2): each that is the last line of its `prefixes` file
-    at a commit of its first-parent chain where a number is held, minted or adopted there or before; a number recorded
-    before the ledger records any prefix counts under the first prefix it records, and one that the act that gave it released
-    makes no owner. Ownership is history: a head's answer in one object view never changes, so each is walked once per
-    process."""
+    """The prefixes the ledger whose head is `head` owns (ADR-1.2): every one it records once a commit of its first-parent
+    chain gave a number, by a `mint` or `adopt` line of its `op`, that its own act did not release; else none. A head's
+    answer in one object view never changes, so each is walked once per process."""
     slot = (git.view().digest, head)
     if slot in _OWNED:
         return _OWNED[slot]
     commits = git.check("rev-list", "--first-parent", "--reverse", head).text.split()
-    found = git.read_paths([f"{commit}:{name}" for commit in commits for name in ("prefixes", "op")])
-    since: dict[str, int] = {}
-    declared: list[str | None] = []
-    first: str | None = None
-    for at, commit in enumerate(commits):
-        prefixes = [line for line in (found[f"{commit}:prefixes"] or b"").decode("utf-8", "replace").splitlines() if line]
-        first = first or next(iter(prefixes), None)
-        declared.append(prefixes[-1] if prefixes else None)
+    found = git.read_paths([f"{commit}:op" for commit in commits])
+    given: set[str] = set()
+    for commit in commits:
         ops = (found[f"{commit}:op"] or b"").decode("utf-8", "replace").splitlines()
         reset = bool(ops) and ops[0].startswith("reset ")
         for verb, _, rest in (line.partition(" ") for line in ops):
             if verb == "release" and not reset:
-                since.pop(rest, None)
-            for number in rest.split(" ")[:1] if verb == "mint" else rest.split() if verb == "adopt" else ():
-                since.setdefault(number, at)
-    held = declared[min(since.values(), default=len(commits)):]
-    answer = frozenset({prefix or first for prefix in held} - {None})
+                given.discard(rest)
+            given.update(rest.split(" ")[:1] if verb == "mint" else rest.split() if verb == "adopt" else ())
+    answer = frozenset(recorded_prefixes(git, {"": head})[""] if given else ())
     if not failed():
         if len(_OWNED) >= _RECORDED_KEPT:
             _OWNED.clear()

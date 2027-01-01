@@ -445,7 +445,7 @@ tessr: error[E-CONVERGE-PREFIX]: registries.records.prefix: the prefix DEC is re
   next: if it is that registry: declare it again in [registries.decisions]; if not: choose another prefix
 ```
 
-The same guard covers every prefix under which another Ledger gave a number. That includes the Global registry's prefix
+The same guard covers every prefix that another Ledger records, once it gave a number. That includes the Global registry's prefix
 and the former prefixes of a declared Registry. A Ledger that gave no number guards nothing: a Registry declared with the
 wrong prefix or folder can be declared again under another key.
 A Registry may switch back to one of its own former prefixes. The prefix of a Registry no longer declared stays taken:
@@ -453,7 +453,8 @@ give a new Registry another one.
 
 ### 2.4. One prefix, one owner
 
-A Ledger owns a prefix when it granted a number under it, minted or adopted while that prefix was its declared one.
+A Ledger that gave any number, minted or adopted, owns every prefix it records. One that gave none owns nothing, and
+records its last prefix alone.
 
 Where two ledgers record one prefix, only an owner counts. A Ledger that records the prefix without owning it is inert
 for that prefix: its Registry is never refused for it. A Registry may keep, or take again, a

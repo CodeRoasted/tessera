@@ -4971,9 +4971,12 @@ class Service:
         return {"fetched": None} if scopes is None else {"fetched": fetched, "scopes": scopes}
 
     def _lazy_scopes(self) -> dict[str, str] | None:
-        """The foreign scopes of the configuration `_fetched_configuration` reads, None where it reads none."""
+        """The foreign scopes of the configuration `_fetched_configuration` reads: no scope while the default branch holds no
+        configuration, as after a clear, whose Ledgers the fetch brought all the same; None where it reads none."""
         try:
             return self._fetched_configuration()[0].scopes
+        except DesiredAbsent:
+            return {}
         except TesseraError:
             return None
 
