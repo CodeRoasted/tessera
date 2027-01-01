@@ -2745,7 +2745,7 @@ holds `counter` 7 and one `purged` line, `plan\t<head>\t7\t<P>`, P a commit of t
   read, on either side, the run is refused and the clone's own refs stand.
 - **Nothing else writes a record**: after each other clause, the refs under `refs/tessera/floor/` and
   `refs/tessera/cleared*` are those of the fixture.
-- **What nobody can tell** (ADR-13.2). After an old clear, `docs/plan/PLN-2.md` is adopted as `PLN-2`, though
+- **What nobody can tell.** After an old clear, `docs/plan/PLN-2.md` is adopted as `PLN-2`, though
   `PLN-2` was given to another document that never landed.
 
 ## AC-131 — Moving a Registry's files
