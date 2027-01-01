@@ -1509,6 +1509,11 @@ class _Step:
         """The Document form that the version is read in."""
         return form_key(self.reader.form, self.reader.slugs)
 
+    @property
+    def page(self) -> tuple[str | None, str]:
+        """What the version reads, whatever commit holds it: the text and the forms."""
+        return self.document, _form_tag(self.reader)
+
 
 _NO_PAGE, _NOT_TOLD = ("", "no document"), ("", "not told")
 """The entry's (path, document id) in a commit that is proven to hold no document of it, and in one where nothing tells."""
@@ -1535,13 +1540,13 @@ class _Route:
     @cached_property
     def pages(self) -> tuple[_Step, ...]:
         """The versions, less each one whose page is that of the one before it."""
-        read = [((step.document, _form_tag(step.reader)), step) for step in (*self.apart, *self.chain)]
+        read = [(step.page, step) for step in (*self.apart, *self.chain)]
         return tuple(step for place, (page, step) in enumerate(read) if not place or read[place - 1][0] != page)
 
     @cached_property
     def digest(self) -> str:
         """What `pages` read, for the key of a record: the texts and the forms, whatever commits hold them."""
-        return hashlib.sha256(canonical_json([[step.document, _form_tag(step.reader)] for step in self.pages])).hexdigest()
+        return hashlib.sha256(canonical_json([step.page for step in self.pages])).hexdigest()
 
 
 def _follows(entry: _Entry, steps: Sequence[_Step], at: int, answered: bool) -> tuple[str, ...]:
@@ -1677,6 +1682,9 @@ class Verdict:
     """The other sections of the judged tree that have the title of the one now at `broken_at`: an answer counts for none."""
     copies: Callable[[SectionMove | Confirmation], int] | None = field(default=None, compare=False)
     """For a refusal that a line answers: how many times that line is added to the moves file."""
+    question: tuple[str, ...] = ()
+    """For a step that does not tell: that step, its document, and the version that it is asked from, where the page's chain does
+    not hold it. One answer serves one question (ADR-6.2)."""
 
 
 def _unsure(verdict: Verdict, entry: _Entry) -> Verdict:
@@ -2260,8 +2268,6 @@ class CitationJudge:
         refused = {(verdict.citation.path, verdict.citation.line) for verdict in verdicts if verdict.diagnostic is not None}
         with leftout.passing():
             refused |= self._neighbours(sections, table, attributed)
-        refused |= {(citation.path, citation.line) for citation, attribution, _ in attributed
-                    if _is_commit(attribution) and sections.divided(citation.path)}
         if not uncommitted and not refused:
             return attributed, verdicts, {}
         unread: set[tuple[str, int]] = set()
@@ -3136,9 +3142,13 @@ class CitationJudge:
             choice = f"{another_title(namesakes)} first; then, {choice}"
         diagnostic = Diagnostic("E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(node.title)}; {what}",
                                 _quote(node.title), held, choice, path=citation.path)
+        written, entered, *_ = (*route.apart, *route.chain)
+        off_chain = route.apart or route.introduced not in self.history.positions(entry.timeline.tip)
+        apart = not asked.version and off_chain and written.page != entered.page
         return Verdict(citation, IDENTITY, cited, node.title, None, diagnostic, node.address, node.title,
                        now.title if now is not None else None, node.body, namesakes=namesakes,
-                       copies=partial(self._copies, entry, route, address, sections))
+                       copies=partial(self._copies, entry, route, address, sections),
+                       question=(broke.label, broke.document, route.introduced if apart else ""))
 
     def _told_nothing(self, citation: Citation, entry: _Entry, route: _Route, steps: Sequence[_Step],
                       sections: _Sections) -> Verdict:
@@ -3308,9 +3318,14 @@ class CitationJudge:
         chain = route.chain if route.origin is None else self._steps_from(entry, route.origin, route.after, moves=True)
         steps = self._readable(entry, (*route.apart, *chain))
         versions = self._versions(entry, steps)
+        merged = [(), *(self._parents(entry, step, sections) for step in steps[1:])]
+        on_chain = self.history.positions(entry.timeline.tip)
+        self._read_at_commits([_moves_of(parent) for parents in merged for parent in parents if parent not in on_chain])
         return steps, [replace(version, answers=self._answers_in(entry, step, place + 1 == len(steps), sections),
-                               vouched=self._vouched(entry, step, route, address, sections) if place else None)
-                       for place, (step, version) in enumerate(zip(steps, versions))]
+                               vouched=partial(self._vouched, entry, step, parents, route, address, sections) if parents else None,
+                               beneath=[self._answers_in(entry, _Step(parent, None, entry.registry), False, sections)
+                                        for parent in parents])
+                       for place, (step, version, parents) in enumerate(zip(steps, versions, merged))]
 
     def _readable(self, entry: _Entry, steps: Iterable[_Step]) -> list[_Step]:
         """`steps` less the later versions a reader fails on: such a one is no version, and the next is compared with the one before.
@@ -3401,7 +3416,7 @@ class CitationJudge:
         if commit in self.history.positions(tip):
             blob = self.history.moves_at(tip, commit)
             return None if blob is None else self.texts([blob])[blob]
-        spec = f"{commit}:{moving.MOVES_FILE}"
+        spec = _moves_of(commit)
         self._read_at_commits([spec])
         return None if self._at_commit[spec] is None else self._at_commit[spec][1]
 
@@ -3413,26 +3428,22 @@ class CitationJudge:
         unstated = drafted - {draft.entry_id for draft in drafts.stated(self.state, tree, self.index.rows)} if drafted else drafted
         return [line for line in lines if isinstance(line, Confirmation) or line.target.split(".", 1)[0] not in unstated]
 
-    def _vouched(self, entry: _Entry, step: _Step, route: _Route, address: str, sections: _Sections
-                 ) -> Callable[[], bool] | None:
-        """Whether an answer counts at the merge that `step` is, asked of its parents (`meaning.vouched`); None for no merge."""
-        tip = entry.timeline.tip
-        if step.label == CHANGE:
-            parents = (sections.tree.commit, *self._merging) if self._merging else ()
-        else:
-            parents = self.history.parents(tip, step.label)
-        if len(parents) < 2:
-            return None
+    def _parents(self, entry: _Entry, step: _Step, sections: _Sections) -> tuple[str, ...]:
+        """The parents of the merge that `step` is, none for no merge."""
+        parents = (sections.tree.commit, *self._merging) if step.label == CHANGE \
+            else self.history.parents(entry.timeline.tip, step.label)
+        return parents if len(parents) > 1 else ()
 
-        def vouched() -> bool:
-            read = []
-            for parent in parents:
-                if self.history.descends_from(route.introduced, parent, tip):
-                    there = sections.entry(entry.entry_id, parent)
-                    page = None if there is None else self._page(there, _Step(parent, there.tree_blob, there.registry))
-                    read.append((page, partial(self._asks, there, route, address, sections)))
-            return meaning.vouched(self._page(entry, step), read)
-        return vouched
+    def _vouched(self, entry: _Entry, step: _Step, parents: tuple[str, ...], route: _Route, address: str, sections: _Sections
+                 ) -> bool:
+        """Whether an answer that a branch gave counts at the merge of `parents` that `step` is (`meaning.vouched`)."""
+        read = []
+        for parent in parents:
+            if self.history.descends_from(route.introduced, parent, entry.timeline.tip):
+                there = sections.entry(entry.entry_id, parent)
+                page = None if there is None else self._page(there, _Step(parent, there.tree_blob, there.registry))
+                read.append((page, partial(self._asks, there, route, address, sections)))
+        return meaning.vouched(self._page(entry, step), read)
 
     def _asks(self, there: _Entry | None, route: _Route, address: str, sections: _Sections) -> bool:
         """Whether the Citation read through `route` is asked about in the parent of a merge where the Entry is `there`: always where
@@ -3595,7 +3606,6 @@ class _Sections:
         self._decided: dict[frozenset[str], str] = {}
         self._renamed: dict[str, dict[str, str]] = {}
         self._there: dict[tuple[str, str], bool] = {}
-        self._divided: dict[str, bool] = {}
         self.neighbours = neighbours.Neighbours(judge_.git, judge_.index, (tree.commit, *merging), judge_.history.listing_of,
                                                 REGISTRIES_FILE, judge_.shallow.digest, judge_.texts, self._reformed, self._held)
 
@@ -3606,16 +3616,6 @@ class _Sections:
 
     def texts(self, blobs: list[str]) -> dict[str, bytes]:
         return self.judge.texts(blobs)
-
-    def divided(self, path: str) -> bool:
-        """Whether, in a merge in progress, two of its sides hold two versions of the file `path`."""
-        if not self.merging:
-            return False
-        if path not in self._divided:
-            sides = {commit: self.named(path, commit) for commit in (self.tree.commit, *self.merging)}
-            self._divided[path] = self.neighbours.written.apart(set(sides.values()), list(sides)) \
-                and len({self.neighbours.graph(name).at.get(commit) for commit, name in sides.items()}) > 1
-        return self._divided[path]
 
     def named(self, path: str, commit: str) -> str:
         """The name `commit`, one beneath the judged tree, knows the file `path` by: another where the judged tree renames
@@ -3971,6 +3971,11 @@ def redeclared(former: Registry, registry: Registry) -> bool:
     no node (ADR-8.2)."""
     return relocated(former, registry) or (former.is_file and registry.is_file
                                            and (former.rows != registry.rows or former.prefix != registry.prefix))
+
+
+def _moves_of(commit: str) -> str:
+    """git's name of the moves file of `commit`."""
+    return f"{commit}:{moving.MOVES_FILE}"
 
 
 def _form_tag(registry: Registry) -> str:
