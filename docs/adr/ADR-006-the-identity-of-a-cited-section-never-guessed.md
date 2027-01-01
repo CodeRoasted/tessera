@@ -338,10 +338,11 @@ stopped for editing a section nobody cites.
   - **Its section can come after it** (decided on 2026-12-31, not built), when the rewrite puts the commits in another
     order. A commit from N on is passed over while its page holds the title of the cited section nowhere, if the page at
     the fork did not hold it either. W enters at the first page that holds it, where one section alone has it, with the
-    text it had in W. Else, or where one of these pages cannot be read, W enters at N.
+    text it had in W. Else, or where one of these pages is not read or not told, W enters at N.
+    - A commit where the document is absent, by a proof (below), is a page that holds no title. So where N has no document
+      and W enters at N, `check` asks.
     - It can ask with no need, as where the text was edited before the line was written. It drops no question but where
-      another section has the same title and the same text. By the title alone, a namesake whose commit came first took
-      the Citation, and `tessr fix --was` moved a right line.
+      another section has the same title and text. By the title alone, `tessr fix --was` moved a right line to a namesake.
   - **Which line is one of O's.** Neither its bytes nor blame can say. The repair of the row `- DEC-1.1` writes
     `- DEC-1.2`, which are the bytes of the row below it: read again as that row, it would be moved a second time, to
     the wrong item. A repair changes the Address, and leaves the rest of the line and its place among the lines like it.
