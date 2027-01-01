@@ -324,8 +324,8 @@ def test_the_meaning_of_the_code_and_the_block_for_agents_name_the_exclusion(wor
     # refs: AC-draft-9b013e-1
     work = started(world)
     meaning = " ".join(work.run("explain", UNREGISTERED).split())
-    assert all(word in meaning for word in ("adopt it, for good", "list it in exclude", 'candidates = "named"'))
-    assert "move it out" not in meaning
+    assert all(word in meaning for word in ("adopt it, for good", "list it in exclude"))
+    assert "move it out" not in meaning and "candidates" not in meaning
     work.run("setup", "agents")
     block = (work.repo / "AGENTS.md").read_text("utf-8")
     assert "is a choice: take the route that is true, and ask the human when you cannot tell." in block

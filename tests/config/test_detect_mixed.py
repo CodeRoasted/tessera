@@ -119,17 +119,20 @@ DOCUMENT = ('{"kind": "markdown", "labels": [{"on": "heading", "shape": "number"
 PART_NEXT = 'git add .tessera/registries.toml && git commit -m "Land a part of tessr setup detect adr" -- .tessera/registries.toml'
 
 
-def parts_repo(world, tmp_path: Path, remote: bool) -> Path:
-    """`adr` holding PROP-1 and PROP-2 on the default branch, the commit hook installed, the drafts untracked; in
+def parts_repo(world, tmp_path: Path, remote: bool, labelled: bool = True) -> Path:
+    """`adr` holding PROP-1 and PROP-2 on the default branch, the commit hook installed, the drafts untracked, each heading
+    numbered where `labelled`; in
     Local mode, or a clone of a remote whose HEAD names `main`."""
+    files, drafts = (texts if labelled else {rel: text.replace("## 1. ", "## ") for rel, text in texts.items()}
+                     for texts in (PARTS_FILES, DRAFTS))
     if remote:
-        bare = world.seeded_remote(REGISTRIES, PARTS_FILES)
+        bare = world.seeded_remote(REGISTRIES, files)
         repo = world.clone(bare, "parts")
         assert world.tessr(repo, "setup", "converge").code == 0
     else:
-        repo = local_repo_with(world, PARTS_FILES, registries=REGISTRIES, name="parts")
+        repo = local_repo_with(world, files, registries=REGISTRIES, name="parts")
     assert world.tessr(repo, "setup", "hooks", env=shim(tmp_path)).code == 0
-    for rel, text in DRAFTS.items():
+    for rel, text in drafts.items():
         write_lf(repo / rel, text)
     return repo
 
@@ -188,17 +191,19 @@ def test_ac344_a_registry_with_no_entry_gets_the_same_proposal_whole(world, tmp_
         shown(result)
 
 
-def test_ac348_detect_chains_setup_agents_while_its_part_leaves_a_file_stale(world, tmp_path):
-    """AC-348: a part written while an agent file names another configuration lands with that file rewritten: the
-    `next:` starts with `tessr setup agents && ` and adds the file after the configuration in its `git add`, the rest
-    unchanged; the next part, every file equal, adds nothing."""
-    repo = parts_repo(world, tmp_path, remote=True)
+@pytest.mark.parametrize("stale", (True, False), ids=("stale", "equal"))
+def test_ac348_detect_chains_setup_agents_while_its_part_leaves_a_file_stale(world, tmp_path, stale):
+    """AC-348: a proposal that keeps the Document form, written while an agent file names another configuration, lands with
+    that file rewritten: the `next:` starts with `tessr setup agents && ` and adds the file after the configuration in its
+    `git add`, the rest unchanged; a proposal written while every file is equal adds nothing."""
+    repo = parts_repo(world, tmp_path, remote=True, labelled=False)
     env = {**world.env, **shim(tmp_path)}
     write_lf(repo / "CLAUDE.md", "# Parts\n")
     assert world.tessr(repo, "setup", "agents", "--edit", "CLAUDE.md").code == 0
     world.git(repo, "checkout", "-q", "--", CONFIG)
     claude = repo / "CLAUDE.md"
-    write_lf(claude, claude.read_text("utf-8").replace("`docs/adr`", "`docs/proposals`", 1))
+    if stale:
+        write_lf(claude, claude.read_text("utf-8").replace("`docs/adr`", "`docs/proposals`", 1))
     agent_files = [line[3:] for line in world.git(repo, "status", "--porcelain", "--untracked-files=all").splitlines()
                    if not line[3:].startswith("docs/adr/")]
     world.git(repo, "add", *agent_files)
@@ -206,11 +211,11 @@ def test_ac348_detect_chains_setup_agents_while_its_part_leaves_a_file_stale(wor
                             capture_output=True, encoding="utf-8")
     assert committed.returncode == 0, committed.stdout + committed.stderr
     world.git(repo, "push", "-q", "origin", "main")
-    land = " && git push origin main && tessr setup detect adr"
+    line = 'git add {0} && git commit -m "Change Tessera registries" -- {0} && git push origin main'
     first = world.tessr(repo, "setup", "detect", "adr")
     assert first.code == 0, shown(first)
-    assert first.out.splitlines()[-1] == "next: tessr setup agents && " + PART_NEXT.replace(
-        ".tessera/registries.toml", ".tessera/registries.toml CLAUDE.md") + land, shown(first)
-    second = run_printed(world, repo, tmp_path, first.out)
-    assert "`docs/adr`" in world.git(repo, "show", "HEAD:CLAUDE.md"), "the part's commit holds the rewritten file"
-    assert second.splitlines()[-1] == f"next: {PART_NEXT}{land}", second
+    assert first.out.splitlines()[-1] == (
+        f"next: tessr setup agents && {line.format(f'{CONFIG} CLAUDE.md')}" if stale else f"next: {line.format(CONFIG)}"), \
+        shown(first)
+    run_printed(world, repo, tmp_path, first.out)
+    assert "`docs/adr`" in world.git(repo, "show", "HEAD:CLAUDE.md"), "the commit holds the rewritten file"

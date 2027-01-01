@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from support.asked import loosened, no_record, question, told
+from support.caused import ignoring, item
 from support.fixing import offered
 from support.check import (FIXTURE, NEXT_FETCH, TOKENS_REGISTRIES, located, offline, shim, stale_clone, stamp_block,
                            token_repo)
@@ -611,10 +612,7 @@ def arms_main(world) -> Path:
 def every_arm_commit(world) -> tuple[Path, str]:
     repo = arms_main(world)
     world.git(repo, "checkout", "-q", "-b", "defects")
-    config = (repo / ".tessera/registries.toml").read_text("utf-8")
-    assert config.count('[registries.dec]\nprefix = "DEC"\n') == 1, config
-    write_lf(repo / ".tessera/registries.toml",
-             config.replace('[registries.dec]\nprefix = "DEC"\n', '[registries.dec]\nprefix = "DEC"\nmax_age = 30\n', 1))
+    write_lf(repo / ".tessera/ignore.toml", ignoring(item("E-CHECK-SHALLOW", "docs/plan.md")))
     world.git(repo, "rm", "-q", "docs/dec/DEC-3.md")
     write_lf(repo / "docs/spec/SPEC-2.md", LABEL_DOC)
     (repo / "docs/dec").mkdir(exist_ok=True)
@@ -628,7 +626,7 @@ def test_ac71_one_run_every_arm(world):
     repo, rev = every_arm_commit(world)
     result = check(world, repo, "--verbose", "--tree", rev)
     assert (result.code, located(result)) == (1, [
-        ("E-CONFIG-SEMANTIC", ".tessera/registries.toml#registries.dec.max_age"),
+        ("E-IGNORE-CODE", ".tessera/ignore.toml#ignore[0].code"),
         ("E-ENTRY-UNBOUND", "docs/dec/DEC-3.md"),
         ("E-ENTRY-UNREGISTERED", "docs/dec/draft.md"),
         ("E-CITE-IDENTITY", "docs/plan.md:3:5"),
@@ -670,16 +668,27 @@ def test_ac71_a_clean_commit_prints_only_the_stamp_block(world):
                          f"  dec {ledgers['dec']}\n  spec {ledgers['spec']}\n"), clean.out
 
 
-def test_ac71_a_run_stopped_after_c1_stamps_no_configuration_and_no_ledger(world):
-    """A configuration syntax error stops the run after C1: the stamp is the coordinate and `ledgers: none read`,
-    with no `configuration:` line, after the `not run:` line that says why."""
+def with_max_age(text: str) -> str:
+    return text.replace('[registries.dec]\nprefix = "DEC"\n', '[registries.dec]\nprefix = "DEC"\nmax_age = 30\n')
+
+
+@pytest.mark.parametrize("broken_by, code", [
+    pytest.param(lambda text: "schema = 15\n[project\n", "E-CONFIG-SYNTAX", id="syntax"),
+    pytest.param(with_max_age, "E-CONFIG-SEMANTIC", id="max-age"),
+    pytest.param(lambda text: text + "\n[mcp]\nclients = []\nmax_results = 0\n", "E-CONFIG-SCHEMA", id="mcp")])
+def test_ac71_a_run_stopped_after_c1_stamps_no_configuration_and_no_ledger(world, broken_by, code):
+    """Any defect of the configuration stops the run after C1, a dangling citation beside it not judged: the stamp is the
+    coordinate and `ledgers: none read`, with no `configuration:` line, after the `not run:` line that says why."""
     repo = arms_main(world)
     world.git(repo, "checkout", "-q", "-b", "broken")
-    write_lf(repo / ".tessera/registries.toml", "schema = 15\n[project\n")
-    broken = world.commit_all(repo, "a configuration syntax error")
+    whole = (repo / ".tessera/registries.toml").read_text("utf-8")
+    assert broken_by(whole) != whole
+    write_lf(repo / ".tessera/registries.toml", broken_by(whole))
+    write_lf(repo / "docs/plan.md", PLAN + "See DEC-77.\n")
+    broken = world.commit_all(repo, "a defect of the configuration beside a dangling citation")
     stopped = check(world, repo, "--tree", broken, "--json")
     assert stopped.code == 1 and stopped.json()["arms_run"] == ["C1"], stopped.out
-    assert [code for code, _ in payload_errors(stopped)] == ["E-CONFIG-SYNTAX"], stopped.out
+    assert [code for code, _ in payload_errors(stopped)] == [code], stopped.out
     short = check(world, repo, "--tree", broken)
     assert short.out.endswith(f"\nstamp: commit {broken[:12]} · ledgers none read\n"), short.out
     human = check(world, repo, "--tree", broken, "--verbose")
