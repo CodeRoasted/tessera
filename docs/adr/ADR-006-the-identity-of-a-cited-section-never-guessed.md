@@ -48,7 +48,8 @@ stopped for editing a section nobody cites.
     |---|---|
     | as in `HEAD` | `HEAD`'s, with the commit that wrote it, whatever other Address changed on the line |
     | the Address that its section has now | repaired |
-    | another section of the same Entry, and its section has moved | asked about |
+    | another section of the same Entry, and its section has moved, or stood in `HEAD` and is gone | asked about |
+    | the Address that a `section` line gives its section, where another title stands | asked about |
     | anything else | the author's writing: it means what its Address holds now |
 
   - **Lines alike are repaired together, or not at all.** In a list of bare ids or a table, the repair of `- DEC-1.1`
@@ -603,8 +604,8 @@ stopped for editing a section nobody cites.
   the page are read one after the other, along the first-parent history, from the commit that wrote the line to the
   Judged tree, each in the Document form that its commit declares. At each version that changes the page:
   - **The section is where its title stands**, if each of the two versions holds that title once, counted over every
-    section of the version, one whose Address another shares included. At the same Address, the Citation resolves. At
-    another, it is `E-CITE-STALE`, which `tessr fix` rewrites. The message says nothing of its text, which decides nothing.
+    heading of the version, one with no Address and one whose Address another shares included. A title that stands
+    without an Address is asked about. At the same Address, the Citation resolves. At another, it is `E-CITE-STALE`, which `tessr fix` rewrites. The message says nothing of its text, which decides nothing.
   - **Where a version holds the title several times**, or the section has none, the section is at its Address only if
     its title and its text have not changed, and no other section has both, before or after. Otherwise it is asked, and
     the `next:` line first asks to give the other section another title.
@@ -687,35 +688,28 @@ stopped for editing a section nobody cites.
   - `check` follows the lines of the tree it judges, and no other's. At a breaking step, the lineage of
     the node at `<from>` with the title `<from-title>` continues at the node of `<to>` whose title is
     `<to-title>`. Each Citation of it is then `E-CITE-STALE`, with its exact fix, in every tree that
-    holds both the step and the line.
-  - A move to the Entry ends the lineage at the Entry: its citations are `E-CITE-STALE`, to the Entry's
-    id. A move to `-` ends it there: its citations are `E-CITE-DROPPED`, naming the title they meant, and
-    no rewrite is offered.
+    holds both the step and the line. Where another title stands at `<to>`, the section moved there was replaced since:
+    each Citation of it is `E-CITE-DROPPED`, naming both titles, with no rewrite.
+  - A move to the Entry ends the lineage there: its citations are `E-CITE-STALE`, to the Entry's id. A move to `-`
+    ends it too: its citations are `E-CITE-DROPPED`, naming the title they meant, with no rewrite.
   - Lines in conflict (above) are each refused, and none is followed. Each names the first five others, in line order,
     then how many are left: `<target> here, another at line 2, 3, 4, 5, 6 and <k> more`. So it is for each kind of line
     that can conflict.
   - `sync` rewrites every `E-CITE-STALE` Citation of its working tree that has one repair, as `tessr fix` does.
   - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
     and a change to it never changes which configuration judges a tree.
-  - Every Address of the moves file is read with each former prefix of its Registry as the declared one
-    (ADR-1.2), so a prefix change orphans no line, and an Address of a `section` line written with a Provisional id
-    is read through its Registry's Ledger `map` once the map holds it (ADR-2.2), so a grant orphans no line either.
+  - An Address of the moves file reads the same in each prefix of its Registry, and one of a `section` line written
+    with a Provisional id is read through its Registry's Ledger `map` once the map holds it (ADR-2.2), so a grant orphans no line either.
     A `draft` line's Provisional id is no Address and is read as written, never through the map: it names the draft
     `sync` grants in its turn, and `sync`, resuming after a grant that stopped part way, finds the draft by that id,
     the line being deleted only once its draft is granted. `fix renumber` takes a
     draft's Address as `<to>`, its citations rewritten to it and its line written with it; before the grant it
     leads to the draft's node in a tree that states the draft, and covers nothing in a tree that does not.
-    The file is outside the Citation scope: a former prefix or a Provisional id in it is never a finding, and no
-    rewrite touches it.
-    - **Why read through the map rather than have `sync` rewrite the line.** A line on another branch, or in a
-      clone that never runs that sync, would still name the Provisional id after the grant, and nothing would
-      rewrite it there; read through the map, every copy of the line stays valid wherever it is, as a former prefix
-      keeps every line valid. A rewrite would add a second writer of the file for a case the reading already
-      covers.
-    - **What breaks if this is wrong.** Refusing a draft target, a restructure that moves sections into a chapter
-      not yet granted (the UG-20.1 split: about 255 citations) takes two landings, the chapter first, its sections'
-      citations left `E-CITE-IDENTITY` meanwhile; and read through nothing, every line naming a draft would cover
-      nothing from the grant on, its citations `E-CITE-IDENTITY` again.
+    The file is outside the Citation scope: a Provisional id in it is never a finding, and no rewrite touches it.
+    - **Why read through the map rather than have `sync` rewrite the line.** A copy on another branch, or in a clone
+      that never runs that sync, stays valid too.
+    - **What breaks if this is wrong.** A move of sections into a chapter not yet granted takes
+      two landings.
 - **A verdict takes nothing from git's environment.** An answer about a tree is the same bytes whatever git's settings
   and pathspec modes say to the user's own commands, and whichever command started the engine:
   - `log.showSignature`, `log.diffMerges`, `i18n.logOutputEncoding` and `i18n.commitEncoding`, set in any file git
@@ -1090,8 +1084,9 @@ stopped for editing a section nobody cites.
   - **Verified when declared, by the gate.** A tree that moves the start is refused **`E-CHECK-START`** (exit 1, at
     `.tessera/registries.toml#horizon.start`, before C2) unless: S is a first-parent commit of the default branch; S
     descends from the current start (below); the identity baseline, when declared, descends from S; `check --tree S`
-    passes the identity baseline's verification at S; and every Ledger is caught up to S, every move, relink and
-    removal that S's first-parent history proves being recorded by `tessr sync` (`next: tessr sync`). A move lands
+    passes the identity baseline's verification at S; every Ledger is caught up to S, every move, relink and
+    removal that S's first-parent history proves being recorded by `tessr sync` (`next: tessr sync`); and no Citation of a
+    section is refused at S, one accepted as Debt or ignored included (ADR-draft-bcc7b7-1.2.5). A move lands
     alone: anything else in the same commit is refused `E-CHECK-START`, its parts named in ADR-8.2's order, the move
     last.
   - **Never back** (RUL-158.3). A move to a commit that does not descend from the current start is refused
@@ -1436,3 +1431,5 @@ stopped for editing a section nobody cites.
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge
 - AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
 - AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run
+- AC-draft-bcc7b7-4 — A title is counted over every heading of its page, one with no Address included
+- AC-draft-bcc7b7-7 — A citation whose section is gone or whose recorded move names another section is asked about

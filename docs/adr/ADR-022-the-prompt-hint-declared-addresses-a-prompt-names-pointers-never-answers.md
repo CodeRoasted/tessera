@@ -86,12 +86,8 @@ are indicative only, taken under load; the budget below is judged by its own mea
   with no item is never dropped. A span of a declared prefix whose "did you mean" offers no candidate, and a padded
   span, `DN-003`, whose unpadded reading resolves (that reading is then its near item, `did you mean, for "DN-003"`),
   are read as `brief` would read them, and every span still without an item is named on one line of the note, after
-  the items, in prompt order, each with what it is. A span in a former prefix (ADR-1.2), `DN-2` once `dn`'s prefix is
-  `NOTE`, is read the same way, through its one rewrite: `NOTE-2` is its near item, `did you mean, for "DN-2"`, when
-  `NOTE-2` resolves, and otherwise the span is named with what its rewrite is, `DN-1 (reads as NOTE-1, removed by
-  b0e0ed8d6882)`, as a padded span is; a former prefix counts as declared for the notice below. A prompt is no tree, so
-  the reason the other readers read no former-prefix token (ADR-7, section 4), that no tree `check` passes holds one,
-  does not reach it, and a person writes the prefix they remember:
+  the items, in prompt order, each with what it is. A former prefix (ADR-1.2) counts as
+  declared:
 
   ```
   - not resolved here: DN-1 (removed by b0e0ed8d6882), ADR-77 (never granted in adr, counter 41), ADR-5 (released), CR-5 (no registry here has the prefix CR)

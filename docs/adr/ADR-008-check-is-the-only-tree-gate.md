@@ -330,8 +330,7 @@ with, including on the commits that change the configuration itself.
   - **What breaks if this is wrong.** Rows written in the Desired state's prefix, while the tree declares another,
     state a prefix the tree's configuration does not read: a landed prefix no Ledger records yet binds nothing, so
     every Entry is `E-ENTRY-UNBOUND`. A title kept whole carries the old id into every row, as `## REQ-14 — CRIT-14 —
-    Title`. That `CRIT-14` is a former prefix token `check` refuses as written, and the rewrite `tessr fix` makes
-    leaves the id twice in every row's title for good.
+    Title`. The id then stands twice in every row's title for good.
 - **A Registry that holds no Entry is redeclared, not relocated** (from the dry run on a private documentation repository of 2026-11-16). A Registry whose Ledger holds no row, or which has no Ledger, has no Entry for a relocation to keep.
   A tree whose configuration changes such a Registry's table, its key and prefix kept, is judged as a declaration of
   it: C2–C4 with the tree's own configuration, the storage path, kind, template, `exclude`, Document form, Entry
@@ -454,9 +453,7 @@ with, including on the commits that change the configuration itself.
   only by the registries it adds (a `[registries.<key>]` table, its `storage` table included, under a key
   and a prefix the Desired state does not declare), and by the prefix of a Registry it keeps or of the Global
   registry, is judged by C2–C4 with its own configuration, the
-  stamp naming the registries it declares and edits. **The prefix case**: the Ledger already records the old
-  prefix, so in the tree that changes it the old prefix is a former prefix (ADR-1.2), and the commit that changes a
-  prefix carries the rewrite of every old token; a new prefix another Ledger records is refused
+  stamp naming the registries it declares and edits. **The prefix case**: the old prefix stays a name of the Registry, so the commit rewrites no id (ADR-draft-bcc7b7-1.2.2); a new prefix another Ledger records is refused
   `E-CONVERGE-PREFIX`, as convergence would refuse it once landed, and the Ledger records the new prefix only when
   convergence runs on the landed change. A new Registry has no Ledger yet, so it is judged as its
   initialisation (below). Any other configuration change alongside is refused `E-CHECK-DECLARE`: a
@@ -499,22 +496,21 @@ with, including on the commits that change the configuration itself.
     included (`section ADR-1.D4 Decision ADR-1.D4 Decision <body>`). A form
     no migration supports is changed by hand in the same kind of commit, its citations
     corrected from the `E-CITE-STALE` findings.
-  - Ledger locators are not touched. A row the new Row form keys differently binds by the number it states, as a
-    locator of the other storage kind does, when an earlier Row form of the same storage gave that row its recorded
-    key, and `sync` records its new locator once landed; any other row, one that states no number among them, is
-    unbound until it is relinked.
+  - Ledger locators are not touched. A row the new Row form keys differently stays the Entry that its recorded key names
+    under the earlier Row form of that storage. It binds where it states that Entry's number, and `sync` records its new
+    locator once landed. Where it states another number, it is `E-ENTRY-UNBOUND` at the row, its `next:` the number to
+    write there, never a relink. A row that states none is unbound until relinked.
   - Any other configuration change alongside is refused `E-CHECK-FORM`, which lists every dotted key that differs:
     a form change lands alone, never with a bump, a relocation or a declaration. A commit history holds that
     relocated a Registry and changed its Document form, made before this rule or without the hook, is still read as
     a form change, and its Citations get the verdicts the same change gives in two commits.
   - Under `--changed`, as in the commit hook, the full check judges a form change (`--changed`, below): the Citations a
     form moves sit in files the commit need not touch.
-  - A heading row a Row form re-keys is followed when it binds by the number it states, and its sections by their titles.
+  - A heading row a Row form re-keys is followed when it binds, and its sections by their titles.
   - **What breaks if this is wrong.** Judged by the configuration it replaces, a form change must land alone, and
     the default branch and every open pull request are red until a second commit corrects the citations, since a
-    commit that carries the corrections is judged by the old form and refused: the green the merge turns red that
-    this section exists to prevent. Judged by its own form with no exact rewrite across the step, every moved
-    Citation would read `E-CITE-SECTION` and be corrected by hand.
+    commit that carries the corrections is judged by the old form and refused: the merge turns a green branch red.
+    Judged by its own form with no exact rewrite, every moved Citation is `E-CITE-SECTION`, corrected by hand.
 - **A candidate above the view keeps its verdict.** A candidate stating a number above its Registry's Ledger as
   last fetched is still `E-ENTRY-UNREGISTERED`, its `next:` the fetch, never a pass:
   - passing it would be silent, since `check` gives no warning, so a hand-written number would cross the commit
@@ -1203,8 +1199,7 @@ with, including on the commits that change the configuration itself.
   not yet landed, a `citations.exclude` change judged by the old list). One line removes the surprise
   without weakening the rule.
 - A declaration adds rules and loosens none: a new prefix makes more tokens citations, and no existing
-  Registry's forms, exclusions or storage change. A changed prefix loosens nothing either: every old token stays
-  refused, as a former prefix's, until it is rewritten. Judging it with its own configuration is therefore not
+  Registry's forms, exclusions or storage change. A changed prefix loosens nothing either: every old token stays a Citation. Judging it with its own configuration is therefore not
   a branch granting itself rules, and it gives the pull request the verdict the default branch will give
   once it lands, instead of a green that the first push after the merge turns red.
 - Judging with the Desired state means a branch is never judged against a Ledger that cannot exist
@@ -1372,3 +1367,4 @@ with, including on the commits that change the configuration itself.
 - AC-524 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
 - AC-533 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
 - AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies
+- AC-draft-bcc7b7-8 — A change of Row form that gives a number to another row is refused at the row

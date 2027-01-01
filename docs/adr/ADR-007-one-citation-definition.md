@@ -33,8 +33,7 @@ be missing from the brief.
     on padded tokens, lookalikes and their exemptions applies under `strict` alone.
     *Amended* on 2026-12-06 (RUL-199; decided, not built): a Registry that declares `id_width` (ADR-4.2) is
     refused `strict`, `E-CONFIG-SEMANTIC` (rule S16, ADR-4.2).
-  - **The policy is the prefix's Registry's.** A token in a Former prefix reads under its Registry's policy, so under
-    `relaxed` `DEC-005`, after `DEC` became `DR`, is `E-CITE-STALE`, its one rewrite `DR-005`. A foreign token reads
+  - **The policy is the prefix's Registry's.** So is a Former prefix's. A foreign token reads
     under the foreign Registry's policy, from that scope's configuration, as ADR-33.2.4 judges every foreign token. A
     finding on a padded Citation names the token as written and the Address it reads, as `E-CITE-UNKNOWN` of `ADR-099`
     names `ADR-99`.
@@ -45,9 +44,9 @@ be missing from the brief.
     ADR-005`, `tessr resolve ADR-005.2`, the MCP door's `brief` and `resolve`, is read under the same policy, and its
     answer names the unpadded Address; under `strict` it stays `E-RESOLVE-ADDRESS`, as built.
   - **The rewriters keep the digits as written.** `tessr fix` plans no rewrite of a padded token under `relaxed`,
-    since none is a finding. A rewriter that changes a padded Citation's prefix or segments (`sync`, `fix`, `fix
-    renumber`, `registry migrate`, `registry move`) keeps its digits: `DEC-005`, `DEC` now a Former prefix of `DR`,
-    becomes `DR-005`, and `ADR-005.2` renumbered becomes `ADR-005.3`.
+    since none is a finding. A rewriter that changes a padded Citation's prefix or segments (`sync`, `fix`, `fix prefix`, `fix renumber`,
+    `registry migrate`, `registry move`) keeps its digits: `tessr fix prefix DEC=DR` makes `DEC-005` `DR-005`, and
+    `ADR-005.2` renumbered becomes `ADR-005.3`.
   - **An ignore entry or a Debt finding** that names `E-CITE-PADDED` or `E-CITE-WIDTH` of a `relaxed` Registry matches
     no finding, and an ignore entry is then stale, `E-IGNORE-STALE`, as ADR-11.2 judges any: a Registry moved to
     `relaxed` loses its padding entries with its padding findings.
@@ -97,7 +96,7 @@ be missing from the brief.
     a path, history and the Cite-from policy apply to the token whatever its separator. A segment that does not
     resolve is part of the token, so `E0277.rs` in a text read whole is `E-CITE-SECTION`, as `ADR-12.md` is. An
     Entry's own id declares in any form its Registry reads. A token in a Former prefix is read in its Registry's
-    forms and is `E-CITE-STALE`, its one rewrite the declared prefix with the separator and the digits kept.
+    forms.
   - **A Provisional id keeps its dashes**, `E-draft-<clone>-<k>`, under either key, and its token is read as built.
   - **Every reader reads the one table**, which holds each Citation's Address, unchanged, and its token as written.
     A finding names the token as written and the Entry in its Registry's declared form.
@@ -106,9 +105,8 @@ be missing from the brief.
     one that declares `either`. In a spelling its Registry does not read it is refused as built, and the refusal's
     suggestions name the Address in the declared form, first.
   - **No rewriter changes a separator.** `tessr fix` plans no rewrite of a token for its separator, under either
-    value of `cite_separator`. A rewriter that changes a token's prefix or segments (`sync`, `fix`, `fix renumber`,
-    `registry migrate`, `registry move`) keeps the separator and the digits as written: `ERR0277`, `ERR` now a
-    Former prefix of `E`, becomes `E0277`, and under `either` `ERR-277` becomes `E-277`. The id a validation writes
+    value of `cite_separator`. A rewriter that changes a token's prefix or segments keeps the separator and the digits as
+    written: `tessr fix prefix ERR=E` makes `ERR0277` `E0277`, and under `either` `ERR-277` `E-277`. The id a validation writes
     over a Provisional id is Tessera's own, in the declared form.
   - **What bounds a false Citation**: the declared prefix alone; the exact digits; the boundaries; the code spans,
     the excluded files and the history of the one scope. Nothing else is added, and no minimum of digits.
@@ -149,8 +147,7 @@ be missing from the brief.
   - **Everything else is the one definition.** The scope, markdown code and link destinations, the four outcomes of a
     path, history and the Cite-from policy apply to it. A link's text is in the scope: `[ADR 29](0029-x.md)` cites
     `ADR-29` once, by its text, and the link edge to the same Entry is not listed beside it (RUL-200). An Entry's own
-    id declares in this form too, `# ADR 29: Title` in its own file. A token in a Former prefix is `E-CITE-STALE`, its
-    one rewrite the declared prefix with the space and the digits kept. No rewriter changes the separator and `tessr
+    id declares in this form too, `# ADR 29: Title` in its own file. No rewriter changes the separator and `tessr
     fix` plans none: `ADR 29` renumbered is `ADR 30`.
   - **Printed whole.** A finding names the token as written, its space included, quoted as one value as a message
     quotes what it read, and the Entry in its Registry's declared form: `E-CITE-UNKNOWN` of `ADR 99` names the token
@@ -221,7 +218,7 @@ be missing from the brief.
     block, where a directive is read though nothing else is. A text that is no file, a prompt or an address given
     as an argument, has no scope and no directive.
   - **The line is not read.** On a line a directive names, nothing is a Citation, of this repository or of a
-    foreign scope, nor a zero-padded lookalike, a token in a Former prefix, a Provisional id or a token of a scope
+    foreign scope, nor a zero-padded lookalike, a Provisional id or a token of a scope
     that is not judged (ADR-33.2.3); no declared name is
     read on it, in whole or in part; and a link whose first character stands on it is no link. None of them is in
     the Citation table or among the links. No arm of `check` judges them; `brief`, `citers`, `cites`, the graph
@@ -373,8 +370,7 @@ be missing from the brief.
     declares when it reads the Entry's own number in the declared prefix, with or without leading zeros:
     `# ADR-029 — …` is `ADR-29`'s title, never an `E-CITE-PADDED` of itself, and `tessr fix` leaves it. A padded token
     anywhere else stays `E-CITE-PADDED`, fixed by `tessr fix`, when its digits are as many as its Registry's own
-    template pads to; a padded token in a title that names another number stays a Citation's finding; and a Provisional id or a former prefix in that position is judged as ADR-2.2 and
-    the bullet below say. **What breaks if this is wrong:** a team whose titles pad as its file names do is told to
+    template pads to; a padded token in a title that names another number stays a Citation's finding; and a Provisional id in that position is judged as ADR-2.2 says. **What breaks if this is wrong:** a team whose titles pad as its file names do is told to
     rewrite every title, and `tessr fix` would do it.
   - **Padding of another width is never rewritten** (built on 2026-11-17; RUL-162.3, RUL-163.1). A token padded with
     leading zeros to a count of digits other than the width W its Registry's file-name template pads to (`{n:03}` pads
@@ -413,12 +409,8 @@ be missing from the brief.
   - **A declared label is a declaration.** The text a declared label rule reads as a node's
     own label, its identity fields included (ADR-4.2), is no Citation: under `"{id}.{label} — "`, the heading
     `## ADR-6.D1 — …` of `ADR-6` declares `ADR-6.D1` and cites nothing.
-- **A token in a former prefix is refused with its rewrite** (ADR-1.2). A token that would be a Citation were
-  a Registry's former prefix declared, an Entry's own id included, is a Citation of that Registry refused
-  `E-CITE-STALE`, its one rewrite the token with the declared prefix in place of the former one, its number and
-  segments kept, which `tessr fix` applies. Its scope is the Citation scope: code and link
-  destinations stay out, and in history it is listed, never a finding. A zero-padded lookalike in a former prefix is
-  not read: under that prefix it was already a finding.
+- **An id in any prefix of its Registry is a Citation of it**, and no finding for that (ADR-draft-bcc7b7-1.2.2). An id of a Registry that left
+  is refused `E-CITE-UNKNOWN` (ADR-draft-bcc7b7-1.2.4).
 - **History is read, never judged** (RUL-113, RUL-169.7). `citations.history` lists git
   wildmatch patterns of files that are history (a changelog, a done log, a journal): their citations are
   in the one table, resolved and listed (`check` prints their count and how many do not resolve,
@@ -512,10 +504,6 @@ be missing from the brief.
   with it. Prefixes are checked against `tests/`, its fixtures included, before they are declared.
 - **File names in prose** are likely the commonest first-day refusal.
 - **A team that writes real citations in backticks** gets no checking for them.
-- **In a tree, a former-prefix token is read by `check` and its rewriters alone.** The language server shows it
-  through `check`'s diagnostic; its semantic tokens and `brief` do not read it, since no tree `check` passes holds
-  one. The Prompt hint reads a prompt, which is no tree, and names such a token through its one rewrite (ADR-22.2;
-  built on 2026-11-18; RUL-167.9).
 - **Source code, YAML and plain text are read whole**, so a criterion named in a test is traced to it.
 
 ## 5. Alternatives rejected

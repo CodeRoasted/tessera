@@ -1001,10 +1001,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   span over an import.**
   - **A written form is read first and looked up last.** A padded span and a span in a former prefix are rewritten by
     the grammar the file carries, as in the clone; only the Address the rewrite gives meets the file. When the file
-    holds its node, the item is the clone's, the padded and the former-prefix `did you mean` included; when it does
+    holds its node, the item is the clone's, the padded `did you mean` included; when it does
     not, the span's `unresolved` item gives `E-KB-ABSENT`'s reason. So each item of `kinds` gains, in `declared`,
-    `former`: the Registry's former prefixes (ADR-1.2) in byte order, a field added, so the format stays. Without
-    it, an import says "no registry here has the prefix DN" of a prefix its Registry had, which is false.
+    `former`: the Registry's former prefixes (ADR-1.2) in byte order. Without it, an import says "no
+    registry here has the prefix DN" of a prefix that its Registry has.
     *Amended* (decided on 2026-12-14; built on 2026-12-14, tests `test_adr30_2_6_*`): a span whose prefix the file
     knows neither as declared nor as former, a
     Registry never declared or one the view shows nothing of, gets `E-KB-ABSENT`'s reason too, and no answer over an

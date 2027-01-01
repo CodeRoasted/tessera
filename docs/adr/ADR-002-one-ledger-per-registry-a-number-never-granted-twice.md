@@ -772,19 +772,8 @@ discover it at merge.
       does. A file at a final path that is not such work is refused `E-SYNC-CONFLICT` before anything is judged.
   - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree that states no other draft of
     that id, with the rewrite to its final id, or the choice above where it has two.
-  - **A Provisional id is written in its Registry's declared prefix**, the one `mint --provisional` uses. A
-    draft-shaped token in a former prefix of the Registry (ADR-1.2) is a token in a former prefix, as ADR-7.2 reads
-    every one: `E-CITE-STALE`, the draft's own first line included, with one rewrite, the final id in the declared
-    prefix when the `map` file holds the draft, and otherwise the same Provisional id in the declared prefix. The
-    `map` file is read with each former prefix of its Registry as the declared one, on both sides of a line, so a
-    prefix change orphans no recorded draft; a file named after a Provisional id in a former prefix is that draft's
-    file, and a row carrying one is that draft's row, as every name and row id the tool numbers reads a former
-    prefix as the declared one. In a prefix two Ledgers own, the `map` files decide first: a draft one Ledger's
-    `map` records has its one rewrite, the final id; a draft none records offers one rewrite per owner, the draft in
-    each declared prefix, for a person to choose. `resolve` and `brief` refuse a Provisional id typed in a former
-    prefix with that rewrite, as they refuse every address typed in one. `sync` and `tessr fix`
-    make these rewrites as they make every `E-CITE-STALE` rewrite that is the only one offered; a token in a prefix
-    two Ledgers own offers a choice, and neither rewrites it.
+  - **A Provisional id is written in the prefix that Tessera writes** (ADR-draft-bcc7b7-1.2.2), and reads the same in each prefix of its
+    Registry, in the `map` file, a file name, a row and an argument, so a prefix change orphans no draft.
   - The tree and the Ledger's `map` file are a draft's whole state; the clone records only its next `k`. A text-keyed
     row states no id, so its draft is the `adopt` line `mint --provisional` writes for it, and `tessr adopt
     --provisional` writes the same line for any candidate. Every clone that holds the line sees the draft.

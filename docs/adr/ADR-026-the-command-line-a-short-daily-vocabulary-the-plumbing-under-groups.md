@@ -34,6 +34,7 @@ Sixteen top-level words. Five of them hold subcommands; `fix` also acts alone (s
 | `tessr fix [--plan]` | `check --fix-plan` |
 | `tessr fix renumber <from>=<to>… [--plan]` | `renumber (--plan \| --apply) [<from>=<to>…]` |
 | `tessr fix confirm <address>… [--plan]` | `confirm` |
+| `tessr fix prefix <old>=<new> [--plan]` | none: new (ADR-draft-bcc7b7-1.2.2) |
 | `tessr fix name [<old> <new>] [--plan]` | `readdress (--plan \| --apply)` |
 | `tessr registry move <registry> --path <path> [--template <t>] [--plan]` | `move (--plan \| --apply)` |
 | `tessr registry migrate <registry> [--plan]` | `migrate (--plan \| --apply)` |
@@ -2336,15 +2337,7 @@ commit (RUL-167.7) is decided apart, not here; section 2.24.6 lists where these 
   clause is the fixture clause ADR-7.2 gives that text, `if it is a fixture, write tessr:ignore <reason> on its line, or
   list its file in citations.exclude`.
   The same clause about the target's state ends the message of every other finding whose rewrite this rule
-  withholds, and its `next:` is the one above without the example clause, which is a lookalike's: `E-CITE-STALE` of
-  `DN-1` written in a former prefix, where `NOTE-1` was removed, reads `if it means the removed NOTE-1, read it first,
-  then write NOTE-1: tessr brief NOTE-1`.
-- **An Entry's own id is never withheld** (built on 2026-11-18; RUL-167.1). The id an Entry's own title heading, label
-  or row states is its declaration, no Citation of another Entry: under a prefix change, the heading `# DN-3 — Note 3`
-  of a retired `DN-3` is `E-CITE-STALE` with its one rewrite `NOTE-3`, planned and written by `tessr fix` and `tessr
-  sync` as for an active Entry, and never offers the successor. **What breaks if this is wrong:** the withheld form
-  offered `write NOTE-2` at `DN-3`'s own heading, a `next:` that makes one file claim another Entry's id, and left
-  every retired Entry's heading in the former prefix until a person rewrote each by hand.
+  withholds, and its `next:` is the one above without the example clause, which is a lookalike's.
 - **Each item of `fix_plan.rewrites` carries `"planned"`**, true when the plan's diff holds its rewrite: a finding with
   one rewrite and no choice. A reader of the JSON then tells a withheld rewrite from a planned one without comparing
   the diff, for every rewrite a choice withholds, the fixture case of ADR-7.2 among them.
@@ -3097,6 +3090,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | Code | The two actions | Why two |
   |---|---|---|
   | `E-CITE-IDENTITY` | `tessr fix renumber --plan <from>=<to>`, `tessr fix confirm <address>` | whether a section moved or was renamed is the writer's knowledge, and each wrong answer is recorded: a false confirmation, or citations rewritten to another section (ADR-6.2) |
+  | `E-CONVERGE-PREFIX`, for a prefix over older words | another prefix, or each written as code; `tessr fix prefix <new>=<old>` | whether the words were ids is the writer's knowledge (ADR-draft-bcc7b7-1.2.2) |
   | `E-RETIRE-STATE`, for an Entry the Moves file relinks | the retirement now, the move kept and landed first | section 2.24.2 (RUL-167.2): the refusal stands between two commands the user gave |
   | `E-INIT-ASK` and `E-AGENTS-ASK` | the answer at a terminal, the answer in writing | section 2.24.2 and section 2.24.4: who answers is the owner's choice |
   | `E-RETIRE-BY`, for a successor that a `retire` line ends | the Entry that replaced it, the deletion of its `retire` line | whether the successor was replaced or stays is the writer's knowledge, and each wrong answer is recorded: a chain to the wrong document, or a retirement lost |

@@ -915,9 +915,7 @@ guessing which file a vanished one became.
       author's side, where `check` is not told the commits it replaced; one commit that writes another document over a
       landed one; and a second document merged, then put in place of the first.
     - Two documents with one title are one to this rule.
-    - `tessr mint` reads the default branch's configuration. On a branch that changes a prefix, before it lands, it
-      writes the id under the former prefix. `check` then refuses that id `E-CITE-STALE`, and its `tessr fix` writes the
-      new prefix: one number, one document.
+    - `tessr mint` writes the prefix that the default branch declares (ADR-draft-bcc7b7-1.2.2), also on a branch that changes it.
     - A second document that lands with no check is the default branch's. The first author, whose branch still holds his
       own, is told nothing before he merges.
     - A number adopted with no `title` line, as builds that write none leave it, is not judged until its document lands,
@@ -958,10 +956,7 @@ guessing which file a vanished one became.
   (decided on 2026-11-11, from the review of UG-2.1): the Ledger's `superseded` file holds the last one, every read follows
   it, and the commits before it keep each earlier one. A correction carries no reason of its own, since the reason
   is the tombstone's; naming the recorded successor writes nothing. `retire --plan` prints what the retire would
-  record, the successor it would replace included, and writes nothing. A successor the Ledger recorded in a
-  prefix since changed is read with that former prefix as the declared one (ADR-1.2), so a prefix change orphans
-  no chain, while an address a person types after it, `--by`'s or `relink`'s id, is refused in a former prefix
-  with its rewrite, as `resolve`'s argument is. The successor must
+  record, the successor it would replace included, and writes nothing. A successor, recorded or typed, reads the same in each prefix of its Registry (ADR-1.2). The successor must
   be bound in the default branch's tree, of any declared Registry, and neither the Entry nor an Address inside
   it (`E-RETIRE-BY`). An Entry that a `retire` line ends, in the default branch's moves file or in the working tree's,
   is retired here, recorded or not (AC-210): two entries of one uncommitted tree never retire each other. Since a
@@ -987,10 +982,6 @@ guessing which file a vanished one became.
   naming `relink` or the move back: for the pending Entry's earlier file, `tessr relink <id> <path>`, never `tessr
   adopt`, which would give the document a second number. `tessr adopt` run by hand on such a file still adopts it. A
   pending Entry minted on another branch withholds nothing: its recorded file is one no tree of this branch has held.
-- **An argument refused in a former prefix keeps the rest of its command.** The `next:` of a verb whose id or
-  address is typed in a former prefix (ADR-1.2) gives the whole command, the rewrite in place of that argument
-  and every other argument as typed, after the lead every former-prefix refusal gives: `MEMO is a former prefix of
-  registry memos: tessr relink NOTE-3 docs/memos/q3.md`.
 - **A plan annotates what only a fetch can decide** (AC-219). `adopt --plan` reads the ledgers as last fetched and
   never fetches; a candidate stating a number above its Ledger view's counter is planned `may adopt`, exit 0, with the
   fetch that refreshes the view, and the apply, which fetches first, decides. A place that another clone took since the

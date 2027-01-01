@@ -77,10 +77,8 @@ Tessera must work on their documents as they are, without guessing.
       it writes, and the number a validation writes over a Provisional id. At one Coordinate an Entry's id is written
       one way in every answer, so two answers are compared by their id strings as before.
     - **What it never changes.** A token a document already holds: under `relaxed` both spellings of a dashed id are
-      citations, neither is a finding (a token without a dash is read at the exact digits, below), and a rewriter
-      that changes a token's prefix or segments keeps its digits as written (ADR-7.2): `OLD-296`, `OLD` a Former
-      prefix, becomes `SE-296`, and a finding or a `next:` that states that rewrite states it so, while one that
-      names the Entry names `SE-0296` (amended on 2026-12-07). The width applies to the digits Tessera chooses, never
+      citations, neither is a finding (a token without a dash is read at the exact digits, below), and a rewriter that changes a token's prefix or segments keeps its digits as written (ADR-7.2): `tessr fix prefix OLD=SE` makes
+      `OLD-296` `SE-296`, while a finding that names the Entry names `SE-0296` (amended on 2026-12-07). The width applies to the digits Tessera chooses, never
       to those a writer chose. **What breaks if this is wrong:** a rewriter that padded the
       tokens it touches would change digits no finding names, so a `registry migrate` would re-spell every unpadded
       token of the repository along with its prefix, and each rewriter would read `id_width`, one more site of the build

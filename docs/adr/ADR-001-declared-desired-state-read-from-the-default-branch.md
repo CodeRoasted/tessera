@@ -101,34 +101,16 @@ about which registries exist, and so about which numbers they own.
     Registry dropped with active entries.
   - **What breaks if this is wrong.** Too strict, one push stops a team. Too lax, a Ledger is started over numbers that
     only a copy still records, and they are given twice.
-- **One prefix, one owner.** A Ledger **owns** a prefix when it granted a number under it: a commit of its
-  first-parent chain first records the number, minted or adopted, while that prefix is the last line of its
-  `prefixes` file (a number recorded before the Ledger records any prefix counts under the first prefix it records).
-  The record read is each commit's `op` file, its `mint <n>` and `adopt <n>…` lines: the Ledger's own statement of
-  what each commit granted, read in one batch with the `prefixes` files. A history a reset epoch includes as a
-  further parent is not walked, so a number granted only there makes no owner: a stated limit, met only where a
-  reset joined histories of a Ledger that shares a prefix with another.
-  Ownership is history, so it never changes once written: a Ledger that records a prefix it does not own stays inert
-  for that prefix whatever it grants later under another.
-  - *A Ledger that records a prefix it does not own is inert for it*, in a state where another Ledger records it
-    too: no verdict reads the prefix as its, no refusal is located at its Registry, and no message tells its user to
-    purge it. A Registry may keep, or take again, a prefix its own Ledger records, unless another Ledger owns it.
-  - *Two owners* is a state only a build before the guard could leave: one id of the prefix may name two
-    documents. No owner wins in silence. A declared Registry that declares the prefix is refused
-    `E-CONVERGE-PREFIX` at its `prefix` key, naming every owning Ledger, its `next:` to declare it under another
-    prefix and then rewrite each token; the other Registries are not refused. While it still declares the prefix,
-    each token is read as that Registry's, never stale: no fix rewrites a token into a Registry it may not mean,
-    and the configuration's refusal is the one that says what to do. Each token of the prefix is refused
-    `E-CITE-STALE` with one rewrite per declared owner, and for an owner no Registry declares, the advice to write
-    it as code; a person chooses, and `tessr fix` writes none.
-  - *`check` and convergence read the same facts*, the judged configuration and each Ledger's history as the clone
-    holds it, so a configuration `check --tree staged` refuses is refused by convergence once it lands, at the same
-    key with the same message, and the reverse, save for a copy, which convergence alone refuses (above). `check` runs
-    these refusals on every Judged tree, the default branch's included, so a repository already in a refused state fails
-    `check` and CI. Ownership is computed only for a prefix two Ledgers record.
-  - **What breaks if this is wrong.** A rule that ranked the two Ledgers by key, by an empty head or by a missing
-    stamp would refuse a Registry by the accident of its name or its age, could tell a user to purge a Ledger that
-    granted ids, and in the state where both granted would pick a winner no one chose.
+- **One prefix, one owner** (ADR-draft-bcc7b7-1.2.2). A Ledger owns a prefix when it held a number while that prefix was the last line of its
+  `prefixes` file, granted under it or before: its own commits say so, along their first parents. Another Registry that
+  declares the prefix is refused `E-CONVERGE-PREFIX`.
+  - *A Ledger that records a prefix it does not own is inert for it*: no verdict reads the prefix as its, and no refusal is
+    located at its Registry. It may be declared with that prefix again, unless another Ledger owns it.
+  - *`check` and convergence read the same facts*, the judged configuration and each Ledger's history as the clone holds it. So
+    a configuration that one refuses the other refuses, at the same key with the same message, but for a copy, which
+    convergence alone refuses (above), and for the question on older words, which `check` alone asks. `check` runs these
+    refusals on every Judged tree, the default branch's included. Ownership is computed only for a prefix two Ledgers
+    record.
 - **A prefix may change, a key may not.** A Registry's key names its Ledger, `refs/tessera/alloc/<key>`, which
   holds every number the Registry granted, and no command renames a Ledger: **a Registry's key is permanent**. A tree
   that removes a Registry and declares, under another key, a prefix the removed Registry's Ledger records is refused
@@ -147,18 +129,9 @@ about which registries exist, and so about which numbers they own.
     and `[global]` takes its key under the prefix `TERM`. `tessr resolve DEC-1` then gives `TERM-1` as its rewrite, a
     name nobody declared. The other way round, `tessr check` finds nothing, and the retired name `TERM-1` reads as
     `DEC-1`.
-- **A former prefix reads as the Registry's and is refused as written.** A prefix a Registry's Ledger records,
-  in its `prefixes` record and owns, and that the configuration judging the tree no longer declares for it, is a
-  **former prefix** of that Registry: on the default branch once a prefix change has landed, and in the tree that changes
-  it, which is judged by the structure it declares (ADR-8.2), since the Ledger has recorded the old prefix from its
-  creation. The guard above makes each one the former prefix of exactly one Registry and the declared prefix of
-  none; ownership keeps that reading true in the state a build before the guard could leave, where two ledgers
-  record one prefix: it is the former prefix of the one that owns it, and of none of the others (above). Where the
-  tool reads a prefix
-  to number something (a file name under a `{PREFIX}` template, a row's id, a recorded `#<id>` locator), a former
-  prefix reads as the declared one, so every binding survives the change. Where a person or an agent wrote an
-  Address (a Citation, an Entry's own id, an argument of `resolve` or `brief`), a former prefix is refused with its
-  one rewrite, the declared prefix in its place (ADR-7.2).
+- **A former prefix is a second name.** A prefix that a Registry's Ledger owns, and that the configuration judging the tree
+  no longer declares for it, is a **former prefix** of that Registry. It reads the same Address as the declared one, wherever
+  an id is read, and nobody has to rewrite it (ADR-draft-bcc7b7-1.2.2).
 - **One file** (RUL-148). `.tessera/registries.toml` declares the project, its registries, the remote that holds
   the ledgers (`[allocator]`) and the Global registry (ADR-23). A Registry's table states **what** it is (key,
   prefix, title, first number, forms, lifetime), and its `storage` table **where** its entries live: `kind`
@@ -195,10 +168,8 @@ about which registries exist, and so about which numbers they own.
     the landed configuration declares.
   - *Before a change lands, the Ledger gains only grants.* No prefix is stamped, no withdrawal accepted
     and no move recorded from a branch: convergence writes those once the change is on the default branch.
-  - *A prefix change* is read as it is today when it is the only change: the old prefix is a former prefix
-    of the Registry (above), every token in it is `E-CITE-STALE` with its one rewrite, every binding survives
-    and every file keeps its name, and a Registry's key is permanent. In a draft it may sit beside the other
-    structural changes, and `sync` makes those rewrites, as `tessr fix` does.
+  - *A prefix change* touches no id and no file name (above), and a Registry's key is permanent. In a draft it may sit beside
+    the other structural changes.
   - *A form change*: `registry migrate` writes the Address map of the nested addresses it changes as `section` lines
     of the moves file, and writes no Ledger.
   - **What breaks if this is wrong.** Read from the default branch only, a structural refactor is several
@@ -587,12 +558,6 @@ about which registries exist, and so about which numbers they own.
   prefix a former prefix of one Registry and the declared prefix of another, and `check` then refused the other's
   true citations `E-CITE-STALE`, each with a rewrite into the wrong Registry (measured in a throwaway clone). Freeing an
   empty Ledger's prefix costs one purge, which leaves no floor.
-- **A changed prefix must not turn citations into text.** The numbers are kept and the Ledger records the old
-  prefix, so each old token has exactly one rewrite: refusing it with that rewrite is a proof, never a guess. Read as
-  plain text, as a withdrawn Registry's ids are, the old tokens let a prefix change pass `check` while every Citation
-  of the Registry stopped being one, and `brief` lost every edge to it. Reading the old prefix as the declared one
-  where the tool numbers keeps the bindings, since a row keyed by its id records its prefix in its locator, and every
-  file name a `{PREFIX}` template rendered states it.
 - **A key is the name of a Ledger.** Renaming it would make a second Ledger for one numbering, or a Ledger move
   that some clones see and others do not.
 - Declaring the Desired state, and converging to it, is the model infrastructure teams already
@@ -633,9 +598,7 @@ about which registries exist, and so about which numbers they own.
 - **Convergence never removes** a directory, a file or a ref; a Ledger whose Registry is no longer
   declared and that still owns an active number blocks every side effect until the declaration is
   restored or the Entry retired.
-- **A withdrawn Registry's ids stop being citations**: its prefix is no longer declared, so a token of
-  it is ordinary text, judged by nothing. Write such ids as code before withdrawing, or keep the
-  Registry declared.
+- **A withdrawn Registry's ids are refused** where they are left in the text (ADR-draft-bcc7b7-1.2.4).
 - **A withdrawn Ledger keeps its prefix** for good: reusing the prefix for a new Registry needs the
   purge red button, whose floor keeps the old numbers burned.
 - **A repository made with `git init` and `git remote add` needs `git remote set-head <remote> --auto` once per
@@ -655,8 +618,6 @@ about which registries exist, and so about which numbers they own.
 
 - **Exempting from the guard an undeclared Ledger that owns no number.** It grants nothing twice, and it lets two
   Ledgers record one prefix, the state in which a former prefix can name two registries (section 3).
-- **A former prefix as an alias that keeps resolving.** Two spellings of one Address would live in the tree for
-  good, each a token `check` accepts, and a reader could not tell which one the project uses.
 - **Rewriting the old tokens at convergence.** Convergence writes ledgers, never the tree, and no review would see
   the rewrite.
 - **YAML.** Significant indentation and implicit typing make a hand-written declaration easy to
@@ -713,7 +674,7 @@ about which registries exist, and so about which numbers they own.
 - AC-129 — Withdrawing a fully retired Registry
 - AC-216 — The view notice of tessr status
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
-- AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
+- AC-282 — A changed prefix is a second name of its Registry, and a Registry's key is permanent
 - AC-644 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
 - AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name

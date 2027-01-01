@@ -1280,8 +1280,7 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
 
 - **The finding.** Every Citation of the Global registry's prefix, or of one of its former prefixes, outside markdown
   code is refused `E-CITE-NAME-NUMBER`, exit 1, in every Judged tree, the working tree included, located at the
-  whole token, segments included. It takes the place of every other verdict such a token had (`E-CITE-UNKNOWN`,
-  `E-CITE-STALE` for a former prefix, a retired Entry's pass). Its message: `<token> is a number of the Global
+  whole token, segments included. It takes the place of every other verdict such a token had (`E-CITE-UNKNOWN`, a retired Entry's pass). Its message: `<token> is a number of the Global
   registry <key>; a name is cited by writing it, never by its number`; `expected` the name, `found` the token.
 - **Its `next:` names the name:**
   - for a number the Ledger binds to an active Entry: `write the name <primary name> in its place`;
