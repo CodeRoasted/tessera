@@ -96,7 +96,7 @@ sys.exit(subprocess.run([{program!r}, *argv]).returncode)
 
 def test_a_ref_forced_between_the_listing_and_the_fetch_is_planned_again(world):
     # refs: AC-624, ADR-13.2
-    author = landed_repo(world, HEAD + DEC + OTHER)
+    landed_repo(world, HEAD + DEC + OTHER)
     remote = world.root / "remote.git"
     reader = world.root / "reader"
     world.git(world.root, "clone", "-q", remote.as_uri(), str(reader))  # a clone by path holds every object already

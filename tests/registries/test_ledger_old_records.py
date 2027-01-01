@@ -61,18 +61,20 @@ def witnesses() -> list:
 
 def test_a_mark_is_dropped_where_a_record_covers_it_and_is_a_lost_ledgers_everywhere_else():
     # refs: AC-130
-    """The line's own counter counts, never the floor's. A witness covers by the head that it lists, or by a counter for each
-    prefix that the mark's Ledger recorded, which a clone without that head cannot name."""
+    """A record covers by the head of the mark's own key that it lists deleted, at the mark's or after it; or by a counter, of a
+    floor or the witness, for each prefix that the mark's Ledger recorded, which a clone without that head cannot name."""
     covers, mark_of = rule("covers"), rule("Mark")
     wrong, seen = [], set()
     for counter, prefixes, reached, floors, cleared in product(
             COUNTERS, (None, frozenset(), frozenset({"PLN"}), frozenset({"OLD", "PLN"})), (False, True), floors_of_plan(),
             witnesses()):
-        purged = [line for floor in floors for key, _, line, _ in floor.purged if key == MINE]
         recorded = {prefix: kept for prefix, kept, _ in cleared.counters} if cleared else {}
-        listed = cleared is not None and cleared.deleted[0][0] == ledger.ledger_ref(MINE)
-        expected = (any(line >= counter for line in purged) or listed and (
-            reached or bool(prefixes) and all(recorded.get(prefix, -1) >= counter for prefix in prefixes)))
+        for floor in floors:
+            recorded[floor.prefix] = max(floor.counter, recorded.get(floor.prefix, -1))
+        listed = (any(key == MINE for floor in floors for key, *_ in floor.purged)
+                  or cleared is not None and cleared.deleted[0][0] == ledger.ledger_ref(MINE))
+        expected = (listed and reached
+                    or bool(prefixes) and all(recorded.get(prefix, -1) >= counter for prefix in prefixes))
         found = covers(mark_of(MINE, "d" * 40, counter, prefixes), floors, cleared, lambda head: reached)
         seen.add(expected)
         if found is not expected:

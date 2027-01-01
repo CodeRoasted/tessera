@@ -326,13 +326,16 @@ def idle_removed(world) -> tuple[Path, Path]:
     return remote, clone
 
 
-def test_ac129_an_undeclared_ledger_that_gave_no_number_guards_no_prefix(world):
-    remote, clone = idle_removed(world)
+@pytest.mark.parametrize("commits", [1, 2])
+def test_ac129_an_undeclared_ledger_that_gave_no_number_guards_no_prefix(world, commits):
+    """A Ledger of two commits gave none either: its second records the prefix IDM."""
+    remote, clone = (idle_removed if commits == 1 else idle_renamed_then_removed)(world)
+    idle = world.remote_refs(remote)["refs/tessera/alloc/idle"]
+    assert world.git(remote, "rev-list", "--count", idle) == str(commits), "the premise: the number of commits it holds"
     world.write_config(clone, registries(adr_on("IDL")))
     world.git(clone, "add", ".tessera/registries.toml")
     assert staged_codes(world, clone) == (0, [])
     pushed(world, clone, registries(adr_on("IDL")), "adr takes IDL")
-    idle = world.remote_refs(remote)["refs/tessera/alloc/idle"]
     converged = world.tessr(clone, "setup", "converge", "--json")
     assert converged.code == 0, converged.out + converged.err
     assert [(action["action"], action["registry"]) for action in converged.json()["actions"]] == [
@@ -629,22 +632,18 @@ def idle_renamed_then_removed(world) -> tuple[Path, Path]:
     return remote, clone
 
 
-@pytest.mark.parametrize("fact", ["fetched-reset", "local-reset", "second-commit"])
+@pytest.mark.parametrize("fact", ["fetched-reset", "local-reset"])
 def test_ac129_an_empty_ledger_granted_its_ids_once_any_fact_says_so(world, fact):
-    """The boundary of a Ledger that gave no number: `idle`'s undeclared Ledger holds no row, and one of the facts that say
-    that it may have given one: a `refs/tessera/reset/idle/1` ref on the remote, seen in the clone's view; the same ref in
-    the clone alone; or a commit beyond its first. Without any of them the switch is accepted, as the test above shows."""
-    if fact == "second-commit":
-        remote, clone = idle_renamed_then_removed(world)
-    else:
-        remote, clone = idle_removed(world)
+    """The boundary of a Ledger that gave no number: `idle`'s undeclared Ledger holds no row, and a reset of it, which may
+    have joined one that gave some: a `refs/tessera/reset/idle/1` ref on the remote, seen in the clone's view, or the same ref
+    in the clone alone. Without either the switch is accepted, as the test above shows."""
+    remote, clone = idle_removed(world)
     head = world.git(clone, "rev-parse", "refs/tessera/fetched/origin/idle")
-    assert world.git(clone, "rev-list", "--count", head) == ("2" if fact == "second-commit" else "1"), \
-        "the premise: the number of commits the Ledger holds"
+    assert world.git(clone, "rev-list", "--count", head) == "1", "the premise: the number of commits the Ledger holds"
     assert "\t" not in (world.ledger_file(remote, "refs/tessera/alloc/idle", "entries") or ""), "the premise: no row"
     if fact == "fetched-reset":
         world.git(clone, "push", "-q", "origin", f"{head}:refs/tessera/reset/idle/1")
-    elif fact == "local-reset":
+    else:
         world.git(clone, "update-ref", "refs/tessera/reset/idle/1", head)
     pushed(world, clone, registries(adr_on("IDL")), "adr takes IDL")
     world.git(clone, "fetch", "-q", "origin", *VIEW)

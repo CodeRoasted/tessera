@@ -49,9 +49,9 @@ def test_an_installation_after_a_clear_is_refused_and_the_old_files_put_back_go_
         error = unchanged(world, repo, at, argv, "E-INIT-EXISTS")
         assert error["message"] == f"main held a configuration until {world.git(repo, 'rev-parse', 'HEAD')[:12]}, and its " \
             "ledgers go on from it", error
-        command, rest = error["next"].removeprefix("read it: ").split("; ", 1)
+        words, command = error["next"].rsplit(": ", 1)
         assert command == f"git show {held}:{CONFIGURATION}", error
-        assert rest == "then put the files of .tessera back as that commit held them", error
+        assert words == "put the files of .tessera back as that commit held them; its configuration is printed by", error
     for folder in (repo, repo / "docs"):
         shown = run_bounded([git_shell("sh"), "-c", command], cwd=folder, env=world.env, capture_output=True, encoding="utf-8")
         assert (shown.returncode, shown.stdout) == (0, text), shown.stderr
@@ -102,12 +102,18 @@ def test_a_shallow_clone_is_told_to_read_the_whole_history(world):
     (shallow / "docs/notes").mkdir()
     for argv in (INIT, DEFAULTS, DECLARE):
         assert unchanged(world, shallow, at, argv, "E-RESOLVE-SHALLOW")["next"] == "git fetch --unshallow"
+    url = world.git(shallow, "remote", "get-url", "origin")
+    world.git(shallow, "remote", "set-url", "origin", (world.root / "gone.git").as_uri())
+    for argv in (INIT, DEFAULTS, DECLARE):
+        assert unchanged(world, shallow, at, argv, "E-RESOLVE-SHALLOW")["next"] == "git fetch --unshallow"
+    world.git(shallow, "remote", "set-url", "origin", url)
     shell(world, shallow, "git fetch -q --unshallow")
     unchanged(world, shallow, at, DEFAULTS, "E-INIT-EXISTS")
 
 
+@pytest.mark.parametrize("depth", ["whole", "depth-1"])
 @pytest.mark.parametrize("argv", [DEFAULTS, DECLARE])
-def test_a_repository_that_never_held_a_configuration_installs_as_before(world, argv):
+def test_a_repository_that_never_held_a_configuration_installs_as_before(world, argv, depth):
     # refs: AC-354
     remote, repo = world.bare(), world.repo("first")
     for name in ("adr/ADR-1", "notes/NOTE-1"):
@@ -117,6 +123,14 @@ def test_a_repository_that_never_held_a_configuration_installs_as_before(world, 
     world.git(repo, "remote", "add", "origin", str(remote))
     world.git(repo, "push", "-q", "-u", "origin", "main")
     world.git(repo, "remote", "set-head", "origin", "main")
+    if depth == "depth-1":
+        write_lf(repo / "README.md", "# Acme\n")
+        world.commit_all(repo, "a second commit")
+        world.git(repo, "push", "-q", "origin", "main")
+        repo = world.root / "shallow"
+        world.git(world.root, "clone", "-q", "--depth", "1", remote.as_uri(), str(repo))
+        world.clones.append(repo)
+        assert world.git(repo, "rev-parse", "--is-shallow-repository") == "true", "the premise"
     ok(world.tessr(repo, *argv), " ".join(argv))
     assert (repo / CONFIGURATION).is_file()
 
@@ -164,3 +178,42 @@ def test_a_branch_with_an_older_start_merged_after_the_clear_is_refused(world, w
     assert f'start = "{at.s1}"' in (repo / CONFIGURATION).read_text("utf-8")
     after = [error["code"] for error in judged(world, repo, "worktree")]
     assert "E-CHECK-START" not in after, after
+
+
+@pytest.mark.parametrize("state", ["its-ledgers-record-the-older-start", "the-newest-start-landed-by-a-merge"])
+def test_the_newest_start_of_the_history_is_found_past_older_ledger_heads_and_through_a_merge(world, state):
+    # refs: AC-354
+    """S2 follows S1, which the branch `side` keeps. One clone fetched the Ledgers before the move to S2, and never again; to the
+    other, which never fetched, S2 came by a branch merged into `main`."""
+    at = installed(world)
+    world.git(at.a, "switch", "-qc", "side")
+    write_lf(at.a / "side.md", "Side.\n")
+    world.git(at.a, "add", "-A")
+    world.git(at.a, "commit", "-qm", "the side goes on", "--no-verify")
+    world.git(at.a, "push", "-q", "origin", "side")
+    world.git(at.a, "switch", "-q", "main")
+    repo = None
+    if state == "its-ledgers-record-the-older-start":
+        repo = world.clone(at.remote, "mate")
+        ok(world.tessr(repo, "system", "fetch"), "fetch")
+    write_lf(at.a / "later.md", "Later.\n")
+    s2 = land(world, at, "S2")
+    if repo is None:
+        world.git(at.a, "switch", "-qc", "move")
+    text = (at.a / CONFIGURATION).read_text("utf-8")
+    write_lf(at.a / CONFIGURATION, text.replace(at.s1, s2))
+    world.git(at.a, "commit", "-qam", "the start moves to S2", "--no-verify")
+    if repo is None:
+        world.git(at.a, "switch", "-q", "main")
+        world.git(at.a, "merge", "-q", "--no-ff", "--no-verify", "-m", "merge the move", "move")
+    world.git(at.a, "push", "-q", "origin", "main")
+    cleared(world, at.a)
+    repo = repo or world.clone(at.remote, "fresh")
+    world.git(repo, "pull", "-q", "--ff-only")
+    world.git(repo, "fetch", "-q", "origin")
+    world.git(repo, "merge", "-q", "--no-ff", "--no-commit", "origin/side", check=False)
+    world.git(repo, "checkout", "origin/side", "--", ".tessera")
+    world.git(repo, "add", "-A")
+    world.git(repo, "commit", "-q", "--no-edit", "--no-verify")
+    [start] = [error for error in judged(world, repo, "HEAD") if error["code"] == "E-CHECK-START"]
+    assert start["found"] == f"{at.s1[:12]}, which does not descend from the horizon {s2[:12]}", start

@@ -1,4 +1,4 @@
-"""The default branch's configuration behind the horizon another record holds: the witness of a clear, or a Ledger."""
+"""A configuration behind the horizon that another record holds: the history of a cleared repository, or a Ledger."""
 
 from __future__ import annotations
 
@@ -11,12 +11,11 @@ AT = f"{CONFIG}#horizon.start"
 
 def test_a_configuration_installed_after_a_clear_at_an_older_start_is_refused_naming_both_starts(world):
     # refs: AC-354
-    """The clear removed every Ledger, so its witness alone records the newer start: without it `check` passes the
-    older one."""
+    """An earlier build's clear removed every Ledger, so the history of the default branch alone holds the newer start."""
     repo, older, newer = reinstalled_at_an_older_start(world)
-    judged = world.tessr(repo, "check", "--tree", "default", "--json")
+    judged = world.tessr(repo, "check", "--tree", "staged", "--json")
     assert judged.code == 1, judged.out + judged.err
-    [error] = judged.json()["errors"]
+    [error] = [one for one in judged.json()["errors"] if one["code"] == "E-CHECK-START"]  # beside that of a main with none
     assert (error["code"], error["location"], error["found"], error["next"]) == (
         "E-CHECK-START", AT, f"{older[:12]}, which does not descend from the horizon {newer[:12]}", "tessr fix"), error
 
