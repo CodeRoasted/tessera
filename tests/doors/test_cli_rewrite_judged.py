@@ -369,3 +369,42 @@ def test_a_flat_rebase_of_two_merged_branches_is_told_of_the_lines_of_both(world
     lines = here.said("rebase", "main")
     assert lines == [moved("rebase", old), every(old, "DEC-1.1", "New."), moved("rebase", old, at="side.md:1:10"),
                      every(old, "DEC-1.1", "New."), SOME, anchor(), f"tessr: the rebase is made, and {SETTLE}"], lines
+
+
+def test_a_line_committed_again_inside_an_interactive_rebase_is_told_once_at_its_end(world):
+    # refs: AC-641, ADR-6.2, ADR-26.2.18
+    here = desk(world)
+    old = here.topic({"other.md": "Not cited.\n"}, {NOTES: CITING})
+    here.env.update(GIT_EDITOR="true", GIT_SEQUENCE_EDITOR="sed -i.bak -e '2s/^pick/edit/'")
+    here.must("rebase", "-q", "-i", here.at("main"))
+    here.must("reset", "-q", "HEAD~")
+    here.write({NOTES: CITING, DEC_1: SHIFTED})
+    here.must("add", "-A")
+    here.must("commit", "-q", "-m", "again")
+    lines = here.said("rebase", "--continue")
+    assert sum("E-CITE-STALE" in line for line in lines) == 1 and f"your rebase of {old[:12]}" in lines[0], lines
+
+
+# -- two rows alike, of which the amended commit wrote one -------------------------------------------------------------------
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "told the old tip, the check judges the row that the amended commit wrote, and reads the other in the amended commit, where "
+    "the two rows read as each other's repair: the hook names one row, and its repair leaves the other wrong, every check green"))
+def test_the_repair_printed_after_an_amend_leaves_no_row_beside_it_wrong_and_unsaid(world):
+    # refs: AC-641, ADR-6.2
+    """The rows mean Beta and Delta. Gamma goes; Delta's row is corrected in the next commit, and that commit is amended, past the
+    hook, with Beta and Delta exchanged: both rows are wrong."""
+    here = desk(world)
+    rows = "# Rules\n\n- DEC-1.2\n- DEC-1.{}\n".format
+    here.topic({DEC_1: listing("Alpha.", "Beta.", "Gamma.", "Delta."), NOTES: rows(4)})
+    here.commit({DEC_1: listing("Alpha.", "Beta.", "Delta.")})
+    here.commit({NOTES: rows(3)})
+    if here.verdict("--tree", "HEAD"):
+        raise RuntimeError("the premise: both rows are right, and nothing is asked")
+    old = here.at()
+    here.write({DEC_1: listing("Alpha.", "Delta.", "Beta.")})
+    here.must("add", "-A")
+    printed = here.said("commit", "--amend", "--no-verify", "--no-edit")
+    here.tessr("fix", "--was", old)
+    unsaid = here.read() != "# Rules\n\n- DEC-1.3\n- DEC-1.2\n" and not here.verdict() and not here.verdict("--was", old)
+    assert any(f"{NOTES}:3:" in line for line in printed) or not unsaid, f"{here.read()}, after {printed}"

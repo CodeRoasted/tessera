@@ -2,21 +2,17 @@
 from its files, its `exclude` patterns, its document form from its documents, and, for `detect`, its entry shape
 from its entries, and `check_links = false` for a registry discovered over documents holding a link C5 would refuse
 (UGD-2), as
-the declaration diff that writes them, and the command renaming each file whose name states a number the proposed
-template does not render, or the reason it is withheld (`renames`, UGD-2). Shared by `tessr init` and `tessr setup detect`,
-and by `adopt`'s judgement of a name the declared template does not number (`stated_number`).
+the declaration diff that writes them. Shared by `tessr init` and `tessr setup detect`.
 
-The proposal is a function of the listed files' names and bytes and the declaration only; the renames also read the
-ledger and the paths the working tree holds, through the `Worktree` `renames` is given."""
+The proposal is a function of the listed files' names and bytes and the declaration only."""
 
 from __future__ import annotations
 
 import difflib
 import json
-import posixpath
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -29,12 +25,10 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 section_name)
 from ..foundation import leftout, toml
 from ..foundation.errors import TesseraError, fail, literal, visible
-from ..foundation.numbers import number_of
 from . import wildmatch
-from .config import (NEVER_ENTRIES, REGISTRIES_FILE, REWRITTEN_LISTS, Registry, make_registry, rewrite_prefix,
-                     states_foreign)
-from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, is_year,
-                       name_title, oversized_component, parse_template, unportable)
+from .config import (CANDIDATES_ALL, CANDIDATES_NUMBERED, REGISTRIES_FILE, REWRITTEN_LISTS, Registry, make_registry,
+                     rewrite_prefix)
+from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Outcome, is_day, parse_template)
 
 STORAGE_TABLE = "storage"
 PATH_KEY = "path"
@@ -66,11 +60,15 @@ CANDIDATE_SHAPES = (("{PREFIX}-{n}.md", False), ("{PREFIX}-{n:0W}.md", True), ("
                     ("{PREFIX}-{n}-{title}.md", False), ("{n:0W}-{title}.md", True), ("{n}-{title}.md", False),
                     (LOWERCASE + "-{n}.md", False), (LOWERCASE + "-{n:0W}.md", True),
                     (LOWERCASE + "-{n:0W}-{title}.md", True), (LOWERCASE + "-{n}-{title}.md", False),
-                    ("{n:0W}-{title}/README.md", True), ("{n}-{title}/README.md", False))
+                    ("{n:0W}-{title}/README.md", True), ("{n}-{title}/README.md", False),
+                    ("{n:0W}.md", True), ("{n}.md", False),
+                    ("{PREFIX}-{n:0W}/README.md", True), ("{PREFIX}-{n}/README.md", False),
+                    ("{n:0W}/README.md", True), ("{n}/README.md", False))
 """The fixed candidate templates in their order (UGD-2), each with whether it is the padded twin of an unpadded one:
 the seventh to the tenth write the prefix in lowercase, a literal of the template (`adr-{n:03}-{title}.md` for `ADR`),
-as adr-tools and others name records; the last two name one folder per Entry, its document the folder's `README.md`,
-as kubernetes/enhancements names its proposals."""
+as adr-tools and others name records; the next two name one folder per Entry, its document the folder's `README.md`,
+as kubernetes/enhancements names its proposals; the last six, a file or a folder whose name is its number alone, or the
+prefix and its number."""
 
 
 def _width(twin: str, prefix: str, locators: list[str]) -> int | None:
@@ -124,157 +122,6 @@ def stated_number(declared: str, prefix: str, locator: str) -> Stated | None:
     return None
 
 
-SHALLOW = "shallow"
-DATED = "date"
-DUPLICATE = "duplicate"
-TAKEN = "taken"
-NO_TITLE = "no-title"
-TARGET = "target"
-UNSHALLOW_NEXT = {"shallow": "git fetch --unshallow", "grafts": "git replace --convert-graft-file"}
-
-
-@dataclass(frozen=True)
-class Statement:
-    """The number a file's name states (UGD-2), the digit run the reading took it from, and the `{title}` text of
-    the template that read it, None when that template has no `{title}`."""
-
-    number: int
-    digits: str
-    title: str | None
-
-    @property
-    def year(self) -> bool:
-        """Whether the digits read are a year: exactly four, reading 1900 to 2099 (UGD-2, `date`)."""
-        return is_year(self.digits)
-
-
-def statement(template: BoundTemplate, locator: str) -> Statement | None:
-    """What `locator`'s name states under the first reading of UGD-2 that applies: the digits `template` refuses it
-    with (none for digits reading 0), else the number the first candidate template other than it reads; None for a
-    name `template` numbers, for a name neither reading numbers, and for a dated name, which states no number
-    (ADR-4.2)."""
-    outcome = template.parse(locator)
-    if outcome.kind == NUMBERED or dated(template, locator):
-        return None
-    if outcome.kind == REFUSED:
-        number = number_of(outcome.digits)
-        return Statement(number, outcome.digits, template.title_text(locator)) if number else None
-    stated = stated_number(template.source, template.prefix, locator)
-    if stated is None:
-        return None
-    return Statement(stated.number, stated.digits,
-                     parse_template(stated.template).bind(template.prefix).title_text(locator))
-
-
-@dataclass(frozen=True)
-class Rename:
-    """One runnable rename (UGD-2): `tracked` when the git index holds the source (`git mv`, else `mv -n`), and
-    `mkdir` the target's directory the command creates first, None when it exists."""
-
-    source: str
-    target: str
-    number: int
-    tracked: bool
-    mkdir: str | None
-
-    def to_json(self) -> dict[str, Any]:
-        return {"from": self.source, "to": self.target, "number": self.number, "tracked": self.tracked,
-                "mkdir": self.mkdir}
-
-
-@dataclass(frozen=True)
-class Withheld:
-    path: str
-    number: int
-    reason: str
-
-    def to_json(self) -> dict[str, Any]:
-        return {"path": self.path, "number": self.number, "reason": self.reason}
-
-
-@dataclass(frozen=True)
-class Worktree:
-    """What the renames read of the working tree beyond the registry's files (UGD-2): `shallow`, the reason
-    a row of the registry is judged `shallow` (`shallow` or `grafts`, None when none is); `taken`, whether the ledger
-    as last fetched has a row for a number; `heading`, a document's root title heading on one line, empty without
-    one; `occupied`, whether a target exists or collides with a tracked path; `tracked`, whether the git index holds
-    a path; `directory`, whether a directory exists."""
-
-    shallow: str | None
-    taken: Callable[[int], bool]
-    heading: Callable[[str], str]
-    occupied: Callable[[str], bool]
-    tracked: Callable[[str], bool]
-    directory: Callable[[str], bool]
-
-
-def renames(registry: Registry, paths: list[str], unregistered: set[str],
-            worktree: Worktree) -> tuple[list[Rename], list[Withheld]]:
-    """The renames the proposed template P of `registry` (as proposed: its template and its `exclude`) needs (UGD-2):
-    each unregistered candidate of `paths` P does not number whose name states a number, moved to P's rendering of it
-    with the `{title}` text of its old name, else the slug of its name title (`template.name_title`). A file is
-    withheld, the first reason in this order: every one when a row of the registry is judged `shallow`; a number
-    read from a year (`date`, which states nothing for the others); another candidate stating its number too (every
-    one of them listed, a file P numbers included); `taken`; P needing a title the document lacks; a target not
-    portable, with a component over 255 bytes, or `occupied`. Both lists ascend by path as UTF-8 bytes."""
-    template = registry.template
-    titled = any(isinstance(part, Field) and part.kind == "title" for part in template.template.parts)
-    stating: dict[int, list[str]] = {}
-    statements: dict[str, Statement] = {}
-    for path in paths:
-        if not registry.is_candidate(path):
-            continue
-        locator = registry.locator(path)
-        outcome = template.parse(locator)
-        found = (Statement(outcome.number, outcome.digits, None) if outcome.kind == NUMBERED
-                 else statement(template, locator))
-        if found is None:
-            continue
-        if outcome.kind != NUMBERED and path in unregistered:
-            statements[path] = found
-        if outcome.kind == NUMBERED or not found.year:
-            stating.setdefault(found.number, []).append(path)
-    moved: list[Rename] = []
-    withheld: dict[str, Withheld] = {}
-    for path, found in statements.items():
-        number = found.number
-        if worktree.shallow is not None:
-            withheld[path] = Withheld(path, number, SHALLOW)
-            continue
-        if found.year:
-            withheld[path] = Withheld(path, number, DATED)
-            continue
-        if len(stating[number]) > 1:
-            withheld.update((other, Withheld(other, number, DUPLICATE)) for other in stating[number])
-            continue
-        if worktree.taken(number):
-            withheld[path] = Withheld(path, number, TAKEN)
-            continue
-        if found.title is not None:
-            locator = template.render_text(number, found.title)
-        elif titled:
-            title = name_title(worktree.heading(path), (registry.prefix,), number)
-            if not title:
-                withheld[path] = Withheld(path, number, NO_TITLE)
-                continue
-            locator = template.render(number, title, registry.slugs)
-        else:
-            locator = template.render_text(number, "")
-        target = registry.repo_path(locator)
-        if oversized_component(target) is not None or unportable(target) is not None or worktree.occupied(target):
-            withheld[path] = Withheld(path, number, TARGET)
-            continue
-        directory = posixpath.dirname(target)
-        moved.append(Rename(path, target, number, worktree.tracked(path),
-                            None if not directory or worktree.directory(directory) else directory))
-
-    def by_path(path: str) -> bytes:
-        return path.encode("utf-8", "surrogateescape")
-
-    return (sorted(moved, key=lambda rename: by_path(rename.source)),
-            sorted(withheld.values(), key=lambda item: by_path(item.path)))
-
-
 @dataclass(frozen=True)
 class Duplicate:
     """A number the proposed template reads in two files or more, none of which a Ledger row binds to it (ADR-26.2.21):
@@ -302,12 +149,14 @@ class Proposal:
     """`file_name` is the proposed declaration (None: the default, no key); `rows` judge, under the proposed
     template, every file the declared `exclude` does not cover; `duplicates`, the numbers it reads twice that no Ledger
     row holds, in number order; `not_proposed`, why a challenger that numbers more than the incumbent kept was not
-    proposed, None otherwise."""
+    proposed, None otherwise; `dates`, the template that would have won and that reads a day written `20240901` as a number,
+    which its owner alone may say (`Taken`)."""
 
     file_name: str | None
     rows: tuple[tuple[str, Outcome], ...]
     duplicates: tuple[Duplicate, ...] = ()
     not_proposed: NotProposed | None = None
+    dates: str | None = None
 
     @property
     def template(self) -> str:
@@ -320,7 +169,7 @@ class Proposal:
         template that does not number it (`adopt` refuses the file, ADR-26.2.24.5), else None. A file whose number
         field, under the proposed template or a candidate, would read
         a date lead is `date`, its `stated` None: no template reads a date as a number (ADR-4.2). A file it does not
-        number whose name states an id of another numbering carries that id, `states` (`states_foreign`, ADR-5.2)."""
+        number whose name holds one carries it, `holds` (`Registry.unread`, ADR-5.2)."""
         judged = dict(self.rows)
         out = []
         bound = parse_template(self.template).bind(registry.prefix)
@@ -332,14 +181,14 @@ class Proposal:
             outcome = judged[path]
             locator = registry.locator(path)
             if outcome.kind == NOT_NUMBERED and dated(registry.template, locator):
-                out.append({"path": path, "outcome": DATED, "id": None, "stated": None})
+                out.append({"path": path, "outcome": "date", "id": None, "stated": None})
                 continue
             stated = stated_number(self.template, registry.prefix, locator) if outcome.kind == NOT_NUMBERED else None
-            foreign = states_foreign(registry, path) if outcome.kind == NOT_NUMBERED else None
+            held = registry.unread(path) if outcome.kind == NOT_NUMBERED else None
             out.append({"path": path, "outcome": outcome.kind,
                         "id": registry.entry_id(outcome.number) if outcome.number is not None else None,
                         "stated": {"template": stated.template, "number": stated.number, "proposed": self.template}
-                        if stated is not None else None, **({"states": foreign} if foreign is not None else {})})
+                        if stated is not None else None, **({"holds": held} if held is not None else {})})
         return out
 
 
@@ -352,28 +201,28 @@ def dated(template: BoundTemplate, locator: str) -> bool:
 
 @dataclass(frozen=True)
 class _Judged:
-    """One template over the files (`_judge`): the files it numbers, those it refuses and the first of them, and the
-    numbers it reads in two files or more that no Ledger row holds."""
+    """One reading of the files (`_judge`): the files it numbers, those it refuses and the first of them, the
+    numbers it reads in two files or more that no Ledger row holds, and whether a number is a day (`is_day`)."""
 
     numbered: int
     refused: int
     first_refused: str | None
     duplicates: tuple[Duplicate, ...]
+    dated: bool = False
 
     @property
     def duplicated(self) -> int:
         return sum(len(item.locators) for item in self.duplicates)
 
 
-def _judge(source: str, prefix: str, locators: list[str], challenger: bool,
+def _judge(parse: Callable[[str], Outcome], locators: list[str], challenger: bool,
            held: dict[int, str] | None = None) -> _Judged:
-    """One template over `locators` (ADR-26.2.21). The incumbent numbers each file it reads a number in. A
+    """One reading over `locators` (ADR-26.2.21), `parse` a template's or a declaration's. The incumbent numbers each file it reads a number in. A
     `challenger` numbers neither file of a number it reads in two files or more, a duplicate, and refuses neither: a
     number a Ledger row binds to one of those files (`held`, number to locator) is that file's, and no duplicate, the
     other file numbered by neither. A dated name is simply not numbered (ADR-4.2), and a name that states 0 counts
     against no template: it holds no number, and the proposal excludes it (`propose_exclude`, ADR-4.2)."""
-    bound = parse_template(source).bind(prefix)
-    outcomes = [(locator, bound.parse(locator)) for locator in locators]
+    outcomes = [(locator, parse(locator)) for locator in locators]
     refused = [locator for locator, outcome in outcomes if outcome.kind == REFUSED and not outcome.states_zero]
     holders: dict[int, list[str]] = {}
     for locator, outcome in outcomes:
@@ -389,33 +238,56 @@ def _judge(source: str, prefix: str, locators: list[str], challenger: bool,
             numbered += 1
         else:
             duplicates.append(Duplicate(number, tuple(found)))
-    return _Judged(numbered, len(refused), first, tuple(duplicates))
+    return _Judged(numbered, len(refused), first, tuple(duplicates),
+                   any(outcome.kind == NUMBERED and is_day(outcome.digits) for _, outcome in outcomes))
 
 
-def propose(registry: Registry, paths: list[str], held: dict[int, str] | None = None) -> Proposal:
+@dataclass(frozen=True)
+class Taken:
+    """How a declaration takes the numbers that the names hold, once its owner said so (ADR-26.2.21): the key of the storage
+    table and its value, `candidates = "numbered"`, or the `file_name` that reads the days."""
+
+    key: str
+    value: str
+
+
+NUMBERED_NAMES = Taken(CANDIDATES_KEY, CANDIDATES_NUMBERED)
+
+
+def _winner(incumbent: str, kept: _Judged, judged: list[tuple[str, _Judged]]) -> str:
+    """The eligible challenger of `judged` that numbers the most files, the earlier on a tie; `incumbent` with none."""
+    winner, most = incumbent, None
+    for candidate, found in judged:
+        beats = found.numbered > kept.numbered or (found.numbered == kept.numbered and kept.refused > 0)
+        if found.refused == 0 and beats and found.numbered > found.duplicated and (most is None or found.numbered > most):
+            winner, most = candidate, found.numbered
+    return winner
+
+
+def propose(registry: Registry, paths: list[str], held: dict[int, str] | None = None,
+            taken: Taken | None = None) -> Proposal:
     """The registry's declared template (or the default) is the incumbent, judged with each challenger over the
     files of `paths` the declared `exclude` does not cover (UGD-2, ADR-26.2.21); a challenger from the fixed list is
     eligible when it refuses no file, numbers more files than the incumbent, or as many while the incumbent refuses
     one, and numbers more files than its duplicates hold (`_judge`, `held` the numbers a Ledger row binds). The
     eligible challenger numbering the most files wins, the earlier on a tie; with none eligible the incumbent stays,
     and the challenger that numbers the most, the earlier on a tie, is named when it numbers more than the incumbent
-    (`NotProposed`). The proposal's duplicates are the proposed template's."""
+    (`NotProposed`). The proposal's duplicates are the proposed declaration's. A challenger that reads a day as a number wins
+    only where `taken`, its owner's answer, names it: else it is the proposal's `dates`. A registry that declares
+    `candidates = "numbered"` keeps its template."""
     paths = [path for path in paths if not registry.excluded(registry.locator(path))]
     locators = [registry.locator(path) for path in paths]
     incumbent = registry.template.source
-    kept = _judge(incumbent, registry.prefix, locators, False)
-    winner, winner_numbered = incumbent, None
-    best: tuple[str, _Judged] | None = None
-    for candidate in candidates(locators, registry.prefix):
-        if candidate == incumbent:
-            continue
-        judged = _judge(candidate, registry.prefix, locators, True, held)
-        beats = judged.numbered > kept.numbered or (judged.numbered == kept.numbered and kept.refused > 0)
-        if judged.refused == 0 and beats and judged.numbered > judged.duplicated \
-                and (winner_numbered is None or judged.numbered > winner_numbered):
-            winner, winner_numbered = candidate, judged.numbered
-        if best is None or judged.numbered > best[1].numbered:
-            best = (candidate, judged)
+    numbered = registry.candidates == CANDIDATES_NUMBERED
+    kept = _judge(registry.template.parse, locators, False)
+    challengers = [] if numbered else [
+        (candidate, _judge(parse_template(candidate).bind(registry.prefix).parse, locators, True, held))
+        for candidate in candidates(locators, registry.prefix) if candidate != incumbent]
+    winner, dates = _winner(incumbent, kept, challengers), None
+    if (taken is None or taken.value != winner) and any(judged.dated for candidate, judged in challengers if candidate == winner):
+        dates, challengers = winner, [(candidate, judged) for candidate, judged in challengers if not judged.dated]
+        winner = _winner(incumbent, kept, challengers)
+    best = max(challengers, key=lambda found: found[1].numbered, default=None)
     not_proposed = None
     if winner == incumbent and best is not None and best[1].numbered > kept.numbered:
         template, judged = best
@@ -424,26 +296,136 @@ def propose(registry: Registry, paths: list[str], held: dict[int, str] | None = 
                                    judged.duplicated)
     file_name = None if winner == DEFAULT_TEMPLATE else winner
     judged_registry = make_registry(registry.key, registry.prefix, registry.title, registry.counter_start,
-                                    registry.path, file_name, registry.slugs)
-    rows = tuple((path, judged_registry.template.parse(locator)) for path, locator in zip(paths, locators))
-    duplicates = _judge(winner, registry.prefix, locators, True, held).duplicates
-    return Proposal(file_name, rows, duplicates, not_proposed)
+                                    registry.path, file_name, registry.slugs,
+                                    candidates=CANDIDATES_NUMBERED if numbered or taken == NUMBERED_NAMES else CANDIDATES_ALL)
+    rows = tuple((path, judged_registry.read(locator)) for path, locator in zip(paths, locators))
+    duplicates = _judge(judged_registry.read, locators, True, held).duplicates
+    return Proposal(file_name, rows, duplicates, not_proposed, dates)
 
 
-def propose_exclude(registry: Registry, paths: list[str], template: str, duplicates: tuple[Duplicate, ...] = (),
+SHOWN = 3
+"""The files that a line on a folder's names shows, at most, however many it counts."""
+
+
+@dataclass(frozen=True)
+class HeldNames:
+    """The files of a folder whose names hold a number that the proposed declaration does not read (ADR-26.2.21), each its
+    locator and that number, the days first: `registry`, as proposed; `twice`, the files of the first number that the reading would give to
+    two; `last`, the greatest number known, theirs included; `taken`, the declaration that takes them; `excluded`, those
+    that the proposed `exclude` leaves out."""
+
+    registry: Registry
+    files: tuple[tuple[str, int], ...]
+    twice: tuple[str, ...]
+    last: int
+    taken: Taken
+    excluded: tuple[str, ...]
+
+    @property
+    def asked(self) -> bool:
+        """Whether the names settle it, so that their owner is asked."""
+        return len(self.files) > 1 and not self.twice
+
+    @property
+    def _facts(self) -> str:
+        one = len(self.files) == 1
+        shown = [found for found in self.files if found[0] in self.twice] or self.files
+        return (f"{len(self.files)} {'file holds' if one else 'files hold'} a number that {self.registry.template.source} does "
+                f"not read: {', '.join(f'{name} as {number}' for name, number in shown[:SHOWN])}"
+                f"{', …' if len(self.files) > len(shown[:SHOWN]) else ''}")
+
+    @property
+    def _next(self) -> str:
+        return f"the next document would be {self.registry.entry_id(self.last + 1)}"
+
+    @property
+    def question(self) -> str:
+        said = self._next
+        return (f"{self.registry.path}: {self._facts}. Take each number from its name? {said[0].upper()}{said[1:]}. [y/N]")
+
+    @property
+    def line(self) -> str:
+        """The `names:` line where nobody took the numbers: how to take them, or why nobody is asked."""
+        if self.twice:
+            why = f"{', '.join(self.twice[:SHOWN])}{', …' if len(self.twice) > SHOWN else ''} would get one number"
+            return f"names: {self._facts}; not asked: {why}"
+        if not self.asked:
+            return f"names: {self._facts}; not asked: one file alone shows no numbering"
+        out = f"; take {', '.join(self.excluded[:SHOWN])}{', …' if len(self.excluded) > SHOWN else ''} out of exclude" \
+            if self.excluded else ""
+        table = _format_keys(("registries", self.registry.key, STORAGE_TABLE))
+        return (f"names: {self._facts}; if they are taken, {self._next}{out}; to take them: {self.taken.key} = "
+                f"{toml_string(self.taken.value)} in [{table}]")
+
+    def to_json(self) -> dict[str, Any]:
+        return {"template": self.registry.template.source,
+                "files": [{"path": self.registry.repo_path(name), "holds": number} for name, number in self.files],
+                "twice": [self.registry.repo_path(name) for name in self.twice],
+                "take": {"key": self.taken.key, "value": self.taken.value} if self.asked else None, "line": self.line}
+
+
+def held_names(declared: Registry, proposed: Registry, naming: Proposal, paths: list[str], entries: dict[int, str],
+               last: int) -> HeldNames | None:
+    """What the names of `paths` hold that `proposed`, `naming`'s declaration over `declared`, does not read, None for nothing.
+    `entries`, the numbers that a Ledger's rows bind, each to its locator: an Entry's file is not counted. `last`, the greatest
+    number given or stated elsewhere. The template of the days is what takes them where it reads each file; else the names
+    do."""
+    locators = [declared.locator(path) for path in paths if not declared.excluded(declared.locator(path))]
+    bound = set(entries.values())
+    files = [(locator, number) for locator in locators if locator not in bound
+             and (number := proposed.unread(proposed.repo_path(locator))) is not None]
+    if not files:
+        return None
+    files.sort(key=lambda found: not is_day(str(found[1])))
+    holders: dict[int, set[str]] = {number: {locator} for number, locator in entries.items()}
+    for locator in locators:
+        if locator not in bound and (number := proposed.bears(locator)) is not None:
+            holders.setdefault(number, set()).add(locator)
+    for locator, number in files:
+        holders.setdefault(number, set()).add(locator)
+    twice = next((sorted(holders[number], key=lambda name: name.encode("utf-8")) for _, number in files
+                  if len(holders[number]) > 1), [])
+    dates = None if naming.dates is None else parse_template(naming.dates).bind(proposed.prefix)
+    taken = Taken(FILE_NAME_KEY, naming.dates) if dates is not None and all(
+        dates.parse(locator).number == number for locator, number in files) else NUMBERED_NAMES
+    return HeldNames(proposed, tuple(files), tuple(twice), max(last, *holders), taken,
+                     tuple(locator for locator, _ in files if proposed.excluded(locator)))
+
+
+NOT_MARKDOWN, OUTSIDE, LEFT_OUT = "markdown", "naming", "excluded"
+"""Why a file that holds a number gets no Entry."""
+_WHY = ((NOT_MARKDOWN, "is not markdown", "are not markdown"), (OUTSIDE, "lies outside the naming", "lie outside the naming"),
+        (LEFT_OUT, "is excluded", "are excluded"))
+
+
+def no_entry(proposed: Registry, numbers: dict[str, int], entered: Collection[int]) -> dict[str, Any] | None:
+    """The one line on the files of `numbers`, each no candidate of `proposed` with the number that its name holds
+    (ADR-26.2.21), but those whose number is one of `entered`, which an Entry holds; None for no such file."""
+    left = sorted((name for name, number in numbers.items() if number not in entered), key=lambda name: name.encode("utf-8", "surrogateescape"))
+    if not left:
+        return None
+    why = {name: NOT_MARKDOWN if not name.endswith(".md") else LEFT_OUT if proposed.excluded(name) or not proposed.named
+           else OUTSIDE for name in left}
+    counted = [(sum(1 for found in why.values() if found == kind), one, many) for kind, one, many in _WHY]
+    reasons = ", ".join(f"{count} {one if count == 1 else many}" for count, one, many in counted if count)
+    paths = [proposed.repo_path(name) for name in left]
+    one = len(left) == 1
+    return {"files": [{"path": path, "holds": numbers[name], "reason": why[name]} for path, name in zip(paths, left)],
+            "line": f"no entry: {len(left)} {'file holds' if one else 'files hold'} a number and {'gets' if one else 'get'} none: "
+                    f"{', '.join(paths[:SHOWN])}{', …' if len(paths) > SHOWN else ''} ({reasons}); no new document gets "
+                    f"{'this number' if one else 'these numbers'}"}
+
+
+def propose_exclude(registry: Registry, paths: list[str], duplicates: tuple[Duplicate, ...] = (),
                     records: dict[int, str] | None = None) -> tuple[str, ...]:
-    """The declared patterns, then, sorted: the files among README.md, index.md, template.md and _template.md at any
-    depth that `template` does not number (their locators) and `include` does not list (ADR-26.2.26.4), when no
+    """The declared patterns of `registry`, as proposed but for its `exclude`, then, sorted: the files among README.md,
+    index.md, template.md and _template.md at any depth that its declaration does not number (their locators) and `include` does not list (ADR-26.2.26.4), when no
     declared pattern covers them, none for a `"named"` storage, whose template names no such file a candidate (ADR-5.2); each file whose name states 0 under
-    `template`, which holds no number (ADR-4.2); and each file of each of `duplicates` but the one its owner named the
+    its template, which holds no number (ADR-4.2); and each file of each of `duplicates` but the one its owner named the
     record (`records`, number to locator); each as a pattern matching it alone (`wildmatch.literal`): no file is
     chosen for the owner, and the number stays free (ADR-26.2.21)."""
-    bound = parse_template(template).bind(registry.prefix)
-    found = set() if registry.named else {
-        registry.locator(path) for path in paths
-        if path.rsplit("/", 1)[-1] in NEVER_ENTRIES and bound.parse(registry.locator(path)).kind != NUMBERED
-        and not registry.included(path)}
-    found.update(registry.locator(path) for path in paths if bound.parse(registry.locator(path)).states_zero)
+    found = set() if registry.named else {registry.locator(path) for path in paths if registry.never_entry(path)}
+    found.update(registry.locator(path) for path in paths if registry.read(registry.locator(path)).states_zero)
     found.update(locator for item in duplicates for locator in item.locators
                  if (records or {}).get(item.number) != locator)
     return registry.exclude + tuple(wildmatch.literal(locator)
@@ -531,7 +513,7 @@ def propose_form(registry: Registry, documents: list[tuple[str, bytes]]) -> Form
     placeholder = registry.entry_id(1)
     read = []
     for path, data in documents:
-        parsed = registry.template.parse(registry.locator(path))
+        parsed = registry.read(registry.locator(path))
         entry_id = registry.entry_id(parsed.number) if parsed.kind == NUMBERED else None
         with leftout.refusing(path, data):
             read.append(_Document(path, data, entry_id,
@@ -1166,74 +1148,38 @@ def append_citation_excludes(text: str, patterns: list[str]) -> str:
                       "write citations.exclude by hand; report this defect")
 
 
-CITATION_LISTS = ("exclude", "history", "debt")
-"""The outcome lists under `[citations]` (ADR-7.2), in the order a table Tessera writes holds them."""
-
-
-def debt_value(paths: list[str], comments: dict[str, str] | None = None) -> str:
-    """`citations.debt` as Tessera writes it (ADR-26.2.25.1): one path per line, in byte order, inside the brackets,
-    each followed by a comma; `comments`, by path, a comment line written above that path (`init --plan`)."""
+def debt_value(paths: list[str]) -> str:
+    """`citations.debt` as Tessera writes it (ADR-26.2.25.1): one path per line, in byte order, each followed by a comma."""
     ordered = sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
-    lines = []
-    for path in ordered:
-        if comments and path in comments:
-            lines.append(f"  {comments[path]}")
-        lines.append(f"  {toml_string(path)},")
-    return "[\n" + "".join(line + "\n" for line in lines) + "]"
+    return "[\n" + "".join(f"  {toml_string(path)},\n" for path in ordered) + "]"
 
 
-def add_citation_entries(text: str, added: dict[str, list[str]], comments: dict[str, str] | None = None) -> str:
-    """`text` (a registries.toml, its line ends LF) with the entries of `added`, by list name (`CITATION_LISTS`),
-    added to `citations.<name>` (ADR-26.2.25.1, .3 and .4): a pattern appended after the list's own, in the order
-    given, one already listed not written twice; a debt path merged into the list, which is then written one path per
-    line in byte order (`debt_value`, `comments` above the paths they name). A list written in the `[citations]` table
-    or on a dotted `citations.<name>` line has its value rewritten in place, every other byte kept; a list the text
-    lacks is a line after the last key of its `[citations]` table, or a new `[citations]` table at the end, one empty
-    line before it. An inline `citations = { ... }` is refused `E-CONFIG-LAYOUT` before anything is written; the
-    result is read back."""
-    names = [name for name in CITATION_LISTS if added.get(name)]
-    if not names:
+def add_debt(text: str, paths: list[str]) -> str:
+    """`text` (a registries.toml, its line ends LF) with `paths` merged into `citations.debt` (ADR-26.2.25.1). A list written
+    in the `[citations]` table or on a dotted `citations.debt` line has its value rewritten in place, every other byte
+    kept; else it is a line after the last key of the `[citations]` table, or a new table at the end, one empty line before
+    it. An inline `citations = { ... }` is refused `E-CONFIG-LAYOUT` before anything is written; the result is read back."""
+    if not paths:
         return text
     expected = toml.loads(text)
-    lists = expected.setdefault("citations", {})
-    values: dict[str, list[str]] = {}
-    for name in names:
-        held = list(lists.get(name, []))
-        if name == "debt":
-            values[name] = sorted({*held, *added[name]}, key=lambda path: path.encode("utf-8", "surrogateescape"))
-        else:
-            values[name] = held + [pattern for at, pattern in enumerate(added[name])
-                                   if pattern not in held and pattern not in added[name][:at]]
-        lists[name] = values[name]
-    rendered = {name: debt_value(values[name], comments) if name == "debt" else _toml_value(values[name])
-                for name in names}
+    citations = expected.setdefault("citations", {})
+    citations["debt"] = sorted({*citations.get("debt", ()), *paths}, key=lambda path: path.encode("utf-8", "surrogateescape"))
+    value = debt_value(citations["debt"])
     statements = _statements(text)
     for statement in statements:
         if not statement.header and statement.path == ("citations",):
             raise _layout(REGISTRIES_FILE, "citations", "a [citations] table or dotted citations.<name> keys")
-    edits: list[tuple[int, int, str]] = []
-    table_end: int | None = None
-    for statement in statements:
-        if statement.header:
-            if statement.path == ("citations",):
-                table_end = statement.end
-            continue
-        if statement.table == ("citations",):
-            table_end = statement.end
-        if statement.path[:1] == ("citations",) and len(statement.path) == 2 and statement.path[1] in rendered:
-            edits.append((statement.value_start, statement.value_end, rendered.pop(statement.path[1])))
-    if rendered:
-        lines = "".join(f"{name} = {value}\n" for name, value in rendered.items())
-        if table_end is not None:
-            edits.append((table_end, table_end, lines))
-        else:
-            edits.append((len(text), len(text),
-                          ("" if text == "" or text.endswith("\n") else "\n") + f"\n[citations]\n{lines}"))
-    result = text
-    for start, end, replacement in sorted(edits, reverse=True):
-        result = result[:start] + replacement + result[end:]
-    return _read_back(REGISTRIES_FILE, "citations", result, expected, "the entries the answers add",
-                      "write the citations lists by hand; report this defect")
+    held = next((statement for statement in statements if not statement.header and statement.path == ("citations", "debt")), None)
+    ends = [statement.end for statement in statements
+            if (statement.path if statement.header else statement.table) == ("citations",)]
+    if held is not None:
+        result = text[:held.value_start] + value + text[held.value_end:]
+    elif ends:
+        result = f"{text[:ends[-1]]}debt = {value}\n{text[ends[-1]:]}"
+    else:
+        result = text + ("" if text == "" or text.endswith("\n") else "\n") + f"\n[citations]\ndebt = {value}\n"
+    return _read_back(REGISTRIES_FILE, "citations", result, expected, "the files kept as debt",
+                      "write citations.debt by hand; report this defect")
 
 
 def _document_block(key: str, form: DocumentForm) -> str:

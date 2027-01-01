@@ -16,30 +16,27 @@ from collections import Counter
 import pytest
 
 from support.interjecting import Interjecting
-from support.recording_git import by_git, recorded, recording, subcommands
-from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, UNHOOKED, corrected, desk, left, listing, moved
+from support.recording_git import by_git, counting, recorded, subcommands
+from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, UNHOOKED, corrected, desk, moved
 from support.world import write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 ORDINARY = {"commit": 1, "rev-parse": 9, "ls-files": 3, "remote": 2, "symbolic-ref": 4, "cat-file": 2, "for-each-ref": 4,
-            "diff-index": 4, "ls-tree": 4, "rev-list": 2, "blame": 1, "log": 1}
+            "diff-index": 4, "ls-tree": 4, "rev-list": 2, "blame": 1, "log": 1, "merge-base": 1}
 """The git processes of the ordinary commit below, by subcommand, without this contract: git's own and those of the commit
 hook and of its engine (measured on main alone, 1eff65ff, whose fourth `ls-tree` proves the trees of `HEAD`). The
-fourth `diff-index` is of the rule of a pending change, whose first check of a commit has three more at most (ADR-6.2)."""
+fourth `diff-index` is of the rule of a pending change, whose first check of a commit has three more at most (ADR-6.2). The
+`merge-base` finds the commit where the branch left the Default branch, with which its configuration is compared (ADR-8.2)."""
 EVERY_LINE_ITS_OWN = 37
 """The git processes of the engine for the rebase below, before an earlier commit of the old work was ever read (measured
 on 2b8126ab)."""
-REFTABLE = 2
-"""The git processes more that read whether the branch went back, in a clone whose reflogs are no files (ADR-6.2)."""
-
-
 def _ordinary(here, before: int) -> Counter:
     """The git processes of a commit that brings a citing file, after `before` others."""
     assert (here.repo / ".git/hooks/post-rewrite").is_file(), "the four hooks are installed"
     for number in range(before):
         here.must("commit", "-q", "--no-verify", "--allow-empty", "-m", f"before {number}")
     log = by_git(here)
-    for number in range(2):  # the first starts the engine
+    for number in range(2):  # the first is not counted
         here.write({f"n{number}.md": CITING})
         here.must("add", "-A")
         write_lf(log, "")
@@ -53,91 +50,6 @@ def test_an_ordinary_commit_runs_no_git_process_more_however_many_commits_the_re
     counted = _ordinary(desk(world), before)
     more = counted - Counter(ORDINARY)
     assert not more, f"git processes started beyond the build before's: {more}, of {counted}"
-
-
-def test_a_clone_whose_refs_are_a_reftable_pays_two_processes_and_is_told_of_its_reset(world):
-    # refs: AC-642, ADR-6.2
-    here = desk(world)
-    if here.git("refs", "migrate", "--ref-format=reftable").returncode != 0:
-        pytest.skip("this git keeps no reflog in a reftable")
-    counted = _ordinary(here, 1)
-    more = counted - Counter(ORDINARY)
-    assert sum(more.values()) <= REFTABLE, f"git processes started beyond the build before's: {more}, of {counted}"
-    here.topic({"n0.md": None, "n1.md": None}, {NOTES: CITING})
-    for number in range(2):
-        old = here.at()
-        here.must("reset", "-q", "--soft", "HEAD~")
-        here.write({"plain.md": "Not cited.\n"} if number == 0 else {DEC_1: SHIFTED})
-        here.must("add", "-A")
-        lines = here.said("commit", "-m", "again")
-        assert lines[:1] == ([] if number == 0 else [left(old)]), lines
-
-
-def test_a_reftable_clone_whose_branch_keeps_no_reflog_is_told_nothing_and_the_command_asks(world):
-    # refs: AC-642, ADR-6.2
-    """`HEAD` keeps one, so the step back is seen and nothing proves it: no error, and no word."""
-    here = desk(world)
-    if here.git("refs", "migrate", "--ref-format=reftable").returncode != 0:
-        pytest.skip("this git keeps no reflog in a reftable")
-    here.must("config", "core.logAllRefUpdates", "false")
-    here.must("switch", "-q", "-c", "topic")
-    assert (here.git("reflog", "exists", "HEAD").returncode, here.git("reflog", "exists", "refs/heads/topic").returncode) == (0, 1)
-    for name, text in (("plain.md", "Not cited.\n"), (NOTES, CITING)):
-        here.write({name: text})
-        here.must("add", "-A")
-        assert here.said("commit", "-m", name) == []
-    old = here.at()
-    here.must("reset", "-q", "--soft", "HEAD~")
-    here.write({DEC_1: SHIFTED})
-    here.must("add", "-A")
-    assert here.said("commit", "-m", "again") == []
-    assert len(here.told(old)) == 1
-
-
-OTHER_WORK, WHERE_A_DOCUMENT_MOVED = 10, 40
-"""The git processes more that a commit after a reset can start: one that writes none of the lines left, or writes them
-where no document moved; one that writes them where a document they cite has changed (AC-642)."""
-
-
-def after_resets(world, resets: int, kind: str) -> tuple[Counter, int]:
-    """The git processes of one commit on a branch reset `resets` times, and how many lines it is told of. Before each
-    reset, a commit writes `again.md`, and with `documents` the list too, one item more; the commit counted writes a line
-    of its own (`other`), the same line (`same`), or that line with one more item (`documents`). With no reset, it is the
-    same commit on a branch that never went back."""
-    here = desk(world)
-    here.topic({"plain.md": "Not cited.\n"})
-    log = by_git(here, f"{kind}-{resets}")
-    here.write({"first.md": "Its reach is DEC-2.reach.\n"})
-    here.must("add", "-A")
-    here.must("commit", "-q", "-m", "the engine starts")
-    items = ["Alpha.", "Beta."]
-
-    def work() -> dict[str, str]:
-        if kind == "documents":
-            items.insert(0, f"New, {len(items)}.")
-        return {"again.md": CITING, **({DEC_1: listing(*items)} if kind == "documents" else {})}
-
-    for number in range(resets):
-        here.commit(work(), f"work {number}")
-        here.must("reset", "-q", "--hard" if kind == "other" else "--soft", "HEAD~")
-    here.write({"other.md": "Beta is DEC-1.2.\n"} if kind == "other" else work())
-    here.must("add", "-A")
-    write_lf(log, "")
-    told = sum("which you left" in line for line in here.said("commit", "-m", "counted"))
-    counted = subcommands(log)
-    shutil.rmtree(here.repo.parent)
-    return counted, told
-
-
-@pytest.mark.parametrize("kind, bound", [("other", OTHER_WORK), ("same", OTHER_WORK), ("documents", WHERE_A_DOCUMENT_MOVED)])
-def test_a_commit_after_ten_resets_costs_what_it_costs_after_one(world, kind, bound):
-    # refs: AC-642, ADR-6.2
-    counted = {resets: after_resets(world, resets, kind) for resets in (0, 1, 10)}
-    totals = {resets: sum(found.values()) for resets, (found, _) in counted.items()}
-    print(kind, totals)
-    assert [told for _, told in counted.values()] == [0, *([int(kind == "documents")] * 2)], "each commit is of its kind"
-    assert max(totals[1], totals[10]) <= totals[0] + bound, f"{totals}: {counted[10][0] - counted[0][0]} beyond the same commit"
-    assert totals[10] == totals[1], f"{totals}: ten resets cost {counted[10][0] - counted[1][0]} more than one"
 
 
 def _switches(here) -> None:
@@ -185,7 +97,7 @@ def test_who_never_rewrites_pays_nothing_whatever_the_reflog_holds(world, life):
             shutil.rmtree(here.repo / ".git/logs")
         life(here)
         log = by_git(here, f"reflog-{kept}")
-        for number in range(2):  # the first starts the engine
+        for number in range(2):  # the first is not counted
             here.write({f"n{number}.md": CITING})
             here.must("add", "-A")
             write_lf(log, "")
@@ -198,8 +110,7 @@ def test_who_never_rewrites_pays_nothing_whatever_the_reflog_holds(world, life):
 
 def relayed(here, *argv: str, prints: int | None = 0) -> tuple[list[bytes], Counter]:
     """What git's `argv` asks the engine through the hooks, and the git processes the engine starts for it."""
-    env, log = recording(here.world, "engine")
-    assert here.tessr("system", "engine", "stop").code == 0
+    env, log = counting(here.world, "engine")
     started = here.world.tessr(here.repo, "check", env=env)
     assert started.code in (0, 1), started.out + started.err
     write_lf(log, "")
@@ -296,8 +207,7 @@ def test_where_every_line_is_the_old_tips_nothing_more_is_read(world):
 
 
 def _recorded(here):
-    env, log = recording(here.world, "engine")
-    assert here.tessr("system", "engine", "stop").code == 0
+    env, log = counting(here.world, "engine")
     assert here.world.tessr(here.repo, "check", env=env).code == 0
     write_lf(log, "")
     return env, log

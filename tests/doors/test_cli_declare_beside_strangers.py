@@ -184,30 +184,6 @@ def test_what_was_staged_for_something_else_stays_staged(world, tmp_path, branch
     assert world.git(tree.repo, "diff", "--cached", "--name-only") == STAGED[staged], tree.told()
 
 
-@pytest.mark.parametrize("branch", ["main", "topic"])
-def test_a_rename_is_committed_whole_beside_a_staged_file(world, tmp_path, branch):
-    # refs: AC-318, ADR-26.2.19
-    """The three files are committed and not landed: detection renames the third, and the reader runs that line first."""
-    tree = Tree(world, tmp_path, branch, False)
-    third = f"docs/specs/SPEC-{4}-retry.md"
-    write(tree.repo, {"docs/specs/0001-wire.md": "# Wire\n", "docs/specs/0002-auth.md": "# Auth\n", third: "# Retry\n"})
-    world.git(tree.repo, "add", "docs/specs/0001-wire.md", "docs/specs/0002-auth.md", third)
-    world.git(tree.repo, "commit", "-q", "-m", "my documents")
-    tree.base = world.git(tree.repo, "rev-parse", "HEAD")
-    write(tree.repo, {"docs/specs/loose.md": "# Loose\n"})
-    tree.stage("keys.txt")
-    done = world.tessr(tree.repo, "setup", "declare", "docs/specs", "--prefix", "SPEC", env=shim(tmp_path))
-    assert done.code == 0, done.out + done.err
-    [rename] = [text.removeprefix("  rename: ") for text in done.out.splitlines() if text.startswith("  rename: ")]
-    lead, line = "next: run each rename: line above; then: ", done.out.splitlines()[-1]
-    assert line.startswith(lead), line
-    assert tree.reader.sh(rename).returncode == 0
-    tree.follow(line.removeprefix(lead))
-    assert tree.commits() == [["docs/specs/0004-retry.md", third, "docs/specs/loose.md"], [CONFIG]], tree.told()
-    assert world.git(tree.repo, "diff", "--cached", "--name-only") == "keys.txt", tree.told()
-    tree.checked()
-
-
 # -- how many documents ------------------------------------------------------------------------------------------------
 
 PATTERN = "docs/specs/*.md"
@@ -282,9 +258,10 @@ def test_many_numbered_documents_at_the_root_take_no_other_markdown_file(world, 
 
 
 # -- the names a shell reads otherwise ---------------------------------------------------------------------------------
-# A `"` and a `*` are in none: a document's name holds neither, `E-FORM-PORTABLE`.
+# A `"` and a `*` are in none: a document's name holds neither, `E-FORM-PORTABLE`. No name holds a
+# digit: its file would have a line of its own, which asks what its number is (AC-672).
 
-NAMES = ("a day.md", "it's.md", "-draft.md", "été.md", "cost $5 & more.md")
+NAMES = ("a day.md", "it's.md", "-draft.md", "été.md", "cost $x & more.md")
 FOLDERS = [
     pytest.param("docs/specs", id="plain"),
     pytest.param("docs/my specs", id="a-space"),

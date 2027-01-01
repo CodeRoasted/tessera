@@ -24,7 +24,9 @@ A slug longer than 60 characters is cut to its leading words that fit in 60, so 
 title field; the document's heading keeps the whole title.
 
 The padding is in the file name only: `DEC-001-use-postgres.md` is `DEC-1`. A file whose name states its number
-another way than the template writes it is refused `E-FORM-NAME`: rename it, or declare a template that fits.
+another way than the template writes it is refused `E-FORM-NAME`: rename it, or declare a template that fits. A name that
+holds a number where the template looks for none, as `adr002-x.md` does, is left aside until you say whose the number is
+(UG-15.4).
 
 Retitling a document leaves its file name alone. To rename the file after the new title, `git mv` it in a commit of
 its own.

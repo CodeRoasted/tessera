@@ -293,13 +293,10 @@ def rerun(folder: str, key: str | None, prefix: str | None, title: str | None, k
                          for option, value, held, placeholder in given if value is not None))
 
 
-def typed(rerun: str, outcomes: dict[str, list[str]], recorded: list[str]) -> str:
-    """`rerun`, `tessr setup declare` as it was run, with the options that answer what the declaration brings as they
-    were given (ADR-26.2.19): `--debt`, `--history`, `--exclude` and `--fix` (`outcomes`), then `--record`
-    (`recorded`), each operand in the order typed, so that a `next:` naming the command declares what it declared."""
-    return rerun + "".join(" " + flagged(f"--{answer}", given) for answer, given in
-                           [*((answer, given) for answer, items in outcomes.items() for given in items),
-                            *(("record", given) for given in recorded)])
+def typed(rerun: str, recorded: list[str]) -> str:
+    """`rerun`, `tessr setup declare` as it was run, with each `--record` in the order typed (ADR-26.2.19), so that a
+    `next:` naming the command declares what it declared."""
+    return rerun + "".join(" " + flagged("--record", given) for given in recorded)
 
 
 def global_command(path: str, key: str | None, prefix: str | None, title: str | None, column: str | None,

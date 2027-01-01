@@ -96,13 +96,14 @@ def test_ac382_a_move_made_by_half_is_refused_at_project_default_branch_naming_t
             'mode, restore default_branch = "main" under [project]') in said(removed).splitlines(), said(removed)
 
 
-def test_ac382_the_move_beside_another_change_is_refused_naming_the_move_first(world, tmp_path):
+def test_ac382_the_move_beside_another_change_passes_the_hook(world, tmp_path):
     repo = local(world, tmp_path)
     world.write_config(repo, REMOTE.replace('name = "moving"', 'name = "moved"'), remote=None)
     mixed = git(world, repo, tmp_path, "commit", "-qam", "Move and rename")
-    assert mixed.returncode != 0 and f"tessr: error[E-CHECK-DECLARE]: {CONFIG}: " in said(mixed), said(mixed)
-    nexts = [line for line in said(mixed).splitlines() if line.startswith("  next: ")]
-    assert nexts and nexts[0].startswith("  next: commit the move to remote origin alone"), said(mixed)
+    assert mixed.returncode == 0, said(mixed)
+    world.git(repo, "push", "-q", "origin", "main")
+    judged = world.tessr(repo, "check", "--tree", "HEAD", "--json")
+    assert (judged.code, judged.json()["errors"]) == (0, []), judged.out
 
 
 def test_ac382_a_remote_head_naming_another_branch_is_refused_naming_set_head(world, tmp_path):

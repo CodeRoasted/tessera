@@ -524,3 +524,30 @@ def test_a_file_that_fails_at_the_tip_of_a_scope_refuses_nothing_and_is_named(wo
         assert unchecked(f"pub::{entry}", tip) in found.err.splitlines(), found.err[-900:]
     for argv in (("brief", spelled("@-1")), ("status",)):
         ok(world.tessr(scopes.priv, *argv), " ".join(argv))
+
+
+HELD = "# DEC-1 — Rules\n" + "\n## {}\n\n{}\n" * 2
+AFTER = {"its section and the namesake": HELD.format("Alpha {#x}", "Text one.", "Alpha {#y}", "Text two."),
+         "the namesake alone": HELD.format("Beta", "Body.", "Alpha {#y}", "Text two.")}
+
+
+@pytest.mark.parametrize("argv", [("check", "--tree", "HEAD"), ("fix",)], ids=["check", "fix"])
+@pytest.mark.parametrize("after", AFTER.values(), ids=AFTER)
+def test_a_question_that_the_unread_page_of_the_rewritten_commit_takes_is_never_taken_in_silence(world, after, argv):
+    # refs: AC-654, ADR-40.2.5, AC-640
+    """The line is put before its section, on a `main` whose page fails: the next page read stands for it. Read, the page asks."""
+    fails = failing_reader(world)
+    fails.unlink()
+    here, line = desk(world), "It is DEC-1.x.\n"
+    here.land({DEC_1: HELD.format("Beta", "Body.", "Gamma", "Body.")})
+    old = here.topic({DEC_1: HELD.format("Alpha {#x}", "Text one.", "Beta", "Body.")}, {WORK: line})
+    here.must("switch", "-q", "-C", "topic", here.land({DEC_1: HELD.format("Beta", "Body.", "Gamma", UNREADABLE)}))
+    for files in ({WORK: line}, {DEC_1: after}):
+        here.commit(files)
+    asks = world.tessr(here.repo, "check", "--tree", "HEAD", "--was", old)
+    assert asks.code == 1 and "E-CITE-IDENTITY" in asks.err, "the premise: read, the page asks"
+    write_lf(fails, "RuntimeError")
+    for warm in (False, True):
+        healthy, found = compared(world, here.repo, fails, warm, (*argv, "--was", old))
+        goes_on(world, here.repo, DEC_1, healthy, found, always=not warm)
+        assert here.read(WORK) == line

@@ -311,9 +311,9 @@ def test_ac513_reused_that_is_no_id_of_the_registry_is_a_usage_error_naming_the_
         assert not (clone / ".tessera").exists(), refused.err
     two = world.tessr(clone, *DECLARE, "--reused", "SE-2", "--reused", "NOTE-5", "--reused", "XX-9")
     assert [line for line in two.err.splitlines() if line.startswith("  next: ")] == [f"  next: {kept}"] * 2, two.err
-    other = world.tessr(clone, *DECLARE, "--history", "docs/notes/NOTE-7.md", "--reused", "NOTE2", "--reused", "NOTE-5")
+    other = world.tessr(clone, *DECLARE, "--title", "Our notes", "--reused", "NOTE2", "--reused", "NOTE-5")
     assert other.err.splitlines()[-1] == (
-        "  next: tessr setup declare docs/notes --prefix NOTE --history docs/notes/NOTE-7.md --reused NOTE-5"), (
+        "  next: tessr setup declare docs/notes --prefix NOTE --title \"Our notes\" --reused NOTE-5"), (
         f"every other option is kept as typed\n{other.err}")
     ran = printed(world, clone, kept, code=1)
     c = fixture.commits

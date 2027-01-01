@@ -1,6 +1,5 @@
-"""AC-614, *No line of a cap loops* (ADR-8.2, ADR-26.2.24.7): while a schema bump waits to land, a finding of
-a cap offers its shortening alone, since the bump may not carry a raised cap; landed, or in a tree of no bump, it offers
-both ways as before.
+"""AC-614 (ADR-8.2, ADR-26.2.24.7): a finding of a cap offers its shortening and the cap raised, in a tree of no bump
+and while a schema bump waits to land, since the bump carries either repair.
 
 `SPEC-1`, over every cap at the shape's baseline, grew after it: from 22 to 24 lines, its section `Limits` from 16 to 18,
 and one more section. `SPEC-2` is new, and over its caps. The Default branch is at schema 14 by git alone, as another
@@ -8,6 +7,7 @@ build commits it: this one granted `SPEC-2` before that commit."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import pytest
@@ -35,14 +35,18 @@ def size(text: str) -> int:
 
 @dataclass(frozen=True)
 class Cap:
-    """One cap: its declaration, SPEC-1 past it, its finding's code, the shortening it offers, and what follows that in a
-    tree of no bump, empty for the cap whose line never names a key."""
+    """One cap: its declaration, SPEC-1 past it, its finding's code, the shortening it offers, and what follows that, empty
+    for the cap whose line never names a key."""
 
     shape: str
     grown: str
     code: str
     shorten: str
     raised: str
+
+    @property
+    def both(self) -> list[tuple[str, str]]:
+        return [(self.code, self.shorten + self.raised)]
 
 
 CAPS = {
@@ -82,22 +86,21 @@ def nexts(payload: dict) -> list[tuple[str, str]]:
 
 @BOTH
 @EACH_CAP
-def test_while_the_bump_waits_a_cap_offers_its_shortening_alone_in_every_tree_and_followed_the_bump_lands(
-        world, mode, cap):
+def test_while_the_bump_waits_a_cap_offers_its_two_ways_in_every_tree_and_shortened_the_bump_lands(world, mode, cap):
     # refs: AC-614
     repo = grown(world, mode, cap)
-    alone = [(cap.code, cap.shorten)]
+    both = cap.both
     repo.write({CONFIG: at_schema(repo.read(CONFIG), TOOL)})
-    assert nexts(repo.check()) == alone, "the bump in the working tree"
+    assert nexts(repo.check()) == both, "the bump in the working tree"
     repo.git("add", "-A")
-    assert nexts(repo.check("--tree", "staged")) == alone, "the bump staged"
+    assert nexts(repo.check("--tree", "staged")) == both, "the bump staged"
     # `--changed` and the hook judge what the change touches: a finding the Default branch holds already is not theirs.
     repo.write({SPEC: cap.grown.replace("Limit 00 of it.", "Limit 00 of it, whole.")})
-    assert nexts(repo.check("--changed")) == alone, "the bump in the working tree, --changed"
+    assert nexts(repo.check("--changed")) == both, "the bump in the working tree, --changed"
     repo.git("add", "-A")
-    assert nexts(repo.check("--tree", "staged", "--changed")) == alone, "the bump staged, --changed"
+    assert nexts(repo.check("--tree", "staged", "--changed")) == both, "the bump staged, --changed"
     hooked = repo.hooked()
-    assert hooked.returncode != 0 and [(code, said) for code, _, said in printed(hooked)] == alone, hooked.stderr
+    assert hooked.returncode != 0 and [(code, said) for code, _, said in printed(hooked)] == both, hooked.stderr
     # Followed as printed: SPEC-1 back to its size, in the bump's own commit.
     repo.stage({SPEC: OLD})
     repo.passes_hook()
@@ -108,15 +111,14 @@ def test_while_the_bump_waits_a_cap_offers_its_shortening_alone_in_every_tree_an
 
 @BOTH
 @EACH_CAP
-def test_a_bump_committed_with_the_grown_entry_offers_the_shortening_alone_until_it_lands_then_both_ways(
-        world, mode, cap):
+def test_a_bump_committed_with_the_grown_entry_offers_the_two_ways_before_and_after_it_lands(world, mode, cap):
     # refs: AC-614
     repo = grown(world, mode, cap)
     repo.stage_bump()
     repo.commit({}, "the one-line bump")
-    alone, both = [(cap.code, cap.shorten)], [(cap.code, cap.shorten + cap.raised)]
-    assert nexts(repo.check("--tree", "HEAD")) == alone, "the bump committed on a branch"
-    assert nexts(repo.check()) == alone, "the working tree of that branch"
+    both = cap.both
+    assert nexts(repo.check("--tree", "HEAD")) == both, "the bump committed on a branch"
+    assert nexts(repo.check()) == both, "the working tree of that branch"
     repo.land("bump")
     assert nexts(repo.check("--tree", "default")) == both, "the bump landed"
     assert nexts(repo.check()) == both, "the working tree once the bump has landed"
@@ -127,10 +129,26 @@ def test_a_bump_committed_with_the_grown_entry_offers_the_shortening_alone_until
 def test_control_a_tree_of_no_bump_keeps_both_ways(world, mode, cap):
     # refs: AC-614
     repo = grown(world, mode, cap, TOOL)
-    both = [(cap.code, cap.shorten + cap.raised)]
+    both = cap.both
     assert nexts(repo.check("--tree", "HEAD")) == both
     repo.stage({"src/y.py": "y = 1\n"})
     assert nexts(repo.check("--tree", "staged")) == both
+
+
+@BOTH
+@pytest.mark.parametrize("cap", [cap for cap in CAPS.values() if cap.raised], ids=[name for name, cap in CAPS.items() if cap.raised])
+def test_the_bump_carries_the_cap_raised_as_its_line_says_and_lands(world, mode, cap):
+    # refs: AC-614, AC-681
+    repo = grown(world, mode, cap)
+    bumped = at_schema(repo.read(CONFIG), TOOL)
+    raised = re.sub(r"(max_\w+) = \d+", r"\1 = 900", bumped)
+    assert raised != bumped
+    repo.stage({CONFIG: raised})
+    assert [part["key"] for part in repo.check("--tree", "staged")["configuration"]["loosens"]] == ["registries.spec.shape"]
+    repo.passes_hook()
+    clean(repo.check("--tree", "HEAD"), "the bump on its branch")
+    repo.land("bump")
+    clean(repo.check("--tree", "default"), "the bump landed")
 
 
 NEW_CAP = SHAPE + "max_lines = 12\n"
@@ -138,19 +156,19 @@ NEW_BOTH = f"shorten SPEC-2, or raise max_lines {TABLE}"
 
 
 @BOTH
-def test_a_new_entry_over_its_cap_is_to_be_shortened_alone_while_the_bump_waits(world, mode):
+def test_a_new_entry_over_its_cap_keeps_its_two_ways_while_the_bump_waits(world, mode):
     # refs: AC-614
     repo = repository(world, mode, TOOL)
     repo.commit({CONFIG: repo.read(CONFIG) + NEW_CAP}, "the shape, on new entries")
     minted = repo.tessr("mint", "spec", "Second")
     assert minted.code == 0 and (repo.path / SPEC_2).is_file(), minted.out + minted.err
     repo.commit({SPEC_2: OLD.replace("SPEC-1", "SPEC-2")}, "SPEC-2, over its cap")
-    assert nexts(repo.check("--tree", "default")) == [("E-SHAPE-LINES", NEW_BOTH)], "a tree of no bump keeps both ways"
+    assert nexts(repo.check("--tree", "default")) == [("E-SHAPE-LINES", NEW_BOTH)], "a tree of no bump"
     repo.commit({CONFIG: at_schema(repo.read(CONFIG), OLD_SCHEMA)}, "the Default branch at schema 14")
     repo.git("switch", "-q", "-c", "bump")
     repo.stage_bump()
-    assert nexts(repo.check("--tree", "staged")) == [("E-SHAPE-LINES", "shorten SPEC-2")]
+    assert nexts(repo.check("--tree", "staged")) == [("E-SHAPE-LINES", NEW_BOTH)]
     repo.commit({}, "the one-line bump")
-    assert nexts(repo.check("--tree", "HEAD")) == [("E-SHAPE-LINES", "shorten SPEC-2")]
+    assert nexts(repo.check("--tree", "HEAD")) == [("E-SHAPE-LINES", NEW_BOTH)]
     repo.land("bump")
     assert nexts(repo.check("--tree", "default")) == [("E-SHAPE-LINES", NEW_BOTH)], "the bump landed"

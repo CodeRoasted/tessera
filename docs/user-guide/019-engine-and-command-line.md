@@ -200,6 +200,8 @@ deterministically.
 - Most commands that write take `--plan`.
 - `--verbose` on `check`, `brief`, `resolve` and `status <registry>` prints the stamp in full.
 - A title that starts with `-` goes after `--`: `tessr mint decisions -- -Retry`.
+- A command that writes refuses an argument that is still a blank, such as `"<title>"`: write what it stands for. `Use <T>
+  in types` is a title like any other. A title that is `<T>` or `<=>` alone needs a word beside it.
 - `tessr --version` prints the version and the build, and needs no repository.
 - `tessr system completion -h` gives the line that turns on Tab completion in bash, zsh and fish.
 - `tessr system graph --json` exports your documents, their citations and your declared names as one JSON document.

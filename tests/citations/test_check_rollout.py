@@ -195,7 +195,7 @@ def test_ac180_the_entry_count_is_never_grandfathered(world):
 
 
 def test_ac180_the_shape_and_the_entries_it_refuses_land_in_one_commit(world):
-    """B's configuration and NOTE-3 staged together on P: the tree reads the added shape as a tightening, its baseline
+    """B's configuration and NOTE-3 staged together on P: the tree is judged by the added shape, its baseline
     is P, the desired state's commit, and the default branch has the same baseline once the commit lands."""
     repo = local_repo_with(world, {NOTE_1: "# NOTE-1 — One\n\nFirst.\n", NOTE_2: "# NOTE-2 — Two\n\nSecond.\n",
                                    "README.md": README}, registries=REGISTRIES, name="onecommit")
@@ -209,7 +209,7 @@ def test_ac180_the_shape_and_the_entries_it_refuses_land_in_one_commit(world):
     staged = world.tessr(repo, "check", "--tree", "staged", "--json")
     assert (staged.code, located(staged)) == (1, [("E-SHAPE-FIELD", f"{path}:1:3")]), \
         f"NOTE-1 and NOTE-2 are grandfathered on the branch: {staged.out}"
-    assert staged.json()["configuration"]["tightened"] == ["registries.notes.shape"], staged.out
+    assert staged.json()["configuration"]["changes"] == ["registries.notes.shape"], staged.out
     assert staged.json()["baselines"] == {"notes": before}, f"the branch's baseline is P: {staged.out}"
     world.commit_all(repo, "B and N in one commit")
     landed = world.tessr(repo, "check", "--tree", "default", "--json")

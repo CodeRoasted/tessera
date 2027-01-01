@@ -500,8 +500,7 @@ wrong.
 - **What is declared to depend on content alone** is shared by all. Its key names everything that it was made from, the
   program `git` aside (*Left out*): the ids and digests of ADR-29.2.5, or the bytes themselves. The function that makes
   it is given its key and the object view, and nothing of the environment that can change its answer. It asks git
-  nothing in the clone. The
-  Derived index holds nothing else.
+  nothing in the clone. The Derived index holds nothing else.
 - **What is under way is remembered too.** A command joins the work that another started, such as a fetch, a scan or a
   refresh, only in the same environment. In another, it does its own, and never receives the other's result or failure.
 - **A failure is its environment's**, with its text and the pause that follows it, for a Scope's fetch as for that of
@@ -511,8 +510,8 @@ wrong.
   of a Scope's store (ADR-33.2.3): with a lock for each environment, two `git fetch` would write one store at once. A
   command can wait there for its turn, one that must fetch behind another's fetch for example. Then it reads the files
   as they stand, and does its own work if any is left: an MCP door that finds the ledgers there fetches nothing. One
-  that has nothing to write or to fetch does not wait there. Nor does the
-  writing of an object view (ADR-29.2.5): it adds whole files, and changes none that is there.
+  that has nothing to write or to fetch does not wait there. Nor does the writing of an object view (ADR-29.2.5): it adds
+  whole files, and changes none that is there.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
   state (AC-664), the cold build and the session's fetch that of the request that asked for them, a start
   that carries the session's request included (ADR-22.2.5).
@@ -805,8 +804,7 @@ setuid program of root's runs root's commands, whichever account started it.
       readable only where it holds nothing but what git writes in one.
     - **Nothing of what is refused comes out.** No byte of it is in a document, an answer, a message, a log, a view, a
       scratch file, a record of the Derived index, a git object that `tessr` writes or a Ledger. A read that is refused
-      ends the command, and is never taken for a file that is absent. A reflog is apart: what it would tell is said not
-      to be checked, and the commit goes on, as for a user who cannot read it (ADR-6.2).
+      ends the command, and is never taken for a file that is absent.
     - **Root's `tessr` reads no git object from its file.** Another account can have written it, and git alone reads
       these formats for root.
     - **`tessr` asks git for no text that git reads by a path.** Where root's `tessr` needs what git makes of a file, by

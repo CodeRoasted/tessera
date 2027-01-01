@@ -189,7 +189,7 @@ class Landings:
                                for entry, path in offered):
                 return action.split("then: ")[-1]
             named = [each.name(path) for path in re.findall(rf"docs/{each.key}/\w+\.md", f"{condition} {action}")]
-            if not offered and "new document" in condition and each.at.get(named[0]) not in landed:
+            if not offered and ("new document" in condition or "is a record of" in condition) and each.at.get(named[0]) not in landed:
                 return action
         each.fault = f"no action of this line is true: {line}"
         return ""

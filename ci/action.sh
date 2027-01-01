@@ -4,9 +4,10 @@
 # job; `stop` is clean-up, and prints any failure of `tessr system engine stop` as a workflow warning and succeeds;
 # `judge` prints each finding a second time as a workflow command and exits with tessr check's code, except
 # that under `on-findings: report` an exit 1 (findings) listing no E-CONFIG-* code is printed with a count line and
-# exits 0 (CI severity).
+# exits 0 (CI severity). On a pull request it writes the output `look`, what a reviewer is asked to look at, whatever it
+# exits with.
 #
-# Environment: RUNNER_OS, RUNNER_TEMP and GITHUB_PATH (set by the runner), TESSERA_ACTION_PATH (the
+# Environment: RUNNER_OS, RUNNER_TEMP, GITHUB_PATH, GITHUB_EVENT_NAME and GITHUB_OUTPUT (set by the runner), TESSERA_ACTION_PATH (the
 # Action's checkout), TESSERA_REMOTE, TESSERA_TREE and TESSERA_ON_FINDINGS (the inputs `remote`, `tree` and
 # `on-findings`).
 set -euo pipefail
@@ -90,6 +91,9 @@ judge() {
   tessr check --tree "$TESSERA_TREE" --fetched || code=$?
   report="$(tessr check --tree "$TESSERA_TREE" --fetched --json)" || true
   printf '%s' "$report" | "$venv_python" "$TESSERA_ACTION_PATH/ci/annotate.py"
+  if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ] && [ -n "${GITHUB_OUTPUT:-}" ]; then
+    printf 'look=%s\n' "$(printf '%s' "$report" | "$venv_python" "$TESSERA_ACTION_PATH/ci/annotate.py" --look)" >> "$GITHUB_OUTPUT"
+  fi
   echo "tessr check --tree ${TESSERA_TREE} exited ${code}"
   if [ "$code" -eq 1 ] && [ "$TESSERA_ON_FINDINGS" = "report" ] \
     && [ "$(printf '%s' "$report" | "$venv_python" "$TESSERA_ACTION_PATH/ci/annotate.py" --configuration)" = "0" ]; then

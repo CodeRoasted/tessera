@@ -178,6 +178,27 @@ def test_a_horizon_landed_too_soon_in_a_merge_comes_out_of_it_and_lands_after_it
     assert at.run(command).returncode == 0 and at.commits(ended) == [[CONFIG]], at.story()
 
 
+@pytest.mark.parametrize("how", ["cherry-picks", "revert"])
+def test_a_horizon_staged_in_another_operation_is_told_to_leave_it_by_its_name(world, tmp_path, how):
+    # refs: ADR-8.2, ADR-26.2.24.2
+    """The change staged beside what the operation brought is refused, and the line, followed, lands the two apart."""
+    at = Scene(world, tmp_path, ACTS["horizon"].prepare(world), strangers=False)
+    begin(at, how)
+    ok(at.tessr(*ACTS["horizon"].argv(at)), "horizon")
+    world.git(at.repo, "add", "--", CONFIG)
+    refused = at.tessr("check", "--tree", "staged")
+    assert refused.code != 0 and "error[E-CHECK-START]" in refused.err, at.story()
+    [line] = [text.strip() for text in refused.err.splitlines() if text.strip().startswith("next: ")]
+    word = OPERATIONS[how].word
+    assert line.startswith(f"next: if you staged a change of your own in this {word}: take it out of the index, keep what the "
+                           f"{word} brought, finish the {word}, then commit that change alone; if the {word} brought it all: "
+                           f"undo the {word}, then "), line
+    world.git(at.repo, "restore", "--staged", "--", CONFIG)
+    end(at, how)
+    ended = world.git(at.repo, "rev-parse", "HEAD")
+    assert at.run(f"git add {CONFIG} && git commit -m alone").returncode == 0 and at.commits(ended) == [[CONFIG]], at.story()
+
+
 @pytest.mark.parametrize("way", ["the id written again", "git merge --quit"])
 @pytest.mark.parametrize("conflict", ["standing", "resolved"])
 @pytest.mark.parametrize("held", ["garbage\n", ""], ids=["garbage", "empty"])
@@ -263,25 +284,6 @@ def test_a_declaration_with_an_unnumbered_document_waits_on_another_branch_too(w
     end(at, "merge")
     ended = world.git(at.repo, "rev-parse", "HEAD")
     assert at.run(adds).returncode == 0 and at.commits(ended) == [sorted([SPEC, UNNUMBERED])], at.story()
-
-
-def test_a_document_to_rename_is_renamed_after_the_operation(world, tmp_path):
-    # refs: AC-39, AC-296, ADR-26.2.24.2
-    at = Scene(world, tmp_path, ACTS["declare"].prepare(world), strangers=False)
-    begin(at, "squash")
-    (at.repo / SPEC).unlink()
-    written = ["docs/specs/0001-wire.md", "docs/specs/0002-auth.md", f"docs/specs/SPEC-{4}-cache.md"]
-    for path in written:
-        write_lf(at.repo / path, "# A document\n")
-    done = ok(at.tessr("setup", "declare", "docs/specs", "--prefix", "SPEC"), "declare")
-    line, renames = printed(done), re.findall(r"^  rename: (.+)$", done.out, re.M)
-    assert renames and line.startswith(f"{first('squash')}run each rename: line above; then: git add "), done.out
-    end(at, "squash")
-    ended = world.git(at.repo, "rev-parse", "HEAD")
-    for command in (*renames, *commands(line)):
-        assert at.run(command).returncode == 0, at.story()
-    assert sorted(path for paths in at.commits(ended) for path in paths) == \
-        sorted([CONFIG, *written[:2], "docs/specs/0004-cache.md"]), at.story()
 
 
 def test_what_a_squash_merge_left_behind_waits_for_nothing_until_a_file_is_staged(world, tmp_path):

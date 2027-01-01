@@ -245,8 +245,7 @@ be missing from the brief.
     directive is read, and none is a finding. In a debt file and in a normal file it is read, and an unused one is
     an error in both: a directive is never old text. A token a directive takes out is no debt finding, and an item
     of the ignore list that named its finding matches nothing and is stale.
-  - **It takes effect in the tree that holds it**, as a code span does, where the lists that loosen judging wait
-    for the default branch (ADR-1.2). It reaches one line, and it is written beside what it takes out, in the
+  - **It takes effect in the tree that holds it**, as a code span does. It reaches one line, and it is written beside what it takes out, in the
     change a reviewer reads.
   - **What a `next:` offers.** In a text read whole, the clause that names the exclusion names the directive first:
     `if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`, and for
@@ -442,7 +441,8 @@ be missing from the brief.
     pattern and never a folder. `citations.record` leaves with the bump, with no alias (ADR-26.2.25). A file no list names is
     normal.
   - **Precedence.** A path `exclude` matches is excluded; else a path `history` matches is history; else a path
-    `debt` lists is debt. A debt entry that `exclude` or `history` also covers holds no debt, and is stale (ADR-8.2).
+    `debt` lists is debt. An entry of `debt` that `exclude` or `history` also covers counts
+    nothing and is no fault (ADR-8.2). Once the pattern goes, the file is debt as before.
   - **History is read, never judged**: it produces no finding, of any arm. Its citations stay in the one table, so
     `brief`, `citers`, the Prompt hint and the Knowledge base read them as links, and `brief` marks a history Citer.
   - **Debt is judged and never blocks.** A debt file's citations are judged as a normal file's, every verdict
@@ -456,9 +456,9 @@ be missing from the brief.
     `sync`, `fix renumber`, `registry migrate` and `registry move` keep rewriting it (ADR-26.2.25.7).
   - **Why debt is a list of files, not patterns.** A finding in a file that holds no debt blocks as before, and adding
     a file to debt is an explicit configuration change (RUL-168.2). A pattern or a folder would make every new file
-    under it debt with no change to the configuration. Debt is held per file, and the owner answers per folder
-    (RUL-169.1, ADR-26.2.25): the answer writes the folder's files as they stand, and a file created later is not
-    debt until a configuration change says so.
+    under it debt with no change to the configuration. Debt is held per file (RUL-169.1, ADR-26.2.25): a declaration
+    lists the files that hold a finding as they stand, and a file created later is not debt until a configuration
+    change says so.
   - **A debt finding's identity** is the ignore list's (ADR-11.2): its code, its path, and its Address or name as
     written, or, for `E-CITE-PADDED` and `E-CITE-WIDTH`, the token as written, or, for C5, the link's destination as written.
     Lines are not part of it. The commit notice counts debt with it (ADR-8.2).

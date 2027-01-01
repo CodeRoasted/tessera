@@ -184,9 +184,8 @@ A requirement added is one of these:
 - `enforce` raised to `"all"`.
 
 Tessera compares keys one by one, with each key's default written out: a field with no `value` is compared as a
-`"text"` field. Any other change to a shape, and any change that loosens one key beside tightening another, is judged by
-the
-configuration it replaces until it lands.
+`"text"` field. Any other change to a shape, and any change that loosens one key beside tightening another, is judged
+by your tree's shape too, and told (UGD-7.1.11).
 
 ### 3.2. Which entries
 

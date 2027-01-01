@@ -25,9 +25,31 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   `fail`).
 - **It judges the merge commit** on a pull request (RUL-63): the checkout's `HEAD`, the tree the
   default branch would hold if it merged now; on a push to the default branch, the pushed commit.
-  C2–C4 judge with the Desired state, as on every clone; a commit that only declares registries is
-  judged with its own configuration (ADR-8), so the pull request that declares a Registry gets the
-  verdict its merge will get.
+  That tree is judged with its own configuration, as every tree is (ADR-8.2), so a pull request gets
+  the verdict its merge will get.
+- **It shows the reviewer what the pull request stops judging** (AC-682). Where `check`'s `--json`
+  holds a `configuration.loosens` that is not empty (ADR-8.2), the Action prints one `::warning` at its first line in
+  `.tessera/registries.toml`, before every other annotation and under both values of `on-findings`. GitHub shows it on
+  the pull request, under that line in the files that it changes.
+  - **A red check that says "look" stands on the conversation tab**, which does not show the warning. On a pull request,
+    the Action gives one output, `look`: `stops judging 60 things: citations.exclude`, the number of parts that the
+    branch left judged (`judged_before`, ADR-8.2) and the key of the first. It is empty where there is none: what the
+    change itself adds, and leaves out, is in the warning alone. The documented workflow has a second job, `look`, that
+    runs where the output is not empty, has it for its name, and fails. Nobody requires that job. Its own page says
+    `Look before you approve. Nothing is broken.`, then what to look at and where.
+    - It has more than one cause: findings added to a debt file (ADR-8.2) are the second, after `; `. A cause is a
+      number, a noun and one key or path. Nothing else that a contributor wrote enters it, and it is one line of 100
+      characters at most.
+    - A repository that keeps the workflow of one job has the warning alone.
+  - **One warning holds every part**, an accepted finding with its reason among them. A runner sends ten warnings a step
+    and 4,096 characters of each, and drops the rest in silence. So the text opens with the number of its parts, stops at
+    the last whole one that fits, and says how many it leaves: `and 3 more, which tessr check prints`. It names keys and
+    files, since a line of the merge commit may stand elsewhere in the branch.
+  - **It needs no token that writes**, so a pull request from a fork shows it too. Where a forge holds the workflow of a
+    first contributor until a person starts it, no verdict of any kind shows before.
+  - **What breaks if this is wrong.** Said in the job's log alone, or in the changed files alone, a reviewer who approves
+    from the conversation tab never reads it. Required, the job would stop each honest change of the configuration. Red
+    for each note that a pull request adds and excludes, it would teach the reviewer to pass over it.
 - **A whole clone**: the documented checkout sets `fetch-depth: 0`, and neither `filter` nor `sparse-checkout`, which
   sets a filter by itself. In any other clone `check` exits 2 `E-CHECK-SHALLOW` before judging (RUL-62).
 - **Severity** (RUL-82, RUL-86): `on-findings: fail` (the default) makes `check`'s exit code the
@@ -73,7 +95,7 @@ cannot be skipped runs where the change lands: on the pull request and on the de
 - **A fresh CI clone pays the full attribution build** each run unless it restores the Derived index.
 - **The trigger set is the cost driver**: one checkout, one install and one `check` per job; a
   repository narrows its `on:` block or runs its own runner.
-- **Non-goals**: no pull request comments, no other CI system (they run the
+- **Non-goals**: no pull request comments, which need a token that writes, no other CI system (they run the
   same commands by hand).
 
 ## 5. Alternatives rejected
@@ -92,3 +114,4 @@ cannot be skipped runs where the change lands: on the pull request and on the de
 - AC-116 — One build
 - AC-117 — Platforms
 - AC-123 — CI severity
+- AC-682 — The Action shows on the pull request itself what the change stops judging

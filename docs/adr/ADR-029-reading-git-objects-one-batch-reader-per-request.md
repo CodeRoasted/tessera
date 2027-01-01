@@ -517,9 +517,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     that its ledger recorded is not in this clone, so its title was not compared`.
 - **Git's log of a ref is read from its file**, `logs/<ref>`, whose path `git rev-parse --git-path` gives. For root,
   that file is named from the git directory that `tessr` opened, with no link followed (ADR-3.2.2). `git log -g` looks
-  the ref up, and a view has none. A clone of the `reftable` format has no
-  such file. There, `git --no-lazy-fetch reflog show` tells the log in the clone. It leaves out
-  each entry whose commit git threw away.
+  the ref up, and a view has none. A clone of the `reftable` format has no such file. There, `git --no-lazy-fetch reflog
+  show` tells the log in the clone. It leaves out each entry whose commit git threw away.
 - **What the system denies the account is not damaged**, and no line may delete or move it. Where the account may not
   open or write a file or a folder of the git directory that the command needs, such as an object's own file, a pack or
   a folder of refs, the request is `E-GIT`. `found` names the path and its owner, and `next:` is that of ADR-3.2.2: a
@@ -593,8 +592,8 @@ no part of the index and stays.
   clone, and none does in the view. Git's plumbing obeys settings too: `submodule.<name>.ignore` removes lines from
   `diff-tree`. It also takes two processes where `log` takes one. A digest of the configuration in each key would miss a
   setting changed and put back while git reads. In a clone that holds every object, no command needs one more process.
-- **A refusal, not a fetch.** Until 2026-12-30, the engine fetched each object that a partial clone lacked. 11 commits
-  worked on it: in which repository, from which remote, and what if a pack is damaged too. Of the public workflows that
+- **A refusal, not a fetch.** To fetch each object that a partial clone lacks was built, and took 11 commits: in which
+  repository, from which remote, and what if a pack is damaged too. Of the public workflows that
   fetch the whole history, 1.4 to 2.4 % name a filter or `sparse-checkout` (2026-12-30). No guide of ours advises
   either. **What it costs:** the clone is downloaded twice, and a very large repository pays what its filter saved. With
   git 2.43.0 and 2.56.1, on 64 clones each, by four filters, of one branch or shallow, with work that was never pushed,

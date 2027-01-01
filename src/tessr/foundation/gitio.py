@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
-import heapq
 import mmap
 import ntpath
 import os
@@ -27,7 +26,7 @@ from . import environment as environments
 from . import clonefiles, opened
 from .environment import Environment
 from .errors import Diagnostic, TesseraError, fail, file_in_next, in_next, literal, operand
-from .runtime import read_bytes, read_message_file, remove, remove_tree, unseal, write_atomic
+from .runtime import Scratch, discard, read_bytes, read_message_file, unseal, write_atomic
 
 if TYPE_CHECKING:
     from . import objectview
@@ -1028,18 +1027,7 @@ class Git:
         whose reader thread waits on its standard input pipe would hold a git that inherited the pipe at its start.
         A command that the view leaves unanswered (`_unanswered`) is asked again once what it reads is fetched
         (`_fetched`); one that reads a commit's trees in the clone starts once they are proved (`_prove_trees`). A listing in which git calls a ref broken is `E-GIT`, and so is a `symbolic-ref` that
-        neither names a ref nor says that there is none (ADR-29.2.5). In a request that remembers them
-        (`remember_histories`), a question on commits named by their ids is asked once."""
-        memory = _memory() if input_bytes is None else None
-        if memory is None or memory.histories is None or not _of_commits_alone(args):
-            return self._answered(args, input_bytes)
-        key = (self.reader_key, args)
-        found = memory.histories.get(key)
-        if found is None:
-            found = memory.histories[key] = self._answered(args, None)
-        return found
-
-    def _answered(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
+        neither names a ref nor says that there is none (ADR-29.2.5)."""
         if _subcommand(args) in TREE_READERS:
             self._prove_trees(args)
         done = self._run(args, input_bytes)
@@ -1911,10 +1899,10 @@ class Git:
         return not clonefiles.stands(objects / "info" / "alternates") and not any(
             name.startswith("pack-") and name.endswith(".promisor") for name in packs)
 
-    def merge_base(self, left: str, right: str) -> str | None:
-        """The best common ancestor of two commits; of several, the newest, then the one of the smallest id: git alone
+    def merge_base(self, left: str, right: str, *merged: str) -> str | None:
+        """The best common ancestor of two commits, `right` merged with each of `merged`; of several, the newest, then the one of the smallest id: git alone
         names one or another as a commit-graph comes or goes (ADR-29.2.5). None when they share none."""
-        bases = self.run("merge-base", "--all", left, right).text.split()
+        bases = self.run("merge-base", "--all", left, right, *merged).text.split()
         if len(bases) < 2:
             return bases[0] if bases else None
         dates = {base: committed_at(item[2]) for base, item in zip(bases, self.objects(bases))}
@@ -2048,7 +2036,7 @@ class Git:
     def merge_heads(self) -> tuple[str, ...]:
         """The commits `MERGE_HEAD` names while a merge is in progress, each there; none when none is. One that names no
         commit is damaged: git would end the merge with a commit of one parent."""
-        held = self.private_file("MERGE_HEAD")
+        held = read_private(self.git_dir() / "MERGE_HEAD")
         if held is None:
             return ()
         named = held.decode("ascii", "replace").split()
@@ -2182,7 +2170,7 @@ class Git:
                 os.chmod(tmp, 0o644)
                 if not target.exists():
                     raise
-                tmp.unlink()
+                discard(Scratch(tmp))
 
         write_atomic(path, data, sync=False, place=stored)
         return oid
@@ -2253,34 +2241,23 @@ class StoredCommits:
     """The commits of a clone read from its own files, with no process: a loose object, or one of a pack its version-2
     index names, whole or as a delta, all documented formats. What it cannot read so, a commit of an alternate or that
     is absent, it does not know (None), and its caller asks git. Of a commit it reads the header alone, whatever the size of
-    its message; a commit whose date says nothing has its parents all the same. For root it knows none: another account can
+    its message. For root it knows none: another account can
     have written these files, and root's git alone reads their formats (ADR-3.2.2)."""
 
-    STEPS = 1000
-    """The most commits `holds` reads."""
-    SKEW = 86400
-    """How many seconds a commit may be dated before its parent, clocks differing, and a reading that dates end still go
-    past it."""
     CHAIN = 50
     """The longest chain of deltas read: the most that git writes unless it is told otherwise."""
     _COMMIT, _BY_OFFSET, _BY_NAME = 1, 6, 7
     _LARGE = 1 << 31
     _PARENTS = re.compile(rb"tree [0-9a-f]+\n((?:parent [0-9a-f]+\n)*)")
-    _DATE = re.compile(rb"^committer .*> (\d{1,18}) ", re.MULTILINE)
 
     def __init__(self, common: Path):
         """`common`: the clone's git directory, which its worktrees share."""
         self.objects = common / "objects"
         self._packs: list[tuple[Path, mmap.mmap]] | None = None
-        self._known: dict[str, tuple[list[str], int | None] | None] = {}
+        self._known: dict[str, list[str] | None] = {}
 
     def parents(self, commit: str) -> list[str] | None:
-        read = self._read(commit)
-        return None if read is None else read[0]
-
-    def _read(self, commit: str) -> tuple[list[str], int | None] | None:
-        """The parents of a commit and the second it was made, None where its date is no number a clock gives; None where the
-        commit cannot be read."""
+        """The parents of a commit; None where it cannot be read."""
         if opened.is_root():
             return None
         if commit not in self._known:
@@ -2289,38 +2266,9 @@ class StoredCommits:
             except (OSError, ValueError, zlib.error, struct.error, IndexError):
                 data = None
             head = b"" if data is None else data.partition(b"\n\n")[0] + b"\n"
-            found, made = self._PARENTS.match(head), self._DATE.search(head)
-            self._known[commit] = None if found is None else (
-                found.group(1).decode("ascii").split()[1::2], None if made is None else int(made.group(1)))
+            found = self._PARENTS.match(head)
+            self._known[commit] = None if found is None else found.group(1).decode("ascii").split()[1::2]
         return self._known[commit]
-
-    def holds(self, commit: str, ancestor: str, dated: bool = False) -> bool | None:
-        """Whether `ancestor`, another commit, is an ancestor of `commit`, the newest commits read first: False where every
-        ancestor is read and none is it; None where one cannot be read, or after `STEPS`. `dated`, for a caller to whom a
-        wrong False only adds a notice: False too where each commit back to the date of `ancestor` is read, though a date
-        proves nothing."""
-        sought = self._read(ancestor)
-        if sought is None:
-            return None
-        since = sought[1] if dated else None
-        seen, asked, unread = {commit}, [(0, 0, commit)], False
-        while len(seen) <= self.STEPS:
-            if not asked:
-                return None if unread else False
-            read = self._read(heapq.heappop(asked)[2])
-            if read is None:
-                unread = True
-                continue
-            if ancestor in read[0]:
-                return True
-            if since is not None and read[1] is not None and read[1] + self.SKEW < since:
-                continue
-            for parent in read[0]:
-                if parent not in seen:
-                    seen.add(parent)
-                    of = self._read(parent)
-                    heapq.heappush(asked, (0 if of is None or of[1] is None else -of[1], len(seen), parent))
-        return None
 
     def _loose(self, commit: str) -> bytes | None:
         path = self.objects / commit[:2] / commit[2:]
@@ -2577,7 +2525,7 @@ _STANDING = {stat.S_IFLNK: "a symbolic link", stat.S_IFDIR: "a folder", stat.S_I
 @contextmanager
 def scratch_directory() -> Iterator[str]:
     """A directory of its own under the temporary directory, named `SCRATCH_PREFIX`, deleted with everything under it
-    when the block ends (`runtime.remove_tree`): its git processes, ended by then, may hold a file a moment longer on
+    when the block ends (`runtime.discard`): its git processes, ended by then, may hold a file a moment longer on
     Windows, and git writes its objects read-only, which `tempfile.TemporaryDirectory` deletes once, refused."""
     import tempfile  # the engine's alone, as in `Git.run_within`
 
@@ -2585,7 +2533,7 @@ def scratch_directory() -> Iterator[str]:
     try:
         yield scratch
     finally:
-        remove_tree(scratch)
+        discard(Scratch(Path(scratch)))
 
 
 def ignored_paths(gitignores: dict[str, bytes], paths: list[str]) -> set[str]:
@@ -2801,8 +2749,6 @@ class Memory:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._facts: dict[tuple, Any] = {}
-        self.histories: dict[tuple, Completed] | None = None
-        """What git answered of commits named by their ids, None where the request does not remember it."""
 
     def remembered(self, key: tuple, compute: Callable[[], T]) -> T:
         with self._lock:
@@ -2897,34 +2843,6 @@ def failed() -> bool:
     return scope is not None and scope.failed() is not None
 
 
-_FIXED = re.compile(r"\^?(?:[0-9a-f]{40}|[0-9a-f]{64})(?:\.\.\.?(?:[0-9a-f]{40}|[0-9a-f]{64}))?|[0-9]{1,9}")
-_FIXED_COMMANDS = frozenset({"diff-tree", "log", "ls-tree", "merge-base", "rev-list"})
-_MOVING = ("--stdin", "--all", "--branches", "--tags", "--remotes", "--glob", "--not", "-g", "--walk-reflogs", "--reflog")
-
-
-def _of_commits_alone(args: tuple[str, ...]) -> bool:
-    """Whether git's answer to `args` depends on the commits they name by full ids and on nothing that moves: no ref, no
-    index, no file of the disk."""
-    if args[0] not in _FIXED_COMMANDS:
-        return False
-    asked = args[1:args.index("--")] if "--" in args else args[1:]
-    return all(not arg.startswith(_MOVING) if arg.startswith("-") else _FIXED.fullmatch(arg) is not None for arg in asked)
-
-
-def _memory() -> Memory | None:
-    """The memory of the request this thread serves, None outside one."""
-    scope = _SCOPE.get()
-    return _MEMORY.get() if scope is None else scope.memory()
-
-
-def remember_histories() -> None:
-    """From now on this request asks git each question on commits named by their ids once (`Git.run`): it judges one
-    tree more than once."""
-    memory = _memory()
-    if memory is not None and memory.histories is None:
-        memory.histories = {}
-
-
 def remembered(key: tuple, compute: Callable[[], T]) -> T:
     """What `compute` answers, asked once per request and `key` (`Scope.remembered`, `remembering`); asked each time
     outside a request."""
@@ -2988,19 +2906,6 @@ class kept_property(cached_property):
         if not failed():
             held[self.attrname] = value
         return value
-
-
-def serve_apart(job: Callable[[], T]) -> T:
-    """`job` served as `serve` does, a part of the request that its answer can do without: a failure of its object
-    reader is raised here, and is not the request's. It remembers in the request's memory."""
-    outer = _SCOPE.get()
-    memory = Memory() if outer is None else outer.memory()
-    token = _SCOPE.set(None)
-    try:
-        with remembering(memory):
-            return serve(job)
-    finally:
-        _SCOPE.reset(token)
 
 
 def serve(job: Callable[[], T], phase: Callable[[], str] | None = None) -> T:
@@ -3102,7 +3007,7 @@ class _Reader:
             self._proc = self._git.popen(("cat-file", "--batch"), subprocess.PIPE, subprocess.PIPE, fd, True)
         except BaseException:
             os.close(fd)
-            os.unlink(self._stderr)
+            discard(Scratch(Path(self._stderr)))
             self._stderr = None
             raise
         os.close(fd)
@@ -3217,7 +3122,7 @@ class _Reader:
 
     def _said(self) -> str:
         """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `. The
-        deletion waits as `runtime.remove` does: on Windows a git just ended with its Job object (`_end_tree`) can hold the
+        deletion waits as `runtime.discard` does: on Windows a git just ended with its Job object (`_end_tree`) can hold the
         file a moment longer (`PermissionError [WinError 32]`, hosted windows-2025, 2026-12-13)."""
         if self._stderr is None:
             return NO_OUTPUT
@@ -3226,7 +3131,7 @@ class _Reader:
             with open(path, "rb") as err:
                 data = unrepeated(err.read())
         finally:
-            remove(Path(path))
+            discard(Scratch(Path(path)))
         said = [line.strip() for line in _lines(data) if line.strip()]
         return f"git said: {' | '.join(said)}" if said else NO_OUTPUT
 

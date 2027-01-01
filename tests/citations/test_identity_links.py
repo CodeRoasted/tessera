@@ -1,18 +1,16 @@
 """The identity of a cited section across link destinations (UGD-8.3, ADR-6.2; AC-212): R1 and R2 compare titles with
 every inline link's and image's destination masked, so a cited one-line slot whose only change is one destination
-resolves under its address, its new text the citation's effective meaning; and citation identity reads a move
+resolves under its address; and citation identity reads a move
 backwards under the walk's two forms, so a citation introduced before a move that flips line endings or
 rewrites a link destination is still judged at the steps after it."""
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
 
 from support.identity import DEC_DOC, PLAN, SPEC_DOC, commit, fixture
-from support.world import index_root
 
 SLOT = "- D4. Ledger is per registry."
 LINKED_SLOT = "- D4. Ledger is per registry, see [the decision](../dec/DEC-3.md)."
@@ -25,12 +23,6 @@ def check(world, repo: Path, tree: str = "HEAD") -> tuple[int, list[tuple[str, s
     return result.code, [(error["code"], error["location"]) for error in result.json()["errors"]]
 
 
-def lineage_titles(repo: Path, address: str) -> set[str]:
-    root = index_root(repo) / "lineage"
-    found = [json.loads(path.read_bytes()) for path in sorted(root.glob("*.json"))] if root.is_dir() else []
-    return {record["value"]["title"] for record in found if record["key"]["address"] == address}
-
-
 def test_ac212_a_one_line_slot_whose_link_destination_changes_resolves(world):
     repo = fixture(world)
     commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace(SLOT, LINKED_SLOT),
@@ -39,8 +31,6 @@ def test_ac212_a_one_line_slot_whose_link_destination_changes_resolves(world):
     assert check(world, repo) == (0, [])
     commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace(SLOT, REPOINTED_SLOT)}, "the link is root-relative")
     assert check(world, repo) == (0, []), "a destination is not part of a title's identity"
-    assert lineage_titles(repo, "SPEC-1.4.2.D4") == {REPOINTED_SLOT[len("- D4. "):]}, \
-        "the rewritten title is the citation's effective meaning"
 
 
 def test_ac212_a_slot_whose_link_text_changes_is_still_refused(world):

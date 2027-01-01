@@ -390,6 +390,19 @@ def _directives(data: bytes, lines: list[SourceLine], fenced: set[int], spans: d
     return out
 
 
+def lines_unread(path: str, data: bytes) -> list[str]:
+    """The text of each line that a directive of the file at `path` names (ADR-7.2), in line order."""
+    if _WORD_BYTES not in data:
+        return []
+    fenced: set[int] = set()
+    spans: dict[int, list[tuple[int, int]]] = {}
+    if path.endswith(".md"):
+        _, spans, _, _, fenced, _, _ = _parsed(data)
+    lines = split_lines(data)
+    named = {target for _, _, target in _directives(data, lines, fenced, spans) if target is not None}
+    return [lines[number - 1].text for number in sorted(named)]
+
+
 def _reasons(found: list[tuple[int, directing.Written, int | None]]) -> dict[int, list[tuple[int, int]]]:
     """The character ranges nothing reads, by line: each directive's word and reason (ADR-7.2)."""
     out: dict[int, list[tuple[int, int]]] = {}
@@ -1173,7 +1186,7 @@ def declarations(git: Git, judgements: dict, tree, index, objects: dict[str, str
                 if row is not None and row.number is not None and row.key == registry.entry_id(row.number):
                     row_declares(registry, row, row.key)
                 continue
-            number = registry.template.parse(registry.locator(member)).number
+            number = registry.read(registry.locator(member)).number
             if number is not None:
                 documents.append((registry, member, registry.entry_id(number), None))
     declared = _declaring_lines(git, tree, index, documents, objects, contents)

@@ -4,7 +4,7 @@ size) and `offset`, applied by the engine to its own response, never by a door.
 - **Count**: each bounded list is cut to the items at positions `offset` to `offset + max_results - 1` of its
   canonical order; `offset` applies to the one list of `cites`, `citers`, `check` and `list`, and to `brief` only
   with `list` naming one of its lists (`BRIEF_LISTS`), the one list its answer then holds, a neighbour list's citers
-  flat; `list` naming a neighbour list (`NEIGHBOUR_LISTS`) takes an offset without bounds (the CLI's `--offset`),
+  flat; the two lists of `check` count as one (`CONTINUES`); `list` naming a neighbour list (`NEIGHBOUR_LISTS`) takes an offset without bounds (the CLI's `--offset`),
   which the service applies, by pages of 100.
 - **Size**: the response's content is the prefix, in fill order, of the units that survived the count cut (a list
   item, or one line of `node.text` with its LF; a table row's `node.text`, under its `node.table_header`, is not
@@ -33,7 +33,7 @@ from typing import Any, Callable, Mapping
 from .. import quantity
 from ..config.config import load_schema
 from ..foundation.errors import fail, sent
-from ..foundation.wire import BRIEF_LISTS, NEIGHBOUR_LISTS, canonical_json
+from ..foundation.wire import BRIEF_LISTS, NEIGHBOUR_LISTS, canonical_json, names_left_out
 
 TEXT = "node.text"
 CITED_BY = "cited_by"
@@ -46,13 +46,16 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "/v1/resolve": (),
     "/v1/cites": ("cites", ACROSS_BINDINGS),
     "/v1/citers": ("citers", ACROSS_CITERS),
-    "/v1/check": ("errors",),
+    "/v1/check": ("errors", "unregistered"),
     "/v1/brief": ("cites", CITED_BY, "coverage.equal_titles", TEXT, "coverage.case_variants", ACROSS_CITERS,
                   ACROSS_BINDINGS),
     "/v1/list": ("entries",),
     "/v1/registry": ("entries",),
     "/v1/kinds": (),
 }
+CONTINUES = {"unregistered": "errors"}
+"""A field whose items follow those of another in one list (ADR-12.2): one count, one `offset`, at most one record, and
+positions that count from the first item of the other."""
 WITH_OFFSET = ("/v1/cites", "/v1/citers", "/v1/check", "/v1/list", "/v1/registry")
 OFFSET_ALONE = ("/v1/list", "/v1/registry")
 OWN = ("/v1/find",)
@@ -270,8 +273,12 @@ class _Field:
             self.groups = [index for index, group in enumerate(value) for _ in group["citers"]]
         else:
             items = value if isinstance(value, list) else []
-        self.total = len(items)
-        window = slice(self.offset, self.offset + bounds.max_results)
+        before = len(_get(payload, CONTINUES[name]) or ()) if name in CONTINUES else 0
+        self.offset = max(offset, before)
+        self.total = before + len(items) if items else 0
+        after = next((_get(payload, other) for other, first in CONTINUES.items() if first == name), None)
+        self.whole = self.total + len(after or ())
+        window = slice(self.offset - before, max(offset + bounds.max_results - before, 0))
         self.units, self.groups = items[window], self.groups[window]
         measured = (lambda unit: cited_null(measure.of(unit))) if name == "cites" else measure.of
         self.lengths = [_size(measured(unit)) for unit in self.units]
@@ -293,7 +300,7 @@ class _Field:
         following = self.offset + self.kept
         if following >= self.total:
             return None
-        return {"field": self.name, "total": self.total, "offset": self.offset, "returned": self.kept,
+        return {"field": self.name, "total": self.whole, "offset": self.offset, "returned": self.kept,
                 "next_offset": following}
 
     def place(self, payload: dict[str, Any]) -> None:
@@ -321,8 +328,9 @@ def _containers(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _truncated(fields: list[_Field]) -> list[dict[str, Any]]:
-    """The truncation record of `fields`, in fill order."""
-    return [record for record in (field.record() for field in fields) if record is not None]
+    """The truncation record of `fields`, in fill order: of two that are one list, the first that is cut has the one record."""
+    records = {field.name: record for field in fields if (record := field.record()) is not None}
+    return [record for name, record in records.items() if CONTINUES.get(name) not in records]
 
 
 def content(payload: dict[str, Any]) -> dict[str, Any]:
@@ -395,7 +403,7 @@ def _fill(fields: list[_Field], size: int, limit: int) -> int:
 def fewer_names(payload: dict[str, Any]) -> dict[str, Any] | None:
     """`payload` with the last name of its `unregistered` left out and counted in `more` (ADR-23.2.6), so that a notice
     never refuses an answer; None where it holds none."""
-    left = payload.get("unregistered")
+    left = names_left_out(payload)
     if not left or not left["names"]:
         return None
     return {**payload, "unregistered": {**left, "names": left["names"][:-1], "more": left.get("more", 0) + 1}}

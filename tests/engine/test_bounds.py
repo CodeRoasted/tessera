@@ -273,6 +273,43 @@ def test_ac95_count_bound_cites_and_check(world):
     assert first["errors"] + rest["errors"] == errors and rest["bounds"]["truncated"] == [], rest["bounds"]
 
 
+def test_ac95_the_errors_and_the_files_told_of_a_check_are_one_list(world):
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    told = [f"docs/dec/notes-{first}{second}.md" for first in letters for second in letters][:90]
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — One\n\nText.\n", **dict.fromkeys(told, "# Notes\n"),
+                                   "notes.md": "".join(f"Line {line} cites DEC-{line}.\n" for line in range(100, 160))})
+    whole = answer(world, repo, "/v1/check", {"tree": "worktree"})
+    errors, files = whole["errors"], whole["unregistered"]
+    assert (len(errors), [each["path"] for each in files]) == (60, told)
+
+    def page(limits: dict, offset: int) -> dict:
+        found = answer(world, repo, "/v1/check", {"tree": "worktree", "bounds": limits, **({"offset": offset} if offset else {})})
+        assert counted(found) <= limits["max_bytes"] and found["exit"] == 1
+        return found
+
+    first, rest = (page(bounds(100, 1048576), offset) for offset in (0, 100))
+    assert (first["errors"], first["unregistered"]) == (errors, files[:40])
+    assert first["bounds"]["truncated"] == [{"field": "unregistered", "total": 150, "offset": 60, "returned": 40,
+                                             "next_offset": 100}]
+    assert (rest["errors"], rest.get("unregistered"), rest["bounds"]["truncated"]) == ([], files[40:], [])
+    for count, record in ((40, {"field": "errors", "offset": 0, "returned": 40}),
+                          (60, {"field": "unregistered", "offset": 60, "returned": 0})):
+        cut = page(bounds(count, 1048576), 0)
+        assert (cut["errors"], cut["unregistered"]) == (errors[:count], [])
+        assert cut["bounds"]["truncated"] == [{**record, "total": 150, "next_offset": count}]
+    for limits in (bounds(1, 1048576), bounds(25, 1048576), bounds(1000, 8192)):
+        read, offset = [], 0
+        while offset is not None:
+            found = page(limits, offset)
+            read += [*found["errors"], *found.get("unregistered", [])]
+            records = found["bounds"]["truncated"]
+            offset = records[0]["next_offset"] if records else None
+            assert offset in (None, len(read)) and len(records) < 2, (limits, found["bounds"])
+            assert not records or (records[0]["field"], records[0]["total"]) == \
+                ("errors" if offset < 60 else "unregistered", 150), (limits, records)
+        assert read == [*errors, *files], limits
+
+
 # -- AC-96: the size bound --------------------------------------------------------------------------------------
 
 REQUESTS = [

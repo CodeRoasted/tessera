@@ -51,8 +51,7 @@ class DocumentChange:
     after: bytes
     address_map: dict[str, str | None]
     sections: tuple[SectionMove, ...] = ()
-    """A section move for each heading the migration rewrites: the form step follows a node only by its
-    heading line and body unchanged (ADR-6.2), so each rewritten heading is followed by its line in the moves file."""
+    """A section move for each heading the migration rewrites: its line in the moves file (AC-280)."""
 
 
 FORM_CHANGE_NEXT = (

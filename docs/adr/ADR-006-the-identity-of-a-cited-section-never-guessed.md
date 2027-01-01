@@ -142,7 +142,9 @@ stopped for editing a section nobody cites.
     - a commit that the one blame names does not hold, on any side of a merge, changed the lines alike to this one, be
       there one or more, or the file had another name there;
     - the Address was another section's in that commit, in the one blame names, or in between, or a section that Tessera
-      cannot follow from one of them to another. A section renamed in place is still the same.
+      cannot follow from one of them to another.
+
+    Nothing else sends a line there, a file that both sides of a merge in progress changed neither.
 
     With the history read only where blame refuses, a wrong row stays green. From the rows 1.1 and 1.2, New is inserted
     above Alpha and the rows are repaired, 1.2 and 1.3; Beta's row is taken out; New is taken back; each is a commit.
@@ -225,8 +227,7 @@ stopped for editing a section nobody cites.
       each side. One was asked about; once it was answered, another read as an ordinary repair, and was wrong. It came
       once in the lists that the tester drew, and no shorter case of it was found.
     - **Main is merged into a branch older than the adoption.** While the merge is in progress on that branch, a row it
-      wrote by the old numbers is silent. Once the merge is committed, `check` asks about it. It is the one case where
-      the staged tree of a merge and its commit get two answers.
+      wrote by the old numbers is silent. Once the merge is committed, `check` asks about it.
 
     One more is no change of an author's: a line with no other alike can be committed past the hook while it is asked
     about.
@@ -244,8 +245,7 @@ stopped for editing a section nobody cites.
   - **What it costs.** However many lists were once repaired, and however many merges brought a repair, the first check
     of a commit runs at most three git processes more than before this rule, and the same check again at most one more.
     The work grows with the commits read, never with the number of ways between them: a check reads each version of a
-    file once, however many merges lead to it. A build that read it again from each merge did twice the work for each,
-    and gave no answer on a branch that had merged `main` 40 times. Three things are skipped, and none can hide a doubt:
+    file once, however many merges lead to it. Three things are skipped, and none can hide a doubt:
     - A version of a file beside which no commit added or took out a line alike to the one asked about. The lines alike
       are then those of the version before. So what each commit changed is listed once, and a version is read whole only
       beside such a commit, where the file was renamed, or where a merge wrote it.
@@ -254,12 +254,7 @@ stopped for editing a section nobody cites.
     - A git process for one list, or for one side of a merge. The one listing of the history gives each commit's
       parents, and each write of a citing file and of a cited Entry on every side.
 
-    Measured on this repository on 2026-12-26, medians of five runs: the first check takes 27.9 seconds of processor
-    time, 667 MB and 877 git processes, against 26.0 seconds, 617 MB and 876 for `main` without this rule. The rule
-    alone costs about 4.4 seconds: the same change reads the documents' headings faster, which gives 2.5 back. The next
-    check takes 2.3 seconds and 33 git processes with the rule and without it. The rule reads 476 of the 832 citing
-    files that blame reads, and compares 3,770 changes: they stand for 3,567 versions, 760 MB, 426 of them in
-    `docs/acceptance-criteria.md`.
+    On this repository, the rule costs the first check 4.4 of its 27.9 seconds of processor time, the next one nothing.
   - **Not chosen.**
     - **A trace of what `tessr fix` wrote,** in the clone, the index or the Moves file. The answer would depend on more
       than the state, and a trace in the clone is unknown to CI.
@@ -331,19 +326,31 @@ stopped for editing a section nobody cites.
     never `your change`, which tells the author of the merge that they removed what the other side removed.
 - **A rebase, an amend and a squash are judged as the merge that git did not write down**
   (AC-640). Each writes the author's lines again in a commit N whose history no longer holds the old
-  commits. Read from N alone, a line written when `ADR-3.2` was one section means whatever `ADR-3.2` holds in N, and
-  `check` passes a Citation that the merge of the same work refuses.
+  commits.
   - **The rule.** Let O be the tip that git says the work had before it was rewritten. A line that a rewritten commit N
     brings, and that is one of O's lines unchanged, was written by the commit W that wrote it in O. W enters the history
-    at N: W and N are compared as one step, as a commit off the first-parent chain and its entry point are (above), and
-    the steps after N follow.
+    at N: W and N are compared as one step, and the steps after N follow.
+  - **Its section can come after it** (decided on 2026-12-31, not built), when the rewrite puts the commits in another
+    order. A commit from N on is passed over while its page holds the title of the cited section nowhere, if the page at
+    the fork did not hold it either. W enters at the first page that holds it, where one section alone has it, with the
+    text it had in W. Else, or where one of these pages is not read or not told, W enters at N.
+    - A commit where the document is absent, by a proof (below), is a page that holds no title: a W that enters there is
+      asked about.
+    - It can ask with no need, as where the text was edited before the line was written. It drops no question but where
+      another section has the same title and text. By the title alone, `tessr fix --was` moved a right line to a namesake.
   - **Which line is one of O's.** Neither its bytes nor blame can say. The repair of the row `- DEC-1.1` writes
     `- DEC-1.2`, which are the bytes of the row below it: read again as that row, it would be moved a second time, to
     the wrong item. A repair changes the Address, and leaves the rest of the line and its place among the lines like it.
     - A line's shape is its bytes with each Address of a section taken out.
-    - In one file, the lines of one shape that the rewritten commits brought, or that are not yet committed, are matched
-      in their order with the lines of that shape that O's own commits wrote. O's own commits are those the Judged
-      tree's history does not hold. The file is found under its earlier name where git's blame would follow it.
+    - In one file, the lines of one shape are matched in their order with O's, whoever wrote them (decided on 2026-12-31,
+      not built). A line older than the rewritten work is followed from the commit that wrote it.
+    - Where the other side wrote in that file since the two parted, or the two are not as many, only the lines that the
+      rewritten commits brought, or that are not yet committed, are matched, with those that O's own commits wrote: the
+      ones that the Judged tree's history does not hold. The file is found under its earlier name where git's blame
+      would follow it.
+    - **Why the older lines too.** Read from N alone, a row that O did not write can hide in the silent cases above. The
+      printed `tessr fix --was` then repaired the row beside it, and every check was green on the wrong one. Where the
+      other side wrote in the file, that stays.
     - The match holds only where the two are as many. A line whose bytes are those of its match is O's line. Any other
       is the author's writing, unless an earlier commit of O's own wrote it (below).
     - Where they are not as many, because a line alike was added, dropped or put in another file, the rule judges
@@ -428,14 +435,13 @@ stopped for editing a section nobody cites.
     - **A line that is back, and that no earlier commit accounts for** (above), is another: `2 lines alike are not
       checked: one of them is back as an earlier commit of 27c950ae529a wrote it`, or `1 line alike is not checked: it
       is back as an earlier commit of 27c950ae529a wrote it`.
-    - **It offers no `--was`,** which matches the same lines in the same way and can say no more of them.
     - **The command names both sides**: the citing file and each document that these lines cite, since the rows can be
       unchanged where the document moved. A file that has another name in O is given by both names.
     - **Two old tips that hold one shape** give another reason, `two of the squashed branches hold such lines`, or `two
       of the rewritten branches hold such lines` after a rebase. The command is then one `git diff` for each, joined by
       `&&`.
     - The `post-rewrite` hook, the commit hook of a squash and `check` print it, on a pass too, and while the lines of a
-      squash are kept as written (below). The commit hook prints it after a `git reset` too (below).
+      squash are kept as written (below).
   - **The rewritten commits** are the commits of the Judged tree's history that neither O nor the Default branch holds.
     Where the Default branch holds the Judged tree's own commit, they are those that O does not hold. For a squash not
     yet committed, N is the Judged tree itself.
@@ -444,10 +450,9 @@ stopped for editing a section nobody cites.
     the author put back. One changed line is asked about: a committed line that has again the bytes that an earlier
     commit of O's own gave it (above). Git, bringing an old line back, and an author, writing it again, leave the same
     tree. He is asked which section he meant, and to leave the line keeps it.
-  - **O is told, never guessed.** Three things tell it: `--was <commit>`, which a person or the `post-rewrite` hook
-    gives (ADR-26.2.18), the file `SQUASH_MSG`, which `git merge --squash` writes in the worktree's git directory, and,
-    for the commit hook alone, the step back that a `git reset` leaves in the branch's reflog (below). Told nothing,
-    `check` reads N as it stands.
+  - **O is told, never guessed.** Two things tell it: `--was <commit>`, which a person or the `post-rewrite` hook
+    gives (ADR-26.2.18), and the file `SQUASH_MSG`, which `git merge --squash` writes in the worktree's git directory.
+    Told nothing, `check` reads N as it stands.
     - **`SQUASH_MSG`** counts when its first line is `Squashed commit of the following:`, since `git rebase -i` leaves
       another text under that name. The heads of the commits its `commit <id>` lines name are each an O. It is read for
       the staged tree and the working tree, and not while a merge is in progress, nor by the `pre-merge-commit` hook,
@@ -476,104 +481,12 @@ stopped for editing a section nobody cites.
       of a shape in one file, each written by the same commit, they hold one work: the lines are judged, and the finding
       names the first in the order of their ids. Any other shape that two of them hold in one file is told by neither,
       so no order of the tips changes an answer; the notice above says so.
-  - **A commit after a `git reset` is told, never refused.** `git reset --soft HEAD~3`, a new item, a commit: the lines
-    of the old commits and the item now enter together, and no history says that the line came first. The commit hook
-    tells each line that this commit writes, that is one of O's unchanged, and that a check told nothing passes:
-
-    ```
-    tessr: notice[rewrite]: notes.md:1:10: DEC-1.1 cited "Alpha." in 3b39d9071108, which you left, and cites "New." in this commit
-      next: if you meant "Alpha.": write DEC-1.2; if you meant "New.": nothing to do
-    tessr: the commit is not stopped, and no later check repeats this: settle it before your next commit or rebase, which can move the addresses above
-    ```
-
-    - **It never stops the commit.** A squash has a file under which its author says "I meant the new one". A reset
-      leaves none, so a refusal would lock in the author who did. The last line is left out where another finding
-      refuses the commit.
-    - **What it cannot read, it says is not checked, and the commit goes on.** This holds for any error met while the
-      hook looks for the commits left or judges their lines: a reflog the user cannot read, a commit or a file the clone
-      no longer holds, a git command that fails. A clone that keeps no reflog is no error.
-
-      ```
-      tessr: notice[rewrite]: what a git reset may have moved is not checked: .git/logs/HEAD: Permission denied
-        next: if you reset this branch: tessr check --was <the commit you left>
-      ```
-
-      The text after the last colon names what could not be read and the error. Where the two reflogs prove the step
-      back, the `next:` names the commit left. Where the branch's own reflog cannot be read, `<the commit you left>`
-      stays, whatever the reflog of `HEAD` shows: a `git switch` writes the same step there.
-    - **It names what to write in that line, and no command.** `tessr fix --was` reads the whole old work. It would also
-      rewrite a line told by an earlier part and kept, and one not committed yet, which nobody has been asked about.
-      Where no Address is proved, it says `write its new address`, and for a section that was dropped `correct or remove
-      the citation`. Each line has its own choice, so no notice says that a choice takes several.
-    - **The Address it gives is that of this commit.** Written after a further change, it can name another section, and
-      `check` passes it, since the line is new writing. `tessr check --was <O>` gives the Address the section has then.
-    - **The proof is a step back, read in the reflog by its ids alone.** In the reflog of `HEAD`, from its last entry
-      back, a step is passed over when it changes nothing, adds one commit, or replaces the last one. A step from O to
-      an ancestor X of O counts when the reflog of the branch checked out, or of a branch that points at X, holds the
-      same step, and the reading goes on. Any other step ends it. Each head of the commits so left, and that `HEAD` does
-      not hold, is an O.
-      - A `git switch` from O to X writes the same step in the reflog of `HEAD`, and in that of no branch.
-      - An amend, a pull, a merge or a rebase onto other commits is never such a step, since it does not go back.
-      - The words of an entry are not read. They are no interface (ADR-26.2.18).
-    - **After several resets, the last old tip that holds the line tells.** The old tips are read from the last one left
-      back. The first that holds the line, the same bytes at the same place among as many alike, says what it meant, and
-      no older one is asked about it.
-      - The commit that made that tip wrote the line again, so its own hook asked what the line had moved from the older
-        tips. The author has answered: by a repair, and the tip holds other bytes, or by leaving the line. To compare
-        every tip would ask him again at each reset, and cost one reading for each.
-      - Two tips that agree on the section give one answer, and so does this rule. Two that disagree hold the question
-        already asked and its answer.
-      - A line that the last tip had corrected, and that is written again as an older tip held it, is told from that
-        older one.
-    - **Lines alike that no old tip matches are said.** Where one of them has the bytes of a line of an old tip, the
-      notice of the lines alike (above) is due, for the last such tip, under the same condition: an Address they hold
-      has another title now.
-    - **It costs what the commit writes again, never what was left.** Each question is asked only where the one before
-      leaves a doubt. The limits of AC-642, 10 processes and 40, leave no margin on purpose: a build that
-      needs one more changes this decision first.
-      - Does a step go back? The reflogs and the commits are read from the files of the clone, with no git process. Git
-        is asked only where a file cannot be read so, or once where 1,000 commits do not answer. A clone whose refs are
-        a `reftable` keeps no such file, and pays two processes at each commit.
-        - **The order.** Does the step add one commit, or replace the last one? Does it go forward, as a pull does? Does
-          a branch's own reflog hold it? Only then is the commit reset to looked for among the ancestors of the commit
-          left, by their parents alone.
-        - **No date proves that a step did not go back.** A date can order a reading, and end one whose wrong answer
-          only adds a notice. One that is no number git would write shortens no reading.
-        - **The limit.** A commit after a pull of more than 1,000 commits, or after a reset to a commit of another line
-          of history, can start git once more, though nothing went back.
-      - Does this commit add a line that cites a section and that an old tip holds, byte for byte? A commit of other
-        work ends here, for as long as the reflog shows the step.
-      - Has a document moved? Where `.tessera/` and each Registry's storage are the same in the staged tree and in every
-        commit of O's own, no section moved. A reset followed by the same commit ends here.
-      - Only then are the lines judged, once for each old tip that some line is read from. AC-642 gives the
-        counts.
-      - No trace says that a reset is settled. The reflog shows it until a switch, a pull or a rebase, or until git
-        forgets it, so the first two questions have to cost nearly nothing.
-    - **`ORIG_HEAD` is no proof.** After `git reset`, then `git switch main`, it names the commit left, though nothing
-      was reset to `main`. After `git reset --soft HEAD~2`, then `git reset` to unstage, it names X and the old tip is
-      lost.
-    - **No proof, no word**: a detached `HEAD`, a clone that keeps no reflog, and a commit made while a rebase, a merge,
-      a squash, a cherry-pick, a revert or a `git am` is in progress. `tessr check --was <O>` asks.
-    - **What stays silent.**
-      - `git reset main`, once `main` has moved on: `main` is no ancestor of O, so nothing went back.
-      - A line whose last old commit no hook questioned, left in its turn and written again: that commit was made with
-        `--no-verify`, or by a cherry-pick or a merge, when the item had moved already. The last tip says what the line
-        meant there. `tessr check --was <the older tip>` asks.
-      - A line told, then corrected in a later commit that a second reset takes back. The branch still holds the line as
-        the commit that was told wrote it, so no new commit writes it, and an item put back at its place changes
-        nothing. The last tip can be silent too: `tessr check --was <the first tip>`, the commit that the notice named,
-        asks.
-      - Two identical lines of a file, of which the last tip holds one alone, beside the inserted item, and that are
-        both written again. No document moved since that tip, so it settles each line with those bytes, and does not
-        count them. Its own commit had said that they are not checked. `tessr check --was <the first tip>`, which that
-        notice named, finds both.
-      - Rows alike of which one was dropped and another added in the same work: they are as many as before, and a row
-        whose bytes differ is read as the author's writing.
-    - **What it can say too much.** A branch moved by hand with `git branch -f` leaves the same ids as a reset followed
-      by `git switch -c`. So does a reset to the very commit `main` is at, followed by `git switch main`. An amend of the
-      commit reset to reads as a plain commit, since git does not tell the hook. The notice stays true in the three: the
-      line is O's, unchanged, and is written again.
-    - **Each line is told once**, by the commit that writes it, so work cut into several commits is told part by part.
+  - **After a `git reset`, nothing is said** (decided on 2026-12-30, not built: the commit hook still prints a notice).
+    `git reset --soft HEAD~3`, a new item, a commit: the lines of the old commits and the item enter together, no history
+    says that the line came first, and a Citation can change its meaning with no word. The owner accepts it.
+    `tessr check --was <the commit you left>` asks, before the commit with `--tree staged`, or after it.
+    - **Not chosen: the notice.** The commit hook read the reflog, found the commits left, and told what each line had
+      meant. It never stopped a commit, no later check repeated it, and it took seven commits in two days.
   - **No trace is kept.** O is not pushed, no ref names it, and no Ledger, Moves file or clone state records it. Git
     keeps it for as long as the clone's reflog does.
   - **The step has a name.** It is `your rebase of <O sha12>`, `your amend of`, `your squash of`, or `your rewrite of`
@@ -610,9 +523,6 @@ stopped for editing a section nobody cites.
     - **A section the other side dropped is asked about too.** Where a `section` line ends it and another section holds
       its Address in N, the finding is `E-CITE-DROPPED`, and the author can mean the section there now. No rewrite
       exists, so the first half is `if you meant "<old title>": correct or remove the citation`.
-    - Where the Address holds nothing in N, no reading keeps the line, and the `next:` is the repair alone. For
-      `E-CITE-IDENTITY` it is `if the section moved: tessr fix renumber --was <O sha12> --plan <address>=<its new
-      address>`.
   - **The printed repair comes before any other `tessr fix`.** After a rebase, a plain `tessr fix` reads the line as the
     rebased commits stand. If an item has moved since, it writes an Address of the wrong section. The line is then the
     author's writing, and `tessr fix --was <O>` leaves it.
@@ -652,14 +562,11 @@ stopped for editing a section nobody cites.
   - **Where it gives more than the merge.** The Default branch and the branch each add a row for one item, which the
     Default branch moved: `- DEC-1.2` there, and `- DEC-1.1` here. The merge holds both rows, and the branch cannot tell
     its own, as it was or as repaired, so `check` asks about the row `- DEC-1.1` (above). Told O, the row `- DEC-1.1` is
-    O's by its place among the rows that the rewritten commits brought, and is repaired. The tip is one more thing that
-    git says, so neither answer changes. The merge asked about such rows in 26 of 271 histories drawn. The told check
-    read none of them wrong, and left one not judged, which the notice named. In one more, the told check asked about a
-    row of the Default branch that the merge repaired. It can ask about a right row, as any check can, but it writes no
-    other Address in its place.
+    O's by its place among the rows that the rewritten commits brought, and is repaired. The told check can ask about a right row, but it writes no
+    other Address there.
   - **What a finding found can differ.** The rebase meets each commit of N alone, the merge all at once, so the `found`
-    of a finding can differ from the merge's. Its code and its expected value are the same, but for a section edited,
-    then renamed (below), and for a row that one of the two asks about.
+    of a finding can differ from the merge's. Its code and its expected value are the same, but for a row that one of the
+    two asks about.
   - **What it does not reach, until someone gives `--was`.** The lines are read from N as it stands, green, and the
     command judges them, for as long as the clone holds the old commits:
 
@@ -670,9 +577,8 @@ stopped for editing a section nobody cites.
     | a squash committed with `--no-verify` | `tessr check --was <branch>` |
     | a cherry-pick, `git am` | `tessr check --was <the last commit taken>`; for a patch, only where the clone holds that commit |
     | a rebase in a clone with no `post-rewrite` hook | `tessr check --was ORIG_HEAD` |
-    | `git reset` to a commit the branch did not hold, such as `main` once it moved on | `tessr check --tree staged --was ORIG_HEAD`, just after the reset; else with the commit that `git reflog` shows before it |
-    | a commit made with `--no-verify` after a `git reset`, or by hand while a `git am` is stopped | `tessr check --was <the commit left>` |
-    | a line told after a `git reset`, whose correction a second reset took back | `tessr check --was <the commit that the notice named>` |
+    | a `git reset`, then a commit | `tessr check --tree staged --was ORIG_HEAD`, just after the reset; else `tessr check --was <the commit left>`, which `git reflog` shows |
+    | a commit made by hand while a `git am` is stopped | `tessr check --was <the commit left>` |
   - **What no `--was` reaches.** A revert writes lines that a commit of N's own history had removed: no commit is
     missing from that history, so no O brings them, and they mean what their Addresses hold now. A line never committed
     has no commit that says what it meant: carried over a `git pull`, by `git stash` or in the working tree, it means
@@ -682,219 +588,111 @@ stopped for editing a section nobody cites.
   - **The message of a rebase is given once**, and a tool that hides a hook's output loses it. A record of the old tip
     in the worktree's git directory, which the next `tessr` command would print once and drop, is the way to a second
     telling; it is not taken, since it makes an answer depend on what the clone remembers.
-  - **It is not the landing step.** The rule walks from N, commit by commit, as the rebased history stands. A section
-    that the branch edits and then renames is followed there, and breaks in the one step of a merge: the line
-    `tessr sync` writes for the landing covers that (below).
   - **The rule of a number's document is given the same O.** Where O is told, `check` gives its commits to every rule that
     reads a branch's history back, and that rule says what it makes of them: whose document holds a place (ADR-5.2) is
     one.
   - **What breaks if this is wrong.** With no rule, a rebase over an item inserted above a cited one turns every such
     Citation of the branch to its neighbour, in a tree where every check is green. With the old meaning imposed, an
     author who meant the new section is locked out of his own commit, and learns `--no-verify`.
-- **Exact proofs are followed, as an exact file move is.** Along first-parent history, a cited node
-  is followed when it is unchanged, moved with identical title and body, edited in place under the
-  same title, or renamed in place with an unchanged, non-empty body, every body compared in its rooted form (below).
-  Its verdict:
-  - same title, or followed with the Address kept: resolves;
-  - followed to another Address: `E-CITE-STALE`, with the exact fix, `tessr fix`;
-  - anything else (title and body changed in one step, slot taken by another node, node removed,
-    two exact copies), unless a confirmation or a section move covers the step: `E-CITE-IDENTITY`,
-    with a named choice between `tessr fix renumber <from>=<to>` ("it moved") and `tessr fix confirm
-    <address>` ("same section, renamed").
-- **A node keeps the slot it holds in each commit.** A node unchanged at its Address continues as that commit's
-  node, its slot included (its slug and ordinal, its label or its anchor), so a step that changes only the kind of
-  slot, such as an anchor added, hands a later rename in place the slot the node then holds. Kept from an earlier
-  commit, a stale slot made the first rewording of an anchored section a break, against the anchor's whole promise.
-- **Bytes compare counted from the Entry's root** (decided and built on 2026-11-23). Every comparison of bytes the
-  judge makes compares each side's rooted form: the body in R1 to R3 and in a node unchanged at its Address; the
-  heading line, that line without its label span, and the body in a form step (below).
-  - **The rooted form** of a node's bytes is their canonical form, with the opening `#` sequence of each ATX heading
-    in them rewritten to `k − R + 1` signs. Only an ATX heading that the parse of the node's own document reads as a
-    top-level block is rewritten, the node's own heading line included. `k` is that heading's level. `R` is the level
-    of the Entry's root that the side's declaration gives: 1 for the document of a directory Registry, the Row form's
-    `level` for a heading row of a File registry. The indentation before the sequence and every byte after it are
-    kept. A setext heading, a heading inside a container block and a line of a code block stay as written.
-  - **On a step whose two sides give one `R`, the rooted form compares as the bytes as written do.** Every top-level
-    heading inside a judged body is deeper than `R`, so the rewrite is one to one there. Only a step that changes `R`,
-    a change of storage kind or of a heading Row form's `level`, compares otherwise: the shift of every heading such a
-    step writes (AC-126: `registry migrate` writes each heading of an Entry one level down) changes no rooted form,
-    and a rename in place, an edit in place or a move made in the same step is followed as in a step of its own.
-  - **The `<body>` of a `section` or `confirm` line stays the body hash as written**, of the node before the breaking
-    step (below). A line keys one break at one step, whose bytes never change, so no line written before this rule
-    covers less, and a line is checked by the same hash `tessr fix` writes.
-  - **The rooted form is a function of what already keys the Derived index's records.** `R` comes from the storage
-    kind and the Row form, which the `node-facts` record's key names, with the document's blob, and which the form
-    tag of each step of a `lineage` record's key names, with the start node's body hash and heading-line hash: no key
-    changes, and the records of each build live apart, so a record without the rooted hashes is never read by a
-    build that compares them.
-  - **Why counted from the Entry's root, not from the node's own level.** The root's level is the one offset a change
-    of kind applies to every heading of an Entry: counting from it undoes that change and nothing else, so a section
-    re-nested in the same step changes its rooted form as it changes its bytes in a commit of its own. Counted from
-    the node's own level, a subtree moved to another depth would compare equal: the combined step would follow what
-    the same change split into two commits breaks, and on a step that changes no kind the comparison would no longer
-    be the bytes as written.
-  - **What breaks if this is wrong.** Compared as written, one history gets two verdicts by where the citing line was
-    written. With `## Beta`, holding `### Beta detail`, renamed in place in one commit of the first-parent chain and
-    its Registry's storage kind changed in the next, a Citation of it written on the chain is `E-CITE-STALE` with
-    its exact rewrite. The same Citation written on a branch forked before both is `E-CITE-IDENTITY`, `commit <sha>
-    removes it`, since its introducing commit and its entry point are compared as one step (above). That message
-    names the removal of a section `resolve` finds at its new Address, so `check` disagrees with `resolve`, and each
-    such Citation is corrected by `tessr fix confirm`, one Address at a time, its line then kept in the moves file
-    for good. Compared as rooted, the risk is a false identity: two sides that differ only by the offset between
-    their roots' levels compare equal. That offset is exactly what a change of kind writes, and a node must still
-    match by title or by slot, so the rule adds no match a step that changes no kind does not already accept. Across
-    a change of kind it removes one: compared as written, another node of the same title whose body is the unshifted
-    bytes, rather than the node's own shifted body, can match it by R1.
-- **Each commit is read in the form it declares** (ADR-8.2, the form change). At a step whose two sides are read in
-  different Document forms, a form step, a node is followed when its heading line, or its row, and its body are
-  byte-identical in their rooted forms (above), to its Address under the new form, or when they differ only by the
-  heading's label: the heading line with the span its own form reads as the label removed, on each side, the old
-  form's on the old side and the new form's on the new, is byte-identical, and so is the body, and exactly one node
-  of the new form matches. Any other node breaks there, unless a confirmation or a section move covers the step.
-  A label written by hand into a heading is so proven; a heading whose text the same step also edits is not. A
-  Citation of an Address the form moves is then `E-CITE-STALE`
-  with its exact rewrite, never `E-CITE-SECTION`; its message names the step as every verdict does, `your change's
-  form gives the Address <A′>` in the working tree and the index, `which the form commit <sha> (<author>) declares
-  gives the Address <A′>` for a commit. When the step is a merge commit, the commit named is the merged side's, the
-  first on its first-parent chain whose configuration declares the new form, the message adding `, brought by merge
-  <sha>`: a branch that merged the default branch is never told that its own merge changed the form. That commit is
-  the oldest of the unbroken run of the merged side's first-parent commits, ending at the merged parent, that declare
-  the new form: the commit that set it, so a form set, undone and set again names the last setting. The merged
-  parents are read in their order; when none declares the new form, the merge itself set it, and the merge is named,
-  as a commit is, with no `brought by`. A commit off the
-  first-parent chain, a merged branch's, is read in its own configuration too. A Row form change alone is no form step for a section's identity: a re-keyed row's nodes are
-  matched by R1 to R3, and a node whose bytes are identical is followed in silence. A form step it cannot prove is a
-  break like any other (ADR-8.2).
-- **A step that relocates a Registry and changes its Document form is a form step** (decided 2026-11-23). The commit
-  hook and `check` refuse the pair (`E-CHECK-FORM`, ADR-8.2), but history can hold it, made before that rule or
-  without the hook. The Document forms the step's two sides are read in decide alone, whatever else the step changes:
-  - A relocation that keeps the Document form is no form step, and neither is a change of storage kind that keeps it:
-    the Row form and the heading-row reading such a change brings belong to the relocation (ADR-8.2), and its nodes
-    are followed by R1 to R3, as AC-126 requires.
-  - A relocating form step follows each node by the form step's rule alone. A Citation of a section the step carries
-    byte for byte, or changed by its label alone, is `E-CITE-STALE`, its message naming that commit as `the form
-    commit <sha> (<author>)`: the verdict the same change gives split into a relocation and a form change, and the
-    Address `resolve` gives. A section whose heading or body the step also edits breaks there, `E-CITE-IDENTITY` with
-    the named choice. A step that changes the Document form and the storage kind together is judged by the same rule
-    (decided and built on 2026-11-23): the shift its change of kind writes into every heading (AC-126) changes no
-    rooted form (above), so it proves or breaks no node by itself, and a section carried byte for byte but for that
-    shift is `E-CITE-STALE`, as the same change split into a change of kind and a form change gives.
-  - **Why the Document form decides.** R1 to R3 compare Addresses, titles and slots, which each form gives in its own
-    terms: across two Document forms they prove nothing. Read as a relocation, the pair broke every section it cited
-    with `E-CITE-IDENTITY` and a message that the commit removed a section it kept, and one history got two verdicts
-    by how its commits were cut.
-  - **What breaks if this is wrong.** Read as a relocation, every Citation of a section such a commit kept byte for
-    byte is `E-CITE-IDENTITY`, corrected by hand one `tessr fix renumber` or `fix confirm` at a time where `tessr fix`
-    rewrites it exactly, and `check` disagrees with `resolve` on where the section is. Read as a form step on any
-    difference of Row form or storage kind, a change of kind alone becomes one, and every cited section of every
-    migrated Registry that the same step edits in place, which R2 follows, breaks there, a verdict it does not get
-    in a step that changes no kind.
-- **A confirmation is recorded in the tree, in its moves file**, as a section move is (from a review of
-  UG-8.4). `tessr fix confirm <address>` appends the line
-  `confirm\t<address>\t<from-title>\t<to-title>\t<body>` to `.tessera/moves`, writes no Ledger and needs no
-  remote; it is reviewed, reverted and abandoned with the change it confirms. Keyed by Address and titles, it
-  survives a rebase; a merge commit or a squash keeps it covering its break with the lines `sync` writes on the
-  branch (below, a branch writes the lines its landing needs). A Ledger's `confirms` record, written before this rule, is read by nothing
-  (ADR-1.2, nothing kept for compatibility with what no release has carried).
-  - **Why the Ledger held it.** A confirmation turns a refusal green with no rewrite in the prose, so a false one
-    passes silently; on the Ledger it was at least outside the branch that benefits. But the Ledger write is
-    reviewed by nobody, needs the network and has no undo, while a line in the tree is a line of the pull request:
-    the reviewer reads it, and a revert removes it. A branch that never merges the confirmed change never holds the
-    step the line covers, so nothing needs the confirmation outside the trees that hold it.
-  - **What breaks if this is wrong.** On the Ledger, a mistaken confirmation is permanent and global, and a branch
-    abandoned after confirming leaves a record that covers the same break on any later branch that makes it. In
-    the tree, a false confirmation reaches the default branch only through a review that let the line pass.
-- **Each section and confirm line carries the body it covers**, as its last field, `<body>`: the body hash of the
-  node before the breaking step (the blob id of its canonical form, ADR-6.2's body identity). A line covers only a
-  break of a node whose body before the step has that hash. So one Address and title reused, years later, by another
-  section that moves elsewhere is another key: its line never conflicts with the old one, and the old line keeps
-  covering the citations it always covered. Two lines conflict (`E-MOVES-CONFLICT`) only when their Address, title
-  and body agree and their target Addresses differ, `-` counted as one, or name one section of another Entry under
-  two titles, read through the Ledger's `map`: the same section, moved two ways. Two titles at one Address of the
-  same Entry are two steps, a branch's walk and its landing for one, each line covering only the step that gives its
-  title.
-- **A branch writes the lines its landing needs** (*amended* on 2026-12-16). A merge commit and
-  a squash read a branch's commits as one step (above, a commit off the first-parent chain is read where it enters
-  the chain), while the branch's own check walks them one by one. A cited section the branch edits in one commit and
-  renames in a later one, or renames in place and edits later, is confirmed or followed on the branch and breaks in
-  that one step: the branch's `confirm` line holds the body before its own renaming commit, a body the one step
-  never shows, and an exact rename followed on the branch has no line at all. So, as for a moved file (ADR-5.2, a
-  relink travels with its branch):
-  - The landing step is judged on the branch: with B the newest commit of the Default branch's first-parent chain
-    that the Judged tree holds, the branch's commits after B are read as commits off the chain that enter it at the
-    Judged tree, which is the step a merge commit or a squash makes.
-  - `tessr sync` run on a branch appends, for each Citation the branch's own walk resolves or follows, with the moves
-    lines the tree holds, and the landing step breaks, the line that step needs: `confirm` when the Address is kept,
-    `section` when the branch followed it to another Address, its titles and `<body>` those of the landing step's
-    break. Each line restates a proof the branch already holds, an exact step of its history or one of its lines,
-    so that the proof survives the fold; it is never a guess. The validation of a draft runs `sync` on its branch,
-    so a validated branch carries these lines as it carries its `relink` lines. A Provisional id in a line's `<to>` or
-    titles stays as written, though the same `sync` grants it: a line never holds a final id before its grant, and
-    every reader reads it through the Ledger's `map` (below).
-  - A `section` line that a line of the tree contradicts (above: one section, two targets) is left out where `sync`
-    itself rewrites the Citation to the new Address: the branch needs no line, and lands. A Citation of the old
-    Address that the Default branch adds meanwhile then has none: `check` refuses it `E-CITE-IDENTITY` after the
-    merge.
-  - `tessr fix confirm` on a branch appends, after its own lines, the lines `sync` would write for the Addresses it
-    confirms: a confirmation made once covers the branch and its landing.
-  - On a branch, `check --tree staged` and the hook print a notice for each such Citation, `next: tessr sync`, and
-    CI, which checks the pull request's merge commit, refuses it until the line is written.
-  - A body edit after the break changes no line, the validation's rewrite of Provisional ids among them: a line
-    holds the body before the breaking step.
-  - **Why.** On 2026-12-16 a scratch repository showed it with no draft at all: a branch that edits a cited
-    section's body, then renames it, passes `check` once confirmed, and its merge commit and its squash are each
-    refused `E-CITE-IDENTITY`; a branch that renames in place, then edits, passes with nothing to confirm, and its
-    merge commit and squash are refused the same way. The line the landing step needs, written on the branch,
-    covered both landings, and still did after a later body edit.
-  - **Not chosen.** Re-pinning the lines when a draft is validated: the validation's rewrite never touches the body
-    a line holds, so the merge commit stays refused, and a branch with no draft is refused too. Excluding rewritten
-    ids from the body hash: the bodies the two views compare differ in their text, not in ids, and the hash would
-    gain a second canonical form. Judging a branch as its landing alone: every proof its history holds, an exact
-    rename or move followed by an edit, would become a person's confirmation, which a false one passes silently, and
-    ADR-5.2 decided the opposite for files. Walking a merged branch's commits on the Default branch: it reverses the
-    one-step reading above, the verdict would depend on how a repository lands its branches, and a squash would
-    still break while the merge commit's check passed.
-  - **What breaks if this is wrong.** A branch's check judges the cited sections its change touches twice, its walk
-    and the landing step. A repository that lands by rebase keeps lines its history never needs, and the moves file
-    keeps every line. A Default branch that edits the section after B gives the merge commit another body before the
-    step: CI refuses it, and the branch, once it takes in the Default branch, gets the notice again.
+- **A section is followed by its title** (RUL-26; decided on 2026-12-30, not built: AC-54, AC-55, AC-56). The versions of
+  the page are read one after the other, along the first-parent history, from the commit that wrote the line to the
+  Judged tree, each in the Document form that its commit declares. At each version that changes the page:
+  - **The section is where its title stands**, if each of the two versions holds that title once, counted over every
+    section of the version, one whose Address another shares included. At the same Address, the Citation resolves. At
+    another, it is `E-CITE-STALE`, which `tessr fix` rewrites. The message says nothing of its text, which decides nothing.
+  - **Where a version holds the title several times**, or the section has none, the section is at its Address only if
+    its title and its text have not changed, and no other section has both, before or after. Otherwise it is asked, and
+    the `next:` line first asks to give the other section another title.
+  - **Anything else is asked**, a new title too: `E-CITE-IDENTITY`, with the choice between `tessr fix renumber
+    <from>=<to>`, "it moved", `tessr fix confirm <addresses>`, "it is the same section", and to take the Citation out.
+    Both commands take the Address where the section last stood, never another one that the Citation still has.
+  - **One answer serves one question**. A question is a change that does not tell, asked
+    from one version. Citations of one Address can be asked about from two, and mean two sections. A line of the Moves file
+    could not say which, so both commands refuse, and each citing line is answered where it stands.
+  - **`<to>` can be `<from>`** (decided on 2026-12-31, not built: AC-57), for a Citation that still has an older Address:
+    `fix renumber` rewrites it. Under `--was` nothing else says "it is the same section": `fix confirm` is told no old tip.
+    A pair that would change no Citation is refused, and its `next:` is `tessr check --tree worktree`.
+  - **Two sections that share one Address cannot be told apart** (AC-378). A line that cites it is asked which one it meant,
+    `E-CITE-HISTORY`. In the Judged tree the refused form speaks first (ADR-8.2): `E-CITE-SECTION` where not one node
+    holds the cited Address, in `check` and in the editor. Where one does, and the section ends at a shared one, it is
+    asked about, its form to repair first. An Address is the same as another when its bytes are.
+  - **What a title is.** It is compared as the Ledger's `map` reads it, with its link destinations masked (below), and
+    without the label in front of it. A label is a number that ends with a dot or a parenthesis (`2. `, `2.1. `,
+    `2) `), or what the form of either version reads as one. So a section keeps its title when a form declares its
+    labels, when a Registry changes its storage kind, and when a section is inserted above it.
+  - **What stays silent**, accepted by the owner: in one step, another section takes the title of the cited one, which
+    has it no more. Where a page holds the title twice, it is the title and the text that it takes. One step is a commit,
+    a branch merged into `main`, or `main` merged into a branch.
+  - **What breaks if this is wrong.** "The same place and the same text" was read as "the same section, renamed". Two
+    sections share the text `To be written.`: take the first out, and its Citation went to the second in silence.
+  - **What it costs.** One command for a retitle, and few more questions.
 - **The moves file merges by union.** `.tessera/.gitattributes` holds the line `moves merge=union`, written with the
   moves file by the first command that creates it (`fix renumber`, `fix confirm`, `relink`, `adopt --provisional`, `mint
   --provisional`, `sync`, `registry migrate`), and never rewritten once it exists. Two branches that each append lines
   then merge with no conflict marker: git keeps both sides' lines. A line both sides wrote counts once, at its first
-  occurrence. What a union can produce that the engine refuses is exactly what two people decided differently: two
-  `section` or `confirm` lines for one Address, title and body with different targets, two `relink` lines for one id
-  with different paths, neither an old line (ADR-5.2), each `E-MOVES-CONFLICT` at both lines, for a person to choose.
+  occurrence, but for an answer, which can be given twice (below). What a union can produce that the engine refuses is exactly what two people decided differently: two
+  `section` lines, or a `section` and a `confirm` line, for one Address, title and body with different
+  targets, two `relink` lines for one id with different paths, neither an old line (ADR-5.2), each `E-MOVES-CONFLICT` at
+  both lines, for a person to choose.
   The grant order of `draft` and `adopt` lines a union interleaves is the order the merged file states, which `sync
   --plan` shows before anything is granted. A repository whose root `.gitattributes`, or `.git/info/attributes`, sets
   another merge driver for that path keeps it: git's own precedence decides, and without union a merge of two appends
   conflicts as any text file does, its markers then refused `E-MOVES-LINE` until resolved.
+- **An answer is a line of the tree** (decided on 2026-12-30, not built: AC-57). It says: the section that stood at this
+  Address with this title is the one that stands here now. `tessr fix confirm <addresses>` appends
+  `confirm\t<address>\t<from-title>\t<to-title>\t<body>` to `.tessera/moves`; `tessr fix renumber` appends a `section` line
+  (below). It writes no Ledger and needs no remote, and it answers for every tree that holds it.
+  - **It goes from the version that asks to the first one that brings it**, and the Citation goes on from there. A version is
+    a commit of the first-parent history that changes the page or the Moves file, or a step of the Judged tree. The one that
+    asks is the last before the step that does not tell. So one line answers a retitle, and a section taken out and put back.
+  - **It counts only where the page holds its new title once.** Where two sections share it, give the other one another
+    title, then answer: so every question has an answer that a person can give. To retitle the cited one instead would send
+    its Citation to the other, if both changes are one step.
+  - **A version brings a line** when it holds it more times than the version that asks and each one since, and no more than
+    the Judged tree holds. So an answer says nothing of a later step: when the same question comes back, years later, it is
+    asked again, and the same line is written once more. A revert takes an answer back.
+  - **The lines that one version brings are read one after the other.** `Two` to `Three`, then `Three` to `Four`, answer the
+    one step from `Two` to `Four` that a squash makes of a branch. Where they lead to two places, in the page or out of it,
+    that version does not answer, and a later one can.
+  - **An answer that a merge writes itself counts**. Its author sees what it
+    joins. A line is the merge's own where its Moves file holds it more times than its parents together: git's union never
+    gives that many. So `tessr fix confirm` and `fix renumber` write it once more.
+  - **Any other answer of a merge was given on a branch**, for another change. So each parent that holds the citing line is
+    judged too: the merge asks if one of them asks, unless another one, whose page is the page of the merge, does not: the
+    branch that answers a question of `main`. To expect another Address is not to ask.
+  - **`<body>` is not compared.** It is the body hash before the step, as 0.1.0.dev7 wrote it. So the lines of dev7 stay
+    read, and dev7 reads the new ones. It can still ask, where one line answers several steps.
+  - **One silence comes with it**, in the guide: the page changes after the answer and before its commit.
+  - **What breaks if this is wrong.** Three other keys fail in the model. The two titles alone answer for ever. An answer taken where
+    the title stands twice, merged with a branch that put a namesake above, gives the Citation to the namesake. With
+    the text before the step, a stub's `To be written.` comes back and is answered by an old line; and a branch that edits a
+    section, then retitles it, is asked again once it lands. At a merge, with its own answer not counted, the hook
+    refuses for ever to commit a merge with a `main` that asks. With the parents not judged, or their pages alone compared,
+    a branch's old answer hides what a parent still asks, and the Citation goes to another section.
+- **A `section` line carries a body**, as its last field, `<body>`: the body hash of the node before the breaking step, as
+  written. It keeps two lines of one Address and title, years apart, from a conflict. Two lines conflict (`E-MOVES-CONFLICT`)
+  only when their Address and title agree, and their body where both hold one, and their target Addresses
+  differ, `-` counted as one, or name one section of another Entry under two titles, read through the Ledger's `map`: the
+  same section, moved two ways.
 - **The moves file is kept, not compacted.** A `section` or `confirm` line covers a break for every branch that
   will ever merge the step, so no time comes when it is safe to drop it; a line deleted makes its citations
   `E-CITE-IDENTITY` again, never another verdict. A `relink` line is different: once `sync` records it on the
   Ledger it is inert, and `sync` deletes it from the working tree when it records it, a deletion the user commits.
 - **A section move is recorded in the tree, in its moves file** (RUL-153). `tessr fix renumber <from>=<to>`
-  names where a broken section went: another Address, the Entry itself, or `-` for a section dropped on
-  purpose.
+  names where a broken section is: an Address, the Entry itself, or `-` for a section dropped on purpose.
   - It rewrites the working tree's refused citations and appends the line
-    `section\t<from>\t<from-title>\t<to>\t<to-title>\t<body>` to `.tessera/moves`. It writes no Ledger and
-    needs no remote. The line is keyed by Address and titles, as a confirmation is, never by a commit.
-  - `check` reads the moves file of the tree it judges, and no other. At a breaking step, the lineage of
+    `section\t<from>\t<from-title>\t<to>\t<to-title>\t<body>` to `.tessera/moves`. The line
+    is keyed by Address and titles, never by a commit, and read as every answer is (above).
+  - `check` follows the lines of the tree it judges, and no other's. At a breaking step, the lineage of
     the node at `<from>` with the title `<from-title>` continues at the node of `<to>` whose title is
     `<to-title>`. Each Citation of it is then `E-CITE-STALE`, with its exact fix, in every tree that
     holds both the step and the line.
   - A move to the Entry ends the lineage at the Entry: its citations are `E-CITE-STALE`, to the Entry's
     id. A move to `-` ends it there: its citations are `E-CITE-DROPPED`, naming the title they meant, and
     no rewrite is offered.
-  - Two lines with one `<from>`, `<from-title>` and `<body>` and different targets (above) are refused
-    `E-MOVES-CONFLICT`, located at both lines, and neither is followed. Of more lines, each names the first five others,
-    in line order, then how many are left: `<target> here, another at line 2, 3, 4, 5, 6 and <k> more`. So it is for
-    each kind of line that can conflict. Identical lines count once. A line written before `<body>` existed, with five
-    fields, covers its Address and title whatever the body.
-  - A line covers only the trees that hold it. A move recorded on a branch that never lands changes no
-    verdict elsewhere, and a move reverted with its commit is gone. Deleting a line makes each Citation it
-    covered `E-CITE-IDENTITY` again, never another verdict, except a line that covers a form step: deleting it
-    leaves that step unproven, read as such a step is (above).
+  - Lines in conflict (above) are each refused, and none is followed. Each names the first five others, in line order,
+    then how many are left: `<target> here, another at line 2, 3, 4, 5, 6 and <k> more`. So it is for each kind of line
+    that can conflict.
   - `sync` rewrites every `E-CITE-STALE` Citation of its working tree that has one repair, as `tessr fix` does.
   - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
     and a change to it never changes which configuration judges a tree.
@@ -940,19 +738,29 @@ stopped for editing a section nobody cites.
   - The Entry's chain, walked back from the Judged tree, continues across a step that changes its Registry's storage
     declaration (a relocation, ADR-8.2): at that step it continues at the Entry's path under the declaration before
     the step, found as binding finds it (an exact move from the former storage, ADR-5.2), and walks on there. The
-    relocation's step is a move like any other, and the nodes it moves byte for byte are followed in silence; one
-    that also changes the Document form is a form step (above).
+    relocation's step is a step like any other: its sections are followed by their titles.
   - At a step where names changed hands, two files that shift or exchange their names (ADR-5.2), it continues where the
     Entry was. Where the Entry moved with its document, that is the path that held the document before the step. Where
     the number stayed as it stands, it is the Entry's own path. The record of the Ledger tells the two, and the `relink`
     lines tell them where it does not know the document (ADR-5.2). A merge that brings the change of names is such a
     step.
-  - The meaning of a Citation is read at its introducing commit, in the configuration that commit declares, whether
-    or not the chain reaches that commit. When that commit's tree holds a node at the Address and the chain does not
-    reach it, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now
-    has the title it had then, and is `E-CITE-IDENTITY` with the named choice otherwise. Only a Citation written
-    before its Address held any node, in a tree read in its own configuration, keeps the rule for an Address that
-    never held: it resolves where the Judged tree holds the Address, `E-CITE-SECTION` where it does not.
+  - **The page of an old commit is found, absent by a proof, or not told** (AC-679). The meaning of a Citation
+    is read at its introducing commit, in the configuration that commit declares. Where the chain does not hold that
+    commit, the Ledger's record comes first: its texts, its titles and its grants of drafts
+    say of each file of the storage whether it is this Entry's, another's or nobody's. Where it does not name one file, and
+    the commit is one of a merged branch, the page is the file that the merge brought in: the one of the same name, or the
+    one that came whole under another name, never a file recorded for another Entry. Else it is absent or not told.
+    - **Found**: one file, and one only, is this Entry's. Its page and the oldest one of the chain are compared as one step.
+    - **Absent**: every file is another Entry's; or the page is found and holds no section at the Address. The Citation
+      never held, and keeps the rule for that: it resolves where the Judged tree holds the Address, and is
+      `E-CITE-SECTION` where it does not. The verdict `OUTSIDE` is built from an `Absent` and from nothing else.
+    - **Not told**: anything else. It is always asked, `E-CITE-HISTORY`, and its message says that nothing tells which file
+      the document was. A search that is not told has no truth value, so no caller can read it as "nothing".
+    - **What breaks if this is wrong.** "I did not find where the page stood" was read as "it did not stand there". A
+      page that had another name, or was tied back by a `relink`, or was a draft, then began again at its present text:
+      a Citation went to another section with every check green.
+  - **A step reads a Provisional id as its number.** Where the draft has been granted, both sides of a step, and the
+    lines of `HEAD` that a pending change is compared with, name the Entry by its number.
   - **History this build cannot read is never judged as if it were absent** (amended on the implementation's
     findings). A build judges with a configuration of its own
     schema alone (ADR-1.2). In history, and at a foreign tip (ADR-33.2.3), it also reads a configuration of every
@@ -964,7 +772,7 @@ stopped for editing a section nobody cites.
       schema spells it. The build that raises the number carries it, and no later build drops it. For 14 it changes the
       number alone, since schema 15 accepts every key of 14 (AC-593). A mapped configuration is then read as any
       other: a defect in a key the arms after C1 read leaves the commit unreadable. Every reader of a commit's
-      configuration maps it, the one that finds what a repair is judged with (ADR-8.2) and the one that finds what `tessr
+      configuration maps it, the one that finds what a repair is compared with (ADR-8.2) and the one that finds what `tessr
       setup clear` removed (ADR-13.2) included.
     - **It never reads the tree a build judges, but for the base of `--changed`** (ADR-8.2). The Judged tree and the
       Desired state are still of this build's schema, and a file of another one is refused at its `schema` key. The base
@@ -981,21 +789,21 @@ stopped for editing a section nobody cites.
     say), the boundary is the chain's oldest step; and the document read at the boundary is the Entry's file on the
     chain there, never a path the chain does not give at that commit. Before a chain can start, the Entry's own
     recorded locator never stops it: the step that moved the file there, which `tessr sync` then recorded, is
-    followed back as UG-9.2's rule says, whose bar is another row's path, not the Entry's. Only a Citation whose
-    introducing commit this build cannot read is ever `E-CITE-HISTORY`: one written in a readable commit before
-    the chain's oldest step is judged by the rule above, its meaning read at that commit and its lineage broken at
-    the chain's oldest step, never `E-CITE-HISTORY`. A Citation
+    followed back as UG-9.2's rule says, whose bar is another row's path, not the Entry's. `E-CITE-HISTORY` has two
+    causes: an introducing commit that this build cannot read, and one that it reads and where the page is not told
+    (above). For the second, the boundary is the chain's oldest step. A Citation
     introduced before its readable boundary, whose meaning would be read in a configuration this build does not read
     (a schema no release has carried, or a file a defect leaves unreadable), is neither `OUTSIDE` nor resolved by the
     present tree: it is **`E-CITE-HISTORY`**, exit 1, located at the Citation, one verdict of C4, ignorable by name.
     - **What a commit declares.** A commit declares a configuration this build reads when its
-      `.tessera/registries.toml` is readable as UGD-7.1 defines it for `check` itself: it parses as TOML, declares
+      `.tessera/registries.toml` is readable: it parses as TOML, declares
       this build's schema or a released one (above), and holds no schema defect (`E-CONFIG-SCHEMA`, UG-15.3) in a key the arms after C1 read. A
       file that fails any of the three, unparsable included, is history this build cannot read: its meaning is never
       guessed. A schema defect in a key no arm reads, such as one in the `[mcp]` table, and a rule of S1–S14 broken
-      (`E-CONFIG-SEMANTIC`, UGD-15) leave it readable: C2–C4 judge with that configuration (UGD-7.1), so the build
-      reads it, and one definition of readable serves the run and the history (decided on 2026-11-13). A commit whose tree holds no `.tessera/registries.toml`, as in the history before
-      the repository adopted Tessera, declares no configuration of its own: it is read in the configuration of the
+      (`E-CONFIG-SEMANTIC`, UGD-15) leave it readable: it still has one reading, and a commit of the history cannot be
+      corrected. In the tree that a run judges, each of them stops the run (ADR-8.2). A commit whose
+      tree holds no `.tessera/registries.toml`, as in the history before the repository adopted Tessera, declares no
+      configuration of its own: it is read in the configuration of the
       oldest commit after it, on the first-parent chain to the Judged tree, whose tree holds one (the Judged tree's,
       when none does), and is readable when that one is. A Citation written before the adoption thus has its lineage
       followed in the configuration the adoption declared: neither judged by the present tree alone, which is the
@@ -1004,8 +812,7 @@ stopped for editing a section nobody cites.
       earlier schema is taken for history before the adoption.
     - **A boundary in your change.** When no commit to the Judged tree is readable, as with a bump from a schema no
       release has carried in the staged or working tree, the boundary is the Judged tree, read in the configuration
-      C2–C4 use (UGD-7.1); a `confirm` line written there carries the body the Judged tree holds. A bump staged on an
-      identity baseline (below) meets no such Citation: the identity baseline is carried to the bump's own tree, and
+      C2–C4 use (UGD-7.1). A bump staged on an identity baseline (below) meets no such Citation: the identity baseline is carried to the bump's own tree, and
       every line it covers is read there.
     - Its message: `<A> was written at commit <sha12>, before commit <bsha12>, the oldest whose configuration this
       build reads; at <bsha12>, <A> holds "<title>"`, or `holds no section`, which says that the Entry's file on the
@@ -1015,20 +822,12 @@ stopped for editing a section nobody cites.
       working tree, `<A> was written at commit <sha12>; this build reads no configuration older than your change; in
       your change, <A> holds "<title>"`, or `holds no section`; `expected` `a Citation whose meaning
       its history gives`; `found` `a line older than the readable history`; `next` `if it meant "<title>", tessr
-      fix confirm <A>; else cite the section it meant`, or, with no section there, `cite the section it meant`.
-    - **Re-affirming it.** `tessr fix confirm <A>` takes these Citations as it takes a break at `<A>`, and appends to
-      the moves file, as every confirmation (ADR-6.2, a confirmation is recorded in the tree), the line
-      `confirm\t<A>\t<title>\t<title>\t<body>`: the title the node at `<A>` holds at the boundary, written twice,
-      and that node's body hash there, the body field's one definition (the body before the step, the boundary
-      being the step). It writes no Ledger and needs no remote. A line whose two titles are equal confirms no
-      rename: a node that keeps its title at its Address is followed with no confirmation, so no break ever asks
-      for such a line, and its key is free to mean this: the Citations of `<A>` written before the readable
-      boundary meant the node of that title and body there. The body field holds it to that one node, as it holds
-      every line: an Address and title another section reused later is another key. With it, the lineage is
-      walked from the boundary as every lineage is: it resolves, is `E-CITE-STALE`, or is `E-CITE-IDENTITY`, as
-      the history since the boundary says. Rewriting the citing line re-affirms it too (RUL-27): the new line
-      means what it names. `fix confirm` takes several Addresses in one invocation and appends one line per Address
-      and title, in the order given.
+      fix confirm <A>; else cite the section it meant`, the title being the one that `<A>` holds in the Judged tree, or, with
+      no section there, `cite the section it meant`.
+    - **Re-affirming it.** `tessr fix confirm <A>` takes these Citations too, and appends the line
+      `confirm\t<A>\t<title>\t<title>\t<body>`: the title that `<A>` holds now, written twice, and its body hash. It says that
+      the Citations of `<A>` meant that section, and so for both causes: an answer is for the Address, not for one line.
+      Rewriting the citing line re-affirms it too (RUL-27): the new line means what it names.
     - **The pass, for history no build reads and no identity baseline covers, and how it avoids a bulk false pass.**
       A confirmation here vouches for the stretch of
       history no build reads, from the line's introducing commit to the boundary; the history since the boundary
@@ -1087,7 +886,7 @@ stopped for editing a section nobody cites.
     a released schema included: a build reads that schema in history, and judges no document of it but for the base of
     `--changed`, by this build's rules (ADR-8.2). Only `[identity] vouched` waives this check (below). That one check, bounded by the current identity baseline, is the
     declaration's whole cost. The tree that declares it is judged with it at
-    once, as a tightening is: C1 has verified it, or accepted its waiver, in that very run, so nothing unverified is
+    once: C1 has verified it, or accepted its waiver, in that very run, so nothing unverified is
     read, and the commit that lands it, the first baseline of a history no build reads among them, passes its own
     gate. Landed, the identity baseline is the Desired state's, trusted
     as the rest of it is, and never verified again.
@@ -1274,7 +1073,7 @@ stopped for editing a section nobody cites.
     behind S is known only from the Ledger), an Entry shape's rollout baseline (never behind S), the first adoption's
     removal read (ADR-5.2), and the Reset floors (ADR-13): a floor whose purge read a commit at or behind S is not
     read. Absent, S is the root, and every read is as before. There is no start per Registry: the registries cite one
-    another, so they share one past (RUL-158.2). The key is new, so it arrives with a schema bump, which lands alone
+    another, so they share one past (RUL-158.2). The key is new, so it arrives with a schema bump
     (ADR-1.2).
   - **Not the identity baseline, and why two keys** (accepted, RUL-158.2). The identity baseline D preserves verdicts:
     it is verified so that reading from it changes none, and a team moves it often, at each `baseline_candidate`, to
@@ -1293,8 +1092,8 @@ stopped for editing a section nobody cites.
     descends from the current start (below); the identity baseline, when declared, descends from S; `check --tree S`
     passes the identity baseline's verification at S; and every Ledger is caught up to S, every move, relink and
     removal that S's first-parent history proves being recorded by `tessr sync` (`next: tessr sync`). A move lands
-    alone: anything else in the same commit is refused `E-CHECK-START`, its parts named in ADR-8.2's order, the move
-    last.
+    alone, since it frees numbers: anything else in the same commit is refused `E-CHECK-START`, its `next:` landing the
+    rest first, then the move.
   - **Never back** (RUL-158.3). A move to a commit that does not descend from the current start is refused
     `E-CHECK-START`, `found` `<new sha12>, which does not descend from the horizon <current sha12>`. On a
     configuration that declares it, the `next:` is `tessr fix`, which writes the current start back into the working
@@ -1389,6 +1188,10 @@ stopped for editing a section nobody cites.
       a file stating one does, and the stated limit holds as for the others (the limit built on 2026-11-19);
     - `notice[horizon]: <folder>: the horizon <sha12> frees the numbers <n> deleted files stated (<a> to <b>),
       for a registry declared there from now on`, for a numbered folder (ADR-26.2.21) that no Registry declares.
+
+    - **A Ledger that stands loses no number to a move** (AC-676), a floor's aside. Past a removal
+      that no row and no `reused` line holds, the move is refused `E-HORIZON-REMOVED`. Its `next:` is `tessr setup
+      converge`, and above the counter that of `E-ALLOC-LANDED` (ADR-2.2).
 
     Each notice is its own line, in byte order of its label, then of its prefix: a floor whose key a declared
     Registry of another prefix holds prints its own line under that key, beside the Registry's, never in its place
@@ -1495,18 +1298,16 @@ stopped for editing a section nobody cites.
   `resolve`, the LSP door's cards) show the disk's bytes, keyed by their own digest.
 - **A body's identity ignores its line terminators** (2026-10-28): the body hash is the blob id of the
   body's bytes with every line terminator the markdown reader splits on (CR LF, LF, a bare CR)
-  written as LF; nothing else is normalised. A line-ending flip in the step of a rename or a move
-  leaves the proof exact.
+  written as LF; nothing else is normalised. A line-ending flip changes no text.
 - **A title's identity ignores its link destinations** (RUL-125). Where the rules compare a
-  node's title with the title it had (exact, edited in place), the destination of every inline link and image
+  node's title with the title it had, the destination of every inline link and image
   written in either title is replaced by one NUL byte first, the masked form an Entry's move is proven under
   (ADR-5.2); a title with no link compares as written, and bodies compare by their hash as before.
 
 ## 3. Why
 
 - Tessera cannot guess node identity, so it needs a rule that is deterministic and provable: the
-  title at introduction is a fact git records, and the four exact proofs mirror the file rule's
-  exact move.
+  title at introduction is a fact git records, and a title that a page holds once names one section.
 - Judging only cited nodes keeps Tessera silent for the ordinary edit: a user updating a document
   nobody refers to is never stopped.
 - A section move is the human's answer to a break, and it is a statement about one change. It is
@@ -1515,10 +1316,7 @@ stopped for editing a section nobody cites.
   by merging the change, and the merge brings the line with it, so the human decides once.
 - A move never turns a refusal green on its own: it turns `E-CITE-IDENTITY` into `E-CITE-STALE`,
   whose rewrite is a diff in the same change, or into `E-CITE-DROPPED`. A false line is therefore seen by
-  whoever reviews the change. A confirmation does turn a refusal green, which is one reason it stays on
-  the Ledger.
-- A confirmation is a human decision about one change, as a section move is, so it travels with that change
-  and its review, as a relink does.
+  whoever reviews the change. A confirmation does turn a refusal green: its line is what the reviewer reads.
 - Pinning blame's inputs makes verdicts a function of the repository, not of a user's git
   settings: measured, a configured `diff.algorithm` changes attributions on git 2.53.0 and later
   unless pinned back to `myers`.
@@ -1538,16 +1336,10 @@ stopped for editing a section nobody cites.
   filter and attribute exact; the scratch directory keeps a validator from writing into the
   repository (measured: no object written) for 13 ms over 10 changed files, on 2026-10-28.
 - **Line terminators are not content**: the reader already splits CR LF, LF and CR alike, so two
-  bodies that differ only there hold the same text for every reader. The proof stays exact over a
-  declared canonical form and follows nothing by similarity. Byte-exactness made a rename
-  unprovable whenever an editor or a contributor without autocrlf flipped a file's line endings in
-  the same commit, an invisible difference (measured on Windows 11, 2026-10-28).
+  bodies that differ only there hold the same text for every reader.
 - **A link destination is where a link points, not what a section is called.** `tessr registry move` rewrites
-  destinations (RUL-125), and a one-line slot whose first line holds a link has an empty body, so neither the
-  edit-in-place rule (title kept) nor the rename rule (non-empty body kept) could follow it across the rewrite:
-  every Citation of it would be refused `E-CITE-IDENTITY` by a change no author made by hand. That holds today for a
-  link in a file that does not move, read in the rules, not measured. Masking only destinations keeps every word
-  of the title compared.
+  destinations (RUL-125): compared as written, a title that holds one would be a new title, and asked, by a change no
+  author made by hand. Masking only destinations keeps every word of the title compared.
 - **A key that names other bytes than its value's** is the one way a content-keyed record is wrong
   rather than cold; the invariant is what makes "deleting the index changes no answer" true.
 
@@ -1560,12 +1352,6 @@ stopped for editing a section nobody cites.
   commit, and an in-place rewrite of it is refused: such a file is edited by hand.
 - **Every new build starts a cold Derived index**: an upgrade's first judgement is cold, and the former build's
   records are pruned at the engine's start.
-- **An edit that only changes line endings** is no change to any proof; R1's "two exact copies"
-  compares bodies after the terminators are written as LF.
-
-- **A swap that also rewrites** both sections in one step breaks both lineages; each cited one is
-  refused and the human chooses, once: the moves `tessr fix renumber` records answer every branch that merges
-  the change.
 - **Renumbering a cited section is an ordinary edit**: the restructure lands with its `tessr fix renumber`,
   and the branches that cite the old Address follow it through `tessr sync` once they hold the step.
 - **A move is keyed by the titles of the tree it was recorded from**: a title edited again before the
@@ -1575,10 +1361,9 @@ stopped for editing a section nobody cites.
   Address meets `E-CITE-IDENTITY` and chooses again.
 - **Two branches that make the same restructure** each record its move, or one merges the other first:
   a line on one branch covers nothing on the other.
-- **The title is the meaning**: two nodes that held the same title at one Address over time are the
-  same node; a body edit never reds.
-- **A cited one-line item** has an empty body, so a typo fix in it is a break and costs one
-  `fix confirm`.
+- **The title is the meaning**: a body edit of a title that the page holds once is never asked about.
+- **A merge can ask what no commit of the branch asked**: the branch edits the cited section, then gives a second one its
+  title. Each step tells; the one step of the merge does not. Another title for the second one, on the branch, ends it.
 - **Blame cost**: the full attribution build cost 10.2 s on 8 workers (69.3 s serially) on a
   repository of 10 951 first-parent commits and 4 101 Citation lines, paid once per clone; the
   commit hook's range call 51 to 66 ms. A fresh CI clone pays the full build each run unless it
@@ -1592,7 +1377,13 @@ stopped for editing a section nobody cites.
 
 ## 5. Alternatives rejected
 
-- **Confirmations on the Ledger.** Permanent, global, unreviewed and online-only; see section 2.
+- **Confirmations on the Ledger.** Permanent, global, unreviewed and online-only.
+- **Follow a retitle whose text is kept.** Two texts alike send the Citation to a neighbour. Counting the titles that went
+  and came leaves a hole, and so does asking that both be present: each was found by a model. "Replaced in one step"
+  cannot be closed.
+- **Take a file for the page by its name, or by the number in it.** An exchange or a shift of names gives one name to two
+  pages (`broken-nobodys-file.cfg` of `models/one-title`).
+- **Lines written for the landing of a branch.** They were needed because a confirmation compared a text.
 - **Compacting section lines once landed.** A branch forked before the move still needs the line when it merges,
   however late, and nothing tells when the last such branch is gone.
 - **Accept re-pointed labels as a stated property** of the `number` shape, with a later check on
@@ -1625,16 +1416,16 @@ stopped for editing a section nobody cites.
 - AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
 - AC-640 — A commit that a rebase, an amend or a squash rewrote is judged as the merge git did not write down
 - AC-642 — A squash that moves a citation is refused, and its author has one line for each of the two meanings
-- AC-54 — Renamed in place, Address kept
+- AC-54 — A citation means a title, and a new title is asked
 - AC-55 — Followed to a new Address
 - AC-646 — A pending change is read against HEAD alone: tessr fix run again changes no file, and a line of HEAD that check cannot place is asked about
-- AC-56 — Unprovable change, named choice
-- AC-57 — Confirmations outlive history rewrites
+- AC-56 — A title that the page holds several times
+- AC-57 — One answer is enough, and outlives a history rewritten
 - AC-58 — Refusals of the new verbs
 - AC-59 — Shallow honesty for citations
 - AC-60 — Messages
 - AC-184 — One commit, one verdict, whatever the clone judged before
-- AC-185 — A line-ending flip keeps a proof exact
+- AC-185 — A line-ending flip changes no text
 - AC-278 — A section move renumber writes in the tree's moves file is followed in every tree that holds it, and a dropped section is refused
 - AC-295 — The Derived index holds the records of one build, under its build digest, and the engine prunes the rest without changing an answer
 - AC-313 — A full check asks whether the identity baseline is an ancestor in two git processes per request, whatever the commits since it
@@ -1643,3 +1434,7 @@ stopped for editing a section nobody cites.
 - AC-352 — The horizon bounds every read of Tessera, is moved by tessr setup horizon, verified and landed alone, never moves back, and names every number it frees
 - AC-353 — A Registry restarts its numbers from 1 by the purge of its Ledger and a move of the horizon past it, and every next line of the route runs as printed
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge
+- AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
+- AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run
+- AC-686 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
+- AC-687 — One answer serves one question

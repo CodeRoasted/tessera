@@ -96,6 +96,6 @@ stamp: worktree 1b344b4fe94a, was 9177d1b72fe6 · default branch 203da6d45812 ·
 ```
 
 ```stderr
-tessr: error[E-CITE-STALE]: README.md:1:13: DEC-1.1 cites "Tag every release.", which your rewrite of 9177d1b72fe6 moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+tessr: error[E-CITE-STALE]: README.md:1:13: DEC-1.1 cites "Tag every release.", which your rewrite of 9177d1b72fe6 moved to DEC-1.2; expected DEC-1.2, found DEC-1.1.
   next: if you meant "Tag every release.": tessr fix --was 9177d1b72fe6; if you meant "Test first.": nothing to do
 ```

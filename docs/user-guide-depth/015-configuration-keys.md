@@ -200,7 +200,7 @@ These are the keys every configuration holds, and the ones each Registry needs:
 | `citations.exclude` | Optional list of git wildmatch patterns relative to the repository root; matched files are outside the Citation scope. |
 | `citations.history` | Optional list of git wildmatch patterns. Matched files are history: their citations are resolved and listed, never a finding, never rewritten (UGD-8.2). A path also matched by `citations.exclude` is excluded. |
 | `citations.debt` | Optional list of files whose findings are debt. Debt is judged and counted apart, and never blocks a commit (UG-2.2). Each item is the path of one file relative to the repository root, matched byte for byte. It is never a pattern and never a folder. Four paths are refused `E-CONFIG-SCHEMA`: an empty one, an absolute one, one ending in `/`, and one holding a `.` or `..` component. A file listed twice is refused by S15. |
-| `links.untracked` | Optional list of git wildmatch patterns relative to the repository root, default `[]`. C5 does not judge a link, target or fragment, whose resolved destination matches a pattern and is no tracked path of the Judged tree (UGD-7.1). The key loosens judging, so a pattern you add takes effect once it lands on the Default branch. |
+| `links.untracked` | Optional list of git wildmatch patterns relative to the repository root, default `[]`. C5 does not judge a link, target or fragment, whose resolved destination matches a pattern and is no tracked path of the Judged tree (UGD-7.1). A pattern you add takes effect at once, and is told (UGD-7.1.11). |
 | `identity.baseline` | Optional: a full commit id. It is a first-parent commit of the Default branch, and a Citation's judgement reads no history behind it (UGD-7.1). `check` verifies it when a change declares it (`E-CHECK-BASELINE`). It advances by itself across commits that touch no Registry's storage, nothing under `.tessera/` and no `.gitattributes`, and across configuration-only commits that leave every node key equal. |
 | `horizon.start` | Optional: a full commit id, the Horizon. It is a first-parent commit of the Default branch, and no read of Tessera looks behind it (UG-18.5). When it is absent, every read starts at the first commit. It only moves forward. `tessr setup horizon` writes it, and `check` verifies the commit that moves it (`E-CHECK-START`). `tessr init` and a first `tessr setup declare` write the newest Horizon ever declared on the Default branch. |
 | `identity.vouched` | Optional: the Address of the ruling under which a repository's first identity baseline is declared without its verification (UGD-7.1). It is refused beside any later declaration. |
@@ -257,12 +257,19 @@ A Registry's `storage` table is `[registries.<key>.storage]`.
 | `registries.<key>.storage.file_name` | Directory only; a file-name template (UGD-16.1), default `"{PREFIX}-{n}.md"`. |
 | `registries.<key>.storage.exclude` | Directory only; git wildmatch patterns relative to `path`; excluded files are outside the Registry. |
 | `registries.<key>.storage.include` | Directory only; optional list of unique exact paths, relative to `path`, each a candidate whatever `candidates` and the four names say (UG-15.4). A path the tree does not hold, or no `.md` file, is no candidate and raises no finding. A path `exclude` covers is refused (S21). |
-| `registries.<key>.storage.candidates` | Directory only; `"all"`, the default, or `"named"`. `path = "."` takes `"named"` alone. |
+| `registries.<key>.storage.candidates` | Directory only; `"all"`, the default, `"named"` or `"numbered"`. `path = "."` takes `"named"` alone. |
 
 Under `candidates = "all"`, a directory Registry's candidates are the `.md` files under its path, at any depth. Under
 `candidates = "named"`, they are exactly the files the file-name template names (UGD-16.1). That includes a name whose
 digits are not written the template's way, and leaves out a name led by a date. The Registry then shares its folder
 with files that are not its own, and those files are judged as any other file of the repository.
+
+Under `candidates = "numbered"`, they are the `.md` files whose name holds a number, in any form. The template reads a
+name first, and it names the new files. In any other name, the number is the one that follows the Registry's prefix or
+a Former prefix, in any case, with at most one of `-`, `_`, `.` and a space between them; where there is none, it is
+the first number of the name. So `adr002-x.md` holds 2 and `0229a.md` holds 229. For a `README.md` or an `index.md`,
+the name read is its folder's. A date written `2024-01-12` or `2024-01` is no number, and a name that such a date opens
+holds only the number after the prefix. A day written `20240901` is a number. Nor is a 0, a provisional id or the ending of the name a number.
 
 A candidate is a regular file, tracked or untracked, neither ignored by git nor excluded. A path holding a tab or a
 line break is never a candidate.
@@ -404,6 +411,7 @@ takes these actions where they are needed:
 | `adopt-ledger` | the Registry's Ledger has granted no number, and your Default branch holds numbered files it does not record | adopts those files under their numbers, in one Ledger commit (UGD-2) | `adopted into ledger` |
 | `record-start` | the Ledger's head records another Horizon than `[horizon] start` declares, an older one | records the declared start, in one Ledger commit (UG-18.5) | `recorded start` |
 | (the landed acts) | your Default branch's Moves file holds a drafted act, or a `relink` line, that its Ledger does not record yet | records each, in the order of the lines, as `tessr sync` records them (UGD-3). Every run that writes records them, and a plan never does: `tessr setup converge`, and every command that writes a Ledger. An act with `--now` therefore reads every ending already landed. No line is printed for it. | none |
+| `record-removed` | your Default branch's history holds a document that is gone, its number at or below the counter and in no row; `tessr setup converge` alone takes it | records each such number as removed, in one Ledger commit (UGD-17.8) | `recorded removed numbers` |
 | `merge-union` | the block of the root `.gitattributes` lacks the line of a file whose rows merge by union: the file of a File registry of table rows (UG-12), or a Declaring file of the Global registry. It is taken after every other action, each Registry in key order, then the Global registry. | adds that file's `merge=union` line to the block, so git merges its rows by union | `wrote union merge` |
 
 The Global registry's Ledger is created the same way. Its creation gives each declared Registry that lists `names` an

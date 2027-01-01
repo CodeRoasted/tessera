@@ -53,9 +53,8 @@ or test its text output.
    absent when no Global registry is declared.
 6. One line per ref under `refs/tessera/alloc/` that no Registry declares, each with its `next:` when it has one
    (UGD-16.2).
-7. `debt: <n> findings in <m> files (+<k> since adoption)`, whenever `citations.debt` lists a file (UGD-8.2). It counts
-   the debt findings of your Default branch, and says how their count moved since each file became debt; where a
-   commit cannot be judged, it says so in place of a number (section 4).
+7. `debt: <n> findings in <m> files`, whenever `citations.debt` lists a file (UGD-8.2). It counts the debt findings of
+   your Default branch; where its commit cannot be judged, it says so in place of a number (section 4).
 8. The notices, last (section 5).
 
 ### 2.1. The columns that appear only when needed
@@ -116,28 +115,16 @@ text layout never changes its bytes (UG-19.4). UG-5.4 says where colour applies.
 
 - The findings are the debt findings of the Default branch's commit C, judged with C's configuration and the Ledger
   view as last fetched.
-- `+<k>` says how they moved since each file first became debt: `+0` when nothing moved, `-3` when they fell.
-- A file's adoption is the oldest first-parent commit of the Default branch, at the Horizon or after it, whose
-  configuration lists the file while its first parent's does not. An item removed and listed again keeps its first
-  adoption. A debt file moved whole keeps its old path's adoption.
-- A commit is counted only where `tessr check --tree <that commit>` would give a verdict, exit 0 or 1. A commit whose
-  configuration does not validate, or whose judgement stops with exit 2 (`E-CHECK-LEDGER` among them), has no count,
-  never 0.
+- C is counted only where `tessr check --tree default` would give a verdict, exit 0 or 1. A commit whose configuration
+  does not validate, or whose judgement stops with exit 2 (`E-CHECK-LEDGER` among them), has no count, never 0.
 - When C has no count, the line names the files listed and nothing else: `debt: <m> files listed, findings unknown
   (tessr check --tree default cannot judge the default branch's commit)`.
-- A file's adoption can lie beyond this clone's history, behind a shallow boundary or a graft, or be a
-  commit with no count. The parenthesis then gives no number, and names each cause with its count: `(since
-  adoption: unknown for <n> files, beyond this clone's history)`, `(since adoption: unknown for <n> files, whose
-  adoption commit cannot be judged)`, or, both present, `(since adoption: unknown for <n> files: <a> beyond this
-  clone's history, <b> whose adoption commit cannot be judged)`.
-- After a move to a new schema, the age of a debt older than the move is not known: its adoption commit is of the
-  older schema, so it cannot be judged, and has no count.
-- `--json` adds `debt`: `{"judged", "findings", "files", "since_adoption", "commit", "by_file"}`. `judged` is false
-  when C has no count; `findings` and `since_adoption` are then null. `since_adoption` is also null when any file's
-  adoption count is unknown. `commit` is C's 40 hex digits. `by_file` holds one `{"path", "findings", "adopted",
-  "at_adoption", "unknown"}` per listed file in path order: `findings` null when C has no count, `adopted` null when
-  beyond this clone's history, `at_adoption` null when unknown, and `unknown` null, `"history"` (beyond this clone's
-  history) or `"unjudged"` (an adoption commit with no count).
+- A listed file that `check` cannot read whole has no count either. The line then ends `, findings unknown in <n> files
+  (tessr check --tree default says why)`.
+- `--json` adds `debt`: `{"judged", "findings", "files", "commit", "by_file"}`. `judged` is false when C has no count.
+  `commit` is C's 40 hex digits. `by_file` holds one `{"path", "findings"}` per listed file in path order. A `findings`
+  that is not known is null, and so is the total then. A listed file that `citations.exclude` or `citations.history`
+  matches is not counted.
 
 In Local mode, after a commit that added two findings to the one debt file, `journal.md`:
 
@@ -166,7 +153,7 @@ drafting: off
 registries:
   KEY    PREFIX  COUNTER  PATH        TITLE
   notes  NOTE          1  docs/notes  Notes
-debt: 4 findings in 1 file (+2 since adoption)
+debt: 4 findings in 1 file
 ```
 
 ## 5. How a notice reads
@@ -246,6 +233,11 @@ and in the second and third rows, it does the rest, prints the refusal as `notic
 
 Only `y`, in either case, starts the numbers: `yes` does not.
 
+When the greatest number that your Default branch ever stated is in no file any more, a line before the question says so:
+`the next number of adr will be 401: docs/adr/0400-x.md stated 400 until commit <12 hex>`. Its `next:` is the way out of a
+number written by mistake: land `[registries.adr.reused] 400 = "<40 hex>"` in `.tessera/registries.toml` before you
+answer, and the numbers go on from the greatest one left. With no terminal, the refusal carries the same line.
+
 Local mode asks too. You are asked once for each Registry: when you install Tessera, then when a new declaration lands.
 Until the answer, `tessr mint`, `tessr sync` and `tessr adopt` are refused in that Registry, and work in the others.
 `tessr mint --provisional`, `tessr draft start`, `tessr check` and the commit hook work.
@@ -279,8 +271,15 @@ Read this section when a number is not the one you expected.
   removed, no number at or below it is given: `E-ALLOC-LANDED` (UG-17.5). Only the adoption of the greatest one, in the
   file that landed, passes. For a removed one that was written by hand, land it under `[registries.<key>.reused]`, with
   the commit that removed it.
-- A number that already has a row, whether active, retired, released or removed, is refused with
-  `E-ADOPT-NUMBER-TAKEN`.
+- A number that already has a row, whether active, retired or released, is refused with `E-ADOPT-NUMBER-TAKEN`.
+- A removed number stays with its document, for ever. That document, brought back with the text it had, is adopted at its
+  number, at any path. Any other text is refused `E-ADOPT-NUMBER-TAKEN`, and the `next:` offers two ways: make it a new
+  record, or bring the old text back, adopt it, then edit it again. In a Temporary registry, a removed number is never
+  given again, not to its own document either.
+- The Ledger records a removed number, at or below its counter, with the next number that it gives, and
+  `tessr setup converge` records it at once. The record holds the first document that had the number.
+- A clone cut above the Horizon gives no number: `tessr mint`, `tessr adopt` and a validation are refused
+  `E-RESOLVE-SHALLOW`. Run its `next:`, `git fetch --unshallow`. `tessr mint --provisional` works.
 - An unnumbered adoption receives the counter plus 1, then the next. Within one invocation, each numbered file first
   claims the number its name states, in ascending order. Each unnumbered file then gets the counter's next number, in
   ascending order of path, compared as UTF-8 bytes. When any file is refused, every refusal is printed and none is

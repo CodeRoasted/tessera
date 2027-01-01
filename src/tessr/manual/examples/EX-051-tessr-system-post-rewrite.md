@@ -35,7 +35,7 @@ echo "$(git rev-parse ORIG_HEAD) $(git rev-parse HEAD)" > ../rewritten
 
 ```console
 $ tessr system post-rewrite rebase < ../rewritten  # exits 1
-tessr: error[E-CITE-STALE]: README.md:1:13: DEC-1.1 cites "Tag every release.", which your rebase of 26b6e9cff7fd moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+tessr: error[E-CITE-STALE]: README.md:1:13: DEC-1.1 cites "Tag every release.", which your rebase of 26b6e9cff7fd moved to DEC-1.2; expected DEC-1.2, found DEC-1.1.
   next: if you meant "Tag every release.": tessr fix --was 26b6e9cff7fd; if you meant "Test first.": nothing to do
 tessr: notice[anchor]: DEC-1.2 is a position in a list, so an item inserted above moves it: an Anchor, written {#<name>} before the item's text, keeps its citations on it
 tessr: the rebase is made, and no later check repeats this: settle it before you push

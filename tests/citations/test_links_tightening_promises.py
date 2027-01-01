@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from support.asked import loosened
 from support.world import local_repo_with
 
 UNJUDGED = """\
@@ -36,4 +37,5 @@ def test_a_branch_that_has_the_links_of_a_registry_judged_again_is_refused_its_d
     payload = staged.json()
     assert (staged.code, [(error["code"], error["location"]) for error in payload["errors"]]) == (
         1, [("E-LINK-TARGET", "notes/NOTE-1.md:3:1")]), staged.out
-    assert payload["configuration"]["tightened"] == ["registries.notes.check_links"], payload["configuration"]
+    assert loosened(payload) == [] and payload["configuration"]["changes"] == ["registries.notes.check_links"], \
+        payload["configuration"]

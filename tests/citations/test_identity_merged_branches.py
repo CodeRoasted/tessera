@@ -56,37 +56,6 @@ def test_two_lines_of_the_same_bytes_are_each_matched_to_one_of_the_baseline_s(w
     assert judged.json()["errors"] == [], judged.out
 
 
-def test_a_merged_branch_that_declared_the_registry_and_its_form_itself_names_its_own_commit(world):
-    # refs: AC-280
-    """The branch forked before any Registry was declared, and declares `spec` with its form in one commit; `main`
-    declares it in the default form. The merge takes the branch's form: the finding names the branch's commit, whose
-    older history declares no such Registry."""
-    repo = world.repo("repo")
-    empty = REGISTRIES[:REGISTRIES.index("[registries.spec]")]
-    world.write_config(repo, empty, remote="")
-    world.commit_all(repo, "no Registry yet")
-    world.git(repo, "branch", "side")
-    world.write_config(repo, PLAIN, remote="")
-    (repo / SPEC).parent.mkdir(parents=True)
-    write_lf(repo / SPEC, SPEC_DOC)
-    write_lf(repo / "NOTES.md", "See SPEC-1.2-errors.\n")
-    world.commit_all(repo, "spec in the default form")
-    for argv in (("setup", "converge", "--new-ledger", "spec"), ("adopt", "docs/spec")):
-        done = world.tessr(repo, *argv)
-        assert done.code == 0, done.out + done.err
-    world.git(repo, "switch", "-q", "side")
-    world.write_config(repo, REGISTRIES, remote="")
-    form = world.commit_all(repo, "spec in the numbered form")
-    world.git(repo, "switch", "-q", "main")
-    world.git(repo, "merge", "-q", "--no-ff", "--no-commit", "side", check=False)
-    world.write_config(repo, REGISTRIES, remote="")
-    world.commit_all(repo, "the merge, in the side's form")
-    judged = world.tessr(repo, "check", "--tree", "HEAD", "--json")
-    assert "errors" in judged.json(), judged.out + judged.err
-    [error] = judged.json()["errors"]
-    assert error["code"] == "E-CITE-STALE" and f"the form declared by commit {form[:12]}" in error["message"], error
-
-
 def test_a_branch_that_merged_the_adoption_keeps_judging_a_line_the_default_branch_had_deleted_before_it(world):
     """`NOTES.md` cites the spec before `spec` is declared; `main` deletes the line, then declares and adopts `spec`; a
     branch forked before all that merges `main` and keeps the line. The line is older than the adoption and the
