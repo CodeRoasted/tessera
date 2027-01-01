@@ -499,22 +499,21 @@ with, including on the commits that change the configuration itself.
     included (`section ADR-1.D4 Decision ADR-1.D4 Decision <body>`). A form
     no migration supports is changed by hand in the same kind of commit, its citations
     corrected from the `E-CITE-STALE` findings.
-  - Ledger locators are not touched. A row the new Row form keys differently binds by the number it states, as a
-    locator of the other storage kind does, when an earlier Row form of the same storage gave that row its recorded
-    key, and `sync` records its new locator once landed; any other row, one that states no number among them, is
-    unbound until it is relinked.
+  - Ledger locators are not touched. A row the new Row form keys differently stays the Entry that its recorded key names
+    under the earlier Row form of that storage. It binds where it states that Entry's number, and `sync` records its new
+    locator once landed. Where it states another number, it is `E-ENTRY-UNBOUND` at the row, its `next:` the number to
+    write there, never a relink. A row that states none is unbound until relinked.
   - Any other configuration change alongside is refused `E-CHECK-FORM`, which lists every dotted key that differs:
     a form change lands alone, never with a bump, a relocation or a declaration. A commit history holds that
     relocated a Registry and changed its Document form, made before this rule or without the hook, is still read as
     a form change, and its Citations get the verdicts the same change gives in two commits.
   - Under `--changed`, as in the commit hook, the full check judges a form change (`--changed`, below): the Citations a
     form moves sit in files the commit need not touch.
-  - A heading row a Row form re-keys is followed when it binds by the number it states, and its sections by their titles.
+  - A heading row a Row form re-keys is followed when it binds, and its sections by their titles.
   - **What breaks if this is wrong.** Judged by the configuration it replaces, a form change must land alone, and
     the default branch and every open pull request are red until a second commit corrects the citations, since a
-    commit that carries the corrections is judged by the old form and refused: the green the merge turns red that
-    this section exists to prevent. Judged by its own form with no exact rewrite across the step, every moved
-    Citation would read `E-CITE-SECTION` and be corrected by hand.
+    commit that carries the corrections is judged by the old form and refused: the merge turns a green branch red.
+    Judged by its own form with no exact rewrite, every moved Citation is `E-CITE-SECTION`, corrected by hand.
 - **A candidate above the view keeps its verdict.** A candidate stating a number above its Registry's Ledger as
   last fetched is still `E-ENTRY-UNREGISTERED`, its `next:` the fetch, never a pass:
   - passing it would be silent, since `check` gives no warning, so a hand-written number would cross the commit

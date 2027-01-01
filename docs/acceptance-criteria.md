@@ -19992,3 +19992,60 @@ A clause marked `not built` is the job that runs the model.
   run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states it states; each `broken-*.cfg` and
   `found-*.cfg` ends with the violation it states.
 - It starts no process, and takes less than 60 s without the model.
+
+## AC-draft-f5034c-1 — A citation whose section is gone or whose recorded move names another section is asked about
+
+Decided, not built.
+
+`DEC-1` holds `## 1. Alpha` and `## 2. Beta`, `DEC-2` holds `## 1. Gamma`, and `plan.md` holds the line `We follow
+DEC-1.2 here.`, which means `Beta` (ADR-6.2). All is committed and green.
+
+- **Replaced after `tessr fix`.** `## 1. New` is put above `Alpha`, and `tessr fix` writes `DEC-1.3`. The title and
+  the text of section 3 are then replaced by those of `Other`. `tessr check` exits 1 with one `E-CITE-STALE` at the
+  line. Its message names `Other`, and `Beta` as the section that the line cites in `HEAD`. Its `next:` is `if you
+  meant "Other": add to this line a word that no such line holds; if you meant "Beta": take this citation out; where
+  the file takes no word: commit without this line, then write it again with the address you mean`. `tessr fix`
+  changes no file, and the commit hook refuses the commit. Each of the first two answers then gives exit 0.
+- **Moved, then replaced, in one change.** `Beta` is moved to `DEC-2.2`, and `tessr fix renumber DEC-1.2=DEC-2.2`
+  writes the line and the `section` line. Section 2 of `DEC-2` is then replaced by `Other`. `tessr check` exits 1 with
+  the same question, and so does the hook. With `Beta` put at `DEC-2.3` and `DEC-2.3` written in the line, `tessr
+  check` exits 0.
+- **Moved, landed, then replaced.** The `section` line has landed on the default branch, and a branch that did not
+  have it still cites `DEC-1.2`. Once `DEC-2.2` is `Other`, `tessr check` on that branch merged with the default
+  branch gives one `E-CITE-DROPPED`. Its message names `Beta`, `DEC-2.2` and `Other`, and its `next:` is `cite the
+  address that now holds what you meant, or remove the citation`. `tessr fix` and `tessr sync` change no byte of
+  `plan.md`.
+- **A target with no section there.** With `DEC-2.2` taken out and nothing in its place, the verdict is what it was: a
+  Citation of a section that is not there is never green.
+- **An author's choice.** With no page changed, `DEC-1.2` rewritten `DEC-1.1` by hand gives exit 0 (AC-646). With
+  `Beta` taken out of `DEC-1` and the line rewritten `DEC-2.1` by hand, `tessr check` exits 0.
+- **What stays silent.** From a line that cites `DEC-1.1`, for `Alpha`, `New` is put above and `tessr fix` writes
+  `DEC-1.2`. The page is then put back as in `HEAD`, where `DEC-1.2` is `Beta`. The line reads as an author's
+  correction, and `tessr check` exits 0 (AC-646).
+- **Every small history.** Over two documents of two sections and one citing line, each sequence of two page edits (a
+  section put above, replaced, or moved with its `section` line), `tessr fix`, a commit, a branch, a merge of the
+  default branch, and a landing by merge, squash or rebase ends with the line on the section it meant, or refused, but
+  where the section stands again at the Address that `HEAD` cites, as above, or where its author wrote an Address of
+  the other document by hand, with no `section` line that gives it. The same run with any one of the three clauses
+  above taken out of the rule ends with a line that is green and wrong.
+
+## AC-draft-f5034c-2 — A change of Row form that gives a number to another row is refused at the row
+
+Decided, not built.
+
+The File registry `coins` is the table `| Id | Name |` of `docs/coins.md`, keyed by the text of `Name`. Its Ledger
+gave `COIN-1` to `Alpha` and `COIN-2` to `Beta`. The column `Id` holds other ids: `COIN-2` for `Alpha`, `COIN-1` for
+`Beta`.
+
+- **The change.** `column = "Id"` and `key = "id"` are written in `registries.coins.rows`. `tessr check` exits 1 with
+  one `E-ENTRY-UNBOUND` for each of the two rows, at the row's own line. The first is `docs/coins.md:5:3: this row is
+  COIN-1, as its Ledger records it (#alpha), and states COIN-2 under the Row form this tree declares`, its `next:` is
+  `write COIN-1 in this row`, and the second says the same of `COIN-2`. No line that it prints names `tessr relink`,
+  and no `E-ENTRY-UNREGISTERED` names these rows. The commit hook refuses the commit.
+- **The way out.** With each `next:` followed, `tessr check` exits 0 and the commit passes. Once it has landed, `tessr
+  sync` records `COIN-1` at `#COIN-1` and `COIN-2` at `#COIN-2`, and `tessr brief COIN-1` prints `Alpha`.
+- **Ids that agree.** With `COIN-1` for `Alpha` and `COIN-2` for `Beta` from the start, the same change of key exits 0
+  with no edit of a row. A new row `COIN-3`, which the former key did not give a number, is no finding of this rule.
+- **Every small table.** For the two rows in either order, with each id of `COIN-1`, `COIN-2`, `COIN-3` or none in
+  each, no table where `COIN-1` or `COIN-2` names another row than its Ledger's exits 0, and no `next:` followed leads
+  to one.
