@@ -256,14 +256,14 @@ def test_ac49_no_migrate_under_a_working_tree_that_fails_validate(world):
 
 
 def test_ac49_no_migrate_beside_another_configuration_change(world):
-    """AC-49: the form change staged with `project.name` changed too is refused `E-CHECK-FORM`, and no `next:` holds
-    `tessr registry migrate`."""
+    """AC-49: the form change staged with `project.name` changed too is judged by both,
+    the heading with no label refused `E-FORM-LABEL`, and no `next:` holds `tessr registry migrate`."""
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": DEC_1}, adopt=("docs/dec",))
     world.write_config(repo, FORMS_REGISTRIES.replace('name = "forms"', 'name = "renamed"') + DEC_ANCHORED, remote="")
     world.git(repo, "add", ".tessera/registries.toml")
     run = world.tessr(repo, "check", "--tree", "staged", "--json")
     found = [(error["code"], error["next"]) for error in run.json().get("errors", [])]
-    assert (run.code, [code for code, _ in found]) == (1, ["E-CHECK-FORM"]), run.out
+    assert run.code == 1 and {code for code, _ in found} == {"E-FORM-LABEL"}, run.out
     assert not [next_line for _, next_line in found if "tessr registry migrate" in next_line], found
 
 

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import loosened
 from support.check import stamp_block
 from support.leading import CITES, PROSE, landing_place
 from support.tense import assert_plan_then_write
@@ -81,33 +82,32 @@ def staged_relocation(world, name: str) -> Path:
     return repo
 
 
-def test_ac125_a_relocation_lands_alone(world):
+def test_ac125_a_relocation_beside_another_change_is_judged_the_same_way_and_names_each(world):
+    # refs: AC-125, AC-draft-2b4b1f-1, ADR-8.2
     changes = {
-        "a registry title": (".tessera/registries.toml", 'title = "Specifications"', 'title = "Specs"',
-                             "registries.spec.title"),
-        "another exclude": (".tessera/registries.toml", '"docs/baseline/*/raw/**"',
-                            '"docs/baseline/*/raw/**", "notes/**"', "citations.exclude"),
-        "a file name": (".tessera/registries.toml", 'path = "docs/spec"\n',
-                        'path = "docs/spec"\nfile_name = "{PREFIX}-{n}.md"\n', "registries.spec.storage.file_name"),
+        "a registry title": ('title = "Specifications"', 'title = "Specs"', "edits spec; relocates baseline, spec", []),
+        "another exclude": ('"docs/baseline/*/raw/**"', '"docs/baseline/*/raw/**", "notes/**"',
+                            "relocates baseline, spec; changes citations.exclude", [("citations.exclude", "+= notes/**")]),
+        "a file name": ('path = "docs/spec"\n', 'path = "docs/spec"\nfile_name = "{PREFIX}-{n}.md"\n',
+                        "relocates baseline, spec", []),
     }
-    for name, (label, old, new, what) in changes.items():
+    for name, (old, new, line, parts) in changes.items():
         repo = staged_relocation(world, name.replace(" ", "-"))
-        text = (repo / label).read_text("utf-8")
+        config = repo / ".tessera/registries.toml"
+        text = config.read_text("utf-8")
         assert text.count(old) == 1, text
-        write_lf(repo / label, text.replace(old, new))
-        world.git(repo, "add", label)
-        refused = world.tessr(repo, "check", "--tree", "staged", "--json")
-        payload = refused.json()
-        assert (refused.code, [(e["code"], e["location"]) for e in payload["errors"]], payload["arms_run"]) == (
-            1, [("E-CHECK-RELOCATE", ".tessera/registries.toml")], ["C1"]), f"{name}: {refused.out}"
-        assert what in payload["errors"][0]["message"], f"{name}: {payload['errors'][0]['message']}"
-        human = world.tessr(repo, "check", "--tree", "staged")
-        assert human.out.splitlines()[:2] == ["1 finding in 1 file",
-                                              "not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (a relocation changes more than the storage)"], \
-            f"{name}: {human.out}"
+        write_lf(config, text.replace(old, new))
+        world.git(repo, "add", ".tessera")
+        passed = world.tessr(repo, "check", "--tree", "staged", "--json")
+        payload = passed.json()
+        assert (passed.code, payload["errors"], payload["arms_run"], loosened(payload)) == (
+            0, [], ["C1", "C2", "C3", "C4", "C5", "C6"], parts), f"{name}: {passed.out}"
+        human = world.tessr(repo, "check", "--tree", "staged", "--verbose")
+        assert stamp_block(human.out).configuration == f"configuration: staged ({line})", f"{name}: {human.out}"
 
 
-def test_ac125_a_relocation_never_combines_with_a_schema_bump(world):
+def test_ac125_a_relocation_beside_a_schema_bump_is_judged_the_same_way(world):
+    # refs: AC-125, AC-119, ADR-8.2
     repo = relocation_repo(world, "bump")
     previous, current = f"schema = {SCHEMA_VERSION - 1}", f"schema = {SCHEMA_VERSION}"
     path = repo / ".tessera/registries.toml"
@@ -116,11 +116,10 @@ def test_ac125_a_relocation_never_combines_with_a_schema_bump(world):
     write_lf(path, path.read_text("utf-8").replace(previous, current, 1).replace('path = "spec"', 'path = "docs/spec"'))
     world.git(repo, "mv", "spec", "docs/spec")
     world.git(repo, "add", ".tessera")
-    refused = world.tessr(repo, "check", "--tree", "staged", "--json")
-    payload = refused.json()
-    assert (refused.code, [(e["code"], e["location"]) for e in payload["errors"]], payload["arms_run"]) == (
-        1, [("E-CHECK-RELOCATE", ".tessera/registries.toml")], ["C1"]), refused.out
-    assert f"the schema from {SCHEMA_VERSION - 1} to {SCHEMA_VERSION}" in payload["errors"][0]["message"], payload
+    passed = world.tessr(repo, "check", "--tree", "staged", "--json")
+    payload = passed.json()
+    assert (passed.code, payload["errors"], payload["arms_run"], payload["configuration"]["relocates"]) == (
+        0, [], ["C1", "C2", "C3", "C4", "C5", "C6"], ["spec"]), passed.out
 
 
 def test_ac125_a_file_left_behind_reads_unbound(world):
