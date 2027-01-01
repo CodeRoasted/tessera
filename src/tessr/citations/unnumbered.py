@@ -123,7 +123,7 @@ class _Asking:
         """The question of one file: the choice that its finding already asks, with the exclusion, or the adoption or it."""
         same = SAME_COMMIT if item.refused and not self.registry.is_file else ""
         if self.registry.unread(item.member) is not None:
-            return unread_next(self.registry, item.member)
+            return unread_next(self.registry, self.text, item.member, same=same)
         if item.error.next != adoption(item.member):
             return f"{item.error.next}; if it is no record {self.record}: {self.excluded([item.member])}{same}"
         waits, plan = self.adopted([item.member], item.refused)
@@ -156,10 +156,10 @@ def questions(state: DesiredState, landed: DesiredState | None, judgement: Judge
         standing.update((member, True) for member in judgement.tree.files(registry.path)
                         if registry.contains(member) and registry.draft_of(member) is not None)
     standing.update((entry.path, True) for entry in judgement.entries.values() if entry.resolves and entry.path)
-    text = (state.source or b"").decode("utf-8")
+    text = state.text
     there = landed.registries.get(registry.key) if landed is not None else None
     moves = there is None or landed is not state and bool(storage_changes(
-        toml.loads((landed.source or b"").decode("utf-8")), toml.loads(text), [registry.key]))
+        toml.loads(landed.text), toml.loads(text), [registry.key]))
     lines = _Asking(registry, text, standing, there, moves, state.remote)
     refused = lines.lines([item for item in asking if item.refused])
     told = lines.lines([item for item in asking if not item.refused])

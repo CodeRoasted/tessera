@@ -440,7 +440,7 @@ Three refusals stop the creation, and nothing is written:
   ```
   $ tessr setup converge  # exits 1
   tessr: error[E-CONVERGE-DUPLICATE]: rfc: two files carry the same number; expected one file per number, found RFC-1 in docs/rfc/RFC-1-a.md and docs/rfc/RFC-1-b.md.
-    next: if both are records, rename one to a name stating no number: git mv docs/rfc/RFC-1-b.md <new path>; if one is not: exclude it in registries.rfc.storage.exclude
+    next: if both are records, rename one to a name stating no number: git mv docs/rfc/RFC-1-b.md <new path>; if docs/rfc/RFC-1-a.md is no record: add exclude = ["RFC-1-a.md"] under [registries.rfc.storage] in .tessera/registries.toml; if docs/rfc/RFC-1-b.md is no record: add exclude = ["RFC-1-b.md"] under [registries.rfc.storage] in .tessera/registries.toml
   ```
 
   A run that refuses a tree for it prints no `notice[config]` telling you to land that tree. `tessr init`, `tessr setup

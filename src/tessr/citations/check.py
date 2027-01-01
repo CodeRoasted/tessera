@@ -55,7 +55,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from .. import quantity
-from ..config.config import (CANDIDATES_NUMBERED, GlobalRegistry, REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
+from ..config.config import (GlobalRegistry, REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, head_pointers,
                              cleared_on, first_committed, half_move, head_in_next, head_ref, recorded_head, bump_in_flight, Compared, Repair, format_context,
                              in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
@@ -82,7 +82,7 @@ from ..foundation.wire import FETCH_NEXT, build_digest, count_next, above_view a
 from ..registries import history, ledger
 from . import horizon
 from ..registries.adoption import (adoptable_unregistered, moved_documents, takes, name_notice, numbered_off_template, off_template, off_template_error, portability_error, removed_number_error,
-                                  renaming_next, storage_changes)
+                                  renaming_next, storage_changes, unread_next)
 from ..registries.allocator import LedgerLost
 from ..registries.granting import Given, Places, Removal, following
 from ..registries.converge import (Evidence, Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
@@ -1490,7 +1490,7 @@ def _refusal(exc: TesseraError, drafting: bool = False) -> Undecided:
     return Undecided(found, first.next, first.next, wrapped=(first,))
 
 
-def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
+def _unadopted(registry: Registry, config: str, member: str, drafting: bool) -> Undecided:
     """A candidate the initialisation does not adopt: a file whose name states no number, or an unnumbered row. A file
     whose name holds a number that the declaration does not read (`Registry.unread`, ADR-5.2) says so, and its `next:` names
     the three ways out. In a tree that drafts (`drafting`), the adoption is drafted, and
@@ -1501,14 +1501,9 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
     held = registry.unread(member)
     if held is not None:
-        storage = f"registries.{registry.key}.storage"
-        numbered = f'candidates = "{CANDIDATES_NUMBERED}" in [{storage}]'
-        choice = (f"to take each number from its name: {numbered}; if it is no record: exclude it in {storage}.exclude; "
-                  f"if it is a record of another number: {adopts}")
+        choice = unread_next(registry, config, member, adopts)
         return Undecided(found + HOLDS_SAID.format(n=held), choice,
-                         f"to take each number from its name: land the declaration with {numbered}; if it is no record: "
-                         f"land it with the file in {storage}.exclude; if it is a record of another number: land the "
-                         f"declaration, {then}",
+                         unread_next(registry, config, member, f"land the declaration, {then}", "land the declaration with "),
                          bump=f"take {file_in_next(member)} out of the tree and land the schema bump; then put it back: "
                          f"{choice}")
     if registry.is_file:
@@ -1666,7 +1661,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             continue
         cleared = cleared_counter(git, state, registry.prefix)
         try:
-            first = initial(git, index, registry, tree, view.floors.get(registry.prefix), base, state.horizon,
+            first = initial(git, index, registry, state.text, tree, view.floors.get(registry.prefix), base, state.horizon,
                             cleared=cleared)
         except TesseraError as exc:
             if exc.diagnostics[0].code == "E-RESOLVE-SHALLOW" and shallow is None:
@@ -1704,7 +1699,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
         unregistered = [member for member in judgements[key].unregistered if member not in drafted_members and (
             key not in declares or not states_no_number(judgements[key].registry, judgements[key], member))]
         if unregistered:
-            undecided[key] = _unadopted(first.registry, unregistered[0], drafts_acts)
+            undecided[key] = _unadopted(first.registry, state.text, unregistered[0], drafts_acts)
             continue
         if key in declares:
             heads[key] = replace(heads[key], decided=True)
@@ -2207,10 +2202,10 @@ class RefusedForms(Protocol):
 
 
 def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, tree: Tree, index: DerivedIndex,
-                 relinking: dict[str, str] | None = None, names: ChangedNames | None = None
+                 relinking: dict[str, str] | None = None, names: ChangedNames | None = None, *, config: str
                  ) -> tuple[list[Diagnostic], dict[str, RefusedForm]]:
-    """C2 for one registry, and the entries whose document holds form errors, by id (`RefusedForm`). An
-    unbound entry `relinking` names (`relink_conflict_nexts`) gives its `next:`, the relink conflict's, never another
+    """C2 for one registry, of the configuration that `config` writes, and the entries whose document holds form errors,
+    by id (`RefusedForm`). An unbound entry `relinking` names (`relink_conflict_nexts`) gives its `next:`, the relink conflict's, never another
     relink (ADR-5.2); one the default branch of `state`, as last fetched, binds at its recorded file names that
     branch's restore (`unbound_error`). An entry that `names`, the registry's change of names, places elsewhere than
     the tree binds it is unbound by that alone (`ChangedNames.error`). One whose place a second document has is that
@@ -2252,7 +2247,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
         for path in judgement.candidates:
             outcome = registry.read(registry.locator(path))
             if outcome.kind == REFUSED:
-                out.append(form_name_error(registry, path, outcome))
+                out.append(form_name_error(registry, config, path, outcome))
             portable = portability_error(registry, path, files)
             if portable is not None:
                 out.append(replace(portable, hides="E-ENTRY-UNREGISTERED") if path in judgement.unregistered
@@ -4689,12 +4684,12 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                 for item in told_titles(judgements[key], changes[key])
                 if changed is None or judgements[key].entries[item.number].path in changed]
     for key, registry in given.registries.items():
-        found, broken = entry_errors(given, registry, judgements[key], tree, index, relinking, changes[key])
+        found, broken = entry_errors(given, registry, judgements[key], tree, index, relinking, changes[key], config=state.text)
         if key in change.reforms:
             found = migrating_labels(git, cache, registry, tree, found)
         unaddressable.update(broken)
         errors += found
-        errors += [off_template_error(registry, judgements[key], path, stated)
+        errors += [off_template_error(registry, state.text, judgements[key], path, stated)
                    for path, stated in off_template(registry, judgements[key])]
         named_numbers += [name_notice(registry, judgements[key], path, stated) for path, stated in numbered_off_template(
             registry, judgements[key],
