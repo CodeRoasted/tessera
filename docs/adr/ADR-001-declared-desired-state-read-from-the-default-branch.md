@@ -30,15 +30,15 @@ about which registries exist, and so about which numbers they own.
   Ledger head records the prefixes it was declared under (a `prefixes` file, one line per prefix,
   carried by every later commit); convergence stamps a declared Registry's head that lacks it with one
   Ledger commit (`op` `prefix <P>`), and refuses to accept the withdrawal of a head that records none,
-  whose prefix it could not guard. The guard covers **every prefix under which another Ledger gave a number**, withdrawn
+  whose prefix it could not guard. The guard covers **every prefix under which another Ledger held a number**, withdrawn
   or still declared (a declared Registry's former prefixes included), and every way of reaching it: a new Registry, an
   existing Registry switching its prefix, a Registry declared again, or a lost Ledger put back beside one that took its
   prefix meanwhile. The way past a withdrawn Ledger is its own key, or another prefix:
   `next: if it is that registry: declare it again in [registries.plan]; if not: choose another prefix`.
   - **A Ledger that gave no number guards nothing.** Its prefix is free to any other key, and it stays inert for it (*One
-    prefix, one owner*, below). `ADR` declared on the wrong folder costs nothing until a number
-    is given: declare it on the right one. A Ledger that was reset and shows no number guards what it records, since a
-    history it joined may have given some.
+    prefix, one owner*, below). `ADR` declared on the wrong folder costs nothing until a number is given: declare it on
+    the right one. A Ledger whose commits tell of no grant, and that was reset or has a row not released, may have given
+    some. It guards what it records from a Ledger that does not record it yet.
   - **The read-back judges the prefix again.** A clone that has not fetched can give the first number of such a Ledger
     while another key takes its prefix. So each push that gives a number is judged again, on every Ledger that its
     read-back brings. Where another guards the prefix, no number of that push is told, its next commit releases them and
@@ -111,13 +111,12 @@ about which registries exist, and so about which numbers they own.
     Registry dropped with active entries.
   - **What breaks if this is wrong.** Too strict, one push stops a team. Too lax, a Ledger is started over numbers that
     only a copy still records, and they are given twice.
-- **One prefix, one owner.** A Ledger **owns** a prefix when it granted a number under it: a commit of its
-  first-parent chain first records the number, minted or adopted, while that prefix is the last line of its
-  `prefixes` file (a number recorded before the Ledger records any prefix counts under the first prefix it records).
-  The record read is the `mint <n>` and `adopt <n>…` lines of each commit's `op` file. A history a reset epoch includes as a
+- **One prefix, one owner.** A Ledger **owns** each prefix that it held a number under: the last line of the `prefixes`
+  file at a commit of its first-parent chain that records a number, minted or adopted there or before (the first prefix
+  it records, for a number recorded before any). A Ledger that gives `ADR-1` and then becomes `NEW` owns both, since its
+  document is `NEW-1` from then on. The record read is the `mint <n>` and `adopt <n>…` lines of each commit's `op` file. A history a reset epoch includes as a
   further parent is not walked, so a number granted only there makes no owner: a stated limit.
-  A number that its own act released, told to nobody, makes no owner. A Ledger that records a prefix it does not own
-  stays inert for that prefix whatever it grants later under another.
+  A number that its own act released, told to nobody, makes no owner.
   - *A Ledger that records a prefix it does not own is inert for it*, in a state where another Ledger records it
     too: no verdict reads the prefix as its, and no refusal is located at its Registry. A Registry may keep, or take
     again, a prefix its own Ledger records, unless another Ledger owns it.
