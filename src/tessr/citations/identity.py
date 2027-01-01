@@ -1684,7 +1684,7 @@ class Verdict:
     """For a refusal that a line answers: how many times that line is added to the moves file."""
     question: tuple[str, ...] = ()
     """For a step that does not tell: that step, its document, and the version that it is asked from, where the page's chain does
-    not hold it. One answer serves one question (ADR-6.2)."""
+    not hold it. For a history that does not tell: the commit that wrote the line. One answer serves one question (ADR-6.2)."""
 
 
 def _unsure(verdict: Verdict, entry: _Entry) -> Verdict:
@@ -3176,7 +3176,7 @@ class CitationJudge:
                                 choice, path=citation.path)
         title, body = (now.title, now.body) if now is not None else (None, None)
         return Verdict(citation, HISTORY, title, None, None, diagnostic, address, title, title, body, namesakes=namesakes,
-                       copies=partial(self._copies, entry, route, address, sections))
+                       copies=partial(self._copies, entry, route, address, sections), question=(route.introduced,))
 
     def _now(self, entry: _Entry, address: str) -> tuple[NodeFacts | None, tuple[str, ...]]:
         """The section at `address` in the judged tree, None for none, and the Addresses of the others that have its title."""
