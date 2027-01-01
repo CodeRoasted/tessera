@@ -1,6 +1,7 @@
 """AC-draft-fab8ce-1 and -2: a merge in progress is finished by the answer given in it, and its check reads no more history than its
-commit's; and one answer serves one question. Which answers count is enumerated in `test_identity_title_model_steps.py` and `test_identity_title_every_case.py`; here
-are git, the hook and the price, a count of calls of the product's functions, the same on every machine and under every load."""
+commit's; one answer serves one question. Which answers count, and which questions are one, is enumerated in
+`test_identity_title_model_steps.py` and `test_identity_title_every_case.py`; here are git, the hook, the commands and the price, a
+count of calls of the product's functions, the same on every machine and under every load."""
 
 from __future__ import annotations
 
