@@ -7,8 +7,8 @@ import random
 
 import pytest
 
-from support.rewritten import CITING, DEC_1, KEEP, NOTES, SOME_STAGED, choice, either, every, left, listing, moved
-from support.strangers import (FOUND, Bench, findings, is_plain, meant, meant_now, one_choice, quoted, shown,
+from support.rewritten import KEEP, NOTES, SOME_STAGED, either, every, moved
+from support.strangers import (FOUND, Bench, findings, is_plain, one_choice, quoted, shown,
                                unprinted)
 
 PLAIN = ["A" * 80, "It's A & B (C/D), E:F - G_h?", "Été 2026, l'œuvre", "عنوان ٣", "ที่นี่มีน้ำ", "हिन्दी में खोज", "שָׁלוֹם עוֹלָם", "サーバーの人々",
@@ -113,32 +113,12 @@ def test_after_a_rebase_each_half_reads_so(world, name):
     assert not unprinted(output) and quoted(title)[1:-1] in output.decode("utf-8"), output
 
 
-@pytest.mark.parametrize("name", ["ascii-60", "c1-control", None])
-@pytest.mark.parametrize("which", ["old", "new"])
-def test_after_a_reset_the_notice_holds_both_titles_and_its_next_the_plain_one(world, which, name):
-    # refs: AC-647, AC-642, ADR-26.2.24.14
-    bench, title = Bench(world), NOT_PLAIN.get(name, "Other.")
-    old_title, new_title = (title, "New.") if which == "old" else ("Alpha.", title)
-    bench.git("switch", "-q", "-c", "topic")
-    bench.commit({DEC_1: listing(old_title, "Beta.")})
-    old = bench.commit({NOTES: CITING})
-    bench.git("reset", "-q", "--soft", "HEAD~")
-    bench.write(DEC_1, listing(new_title, old_title, "Beta."))
-    bench.git("add", "-A")
-    output = bench.git("commit", "-m", "again")
-    notice, step = shown(output)[:2]
-    assert notice == left(old, meaning=quoted(old_title)[1:-1], now=quoted(new_title)[1:-1])
-    halves = [None if name and which == "old" else old_title, None if name and which == "new" else new_title]
-    assert step == f"  next: {meant(halves[0])}write DEC-1.2; {meant_now(halves[1])}nothing to do"
-    assert not unprinted(output), output
-
-
 # -- today's words, kept ---------------------------------------------------------------------------------------------------------------
 
 def test_the_words_for_plain_titles_are_those_of_the_criteria_before(world):
     # refs: AC-647, AC-640, AC-641, AC-642
     """The writers of this module's words and those of the older criteria agree."""
-    assert one_choice() == either(None) and choice() == f'  next: {meant("Alpha.")}write DEC-1.2; {meant_now("New.")}nothing to do'
+    assert one_choice() == either(None)
     bench = Bench(world)
     old = bench.squashed(notes={NOTES: "- DEC-1.1\n- DEC-1.2\n"})
     lines = shown(bench.tessr("check", "--tree", "staged", code=1))

@@ -6,10 +6,9 @@ first field is its kind:
 
 - `section\t<from>\t<from-title>\t<to>\t<to-title>\t<body>`: where a cited section went (`tessr fix renumber <from>=<to>`),
   `<to>` an address, the entry's id or `-`, titles escaped (`%` as `%25`, a tab as `%09`),
-  `<body>` the body hash of the node before the breaking step (ADR-6.2's body identity); a line written before
-  `<body>` existed, with five fields, covers its address and title whatever the body;
-- `confirm\t<address>\t<from-title>\t<to-title>\t<body>`: the node at `<address>` titled `<from-title>`, of that body,
-  is the node titled `<to-title>` there after the step (`tessr fix confirm`);
+  `<body>` the body hash of the node before the breaking step (ADR-6.2's body identity), which tells two lines apart; a
+  line written before `<body>` existed has five fields;
+- `confirm\t<address>\t<from-title>\t<to-title>\t<body>`: the node at `<address>` titled `<from-title>` is the node titled `<to-title>` there after the step (`tessr fix confirm`);
 - `draft\t<Provisional id>` and `adopt\t<path>` or `adopt\t<path>#<key>`: the order `tessr sync` grants in;
   `draft\t<Provisional id>\t<path>` or `draft\t<Provisional id>\t<path>#<key>`: the file or row at that locator is a
   drafted adoption, or for a declaring row of the Global registry a drafted name, granted by `tessr sync` through
@@ -101,8 +100,8 @@ def unescape(title: str) -> str:
 class SectionMove:
     """A `section` line: the node at `source` titled `source_title`, whose body before the step has the hash
     `source_body`, became the node at `target` titled `target_title`; `target` is an address, the entry's id
-    (`target_title` empty), or `-` (dropped). `source_body` is None for a line written before `<body>` existed, which
-    covers any body."""
+    (`target_title` empty), or `-` (dropped). `source_body` tells two lines apart, and is None for a line written before
+    `<body>` existed; no reader compares it with a section's body (ADR-6.2)."""
 
     source: str
     source_title: str
@@ -114,10 +113,6 @@ class SectionMove:
         body = "" if self.source_body is None else f"\t{self.source_body}"
         return (f"{SECTION}\t{self.source}\t{escape(self.source_title)}\t{self.target}\t{escape(self.target_title)}"
                 f"{body}\n")
-
-    def covers(self, address: str, title: str, body: str) -> bool:
-        """Whether this line is keyed by the node at `address` titled `title` whose body has the hash `body`."""
-        return (self.source, self.source_title) == (address, title) and self.source_body in (None, body)
 
 
 @dataclass(frozen=True)
@@ -313,25 +308,17 @@ class Moves:
                 out.append((line, move, others))
         return out
 
-    def _followed(self) -> list[SectionMove | Confirmation]:
+    @property
+    def answers(self) -> tuple[SectionMove | Confirmation, ...]:
+        """What the `section` and `confirm` lines in no conflict say, in file order, one written twice said twice (ADR-6.2, *An
+        answer is a line of the tree*)."""
         conflicted = {line.number for line, _, _ in self.conflicts()}
-        followed: dict[SectionMove | Confirmation, None] = {}
-        for line, move in self.keyed_lines():
-            if line.number not in conflicted:
-                followed.setdefault(move, None)
-        return list(followed)
+        return tuple(move for line, move in self.keyed_lines() if line.number not in conflicted)
 
     @property
     def sections(self) -> tuple[SectionMove, ...]:
-        """The section moves the identity of cited sections follows: every `section` line in no conflict, an identical
-        line counted once, in file order."""
-        return tuple(move for move in self._followed() if isinstance(move, SectionMove))
-
-    @property
-    def confirmations(self) -> tuple[Confirmation, ...]:
-        """The confirmations the identity of cited sections follows: every `confirm` line in no conflict, an identical
-        line counted once, in file order."""
-        return tuple(move for move in self._followed() if isinstance(move, Confirmation))
+        """The section moves among `answers`, each once."""
+        return tuple(dict.fromkeys(move for move in self.answers if isinstance(move, SectionMove)))
 
     @property
     def grants(self) -> list[tuple[int, str, str]]:
@@ -653,16 +640,20 @@ def read(tree: Tree, declared: Callable[[str], str]) -> Moves:
 
 
 def appended(data: bytes | None, lines: list[str]) -> bytes:
-    """`data`, the file's bytes (None: no file), with each of `lines` (each ending in LF) the file does not hold
-    appended in order; a last line with no LF is ended first."""
+    """`data`, the file's bytes (None: no file), with `lines` (each ending in LF) appended in order, a last line with no LF ended
+    first: a `section` or `confirm` line as often as given, since one that the file holds answers no later question (ADR-6.2),
+    any other that the file does not hold, once."""
     data = data or b""
-    held = {raw for raw in data.split(b"\n")}
-    added = [line for line in dict.fromkeys(lines) if line.encode("utf-8").rstrip(b"\n") not in held]
+    held, added = set(data.split(b"\n")), []
+    for raw in (line.encode("utf-8") for line in lines):
+        if raw.split(b"\t", 1)[0].decode() in (SECTION, CONFIRM) or raw.rstrip(b"\n") not in held:
+            added.append(raw)
+            held.add(raw.rstrip(b"\n"))
     if not added:
         return data
     if data and not data.endswith(b"\n"):
         data += b"\n"
-    return data + "".join(added).encode("utf-8")
+    return data + b"".join(added)
 
 
 def without(data: bytes, numbers: set[int]) -> bytes:

@@ -74,7 +74,7 @@ See: [folders with findings, and their four outcomes](../../../../docs/user-guid
 
 ## 10. Can tessr repair what it finds?
 
-Partly. `tessr fix` writes every repair that has one answer, such as a Citation of a section that was renamed, and shows them first when you ask. What needs your judgement stays yours: a wrong id, a broken link, a section that changed meaning.
+Partly. `tessr fix` writes every repair that has one answer, such as a Citation of a section that moved, and shows them first when you ask. What needs your judgement stays yours: a wrong id, a broken link, a section that changed meaning.
 
 ```sh
 tessr fix --plan

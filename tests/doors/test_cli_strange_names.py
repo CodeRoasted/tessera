@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from support.rewritten import CITING, DEC_1, NOTES, ROWS, UNHOOKED, listing
+from support.rewritten import CITING, DEC_1, NOTES, ROWS, UNHOOKED
 from support.strangers import RENAME, SHELLS, Bench, escaped, findings, shown, unprinted, words_in
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="only Linux keeps a file's name as the bytes given")
@@ -109,7 +109,7 @@ def test_the_hook_of_a_rebase_tells_a_file_of_any_name(world, history):
 @pytest.mark.parametrize("name", [b"\npq.md", b"r\x01s.md", b"tu\xff.md", b"-pq.md"], ids=["first", "inside", "last", "dash"])
 def test_a_commit_goes_through_the_hook_with_a_file_of_any_name(world, name):
     # refs: AC-647, AC-642, ADR-6.2
-    """A squash that moves nothing, of a branch that holds a merge; then a commit after a `git reset`, told and made."""
+    """A squash that moves nothing, of a branch that holds a merge."""
     bench = Bench(world)
     bench.forked(notes={name: "- DEC-2.reach\n"})
     bench.git("switch", "-q", "-C", "side")
@@ -121,13 +121,6 @@ def test_a_commit_goes_through_the_hook_with_a_file_of_any_name(world, name):
     bench.git(*UNHOOKED, "merge", "-q", "--squash", "topic")
     before = bench.here.at()
     assert shown(bench.git("commit", "--no-edit")) == [] and bench.here.at("HEAD~") == before
-    bench.git("switch", "-q", "-c", "again")
-    old = bench.commit({name: CITING})
-    bench.git("reset", "-q", "--soft", "HEAD~")
-    bench.write(DEC_1, listing("Newer.", "New.", "Alpha.", "Beta."))
-    bench.git("add", "-A")
-    lines = shown(bench.git("commit", "-m", "again"))
-    assert lines[0].startswith(f'tessr: notice[rewrite]: {escaped(held(name))}:1:10: DEC-1.1 cited "New." in {old[:12]}, '), lines
 
 
 # -- in what is printed ----------------------------------------------------------------------------------------------------------------

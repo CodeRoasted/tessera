@@ -58,9 +58,8 @@ This rule is hard: every chapter is rewritten to it (section 2.6).
 - **A section's title says what the reader finds there**: "What each gesture does", not "Requests". A section may be
   renumbered, emptied or split, and the restructure lands with its `tessr fix renumber`: the moves it writes into the
   tree tell every Citation of a moved section where it went, on every branch that merges the change (RUL-153,
-  UG-8.4). A retitle lands in a commit of its
-  own, with the section's body unchanged, so that every Citation of it follows the new title (UG-8.4, rule R3); a
-  retitle and a body edit in one commit break those citations with `E-CITE-IDENTITY` until they are confirmed.
+  UG-8.4). A retitle of a cited section
+  lands with its `tessr fix confirm`: a new title is asked about, once (ADR-6.2; decided on 2026-12-30, not built).
 - **Plain sentences** (RUL-151). One idea per sentence. A list or a table replaces a chain of colons, semicolons
   and appositions. A term the house wording capitalises keeps its capital (ADR-23.2.5.1).
 - **No glossary in a chapter** (RUL-151). A declared name is a Citation: hovering it, or `tessr brief`, defines it.
