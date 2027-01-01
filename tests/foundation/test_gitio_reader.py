@@ -336,8 +336,9 @@ def held_scratch(monkeypatch) -> list[str]:
 
 
 def told_by(monkeypatch) -> list[str]:
+    """The lines that the engine's log is told of scratch paths; on Windows, another says which git starts."""
     lines: list[str] = []
-    monkeypatch.setattr(gitio, "_REPORT", [lines.append])
+    monkeypatch.setattr(gitio, "_REPORT", [lambda line: lines.append(line) if gitio.SCRATCH_PREFIX in line else None])
     return lines
 
 
