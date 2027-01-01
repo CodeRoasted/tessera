@@ -30,3 +30,8 @@ confirm	UGD-20.5	A damaged pack: get out what git can still read	Git's store is 
 confirm	RUL-158.4	**A registry's numbers never restart.** Once its Ledger exists, no act frees a number. Before that, the start only chooses how much of the history is read: a move names, in every registry with no Ledger and every numbered folder not yet declared, the numbers that it leaves unread. A reviewed commit is the confirmation: no number is typed.	**A registry's numbers never restart.** Once its Ledger exists, no act frees a number. Before that, the start only chooses how much of the history is read: a move names, in every registry with no Ledger and every numbered folder not yet declared, the numbers that it leaves unread. A Registry cleared by dev7 counts as having no Ledger. A reviewed commit is the confirmation: no number is typed.	e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 confirm	UGD-7.1.19	An absent Ledger judged as its initialisation	An absent Ledger judged as its initialisation	b2dff86c87d6f976d85eed56989f4bb649c5d6cc
 confirm	UGD-7.1.19	An absent Ledger judged as its initialisation	An absent Ledger judged as its initialisation	e94e0adb3f38e174c75e0341adf449f6e9c54ee2
+retire	AC-133	0		No command deletes a Ledger (RUL-103, ADR-13.2)
+retire	AC-353	0		No command deletes a Ledger (RUL-103, ADR-13.2)
+retire	AC-461	0		No command deletes a Ledger (RUL-103, ADR-13.2)
+retire	AC-462	0		No command deletes a Ledger (RUL-103, ADR-13.2)
+retire	AC-620	0		No command deletes a Ledger (RUL-103, ADR-13.2)
