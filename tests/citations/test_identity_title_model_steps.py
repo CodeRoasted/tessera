@@ -5,7 +5,10 @@ the code says what the model says of the citing line, and one answer ends what i
 Each configuration has the bounds of the `.cfg` file of its name; "answers in turn", those of `broken-answers-apart.cfg`, with
 no clause taken out; "merges in turn", two merges in progress, one after the other, those of no file. By day most make one act
 fewer. At night, or with `TESSERA_TESTS_EVERY_CASE` set, those of no more than 2,100,000 states are run whole. The counts of
-states are TLC's own, at the same bounds, but that of "merges in turn", which is this machine's."""
+states are TLC's own, at the same bounds, but that of "merges in turn", which is this machine's.
+
+Two Citations of one page have a machine of their own (`support/twocitations.py`), for the rule that one answer serves one
+question. The model holds one Citation, and the commands that refuse are in `test_identity_open_merge.py`."""
 
 from __future__ import annotations
 
@@ -17,6 +20,7 @@ import pytest
 
 from support import meanings
 from support import titlemodel as model
+from support import twocitations as two
 from support.titlemodel import ABSENT, ASKED, DRAFT, FOUND, SILENT, STALE, UNTOLD, Bounds, State
 
 NIGHT = pytest.mark.skipif(not os.environ.get("TESSERA_TESTS_EVERY_CASE"),
@@ -175,3 +179,44 @@ def test_the_code_keeps_each_promise_of_the_model_in_every_state(bounds, states)
             found["answered"] += 1
     assert count == states
     assert found[SILENT] and found[STALE if "insert" in bounds.kinds else ASKED], found
+
+
+KNOWN_BY = {"nothing": lambda asked: 0, "its title": lambda asked: asked.title, "its title and text": lambda asked: asked[1:3],
+            "its change alone": lambda asked: asked.change}
+"""What could tell two questions of one Address apart, and does not."""
+
+
+@pytest.mark.parametrize(("kinds", "text", "acts", "states", "fail"), [
+    pytest.param(("note",), 0, 4, 43_759, {"nothing", "its title", "its title and text"}, id="no text, 4 acts"),
+    pytest.param(("note",), 0, 5, 573_327, {*KNOWN_BY}, id="no text, 5 acts", marks=NIGHT),
+    pytest.param(("note",), 1, 5, 573_399, {"nothing", "its title"}, id="texts that differ, 5 acts", marks=NIGHT),
+    pytest.param(("note", "insert"), 1, 4, 223_346, {"nothing", "its title"}, id="a section put above, 4 acts", marks=NIGHT)])
+def test_one_answer_never_silences_the_other_of_two_citations_on_a_section_it_did_not_mean(kinds, text, acts, states, fail):
+    # refs: AC-draft-fab8ce-2, ADR-6.2
+    """A question is known by its change and by the commit that wrote the line where the page's own line does not hold it: one
+    answer ends each Citation that one question asks about. Known by less, an answer makes one silent and wrong."""
+    bounds, count, met, wrong = Bounds(("cited",), (1, 2), kinds, acts, acts + 2, branches=True), 0, set(), set()
+    for state in two.graph(bounds, text):
+        count += 1
+        question = state._replace(heads=(state.tip, state.tip), on=0, acts=0)
+        if not all(line.addr for line in state.tree.line) or question in met:
+            continue
+        met.add(question)
+        asked = [two.question(bounds, two.of(state, i)) for i in two.BOTH]
+        if None in asked or asked[0].place != asked[1].place:
+            continue
+        for i in two.BOTH:
+            if (after := two.answered(bounds, state, i, asked)) is None:
+                continue
+            for j in two.BOTH:
+                one = two.of(state, j)
+                tree = after._replace(line=after.line[j])
+                code, expected = Code(bounds, one), model.judge(bounds, one, tree)
+                code.becomes(tree)
+                assert code.says(tree, code.tip) == (expected.kind, expected.to), (state, i, j)
+                harmed = expected.kind == SILENT and not expected.taken and model.here(one) != tree.line.addr
+                if asked[0][3:] == asked[1][3:]:
+                    assert expected.kind == SILENT and not harmed, (state, i, j)
+                elif harmed:
+                    wrong |= {name for name, known in KNOWN_BY.items() if known(asked[0]) == known(asked[1])}
+    assert (count, wrong) == (states, fail)
