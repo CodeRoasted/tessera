@@ -2322,8 +2322,6 @@ class Undecided:
     found: str
     landed: str
     branch: str | None = None
-    after: str = ""
-    """The line the refusal printed after its last finding, the `history:` line of a history read (ADR-5.2)."""
     wrapped: tuple[Diagnostic, ...] = ()
     """The refusal's findings `found` joins, in order, when it is a refusal convergence would make (`_refusal`); none
     for a candidate or a citation left undecided (ADR-26.2.25.2)."""
@@ -2333,25 +2331,12 @@ class Undecided:
     `landed` says of it before the run's own fetch (ADR-2.2). None elsewhere."""
 
 
-def _reused_next(key: str, history: dict[str, Any]) -> str:
-    """The keys that declare reused each number of a history read's report (`converge.HistoryReport.to_json`), which it
-    gave to two documents, with the commit that deleted the first: the way out while a schema bump waits, as the horizon,
-    the one `E-HISTORY-NUMBER` names, waits too (ADR-8.2)."""
-    told = [f'registries.{key}.reused.{int(item["id"].rpartition("-")[2])} = "{item["commits"][0]}"'
-            for item in history["numbers"]]
-    return f"set {' and '.join(told)} in the commit of the schema bump"
-
-
 def _refusal(exc: TesseraError, drafting: bool = False) -> Undecided:
     """A refusal convergence would make, decided the same way wherever the registry is declared: a file stating a
     number at or below the prefix's floor by a name stating none, adopted once the ledger exists (AC-134); any other
     by its own `next:`. A history read's refusal is found whole, every finding and the `history:` line (ADR-5.2).
     The findings found are also carried as data (`wrapped`), so that the debt record names the stop's cause."""
     first = exc.diagnostics[0]
-    if first.code in ("E-HISTORY-NUMBER", "E-HISTORY-REUSED"):
-        wrapped = tuple(exc.diagnostics)
-        return Undecided("; ".join(wrapped_finding(diag) for diag in wrapped), first.next, first.next,
-                         exc.diagnostics[-1].after, wrapped)
     found = wrapped_finding(first)
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
         adopted = ("adopt the renamed file: tessr adopt <renamed file> --plan" if drafting else
@@ -2525,8 +2510,6 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             if exc.diagnostics[0].code == "E-RESOLVE-SHALLOW" and shallow is None:
                 shallow = exc.diagnostics[0]
             undecided[key] = _refusal(exc, drafts_acts)
-            if exc.diagnostics[0].code == "E-HISTORY-NUMBER":
-                undecided[key] = replace(undecided[key], bump=_reused_next(key, exc.extra["history"]))
             continue
         projected[key] = first
         heads[key] = first.head()
@@ -2764,7 +2747,7 @@ def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None 
                       f"the ledger of registry {key} is not in this clone, and its initialisation does not decide the "
                       "judged tree", "a fetched ledger, or a tree its initialisation decides", item.found,
                       ledger.undo_first(key, undo, remedy), path=NOWHERE,
-                      after=item.after, wrapped=item.wrapped, earlier=earlier)
+                      wrapped=item.wrapped, earlier=earlier)
 
 
 STOP_SHALLOW = "shallow"
@@ -4627,7 +4610,7 @@ def _landed_stops(git: Git, index: DerivedIndex, state: DesiredState, key: str, 
     if head is None or head.projected:
         return False
     counter = max(head.counter, recorded_counter(git, state, registry))
-    given = Given({next(following(counter, registry.reused_numbers)): ""})
+    given = Given({next(following(counter, ())): ""})
     return landed_numbers(git, index, state, registry, state.coordinate).stops(given, counter) is not None
 
 

@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Callable, Collection, Iterable, Iterator, Mapping
 
-from ..config.config import CANDIDATES_NUMBERED, NEVER_ENTRIES, REGISTRIES_FILE, ROOT, DesiredState, Registry
+from ..config.config import CANDIDATES_NUMBERED, NEVER_ENTRIES, ROOT, DesiredState, Registry
 from ..config.declare import declaring_next, undeclarable
 from ..config.detect import stated_number
 from ..config.template import (NUMBERED, REFUSED, Field, Folded, Outcome, is_year, unportable)
@@ -18,7 +18,7 @@ from ..documents.forms import document_title
 from ..documents.rows import LOCATOR_MARK
 from ..foundation import clonefiles, leftout
 from ..foundation.errors import (Blank, Diagnostic, TesseraError, adoption, fail, file_in_next, in_next, is_utf8, key_in_next, literal,
-                                 operand, renaming, toml_in_next)
+                                 operand, renaming)
 from ..foundation.numbers import number_of
 from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
@@ -177,13 +177,11 @@ def removed_number_error(registry: Registry, number: int, path: str, gone: Remov
                   "that document as it was", "another text", steps)
 
 
-def removed_ways(registry: Registry, number: int, commit: str, gone: Removal) -> str:
-    """What becomes of a number above the counter whose document was removed, `commit` its last removal: kept from every
-    document by a `reused` line, or given back to the document `gone` (ADR-2.2, *Two causes, one act each*)."""
+def removed_ways(registry: Registry, number: int, gone: Removal) -> str:
+    """What becomes of a number above the counter whose document was removed: its document takes it, and may leave again."""
     place = registry.repo_path(gone.locator)
-    return (f"if it was written by hand and is gone for good, land the line that keeps {number} from every document: "
-            f"[registries.{key_in_next(registry.key)}.reused] {number} = {toml_in_next(commit, 'the commit named above')} in {REGISTRIES_FILE}; if you want it back: "
-            f"put back the text that this prints, then adopt it: git show {operand(gone.commit)}^:{operand(place)}")
+    return (f"put back the text that this prints, then adopt it: git show {operand(gone.commit)}^:{operand(place)}; if it is gone "
+            f"for good, delete it once adopted: {number} stays its own")
 
 
 def place_twice(registry: Registry, path: str, other: str) -> TesseraError:

@@ -1861,10 +1861,7 @@ class _Landings:
             return {}
         if registry.is_file:
             return converge.removed_rows_of(self.git, self.index, registry, landed.tip, landed.gone.intersection(numbers))
-        found = {number: landed.documents[number] for number in numbers if number in landed.documents}
-        reused = {number: commit for number, commit in registry.reused if number in numbers and number not in found}
-        read = {number: converge.reused_document(self.git, registry, number, commit) for number, commit in reused.items()}
-        return {**found, **{number: document for number, document in read.items() if document is not None}}
+        return {number: landed.documents[number] for number in numbers if number in landed.documents}
 
     def removal(self, key: str, head: ledger.LedgerHead | None, number: int) -> Removal | None:
         registry, landed = self.state.registries.get(key), self.of(key)
@@ -1890,22 +1887,22 @@ class _Landings:
     def refusal(self, key: str, counter: int, number: int, granted: str | None = None) -> TesseraError:
         """Its `next:` puts the condition first, since nothing in the clone tells a number written by hand from a grant
         the Ledger lost: `tessr explain` says how to know, then what a record written by hand takes: the claim
-        (ADR-26.2.21); its number given back, where the act was granted that very one (`_given_back`); or `reused` where
-        the file is gone."""
+        (ADR-26.2.21); its number given back, where the act was granted that very one (`_given_back`); or its file
+        put back where it is gone."""
         registry, found = self.state.registries[key], self.of(key)
         entry, branch = registry.entry_id(number), self.state.default_ref
         if number not in found.stated and number not in found.removed:
             return self._held_since(registry, found, number)
         added = converge.added_by(self.git, self.index, self.state, registry, number, found.tip)
         if number in found.removed:
-            written = adoption.removed_ways(registry, number, found.removed[number], found.documents[number])
+            written = adoption.removed_ways(registry, number, found.documents[number])
         elif granted is not None:
             written = self._given_back(registry, found, number, granted)
         else:
             claimed = resolution.claim(self.git, self.index, replace(self.state, coordinate=found.tip), {key: {number}},
                                        [registry.path])
             written = f"if it is a record written by hand, claim it: {claimed}"
-        again = registry.entry_id(next(following(counter, registry.reused_numbers)))
+        again = registry.entry_id(next(following(counter, ())))
         return fail("E-ALLOC-LANDED", ledger.ledger_ref(key),
                     f"{entry} landed on {branch} at {added[:12]}, above the ledger's counter {counter}: it was written by "
                     f"hand, or the ledger lost its grant and {again} may be given already" if number > counter else
@@ -12062,7 +12059,7 @@ class Service:
 
     def declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None,
                          plan_only: bool, answers: list[str] | None = None, ended: str | None = None,
-                         recorded: list[str] | None = None, reused: list[str] | None = None,
+                         recorded: list[str] | None = None,
                          candidates: str | None = None) -> dict[str, Any]:
         """`tessr setup declare <path> [--key] [--prefix] [--title] [--plan] [--record]` (ADR-26.2.19): `init`'s draft for the
         folder `path`, relative to the repository root. It appends one directory registry at `path` to the working
@@ -12096,11 +12093,6 @@ class Service:
         no such number holds, or two given for one number (`_records`). Under `plan_only`, a number no `--record`
         answers is named with the command that answers it (`record_next`).
 
-        Before it asks or writes, it makes the history read of the Registry it declares (ADR-5.2, ADR-26.2.19,
-        `_declared_history`): a number the read finds given to two documents and no `reused` names refuses, with every
-        such number at once, under `plan_only` too. `reused`, the command line's `--reused`, each an id of the Registry
-        whatever its padding, writes `[registries.<key>.reused]` with the declaration.
-
         `candidates`, the command line's `--candidates` (ADR-5.2, ADR-26.2.19): `"named"` writes `candidates = "named"`
         in the storage table, `"numbered"`, the `y` to the question on the numbers that the names hold (`_names_taken`),
         writes `candidates = "numbered"`, and `"all"`, its `n`, writes no line; any other value is `E-CLI-USAGE`. Without it, the draft writes
@@ -12113,13 +12105,13 @@ class Service:
                        f"{declaring.rerun(path or ROOT, key, prefix, title)} --candidates {CANDIDATES_NAMED}")
         try:
             return self._declare_registry(path, key, prefix, title, plan_only, answers, ended,
-                                          recorded or [], reused or [], candidates)
+                                          recorded or [], candidates)
         except _Asking as exc:
             return {"ask": exc.to_json()}
 
     def _declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None, plan_only: bool,
                           answers: list[str] | None, ended: str | None,
-                          recorded: list[str], reused: list[str], candidates: str | None) -> dict[str, Any]:
+                          recorded: list[str], candidates: str | None) -> dict[str, Any]:
         self._declarable(path)
         single = path if path and clonefiles.is_file(self.worktree / path) else None
         if single is not None:
@@ -12188,8 +12180,7 @@ class Service:
         names = detect.NUMBERED_NAMES if candidates == CANDIDATES_NUMBERED else None
         records = {chosen: dict(self._records(given, drafted, recorded, names))}
         if candidates is None:
-            as_typed = (f"{declaring.typed(declaring.rerun(single or path, key, prefix, title), recorded)}"
-                        + "".join(f" --reused {operand(given)}" for given in reused))
+            as_typed = declaring.typed(declaring.rerun(single or path, key, prefix, title), recorded)
             names = self._names_taken(given, drafted, commit, records=records[chosen], ended=ended,
                                       rerun=f"to answer at a terminal: {as_typed}; to take the numbers: {as_typed} --candidates "
                                             f"{CANDIDATES_NUMBERED}; to take none: {as_typed} --candidates {CANDIDATES_ALL}")
@@ -12197,25 +12188,19 @@ class Service:
         proposed = self._worktree_state(text)
         _, reports = self._detection(proposed, [chosen], text, commit, records)
         command = declaring.typed(declaring.rerun(single or path, key, prefix, title), recorded)
-        given_reused = "".join(f" --reused {operand(given)}" for given in reused)
         typed_candidates = f" --candidates {candidates}" if candidates is not None else ""
-        as_run = f"{command}{given_reused}{typed_candidates}"
+        as_run = f"{command}{typed_candidates}"
         reports = [{**{name: value for name, value in _beside_numberings(report, numberings).items()
                        if name not in ("names", "no_entry")}, "duplicates": found["duplicates"],
                     **{name: found[name] for name in ("entry_folders", "names", "no_entry") if name in found},
                     **({"named_since": since} if since is not None else {}),
-                    **({"candidates_next": f"{command}{given_reused} --candidates {CANDIDATES_NAMED}"}
+                    **({"candidates_next": f"{command} --candidates {CANDIDATES_NAMED}"}
                        if "not_numbered" in report else {})}
                    for report, found in zip(reports, first)]
-        waived = self._declared_history(proposed.registries[chosen], commit, reused, command + typed_candidates)
-        table = f"\n[registries.{chosen}.reused]\n" + "".join(f'{number} = "{deleted}"\n' for number, deleted in waived) \
-            if waived else ""
-        if table:
-            self._worktree_state(text + table)
-        text, debt, grown = self._declare_debt(text, table, chosen, as_run, branch if not held else None)
-        dropped = self._debt_left_empty(text + table, branch if not held else None) \
+        text, debt, grown = self._declare_debt(text, chosen, as_run, branch if not held else None)
+        dropped = self._debt_left_empty(text, branch if not held else None) \
             if toml.loads(text).get("citations", {}).get("debt") else []
-        text = detect.drop_citation_entries(text, "debt", set(dropped)) + table
+        text = detect.drop_citation_entries(text, "debt", set(dropped))
         if not plan_only:
             if present:
                 self._write_configuration(raw, detect.with_ending(text, ending))
@@ -12243,44 +12228,6 @@ class Service:
         folders |= {found.path for found in declaring.discover(self._candidate_paths()) if found.path.startswith(below)
                     and (found.recognised is not None or found.numbered >= declaring.NUMBERED_LEAST)}
         return sorted(folders, key=lambda folder: folder.encode("utf-8", "surrogateescape"))
-
-    def _declared_history(self, registry: Registry, commit: str | None, reused: list[str],
-                          rerun: str) -> list[tuple[int, str]]:
-        """`setup declare`'s history read of the Registry it declares (ADR-5.2, ADR-26.2.19), from the default branch's
-        commit `commit` down to the horizon: each number of `reused` (ids of `registry` whatever their padding) with the
-        commit that deleted its earlier document, the last deletion the read finds, ascending. Refused `E-CLI-USAGE`,
-        before the read, for each `--reused` that is no id of the Registry, its `next:` the command as typed less each
-        of them (ADR-26.2.19); `E-HISTORY-REUSED` for a number the read gives to one document, its `next:` the command
-        as typed with `--reused` for exactly the numbers the read gives to two documents, ascending; and, when a number
-        given to two documents is left that `reused` does not name, with every `E-HISTORY-NUMBER` and the `history:`
-        line, each `next:` the command as typed with `--reused` for every such number, ascending."""
-        parsed = [(given, registry.id_number(re.sub(r"-0+(?=[0-9])", "-", given))) for given in reused]
-        foreign = [given for given, number in parsed if number is None]
-        if foreign:
-            kept = "".join(f" --reused {operand(given)}" for given, number in parsed if number is not None)
-            raise _single([Diagnostic("E-CLI-USAGE", "tessr setup declare --reused",
-                                      f"--reused takes an id of the registry {registry.key}", f"{registry.prefix}-<n>",
-                                      sent(given), f"{rerun}{kept}") for given in foreign])
-        numbers: dict[int, str] = {}
-        for given, number in parsed:
-            numbers.setdefault(number, given)
-        if commit is None:
-            conflicts: dict[int, tuple[str, str, str, str]] = {}
-        else:
-            conflicts = converge.stated_history(self.git, self.index, registry, commit, registry.horizon)["conflicts"]
-        needed = "".join(f" --reused {registry.entry_id(number)}" for number in sorted(conflicts))
-        refused = [Diagnostic("E-HISTORY-REUSED", given, f"the history read gives {number} to one document",
-                              "a number E-HISTORY-NUMBER names", given, f"{rerun}{needed}")
-                   for number, given in sorted(numbers.items()) if number not in conflicts]
-        if refused:
-            raise _single(refused)
-        left = {number: found for number, found in conflicts.items() if number not in numbers}
-        if left:
-            named = " ".join(f"--reused {registry.entry_id(number)}" for number in sorted({*numbers, *left}))
-            refusal = converge.history_refusal(self.git, registry, commit, left, registry.horizon)
-            findings = [replace(diag, next=f"{rerun} {named}") for diag in refusal.diagnostics]
-            raise TesseraError(findings if len(findings) > 1 else findings[0], refusal.extra)
-        return [(number, conflicts[number][1]) for number in sorted(numbers)]
 
     def declare_global(self, path: str, key: str | None, prefix: str | None, title: str | None, column: str | None,
                        plan_only: bool) -> dict[str, Any]:
@@ -12415,13 +12362,12 @@ class Service:
                    f"{declaration(path, '--global', '--column <header>')}; if it holds none: add a table whose header row is | Name | Aliases | Meaning | "
                    f"to {file_in_next(path)}")
 
-    def _declare_debt(self, text: str, table: str, key: str, command: str, drafting: str | None
+    def _declare_debt(self, text: str, key: str, command: str, drafting: str | None
                       ) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
         """`text`, the working tree's configuration with the declaration of `key`, with the debt it brings listed
         (`_kept_debt`), the record of it, and the growth of each file already debt; `text` as it is, with the stop's cause
-        (`wire.debt_unjudged`), `command` the run's as typed, when the check it would give cannot judge. `table`, the
-        `reused` table that the declaration writes after it, is judged with it and not appended, so that it stays last."""
-        found = self._declared_debt(text + table, key, drafting)
+        (`wire.debt_unjudged`), `command` the run's as typed, when the check it would give cannot judge."""
+        found = self._declared_debt(text, key, drafting)
         if isinstance(found, Diagnostic):
             return text, wire.debt_unjudged(found, command), []
         findings, unregistered, grown = found

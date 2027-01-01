@@ -1393,9 +1393,6 @@ def _parser() -> _Parser:
                                "names hold a number, each its document's; all: every markdown "
                                "file (the default, but for the root and a folder holding a numbering of its own)",
                           kind=CHOICE)
-    declared.add_argument("--reused", action="append", default=[], metavar="id",
-                          help="a number history gave to two documents, declared reused: read from the deletion of "
-                               "its earlier document", kind=NONE)
     moved = commands["setup horizon"]
     moved.add_argument("commit", help="the new horizon: a first-parent commit of the default branch, any revision git "
                                       "resolves", kind=REVISION)
@@ -2240,7 +2237,7 @@ def _declare_body(args: argparse.Namespace, worktree: Path, answers: list[str] |
     answers so far, None with no terminal (ADR-26.2.25.4), and `ended`, the question its input ended at."""
     return {"path": _path_from_cwd(args.path, worktree), "key": args.key, "prefix": args.prefix, "title": args.title,
             "plan": args.plan,
-            "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "candidates": args.candidates, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
+            "record": [_path_from_cwd(path, worktree) for path in args.record], "candidates": args.candidates, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
 
 
 def _detect_body(args: argparse.Namespace, answers: list[str] | None, ended: str | None = None) -> dict[str, Any]:

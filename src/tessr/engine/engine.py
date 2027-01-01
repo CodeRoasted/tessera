@@ -1307,7 +1307,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
             str(body.get("path", "")), _optional(body, "key"), _optional(body, "prefix"), _optional(body, "title"),
             body["plan"], None if body.get("answers") is None else [str(item) for item in body["answers"]],
             _optional(body, "ended"), [str(item) for item in body.get("record", [])],
-            [str(item) for item in body.get("reused", [])], _optional(body, "candidates"))),
+            _optional(body, "candidates"))),
     ("POST", "/v1/horizon"): lambda engine, body, door, build: lambda: engine.service.setup_horizon(
         str(body.get("commit", "")), body["plan"]),
     ("POST", "/v1/relink"): lambda engine, body, door, build: lambda: engine.service.relink(

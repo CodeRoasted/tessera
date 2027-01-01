@@ -576,7 +576,7 @@ class Allocator:
     def _taken_by(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> frozenset[int]:
         landed = self._landed(registry.key)
         return taken_numbers(self._names(registry.key), head.by_number() if head is not None else (), {
-            *registry.reused_numbers, *((*landed.removed, *landed.gone) if landed is not None else ())}, self.held(registry, head).by_number)
+            *((*landed.removed, *landed.gone) if landed is not None else ())}, self.held(registry, head).by_number)
 
     def _names(self, key: str) -> Files:
         """What the names hold in the storage of the Registry `key`, on the default branch and in the working tree."""
@@ -1264,7 +1264,7 @@ class Allocator:
         """`landed_refusal` of the next number of `head`, given to a document that states none."""
         registry = self.state.registries.get(key)
         return None if registry is None else self.landed_refusal(key, head, Given({
-            next(following(self.counter(registry, head), registry.reused_numbers)): ""}))
+            next(following(self.counter(registry, head), ())): ""}))
 
     def next_refused(self, keys: Iterable[str], heads: dict[str, str]) -> tuple[dict[str, str], dict[str, LandedAbove]]:
         """The heads a grant of the next number of each Ledger of `keys` goes on from, and the refusal of each it may not
@@ -1294,7 +1294,7 @@ class Allocator:
                 continue
             registry, head = self.state.registries[key], self._read_head(key, heads[key])
             counter, rows = self.counter(registry, head), _places(head.rows, landed.names)
-            kept = landed.gone | registry.reused_numbers
+            kept = landed.gone
             removed = landed.removed.keys() | kept
             if grants_stand(act.grants, act.files, landed.names, rows, counter, removed, kept, act.recorded):
                 continue
@@ -2151,12 +2151,12 @@ class Allocator:
 
     def unrecorded(self, head: ledger.LedgerHead, counter: int, given: Collection[int] = ()) -> list[ledger.Row]:
         """A removed row for each number up to `counter` that the default branch's history shows borne and gone, and that no row
-        of `head`, no `reused` line, no floor and none of `given` holds (ADR-2.2, *What was removed stays known*)."""
+        of `head`, no floor and none of `given` holds (ADR-2.2, *What was removed stays known*)."""
         landed, registry = self._landed(head.registry), self.state.registries.get(head.registry)
         if landed is None or registry is None or self.landings.cut() is not None:
             return []
         numbers = [number for number in sorted({*landed.removed, *landed.gone}) if number <= counter
-                   and head.row(number) is None and number not in registry.reused_numbers and number not in given]
+                   and head.row(number) is None and number not in given]
         if not numbers:
             return []
         floor = self.floor_counter(registry.prefix) or 0
@@ -2191,7 +2191,7 @@ class Allocator:
         files = {**names, **{row.locator: (READ, row.number) if row.number in claimed else _unread(names.get(row.locator))
                              for row in active}}
         rows = {**_places(head.rows, names if landed is not None else None), **dict.fromkeys(gone, ENDED)}
-        kept = ((landed.gone if landed is not None else frozenset()) | registry.reused_numbers) - rows.keys()
+        kept = (landed.gone if landed is not None else frozenset()) - rows.keys()
         removed = (landed.removed.keys() if landed is not None else frozenset()) - rows.keys() | kept
         recorded = {row.number: (found.locator, {row.locator: TEXT} if row.blob == found.blob else {})
                     for row in active if row.number in claimed and self.landings is not None

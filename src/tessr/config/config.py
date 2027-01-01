@@ -1030,11 +1030,6 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                         sem(REGISTRIES_FILE, _storage_path(key, name), "S5", f"`{name}` is set on a file storage",
                             "file_name, exclude, candidates and include on directory storages only", f"key `{name}`",
                             f"remove `{name}` from [registries.{key_in_next(key)}.storage]")
-                if "reused" in decl:
-                    sem(REGISTRIES_FILE, ("registries", key, "reused"), "S5",
-                        "a reused table is set on a file registry, whose rows have no history read",
-                        "reused on directory registries only", "a reused table",
-                        f"remove [registries.{key_in_next(key)}.reused]")
             elif isinstance(where.get("include"), list) and isinstance(where.get("exclude"), list):
                 patterns = tuple(pattern for pattern in where["exclude"]
                                  if isinstance(pattern, str) and wildmatch.check(pattern) is None)
@@ -1379,9 +1374,6 @@ class Registry:
     """The prefixes its ledger records and does not own while another ledger records them too (ADR-1.2), as the
     desired state read them: never its former prefixes, so a judgement reading the registry's ledger head leaves them
     out."""
-    reused: tuple[tuple[int, str], ...] = ()
-    """The numbers declared reused (`registries.<key>.reused`, ADR-5.2, RUL-199), ascending, each with the commit that
-    deleted its earlier document: the history read reads no commit at or behind that commit for that number alone."""
     horizon: str | None = field(default=None, compare=False)
     """The repository's horizon (`DesiredState.horizon`, ADR-6.2), the same for every Registry of one state, carried
     here so that every read of its Entries' history starts there; no part of the declaration, so no comparison of two
@@ -1393,11 +1385,6 @@ class Registry:
             return self
         return replace(self, former=former, template=self.template.template.bind(self.prefix, former),
                        form=self.form.reading(former) if self.form is not None else None)
-
-    @property
-    def reused_numbers(self) -> frozenset[int]:
-        """The numbers `reused` names: a document had each already, so a grant passes over them (ADR-2.2)."""
-        return frozenset(number for number, _ in self.reused)
 
     @property
     def prefixes(self) -> tuple[str, ...]:
@@ -1646,11 +1633,6 @@ class GlobalRegistry:
     """`global.cite_policy` (ADR-7.2), read for a token of its prefix alone: a name holds no number."""
     former: tuple[str, ...] = ()
     """The global registry's former prefixes (ADR-1.2), as a registry's."""
-
-    @property
-    def reused_numbers(self) -> frozenset[int]:
-        """None: a declaring row states no number, so none was a document's before."""
-        return frozenset()
 
     @property
     def prefixes(self) -> tuple[str, ...]:
@@ -1922,9 +1904,6 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
                                         decl.get("check_links", True), tuple(decl.get("names", ())),
                                         decl.get("description"), where.get("candidates", CANDIDATES_ALL),
                                         decl.get("cite_policy", RELAXED), tuple(where.get("include", ())))
-        if "reused" in decl:
-            registries[key] = replace(registries[key], reused=tuple(sorted(
-                (int(number), commit.lower()) for number, commit in decl["reused"].items())))
     horizon = reg.get("horizon", {}).get("start")
     if horizon is not None:
         registries = {key: replace(registry, horizon=horizon) for key, registry in registries.items()}

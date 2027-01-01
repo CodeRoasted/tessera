@@ -297,12 +297,12 @@ def start_refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dic
 
 def _unheld(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None], start: str | None,
             proposed: str) -> list[Diagnostic]:
-    """`E-HORIZON-REMOVED` of a move from `start` to `proposed` past the removal of a document whose number no row, no
-    `reused` line and no floor holds, and that no file of the default branch bears (ADR-6.2): one for all that the
+    """`E-HORIZON-REMOVED` of a move from `start` to `proposed` past the removal of a document whose number no row and
+    no floor holds, and that no file of the default branch bears (ADR-6.2): one for all that the
     Ledgers can record, and one for each number above its counter, with its own ways out."""
     if state.coordinate is None:
         return []
-    said = f"the horizon {proposed[:12]} passes the removal of {{}}, and no row and no reused line holds {{}}"
+    said = f"the horizon {proposed[:12]} passes the removal of {{}}, and no row holds {{}}"
     recorded, out = [], []
     base = ledger.FLOOR_PREFIX if state.local_mode else f"{ledger.FETCHED_FLOOR_PREFIX}{state.remote}/"
     floors = ledger.read_floors(git, git.refs(base), base).held
@@ -313,7 +313,7 @@ def _unheld(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
         floor = floors[registry.prefix].counter if registry.prefix in floors else 0
         standing = stated_at(git, index, state, registry, state.coordinate)
         for number, commit, gone in documents_gone(git, index, registry, proposed, start):
-            if number <= floor or head.row(number) is not None or number in standing or number in registry.reused_numbers:
+            if number <= floor or head.row(number) is not None or number in standing:
                 continue
             if number <= head.counter:
                 recorded.append(registry.entry_id(number))
@@ -321,7 +321,7 @@ def _unheld(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
                 entry = registry.entry_id(number)
                 out.append(Diagnostic("E-HORIZON-REMOVED", LOCATION, said.format(entry, "it"),
                                       "a horizon behind no removed number that nothing holds", entry,
-                                      removed_ways(registry, number, commit, gone), path=REGISTRIES_FILE))
+                                      removed_ways(registry, number, gone), path=REGISTRIES_FILE))
     if recorded:
         listed = ", ".join(recorded)
         out.insert(0, Diagnostic("E-HORIZON-REMOVED", LOCATION, said.format(listed, "it" if len(recorded) == 1 else "them"),

@@ -227,7 +227,7 @@ def _rules(state: DesiredState) -> str:
         "human.\n"
         "- When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: "
         "only the owner of these numbers answers.\n"
-        "- Before you write `candidates = \"numbered\"` or a line of `registries.<key>.reused`, or run `tessr relink`, ask "
+        "- Before you write `candidates = \"numbered\"` or run `tessr relink`, ask "
         "the human, even where a `next:` line prints it: each says for good whose a number is.\n"
         "\n"
         f"{_table(state)}"

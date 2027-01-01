@@ -3951,7 +3951,7 @@ class _Sections:
 def _declaration(registry: Registry) -> list[Any]:
     """What a declaration says of where its Entries are and of how their documents are read."""
     return [registry.key, registry.prefix, registry.former, registry.peers, registry.kind, registry.path,
-            registry.template.source, registry.exclude, registry.include, registry.candidates, registry.reused, registry.horizon,
+            registry.template.source, registry.exclude, registry.include, registry.candidates, registry.horizon,
             form_key(registry.form, registry.slugs, row=registry.is_file),
             registry.rows.key_text() if registry.rows is not None else None]
 

@@ -194,12 +194,10 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
     for the prefix (`cleared_counter`, ADR-13.2), which refuses no adoption, the highest adopted number and the highest
     removed one; the prefix recorded; and every row's grant day, the committer day of `base`, the default-branch
     commit the adoption reads from (UGD-17), or, while that branch has no commit, the day of the commit being made. A
-    history this clone lacks refuses `E-RESOLVE-SHALLOW`, never read as one that removed nothing; a number that history
-    gave two documents refuses `E-HISTORY-NUMBER` (RUL-159.4). `undo`, the way back from a purge of the registry this
+    history this clone lacks refuses `E-RESOLVE-SHALLOW`, never read as one that removed nothing. `undo`, the way back from a purge of the registry this
     clone can put back (ADR-34.2.6), is named first by a refusal of the floor."""
     adopted = scan_adoption(tree, registry, floor, undo)
-    removed = [row for row in (removed_rows(git, index, registry, base, {row.number for row in adopted}, start, floor,
-                                                       branch)
+    removed = [row for row in (removed_rows(git, index, registry, base, {row.number for row in adopted}, start, branch)
                                if base is not None else []) if floor is None or row.number > floor]
     rows = [*adopted, *removed]
     below = max([registry.counter_start - 1, *(held for held in (floor, cleared) if held is not None)])
@@ -247,7 +245,7 @@ reads from and the storage table that numbers it."""
 
 
 def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, held: set[int],
-                 start: str | None = None, floor: int | None = None, branch: str = "") -> list[ledger.Row]:
+                 start: str | None = None, branch: str = "") -> list[ledger.Row]:
     """The rows a directory registry's initial commit records removed (ADR-5.2): each number a file of `base`'s
     first-parent history down to the horizon `start` (`stated_history`) stated under the storage path, by the declaring
     template and `exclude`, and `held`, the numbers the adopted tree states, does not hold. Its locator is the last path
@@ -255,9 +253,7 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
     (`Row.removed_by`). A number `base` itself still states is removed by the adopted tree, a removal no commit holds
     yet: its locator and blob are `base`'s. A file registry records none: its history's rows would need every past
     version of its file parsed. In a clone whose history down to the horizon is shallow, or cut by info/grafts,
-    refuses `E-RESOLVE-SHALLOW`. A number above `floor` that history gave two documents across a gap
-    refuses `E-HISTORY-NUMBER`, whatever the adopted tree holds (RUL-159.4); one at or below it the floor already
-    refuses."""
+    refuses `E-RESOLVE-SHALLOW`."""
     if registry.is_file:
         return []
     reason = history_cut(git, base, start)
@@ -267,13 +263,6 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
                                          f"the numbers the history of {registry.path} removed,", reason))
     stated = stated_history(git, index, registry, base, start)
     _all_read(git, base, stated.get("unread", []), branch)
-    waived = [reused_error(registry, number, commit, stated["conflicts"].get(number))
-              for number, commit in sorted(stated["unwaived"].items())]
-    if waived:
-        raise TesseraError(waived if len(waived) > 1 else waived[0])
-    found = {number: held for number, held in sorted(stated["conflicts"].items()) if floor is None or number > floor}
-    if found:
-        raise history_refusal(git, registry, base, found, start)
     rows = [ledger.Row(number, ledger.REMOVED, registry.locator(path), blob, removed_by=commit)
             for number, (commit, path, blob) in sorted(stated["removed"].items()) if number not in held]
     pending = {number: path for number, path in sorted(stated["present"].items()) if number not in held}
@@ -307,14 +296,8 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     `present`, each number `base` states, with the first such path in byte order; `conflicts`, each number held by a
     document after a gap that is not the document it held before it (RUL-159.4), with the last path stating it before
     the gap, the commit that ended it, the first path stating it after, and the commit that began it, the last such gap
-    when there are several; `unwaived`, each number `registry.reused` names with a commit that is no first-parent
-    commit of `base`'s history after the horizon deleting a file that states it, with that commit, an entry at or behind
-    the horizon being read by nothing and refused by nothing (ADR-5.2); `documents`, as `removed`, the first document of
+    when there are several; `documents`, as `removed`, the first document of
     each number that no file of `base` states, under a name that `exclude` covers too.
-
-    A number `registry.reused` names with the commit D that deleted its earlier document is read from D on (RUL-199):
-    no commit at or behind D is looked at for it, its history starting after D as every number's does after the
-    horizon, from the files D's tree holds stating it.
 
     A number has a gap where a first-parent commit's tree holds no file stating it between two commits whose trees
     hold one. Across a gap, the document after it is the same document when the blob of the first path stating it
@@ -335,16 +318,12 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     if stored is not None:
         return stored
     held: dict[int, set[str]] = {}
-    cuts: dict[str, list[int]] = {}
-    for number, commit in registry.reused:
-        cuts.setdefault(commit, []).append(number)
-    unwaived: dict[int, str] = {}
     walk = ["log", "--first-parent", "--diff-merges=first-parent", "--root", "--reverse", "--no-renames",
             "--diff-filter=AD", "--name-status", "-z", "--format=%x01%H", base]
     began_with: list[str] = []
     if start is not None:
         if start != base and not git.is_ancestor(start, base):
-            return _stored(index, key, {}, {}, {}, {}, {})
+            return _stored(index, key, {}, {}, {}, {})
         listed = git.check("ls-tree", "-r", "-z", "--name-only", start, "--", registry.path).stdout
         began_with = [name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name]
         for path in began_with:
@@ -354,7 +333,7 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
         walk.append(f"^{start}")
     out = _name_status(git.check(*walk, "--", registry.path).stdout)
     bearing = replace(registry, exclude=())
-    first = _first_to_go(bearing, began_with, out, cuts)
+    first = _first_to_go(bearing, began_with, out)
     last: dict[int, tuple[str, str]] = {}
     returns: list[tuple[int, str, str, str, str]] = []
     for commit, changes in out:
@@ -378,16 +357,6 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
                 returns.append((number, path, gone, min(added[number], key=_path_bytes), commit))
         last.update((number, (commit, min(paths, key=_path_bytes))) for number, paths in deleted.items()
                     if not held[number])
-        for number in cuts.pop(commit, ()):
-            if number not in deleted and not any(status == "D" and _numbered(bearing, path) == number
-                                                 for status, path in changes):
-                unwaived[number] = commit
-                continue
-            last.pop(number, None)
-            returns = [found for found in returns if found[0] != number]
-    for commit, numbers in cuts.items():
-        if start is None or not (commit == start or git.is_ancestor(commit, start)):
-            unwaived.update((number, commit) for number in numbers)
     # A number no file of `base` states was emptied by its newest deletion: any later one would have emptied it again.
     gone = {number: found for number, found in last.items() if not held[number]}
     kept = {number: first.get(number, found) for number, found in gone.items()}
@@ -414,16 +383,14 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
         elif not same:
             conflicts[number] = (before, ended, after, began)
     if unread:
-        return {"removed": removed, "present": present, "conflicts": conflicts, "unwaived": unwaived,
+        return {"removed": removed, "present": present, "conflicts": conflicts,
                 "documents": documents, "unread": unread}
-    return _stored(index, key, removed, present, conflicts, unwaived, documents)
+    return _stored(index, key, removed, present, conflicts, documents)
 
 
-def _first_to_go(registry: Registry, files: Iterable[str], history: list[tuple[str, list[tuple[str, str]]]],
-                 cuts: Mapping[str, list[int]]) -> dict[int, tuple[str, str]]:
+def _first_to_go(registry: Registry, files: Iterable[str], history: list[tuple[str, list[tuple[str, str]]]]) -> dict[int, tuple[str, str]]:
     """The first document of each number that `registry` reads in `history`, begun with `files`, and that no file states at
-    its end: the commit that left it with none, and its path there. `cuts`, the numbers whose history starts after a commit
-    (`registries.<key>.reused`)."""
+    its end: the commit that left it with none, and its path there."""
     held: dict[int, set[str]] = {}
     for path in files:
         if (number := _numbered(registry, path)) is not None:
@@ -443,9 +410,6 @@ def _first_to_go(registry: Registry, files: Iterable[str], history: list[tuple[s
         for number, paths in deleted.items():
             if not held[number]:
                 first.setdefault(number, (commit, min(paths, key=_path_bytes)))
-        for number in cuts.get(commit, ()):
-            if number in deleted:
-                first.pop(number, None)
     return {number: found for number, found in first.items() if not held[number]}
 
 
@@ -521,21 +485,6 @@ def removed_rows_of(git: Git, index: DerivedIndex, registry: Registry, tip: str,
     return found
 
 
-def reused_document(git: Git, registry: Registry, number: int, commit: str) -> Removal | None:
-    """The document that stated `number` and that `commit`, which `registries.<key>.reused` names for it, deleted; None
-    where this clone lacks that commit."""
-    out = git.run("diff-tree", "-r", "-z", "--no-renames", "--diff-filter=D", "--name-only", f"{commit}^1", commit, "--",
-                  registry.path)
-    bearing = replace(registry, exclude=())
-    paths = [path for name in out.stdout.split(b"\0") if name
-             and _numbered(bearing, path := name.decode("utf-8", "surrogateescape")) == number] if out.returncode == 0 else []
-    if not paths:
-        return None
-    path = min(paths, key=_path_bytes)
-    spec = f"{commit}^1:{path}"
-    return Removal(commit, registry.locator(path), git.object_ids([spec])[spec][0])
-
-
 NAMES_KIND = "held-by-names"
 """The derived index's record of a directory registry's storage tree (`names_at`), keyed by its object and by what the
 declaration numbers its files with."""
@@ -604,8 +553,7 @@ def _history_key(registry: Registry, base: str, start: str | None, cut: str | No
     return {"base": base, "path": registry.path, "template": registry.template.source,
             "prefixes": list(registry.prefixes), "exclude": list(registry.exclude),
             **({"candidates": registry.candidates} if registry.candidates == CANDIDATES_NUMBERED else {}),
-            **({"start": start} if start is not None else {}), **({"cut": cut} if cut is not None else {}),
-            **({"reused": [[number, commit] for number, commit in registry.reused]} if registry.reused else {})}
+            **({"start": start} if start is not None else {}), **({"cut": cut} if cut is not None else {})}
 
 
 def _kept(index: DerivedIndex, key: dict[str, Any]) -> dict[str, dict[int, Any]] | None:
@@ -616,20 +564,18 @@ def _kept(index: DerivedIndex, key: dict[str, Any]) -> dict[str, dict[int, Any]]
     return {"documents": {int(number): tuple(found) for number, found in stored["documents"].items()},
             "removed": {int(number): tuple(found) for number, found in stored["removed"].items()},
             "present": {int(number): path for number, path in stored["present"].items()},
-            "conflicts": {int(number): tuple(found) for number, found in stored.get("conflicts", {}).items()},
-            "unwaived": {int(number): commit for number, commit in stored.get("unwaived", {}).items()}}
+            "conflicts": {int(number): tuple(found) for number, found in stored.get("conflicts", {}).items()}}
 
 
 def _stored(index: DerivedIndex, key: dict[str, Any], removed: dict[int, tuple[str, str, str]],
             present: dict[int, str], conflicts: dict[int, tuple[str, str, str, str]],
-            unwaived: dict[int, str], documents: dict[int, tuple[str, str, str]]) -> dict[str, dict[int, Any]]:
+            documents: dict[int, tuple[str, str, str]]) -> dict[str, dict[int, Any]]:
     """`stated_history`'s answer, kept in the derived index under `key`."""
     index.put(REMOVED_KIND, key, {"removed": {str(number): list(found) for number, found in sorted(removed.items())},
                                   "present": {str(number): path for number, path in sorted(present.items())},
                                   "conflicts": {str(number): list(found) for number, found in sorted(conflicts.items())},
-                                  "unwaived": {str(number): commit for number, commit in sorted(unwaived.items())},
                                   "documents": {str(number): list(found) for number, found in sorted(documents.items())}})
-    return {"removed": removed, "present": present, "conflicts": conflicts, "unwaived": unwaived, "documents": documents}
+    return {"removed": removed, "present": present, "conflicts": conflicts, "documents": documents}
 
 
 def _numbered(registry: Registry, path: str) -> int | None:
@@ -652,91 +598,6 @@ def _same_document(*sides: tuple[str, bytes, Callable[[], tuple[str, str] | None
         return len(read) == 2 and read[0] is not None and read[0] == read[1]
 
     return equal(canonical_body) or all(path.endswith(".md") for path, _, _ in sides) and equal(masked_form)
-
-
-def history_number_error(registry: Registry, number: int, found: tuple[str, str, str, str],
-                         start: str | None, days: dict[str, str]) -> Diagnostic:
-    """`E-HISTORY-NUMBER` (RUL-159.4, ADR-5.2): `number` was stated by one document until a commit deleted it, and by
-    another from a later commit, each commit with its committer's UTC day in `days`; its next step moves the horizon
-    past the deletion."""
-    before, ended, after, began = found
-    entry_id = registry.entry_id(number)
-    since = f"from {start[:12]}" if start is not None else "from the root"
-    return Diagnostic("E-HISTORY-NUMBER", entry_id,
-                      f"{before} stated {number} until commit {ended[:12]} of {days[ended]} deleted it, and {after}, "
-                      f"another document, states it from commit {began[:12]} of {days[began]}",
-                      f"one document per number in the history {since}", "two",
-                      f"move the horizon past the deletion: tessr setup horizon {ended}")
-
-
-@dataclass(frozen=True)
-class HistoryReport:
-    """What a history read found given to two documents (ADR-5.2, RUL-199): each number with its two paths, the commit
-    that deleted the first and the one that added the second, and each commit's committer day in UTC; the horizon that
-    clears them all, the newest of those deletions; `read`, the first-parent commits of the read's base after it, and
-    `commits`, the base's first-parent commits."""
-
-    registry: Registry
-    numbers: tuple[tuple[int, tuple[str, str, str, str]], ...]
-    days: dict[str, str]
-    horizon: str
-    read: int
-    commits: int
-
-    def line(self) -> str:
-        """The `history:` line printed after the findings (ADR-5.2)."""
-        count = len(self.numbers)
-        said = "1 number of {key} was" if count == 1 else f"{count} numbers of {{key}} were"
-        return (f"history: {said.format(key=self.registry.key)} given to two documents; the horizon that clears "
-                f"{'it' if count == 1 else 'them all'} is {self.horizon[:12]}, which leaves {self.read} of "
-                f"{self.commits} commits read: tessr setup horizon {self.horizon}")
-
-    def to_json(self) -> dict[str, Any]:
-        """The report as `--json` holds it under `history`."""
-        return {"numbers": [{"id": self.registry.entry_id(number), "paths": [before, after],
-                             "commits": [ended, began], "days": [self.days[ended], self.days[began]]}
-                            for number, (before, ended, after, began) in self.numbers],
-                "horizon": self.horizon, "read": self.read, "commits": self.commits}
-
-
-def history_report(git: Git, registry: Registry, base: str,
-                   conflicts: dict[int, tuple[str, str, str, str]]) -> HistoryReport:
-    """The report of `conflicts`, the numbers a history read of `base` found given to two documents (ADR-5.2): one git
-    process for the commits' days, then one count of `base`'s first-parent commits and one per deleting commit after
-    it, the horizon being the deletion with the fewest after it."""
-    commits = sorted({commit for _, ended, _, began in conflicts.values() for commit in (ended, began)})
-    stamps = git.check("show", "-s", "--format=%H %ct", *commits).text.split()
-    days = {stamps[at]: ledger.utc_day(ledger.committed_at(stamps[at + 1])) for at in range(0, len(stamps), 2)}
-    total = _first_parent_count(git, base)
-    after = {ended: _first_parent_count(git, f"{ended}..{base}") for ended in {found[1] for found in conflicts.values()}}
-    horizon = min(sorted(after), key=lambda commit: after[commit])
-    return HistoryReport(registry, tuple(sorted(conflicts.items())), days, horizon, after[horizon], total)
-
-
-def _first_parent_count(git: Git, revisions: str) -> int:
-    return int(git.check("rev-list", "--first-parent", "--count", revisions).text.strip())
-
-
-def history_refusal(git: Git, registry: Registry, base: str, conflicts: dict[int, tuple[str, str, str, str]],
-                    start: str | None) -> TesseraError:
-    """The refusal of a history read that found `conflicts` (ADR-5.2): one `E-HISTORY-NUMBER` per number, ascending,
-    the last followed by the `history:` line; the report under `history` beside the error."""
-    report = history_report(git, registry, base, conflicts)
-    findings = [history_number_error(registry, number, found, start, report.days) for number, found in report.numbers]
-    findings[-1] = replace(findings[-1], after=report.line())
-    return TesseraError(findings if len(findings) > 1 else findings[0], {"history": report.to_json()})
-
-
-def reused_error(registry: Registry, number: int, commit: str, found: tuple[str, str, str, str] | None) -> Diagnostic:
-    """`E-HISTORY-REUSED` (ADR-5.2): the reused table names for `number` a commit that is no first-parent commit
-    deleting a file that states it; its next names the deletion the read finds, `found`'s, else the entry's removal."""
-    where = f"registries.{registry.key}.reused.{number}"
-    remedy = (f'set {where} = "{found[1]}", the commit that deleted its earlier document' if found is not None else
-              f"remove {where}: the history read gives {number} to one document")
-    return Diagnostic("E-HISTORY-REUSED", f"{REGISTRIES_FILE}#{where}",
-                      f"{registry.entry_id(number)}: commit {commit[:12]} deletes no file that states {number}",
-                      "the commit that deleted the number's earlier document", commit[:12], remedy,
-                      path=REGISTRIES_FILE)
 
 
 def _path_bytes(path: str) -> bytes:
@@ -1247,21 +1108,29 @@ def _follows(registry: Registry, last: ledger.Row) -> str:
 
 def _way_out(registry: Registry, last: ledger.Row) -> str:
     """The way out where the number of `last` was written by mistake."""
-    return (f"if {last.number} was a mistake, land [registries.{key_in_next(registry.key)}.reused] {last.number} = "
-            f"{toml_in_next(last.removed_by, 'the commit named above')} in {REGISTRIES_FILE} first")
+    return f"if {last.number} was a mistake, move the horizon past it first: tessr setup horizon {last.removed_by}"
 
 
-def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str, said: list[tuple[Registry, ledger.Row]]) -> Waiting:
+def _given_twice(git: Git, index: DerivedIndex, registry: Registry, base: str, start: str | None) -> list[str]:
+    """A line for each number that the history gave to two documents: it means the one that has it at the adoption."""
+    if registry.is_file:
+        return []
+    return [f"{registry.entry_id(number)} was {before} until commit {ended[:12]}: from now on it is {after}"
+            for number, (before, ended, after, _) in sorted(stated_history(git, index, registry, base, start)["conflicts"].items())]
+
+
+def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str, said: list[tuple[Registry, ledger.Row]],
+              twice: list[str]) -> Waiting:
     """`E-ALLOC-ABSENT` for the missing ledgers `keys`, located at the first, and its question, unless another remote of
     the clone holds one, whose `next:` then brings the ledgers and leaves nothing to ask. `said`, each number that the
-    history alone bears (`_said_first`): its line comes before the question, with its way out, and the refusal carries both."""
+    history alone bears (`_said_first`), and `twice` (`_given_twice`): its line comes before the question, with its way out, and the refusal carries both."""
     where = "this clone" if state.local_mode else state.remote
     named = ", ".join(keys)
     refs = [ledger.ledger_ref(key) for key in keys]
     held = None if state.local_mode else holder_next(git, state, *refs)
     refused = fail("E-ALLOC-ABSENT", refs[0], f"{where} holds no ledger of {named}, and nothing here shows that these "
                    "numbers are new: ask the repository's owner", f"a ledger of {named} on {where}",
-                   "; ".join([f"no ref of {named} on {where}", *(_follows(registry, last) for registry, last in said)]),
+                   "; ".join([f"no ref of {named} on {where}", *twice, *(_follows(registry, last) for registry, last in said)]),
                    held or "".join(f"{_way_out(registry, last)}; " for registry, last in said) + f"if a ledger ever gave numbers of {named}: tessr explain E-ALLOC-ABSENT; if none did, the "
                            f"owner of these numbers starts one at a terminal: {asks}")
     if held is not None:
@@ -1271,8 +1140,8 @@ def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str, said: l
     return Waiting(refused, keys, visible(f"{where}{url} holds no ledger of {named}. Start their numbers {there}? Answer no in a "
                     "fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner "
                     "of these numbers answers: an agent stops and asks its user. [y/N]"),
-                   tuple(visible(line) for registry, last in said
-                         for line in (_follows(registry, last), f"next: {_way_out(registry, last)}")))
+                   tuple(visible(line) for line in (*twice, *(
+                       line for registry, last in said for line in (_follows(registry, last), f"next: {_way_out(registry, last)}")))))
 
 
 def _prefixes(state: DesiredState) -> dict[str, str]:
@@ -1315,7 +1184,7 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
             raise Waiting(absent_refusal(git, state, registry, evidences[key]), missing)
     waiting = [key for key in missing if key not in starting.word.typed | starting.word.answered]
     if waiting:
-        committed, said = CommitTree(git, DEFAULT, state.coordinate), []
+        committed, said, twice = CommitTree(git, DEFAULT, state.coordinate), [], []
         for registry in [state.registries[key] for key in waiting if key in state.registries]:
             floor = floors.get(registry.prefix)
             try:
@@ -1329,9 +1198,10 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
                 raise Waiting(refused, missing) from refused
             if (found := _said_first(registry, first)) is not None:
                 said.append(found)
+            twice += _given_twice(git, index, registry, state.coordinate, state.horizon)
         if not state.local_mode:
             allocator.confirm_default_branch()
-        raise _unworded(git, state, waiting, starting.asks(), said)
+        raise _unworded(git, state, waiting, starting.asks(), said, twice)
     return evidences
 
 

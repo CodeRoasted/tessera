@@ -197,8 +197,7 @@ CATALOG: dict[str, Code] = {
          "the Ledger lost grants, and that refusal's next: line repairs it; answered there, the number was written by "
          "hand. A record written by hand is claimed for good by tessr adopt, as the refusal's next: line plans it, and "
          "a mistake is taken out and that landed, its file listed in registries.<key>.storage.exclude, its row "
-         "corrected or removed in a Registry kept in one file, or, where the file is already gone, its number declared "
-         "in registries.<key>.reused, which keeps it from every other document, while a draft waits for none of this: "
+         "corrected or removed in a Registry kept in one file. A draft waits for none of this: "
          "tessr draft start."),
         "docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards"),
     "E-ALLOC-PUBLISH": Code(
@@ -1177,14 +1176,6 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         "A number of the Global registry is written outside markdown code, where a person reads a name by its name. Write the name in its place, or cite the entry of another Registry that succeeded it.",
         "docs/user-guide/012-names-and-glossaries.md#1-declaring-a-glossary"),
-    "E-HISTORY-NUMBER": Code(
-        EXIT_REFUSED,
-        "The first adoption's history read finds a number stated by one document, deleted, then stated by another, so the number would name two documents.",
-        "docs/user-guide-depth/020-errors-by-code.md"),
-    "E-HISTORY-REUSED": Code(
-        EXIT_REFUSED,
-        "A number declared reused names no deletion of its earlier document: the reused table's commit deletes no file stating it, or setup declare's --reused names a number the history read gives to one document.",
-        "docs/user-guide-depth/020-errors-by-code.md"),
     "E-CONVERGE-START": Code(
         EXIT_REFUSED,
         "The default branch's configuration declares an older horizon than a Ledger records, or none beside one.",
@@ -1195,7 +1186,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide/018-recovery-and-leaving.md#5-the-horizon"),
     "E-HORIZON-REMOVED": Code(
         EXIT_REFUSED,
-        "A move of the horizon passes the removal of a document whose number no row of the Ledger and no line of registries.<key>.reused holds, so nothing would show any more that the number was given.",
+        "A move of the horizon passes the removal of a document whose number no row of the Ledger holds, so nothing would show any more that the number was given.",
         "docs/user-guide/018-recovery-and-leaving.md#5-the-horizon"),
     "E-HORIZON-MIXED": Code(
         EXIT_REFUSED,
