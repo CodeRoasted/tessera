@@ -62,16 +62,6 @@ def test_ac406_a_word_nothing_defines_is_refused_on_standard_error_naming_the_he
     assert lines[-1] == "  next: list every word and code tessr explains: tessr explain", lines
 
 
-def test_ac30_the_meaning_of_e_entry_unregistered_says_a_number_is_given_for_good(world: World, tmp_path: Path) -> None:
-    """AC-30 (ADR-26.2.24.7): `tessr explain E-ENTRY-UNREGISTERED` prints a meaning whose last sentence reads `A file
-    that is no entry does not belong in the folder: move it out, since a number is given for good.`"""
-    code, out, _ = run(world, tmp_path, "explain", "E-ENTRY-UNREGISTERED")
-    lines = out.decode("utf-8").splitlines()
-    meaning = " ".join(line for line in lines[1:] if not line.startswith("see: "))
-    sentence = "A file that is no entry does not belong in the folder: move it out, since a number is given for good."
-    assert code == 0 and meaning.endswith(sentence), f"the meaning, its lines joined:\n{meaning}"
-
-
 def test_ac406_the_refusal_quotes_the_word_one_way(world: World, tmp_path: Path) -> None:
     """The word asked is quoted between double quotes in the message and in `found` alike, as E-BRIEF-TERM quotes its
     argument: `no word or code "form"`, then `found "form".`."""

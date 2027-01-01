@@ -44,6 +44,7 @@ from .ledger import recorded_removals as ledger_removals
 from .ledger import RELEASED as RELEASED  # re-exported: the citations package reads every entry state from here
 from . import moves as moving
 from .drafts import row_draft
+from . import moved_storage
 from .kept_places import MOST_NAMED, Retitled, SecondDocument, keep, landed_rows, says_number_alone
 from .recorded_documents import RecordedDocuments, recorded_documents
 from .shown import History, drafted_places
@@ -138,6 +139,8 @@ class Judgement:
     seconds: dict[str, SecondDocument] = field(default_factory=dict)
     """Each second document at a place that says only the number of its Entry, by member (ADR-5.2, *A place keeps its
     Entry's document*, `kept_places.keep`): unregistered, and its Entry has the state of an empty place."""
+    earlier: dict[int, moved_storage.Earlier] = field(default_factory=dict)
+    """Each Entry whose document a new storage path left where the Default branch bound it, by number (`moved_storage`)."""
     retitled: list[Retitled] = field(default_factory=list)
     """Each Entry that keeps its document under a title the branch changed, by number (`kept_places.keep`)."""
     emptied: frozenset[int] = frozenset()
@@ -367,6 +370,7 @@ def _judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, in
             absent.append(row)
     if head is not None and not head.projected and head.commit:
         judgement.index = index
+        absent += _at_earlier_places(git, index, judgement, default or landing_commit(tree)) if not tree.scope else []
         judgement.elsewhere = _given_elsewhere(git, judgement, default or landing_commit(tree))
         for number in judgement.elsewhere:
             judgement.entries[number] = EntryState(head.row(number), registry.entry_id(number), PENDING, None)
@@ -383,10 +387,13 @@ def _judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, in
             for row in absent:
                 judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), SHALLOW, None)
         else:
-            _follow(git, registry, rows, absent, tree, index, judgement)
+            _follow(git, registry, rows, absent, tree, index, judgement, default)
             if judgement.index is not None:
-                for number in _place_of_others(git, judgement, absent, default or landing_commit(tree)):
+                for number in _place_of_others(git, judgement, [row for row in absent if row.number not in judgement.earlier],
+                                               default or landing_commit(tree)):
                     judgement.entries[number] = EntryState(head.row(number), registry.entry_id(number), PENDING, None)
+    if judgement.earlier:
+        moved_storage.second_documents(git, judgement, judgement.earlier, default or landing_commit(tree))
     keep(git, index, judgement, default, _keys_reader(git, index), emptied)
     resolved = {entry.path for entry in judgement.entries.values() if entry.path is not None}
     judgement.unregistered = [path for path in judgement.candidates if path not in resolved]
@@ -397,6 +404,36 @@ def _judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, in
     _earlier_files(registry, judgement)
     _stated_pending(registry, judgement)
     return judgement
+
+
+def _at_earlier_places(git: Git, index: DerivedIndex, judgement: Judgement, default: str | None) -> list[Row]:
+    """The rows of the entries that a new storage path moved away from their document (`moved_storage.earlier`), taken from the
+    place that it gives them, but for each whose document stays, which is bound there. A Scope's store holds its tip alone,
+    so its history says nothing of one (ADR-33.2.4)."""
+    registry, recorded = judgement.registry, judgement.recorded
+    judgement.earlier = moved_storage.earlier(
+        git, index, judgement, default, lambda row, blob: _its_own(recorded, row, blob),
+        lambda path: first_line_number(registry, judgement.tree.shown(path)),
+        lambda path, tip: list(_ever_at(git, registry, [path], [tip])[path]))
+    gone = []
+    for number, was in judgement.earlier.items():
+        entry = judgement.entries.pop(number, None)
+        row = entry.row if entry is not None else judgement.head.row(number)
+        if was.path in judgement.tree.files(registry.path) and not _written_since(git, judgement, row, was.path, default):
+            judgement.entries[number] = EntryState(row, registry.entry_id(number), FOLLOWED, was.path, followed_from=was.path)
+        elif entry is not None:
+            gone.append(row)
+    return gone
+
+
+def _written_since(git: Git, judgement: Judgement, row: Row, path: str, default: str | None) -> bool:
+    """Whether the file at `path`, where the document of the active entry of `row` stood, was written once the Default branch
+    had deleted that document, and is another by its text and its title (ADR-5.2, *A place keeps its Entry's document*)."""
+    if default is None or row.state != ACTIVE or git.object_ids([f"{default}:{path}"])[f"{default}:{path}"] is not None:
+        return False
+    tree = judgement.tree
+    return not _its_own(judgement.recorded, row, tree.blobs([path])[path], lambda: tree.read(path), path) \
+        and bool(_ever_at(git, judgement.registry, [path], [default])[path])
 
 
 def landing_commit(tree: Tree) -> str | None:
@@ -964,10 +1001,10 @@ def _shielded(row: Row, entry_id: str) -> EntryState:
 
 
 def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Row], tree: Tree,
-            index: DerivedIndex, judgement: Judgement) -> None:
+            index: DerivedIndex, judgement: Judgement, default: str | None) -> None:
     """Each absent row followed by exact moves from its locator below the storage, or, across a relocation
     (UGD-7.1), from its locator below each former directory declaration, newest first: the first of those paths the
-    judged tree's history holds decides the row."""
+    judged tree's history holds decides the row, but where another document is written there since (`_written_since`)."""
     declarations, tracks = _tracks(git, registry, rows, absent, tree, index)
     shown = _drafted_files(git, registry, tree, judgement.head, absent, declarations, tracks)
     if any(own is not None for own in shown.values()):
@@ -979,12 +1016,16 @@ def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Ro
     said = {entry.path for entry in judgement.entries.values() if entry.state == RELINKED}  # a line is read before a move
     for row in absent:
         entry_id = registry.entry_id(row.number)
+        was = judgement.earlier.get(row.number)
         found = next(((declaration, tracks[declaration.repo_path(row.locator)]) for declaration in declarations
-                      if tracks[declaration.repo_path(row.locator)].seen), None)
+                      if tracks[declaration.repo_path(row.locator)].seen
+                      and (was is None or declaration.repo_path(row.locator) == was.path)), None)
         origin = None
         if found is None:
-            state, path = PENDING, None
-        elif found[1].current is not None and found[1].current in files and found[1].current not in said:
+            state, path = PENDING if was is None else UNBOUND, None
+        elif found[1].current is not None and found[1].current in files and found[1].current not in said \
+                and not (found[1].current == found[0].repo_path(row.locator)
+                         and _written_since(git, judgement, row, found[1].current, default)):
             state, path, origin = FOLLOWED, found[1].current, found[0].repo_path(row.locator)
         else:
             left_behind = found[0] is not registry

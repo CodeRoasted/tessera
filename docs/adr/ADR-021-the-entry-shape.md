@@ -94,9 +94,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   over its byte cap), `E-SHAPE-SECTIONS` (more direct child sections than `max_sections`), `E-SHAPE-COUNT`, each located, each
   naming the rule, what was expected and what was found. Like an unregistered candidate, a shape finding is
   refused in a staged tree and a commit and allowed in the working tree, so a draft is never red; the
-  shape is read with the configuration C2–C4 use, so a shape added or tightened is read from
-  the Judged tree and may land with the entries it governs, and any other change of a shape is judged by the one it
-  replaces (ADR-8.2).
+  shape is read with the tree's own configuration, so any change of a shape may land with the entries it governs, and one
+  that loosens is told (ADR-8.2).
 - **`mint` writes the skeleton**: after the heading it writes, in the declared order, one line per
   required field (a `granted` field filled, every other value empty) and one heading per required
   section, rendered through the form (a labelled section through the first heading label rule whose
@@ -105,8 +104,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **A staged rollout**: `shape.enforce = "all"` (the default) or `"new"`. Under `"new"`, the baseline B is the commit
   before the one that set it: the first parent of the oldest commit of the unbroken first-parent run, ending at the
   Desired state's commit, whose configuration declares `enforce = "new"` for the Registry (a root commit that declares
-  the Registry is its adoption, below). A Judged tree that adds a shape under `"new"`, read from the tree as a
-  tightening (ADR-8.2), has an empty run, and B is the Desired state's commit. **An adoption sets what is old**: when
+  the Registry is its adoption, below). A Judged tree that adds a shape under `"new"` has an empty run, and B is the Desired state's commit. **An adoption sets what is old**: when
   the run starts at the Registry's adoption commit A_K (ADR-6.2), the commit that declares the Registry and sets `"new"`
   together, B is A_K itself, so every Entry the first adoption adopts in place is grandfathered, a fresh snapshot's root
   commit included, where no earlier commit exists. A_K is derived, never stored, and a Judged tree that does not contain

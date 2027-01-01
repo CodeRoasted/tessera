@@ -8,6 +8,7 @@ import re
 
 import pytest
 
+from support.asked import no_record, told
 from support.exchanged import (ACTS, ENDS, EXCHANGE, HOMES, MOVES, SHIFT, SUBJECTS, Names, actions, answered, at,
                                exchanged, files, new_name, new_text, numbers, outright, own, refused, relink, relinks)
 
@@ -173,7 +174,7 @@ def test_an_entry_that_moves_on_from_its_landed_line_is_told_to_edit_that_line(w
     names.write("fourth", names.text("fourth").split("\n")[0] + "\n\nEvery line of it written again.\n")
     names.git("add", "-A")
     choice = names.lines()[UNREGISTERED, at("fourth")]
-    assert choice == f"if it is that entry: {LINE}; if it is a new document: tessr adopt {at('fourth')} --plan"
+    assert choice == f"if it is that entry: {LINE}; if it is a new document: tessr adopt {at('fourth')} --plan" + no_record("adr", "fourth.md")
     names.untyped(6)
     names.run(relink(6, "fourth"))
     ends = own(_5="old", _6="fourth")
@@ -224,7 +225,7 @@ def test_a_shift_landed_after_a_retirement_puts_the_name_back_then_offers_the_do
     back = f"git mv {at('other')} {at('old')}"
     assert names.lines("default").get((UNBOUND, at("other"))) == back
     names.run(back)
-    assert relink(6, "third") in " ".join(names.lines().values())
+    assert relink(6, "third") in dict(told(names.answer()))[at("third")]
     assert names.wrong_offers() == []
     names.run(relink(6, "third"))
     assert (names.errors(), names.ends(6)) == ([], own(_6="third"))

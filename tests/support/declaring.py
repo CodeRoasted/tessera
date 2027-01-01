@@ -48,6 +48,10 @@ def project(world, tmp_path: Path, remote: bool, configured: bool) -> Path:
     return repo
 
 
+TELLS = "tessr: notice[unregistered]: "
+"""The notice that the commit hook prints in the middle of a route, which has its own line for the same documents."""
+
+
 class Reader:
     """Who follows a `next:` in `repo`; `squash`, how what it says to land is landed."""
 
@@ -95,8 +99,9 @@ class Reader:
                 steps += 1
                 assert steps <= STEPS, "the route does not end:\n" + "\n".join(self.told)
                 ran = self.sh(command)
-                printed = [text.strip()[len("next: "):] for text in (ran.stdout + "\n" + ran.stderr).splitlines()
-                           if text.strip().startswith("next: ") and AGENTS not in text]
+                said = (ran.stdout + "\n" + ran.stderr).splitlines()
+                printed = [text.strip()[len("next: "):] for before, text in zip(["", *said], said)
+                           if text.strip().startswith("next: ") and AGENTS not in text and not before.startswith(TELLS)]
                 if ran.returncode != 0:
                     assert "error[E-DECLARE-KNOWN]" in ran.stderr, "a command of the route fails:\n" + "\n".join(self.told)
                     waiting = []

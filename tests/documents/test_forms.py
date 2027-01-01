@@ -255,16 +255,85 @@ def test_ac49_no_migrate_under_a_working_tree_that_fails_validate(world):
     assert found == [("E-FORM-LABEL", DEC_MISSING, 'write the label as the syntax named above (token) in this heading')], found
 
 
-def test_ac49_no_migrate_beside_another_configuration_change(world):
-    """AC-49: the form change staged with `project.name` changed too is refused `E-CHECK-FORM`, and no `next:` holds
-    `tessr registry migrate`."""
+def label_errors(world, repo) -> tuple[int, list[tuple[str, str, str]]]:
+    """The exit of `check --tree staged`, and the code, location and `next:` of each of its findings."""
+    run = world.tessr(repo, "check", "--tree", "staged", "--json")
+    return run.code, [(error["code"], error["location"], error["next"]) for error in run.json()["errors"]]
+
+
+def test_ac49_migrate_beside_a_change_outside_the_registry(world):
+    """AC-49: the form change staged with `project.name` changed too, which is outside that Registry: the heading with
+    no label is refused `E-FORM-LABEL`, its `next:` the migration, which ends it."""
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": DEC_1}, adopt=("docs/dec",))
     world.write_config(repo, FORMS_REGISTRIES.replace('name = "forms"', 'name = "renamed"') + DEC_ANCHORED, remote="")
     world.git(repo, "add", ".tessera/registries.toml")
-    run = world.tessr(repo, "check", "--tree", "staged", "--json")
-    found = [(error["code"], error["next"]) for error in run.json().get("errors", [])]
-    assert (run.code, [code for code, _ in found]) == (1, ["E-CHECK-FORM"]), run.out
-    assert not [next_line for _, next_line in found if "tessr registry migrate" in next_line], found
+    assert label_errors(world, repo) == (1, [("E-FORM-LABEL", DEC_MISSING, MIGRATE_NEXT)])
+    migrated = world.tessr(repo, *MIGRATE_NEXT.split()[1:])
+    assert migrated.code == 0, migrated.out + migrated.err
+    world.git(repo, "add", "-A")
+    assert label_errors(world, repo) == (0, [])
+
+
+LABEL_BY_HAND = "write the label as the syntax named above (token) in this heading"
+"""The `next:` of a missing label where the migration refuses the Registry (AC-49)."""
+DEC_2 = "# DEC-2 — Cache reads\n\nReads follow the store.\n"
+TEMPLATE = 'path = "docs/dec"\nfile_name = "D{n}.md"'
+
+
+@pytest.mark.parametrize("files, old, new, written, relinked", [
+    ({"docs/dec/DEC-1.md": DEC_1}, 'prefix = "DEC"', 'prefix = "MON"',
+     {"docs/dec/DEC-1.md": ("docs/dec/DEC-1.md", DEC_1.replace("DEC-1", "MON-1"))}, []),
+    ({"docs/dec/DEC-1.md": DEC_1}, 'path = "docs/dec"', 'path = "docs/records"',
+     {"docs/dec/DEC-1.md": ("docs/records/DEC-1.md", DEC_1)}, []),
+    ({"docs/dec/DEC-1.md": DEC_1, "docs/dec/DEC-2.md": DEC_2}, 'path = "docs/dec"', TEMPLATE,
+     {"docs/dec/DEC-1.md": ("docs/dec/D1.md", DEC_1), "docs/dec/DEC-2.md": ("docs/dec/D2.md", DEC_2 + "More.\n")},
+     ["tessr relink DEC-1 docs/dec/D1.md", "tessr relink DEC-2 docs/dec/D2.md"]),
+    ({"docs/dec/DEC-1.md": DEC_1}, None, None, {"docs/dec/notes.md": (None, "# Notes\n")}, []),
+], ids=["prefix", "path", "file_name-beside-an-edited-document", "landed-file-with-no-number"])
+def test_ac49_the_label_is_written_by_hand_where_the_migration_refuses_the_registry(
+        world, tmp_path, files, old, new, written, relinked):
+    """AC-49: `tessr registry migrate dec` is refused `E-MIGRATE-STATE`, so the missing label's `next:` is the line that
+    writes it. Each `next:` followed in turn, the commit of the whole change passes the hook, and the default branch,
+    which that commit lands on, exits 0."""
+    from support.check import shim
+
+    repo = local_repo_with(world, files, adopt=("docs/dec",))
+    registries = FORMS_REGISTRIES
+    for path, (target, text) in written.items():
+        if target is None:
+            write_lf(repo / path, text)
+            world.commit_all(repo, f"{path}, with no number")
+        elif target != path:
+            (repo / target).parent.mkdir(exist_ok=True)
+            world.git(repo, "mv", path, target)
+        write_lf(repo / (target or path), text)
+    if old is not None:
+        assert registries.count(old) == 1
+        registries = registries.replace(old, new)
+    assert world.tessr(repo, "setup", "hooks").code == 0
+    world.write_config(repo, registries + DEC_ANCHORED, remote="")
+    world.git(repo, "add", "-A")
+    migrated = world.tessr(repo, "registry", "migrate", "dec", "--json")
+    assert (migrated.code, migrated.error()["code"]) == (1, "E-MIGRATE-STATE"), migrated.out
+    _, found = label_errors(world, repo)
+    labels = [(location, line) for code, location, line in found if code == "E-FORM-LABEL"]
+    document = written.get("docs/dec/DEC-1.md", ("docs/dec/DEC-1.md",))[0]
+    assert labels == [(f"{document}:3:4", LABEL_BY_HAND)], found
+    text = (repo / document).read_text("utf-8")
+    write_lf(repo / document, text.replace("## Context\n", "## Context {#context}\n"))
+    world.git(repo, "add", "-A")
+    _, found = label_errors(world, repo)
+    assert [line for code, _, line in found if code == "E-ENTRY-UNREGISTERED"] == relinked, found
+    for line in relinked:
+        ran = world.tessr(repo, *line.split()[1:])
+        assert ran.code == 0, ran.out + ran.err
+    world.git(repo, "add", "-A")
+    assert label_errors(world, repo) == (0, [])
+    landed = run_bounded(["git", "commit", "-q", "-m", "The whole change"], cwd=repo,
+                         env={**world.env, **shim(tmp_path)}, capture_output=True, encoding="utf-8")
+    assert landed.returncode == 0, landed.stdout + landed.stderr
+    default = world.tessr(repo, "check", "--tree", "default")
+    assert default.code == 0, default.out + default.err
 
 
 # -- AC-49: the order of commits under a form change ---------------------------------------------------------------

@@ -215,10 +215,11 @@ counter_start = 1
 kind = "directory"
 path = "docs/dec"
 """
-NOTES, BROUGHT = "docs/dec/notes.md", "docs/dec/brought.md"
-CHANGED = 'path = "docs/dec"\nexclude = ["draft.md"]\n'
-ALONE = "land the change to registries.dec.storage alone"
-ADOPT = f"{ALONE} first, then adopt again: "
+NOTES, BROUGHT, NEW = "docs/dec/notes.md", "docs/dec/brought.md", "docs/dec/new.md"
+CHANGED = 'path = "docs/dec"\nfile_name = "DEC-{n:03}-{title}.md"\n'
+WAITS = f"if it is a record of dec, land the change of registries.dec.storage without {NEW}, then add it back: "
+KEPT_OUT = ('; if it is not: add exclude = ["new.md"] under [registries.dec.storage] in .tessera/registries.toml, in the '
+            'same commit')
 
 
 def changed_storage(world, repo) -> None:
@@ -246,13 +247,15 @@ def at_the_hook(world, tmp_path, repo, *words: str):
     return run_bounded(["git", *words], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True, encoding="utf-8")
 
 
-def test_a_storage_change_beside_a_staged_file_is_split_in_words_and_publishes_nothing(world, tmp_path):
-    # refs: AC-345, ADR-8.2, ADR-26.2.24.2
+def test_an_adoption_that_waits_for_a_storage_change_is_put_in_words_and_publishes_nothing(world, tmp_path):
+    # refs: AC-685, ADR-26.2.24.2, ADR-26.2.24.7
     at = Scene(world, tmp_path, with_notes(world, remote=True))
     changed_storage(world, at.repo)
+    write_lf(at.repo / NEW, "# New\n\nNo number.\n")
+    world.git(at.repo, "add", NEW)
     held, stood = at.state(), world.git(at.repo, "rev-parse", "HEAD")
     line = after_error(at.tessr("check", "--tree", "staged"), "E-ENTRY-UNREGISTERED")
-    assert line == f"{ADOPT}git fetch origin && tessr adopt {NOTES} --plan", line
+    assert line == f"{WAITS}git fetch origin && tessr adopt {NEW} --plan{KEPT_OUT}", line
     for command in commands(line):
         at.run(command)
     assert world.git(at.repo, "rev-parse", "HEAD") == stood and at.state() == held, at.story()
@@ -285,8 +288,9 @@ def no_way_that_loses(line: str) -> None:
     assert "git commit" not in line and "git restore" not in line and "finish" not in line, line
 
 
-def test_a_merge_refused_for_a_storage_change_is_finished_and_keeps_the_document_it_brought(world, tmp_path):
-    # refs: AC-345, ADR-8.2, ADR-26.2.24.2
+def test_a_merge_refused_beside_a_storage_change_is_finished_and_keeps_the_document_it_brought(world, tmp_path):
+    # refs: AC-683, AC-685, ADR-8.2, ADR-26.2.24.2
+    """What the merge brings is told; the document that the change adds is refused, and its exclusion ends the merge."""
     git, repo = world.git, with_notes(world)
     git(repo, "switch", "-q", "-c", "side")
     write_lf(repo / "side.md", "# Side\n")
@@ -299,20 +303,20 @@ def test_a_merge_refused_for_a_storage_change_is_finished_and_keeps_the_document
     ok(world.tessr(repo, "setup", "hooks"), "setup hooks")
     git(repo, "merge", "-q", "--no-commit", "--no-ff", "main")
     changed_storage(world, repo)
+    write_lf(repo / NEW, "# New\n\nNo number.\n")
+    git(repo, "add", NEW)
     said = at_the_hook(world, tmp_path, repo, "commit", "--no-edit")
-    lines = {text.strip() for text in (said.stdout + said.stderr).splitlines() if text.strip().startswith("next: ")}
-    assert said.returncode != 0 and "error[E-ENTRY-UNREGISTERED]" in said.stdout + said.stderr, said.stdout + said.stderr
-    for line in lines:
-        no_way_that_loses(line)
-        assert line.startswith(f"next: {ADOPT}tessr adopt {BROUGHT} "), line
-        for command in commands(line.removeprefix("next: ")):
-            run_bounded(["sh", "-c", command], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True)
-    owner = world.root / "main-tree"
-    git(repo, "worktree", "add", "-q", str(owner), "main")
-    world.clones.append(owner)
-    ok(world.tessr(owner, "adopt", BROUGHT), "adopt")
+    line = after_error(world.tessr(repo, "check", "--tree", "staged"), "E-ENTRY-UNREGISTERED")
+    assert said.returncode != 0 and f"next: {line}\n" in said.stdout + said.stderr, said.stdout + said.stderr
+    no_way_that_loses(line)
+    assert line == f"{WAITS}tessr adopt {NEW} --plan{KEPT_OUT}", line
+    for command in commands(line):
+        run_bounded(["sh", "-c", command], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace(CHANGED, CHANGED + 'exclude = ["new.md"]\n'))
+    git(repo, "add", CONFIG)
     ended = at_the_hook(world, tmp_path, repo, "commit", "--no-edit")
     assert ended.returncode == 0, ended.stdout + ended.stderr
+    assert f"2 files of dec have no number: {BROUGHT}, {NOTES}\n" in ended.stdout + ended.stderr
     assert git(repo, "show", f"HEAD:{BROUGHT}").startswith("# Brought") and (repo / BROUGHT).is_file()
     assert git(repo, "rev-list", "--parents", "-n", "1", "HEAD").count(" ") == 2 and not git(repo, "status", "--porcelain")
 

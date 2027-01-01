@@ -10,6 +10,7 @@ from collections.abc import Callable
 
 import pytest
 
+from support.asked import question
 from support.exchanged import (EXCHANGE, HOMES, REGISTRIES, SUBJECTS, UNTITLED, Names, answered, at, document,
                                new_text, relink, title_of)
 
@@ -29,12 +30,12 @@ path = "docs/notes"
 
 
 def unregistered(path: str, registry: str = "adr") -> dict:
-    """The finding of a new document: its message, and its adoption's plan as its `next:`."""
+    """The finding of a new document: its message, and its question as its `next:`."""
     return {"code": "E-ENTRY-UNREGISTERED", "location": path,
             "message": f"the file is a candidate of registry {registry} and no ledger row resolves to it; adopting it "
                        "gives it a number for good",
             "expected": "every candidate an entry", "found": "an unregistered file",
-            "next": f"tessr adopt {path} --plan"}
+            "next": question(registry, path, path.rsplit("/", 1)[1])}
 
 
 def subjects(names: Names, tree: str) -> dict[str, tuple[str, str]]:

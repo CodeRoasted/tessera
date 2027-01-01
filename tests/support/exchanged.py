@@ -14,6 +14,7 @@ import shlex
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from support.asked import question
 from support.check import shim
 from support.scratch import VIEW
 from support.world import World, local_repo_with, run_bounded, write_lf
@@ -90,6 +91,16 @@ def relink(number: int, name: str) -> str:
 
 def plan(name: str) -> str:
     return f"tessr adopt {at(name)} --plan"
+
+
+def item_of(name: str) -> str:
+    """The item of `registries.adr.storage.exclude` that takes the file of `name` alone."""
+    return at(name).removeprefix(f"{FOLDER}/")
+
+
+def unnumbered(name: str) -> str:
+    """The line of `name`, which nothing shows to be an Entry's document: a question (ADR-26.2.24.7)."""
+    return question("adr", at(name), item_of(name))
 
 
 def beside(number: int, held: str | None, name: str) -> str:

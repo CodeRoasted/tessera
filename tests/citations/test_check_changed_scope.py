@@ -215,51 +215,20 @@ def test_ac294_a_commit_outside_every_registry_reads_no_grandfathering_history(w
     assert judged["entries"] == [], judged["entries"]
 
 
-LOOSE = REGISTRIES + """
-[registries.adr.shape]
-
-[[registries.adr.shape.fields]]
-name = "Owner"
-required = false
-
-[[registries.adr.shape.fields]]
-name = "Size"
-required = false
-"""
-HELD = LOOSE.replace('name = "Owner"\nrequired = false\n', 'name = "Owner"\n') \
-    .replace('\n[[registries.adr.shape.fields]]\nname = "Size"\nrequired = false\n', "")
-NOTICE = ("tessr: notice[shape]: this change edits registries.adr.shape; read from the default branch until it lands, "
-          "then it refuses REC-1, REC-2")
-
-
-@pytest.mark.parametrize("touched", [None, REC_2, README], ids=["configuration-alone", "an-entry", "outside"])
-def test_ac294_a_held_shapes_notice_lists_the_same_entries_whatever_the_commit_changes(world, touched):
-    repo = local_repo_with(world, {path: FILES[path] for path in (REC_1, REC_2, README)}, registries=LOOSE,
-                           name="held")
-    world.git(repo, "checkout", "-q", "-b", "edit")
-    world.write_config(repo, HELD, remote="")
-    if touched is not None:
-        edit(repo, touched, FILES[touched] + "Edited.\n")
-    world.git(repo, "add", "-A")
-    hooked = world.tessr(repo, "system", "pre-commit")
-    notices = [line for line in hooked.out.splitlines() if "notice[shape]" in line]
-    assert (hooked.code, notices) == (0, [NOTICE]), hooked.out + hooked.err
-
-
 REQUIRED_STATUS = CONFIGURATION.replace('name = "Owner"\n\n[registries.tasks]',
                                         'name = "Owner"\n\n[[registries.adr.shape.fields]]\nname = "Status"\n\n'
                                         '[registries.tasks]')
 TIGHTENINGS = [
-    pytest.param(CONFIGURATION, REQUIRED_STATUS, "registries.adr.shape", id="a-required-field-added"),
+    pytest.param(CONFIGURATION, REQUIRED_STATUS, "changes registries.adr.shape", id="a-required-field-added"),
     pytest.param(CONFIGURATION.replace('title = "Decisions"\n', 'title = "Decisions"\ncheck_links = false\n'),
-                 CONFIGURATION, "registries.adr.check_links", id="check-links-false-removed"),
+                 CONFIGURATION, "changes registries.adr.check_links", id="check-links-false-removed"),
     pytest.param(CONFIGURATION, CONFIGURATION.replace('history = ["docs/history/**"]', "history = []"),
-                 "citations.history", id="a-record-pattern-removed"),
+                 "changes citations.history", id="a-record-pattern-removed"),
 ]
 
 
-@pytest.mark.parametrize("before,after,key", TIGHTENINGS)
-def test_ac294_a_tightening_read_from_the_tree_is_judged_by_the_full_check(world, before, after, key):
+@pytest.mark.parametrize("before,after,named", TIGHTENINGS)
+def test_ac294_a_tightening_read_from_the_tree_is_judged_by_the_full_check(world, before, after, named, request):
     repo = scope_repo(world, "tightened", before)
     edit(repo, REC_1, FILES[REC_1] + "A [link](missing.md).\n")
     world.commit_all(repo, "a link that lands nowhere")
@@ -273,16 +242,15 @@ def test_ac294_a_tightening_read_from_the_tree_is_judged_by_the_full_check(world
     world.git(repo, "add", "-A")
     full = checked(world, repo)
     changed = checked(world, repo, "--changed")
-    assert full.json()["configuration"]["tightened"] == [key], full.out
     expected = [error for error in full.json()["errors"] if given(error) not in before_it]
     assert (changed.code, changed.json()["errors"]) == (1, expected), \
         f"--changed under a tightening is not the full check less HEAD's findings:\n--changed: {changed.out}\n" \
         f"full: {full.out}"
     text = world.tessr(repo, "check", "--tree", "staged", "--changed", "--verbose")
     stamp = [line for line in text.out.splitlines() if line.startswith("configuration:")]
-    assert len(stamp) == 1 and stamp[0].endswith(f"; tightened by the staged tree: {key}"), text.out
-    gained = {"registries.adr.shape": ("E-SHAPE-FIELD", "Status"), "registries.adr.check_links": ("E-LINK-TARGET", ""),
-              "citations.history": ("E-CITE-UNKNOWN", "")}[key]
+    assert stamp == [f"configuration: staged ({named})"], text.out
+    gained = {"a-required-field-added": ("E-SHAPE-FIELD", "Status"), "check-links-false-removed": ("E-LINK-TARGET", ""),
+              "a-record-pattern-removed": ("E-CITE-UNKNOWN", "")}[request.node.callspec.id]
     assert any(error["code"] == gained[0] and gained[1] in error["message"] + error["expected"]
                for error in changed.json()["errors"]), f"the tightening's own finding is missing: {changed.out}"
 

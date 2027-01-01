@@ -448,21 +448,6 @@ def test_a_branch_that_answers_a_question_of_main_ends_it_once_merged(world):
     assert codes(world, repo) == {"DEC-1.a": "E-CITE-IDENTITY"}
 
 
-def test_an_answer_does_not_count_where_the_merge_holds_the_new_title_twice(world):
-    # refs: AC-56, AC-57
-    repo = cited(world, anchored(("One", "a", "Text one."), ("Two", "b", "Text two.")), "DEC-1.a", registries=PLAIN)
-    world.git(repo, "switch", "-q", "-c", "topic")
-    changed(world, repo, anchored(("Uno", "a", "Text one."), ("Two", "b", "Text two.")), "retitle")
-    confirm(world, repo, "DEC-1.a")
-    world.commit_all(repo, "answer")
-    assert codes(world, repo) == {}
-    world.git(repo, "switch", "-q", "main")
-    changed(world, repo, anchored(("One", "a", "Text one."), ("Two", "b", "Text two."), ("Uno", "c", "Of another.")), "a namesake")
-    assert codes(world, repo) == {}
-    world.git(repo, "merge", "-q", "--no-ff", "--no-verify", "-m", "land", "topic")
-    assert codes(world, repo) == {"DEC-1.a": "E-CITE-IDENTITY"}
-
-
 @pytest.mark.parametrize(("ours", "theirs", "merged"), [("xAL", "xLB", "xALLB"), ("xL", "xL", "xL")], ids=["twice", "once"])
 def test_git_s_union_keeps_a_line_of_both_sides_once_or_twice(tmp_path, ours, theirs, merged):
     # refs: AC-57

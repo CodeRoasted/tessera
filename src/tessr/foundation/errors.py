@@ -98,12 +98,6 @@ CATALOG: dict[str, Code] = {
          "A file's name is not portable to every OS, or collides with another tracked path of its storage "
          "once case and Unicode normalisation are folded."),
         "docs/user-guide-depth/016-changing-a-registry-in-depth.md#1-file-names-templates-slugs-and-portable-names"),
-    "E-DETECT-MIXED": Code(
-        EXIT_REFUSED,
-        (
-         "tessr setup detect would add its proposal to a configuration change that has not landed, making "
-         "a mixed change check refuses. Nothing is written; land the change in flight first."),
-        "docs/user-guide/015-configuration.md#1-changing-it"),
     "E-DECLARE-PATH": Code(
         EXIT_REFUSED,
         (
@@ -126,12 +120,6 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "tessr setup declare names a folder that a Registry of the working tree is already declared at."),
-        "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
-    "E-DECLARE-MIXED": Code(
-        EXIT_REFUSED,
-        (
-         "tessr setup declare would add a Registry while the working tree's configuration already differs "
-         "from the default branch's by more than the registries it adds. Land that change first."),
         "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
     "E-DECLARE-ASK": Code(
         EXIT_REFUSED,
@@ -724,8 +712,8 @@ CATALOG: dict[str, Code] = {
     "E-RENUMBER-SOURCE": Code(
         EXIT_REFUSED,
         (
-         "In tessr fix renumber, no Citation is refused for a line of descent broken at a source, or a source is a "
-         "released id whose last document the target is not."),
+         "In tessr fix renumber, no Citation is refused for a line of descent broken at a source, or two questions are "
+         "asked there, or a source is a released id whose last document the target is not."),
         "docs/user-guide/008-citing.md#4-when-a-cited-heading-is-reworded-or-moved"),
     "E-READDRESS-TARGET": Code(
         EXIT_REFUSED,
@@ -759,7 +747,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "In tessr fix confirm, an Address does not resolve in the working tree, or no Citation is "
-         "refused for a line of descent broken there or for a history the build cannot read."),
+         "refused for a line of descent broken there or for a history the build cannot read, or another section has "
+         "its title, or two questions are asked there."),
         "docs/user-guide/008-citing.md#4-when-a-cited-heading-is-reworded-or-moved"),
     "E-GIT-VERSION": Code(
         EXIT_ENVIRONMENT,
@@ -789,9 +778,9 @@ CATALOG: dict[str, Code] = {
     "E-ENTRY-UNREGISTERED": Code(
         EXIT_REFUSED,
         (
-         "A staged tree or a commit holds a file its Registry's template numbers that no Ledger row "
-         "records. Adopt it, or relink it if it is a moved Entry's file. A file that is no entry does not belong in "
-         "the folder: move it out, since a number is given for good."),
+         "A staged tree or a commit adds a file to a Registry's folder, or a row to its file, that no Ledger row "
+         "records. A record: adopt it, for good, or relink it if it is a moved Entry's file. Any other document: list "
+         "it in exclude, in the Registry's storage table, in the same commit; it stays in the folder."),
         "docs/user-guide/007-a-commit-refused.md#5-the-hooks"),
     "E-HOOK-TESSR": Code(
         EXIT_REFUSED,
@@ -872,24 +861,6 @@ CATALOG: dict[str, Code] = {
         (
          "The declared identity baseline is not a first-parent commit of the default branch, does not "
          "descend from the current one, is of a schema this build judges no tree of, or does not judge cleanly."),
-        "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
-    "E-CHECK-RELOCATE": Code(
-        EXIT_REFUSED,
-        (
-         "A tree relocates a Registry's storage and changes something else in the same commit. A "
-         "relocation lands alone."),
-        "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
-    "E-CHECK-DECLARE": Code(
-        EXIT_REFUSED,
-        (
-         "A tree adds or removes a Registry, or changes its title, names, description or prefix, together "
-         "with another change of the configuration. A declaration lands alone."),
-        "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
-    "E-CHECK-FORM": Code(
-        EXIT_REFUSED,
-        (
-         "A tree changes a kept Registry's Document form or Row form together with another change of the "
-         "configuration. A form change lands alone."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
     "E-CHECK-CONFLICT": Code(
         EXIT_REFUSED,
@@ -1485,8 +1456,8 @@ class Diagnostic:
             after=data.get("after", ""),
         )
 
-    def render(self, command: str | None = None) -> str:
-        """The one message shape; every suggestion is printed alone on a `did you mean:` line of its own
+    def render(self, command: str | None = None, shared: bool = False) -> str:
+        """The one message shape, without its `next:` where a later finding has the same (`shared`); every suggestion is printed alone on a `did you mean:` line of its own
         (ADR-26.2.24.8), a suggested command first; any other suggestion is printed as `command` then its address, one
         operand (the address alone without a command), and nothing after it, so the item pasted at a prompt runs; the
         line under it (`_named`) holds its title, and `(retired)` for a retired
@@ -1509,7 +1480,8 @@ class Diagnostic:
                 named = visible(_named(item))
                 if named:
                     lines.append(" " * SUGGESTION_INDENT + named)
-        lines.append(f"  next: {self.next}")
+        if not shared:
+            lines.append(f"  next: {self.next}")
         if self.after:
             lines.append(visible(self.after))
         return "\n".join(lines)
@@ -1823,10 +1795,26 @@ def sent(value: object) -> str:
     return literal(value) if isinstance(value, str) else json.dumps(value)
 
 
+ASKS_OF_ONE, ASKS_OF_ALL = "if it is a record of ", "if all are records of "
+"""How the line that asks about one file with no number begins, and the one that asks about several (ADR-26.2.24.7)."""
+
+
+def asked_by(nexts: list[str]) -> list[int]:
+    """For each of `nexts`, the place of the one that asks its question: itself, or for a file with no number the one that asks
+    about every such file of the Registry (ADR-26.2.24.7)."""
+    def registry(then: str, head: str) -> str | None:
+        return re.split(r"[:,]", then.removeprefix(head), maxsplit=1)[0] if then.startswith(head) else None
+
+    last = {key: at for at, then in enumerate(nexts) if (key := registry(then, ASKS_OF_ALL)) is not None}
+    return [last.get(key, at) if (key := registry(then, ASKS_OF_ONE)) is not None else at for at, then in enumerate(nexts)]
+
+
 def rendered(errors: dict[str, Any] | list[dict[str, Any]], command: str | None = None) -> str:
-    """The wire's errors, one error or a list, rendered in the one message shape, one after another."""
-    return "\n".join(Diagnostic.from_json(error).render(command)
-                     for error in (errors if isinstance(errors, list) else [errors]))
+    """The wire's errors, one error or a list, rendered in the one message shape, one after another; a line that asks about
+    several files is printed once, after the last of them (ADR-26.2.24.7)."""
+    listed = errors if isinstance(errors, list) else [errors]
+    speaks = asked_by([error["next"] for error in listed])
+    return "\n".join(Diagnostic.from_json(error).render(command, speaks[at] != at) for at, error in enumerate(listed))
 
 
 ENGINE_S_OWN = frozenset({"E-ENGINE-UNREACHABLE", "E-ENGINE-VERSION", "E-ENGINE-LOST", "E-ENGINE-STOP",
