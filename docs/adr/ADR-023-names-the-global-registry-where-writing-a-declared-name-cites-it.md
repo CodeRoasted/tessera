@@ -929,11 +929,11 @@ order:
   Its `--plan` names every Registry that has a title and no `names`, as a display string that binds nothing, so
   the user who wants a title as a name sees where to write it, and nothing is bound that no one listed.
   - `<name>`, any one of a Registry's names, bound or not, names the Registry, as `#<name>` names a declaring row;
-    `.tessera/registries.toml` alone names every Registry. The act reads the registries of the configuration
-    `tessr check --tree worktree` selects (UGD-7.1): during a declaration, the working tree's, named on its line
+    `.tessera/registries.toml` alone names every Registry. The act reads the registries of the configuration `tessr
+    check --tree worktree` selects (UGD-7.1): during a declaration, the working tree's, named on its line
     (`configuration: default branch at <commit>, <key>… as the working tree declares it`, each key the declaration
-    declares or edits), as `registry move` names the declaration it moves; otherwise the Desired state's. So the count its preview signs is the count `check` then finds in that
-    commit (section 2.2).
+    declares or edits), as `registry move` does; otherwise the Desired state's. So the count its preview signs is the
+    count `check` then finds in that commit (section 2.2).
   - It binds every name of the Registry that no Ledger row binds, to the Entry the Registry's other names are bound
     to; else, for a Registry the Desired state declares under the same key, to the Entry the Desired state's
     declaration of that Registry is bound to; else to the next number of the Global registry. The whole-file form
@@ -981,30 +981,28 @@ order:
     fixed identity, its op `adopt <n>…` then one `bind <n> <name>` line per name, its message one `bind` line per name
     with the citations the name scan finds in that commit, `at <commit>`. Two clones creating it build the same
     object.
-  - **It binds the declaring rows that commit holds** (RUL-174.2, RUL-178.1). After the registries, the
-    creation binds every row the declaring files hold at that commit, in the order of `files`, then of the rows in
-    each file, each row's names to the next number, as `tessr adopt <file>` would bind them one row after another:
-    one `bind` line per name, the citations each makes counted `at <commit>`. A row the tree refuses, a name the
-    grammar refuses or one colliding with another row's, a Registry's title or a local term, is not bound: it keeps
-    its own finding, never `E-NAME-UNREGISTERED`, and is bound by `tessr adopt <file>#<name>` once corrected, while
-    every other row is bound. A name's number is an internal handle (RUL-174.2), so numbering the rows in file
-    order decides nothing a person reads; and adopting a project whose glossary already exists is the case this
-    serves: its rows are the vocabulary the project already uses, and binding none would leave the adopted default
-    branch red with one `E-NAME-UNREGISTERED` per row until fifty acts. Only the creation does this: a row added to a
-    declaring file once the Global registry's Ledger exists is bound by an act, `mint` or `adopt`, as before, and so
-    is every row of a declaring file added to `files` later.
-  - **The window before the creation**. Until a clone writes the creation, a tree is judged
-    against its projection on that tree, so a row a branch adds reads as bound there. If the branch lands after a
-    convergence wrote the creation from an earlier default-branch commit, its rows are `E-NAME-UNREGISTERED` on the
-    default branch until `tessr adopt <file>#<name>`, as a numbered file a branch adds is unregistered once its
-    Registry's first adoption ran without it. Accepted, and narrowed: the window runs from the declaration's landing
-    to the first convergence, which the `next:` lines of `tessr init` and `tessr setup declare` run at once; CI
-    fetches the ledgers first and judges the branch against the written creation before it lands; and a command-line
-    `check` whose verdict reads a row as bound only through the projection, a row the default branch's commit does not
-    hold, fetches the ledgers once, as for a finding that names the refresh (UG-1.2), and judges again. The commit
-    hook does not fetch for it, since a commit that passes never fetches (ADR-26.2.8), and adds no notice: it cannot
-    know whether the creation exists, and a notice on every commit that adds a row in that window would be noise once it
-    closes.
+  - **It binds the declaring rows that commit holds** (RUL-174.2, RUL-178.1). After the registries, the creation binds
+    every row the declaring files hold at that commit, in the order of `files`, then of the rows in each file, each
+    row's names to the next number, as `tessr adopt <file>` would bind them one row after another: one `bind` line per
+    name, the citations each makes counted `at <commit>`. A row the tree refuses, a name the grammar refuses or one
+    colliding with another row's, a Registry's title or a local term, is not bound: it keeps its own finding, never
+    `E-NAME-UNREGISTERED`, and is bound by `tessr adopt <file>#<name>` once corrected, while every other row is bound. A
+    name's number is an internal handle (RUL-174.2), so numbering the rows in file order decides nothing a person reads.
+    This serves a project whose glossary already exists: binding none of its rows would leave the adopted default branch
+    red with one `E-NAME-UNREGISTERED` per row. Only the creation does this: a row added once the Global registry's
+    Ledger exists is bound by an act, `mint` or `adopt`. So is every row of a file added to `files` later: `tessr adopt
+    <file>#<name>` reads the `files` of the configuration that `check --tree worktree` selects, as it does for a
+    Registry's names, so it runs before the commit that adds the file lands.
+  - **The window before the creation**. Until a clone writes the creation, a tree is judged against its projection on
+    that tree, so a row a branch adds reads as bound there. If the branch lands after a convergence wrote the creation
+    from an earlier default-branch commit, its rows are `E-NAME-UNREGISTERED` on the default branch until `tessr adopt
+    <file>#<name>`. Accepted, and narrowed: the window runs from the declaration's landing to the first convergence,
+    which the `next:` lines of `tessr init` and `tessr setup declare` run at once; CI fetches the ledgers first and
+    judges the branch against the written creation before it lands; and a command-line `check` whose verdict reads a row
+    as bound only through the projection, a row the default branch's commit does not hold, fetches the ledgers once, as
+    for a finding that names the refresh (UG-1.2), and judges again. The commit hook does not fetch for it, since a
+    commit that passes never fetches (ADR-26.2.8), and adds no notice: it cannot know whether the creation exists, and a
+    notice on every commit that adds a row in that window would be noise once it closes.
   - **Without a Ledger, a name's number is a count of the rows** (AC-660). It is the Ledger's only where
     nobody added, moved or removed a row, and nothing in the clone tells.
     - *Remote mode*: the absent Ledger is one that a fetch could bring (ADR-22.2.5). A read that needs a name's number

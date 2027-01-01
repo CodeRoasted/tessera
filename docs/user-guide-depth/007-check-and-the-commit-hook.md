@@ -1408,9 +1408,8 @@ git add . && git commit -q -m "Notes"
 $ tessr check --tree HEAD --code E-ENTRY-UNREGISTERED  # exits 1
 6 findings in 4 files, 2 shown
 tessr: error[E-ENTRY-UNREGISTERED]: docs/b/p.md: the file is a candidate of registry notes and no ledger row resolves to it; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
-  next: if it is a record of notes: tessr adopt docs/b/p.md --plan; if it is not: add exclude = ["p.md"] under [registries.notes.storage] in .tessera/registries.toml, in the same commit
 tessr: error[E-ENTRY-UNREGISTERED]: docs/b/q.md: the file is a candidate of registry notes and no ledger row resolves to it; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
-  next: if it is a record of notes: tessr adopt docs/b/q.md --plan; if it is not: add exclude = ["q.md"] under [registries.notes.storage] in .tessera/registries.toml, in the same commit
+  next: if all are records of notes: tessr adopt docs/b/p.md docs/b/q.md --plan; if none is: add exclude = ["p.md", "q.md"] under [registries.notes.storage] in .tessera/registries.toml, in the same commit; if some are: adopt those by name, and exclude the others
 by code:
   4  E-CITE-UNKNOWN
   2  E-ENTRY-UNREGISTERED
@@ -1418,7 +1417,7 @@ by folder:
   3  docs/a
   2  docs/b
   1  .
-stamp: commit c788d339966d · default branch e7765aa9f82f · ledgers 8701f90ac104 (fetched by this run)
+stamp: commit 98e79b370502 · default branch ebf1a96a789f · ledgers 7f00a0204b5b (fetched by this run)
 ```
 
 ### 2.4. Debt, apart from the verdict
