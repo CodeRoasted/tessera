@@ -61,12 +61,12 @@ inferred from a record, not run.
 | 16 | a file of the tree that does not read | the Moves file: `E-MOVES-LINE`, edit the line; the configuration: `E-CONFIG-SCHEMA`, repair it and land it | the same | yes | R, G | — |
 | 17 | a Ledger ahead of the Default branch | a number minted on a branch that never landed reads pending: land it, or `tessr retire <id>` | a name bound on a branch that never landed reads pending | yes | R, and I for the Global registry | — |
 | 18 | a Ledger behind the Default branch | a number written by hand above the counter: `notice[view]`, `tessr system fetch`, then `tessr adopt` claims it | a row written by hand: `E-NAME-UNREGISTERED`, `tessr adopt <file>#<name>` | yes | G | — |
-| 19 | a wrong Horizon | before it lands: undo the change of the configuration. Once landed it never moves back (`E-CHECK-START`); for a declared Registry, `tessr ledger reset <key> --floor <n>` takes back the numbers it freed | once landed, none | in part, by design | G, and R for the floor | section 4, a stated limit |
-| 20 | a purge by mistake | none by a command: the Registry declared again does not converge (`E-ADOPT-FLOOR`, then `E-CHECK-LEDGER`). The floor's `purged` line records the deleted head, and a plain `git push` of it, which nothing names, puts every row back while a clone holds the commit. `ledger reset --plan --include <head>` plans those rows, then says `nothing to do` | a purge of a declared Global registry is planned, not refused | no | R | 2.6 |
+| 19 | a wrong Horizon | before it lands: undo the change of the configuration. Once landed it never moves back (`E-CHECK-START`). It frees no number that a Ledger gave | the same | in part, by design | G | section 4, a stated limit |
+| 20 | a purge by an earlier build, by mistake | the floor's `purged` line records the deleted head: while a clone holds it, `tessr ledger reset <key> --plan --include <head> --floor <counter>` ends on the push that puts every row back | the same | yes | R | 2.6 |
 | 21 | Local mode against Remote mode | a remote unreachable: `E-ALLOC-REMOTE`, `--provisional`. A move of mode made by half: refused by the commit hook, naming the other half. Two local histories: row 12 | as row 12 | numbered: yes | G | 2.4 |
 | 22 | a name's state that no command prints | — | `tessr status <key>` prints a retired Global entry with no name, and `tessr brief` of a retired alias prints its Entry as bound | no | R | 2.8 |
 
-| 23 | a clear by mistake | the line `if this clear was a mistake` that each run prints. Its witness records each ref it deleted and that ref's head, so a plain `git push` of those heads puts every Ledger back while a clone holds the commits | the same, its names record included | no | R | 2.6 |
+| 23 | a clear by mistake | the line `if this clear was a mistake` that it prints; once landed, `git revert`. The Ledgers never left | the same | yes | G | ADR-13.2 |
 
 ### 2.3. `tessr ledger restore`: an ending returned to the same holder
 
@@ -285,41 +285,17 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
 - **The purged head is recorded**: each `purged` line of a floor holds the Ledger head the purge deleted
   (ADR-13.2). While a clone holds that commit, the Ledger is put back whole: rows, retirements, successors,
   confirmations and epochs.
-- **`tessr ledger reset <key> --plan --include <that head>` and `--floor <counter>`**, with the Registry declared again
+- **`tessr ledger reset <key> --plan --include <that head> --floor <counter>`**, with the Registry declared again
   and no Ledger on the remote, prints the rows of that head and ends on the plain push that puts it back, `next: git
   push <remote> <head>:refs/tessera/alloc/<key>`, a push that no question precedes, since the floor holds every
   counter the purge deleted and a grant counts from there (ADR-2.2). Git refuses that push if a Ledger arrived there
-  meanwhile. The floor stays: it holds the same counter.
-- **Each line that names it is right as printed, and carries the recorded counter**: `--floor <counter>`, the
-  recorded counter of ADR-13.2. The purge's plan, outside its digest, and its apply print `if this purge
-  was a mistake: declare <key> again and land it; then, in a clone that holds this Ledger: git pull <remote> <branch> &&
-  tessr ledger reset <key> --plan --include <deleted head> --floor <counter>`, without the pull in Local mode.
-  `E-ADOPT-FLOOR` and `E-CHECK-LEDGER`, when the floor of the Registry's prefix records a head this clone holds, name
-  the same reset first.
-- **A clear prints that reset too**, in the plan of the run that deletes the ledgers, outside its digest, and in its
-  apply, one line per Ledger that granted a number, before the line `if this clear was a mistake`, since a Ledger that
-  granted none has nothing to put back: `if <branch> declares adr again: git pull <remote> <branch> &&
-  tessr ledger reset adr --plan --include <head> --floor <counter>`, the counter being the
-  recorded counter of ADR-13.2.
-- **A clear is put back the same way.** Its witness, `refs/tessera/cleared`, lists each ref it deleted and that
-  ref's head (ADR-13.2). The confirmed clear's last lines gain, before its `next:`, `if this clear was a mistake:
-  git push <remote> <head>:<ref> …`, after the undo of its files, one plain push that names every
-  deleted Ledger, reset ref and floor, which git refuses for a ref that arrived meanwhile. Each Ledger then holds the
-  rows, the retirements and the names it held, and the witness stays.
-  - *Amended* (built on 2026-11-28; AC-462): once a clear runs in two parts (ADR-13.2), each part names its own way
-    back. After the tree part, nothing on the remote has moved: `if this clear was a mistake: git update-index -q
-    --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> -- <path>… | git apply --index
-    --whitespace=nowarn && tessr setup hooks` (ADR-26.2.24.2). After the ledger part, the configuration has left the
-    Default branch, so the ledgers are pushed back before it lands again, else a convergence would create a Ledger where
-    the push must put one back: `if this clear was a mistake, on an up-to-date main with nothing uncommitted: git push
-    <remote> <head>:<ref> … && git revert --no-edit <K> && git push <remote> <branch>`, K the commit that removed the
-    configuration, and `main` the Default branch (ADR-26.2.24.2).
-  - **A Ledger that stands below its recorded counter is in no push of that line**, since a grant would then give a
-    number twice. The line ends instead, once the configuration has landed, on ` && ` and that Ledger's reset, as above.
+  meanwhile. The floor stays: it holds the same counter. `<counter>` is the greatest that an old record holds for it.
+- **`E-ADOPT-FLOOR` and `E-CHECK-LEDGER` name it first**, where the floor of the Registry's prefix records a head that this
+  clone holds. After a clear by an earlier build, `E-CHECK-LEDGER` names it for a head that the witness lists.
 - **When no clone holds the commit**, the rows are gone, as ADR-13.4 states. The numbers stay taken behind the
-  floor, and each document is adopted under a new number, or the Horizon moves past the purge (UG-18.5).
-- **What breaks if this is wrong.** A team that purged the wrong Registry holds every byte of its Ledger, and is
-  told to renumber every document.
+  floor, and each document is adopted under a new number.
+- **What breaks if this is wrong.** A team whose earlier build purged the wrong Registry holds every byte of its Ledger,
+  and is told to renumber every document.
 
 ### 2.7. A clone's own state that does not read
 
@@ -362,8 +338,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
 - **The fork is stated in the branch's tree, in the Moves file, and is no ref.** A fork is the shared Ledger
   heads with the branch's acts applied over them. The acts are lines of `.tessera/moves`, where a branch already
   states six kinds of act as built: a draft, an adoption, a relink, a moved section, a confirmed section and the
-  new id of a released document (ADR-2.2, ADR-6.2), and where `tessr replace` states a whole numbering
-  (ADR-13.2). So the fork travels with the branch, is reviewed in its diff, merges by union as that file already
+  new id of a released document (ADR-2.2, ADR-6.2). So the fork travels with the branch, is reviewed in its diff, merges by union as that file already
   does, and is rebased onto the shared Ledger at every read.
 - **Which acts are drafted**, by what a mistake costs:
   - **An act that ends or rebinds what a citation means is drafted by default**: `tessr retire` of an Entry or
@@ -388,9 +363,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     line is the branch's declaration and the policy the repository's; they mean the same. `policy.draft =
     "endings"` is the default and states the two rules above. `--now` writes the Ledger at once wherever the
     act would be drafted.
-  - **A red button keeps its own confirmation.** `tessr ledger reset`, `tessr ledger purge` and `tessr setup
-    clear` repair the shared Ledger itself: they are never drafted, they act on it from any tree, and they keep
-    their plan, digest and typed key. `tessr ledger restore --now` is the red button of
+  - **A red button keeps its own confirmation.** `tessr ledger reset` repairs the shared Ledger itself: it is never
+    drafted, it acts on it from any tree, and it keeps its plan, digest and typed key. `tessr ledger restore --now` is the red button of
     section 2.3. Drafted, a restore prints the same plan and writes its line; the reviewed commit that lands the
     line is its confirmation, as for a move of the Horizon (UG-18.5).
 
@@ -485,8 +459,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     Provisional id and writes its `map` line, for a name too: a teammate who adopts the drafter's file on the
     drafter's branch leaves the line inert, not in conflict.
   - An Unregistered file that no line names is an Unregistered file, as built, in every tree. No drafted adoption
-    writes an `adopt` line; the `adopt` lines of a `tessr replace` numbering (ADR-13.2) keep their built reading,
-    a red button's, made on its own plan.
+    writes an `adopt` line.
   - **What it costs.** `tessr adopt --provisional` writes the new line in place of its `adopt` line, so AC-275 and
     UG-2.1 change with the build; and where every act is drafted, a file written by hand needs `tessr adopt`
     before its commit, as it does today wherever `policy.adopt_on_commit` is off.
@@ -569,7 +542,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     | The command, in a drafting tree | What it does |
     |---|---|
     | an act with `--now`: `retire`, `retire --name`, `relink`, `ledger restore` | refused at `--now` |
-    | `tessr ledger reset`, `tessr ledger purge`, `tessr setup clear`, applied | refused at the command; each plan prints as in any tree |
+    | `tessr ledger reset`, `tessr setup clear`, applied | refused at the command; each plan prints as in any tree |
     | `tessr setup converge`, applied; `tessr init`, where it would write in a Ledger that is started | refused at the command; `setup converge --plan` prints |
     | `tessr sync --digest <digest>` | refused at `--digest` |
     | `tessr sync`, `tessr sync --plan` | prints the validation's plan, `tessr draft stop --plan`'s lines, writes nothing, exit 0 |
@@ -599,7 +572,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     Tessera's: it is how the draft reaches its review.
   - **The guard sits in the engine, twice.** Each command is refused before its first write, as the table says. And
     the engine's writers of a Ledger and of a remote ref (the allocator's push and its Local-mode `update-ref`, the
-    pushes of reset, purge and clear) refuse `E-DRAFT-SHARED` themselves in a drafting tree, so a command the table
+    pushes of a reset) refuse `E-DRAFT-SHARED` themselves in a drafting tree, so a command the table
     misses fails closed rather than writes. The second guard is a backstop: AC-469 holds each command to the first.
   - **`tessr draft stop` is the validation, and it applies.** It runs `tessr sync` in this tree (it grants each
     drafted number and adoption, binds each drafted name and each drafted rename's successor, rewrites the ids,
@@ -716,7 +689,7 @@ User guide gains no chapter for it.
   situation of section 2.2 that a reader can meet, and each answer says what the build gives: a command, or that
   no command returns it. Each of sections 2.3 to 2.9, the day it is built, rewrites the questions it closes.
 - **The reference stays with its command.** What a plan prints, the code of each refusal and the options of each
-  command are in the chapter of the guide and the `examples` entry of that command: UG-18 for a reset, a purge, the
+  command are in the chapter of the guide and the `examples` entry of that command: UG-18 for a reset, the
   Horizon and a clear, UG-9.3 for a retirement and its restore, UG-9.2 for a relink, UG-17.5 and UGD-20 for a
   Ledger that moved on the remote. A way back is built with its section there, and the case points to it.
 - **Once sections 2.3 to 2.9 are built, the case answers each row of the table below with what its last column
@@ -742,17 +715,16 @@ User guide gains no chapter for it.
    | `E-ALLOC-PUBLISH` | `tessr setup converge` | `tessr ledger reset <registry> --plan` |
    | `notice[view]: … above this clone's ledger view` | `tessr status` | `tessr system fetch` |
    | `E-ALLOC-MARK` | any command that writes | `tessr system fetch --rebuild-marks`; after a grant, `tessr system fetch` |
-   | `E-ADOPT-FLOOR` or `E-CHECK-LEDGER` after a purge you regret | `tessr setup converge`, `tessr check` | `tessr ledger reset <registry> --plan --include <deleted head> --floor <counter>` |
+   | `E-ADOPT-FLOOR` or `E-CHECK-LEDGER` after a purge by an earlier build that you regret | `tessr setup converge`, `tessr check` | `tessr ledger reset <registry> --plan --include <deleted head> --floor <counter>` |
    | a clear you regret, not yet committed | the last lines of `tessr setup clear` | the undo that those lines print |
    | `E-SYNC-CONFLICT` | `tessr sync` | restore the first line or move the file away, then `tessr sync` |
    | `E-ALLOC-REMOTE`, a push landed in part | a reset, `tessr setup converge` | its `next:`, as printed |
    | `E-MOVES-LINE`, `E-MOVES-CONFLICT` | `tessr check` | edit the line of `.tessera/moves` |
-   | numbers a move of the Horizon freed | `tessr setup horizon --plan`, before the move | after it: `tessr ledger reset <registry> --plan --floor <n>` |
    | an act you drafted by mistake: `notice[draft]`, and its line in `.tessera/moves` | `tessr check`, `tessr sync --plan` | delete the line, before the branch lands |
    | `E-DRAFT-CONFLICT` | `tessr check` | edit the line or the row it names |
 
 4. **A question on what has no way back, and why**: a number or a name once granted is never granted to another
-   holder; a Horizon never moves back; a purge whose head no clone holds.
+   holder; a Horizon never moves back; an old purge whose head no clone holds.
 5. **A question on what never to do**: push a ref under `refs/tessera/` with `--force`, delete one, or edit a file
    under `.git/tessera/`.
 6. **A question on backing up the ledgers**, the fetch of UG-17.5.
@@ -948,8 +920,8 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
 
 - **The rule.** Where the Default branch's configuration sets `policy.draft = "all"`, every tree of every clone drafts
   every act, with or without a line: each branch, the Default branch's own checkout and a detached `HEAD`. Section 2.9's
-  table of refusals holds in each of them, by both guards: an act with `--now`, an applied `tessr ledger reset`, `tessr
-  ledger purge` or `tessr setup clear`, an applied `tessr setup converge`, a `tessr init` that would write in a started
+  table of refusals holds in each of them, by both guards: an act with `--now`, an applied `tessr ledger reset` or
+  `tessr setup clear`, an applied `tessr setup converge`, a `tessr init` that would write in a started
   Ledger, and `tessr sync --digest` are refused `E-DRAFT-SHARED`; `tessr sync` and `tessr sync --plan` print the
   validation's plan. The policy and the line mean the same, and RUL-189 makes the policy the form of the guarantee that
   covers a repository. Its `found` reads `policy.draft = "all" in the configuration of <branch>`, `<branch>` the Default
@@ -1064,7 +1036,7 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   |---|---|
   | `E-DRAFT-SHARED` at `--now` | the command as typed without `--now`, and for `tessr ledger restore` without `--confirm` and `--digest`: `tessr retire DEC-3 --reason obsolete` |
   | `E-DRAFT-SHARED` at `tessr sync --digest` | `stop here, and tell the human the draft is ready for review` |
-  | `E-DRAFT-SHARED` at a command: `tessr ledger reset`, `tessr ledger purge`, `tessr setup clear`, `tessr setup converge`, `tessr init` | `stop here, and tell the human what you meant this command to do` |
+  | `E-DRAFT-SHARED` at a command: `tessr ledger reset`, `tessr setup clear`, `tessr setup converge`, `tessr init` | `stop here, and tell the human what you meant this command to do` |
   | `E-MOVES-DRAFTING` at `.tessera/moves:<line>`, the line in a tree that lands | `stop here, and tell the human the draft is ready for review` |
   | `E-MOVES-DRAFTING` at `.tessera/moves`, the line deleted with drafts left (section 2.11.3) | `tessr draft start` |
   | `E-MOVES-DRAFTING` at `tessr draft start` on the Default branch | `to draft on a branch of your own: git switch -c <branch> && tessr draft start`, as built |
@@ -1234,7 +1206,7 @@ house wording rule (ADR-23.2.5.1).
 ## 4. Consequences
 
 - **A retirement and a release are no longer final**, for a number and for a name: `tessr ledger restore`
-  (section 2.3) undoes either, to the same holder. A purge whose head no clone holds, and a reset, stay without an
+  (section 2.3) undoes either, to the same holder. An old purge whose head no clone holds, and a reset, stay without an
   undo.
 - **Where a binding is voided.** A reset of the Global registry unbinds a name that two histories bound to two
   entries (section 2.4, rule 4), and one later adoption binds it once more. The two first bindings were the
@@ -1244,8 +1216,6 @@ house wording rule (ADR-23.2.5.1).
     another spelling. Moving it would give one name two holders over time.
   - A name bound only in a history that no parent holds, no live clone holds and no branch tip declares is known
     to no one, as ADR-13.4 states for a number.
-  - A number that a wrong Horizon freed, in a prefix no Registry declares, has no floor to raise until a
-    Registry declares it.
   - The order in which a sync numbered its drafts is final.
 - **The build**, in the order that removes the most fear first: section 2.8, then 2.3 with the drafted
   endings of 2.9, since a restore is drafted as a retirement is; 2.5 and 2.7, which turn three internal errors
@@ -1305,7 +1275,7 @@ house wording rule (ADR-23.2.5.1).
 - AC-447 — A restore is a recorded act a later reset reads, and it never binds a number or a name to another holder
 - AC-448 — tessr ledger reset joins the histories of the Global registry by its names, and releases no Entry for stating no number
 - AC-449 — A Ledger commit that does not parse is refused as no Ledger commit, never an internal error, and a reset takes it as a parent it reads no row from
-- AC-450 — A purged or cleared Ledger that a clone still holds is put back by a push a command names
+- AC-450 — A Ledger that an earlier build deleted and a clone still holds is put back by a push a command names, and a clear prints its own undo
 - AC-451 — A High-water file that does not read is refused by name and rebuilt from the clone's view by one command
 - AC-452 — Every situation of the user case of a mistake in the Ledger is printed by a command, and the command its answer names runs as printed
 - AC-453 — An act that ends or rebinds what a citation means writes a line of the Moves file by default, read as made in every tree that holds it, and --now writes the Ledger at once

@@ -3,14 +3,14 @@
 (*                                                                          *)
 (* A Registry's numbers are granted by its Ledger, a chain of commits that  *)
 (* one ref of the team's remote names. ADR-2.2 says how a clone adds a      *)
-(* grant to it. A Ledger can also be ended. A purge (ADR-13.2, RUL-103)     *)
-(* deletes it once its Registry is no longer declared, and leaves a floor:  *)
-(* a counter that no later Ledger of the prefix may start below. A clear    *)
-(* (ADR-13.2) deletes every Ledger and every floor, and leaves a witness    *)
-(* with the same counters. A move of the Horizon (ADR-6.2, RUL-158) is the  *)
-(* only act that frees the numbers again. A person who regrets a purge or a *)
-(* clear can put the old Ledger back (ADR-34.2.6), and a reset (ADR-13.2)   *)
-(* joins two histories into one.                                            *)
+(* grant to it. Tessera deletes no Ledger (ADR-13.2). Builds before this    *)
+(* rule did: a purge deleted the Ledger of a Registry no longer declared,   *)
+(* and left a floor, a counter that no later grant of the prefix may stand  *)
+(* below. A clear deleted every Ledger and every floor, and left a witness  *)
+(* with the same counters. A clone of such a build may still do so, at any  *)
+(* time, so both acts stay here. No act frees a number: the Horizon plays   *)
+(* no part. A person can put the old Ledger back (ADR-34.2.6), and a reset  *)
+(* (ADR-13.2) joins two histories into one.                                 *)
 (*                                                                          *)
 (* This file describes that life of a Ledger, with several clones, some of  *)
 (* them behind, as a small machine: a few facts, and the steps that change  *)
@@ -20,16 +20,15 @@
 (*                                                                          *)
 (* WHAT IT PROMISES, in every order that TLC tries:                         *)
 (* - Closed. A number that a purge or a clear recorded is never granted to  *)
-(*   another holder, unless the Horizon freed it.                           *)
-(* - Once. A number is never granted to two holders, unless the Horizon     *)
-(*   freed it between the two.                                              *)
+(*   another holder.                                                        *)
+(* - Once. A number is never granted to two holders.                        *)
 (* - Reported. A mint that reports success was in the Ledger.               *)
 (* - Kept. It still is, unless a purge or a clear ended that Ledger.        *)
 (* - DraftOnce. A draft gets one number, whichever clone validates it, as   *)
 (*   long as no purge and no clear ended the Ledger that gave the first     *)
 (*   one.                                                                   *)
 (* - Seen. A clone never grants a number that it saw granted to another     *)
-(*   holder, unless the Horizon freed it. It saw what its High-water mark   *)
+(*   holder. It saw what its High-water mark                                *)
 (*   reached, up to an ending that made it drop that mark. A Ledger put     *)
 (*   back after that, and rewound before the clone reads it again, is new   *)
 (*   to it (ADR-2.4). This one holds even when somebody rewinds or deletes  *)
@@ -37,40 +36,30 @@
 (*   checks Seen and Reported alone.                                        *)
 (*                                                                          *)
 (* THE EXCEPTIONS, and the record that states each one.                     *)
-(* - The Horizon frees a number when it moves to the commit that the purge  *)
-(*   or the clear read, or after it: ADR-6.2, ADR-13.4, RUL-158.            *)
-(* - A purge deletes the Ledger's rows: ADR-13.4. The drafts' map goes with *)
+(* - A purge deletes the Ledger's rows: ADR-13.4. The drafts' map goes with  *)
 (*   them. ADR-13.2 says so for a clear. NO RECORD SAYS IT for a purge: a   *)
 (*   draft that still stands on a branch then gets a second number.         *)
 (* - After a rewind made by hand, a clone that never saw the lost commits   *)
 (*   repeats their numbers: ADR-2.4.                                        *)
 (*                                                                          *)
-(* THE GAPS. The design as built breaks these promises in eight ways. A gap *)
-(* is open when its name is in Open. Every gap is closed here by a proposal *)
+(* THE GAPS. The design as built breaks these promises in six ways. A gap   *)
+(* is open when its name is in Open. Every gap is closed here by a proposal  *)
 (* that no record holds. The design as built does not pass: a pass-*.cfg    *)
-(* with Open = {} checks the design with the eight proposals, and pass-as-  *)
-(* built.cfg passes with seven gaps open only because its bounds are too    *)
+(* with Open = {} checks the design with the six proposals, and pass-as-    *)
+(* built.cfg passes with five gaps open only because its bounds are too     *)
 (* small to reach them. No record states a gap, but for "a purge covers a   *)
 (* later mark", where two records disagree. Each trace-*.cfg opens one gap  *)
 (* and ends in the promise that it breaks. The same bounds with the gap     *)
 (* closed lie inside those of a pass-*.cfg. Every gap was shown with the    *)
 (* real tessr of 2026-12-23, by the test named.                             *)
-(* - "a put-back ignores the floor". The plan of a reset reads no floor. In *)
+(* - "a put-back ignores the floor". The plan of a reset reads no floor. In  *)
 (*   a clone that is behind, it names the push of an old head, below the    *)
-(*   floor. Closed: such a head is joined into a reset that counts from the *)
+(*   floor. Closed: such a head is joined into a reset that counts from the  *)
 (*   floor. (tests/recovery/test_reset_floor.py)                            *)
-(* - "a clear forgets the purges". A clear deletes the floors and with them *)
-(*   the lines that name the purged Ledgers. A clone that is behind is then *)
+(* - "a clear forgets the purges". A clear deletes the floors and with them  *)
+(*   the lines that name the purged Ledgers. A clone that is behind is then  *)
 (*   told to push such a Ledger back. Closed: the witness keeps those       *)
 (*   lines. (tests/recovery/test_clear_numbers.py)                          *)
-(* - "a button reads an old branch". A purge and a clear read the Default   *)
-(*   branch as the clone last fetched it. They can end a Ledger that is     *)
-(*   declared again, and note a commit that the Horizon has passed: the     *)
-(*   counter they leave then holds nothing. Closed: they fetch the Default  *)
-(*   branch first. (test_purge_numbers.py, test_clear_numbers.py)           *)
-(* - "the Horizon overtakes a button". The same, when the Horizon moves     *)
-(*   while the push of the button is on its way. Closed: the push does not  *)
-(*   land then. (test_purge_numbers.py)                                     *)
 (* - "a first push arrives late". The push that starts a Ledger expects no  *)
 (*   ref. It lands after that Ledger was used and purged, and starts again  *)
 (*   from its old counter. Closed: it lands only beside the floor and the   *)
@@ -106,7 +95,7 @@
 (* - A crash does not lose the High-water mark. NO RECORD SAYS that the     *)
 (*   mark is on the disk before the mint answers.                           *)
 (* - The commit of a reset carries the drafts' map of all that it joins.    *)
-(*   ADR-2.2 says it of every later commit. ADR-13.2 does not name the map. *)
+(*   ADR-2.2 says it of every later commit. ADR-13.2 does not name the map.  *)
 (* - Nobody writes under refs/tessera/ by hand but in the step Rewind:      *)
 (*   ADR-13.4.                                                              *)
 (* - A person may run a put-back that an older plan printed, and it is a    *)
@@ -120,25 +109,22 @@
 (*   refuses to start one where the history shows lost numbers              *)
 (*   (E-ALLOC-ABSENT, ADR-2.2). Here no document ever lands, so these       *)
 (*   guards never help: this is the worst case.                             *)
-(* - The step Raise, a purge that raises a floor. No file has the bounds    *)
-(*   that reach it: it needs a rewind, two buttons and three mints. The     *)
-(*   other steps are all taken in the pass-*.cfg files.                     *)
+(* - A build before this one that grants after a move of the Horizon: it    *)
+(*   read no floor behind it. ../no-ledger-deleted has that history.        *)
 (* - Whether a refused clone finds its way out. Only a number granted       *)
 (*   twice, or lost, is a fault here.                                       *)
 (* - Several registries in one push, two prefixes, the names of the Global  *)
 (*   registry, retirement and restore, two clones that both began in Local  *)
-(*   mode, forks, the reset refs, and the stamp of the Horizon on a Ledger. *)
+(*   mode, forks and the reset refs. ../no-ledger-deleted has two keys.     *)
 (*                                                                          *)
 (* THE COMMITS. A Ledger commit has these fields: id, its name; anc, the    *)
-(* names of its ancestors and its own; cnt, the counter; rows, the pairs of *)
+(* names of its ancestors and its own; cnt, the counter; rows, the pairs of  *)
 (* a number and its holder that it records; by, the clone that wrote it,    *)
-(* and twice, whether that clone wrote its parent too. The holder of a mint *)
+(* and twice, whether that clone wrote its parent too. The holder of a mint  *)
 (* is the name of the commit that grants it. The holder of a draft is a     *)
-(* number above 100. A commit of the Default branch is its place in the     *)
-(* order, and "now" is the last one. A floor has a name k and lines. A line *)
-(* has the name k of the purge, the old head, the counter cnt, and p, the   *)
-(* commit of the Default branch that the purge read. A witness has k, cnt,  *)
-(* p, and olds, the heads it deleted.                                       *)
+(* number above 100. A floor has a name k and lines. A line has the name k  *)
+(* of the purge, the old head and the counter cnt. A witness has k, cnt and  *)
+(* olds, the heads it deleted.                                              *)
 (*                                                                          *)
 (* HOW TO RUN IT. Take Java, and tla2tools.jar from a release of            *)
 (* tlaplus/tlaplus on GitHub. In this folder:                               *)
@@ -148,7 +134,7 @@
 (* broken-*.cfg takes one rule away, and a trace-*.cfg opens one gap: each  *)
 (* must end in the violation that it names. TLC 1.7.4 can miss a fault      *)
 (* (tlaplus/tlaplus issue 1515), so run a changed model on a 1.8.0 build    *)
-(* too. The two must agree. On a busy computer with one worker, the longest *)
+(* too. The two must agree. On a busy computer with one worker, the longest  *)
 (* run took 11 minutes (pass-purge), and most take under one.               *)
 (*                                                                          *)
 (* HOW TO READ THE REST. The last block of the first page of                *)
@@ -160,7 +146,7 @@ CONSTANTS Clones,       \* the clones, each with one engine
           Drafts,       \* drafts on a shared branch: numbers above 100, any clone may validate one
           None,         \* no commit, no floor, no witness, no mark
           MaxMints,     \* grants asked for in one history, by all clones, validations included
-          MaxButtons,   \* purges, raises of a floor and clears
+          MaxButtons,   \* purges and clears, by a build before this rule
           MaxResets,    \* resets and put-backs
           MaxLands,     \* commits that land on the Default branch
           MaxRewinds,   \* times somebody rewinds or deletes the Ledger's ref by hand
@@ -172,7 +158,7 @@ CONSTANTS Clones,       \* the clones, each with one engine
 
 VARIABLES
   rem,     \* what the remote holds under refs/tessera/: ref, floor, wit
-  main,    \* the Default branch: decl, hor, now
+  main,    \* the Default branch: decl, whether it declares the Registry
   at,      \* each clone: main (its view of the Default branch), mark (its High-water mark), held (the commits it
            \* holds), saw (the grants it saw), op (the grant it waits for)
   wire,    \* the pushes on their way
@@ -187,26 +173,20 @@ VARIABLES
 vars == <<rem, main, at, wire, late, grants, told, past, made, left, home>>
 
 Gaps == {"a purge covers a later mark", "a put-back ignores the floor", "a clear forgets the purges",
-         "a button reads an old branch", "a first push arrives late", "a clear drops the mark",
-         "publishing leaves the floors", "the Horizon overtakes a button"}
+         "a first push arrives late", "a clear drops the mark",
+         "publishing leaves the floors"}
 ASSUME Open \subseteq Gaps
 Mended(g) == g \notin Open
-
-Free == 99     \* the end of a grant whose number the Horizon freed
 
 Max(S) == CHOOSE x \in S : \A y \in S : y <= x
 
 ---------------------------------------------------------------------------
 (* WHAT A CLONE READS.                                                      *)
 
-(* A line counts while the commit its purge read is not at or behind the    *)
-(* Horizon: ADR-6.2.                                                        *)
-Ahead(p, m) == IF Broken = "any horizon frees every floor" THEN m.hor = 0 ELSE p > m.hor
-
-FloorAt(f, m) == IF f = None THEN 0 ELSE Max({0} \cup {l.cnt : l \in {x \in f.lines : Ahead(x.p, m)}})
-WitAt(w, m) == IF w = None \/ ~Ahead(w.p, m) THEN 0 ELSE w.cnt
-Taken(m) == Max({IF Broken = "a new Ledger does not read the floor" THEN 0 ELSE FloorAt(rem.floor, m),
-                 IF Broken = "a new Ledger does not read the witness" THEN 0 ELSE WitAt(rem.wit, m)})
+FloorAt(f) == IF f = None THEN 0 ELSE Max({l.cnt : l \in f.lines})
+WitAt(w) == IF w = None THEN 0 ELSE w.cnt
+Taken == Max({IF Broken = "a new Ledger does not read the floor" THEN 0 ELSE FloorAt(rem.floor),
+              IF Broken = "a new Ledger does not read the witness" THEN 0 ELSE WitAt(rem.wit)})
 
 FloorName(f) == IF f = None THEN 0 ELSE f.k
 WitName(w) == IF w = None THEN 0 ELSE w.k
@@ -238,7 +218,7 @@ Newest(S) == {x \in S : ~\E y \in S : y # x /\ x.id \in y.anc}
 With(c, S) == Newest(at[c].held \cup (S \ {None}))
 Holds(c, x) == \E y \in at[c].held : x.id \in y.anc
 
-(* The grants that a clone saw: those of the heads it took as its mark. The *)
+(* The grants that a clone saw: those of the heads it took as its mark. The  *)
 (* plan of a button reads a head too, but a plan moves no mark (ADR-2.2).   *)
 (* A clone that drops its mark forgets the grants that were ended: from     *)
 (* then on their numbers are in the keeping of the floor or the witness.    *)
@@ -251,18 +231,15 @@ MarkNow == IF rem.ref = None THEN None ELSE [led |-> rem.ref, kn |-> Known]
 
 ---------------------------------------------------------------------------
 (* THE GRANTS, as somebody who sees everything counts them. e is 0 while    *)
-(* the grant stands. A purge or a clear that records its number sets e to   *)
-(* the commit of the Default branch it read, and a Horizon moved to that    *)
-(* commit or after it sets e to Free.                                       *)
+(* the grant stands, and 1 once a purge or a clear recorded its number.     *)
 
-Ended(p, cnt) == {IF g.e = 0 /\ g.n <= cnt THEN [g EXCEPT !.e = p] ELSE g : g \in grants}
-Moved(p, cnt) == {IF g.e # Free /\ g.n <= cnt THEN [g EXCEPT !.e = p] ELSE g : g \in grants}
-Back(rows) == {IF g.e # Free /\ <<g.n, g.h>> \in rows THEN [g EXCEPT !.e = 0] ELSE g : g \in grants}
+Ended(cnt) == {IF g.n <= cnt THEN [g EXCEPT !.e = 1] ELSE g : g \in grants}
+Back(rows) == {IF <<g.n, g.h>> \in rows THEN [g EXCEPT !.e = 0] ELSE g : g \in grants}
 Added(rows) == {[n |-> r[1], h |-> r[2], e |-> 0] : r \in {x \in rows : ~\E g \in grants : <<g.n, g.h>> = x}}
 
 Init ==
   /\ rem = [ref |-> None, floor |-> None, wit |-> None]
-  /\ main = [decl |-> TRUE, hor |-> 0, now |-> 1]
+  /\ main = [decl |-> TRUE]
   /\ at = [c \in Clones |-> [main |-> main, mark |-> None, held |-> {}, saw |-> {}, op |-> None]]
   /\ wire = {} /\ late = 0 /\ grants = {} /\ told = {} /\ past = {} /\ made = 0
   /\ left = [mint |-> MaxMints, button |-> MaxButtons, reset |-> MaxResets, land |-> MaxLands,
@@ -274,14 +251,14 @@ Idle(c) == at[c].op = None /\ home \in {None, c}
 (* Every push has these fields: t, what it is; who, its sender; com, the    *)
 (* commit for the Ledger's ref; on, the commit it replaces; floor and wit,  *)
 (* what it writes there; wasf and wasw, the names of the floor and of the   *)
-(* witness that its sender read, and hor, the Horizon at that time. A push  *)
+(* witness that its sender read. A push                                     *)
 (* that is not slow is the next step.                                       *)
 Send(t, who, com, on, floor, wit) ==
   \E slow \in BOOLEAN :
     /\ slow => late < MaxLate
     /\ late' = IF slow THEN late + 1 ELSE late
     /\ wire' = wire \cup {[t |-> t, who |-> who, com |-> com, on |-> on, floor |-> floor, wit |-> wit,
-                           wasf |-> FloorName(rem.floor), wasw |-> WitName(rem.wit), hor |-> main.hor, slow |-> slow]}
+                           wasf |-> FloorName(rem.floor), wasw |-> WitName(rem.wit), slow |-> slow]}
 
 ---------------------------------------------------------------------------
 (* WHAT A CLONE DOES.                                                       *)
@@ -301,8 +278,8 @@ Look(c) ==
 (* Convergence creates the Ledger that the Default branch declares.         *)
 Create(c) ==
   /\ Idle(c) /\ at[c].main.decl /\ Accepts(c) /\ rem.ref = None
-  /\ LET cnt == Taken(at[c].main)
-         id == 1000 + 10 * at[c].main.hor + cnt     \* two clones build the same first commit
+  /\ LET cnt == Taken
+         id == 1000 + cnt     \* two clones build the same first commit
      IN Send("start", c, [id |-> id, anc |-> {id}, cnt |-> cnt, rows |-> {}, by |-> None, twice |-> FALSE],
              None, None, None)
   /\ wire' # wire
@@ -352,10 +329,8 @@ Crash(c) ==
 ---------------------------------------------------------------------------
 (* THE RED BUTTONS.                                                         *)
 
-(* The Default branch as the button reads it. The design takes the clone's  *)
-(* view, which may be old.                                                  *)
-Read(c) == IF Mended("a button reads an old branch") THEN main ELSE at[c].main
-
+(* A button reads the Default branch as its clone last fetched it, which    *)
+(* may be old: some earlier builds did.                                     *)
 Press == left.button > 0 /\ left' = [left EXCEPT !.button = @ - 1] /\ made' = made + 1
 
 CntOr0(m) == IF m = None \/ Broken = "a purge does not read the mark" THEN 0 ELSE m.led.cnt
@@ -363,34 +338,24 @@ Granted(c) == \/ rem.ref.rows # {} \/ Cardinality(rem.ref.anc) > 1
               \/ at[c].mark # None /\ at[c].mark.led # rem.ref
 
 Purge(c) ==
-  /\ Idle(c) /\ ~Read(c).decl /\ rem.ref # None /\ Press
+  /\ Idle(c) /\ ~at[c].main.decl /\ rem.ref # None /\ Press
   /\ LET cnt == Max({rem.ref.cnt, CntOr0(at[c].mark)})
-         line == [k |-> made + 1, old |-> rem.ref, cnt |-> cnt, p |-> Read(c).now]
+         line == [k |-> made + 1, old |-> rem.ref, cnt |-> cnt]
      IN Send("purge", c, None, rem.ref,
              IF Granted(c) /\ Broken # "a purge leaves no floor"
              THEN [k |-> made + 1, lines |-> Lines \cup {line}] ELSE None, None)
   /\ at' = [at EXCEPT ![c].held = With(c, {rem.ref})]
   /\ UNCHANGED <<rem, main, grants, told, past, home>>
 
-(* A purge raises a floor its Registry's mark outruns: ADR-13.2.            *)
-Raise(c) ==
-  /\ Idle(c) /\ ~Read(c).decl /\ rem.ref = None /\ Lines # {} /\ at[c].mark # None
-  /\ \A l \in Lines : l.cnt < at[c].mark.led.cnt
-  /\ Press
-  /\ LET line == [k |-> made + 1, old |-> at[c].mark.led, cnt |-> at[c].mark.led.cnt, p |-> Read(c).now]
-     IN Send("raise", c, None, None, [k |-> made + 1, lines |-> Lines \cup {line}], None)
-  /\ UNCHANGED <<rem, main, at, grants, told, past, home>>
-
 (* The clear's second run: every ref goes, and the witness stays.           *)
 Clear(c) ==
-  /\ Idle(c) /\ ~Read(c).decl /\ (rem.ref # None \/ rem.floor # None) /\ Press
+  /\ Idle(c) /\ ~at[c].main.decl /\ (rem.ref # None \/ rem.floor # None) /\ Press
   /\ LET gave == rem.ref # None /\ Granted(c)
          new == Max({0} \cup (IF gave THEN {rem.ref.cnt, CntOr0(at[c].mark)} ELSE {}) \cup {l.cnt : l \in Lines})
          was == IF rem.wit = None THEN 0 ELSE rem.wit.cnt
      IN Send("clear", c, None, rem.ref, None,
              [k |-> made + 1,
               cnt |-> IF Broken = "a clear records no counter" THEN 0 ELSE Max({new, was}),
-              p |-> IF new > 0 \/ rem.wit = None THEN Read(c).now ELSE rem.wit.p,
               olds |-> Olds \cup (IF rem.ref = None THEN {} ELSE {[k |-> made + 1, old |-> rem.ref]})
                             \cup (IF Mended("a clear forgets the purges")
                                   THEN {[k |-> l.k, old |-> l.old] : l \in Lines} ELSE {})])
@@ -408,7 +373,7 @@ Forget(c) ==
 
 (* An ended Ledger's head that this clone still holds: ADR-34.2.6.          *)
 Kept1(c) == {x \in {l.old : l \in Lines} \cup {o.old : o \in Olds} : Holds(c, x)}
-Low(x, c) == Mended("a put-back ignores the floor") /\ x.cnt < Taken(at[c].main)
+Low(x, c) == Mended("a put-back ignores the floor") /\ x.cnt < Taken
 
 (* The reset joins every history it is given. With one history and no       *)
 (* Ledger on the remote, it prints a plain push that puts that one back.    *)
@@ -420,7 +385,7 @@ Reset(c) ==
                      rem.ref # None => x.id \notin rem.ref.anc}
            one == CHOOSE x \in all : TRUE
            cnt == Max({x.cnt : x \in all} \cup
-                      (IF Mended("a put-back ignores the floor") THEN {Taken(at[c].main)} ELSE {}))
+                      (IF Mended("a put-back ignores the floor") THEN {Taken} ELSE {}))
        IN /\ all # {}
           /\ IF Cardinality(all) = 1 /\ (rem.ref # None \/ ~Low(one, c))
              THEN rem.ref = None /\ Send("back", c, one, None, None, None) /\ made' = made
@@ -434,11 +399,12 @@ Reset(c) ==
   /\ at' = [at EXCEPT ![c].held = With(c, {rem.ref})]
   /\ UNCHANGED <<rem, main, grants, told, past, home>>
 
-(* The plain push that E-ALLOC-REGRESSION names when no record says that    *)
-(* the Ledger was ended, and the one that a confirmed clear prints.         *)
+(* The push of a person's word: E-ALLOC-REGRESSION names the command that   *)
+(* asks, whatever a floor or a witness says of an older head. And the one   *)
+(* that a confirmed clear printed.                                          *)
 PutBack(c) ==
   /\ Idle(c) /\ left.reset > 0
-  /\ \/ /\ at[c].mark # None /\ ~Accepts(c) /\ Lines = {} /\ Olds = {}
+  /\ \/ /\ at[c].mark # None /\ ~Accepts(c)
         /\ (rem.ref = None \/ rem.ref.id \in at[c].mark.led.anc) = TRUE
         /\ Send("back", c, at[c].mark.led, None, None, None)
      \/ \E o \in Olds : /\ Holds(c, o.old) /\ rem.ref = None /\ ~Low(o.old, c)
@@ -452,10 +418,6 @@ PutBack(c) ==
 Same(m) == m.wasf = FloorName(rem.floor) /\ m.wasw = WitName(rem.wit)
 SameFloor(m) == rem.floor = None \/ m.wasf = rem.floor.k
 InTime(m) == Mended("a first push arrives late") => Same(m)
-Fresh(m) == Mended("the Horizon overtakes a button") /\ m.hor # main.hor =>
-              \A p \in {l.p : l \in {x \in (IF m.floor = None THEN {} ELSE m.floor.lines) : x.k = m.floor.k}}
-                       \cup (IF m.wit = None THEN {} ELSE {m.wit.p}) : p > main.hor
-
 Takes(m) ==
   CASE m.t = "mint"  -> \/ rem.ref = m.on
                         \/ Broken = "a plain push" /\ (rem.ref = None \/ rem.ref.id \in m.com.anc)
@@ -463,10 +425,9 @@ Takes(m) ==
     [] m.t = "reset" -> \/ rem.ref = m.on /\ (m.on = None => InTime(m))
                         \/ Broken = "a reset is forced"
     [] m.t = "back"  -> (rem.ref = None \/ rem.ref.id \in m.com.anc) /\ InTime(m)
-    [] m.t = "purge" -> (rem.ref = m.on \/ Broken = "a purge is not leased") /\ SameFloor(m) /\ Fresh(m)
-    [] m.t = "raise" -> SameFloor(m) /\ Fresh(m)
+    [] m.t = "purge" -> (rem.ref = m.on \/ Broken = "a purge is not leased") /\ SameFloor(m)
     [] m.t = "clear" -> /\ m.on = None \/ rem.ref = m.on \/ Broken = "a clear is not leased"
-                        /\ Same(m) /\ Fresh(m)
+                        /\ Same(m)
 
 (* A clone whose purge or clear landed at once forgets its mark, unless it  *)
 (* was killed before that. One whose push was late keeps it: it had other   *)
@@ -477,13 +438,11 @@ Arrive(m) ==
      ELSE
      /\ rem' = CASE m.t \in {"mint", "start", "reset", "back"} -> [rem EXCEPT !.ref = m.com]
                  [] m.t = "purge" -> [rem EXCEPT !.ref = None, !.floor = IF m.floor = None THEN @ ELSE m.floor]
-                 [] m.t = "raise" -> [rem EXCEPT !.floor = m.floor]
                  [] m.t = "clear" -> [ref |-> IF m.on = None THEN rem.ref ELSE None, floor |-> None, wit |-> m.wit]
      /\ grants' = CASE m.t \in {"mint", "start", "reset", "back"} -> Back(m.com.rows) \cup Added(m.com.rows)
-                    [] m.t = "purge" /\ m.floor = None -> Ended(main.now, m.on.cnt)
-                    [] m.t \in {"purge", "raise"} ->
-                         LET l == CHOOSE x \in m.floor.lines : x.k = m.floor.k IN Ended(l.p, l.cnt)
-                    [] m.t = "clear" -> Moved(m.wit.p, Max({m.wit.cnt, IF m.on = None THEN 0 ELSE m.on.cnt}))
+                    [] m.t = "purge" /\ m.floor = None -> Ended(m.on.cnt)
+                    [] m.t = "purge" -> LET l == CHOOSE x \in m.floor.lines : x.k = m.floor.k IN Ended(l.cnt)
+                    [] m.t = "clear" -> Ended(Max({m.wit.cnt, IF m.on = None THEN 0 ELSE m.on.cnt}))
      /\ past' = IF MaxRewinds > 0 THEN past \cup ({rem'.ref} \ {None}) ELSE past
   /\ \/ UNCHANGED at
      \/ /\ m.t \in {"purge", "clear"} /\ ~m.slow /\ Takes(m) = TRUE /\ at[m.who].mark # None
@@ -491,20 +450,13 @@ Arrive(m) ==
   /\ UNCHANGED <<late, main, told, made, left, home>>
 
 ---------------------------------------------------------------------------
-(* THE TEAM. Its commits on the Default branch declare the Registry,        *)
-(* withdraw it, or move the Horizon forward.                                *)
+(* THE TEAM. Its commits on the Default branch declare the Registry, or     *)
+(* withdraw it.                                                             *)
 
 Declare ==
   /\ left.land > 0 /\ left' = [left EXCEPT !.land = @ - 1]
-  /\ main' = [main EXCEPT !.decl = ~@, !.now = @ + 1]
+  /\ main' = [main EXCEPT !.decl = ~@]
   /\ UNCHANGED <<late, rem, at, wire, grants, told, past, made, home>>
-
-MoveHorizon ==
-  /\ left.land > 0 /\ left' = [left EXCEPT !.land = @ - 1]
-  /\ \E s \in (main.hor + 1)..main.now :
-       /\ main' = [main EXCEPT !.hor = s, !.now = @ + 1]
-       /\ grants' = {IF g.e \in 1..s THEN [g EXCEPT !.e = Free] ELSE g : g \in grants}
-  /\ UNCHANGED <<late, rem, at, wire, told, past, made, home>>
 
 (* Somebody rewinds the ref, or deletes it, with git and by hand.           *)
 Rewind ==
@@ -519,19 +471,19 @@ Publish ==
   /\ UNCHANGED <<late, main, at, wire, grants, told, past, made, left>>
 
 Clone(c) == \/ Pull(c) \/ Look(c) \/ Create(c) \/ Mint(c) \/ Validate(c) \/ ReadBack(c) \/ Crash(c)
-            \/ Purge(c) \/ Raise(c) \/ Clear(c) \/ Forget(c) \/ Reset(c) \/ PutBack(c)
+            \/ Purge(c) \/ Clear(c) \/ Forget(c) \/ Reset(c) \/ PutBack(c)
 Next == IF \E m \in wire : ~m.slow
         THEN \E m \in wire : ~m.slow /\ Arrive(m)
         ELSE \/ \E c \in Clones : Clone(c)
              \/ \E m \in wire : Arrive(m)
-             \/ Declare \/ MoveHorizon \/ Rewind \/ Publish
+             \/ Declare \/ Rewind \/ Publish
 
 Spec == Init /\ [][Next]_vars
 
 ---------------------------------------------------------------------------
 (* THE PROMISES of the first page, as TLC checks them.                      *)
 
-Twice(g, f) == g.n = f.n /\ g.h # f.h /\ g.e # Free /\ f.e # Free
+Twice(g, f) == g.n = f.n /\ g.h # f.h
 
 Closed == \A g, f \in grants : Twice(g, f) => g.e = 0 /\ f.e = 0
 Once == \A g, f \in grants : ~Twice(g, f)
@@ -539,7 +491,7 @@ Reported == \A t \in told : \E g \in grants : <<g.n, g.h>> = t
 Kept == \A g \in grants : <<g.n, g.h>> \in told /\ g.e = 0 => rem.ref # None /\ <<g.n, g.h>> \in rem.ref.rows
 DraftOnce == \A g, f \in grants : g.h \in Drafts /\ g.h = f.h /\ g.e = 0 /\ f.e = 0 => g.n = f.n
 Seen == \A c \in Clones : at[c].op # None =>
-          ~\E g \in grants : /\ g.n = at[c].op.n /\ g.h # at[c].op.h /\ g.e # Free
+          ~\E g \in grants : /\ g.n = at[c].op.n /\ g.h # at[c].op.h
                              /\ <<g.n, g.h>> \in at[c].saw
 
 Alike == Permutations(Clones)
