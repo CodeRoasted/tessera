@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from support.asked import told
+from support.asked import exclusion, told
 from support.terminal import POSIX_ONLY, Asked
 from support.world import World, write_lf
 
@@ -80,8 +80,9 @@ def test_ac347_the_first_commit_of_both_candidates_names_the_choice_and_no_confi
     world.git(clone, "add", "-A")
     checked = world.tessr(clone, "check", "--tree", "staged")
     assert checked.code != 0, checked.out + checked.err
-    assert ("if both are records, rename one to a name stating no number: git mv text/0003-b.md <new path>; if one "
-            "is not: exclude it in registries.text.storage.exclude") in checked.err, checked.err
+    ways = [f"if text/{name} is no record: {exclusion('text', name, refused=False)}" for name in ("0003-a.md", "0003-b.md")]
+    assert checked.err.endswith("  next: " + "; ".join(
+        ["if both are records, rename one to a name stating no number: git mv text/0003-b.md <new path>", *ways]) + "\n"), checked.err
     assert "notice[config]" not in checked.out + checked.err, checked.out
 
 

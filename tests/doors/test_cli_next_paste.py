@@ -882,8 +882,8 @@ ROUTED = (
     "if its work is done: delete this row; if it goes on, reopen it under a new number, move its text there and "
     'delete this row: tessr mint tasks "<title>"',
     'to take each number from its name: candidates = "numbered" in [registries.decisions.storage]; if it is no record: '
-    "exclude it in registries.decisions.storage.exclude; if it is a record of another number: tessr adopt "
-    "docs/decisions/0009-retry-jobs.md --plan",
+    'add exclude = ["0009-retry-jobs.md"] under [registries.decisions.storage] in .tessera/registries.toml; if it is a '
+    "record of another number: tessr adopt docs/decisions/0009-retry-jobs.md --plan",
     'if this branch has not merged the release yet: git merge origin/main; if you declared it since: remove "Cache" '
     "from the row, since a released name is never bound again",
     "if a table there names its rows in another column: tessr setup declare docs/lexicon.md --global --column "

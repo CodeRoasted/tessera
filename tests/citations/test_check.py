@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from support.asked import loosened, no_record, question, told
+from support.asked import exclusion, loosened, no_record, question, told
 from support.caused import ignoring, item
 from support.fixing import offered
 from support.check import (FIXTURE, NEXT_FETCH, TOKENS_REGISTRIES, located, offline, shim, stale_clone, stamp_block,
@@ -1277,8 +1277,10 @@ UNDECIDED_PREFIX = ("refs/tessera/fetched/origin/old", {
 FLOOR_NEXT = ("rename docs/notes/NOTE-1.md to a name stating no number and land it, then converge and adopt the renamed "
               "file: tessr setup converge && tessr adopt <renamed file> --plan")
 """The floor's `next:` (AC-134, decided 2026-11-11): the first file stating a number at or below the floor."""
-DUPLICATE_NEXT = ("if both are records, rename one to a name stating no number: git mv docs/notes/NOTE-1-first.md "
-                  "<new path>; if one is not: exclude it in registries.notes.storage.exclude")
+DUPLICATE_NEXT = "; ".join(
+    ["if both are records, rename one to a name stating no number: git mv docs/notes/NOTE-1-first.md <new path>",
+     *(f"if docs/notes/{name} is no record: {exclusion('notes', name, refused=False)}"
+       for name in ("NOTE-1-again.md", "NOTE-1-first.md"))])
 """`E-CONVERGE-DUPLICATE`'s own `next:`."""
 PREFIX_NEXT = ("if it is that registry: declare it again in [registries.old]; if nothing cites that ledger's ids: tessr "
                "ledger purge old --plan; if something does: choose another prefix")

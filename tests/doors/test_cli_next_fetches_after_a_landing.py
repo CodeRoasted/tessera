@@ -185,13 +185,13 @@ def test_an_adoption_that_waits_for_the_configuration_is_run_again_after_the_lan
 @MODES
 def test_a_proposal_lands_once_and_names_no_command_after_its_landing(world, tmp_path, remote):
     # refs: AC-344, ADR-26.2.24.2
-    entries = {f"docs/adr/ADR-{n}.md": f"# {n}\n\n## 1. Topic {n}\n\nText.\n" for n in (1, 2)}
+    entries = {f"docs/adr/ADR-{n}.md": f"# {n}\n\nText.\n" for n in (1, 2)}
     repo, reader = on_a_branch(world, tmp_path, remote, {**entries, "docs/adr/README.md": "# Read me\n"})
     world.git(repo, "switch", "-q", "main")
     assert world.tessr(repo, "adopt", *entries).code == 0
     world.git(repo, "switch", "-q", "topic")
     for n in (4, 5, 6):
-        write_lf(repo / f"docs/adr/ADR-00{n}-x{n}.md", f"# P{n}\n\n## 1. Topic {n}\n\nText.\n")
+        write_lf(repo / f"docs/adr/ADR-00{n}-x{n}.md", f"# P{n}\n\nText.\n")
     line = last_next(world.tessr(repo, "setup", "detect", "adr"))
     how = "merge or pull request" if remote else "merge or cherry-pick"
     assert line.endswith(f"; land that commit on main ({how})"), line
