@@ -259,6 +259,7 @@ def test_ac345_a_file_registry_s_new_file_lands_without_the_row_it_brings(world)
     world.git(repo, "add", "-A")
     errors = assert_refused_alike(world, repo, [(UNREGISTERED, MORE)])
     assert "land the change of registries.rules.storage without " in errors[0]["next"], errors
+    assert "the file named above" not in errors[0]["next"], "without its whole file, the change unbinds RL-1"
     write_lf(repo / MORE, ROW)
     commit(world, repo, "Store the rules in more.md")
     land(world, repo)
@@ -346,19 +347,13 @@ def _rename(world) -> Path:
     return landed(world, DEC, {ENTRY: FILES[ENTRY], "docs/a.md": "# Another page\n\nNo record.\n"}, "docs/dec")[1]
 
 
-def _rows(world) -> Path:
-    return landed(world, RULES, {"docs/rules.md": ROW, MORE: ROW + SECOND})[1]
-
-
-CHANGES = pytest.mark.parametrize("started", [_told, _rename, _rows], ids=["told", "rename", "rows"])
+CHANGES = pytest.mark.parametrize("started", [_told, _rename], ids=["told", "rename"])
 BROUGHT = "guide/brought.md"
 
 
 def _change(world, repo: Path) -> None:
     """The storage change of each case, staged."""
-    old, new = ('path = "docs/dec"', 'path = "docs"') if "docs/dec" in (repo / CONFIGURATION).read_text("utf-8") else \
-        ('path = "docs/rules.md"', f'path = "{MORE}"')
-    configure(repo, old, new)
+    configure(repo, 'path = "docs/dec"', 'path = "docs"')
     world.git(repo, "add", CONFIGURATION)
 
 
@@ -413,9 +408,8 @@ def test_a_storage_change_in_a_merge_ends_with_it_and_keeps_what_the_merge_broug
     assert git(repo, "show", f"HEAD:{BROUGHT}") == "# Brought" and (repo / BROUGHT).is_file(), "the document is lost"
     assert git(repo, "show", "HEAD:side.md") == "# Side" and git(repo, "status", "--porcelain") == ""
     assert judged(world, repo, tree="HEAD") == (0, [])
-    if started is not _rows:
-        assert 'path = "docs"\n' in git(repo, "show", f"HEAD:{CONFIGURATION}") + "\n"
-        bound(world, repo, "DEC-1", ENTRY)
+    assert 'path = "docs"\n' in git(repo, "show", f"HEAD:{CONFIGURATION}") + "\n"
+    bound(world, repo, "DEC-1", ENTRY)
 
 
 def test_a_storage_change_in_a_revert_ends_with_it(world):

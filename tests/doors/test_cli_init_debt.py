@@ -68,9 +68,9 @@ def asked(world: World, repo: Path, answers: tuple[tuple[str, str], ...]) -> Ask
     """`tessr init` on a terminal, each question of `answers` awaited, then its answer typed: what the terminal printed
     before each question is exactly the space after the question before, a line the question's text holds aside."""
     terminal = Asked(world, repo, "init")
-    for position, (question, answer) in enumerate(answers):
-        shown = terminal.answer(question, answer)
-        assert shown == ("" if position == 0 else " ") + question, f"expected {question!r}, read {shown!r}; " \
+    for position, (words, answer) in enumerate(answers):
+        shown = terminal.answer(words, answer)
+        assert shown == ("" if position == 0 else " ") + words, f"expected {words!r}, read {shown!r}; " \
             + terminal.printed()
     return terminal
 

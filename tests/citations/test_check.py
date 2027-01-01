@@ -1561,7 +1561,8 @@ def test_ac135_a_declaring_commit_is_judged_by_its_own_configuration(world):
         whole = judged_after(registries, note)
         payload = whole.json()
         assert (whole.code, payload_errors(whole), loosened(payload)) == (1 if errors else 0, errors, parts), f"{what}: {whole.out}"
-        said = {key: value for key, value in payload["configuration"].items() if key not in ("baseline", "loosens", "source", "tree")}
+        said = {key: value for key, value in payload["configuration"].items()
+                if value and key not in ("baseline", "loosens", "source", "tree")}
         assert said == {"declares": notes, **named}, f"{what}: {whole.out}"
         assert payload["arms_run"] == ["C1", "C2", "C3", "C4", "C5", "C6"], f"{what}: {payload['arms_run']}"
 

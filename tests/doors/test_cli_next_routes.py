@@ -127,7 +127,7 @@ def changed(result) -> dict[str, list[str]]:
     """What the configuration line of `result` says the tree changes."""
     configuration = result.json()["configuration"]
     return {verb: configuration[verb] for verb in ("declares", "redeclares", "edits", "removes", "relocates", "reforms",
-                                                   "changes", "loosens") if verb in configuration}
+                                                   "changes", "loosens") if configuration.get(verb)}
 
 
 def test_a_branch_behind_the_default_branchs_relocation_is_judged_alone_and_the_merge_passes(world, tmp_path):
