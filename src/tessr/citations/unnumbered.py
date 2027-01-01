@@ -134,13 +134,11 @@ class Asking:
         them, back = (file_in_next(members[0]), "it") if len(members) == 1 else ("them", "them")
         return f"land the change of registries.{key_in_next(self.registry.key)}.storage without {them}, then add {back} back"
 
-    def adopted(self, asks: str, members: Sequence[str], refused: bool) -> str:
-        """The adoption of `members`, where `asks` holds, after what it waits for."""
+    def adopted(self, members: Sequence[str], refused: bool) -> tuple[str, str]:
+        """What stands between the condition and the adoption of `members`, which is what it waits for, and that adoption."""
         plan = adoption(*members) if len(members) <= NAMED_AT_MOST else adoption(self.registry.path)
         waits = self.waits(members, refused)
-        if not waits:
-            return f"{asks}: {plan}"
-        return f"{asks}, {waits}: {after_fetch(self.state.remote, plan) if refused else plan}"
+        return (f", {waits}", after_fetch(self.state.remote, plan) if refused else plan) if waits else ("", plan)
 
     def refusal(self, error: Diagnostic, member: str) -> Diagnostic:
         """`error`, the finding on `member`, which asks no question, each of its lines as `waiting` writes it."""
@@ -150,12 +148,16 @@ class Asking:
 
     def waiting(self, line: str, member: str, refused: bool) -> str:
         """`line`, the `next:` of the finding on `member`, where it ends with its adoption, with what that one waits for."""
-        plan, waits = adoption(member), self.waits([member], refused)
+        plan = adoption(member)
+        waits = self.waits([member], refused)
         if not waits or not line.endswith(plan):
             return line
+        then = after_fetch(self.state.remote, plan) if refused else plan
+        if line == plan:
+            return f"{waits}: {then}"
         if not line.endswith(f": {plan}"):
-            return f"{waits}: {after_fetch(self.state.remote, line) if refused and line == plan else line}"
-        return self.adopted(line.removesuffix(f": {plan}"), [member], refused)
+            return f"{waits}: {line}"
+        return f"{line.removesuffix(f': {plan}')}, {waits}: {then}"
 
     def one(self, item: Unnumbered) -> str:
         """The question of one file: the choice that its finding already asks, with the exclusion, or the adoption or it."""
@@ -165,14 +167,15 @@ class Asking:
         if item.error.next != adoption(item.member):
             return f"{self.waiting(item.error.next, item.member, item.refused)}; if it is no record {self.record}: " \
                    f"{self.excluded([item.member])}{same}"
-        return f"{self.adopted(ASKS_OF_ONE + key_in_next(self.registry.key), [item.member], item.refused)}; if it is not: " \
-               f"{self.excluded([item.member])}{same}"
+        waits, plan = self.adopted([item.member], item.refused)
+        return f"{ASKS_OF_ONE}{key_in_next(self.registry.key)}{waits}: {plan}; if it is not: {self.excluded([item.member])}{same}"
 
     def all(self, items: Sequence[Unnumbered]) -> str:
         members, refused = [item.member for item in items], items[0].refused
         same = SAME_COMMIT if refused and not self.registry.is_file else ""
-        return (f"{self.adopted(ASKS_OF_ALL + key_in_next(self.registry.key), members, refused)}; if none is: "
-                f"{self.excluded(members)}{same}; if some are: adopt those by name, and exclude the others")
+        waits, plan = self.adopted(members, refused)
+        return (f"{ASKS_OF_ALL}{key_in_next(self.registry.key)}{waits}: {plan}; if none is: {self.excluded(members)}{same}; "
+                "if some are: adopt those by name, and exclude the others")
 
     def lines(self, items: Sequence[Unnumbered]) -> dict[str, str]:
         """The line of each of `items`, all refused or all told, by its location: of several that ask the same question, the
