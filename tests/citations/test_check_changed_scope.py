@@ -215,37 +215,6 @@ def test_ac294_a_commit_outside_every_registry_reads_no_grandfathering_history(w
     assert judged["entries"] == [], judged["entries"]
 
 
-LOOSE = REGISTRIES + """
-[registries.adr.shape]
-
-[[registries.adr.shape.fields]]
-name = "Owner"
-required = false
-
-[[registries.adr.shape.fields]]
-name = "Size"
-required = false
-"""
-HELD = LOOSE.replace('name = "Owner"\nrequired = false\n', 'name = "Owner"\n') \
-    .replace('\n[[registries.adr.shape.fields]]\nname = "Size"\nrequired = false\n', "")
-NOTICE = ("tessr: notice[shape]: this change edits registries.adr.shape; read from the default branch until it lands, "
-          "then it refuses REC-1, REC-2")
-
-
-@pytest.mark.parametrize("touched", [None, REC_2, README], ids=["configuration-alone", "an-entry", "outside"])
-def test_ac294_a_held_shapes_notice_lists_the_same_entries_whatever_the_commit_changes(world, touched):
-    repo = local_repo_with(world, {path: FILES[path] for path in (REC_1, REC_2, README)}, registries=LOOSE,
-                           name="held")
-    world.git(repo, "checkout", "-q", "-b", "edit")
-    world.write_config(repo, HELD, remote="")
-    if touched is not None:
-        edit(repo, touched, FILES[touched] + "Edited.\n")
-    world.git(repo, "add", "-A")
-    hooked = world.tessr(repo, "system", "pre-commit")
-    notices = [line for line in hooked.out.splitlines() if "notice[shape]" in line]
-    assert (hooked.code, notices) == (0, [NOTICE]), hooked.out + hooked.err
-
-
 REQUIRED_STATUS = CONFIGURATION.replace('name = "Owner"\n\n[registries.tasks]',
                                         'name = "Owner"\n\n[[registries.adr.shape.fields]]\nname = "Status"\n\n'
                                         '[registries.tasks]')

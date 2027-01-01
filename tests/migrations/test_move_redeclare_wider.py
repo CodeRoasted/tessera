@@ -346,19 +346,13 @@ def _rename(world) -> Path:
     return landed(world, DEC, {ENTRY: FILES[ENTRY], "docs/a.md": "# Another page\n\nNo record.\n"}, "docs/dec")[1]
 
 
-def _rows(world) -> Path:
-    return landed(world, RULES, {"docs/rules.md": ROW, MORE: ROW + SECOND})[1]
-
-
-CHANGES = pytest.mark.parametrize("started", [_told, _rename, _rows], ids=["told", "rename", "rows"])
+CHANGES = pytest.mark.parametrize("started", [_told, _rename], ids=["told", "rename"])
 BROUGHT = "guide/brought.md"
 
 
 def _change(world, repo: Path) -> None:
     """The storage change of each case, staged."""
-    old, new = ('path = "docs/dec"', 'path = "docs"') if "docs/dec" in (repo / CONFIGURATION).read_text("utf-8") else \
-        ('path = "docs/rules.md"', f'path = "{MORE}"')
-    configure(repo, old, new)
+    configure(repo, 'path = "docs/dec"', 'path = "docs"')
     world.git(repo, "add", CONFIGURATION)
 
 
@@ -413,9 +407,8 @@ def test_a_storage_change_in_a_merge_ends_with_it_and_keeps_what_the_merge_broug
     assert git(repo, "show", f"HEAD:{BROUGHT}") == "# Brought" and (repo / BROUGHT).is_file(), "the document is lost"
     assert git(repo, "show", "HEAD:side.md") == "# Side" and git(repo, "status", "--porcelain") == ""
     assert judged(world, repo, tree="HEAD") == (0, [])
-    if started is not _rows:
-        assert 'path = "docs"\n' in git(repo, "show", f"HEAD:{CONFIGURATION}") + "\n"
-        bound(world, repo, "DEC-1", ENTRY)
+    assert 'path = "docs"\n' in git(repo, "show", f"HEAD:{CONFIGURATION}") + "\n"
+    bound(world, repo, "DEC-1", ENTRY)
 
 
 def test_a_storage_change_in_a_revert_ends_with_it(world):

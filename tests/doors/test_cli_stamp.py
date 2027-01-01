@@ -170,7 +170,6 @@ def test_ac319_the_line_says_how_fresh_the_ledgers_are_and_which_configuration_j
     assert last(lazy.out).endswith(f" · ledgers {fetched} (fetched by this run)"), lazy.out
     stated = run(world, clone, "check", "--fetched")
     assert last(stated.out).endswith(f" · ledgers {fetched} (stated fetched)"), stated.out
-    at = world.git(clone, "rev-parse", "origin/main")[:12]
     toml = clone / ".tessera/registries.toml"
     write_lf(toml, toml.read_text("utf-8") + '\n[citations]\nexclude = ["docs/scratch/**"]\n')
     differs = run(world, clone, "check")
