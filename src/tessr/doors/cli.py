@@ -3374,8 +3374,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines = [horizon_notice(item, paint) for item in payload["frees"]]
         if unread or not lines:
             lines.append(f"the horizon {payload['start'][:HORIZON_HEX]} " + (
-                "may free a number that a version not read states" if unread else
-                "would free no number" if payload["plan"] else "frees no number"))
+                "may leave unread a number that a version not read states" if unread else
+                f"{'would leave' if payload['plan'] else 'leaves'} no number unread"))
         lines.extend(f"{'carried' if payload['written'] else 'would carry'} debt: {item['from']} -> {item['to']}"
                      for item in payload.get("debt_renames", ()))
         lines.extend(f"{'dropped' if payload['written'] else 'would drop'} debt: {path} (no finding left)"
@@ -4372,15 +4372,6 @@ def unfinished_notice(error: dict[str, Any], paint: _Paint) -> str:
     return head.replace(label, f"{paint.notice('unfinished')}: {error['code']}: ", 1) + newline + rest
 
 
-def floor_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
-    """The `notice[floor]` of each floor ref holding no floor commit of its prefix that `payload`'s command read
-    (ADR-13.2), one line each, printed on standard output after its answer: such a ref refuses every write under its
-    prefix, and this command wrote none."""
-    return [f"tessr: {paint.notice('floor')}: {visible(item['ref'])} holds {item['commit']}, which is no floor commit of "
-            f"{item['prefix']}: every write under {item['prefix']} is refused until it is restored"
-            for item in payload.get("floor_notices", ())]
-
-
 def behind_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each Ledger `check`, the commit hook or `status` read at this clone's mark because the
     clone's view is behind it (ADR-2.2, rule 1), its `next:` what levels the view: `check` answers it
@@ -5212,8 +5203,6 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                     unread_names(payload, colour.err) if command == "check" else []):
                 print(notice, file=sys.stderr)
             print(text)
-            for line in floor_notices(shown_answer(payload), colour.out):
-                print(line)
         return payload["exit"]
     if as_json:
         print(canonical_json(payload).decode("utf-8"))
@@ -5234,7 +5223,7 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                 print(notice)
         for line in [*([*behind_notices(payload, colour.out), *missing_notices(payload, colour.out)]
                        if command == "status" else []),
-                     *floor_notices(payload, colour.out), *held_by_name_lines(payload)]:
+                     *held_by_name_lines(payload)]:
             print(line)
         for line in [*passed_lines(payload, colour.err),
                      *names_notices(payload, text, colour.err)]:

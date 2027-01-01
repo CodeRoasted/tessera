@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
@@ -226,12 +226,10 @@ class Reset:
         self._above: dict[str, tuple[str, ...]] = {}
         """The parents of each commit that a history read so far reaches (`_histories`)."""
 
-    def _put_back(self, key: str, seen: str) -> str:
-        """The `next` of a plan that has only `key`'s last-seen head to put back: the push, where a floor or the clear's
-        witness holds every counter a grant could give again, else a fetch's refusal of the same state (`gone_next`)."""
-        if self._ended(key):
-            return restoring(self.state, key, seen, None)
-        return gone_next(self.git, self.state, key)
+    def _put_back(self, key: str, seen: str, gone: bool) -> str:
+        """The `next` of a plan that has only `key`'s last-seen head to put back: a fetch's refusal of the same state
+        (`gone_next`), or the push, where an old record covers that head (ADR-13.2)."""
+        return gone_next(self.git, self.state, key) if gone else restoring(self.state, key, seen, None)
 
     @staticmethod
     def _raising(key: str, request: Request, greatest: int) -> str:
@@ -242,12 +240,14 @@ class Reset:
         return (f"raise --floor above {greatest}, the greatest number this plan reads: tessr ledger reset {operand(key)} "
                 f"{' '.join(typed)}")
 
-    def _ended(self, key: str) -> bool:
-        """Whether a purge or a clear recorded the end of `key`'s Ledger: by the remote's own records as `_remote` read them,
-        since a clone's clear deletes its view, and by this clone's in Local mode."""
+    def _covered(self, key: str, heads: Iterable[tuple[str, int | None]]) -> bool:
+        """Whether an old record covers each of `heads`, a head of `key`'s Ledger by its counter, None where it does not read:
+        of the remote's records as `_remote` read them, since a clone's clear deletes its view, or of this clone's in Local
+        mode."""
         allocator = Allocator(self.git, self.runtime, self.state)
-        return allocator.ended(key, None if self.state.local_mode else
-                               {allocator.view_of(ref): commit for ref, commit in self._records.items()})
+        covered = allocator.covered(allocator.fetched_refs() if self.state.local_mode else
+                                    {allocator.view_of(ref): commit for ref, commit in self._records.items()})
+        return all(counter is not None and covered(key, head, counter) for head, counter in heads)
 
     def _refuse_unjoined(self, registry: Registry | GlobalRegistry, request: Request, remote_head: str | None,
                          history: Collection[str], numbers: set[int]) -> None:
@@ -480,7 +480,9 @@ class Reset:
         set_by = next((WITNESSES[index][0] for index, (value, _) in enumerate(witnesses) if value == floor),
                       "counter_start")
         others = max([registry.counter_start - 1, *(value for value, _ in witnesses[:-1] if value is not None)])
-        absent = remote_head is None and (bool(parents) or mark is not None) and not self._ended(key)
+        absent = remote_head is None and (bool(parents) or mark is not None) and not self._covered(key, [
+            *((commit, head.counter if head is not None else None) for commit, _, head in parents),
+            *([(seen, mark["counter"])] if mark is not None else [])])
         raising = (self._raising(key, request, others) if absent and request.floor is not None and request.floor <= others
                    else None)
         gone = absent and bool(parents)
@@ -539,7 +541,7 @@ class Reset:
                          for number, reason in released],
             "already_released": [registry.entry_id(number) for number in carried],
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
-            "next": ([raising or (self._put_back(key, parents[0][0]) if restorable else "nothing to do")] if empty else
+            "next": ([raising or (self._put_back(key, parents[0][0], gone) if restorable else "nothing to do")] if empty else
                      ([adoption(registry.path)] if any(rows[number].locator
                                                                              for number, _ in released) else [])
                      + ["tessr check --tree default"]),
@@ -628,7 +630,7 @@ class Reset:
             "nameless": [registry.entry_id(number) for number in joined.nameless],
             "declared": list(joined.declared),
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
-            "next": ([raising or (self._put_back(registry.key, parents[0][0]) if restorable else "nothing to do")]
+            "next": ([raising or (self._put_back(registry.key, parents[0][0], gone) if restorable else "nothing to do")]
                      if empty else ["tessr check --tree default"]),
             "steps": [], "empty": empty, **(self._unseen(registry, heads, rows, counter) if gone and not stopped else {}),
         }

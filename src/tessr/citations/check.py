@@ -86,13 +86,13 @@ from ..registries.adoption import (adoptable_unregistered, moved_documents, take
 from ..registries.allocator import LedgerLost
 from ..registries.granting import Given, Places, Removal, following
 from ..registries.converge import (Evidence, Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
-                                   prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
+                                   prefix_guards, prefix_refusals, removal_next, absent_evidence,
                                    absent_refusal, grantless_projection, landed_instead, never_granted)
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
 from ..registries.changed_names import ChangedNames, changed_names
-from ..registries.converge import landed as landed_numbers, records, taken_message, taken_next, taken_over
+from ..registries.converge import landed as landed_numbers, taken_message, taken_next, taken_over
 from ..registries.drafts import Draft, choices, given, granted_all as granted_drafts, stated as stated_drafts
 from ..registries.entries import (BOUND, FOLLOWED, PENDING, answered_again, declared_place, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
@@ -989,7 +989,7 @@ def _default_configuration(git: Git, cache: dict, view: Callable[[DesiredState],
     tree = open_tree(git, DEFAULT, state.coordinate)
     seen = view(state) if gate else None  # AC-653
     try:
-        back = horizon.default_refusal(git, state, seen.refs, seen.view, _source_text(state.source)) \
+        back = horizon.default_refusal(git, state, seen.refs, _source_text(state.source)) \
             if seen is not None else None
     except TesseraError as exc:
         return tree, None, exc.diagnostics, False, None
@@ -1031,7 +1031,7 @@ def gated(git: Git, index: DerivedIndex, tree: Tree, cache: dict, view: Callable
     judging = as_landed(own, landed.state) if landed.state is not None else with_horizon(own, horizon.declared(was), None)
     seen = view(judging)
     refused, start, move = horizon.refusal(
-        git, index, judging, seen.heads, seen.refs, seen.view, was, now, _source_text(own.source), tree,
+        git, index, judging, seen.heads, seen.refs, was, now, _source_text(own.source), tree,
         lambda: None if bumps else _changed_beside(git, tree),
         lambda parts: split_next(where(), HORIZON_AFTER_BUMP if bumps else parts, documents),
         lambda commit: None if bumps else lineage_at(git, index, commit, cache, view))
@@ -1288,8 +1288,7 @@ def ledger_errors(git: Git, index: DerivedIndex, state: DesiredState, view: "Led
         held = (undo or {}).get(key)
         fetching = ledger.undo_first(key, held, fetch_next(state))
         registry = state.registries[key]
-        evidence = absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
-                                   cleared_counter(git, state, registry.prefix))
+        evidence = absent_evidence(git, index, state, registry, view.records)
         absent = (ledger.undo_first(key, held, absent_refusal(git, state, registry, evidence).diagnostics[0].next)
                   if evidence is not None else None)
         message = f"the ledger of registry {key} is not in this clone"
@@ -1305,16 +1304,16 @@ def ledger_errors(git: Git, index: DerivedIndex, state: DesiredState, view: "Led
 @dataclass(frozen=True)
 class LedgerView:
     """The ledgers as last fetched (or local): every ledger head by key (undeclared ones included), the declared
-    registries' heads read, and every floor's counter by prefix."""
+    registries' heads read, and the old records that read."""
 
     refs: dict[str, str]
     heads: dict[str, ledger.LedgerHead | None]
-    floors: dict[str, int]
+    records: ledger.Records
     view: dict[str, str] = field(default_factory=dict)
     """Every ref of the view these were read from, the reset refs included, by full name (`Allocator.view_refs`)."""
     undo: dict[str, str] = field(default_factory=dict)
-    """For each declared registry whose ledger the view lacks, the way back from the purge of it this clone can put
-    back (`ledger.held_purge`, ADR-34.2.6), which its refusals name first."""
+    """For each declared registry whose ledger the view lacks, the way back of a deleted one this clone can put
+    back (`ledger.held_deleted`, ADR-34.2.6), which its refusals name first."""
     answered: bool = False
     """Whether the clone's last fetch of the ledgers answers for this view (`Runtime.answered`, ADR-22.2.5): a Ledger
     absent from it was absent on the remote."""
@@ -1575,8 +1574,7 @@ def landed_evidences(git: Git, index: DerivedIndex, state: DesiredState, view: L
     if state.coordinate is None:
         return {}
     guarded = prefix_guards(git, state, view.refs)
-    found = {key: absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
-                                  cleared_counter(git, state, registry.prefix))
+    found = {key: absent_evidence(git, index, state, registry, view.records)
              for key, registry in state.registries.items()
              if key not in view.refs and prefix_error(key, registry.prefix, guarded) is None}
     return {key: evidence for key, evidence in found.items() if evidence is not None}
@@ -1638,7 +1636,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             heads[key] = ledger.require_head(git, key, view.refs[key], state.remote)
         else:
             try:
-                created = naming.creation(git, index, state, tree, view.floors.get(state.names.prefix),
+                created = naming.creation(git, index, state, tree, view.records.count(state.names.prefix),
                                           state.coordinate) if creation is None else creation()
             except TesseraError as exc:
                 undecided[key] = _refusal(exc)
@@ -1662,10 +1660,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
         if refusal is not None:
             undecided[key] = _refusal(refusal)
             continue
-        cleared = cleared_counter(git, state, registry.prefix)
         try:
-            first = initial(git, index, registry, state.text, tree, view.floors.get(registry.prefix), base, state.horizon,
-                            cleared=cleared)
+            first = initial(git, index, registry, state.text, tree, view.records, base, state.horizon)
         except TesseraError as exc:
             if exc.diagnostics[0].code == "E-RESOLVE-SHALLOW" and shallow is None:
                 shallow = exc.diagnostics[0]
@@ -1683,9 +1679,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     grantless = {key: first for key in redeclares if key in state.registries and heads.get(key) is not None
                  and key not in absent and never_granted(git, state, state.registries[key], heads[key])
                  for first in [grantless_projection(git, index, state, state.registries[key], tree,
-                                                    view.floors.get(state.registries[key].prefix),
-                                                    adoption_base(git, state.coordinate, tree.commit),
-                                                    cleared_counter(git, state, state.registries[key].prefix))]
+                                                    view.records, adoption_base(git, state.coordinate, tree.commit))]
                  if first is not None}
     for key, first in grantless.items():
         heads[key] = replace(first.head(), decided=True)
@@ -3588,7 +3582,7 @@ def _landed_stops(git: Git, index: DerivedIndex, state: DesiredState, key: str, 
     registry = state.registries[key]
     if head is None or head.projected:
         return False
-    counter = max(head.counter, records(git, state, registry)[0])
+    counter = ledger.read_records(git, state.remote).readable().count(registry.prefix, head.counter)
     given = Given({next(following(counter, registry.reused_numbers)): ""})
     return landed_numbers(git, index, state, registry, state.coordinate).stops(given, counter) is not None
 
@@ -4973,14 +4967,13 @@ def ignores_before(lists: IgnoreList, own: IgnoreList) -> IgnoreList:
 
 def horizon_notices(git: Git, index: DerivedIndex, state: DesiredState,
                     viewing: Callable[[DesiredState], LedgerView]) -> list[dict[str, Any]]:
-    """What the move of the horizon `state` carries frees (`horizon.freed`), as the wire carries it, the ledgers read
+    """What the move of the horizon `state` carries leaves unread (`horizon.unread`), as the wire carries it, the ledgers read
     by `viewing` only then; none without a move."""
     if state.horizon_move is None:
         return []
     view = viewing(state)
     old, new = state.horizon_move
-    floors = horizon.floors_in_view(git, state, view.view).held
-    return [item.to_json(new) for item in horizon.freed(git, index, state, view.heads, floors, old, new)]
+    return [item.to_json(new) for item in horizon.unread(git, index, state, view.heads, view.records, old, new)]
 
 
 DEBT_ARMS = ("E-CITE-", "E-LINK-")

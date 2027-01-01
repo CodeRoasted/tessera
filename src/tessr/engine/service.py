@@ -1549,11 +1549,11 @@ def _keeping(allocator: Allocator, registry: Registry, grants: list[_Grant], hea
     held = allocator.held(registry, head, whole=True) if drafted else Held()
     if not held.heads:
         return
-    recorded, floor = head.by_number(), allocator.floors(allocator.listed()).get(registry.prefix)
+    recorded, floor = head.by_number(), allocator.floor_counter(registry.prefix)
     for grant, provisional in drafted:
         number = held.drafted(provisional, registry.declared_form) if provisional is not None else None
         if number is not None and number not in recorded and number not in _claimed(grants) \
-                and (floor is None or number > floor.counter):
+                and (floor is None or number > floor):
             grant.kept = number
 
 
@@ -1788,7 +1788,7 @@ def _creation_key(git: Git, state: DesiredState, view: checking.LedgerView, coor
     """What the Global registry's creation on a judged tree is computed from (`naming.creation`): the tree's stamp
     (`checking.stamp`, two equal stamps two equal judgements), the Default branch's commit, the Global prefix's floor,
     the configuration's bytes and the object view, whose history the creation reads."""
-    return {"stamp": coordinate, "default": state.coordinate, "floor": view.floors.get(state.names.prefix),
+    return {"stamp": coordinate, "default": state.coordinate, "floor": view.records.count(state.names.prefix),
             "configuration": hashlib.sha256(state.source or b"").hexdigest(),
             "view": git.view().digest}
 
@@ -2605,7 +2605,8 @@ class Service:
         """`_converge`, and the refusal of each Registry that did not converge. Before anything is written, a missing
         Ledger that waits (`converge.Waiting`) refuses the command, but for `every`, which converges the others first;
         with `asks`, it refuses where there is a question to ask in its place. A Ledger that is gone and that `word` speaks
-        for is put back first (ADR-2.2), as a `put-back-ledger` action, once no question is left to ask. For `every`,
+        for is put back first (ADR-2.2), as a `put-back-ledger` action, once no question is left to ask and whatever else refuses the
+        convergence, whether or not `state` declares its Registry. For `every`,
         `_Moved` before anything is written where its own fetch moved the default branch past `state`."""
         allocator = self.allocator(state)
 
@@ -2630,7 +2631,11 @@ class Service:
                     raise _Moved()
                 with gitio.overlaid({allocator.view_ref(item.registry): item.head for item in gone}):
                     if gone:
-                        actions, refused = planned(allocator.local_view())
+                        try:
+                            actions, refused = planned(allocator.local_view())
+                        except TesseraError as stops:
+                            if not apply or isinstance(stops, converge.Waiting):
+                                raise
                 if gone and apply:
                     heads = allocator.put_back(gone, allocator.fetch)
                     gone = tuple(item for item in gone if heads.get(item.registry) == item.head)
@@ -2770,12 +2775,10 @@ class Service:
         allocator = self.allocator(state)
         view = allocator.view_refs() if listed is None else listed
         refs = allocator.local_view(view)
-        floors = allocator.floors(view)
-        undo = {key: found for key, registry in state.registries.items() if key not in refs and registry.prefix in floors
-                and (found := ledger.held_purge(self.git, floors, registry.prefix, key,
-                                                converge.cleared_counter(self.git, state, registry.prefix))) is not None}
-        return checking.LedgerView(refs, self._heads(state, refs),
-                                   {prefix: floor.counter for prefix, floor in floors.items()}, view, undo)
+        records = allocator.records(view).readable()
+        undo = {key: found for key, registry in state.registries.items() if key not in refs
+                and (found := ledger.held_deleted(self.git, records, registry.prefix, key)) is not None}
+        return checking.LedgerView(refs, self._heads(state, refs), records, view, undo)
 
     def _judged_view(self, state: DesiredState, tree: Tree, reads: bool = False, view: checking.LedgerView | None = None
                      ) -> dict[str, ledger.LedgerHead | None]:
@@ -2884,8 +2887,7 @@ class Service:
                 **({"next": lost.diagnostics[0].next} if (lost := listed.first_lost()) is not None else
                    self._status_next(state, projection, unfetched, "tessr status")),
                 **({"behind": [item.to_json() for item in listed.behind]} if listed.behind else {}),
-                **({"missing": missing} if projection is not None and (missing := projection.missing(state)) else {}),
-                **ledger.floor_notices(self.allocator(state).floor_refs(listed.refs))}
+                **({"missing": missing} if projection is not None and (missing := projection.missing(state)) else {})}
 
     def _pending(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree) -> list[str]:
         """The key of the Registry each grant `tessr sync` would make in `tree` falls in, against `heads`, once per
@@ -2907,15 +2909,13 @@ class Service:
                                                                  state.as_declared) is None)]
         return pending
 
-    def _refuse_sync_floors(self, state: DesiredState) -> ledger.Floors:
-        """Refuse `tessr sync`, its plan and the validation's, before anything is written, where a floor ref holding no
-        floor commit of its prefix refuses a Registry it would grant in (`_pending`), or the Global registry while the
-        working tree's Moves file drafts a name (`_refuse_floors`, ADR-13.2), or where a copy of a Ledger records the prefix
-        that such a Registry would take (`_copied_prefixes`); else the view's floor refs, whose notices its answer carries.
-        Nothing more is read while no ref is such a floor and no copy records such a prefix."""
-        floors = self.allocator(state).floor_refs()
-        if not floors.unread and not self._copied_prefixes(state):
-            return floors
+    def _refuse_sync(self, state: DesiredState) -> None:
+        """Refuse `tessr sync`, its plan and the validation's, before anything is written, where an old record that does not
+        read may speak of a Registry it would grant in (`_pending`), or of the Global registry while the working tree's Moves
+        file drafts a name (`_refuse_unread`, ADR-13.2), or where a copy of a Ledger records the prefix that such a Registry
+        would take (`_copied_prefixes`). Nothing more is read while every record reads and no copy records such a prefix."""
+        if self.allocator(state).records().unread() is None and not self._copied_prefixes(state):
+            return
         view = self.allocator(state).local_view()
         read = ledger.read_heads(self.git, [view[key] for key in state.registries if key in view])
         heads = {key: read.get(view[key]) if key in view else None for key in state.registries}
@@ -2925,7 +2925,7 @@ class Service:
         if state.names is not None and any(state.names.declares_in(member.partition("#")[0]) for _, _, member
                                            in movesfile.read(tree, state.as_declared).named_drafts):
             writers.append(state.names)
-        return self._refuse_floors(state, writers)
+        self._refuse_unread(state, writers)
 
     def _observed(self, refresh: Refresh | None) -> tuple[DesiredState, dict[str, str], bool, Trusted]:
         """The desired state `status` reads, its Ledger view as last fetched, whether the run's own fetch shows the
@@ -3252,7 +3252,6 @@ class Service:
         if judged.snapshot is not None:
             allocator = self.allocator(judged.snapshot.state)
             listed = allocator.trusted()
-            outcome.update(ledger.floor_notices(allocator.floor_refs(listed.refs)))
             if listed.behind:
                 outcome["behind"] = [item.to_json() for item in listed.behind]
                 if files:
@@ -3590,7 +3589,7 @@ class Service:
         file its scans read."""
         try:
             held: naming_rows.Creation | TesseraError = naming.creation(
-                self.git, self.index, state, tree, view.floors.get(state.names.prefix), state.coordinate, between)
+                self.git, self.index, state, tree, view.records.count(state.names.prefix), state.coordinate, between)
         except TesseraError as refusal:
             held = refusal
         if failed() or not leftout.complete():
@@ -5267,9 +5266,8 @@ class Service:
                         if action.kind == "init-ledger" and action.registry in state.registries}
             return {"plan": True, **asked, **held, "actions": done,
                     "removed": self._creation_removals(state, creating),
-                    "configuration": self._configuration(state), **ledger.floor_notices(self.allocator(state).floor_refs())}
-        return {"plan": False, **held, "actions": done, "next": self._attributes_next(state),
-                **ledger.floor_notices(self.allocator(state).floor_refs())}
+                    "configuration": self._configuration(state)}
+        return {"plan": False, **held, "actions": done, "next": self._attributes_next(state)}
 
     def _creation_removals(self, state: DesiredState, created: dict[str, tuple[ledger.Row, ...]]) -> list[dict[str, Any]]:
         """Each number a Ledger's creation records removed (ADR-5.2, RUL-167.3), by registry key then ascending: its id,
@@ -5714,9 +5712,6 @@ class Service:
                 outcomes[index] = self.declare(requests[index], plan_only=False)
             except TesseraError as exc:
                 outcomes[index] = exc
-        if any(isinstance(outcome, dict) for outcome in outcomes):
-            noticed = gitio.noticing(lambda: ledger.floor_notices(self.allocator(state).floor_refs()), {})
-            outcomes = [{**outcome, **noticed} if isinstance(outcome, dict) else outcome for outcome in outcomes]
         return outcomes
 
     def _grant(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
@@ -5730,8 +5725,7 @@ class Service:
         push. A refusal of one unit refuses every unit of its batch (`_spread`, RUL-193.4): before any number is
         granted, judged on the converged heads and the units left judged again on the numbers they then expect; then
         by the grant itself, on each head it is built on (`Wanting.batches`). Each Registry's files are written once
-        its commit landed. A Registry a floor ref holding no floor commit of its prefix refuses (`Allocator.floor_refusal`,
-        ADR-13.2) has every unit refused, before any number is granted, and so has one whose next number stands below one
+        its commit landed. A Registry that an old record which does not read refuses (`Allocator.record_refusal`, ADR-13.2) has every unit refused, before any number is granted, and so has one whose next number stands below one
         that landed (`Allocator.next_refused`)."""
         try:
             _, heads = self._converge(state, apply=True, named=named, fetched=first is not None)
@@ -5747,10 +5741,10 @@ class Service:
         heads, landed_above = allocator.next_refused(groups, heads)
         wanted: dict[str, Wanting] = {}
         pending: dict[str, list[int]] = {}
-        floors = allocator.floor_refs(allocator.listed())
+        records = allocator.records(allocator.listed())
         for key, indices in groups.items():
             reg = state.registries[key]
-            blocked = allocator.floor_refusal(key, reg.prefix, heads, read=floors) or landed_above.get(key)
+            blocked = allocator.record_refusal(key, reg.prefix, heads, records=records) or landed_above.get(key)
             if blocked is not None:
                 for index in indices:
                     outcomes[index] = blocked
@@ -6047,7 +6041,7 @@ class Service:
             planned = self.declare(request, plan_only=True)
             if isinstance(planned, TesseraError):
                 raise planned
-            return {**planned, **ledger.floor_notices(self.allocator(state).floor_refs())}
+            return planned
         return self._entry_plan(state, request)
 
     @_judged_again
@@ -6087,7 +6081,7 @@ class Service:
         with gitio.overlaid(read):
             state = self.desired()
             reg = state.registries[reg.key]
-            floors = self._refuse_floors(state, [reg])
+            self._refuse_unread(state, [reg])
             allocator = self.allocator(state)
             head = allocator.head(reg.key, allocator.local_view())
             if head is None:
@@ -6128,7 +6122,7 @@ class Service:
                                 "bytes": data.decode("utf-8", "surrogateescape")})
             return {"plan": True, **planned[0], **({"also": planned[1:]} if request.also else {}), "fetch": fetch,
                     "configuration": self._configuration(state),
-                    **({"drafting": True} if drafting else {}), **ledger.floor_notices(floors),
+                    **({"drafting": True} if drafting else {}),
                     **passed_over(state.remote, [(reg, stepped)])}
 
     def declare(self, request: MintRequest, plan_only: bool) -> dict[str, Any] | TesseraError:
@@ -6184,7 +6178,7 @@ class Service:
                        f"write the table's header row and delimiter row in {file_in_next(target)}, then mint; no number was allocated")
         previews, coordinate = self._previews(judging, reading.tree, judgement, wanted)
         if plan_only:
-            self._refuse_floors(state, [registry])
+            self._refuse_unread(state, [registry])
             self._planned_start(state, [registry.key])
             return {"plan": True, "registry": registry.key, "path": target,
                     "names": naming.texts_once(item.to_json() for item in previews),
@@ -6200,7 +6194,7 @@ class Service:
             return {"plan": False, "id": drafted_id, "number": None, "address": drafted_id, "path": target,
                     "provisional": True, "names": naming.texts_once(item.to_json() for item in previews)}
         _, heads = self._converge(state, apply=True, named=frozenset({registry.key}))
-        self._refuse_floors(state, [registry], heads)
+        self._refuse_unread(state, [registry], heads)
         allocator = self.allocator(state)
         author = self._signer(request.author_date)
         day = allocator.today()
@@ -6300,7 +6294,7 @@ class Service:
         else:
             _, heads = self._converge(state, apply=True, named=frozenset({registry.key}))
             viewed = checking.names_head(self.git, state, heads)
-        floors = self._refuse_floors(judging, [registry], heads)
+        self._refuse_unread(judging, [registry], heads)
         judgement = naming_rows.judge_names(self.git, judging, viewed, reading.tree, self.index)
         created, members = _created_rows(creating, viewed, judging, judgement, members)
         previewing = self._previewer(judging, reading.tree, judgement)
@@ -6388,7 +6382,7 @@ class Service:
             adopted.append({**item, "id": registry.entry_id(granted), "number": granted, "ledger": commit})
         return {"plan": plan_only, "registries": [], "names": created + adopted,
                 **({"configuration": checking.selected_configuration(self.git, state, reading.form)}
-                   if plan_only else {}), **ledger.floor_notices(floors), **self._passed_over(state)}
+                   if plan_only else {}), **self._passed_over(state)}
 
     def adopt_registries(self, members: list[str], plan_only: bool) -> dict[str, Any]:
         """`tessr adopt .tessera/registries.toml[#<name>]… [--plan]` (ADR-23.2.6): bind every name of each named
@@ -6430,7 +6424,7 @@ class Service:
             seen = checking.names_head(self.git, judging, refs) if registry.key in refs else None
             _, heads = self._converge(desired, apply=True, named=frozenset({registry.key}))
             viewed = checking.names_head(self.git, judging, heads)
-        floors = self._refuse_floors(judging, [registry], heads)
+        self._refuse_unread(judging, [registry], heads)
         known = seen if not plan_only and desired.names is not None and seen is not None else viewed
         default = naming_rows.default_declares(self.git, desired, registry)
         judgement = naming_rows.judge_names(self.git, judging, viewed, tree, self.index)
@@ -6485,9 +6479,9 @@ class Service:
             display = [{"registry": key, "title": judging.registries[key].title} for key in sorted(judging.registries)
                        if not judging.registries[key].names]
             return {"plan": True, "registries": [], "names": created + planned, "display": display,
-                    "configuration": configuration, **ledger.floor_notices(floors)}
+                    "configuration": configuration}
         if not bindings:
-            return {"plan": False, "registries": [], "names": [], **ledger.floor_notices(floors)}
+            return {"plan": False, "registries": [], "names": []}
         author = self._signer()
         day = allocator.today()
         data = ownfiles.held(self.worktree, REGISTRIES_FILE)
@@ -6542,7 +6536,7 @@ class Service:
             registry.entry_id(number) for number in dict.fromkeys(bound[0])])[registry.key]
         return {"plan": False, "registries": [], "ledger": commit,
                 "names": [{**item, "id": registry.entry_id(number), "number": number}
-                          for item, number in zip(planned, granted)], **ledger.floor_notices(floors),
+                          for item, number in zip(planned, granted)],
                 **passed_over(desired.remote, [(registry, stepped)])}
 
     def _global(self, state: DesiredState, key: str) -> GlobalRegistry:
@@ -6559,7 +6553,7 @@ class Service:
         if judging.names is None:
             return None
         allocator = self.allocator(judging)
-        floor = allocator.floors().get(judging.names.prefix)
+        floor = allocator.records().count(judging.names.prefix)
         if desired is None or desired.names is None:
             return naming.creation(self.git, self.index, judging, tree, floor,
                                    desired.coordinate if desired is not None else None)
@@ -6974,32 +6968,6 @@ class Service:
         """`heads` with their `map` read as `tree`'s drafts read it (`mapped.with_drafts`), as `checking.project` does."""
         return mapped.with_drafts(self.git, self.index, state, heads, tree)
 
-    def _as_granting(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree
-                     ) -> dict[str, ledger.LedgerHead | None]:
-        """`_as_drafted` for an act that gives `tree`'s drafts their numbers, or its plan: each deleted Ledger head that alone
-        tells whether a draft's number was another document's (`DraftState.lacking`) is brought by its id, its objects only.
-        Refused `E-RESOLVE-SHALLOW` where the remote gives it no more: a number is released on proof alone."""
-        judged = self._as_drafted(state, heads, tree)
-        lacking = list(dict.fromkeys(commit for head in judged.values() if head is not None
-                                     for draft in head.stated for commit in draft.lacking))
-        if not lacking:
-            return judged
-        if not state.local_mode:
-            for commit in lacking:
-                self.git.run("fetch", "--quiet", "--no-tags", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=",
-                             state.remote, commit)
-            judged = self._as_drafted(state, heads, tree)
-        for key, head in judged.items():
-            for draft in head.stated if head is not None else ():
-                if draft.lacking:
-                    again = "tessr draft stop --plan" if movesfile.VALIDATING.get() or self._drafting() is not None else "tessr sync --plan"
-                    raise fail("E-RESOLVE-SHALLOW", ledger.ledger_ref(key), f"{draft.draft} was given {draft.final}, a number "
-                               "that a purge or a clear recorded, and only the ledger it deleted tells whether another "
-                               f"document had {draft.final}; nothing is granted", f"the ledger head {draft.lacking[0]} in this "
-                               "clone", "no such commit" + ("" if state.local_mode else f", and {state.remote} does not give it"),
-                               f"validate this branch in a clone that holds {draft.lacking[0][:12]}: {again}")
-        return judged
-
     def _worktree_overlay(self, state: DesiredState, refs: dict[str, str]) -> drafted.Overlay:
         """The working tree's drafted acts applied over the heads among `refs` (ADR-34.2.9): what a drafted act reads,
         since the tree's lines are made in it."""
@@ -7176,11 +7144,11 @@ class Service:
                 starts = self._sync_starts(state, word)
                 if judge is not None:
                     judge()
-                floors = self._refuse_sync_floors(state)
+                self._refuse_sync(state)
                 fetch = None if found is None else {**found.answer(state.ledger_keys()),
                                                     **self._repaired_lines(located, plan=True)}
                 planned = {**self._sync_plan(state, fetch is not None, starts, word), "fetch": fetch,
-                           "configuration": self._configuration(state), **ledger.floor_notices(floors),
+                           "configuration": self._configuration(state),
                            **({"put_back": _put_back_json(gone)} if gone else {}), **self._passed_over(state)}
             if plan_only:
                 return planned
@@ -7205,10 +7173,10 @@ class Service:
             found = self._fetch_all(located, "tessr sync", repair=True, word=word)
             returned = found.returned
         state = self.desired()
-        floors = self._refuse_sync_floors(state)
+        self._refuse_sync(state)
         read = self._scope_read(state)
         fetch = None if found is None else found.answer(state.ledger_keys())
-        reach = {"fetch": fetch, "configuration": self._configuration(state), **ledger.floor_notices(floors),
+        reach = {"fetch": fetch, "configuration": self._configuration(state),
                  **({"put_back": _put_back_json(returned)} if returned else {})}
         made, fetched = self._converge(state, apply=True, fetched=fetch is not None, record=False,
                                        starting=self._sync_starts(state, word), word=word)
@@ -7502,8 +7470,7 @@ class Service:
             return {"written": [], "deleted": [], "drafting": False, "already": True}
         if plan_only:
             planned = self._validation_plan(drafting, STOP)
-            noticed = {"floor_notices": planned.pop("floor_notices")} if "floor_notices" in planned else {}
-            return {"sync": planned, "drafting": True, "already": False, **noticed}
+            return {"sync": planned, "drafting": True, "already": False}
         policy = drafting.policy is not None
         judge = partial(self._validation_findings, STOP)
         token = movesfile.VALIDATING.set(True)
@@ -7516,17 +7483,14 @@ class Service:
                 state = self.desired()
                 return {"written": [], "deleted": [], "drafting": False, "already": False, "policy": policy,
                         "validated": True, "next": None if policy else self._synced_next(
-                            state, set(self._changed_paths()), set(), VALIDATE_COMMIT, why=VALIDATE_WHY),
-                        **({"floor_notices": planned["floor_notices"]} if "floor_notices" in planned else {})}
+                            state, set(self._changed_paths()), set(), VALIDATE_COMMIT, why=VALIDATE_WHY)}
             with _asking(asks), _validating_on(word):
                 synced = self.sync(digest=digest, validate=True, judge=judge)
         finally:
             movesfile.VALIDATING.reset(token)
         stopped = synced.pop("stopped", None) or {"written": [], "deleted": []}
-        noticed = {"floor_notices": synced.pop("floor_notices")} if "floor_notices" in synced else {}
         return {"sync": synced, **stopped, "drafting": False, "already": False,
-                "committed": drafting.head is not None, "policy": policy, "branch": self.desired().default_branch,
-                **noticed}
+                "committed": drafting.head is not None, "policy": policy, "branch": self.desired().default_branch}
 
     def _drafting_status(self, state: DesiredState, commit: str | None, branch: str | None) -> dict[str, Any]:
         """Whether the working tree drafts every act, as `tessr status` says it (ADR-34.2.11.7): `on`; `by`, `"policy"`
@@ -7915,8 +7879,8 @@ class Service:
 
     def _granting_heads(self, state: DesiredState, refs: dict[str, str], tree: WorktreeTree
                         ) -> dict[str, ledger.LedgerHead | None]:
-        """The heads among `refs` a sync writes on, their `map` read as `tree`'s drafts read it (`_as_granting`)."""
-        return self._as_granting(state, {**self._act_heads(state, refs), **self._projected(state, refs)}, tree)
+        """The heads among `refs` a sync writes on, their `map` read as `tree`'s drafts read it (`_as_drafted`)."""
+        return self._as_drafted(state, {**self._act_heads(state, refs), **self._projected(state, refs)}, tree)
 
     def _sync_layout(self, state: DesiredState, tree: WorktreeTree, heads: dict[str, ledger.LedgerHead | None]
                      ) -> _Layout:
@@ -7939,7 +7903,6 @@ class Service:
                     grant.source, grant.title = tree.read(grant.registry.path)[row.start:row.end], grant.draft.title or ""
         allocator = self.allocator(state)
         allocator.gives()
-        floors = allocator.floors(allocator.listed())
         finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
                   for key, items in grants.items()}
         passed = {key: _passed(allocator, state.registries[key], items, finals[key], heads[key]) for key, items in grants.items()}
@@ -7954,7 +7917,7 @@ class Service:
             if candidates:
                 adoption.AdoptionPlan(registry, candidates).assign(
                     heads[key], partial(allocator.numbers, registry, heads[key]),
-                    floors[registry.prefix].counter if registry.prefix in floors else None,
+                    allocator.floor_counter(registry.prefix),
                     _draft_taken(layout, items, finals[key]), _stating(allocator, registry, candidates, heads[key]),
                     **self._whose(allocator, registry, heads[key]))
         today = allocator.today()
@@ -8083,7 +8046,7 @@ class Service:
                    if action.kind == "init-ledger"]
         heads = self._heads(state, fetched)
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        judged = self._as_granting(state, {key: head if head is not None else self._simulated_initial(
+        judged = self._as_drafted(state, {key: head if head is not None else self._simulated_initial(
             state, state.registries[key]) for key, head in self._act_heads(state, fetched).items()}, tree)
         layout = self._sync_layout(state, tree, judged)
         allocator = layout.allocator
@@ -8198,15 +8161,15 @@ class Service:
 
         def compute(head: ledger.LedgerHead, key: str):
             registry = state.registries[key]
-            head = heads[key] if head.commit == heads[key].commit else self._as_granting(state, {key: head}, tree)[key]
+            head = heads[key] if head.commit == heads[key].commit else self._as_drafted(state, {key: head}, tree)[key]
             items = layout.grants.get(key, [])
             numbered = _numbered(allocator, registry, items, head)
             candidates = [grant.candidate for grant, (_, _, fresh) in zip(items, numbered)
                           if grant.kind == movesfile.ADOPT and fresh]
             if candidates:
-                held = allocator.floors(allocator.listed()).get(registry.prefix)
+                held = allocator.floor_counter(registry.prefix)
                 adoption.AdoptionPlan(registry, candidates).assign(head, partial(allocator.numbers, registry, head),
-                                                                   held.counter if held is not None else None,
+                                                                   held,
                                                                    _draft_taken(layout, items, numbered),
                                                                    _stating(allocator, registry, candidates, head),
                                                                    **self._whose(allocator, registry, head))
@@ -8714,9 +8677,8 @@ class Service:
         plans, withheld = adoption.plan_adoption(state, tree, judgements, paths, recorded, written,
                                                  checking.names_changed(self.git, self.index, state, judgements))
         held = adoption.withheld_json(withheld)
-        floors = self._refuse_floors(state, [state.registries[key] for key in sorted(plans)],
+        self._refuse_unread(state, [state.registries[key] for key in sorted(plans)],
                                      None if plan_only else fetched)
-        held.update(ledger.floor_notices(floors))
         reports = self._record_adoption(state, plans, heads, plan_only, created,
                                         frozenset(grantless), {key: first.skipped for key, first in firsts.items()})
         for report in [report for report in reports if plan_only and report["registry"] in absent]:
@@ -8739,24 +8701,21 @@ class Service:
                 **({"renumber": "tessr fix renumber " + " ".join(f"{source}={target}" for source, target in pairs)
                     + " --plan"} if pairs else {})}
 
-    def _refuse_floors(self, state: DesiredState, registries: list[Registry | GlobalRegistry],
-                       view: dict[str, str] | None = None) -> ledger.Floors:
-        """Refuse a write under each of `registries`, in that order, that a floor ref holding no floor commit of its
-        prefix, or of a prefix its Ledger records in `view` (the view's when None), refuses (`Allocator.floor_refusal`,
-        ADR-13.2), before anything is written; else the view's floor refs, read once, whose notices the command's answer
-        carries."""
+    def _refuse_unread(self, state: DesiredState, registries: list[Registry | GlobalRegistry],
+                       view: dict[str, str] | None = None) -> None:
+        """Refuse a write under each of `registries`, in that order, before anything is written, where an old record that may
+        speak of its prefix, or of one its Ledger records in `view` (the view's when None), does not read
+        (`Allocator.record_refusal`), or where only a copy records its prefix."""
         allocator = self.allocator(state)
-        floors = allocator.floor_refs()
+        records = allocator.records()
         for registry in registries:
-            blocked = allocator.floor_refusal(registry.key, registry.prefix, *(() if view is None else (view,)),
-                                              read=floors)
+            blocked = allocator.record_refusal(registry.key, registry.prefix, *(() if view is None else (view,)), records=records)
             if blocked is not None:
                 raise blocked
         taken = self._copied_prefixes(state, view)
         for registry in registries:
             if registry.key in taken:
                 raise taken[registry.key]
-        return floors
 
     def _copied_prefixes(self, state: DesiredState, view: dict[str, str] | None = None) -> dict[str, TesseraError]:
         """The refusal of each declared Registry whose Ledger, in `view`, lacks its prefix while a copy records it (ADR-1.2):
@@ -9010,7 +8969,7 @@ class Service:
         missing = frozenset(key for key in plans if key not in fetched)
         if missing:
             self._converge(state, apply=True, fetched=True, starting=missing)
-        self._refuse_floors(state, [state.registries[key] for key in sorted(plans)], fetched)
+        self._refuse_unread(state, [state.registries[key] for key in sorted(plans)], fetched)
         _, landed_above = self.allocator(state).next_refused(set(plans) - missing, fetched)
         if landed_above:
             raise landed_above[min(landed_above)]
@@ -9204,9 +9163,9 @@ class Service:
             plan = plans[key]
             above: dict[int, int] = {}
             if plan_only:
-                held = allocator.floors(allocator.listed()).get(registry.prefix)
+                held = allocator.floor_counter(registry.prefix)
                 counted, heads_held = allocator.counter(registry, heads[key]), _stating(allocator, registry, plan.candidates, heads[key])
-                rows = plan.assign(heads[key], partial(allocator.numbers, registry, heads[key]), held.counter if held is not None else None, held=heads_held,
+                rows = plan.assign(heads[key], partial(allocator.numbers, registry, heads[key]), held, held=heads_held,
                                    **self._whose(allocator, registry, heads[key]))
                 passed = allocator.passed(registry, heads[key], [row.number for row in rows if row.number not in plan.claimed],
                                           plan.start(counted))
@@ -9248,10 +9207,10 @@ class Service:
         """The commit adopting `plan`'s candidates of `registry` on `head` (`_record_adoption`): their rows, assigned
         on that head, a drafted adoption's grant recorded in the `map` (`drafted`, its Provisional id by locator); and
         the rows, the head, the counter they were counted from and the runs they step over. The floor is read on each attempt, as the counter is."""
-        held, kept = allocator.floors(allocator.listed()).get(registry.prefix), allocator.kept(head)
+        held, kept = allocator.floor_counter(registry.prefix), allocator.kept(head)
         plan = replace(plan, candidates=[candidate for candidate in plan.candidates if candidate.locator not in kept])
         counted, heads_held = allocator.counter(registry, head), _stating(allocator, registry, plan.candidates, head)
-        rows = plan.assign(head, partial(allocator.numbers, registry, head), held.counter if held is not None else None, held=heads_held,
+        rows = plan.assign(head, partial(allocator.numbers, registry, head), held, held=heads_held,
                            **self._whose(allocator, registry, head))
         passed = allocator.passed(registry, head, [row.number for row in rows if row.number not in plan.claimed],
                                   plan.start(counted))
@@ -9307,8 +9266,8 @@ class Service:
     def _simulated_first(self, state: DesiredState, registry: Registry) -> converge.Initial:
         """For a plan, a registry without a ledger: the initial commit convergence would write, from the default
         branch's commit, written nowhere."""
-        floor = self.allocator(state).floor_counter(registry.prefix)
-        return converge.initial(self.git, self.index, registry, state.text, CommitTree(self.git, DEFAULT, state.coordinate), floor,
+        records = self.allocator(state).records()
+        return converge.initial(self.git, self.index, registry, state.text, CommitTree(self.git, DEFAULT, state.coordinate), records,
                                 state.coordinate, state.horizon, branch=state.default_branch)
 
     def relink(self, entry_id: str, path: str, now: bool = False) -> dict[str, Any]:
@@ -11411,7 +11370,7 @@ class Service:
             keys[key] = f"{key} recorded by the ledger {ledger.ledger_ref(key)}"
             for prefix in recorded:
                 prefixes.setdefault(prefix, f"{prefix} recorded by the ledger {ledger.ledger_ref(key)}")
-        for prefix in sorted(allocator.floors()):
+        for prefix in sorted(allocator.records().readable().floors):
             prefixes.setdefault(prefix, f"{prefix} recorded by the floor {ledger.floor_ref(prefix)}")
         return keys, prefixes
 
@@ -11447,7 +11406,7 @@ class Service:
         text = template.replace("__PROJECT__", name).replace("__BRANCH__", branch).replace("__REMOTE__", remote)
         if scope is not None:
             text = text.replace(f'name = "{name}"\n', f'name = "{name}"\nscope = "{scope}"\n', 1)
-        horizon = horizons.newest_horizon(self.git, remote, self.git.resolve(source_ref(branch, remote)))
+        horizon = horizons.history_start(self.git, self.git.resolve(source_ref(branch, remote)))
         if horizon is not None:
             text += f'\n[horizon]\nstart = "{horizon}"\n'
         return text, branch, checked_out, horizon
@@ -12721,7 +12680,7 @@ class Service:
         allocator = self.allocator(state)
         view = allocator.view_refs()
         heads = self._heads(state, allocator.local_view(view))
-        start = horizons.current(self.git, state, allocator.local_view(view), view)
+        start = horizons.current(self.git, state, allocator.local_view(view))
         if state.coordinate is None or not first_parent_of(self.git, commit, state.coordinate):
             raise TesseraError(horizons.unlisted_error(commit, state))
         if start is not None and commit != start and not self.git.is_ancestor(start, commit):
@@ -12732,16 +12691,14 @@ class Service:
             if not first and commit != start else []
         if refused:
             raise TesseraError(refused if len(refused) > 1 else refused[0])
-        floors = horizons.floors_in_view(self.git, state, view)
-        frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, floors.held, start,
-                                                                 commit)]
+        frees = [item.to_json(commit) for item in horizons.unread(self.git, self.index, state, heads,
+                                                                  allocator.records(view).readable(), start, commit)]
         if not plan_only:
             self._write_configuration(raw, detect.with_ending(horizons.with_start(text, commit), ending))
         _, _, branch, remote = locate_coordinate(self.git)
         message = horizons.COMMIT_MESSAGE.format(short=commit[:12])
         return {"plan": plan_only, "start": commit, "from": start, "frees": frees, "written": not plan_only,
-                "next": None if plan_only else self._landing_then(message, remote, branch, ""),
-                **ledger.floor_notices(floors)}
+                "next": None if plan_only else self._landing_then(message, remote, branch, "")}
 
     # -- the red button ----------------------------------------------------------------------------------------
 

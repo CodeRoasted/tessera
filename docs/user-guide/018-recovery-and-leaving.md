@@ -68,8 +68,7 @@ the Ledger at once, and is a red button.
 ## 5. The Horizon
 
 The Horizon is the commit of your Default branch behind which Tessera reads nothing. Absent, every read starts at your
-first commit. Moving it forward is the one act that lets the numbers of a purged Registry be given again, after you
-ended it whole. A Ledger that stands loses no number to it:
+first commit. Moving it forward frees no number that a Ledger gave:
 
 <!-- replay: not run: a synopsis; a red button the replay does not press -->
 
@@ -77,7 +76,7 @@ ended it whole. A Ledger that stands loses no number to it:
 tessr setup horizon <commit> --plan
 ```
 
-The plan prints what the move frees. Run it without `--plan`, then commit and land the configuration as its `next:`
+The plan prints the numbers that the move leaves unread: those of deleted documents that no Ledger recorded. Run it without `--plan`, then commit and land the configuration as its `next:`
 says. Before the change lands, git undoes it. Once it has landed, the Horizon never moves back.
 
 The move is refused `E-HORIZON-REMOVED` when it passes the removal of a document whose number nothing else records.

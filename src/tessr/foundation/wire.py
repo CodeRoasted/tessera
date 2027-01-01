@@ -765,26 +765,14 @@ def copy_kept(of: str, copy: str, declared: bool, standing: bool) -> str:
     return f"if those numbers are this repository's: {kept}"
 
 
-HORIZON_LIMIT = "an old id outside the repository now points at a different document"
-"""The stated limit a notice of freed ids ends with (ADR-6.2)."""
-
-
 def horizon_text(item: dict[str, Any]) -> str:
     """A `notice[horizon]` line after its `tessr: notice[horizon]: ` (ADR-6.2)."""
-    at = item["start"][:12]
-    numbers = item["numbers"]
-    if item["prefix"] is None:
-        return (f"{item['label']}: the horizon {at} frees the numbers {item['deleted']} deleted files stated "
-                f"({numbers[0]} to {numbers[-1]}), for a registry declared there from now on")
-    prefix = item["prefix"]
-    span = f"{prefix}-{numbers[0]} to {prefix}-{numbers[-1]}"
-    if item["kept_rows"]:
-        return (f"{item['label']}: the horizon {at} frees {span}, the numbers at or below the floor ref of {prefix} at "
-                f"{item['floor']} that no row holds, which adoption no longer refuses; its rows keep every grant; "
-                f"{HORIZON_LIMIT}")
-    behind = (f"the floor ref of {prefix} at {item['floor']}, and {item['deleted']} deleted files," if item["floor"] is not None
-              else f"{item['deleted']} deleted files")
-    return f"{item['label']}: the horizon {at} frees {span} ({behind} lie behind it); {HORIZON_LIMIT}"
+    prefix, first, last = item["prefix"], item["numbers"][0], item["numbers"][-1]
+    stated = f"stated by {len(item['numbers'])} files deleted behind the horizon {item['start'][:12]}"
+    if prefix is None:
+        return f"{item['label']}: a registry declared there from now on will not read the numbers {first} to {last}, {stated}"
+    return (f"{item['label']}: its first ledger will not read {prefix}-{first} to {prefix}-{last}, {stated}; an old id "
+            "outside the repository can then point at a different document")
 
 
 INIT_COMMAND = "tessr init"

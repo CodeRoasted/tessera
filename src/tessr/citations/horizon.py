@@ -1,21 +1,21 @@
 """The horizon (ADR-6.2, ADR-26.2.22; RUL-158, RUL-159, RUL-169.2): the commit behind which no read of Tessera looks,
 `[horizon] start`, moved only forward, by a reviewed commit that lands alone.
 
-- **The current start** is the newest of three records, which form one chain of descendants: the Desired state's
-  key, the `start` each declared Ledger head records, and the start the witness of the clears records
-  (`ledger.cleared_start`). Records that are not one chain are `E-CHECK-START`, exit 2.
+- **The current start** is the newest of two records, which form one chain of descendants: the Desired state's key, and
+  the `start` each declared Ledger head records. Records that are not one chain are `E-CHECK-START`, exit 2.
 - **The gate** (`refusal`) judges a tree whose start differs from the current one: a tree that keeps the start at its
   merge base with the default branch inherits it and reads the current start; any other is a move, refused
   `E-CHECK-START` (exit 1, at `.tessera/registries.toml#horizon.start`) when it goes back, names no first-parent commit
   of the default branch, lies beyond the identity baseline, names a commit whose check gives a lineage verdict, lies
   beyond a move, relink or removal no Ledger records, or lands with anything else.
-- **What a move frees** (`freed`): one notice per Registry, per floor and per numbered folder no Registry declares
-  whose numbers the move leaves behind it, printed by `tessr setup horizon`, and by `check` and the commit hook on the
+- **What a move leaves unread** (`unread`): one notice per Registry with no Ledger and per numbered folder no Registry
+  declares whose numbers the move leaves behind it, printed by `tessr setup horizon`, and by `check` and the commit hook on the
   tree that moves it (RUL-158.4)."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -58,33 +58,25 @@ def _chain_error(source: str, start: str, newest: str, key: str | None) -> Diagn
     return Diagnostic("E-CHECK-START", LOCATION,
                       f"the records of the horizon are not one chain: {source} records {start[:12]}, which neither "
                       f"descends from {newest[:12]} nor precedes it",
-                      "the configuration's key, every Ledger's start and the witness of the clears on one chain of "
-                      "descendants", f"{start[:12]} beside {newest[:12]}",
+                      "the configuration's key and every Ledger's start on one chain of descendants", f"{start[:12]} beside {newest[:12]}",
                       f"tessr ledger reset {operand(key)} --plan" if key is not None else FIX_NEXT, path=REGISTRIES_FILE,
                       exit=EXIT_ENVIRONMENT)
 
 
-def current(git: Git, state: DesiredState, refs: dict[str, str], view: dict[str, str]) -> str | None:
-    """The current start (ADR-6.2): the newest of the Desired state's key, the `start` of every declared Ledger head
-    `refs` names (by key) and the witness's, the witness read from `view`, the view's whole listing
-    (`Allocator.view_refs`); None when none records one. The records are read by the request's object reader, so the
+def current(git: Git, state: DesiredState, refs: dict[str, str]) -> str | None:
+    """The current start (ADR-6.2): the newest of the Desired state's key and the `start` of every declared Ledger head
+    `refs` names (by key); None when none records one. The records are read by the request's object reader, so the
     test starts no git process when they agree. Records that are not one chain of descendants refuse `E-CHECK-START`,
     exit 2, its `next:` the reset of the first Ledger off the chain."""
     found: list[tuple[str, str, str | None]] = []
     if state.horizon is not None:
         found.append(("the configuration", state.horizon, None))
     keys = sorted(key for key in refs if state.declares_ledger(key))
-    witness_ref = ledger.cleared_ref(state.remote)
-    specs = [*(f"{refs[key]}:start" for key in keys),
-             *([f"{view[witness_ref]}:start"] if witness_ref in view else [])]
-    read = git.read_objects(specs) if specs else {}
+    read = git.read_objects([f"{refs[key]}:start" for key in keys]) if keys else {}
     for key in keys:
         data = read[f"{refs[key]}:start"]
         if data is not None:
             found.append((f"the Ledger {ledger.ledger_ref(key)}", data[1].decode("ascii", "replace").strip(), key))
-    if witness_ref in view and read[f"{view[witness_ref]}:start"] is not None:
-        found.append((f"the witness {witness_ref}", read[f"{view[witness_ref]}:start"][1].decode("ascii", "replace").strip(),
-                      None))
     if not found:
         return None
     newest = found[0][1]
@@ -304,13 +296,12 @@ def _unheld(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
         return []
     said = f"the horizon {proposed[:12]} passes the removal of {{}}, and no row and no reused line holds {{}}"
     recorded, out = [], []
-    base = ledger.FLOOR_PREFIX if state.local_mode else f"{ledger.FETCHED_FLOOR_PREFIX}{state.remote}/"
-    floors = ledger.read_floors(git, git.refs(base), base).held
+    records = ledger.read_records(git, state.remote).readable()
     for key, registry in sorted(state.registries.items()):
         head = heads.get(key)
         if head is None:
             continue
-        floor = floors[registry.prefix].counter if registry.prefix in floors else 0
+        floor = records.floor(registry.prefix) or 0
         standing = stated_at(git, index, state, registry, state.coordinate)
         for number, commit, gone in documents_gone(git, index, registry, proposed, start):
             if number <= floor or head.row(number) is not None or number in standing or number in registry.reused_numbers:
@@ -331,7 +322,7 @@ def _unheld(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
 
 
 def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
-            refs: dict[str, str], view: dict[str, str], desired: dict[str, Any], judged: dict[str, Any], text: str | None, tree: Tree,
+            refs: dict[str, str], desired: dict[str, Any], judged: dict[str, Any], text: str | None, tree: Tree,
             changed: Callable[[], set[str] | None], split: Callable[[list[tuple[str, frozenset]]], str],
             lineage: Callable[[str], tuple[str, str] | None]) -> tuple[list[Diagnostic], str | None, Move | None]:
     """The gate's judgement of the judged tree's start (ADR-6.2), `judged` its configuration parsed, `text` its bytes
@@ -340,9 +331,9 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
     tree changes beside the configuration; `split`, the `next:` of a configuration change split into parts; a tree that keeps the Desired
     state's start while another record holds a newer one, a default branch rewritten to an older start, is refused as a
     move back; `lineage`, the first lineage verdict
-    `check --tree <commit>` gives, as its code and location, None when it gives none. `refs` and `view` are the
-    Ledgers and the view as last fetched (`current`); `heads`, read only when the tree moves the horizon."""
-    start = current(git, state, refs, view)
+    `check --tree <commit>` gives, as its code and location, None when it gives none. `refs`, the Ledgers as last
+    fetched (`current`); `heads`, read only when the tree moves the horizon."""
+    start = current(git, state, refs)
     proposed = declared(judged)
     reading = start if start != state.horizon else None
     if proposed == start:
@@ -402,21 +393,11 @@ def history_start(git: Git, commit: str | None) -> str | None:
     return None
 
 
-def newest_horizon(git: Git, remote: str, commit: str | None) -> str | None:
-    """The horizon a reinstall's draft starts from (ADR-6.2, RUL-159.3): the start the witness records as this clone
-    last saw it (`ledger.cleared_ref`: its view of the remote's, fetched with the Ledgers, or in Local mode its own),
-    and then nothing is walked; the draft opens no connection to the remote, so a first draft works offline. Otherwise
-    `history_start`. A draft from a stale view is refused at its commit by the gate (`reinstall_refusal`)."""
-    witness = ledger.cleared_start(git, remote)
-    return witness if witness is not None else history_start(git, commit)
-
-
 def reinstall_refusal(git: Git, judged: dict[str, Any], text: str | None, coordinate: str | None) -> Diagnostic | None:
     """`E-CHECK-START` for a configuration the judged tree holds while the default branch, at `coordinate`, holds none,
     a branch carrying `.tessera/` merged after a clear among them (ADR-6.2, ADR-13): it installs Tessera again, so its
-    start is judged against the newest of the starts the clone's Ledger heads record, the start its view of the
-    witness records and `history_start`, the walk run on every such judgement, since Ledger heads fetched before a
-    clear and a view of an earlier clear's witness are records of an older state. None when none records a start, or
+    start is judged against the newest of the starts the clone's Ledger heads record and `history_start`, the walk run on
+    every such judgement, since Ledger heads fetched before a clear are records of an older state. None when none records a start, or
     the tree's start descends from the newest."""
     allocator = judged.get("allocator")
     remote = allocator.get("remote") if isinstance(allocator, dict) else None
@@ -427,8 +408,8 @@ def reinstall_refusal(git: Git, judged: dict[str, Any], text: str | None, coordi
     heads = [oid for refs in held for oid in (refs[key] for key in refs.keys() - ledger.copies(git, refs).keys())]
     read = git.read_objects([f"{oid}:start" for oid in sorted(set(heads))]) if heads else {}
     starts = [data[1].decode("ascii", "replace").strip() for data in read.values() if data is not None]
-    starts += [start for start in (ledger.cleared_start(git, remote), history_start(git, coordinate))
-               if start is not None]
+    written = history_start(git, coordinate)
+    starts += [written] if written is not None else []
     if not starts:
         return None
     newest = starts[0]
@@ -441,38 +422,28 @@ def reinstall_refusal(git: Git, judged: dict[str, Any], text: str | None, coordi
     return back_error(proposed, newest, text)
 
 
-def default_refusal(git: Git, state: DesiredState, refs: dict[str, str], view: dict[str, str],
-                    text: str | None) -> Diagnostic | None:
+def default_refusal(git: Git, state: DesiredState, refs: dict[str, str], text: str | None) -> Diagnostic | None:
     """`check --tree default`'s refusal of a Desired state whose key is older than the start another record holds,
     a default branch rewritten to an older start for instance (ADR-6.2): `E-CHECK-START`, its `next:` `tessr fix`."""
-    start = current(git, state, refs, view)
+    start = current(git, state, refs)
     if start == state.horizon:
         return None
     return back_error(state.horizon, start, text)
 
 
-# -- what a move frees -------------------------------------------------------------------------------------
+# -- what a move leaves unread -----------------------------------------------------------------------------
 
 @dataclass(frozen=True)
-class Freed:
+class Unread:
     """One notice of a move (RUL-158.4): `label`, a Registry's key or a folder; `prefix`, None for a folder; the numbers
-    the move frees, ascending; the floor behind it, None for none; the deleted files behind it."""
+    that deleted files state and that no read will find, ascending."""
 
     label: str
     prefix: str | None
     numbers: tuple[int, ...]
-    floor: int | None
-    deleted: int
-    kept_rows: bool = False
 
     def to_json(self, start: str) -> dict[str, Any]:
-        return {"label": self.label, "prefix": self.prefix, "numbers": list(self.numbers), "floor": self.floor,
-                "deleted": self.deleted, "kept_rows": self.kept_rows, "start": start}
-
-
-def _behind(git: Git, commit: str, start: str | None) -> bool:
-    """Whether `commit` lies at or behind `start`; nothing lies behind the root."""
-    return start is not None and (commit == start or git.has_commit(commit) and git.is_ancestor(commit, start))
+        return {"label": self.label, "prefix": self.prefix, "numbers": list(self.numbers), "start": start}
 
 
 def _folder_numbers(git: Git, folder: str, number_of: Callable[[str], int | None], old: str | None,
@@ -511,83 +482,25 @@ def _folder_numbers(git: Git, folder: str, number_of: Callable[[str], int | None
     return {number: path for number, path in last.items() if not held.get(number)}
 
 
-def _last_storage(git: Git, coordinate: str, key: str) -> str | None:
-    """The storage path of the newest configuration on the default branch's first-parent history that declares the
-    Registry `key` as a directory; None when none does."""
-    commits = git.first_parent_changes(coordinate, REGISTRIES_FILE)
-    read = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
-    for commit in commits:
-        data = read[f"{commit}:{REGISTRIES_FILE}"]
-        try:
-            registries = toml.loads(data.decode("utf-8")).get("registries", {}) if data is not None else {}
-        except (UnicodeDecodeError, toml.TOMLDecodeError):
-            continue
-        storage = registries.get(key, {}).get("storage", {}) if isinstance(registries.get(key), dict) else {}
-        if isinstance(storage, dict) and storage.get("kind") == "directory" and isinstance(storage.get("path"), str):
-            return storage["path"]
-    return None
-
-
-def freed(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
-          floors: dict[str, ledger.Floor], old: str | None, new: str) -> list[Freed]:
-    """What a move of the horizon from `old` (the root when None) to `new` frees, every prefix (RUL-158.4), in label
-    order: for each Registry the Desired state declares whose Ledger is absent, the numbers its folder's deleted files
-    stated behind `new`, with its prefix's floor when that floor's purges now lie behind it; for each floor whose purges
-    `new` leaves behind it, under the key of the Registry its newest such purge removed, the numbers at or below it,
-    with the files its last storage path deleted; for a declared Registry whose Ledger exists, the numbers at or below
-    such a floor no row holds; for each numbered folder no Registry declares (ADR-26.2.21), the numbers its deleted
-    files stated. Each is its own notice, in byte order of its label, then of its prefix: a floor whose key a declared
-    Registry of another prefix holds is named beside that Registry's notice, never in its place."""
-    out: list[Freed] = []
+def unread(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
+           records: ledger.Records, old: str | None, new: str) -> list[Unread]:
+    """What a move of the horizon from `old` (the root when None) to `new` leaves unread (RUL-158.4), in byte order of the
+    label: for each directory Registry the Desired state declares with no Ledger, the numbers its folder's deleted files
+    stated behind `new`; for each numbered folder no Registry declares (ADR-26.2.21), those its deleted files stated. None
+    at or below the prefix's floor, which refuses them unread."""
+    found: list[tuple[str, str, str | None, Collection[int]]] = []
+    for key, registry in state.registries.items():
+        if not registry.is_file and heads.get(key) is None and state.coordinate is not None:
+            found.append((key, registry.prefix, registry.prefix, stated_history(git, index, registry, new, old)["removed"]))
     declared_paths = {registry.path for registry in state.registries.values() if not registry.is_file}
-    by_prefix = {registry.prefix: key for key, registry in state.registries.items()}
-    floor_behind: dict[str, tuple[int, str]] = {}
-    for prefix, floor in floors.items():
-        lines = [line for line in floor.purged if _behind(git, line[3], new)
-                 and not _behind(git, line[3], old)]
-        if not lines:
-            continue
-        in_force = floor.in_force(lambda commit: _behind(git, commit, new))
-        top = max(line[2] for line in lines)
-        if in_force is not None and in_force.counter >= top:
-            continue
-        floor_behind[prefix] = (top, lines[-1][0])
-    for key in sorted(state.registries):
-        registry = state.registries[key]
-        if registry.is_file:
-            continue
-        head = heads.get(key)
-        floor = floor_behind.get(registry.prefix)
-        if head is not None:
-            if floor is not None:
-                held = {row.number for row in head.rows}
-                numbers = tuple(number for number in range(1, floor[0] + 1) if number not in held)
-                if numbers:
-                    out.append(Freed(key, registry.prefix, numbers, floor[0], 0, kept_rows=True))
-            continue
-        removed = stated_history(git, index, registry, new, old)["removed"] if state.coordinate else {}
-        numbers = sorted({*removed, *(range(1, floor[0] + 1) if floor is not None else ())})
-        if numbers:
-            out.append(Freed(key, registry.prefix, tuple(numbers), floor[0] if floor else None, len(removed)))
-    for prefix, (top, key) in sorted(floor_behind.items()):
-        if prefix in by_prefix:
-            continue
-        path = _last_storage(git, state.coordinate, key) if state.coordinate else None
-        deleted: dict[int, str] = {}
-        if path is not None and path not in declared_paths:
-            declared_paths.add(path)
-            deleted = _folder_numbers(git, path, lambda name, prefix=prefix: _number(prefix, name), old, new)
-        numbers = sorted({*range(1, top + 1), *deleted})
-        out.append(Freed(key, prefix, tuple(numbers), top, len(deleted)))
     paths = git.check("ls-tree", "-r", "-z", "--name-only", new).stdout
-    folders = discover(raw.decode("utf-8", "surrogateescape") for raw in paths.split(b"\0") if raw)
-    for folder in folders:
-        if folder.prefix is None or folder.path in declared_paths:
-            continue
-        deleted = _folder_numbers(git, folder.path, lambda name, prefix=folder.prefix: _number(prefix, name), old, new)
-        if deleted:
-            out.append(Freed(folder.path, None, tuple(sorted(deleted)), None, len(deleted)))
-    return sorted(out, key=lambda item: (item.label.encode("utf-8", "surrogateescape"), (item.prefix or "").encode("utf-8")))
+    for folder in discover(raw.decode("utf-8", "surrogateescape") for raw in paths.split(b"\0") if raw):
+        if folder.prefix is not None and folder.path not in declared_paths:
+            found.append((folder.path, folder.prefix, None, _folder_numbers(
+                git, folder.path, lambda name, prefix=folder.prefix: _number(prefix, name), old, new)))
+    out = [Unread(label, prefix, tuple(sorted(number for number in numbers if number > (records.floor(under) or 0))))
+           for label, under, prefix, numbers in found]
+    return sorted((item for item in out if item.numbers), key=lambda item: item.label.encode("utf-8", "surrogateescape"))
 
 
 def _number(prefix: str, path: str) -> int | None:
@@ -598,11 +511,3 @@ def _number(prefix: str, path: str) -> int | None:
         return None
     found = stated_number("", prefix, name)
     return found.number if found is not None else None
-
-
-def floors_in_view(git: Git, state: DesiredState, refs: dict[str, str]) -> ledger.Floors:
-    """Every floor ref of the view `refs` (`Allocator.view_refs`), read (`ledger.read_floors`), each purge read: the
-    clone's own in Local mode, else its view of the remote's. A ref whose name is no prefix (`declare.PREFIX`) is no
-    floor, and is not read; a ref at a prefix's name holding no floor commit of it is unread (ADR-13.2)."""
-    prefix = ledger.FLOOR_PREFIX if state.local_mode else f"{ledger.FETCHED_FLOOR_PREFIX}{state.remote}/"
-    return ledger.read_floors(git, refs, prefix)

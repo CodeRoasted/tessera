@@ -865,7 +865,7 @@ It answers `/v1/detect`'s answer for the Registry declared, without `deferred`, 
 ### 14.8. `POST /v1/horizon`
 
 The request is `{"commit", "plan": bool}`. The answer is `{"plan", "start", "from", "frees", "written", "next"}`: the
-commit the Horizon moves to, the start it moves from (`null` when none was declared), the numbers it frees, whether it
+commit the Horizon moves to, the start it moves from (`null` when none was declared), the numbers it leaves unread, whether it
 wrote the configuration, and `next`, the commit that lands the move alone (UG-18.5).
 
 ### 14.9. `POST /v1/mint`

@@ -58,11 +58,11 @@ answers every question:
 A locator is relative to the registry's storage path. Bound, pending, unbound and unregistered are
 never stored: they are derived per judged tree (`entries.py`).
 
-Tree of every floor commit, behind `refs/tessera/floor/<PREFIX>`, which a purge leaves:
+Tree of every floor commit, behind `refs/tessera/floor/<PREFIX>`, which a purge of an earlier build left:
   prefix    the prefix, LF-terminated
   counter   the highest number ever granted under it, decimal, LF-terminated
   purged    one line per purge of a ledger that recorded the prefix, in the order made, carried by every later
-            floor commit: `<registry>\t<deleted head>\t<counter>`
+            floor commit: `<registry>\t<deleted head>\t<counter>\t<commit>`
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ from typing import ParamSpec, TypeVar
 from ..config.declare import PREFIX as _PREFIX
 from ..documents.address import parse as parse_address
 from ..foundation import deal
-from ..foundation.errors import TesseraError, fail, literal, operand, plain
+from ..foundation.errors import TesseraError, fail, operand, plain
 from ..foundation.gitio import END_OF_OPTIONS, Git, failed, kept_property, named_lines, recorded_parents, remembered
 from ..foundation.numbers import number_of
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
@@ -362,9 +362,6 @@ class DraftState:
     final: str | None
     taken: tuple[int, ...] = ()
     """The numbers that lines of that id gave this draft though a floor or the clear's witness held them."""
-    lacking: tuple[str, ...] = ()
-    """The deleted Ledger heads that this clone lacks and that alone tell whether `final` was given before the purge or the
-    clear that recorded it: no act gives or releases a number for this draft until one is here."""
 
 
 @dataclass(frozen=True)
@@ -1025,14 +1022,6 @@ def descends(git: Git, commit: str, ancestor: str) -> bool:
     return remembered((git.reader_key, "descends", commit, ancestor), walked)
 
 
-def behind(git: Git, start: str | None) -> Callable[[str], bool]:
-    """Whether a Default branch commit lies at or behind the horizon `start`, what a floor and a clear's witness are read
-    by (`Floor.in_force`, `Cleared.in_force`); never without a horizon, or for a commit this clone lacks. It starts no git
-    process where `descends` starts none."""
-    return lambda commit: start is not None and (commit == start or git.has_commit(commit)
-                                                 and descends(git, start, commit))
-
-
 def read_heads(git: Git, commits: list[str]) -> dict[str, LedgerHead | None]:
     """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`; None too for
     a commit signed on no day of the calendar (`_signature`)."""
@@ -1551,32 +1540,20 @@ class Floor:
         return build_floor(git, self.prefix, max(self.counter, other.counter), tuple(dict.fromkeys(self.purged + other.purged)),
                            self.commit)
 
-    def records(self, registry: str, head: str) -> bool:
-        return any(key == registry and deleted == head for key, deleted, _, _ in self.purged)
-
-    def in_force(self, behind: Callable[[str], bool]) -> "Floor | None":
-        """This floor as the horizon reads it (ADR-6.2, ADR-13): a purge whose default-branch commit `behind` says lies
-        at or behind the horizon is not read, so the floor holds the greatest counter of the other purges, and is None
-        when none is left."""
-        kept = tuple(line for line in self.purged if not behind(line[3]))
-        if len(kept) == len(self.purged):
-            return self
-        return replace(self, counter=max(line[2] for line in kept), purged=kept) if kept else None
 
 
-def held_purge(git: Git, floors: dict[str, Floor], prefix: str, key: str, cleared: int | None) -> str | None:
-    """The way back from the purge of `key`'s Ledger that the floor of `prefix` records, while this clone holds the
-    deleted head (ADR-34.2.6): the reset's plan joining it (`way_back`), for the last such purge; None when the floor
-    records none, or this clone holds no head it deleted. `floors` and `cleared`, the counter the clear's witness
-    records for `prefix`, are those the horizon in force reads: with them the counter that purge printed."""
-    floor = floors.get(prefix)
-    heads = [deleted for registry, deleted, _, _ in floor.purged if registry == key] if floor is not None else []
-    kept = held_heads(git, heads)
-    if not kept:
+def held_deleted(git: Git, records: "Records", prefix: str, key: str) -> str | None:
+    """The way back of `key`'s Ledger while this clone holds a head of it that the floor of `prefix`, or a witness that counts
+    `prefix`, lists as deleted (ADR-34.2.6): the reset's plan joining the newest one (`way_back`), at the greatest counter
+    that an old record holds for it."""
+    floors, cleared = records.floors, records.cleared if records.witness(prefix) is not None else None
+    held = held_heads(git, deleted_heads(key, [floors[prefix]] if prefix in floors else (), cleared))
+    if not held:
         return None
-    held = kept[-1]
-    recorded = [found.counter for found in floors.values() if found.records(key, held)]
-    return way_back(key, held, max([cleared or 0, *recorded]))
+    read = read_heads(git, held)
+    head = max(held, key=lambda commit: read[commit].counter if read[commit] is not None else -1)
+    return way_back(key, head, max([records.witness(prefix) or 0, *(
+        floor.counter for floor in floors.values() if head in deleted_heads(key, [floor], None))]))
 
 
 def way_back(key: str, head: str, counter: int) -> str:
@@ -1607,10 +1584,8 @@ def build_floor(git: Git, prefix: str, counter: int, purged: tuple[Purged, ...],
 
 @_or_none
 def read_floor(git: Git, commit: str) -> Floor | None:
-    """The floor at `commit`, or None when `commit` is not a floor commit. A floor whose `purged` line is not
-    `<registry>\t<deleted head>\t<counter>\t<commit>` is malformed, a line without the commit its purge read
-    included (only a pre-release build wrote one, and no reader for it is kept, ADR-13): refused `E-ALLOC-REGRESSION`
-    at its ref, never read as a floor with no commit."""
+    """The floor at `commit`, or None when `commit` is not a floor commit: one whose `purged` line is not
+    `<registry>\t<deleted head>\t<counter>\t<commit>` is none."""
     specs = [f"{commit}:prefix", f"{commit}:counter", f"{commit}:purged"]
     found = git.read_objects(specs)
     prefix, counter, purged = (found[spec] for spec in specs)
@@ -1626,81 +1601,28 @@ def read_floor(git: Git, commit: str) -> Floor | None:
         parts = line.split("\t")
         number = number_of(parts[2]) if len(parts) == 4 else None
         if number is None or not _COMMIT.fullmatch(parts[3]):
-            ref = floor_ref(named)
-            raise fail("E-ALLOC-REGRESSION", ref, "the floor is malformed: a purged line names no commit the purge read",
-                       "purged lines of four fields, <registry>, <deleted head>, <counter> and <commit>",
-                       f"{literal(line)} in {commit}",
-                       f"restore {ref} to a floor commit this build wrote, by a push")
+            return None
         records.append((parts[0], parts[1], number, parts[3]))
     return Floor(commit, named, given, tuple(records))
 
 
 @dataclass(frozen=True)
-class Floors:
-    """The floor refs of one listing, read (ADR-13.2): `held`, each floor by its prefix; `unread`, the commit of each
-    ref whose name is a prefix and which holds no floor commit of that prefix, by prefix. A ref whose name is no prefix
-    is in neither."""
+class Unread:
+    """A ref that should hold an old record and holds none, at `commit`: never read as an absent one."""
 
-    held: dict[str, Floor]
-    unread: dict[str, str]
+    ref: str
+    commit: str
 
-    def refusal(self, prefixes: Iterable[str]) -> TesseraError | None:
-        """The refusal of a command that writes under `prefixes` (ADR-13.2, *A floor ref holding no floor commit*):
-        `E-ALLOC-REGRESSION` at the first ref, in ref order, of a prefix among them that `unread` holds; None when
-        none is."""
-        blocked = sorted({prefix for prefix in prefixes if prefix in self.unread}, key=lambda name: name.encode("utf-8"))
-        return unread_floor_refusal(blocked[0], self.unread[blocked[0]]) if blocked else None
-
-    def notices(self, written: Iterable[str] = ()) -> list[dict[str, str]]:
-        """The floor notice of each ref of `unread` whose prefix is not among `written`, in ref order (ADR-13.2): what
-        a command that writes nothing under that prefix prints after its answer."""
-        skipped = set(written)
-        return [{"ref": floor_ref(prefix), "prefix": prefix, "commit": commit}
-                for prefix, commit in sorted(self.unread.items(), key=lambda item: item[0].encode("utf-8"))
-                if prefix not in skipped]
+    def refusal(self) -> TesseraError:
+        prefix = self.ref.removeprefix(FLOOR_PREFIX)
+        message, expected = (("the ref does not hold the witness of a clear", "a witness commit") if self.ref == CLEARED_REF else
+                             ("the floor ref does not hold a floor commit", f"a floor commit whose `prefix` file names {prefix}"))
+        return fail("E-ALLOC-REGRESSION", self.ref, message, expected, self.commit,
+                    f"restore {self.ref} to its last commit, by a push")
 
 
-def read_floors(git: Git, listed: dict[str, str], base: str) -> Floors:
-    """Every ref of `listed` under `base` whose name is a prefix (`declare.PREFIX`), read as a floor: held when its
-    commit is a floor commit (`read_floor`) whose `prefix` file names that prefix, else unread (ADR-13.2). The one
-    reading of the floor refs, by every command that reads them."""
-    held: dict[str, Floor] = {}
-    unread: dict[str, str] = {}
-    for name, oid in sorted(listed.items()):
-        named = name[len(base):]
-        if not name.startswith(base) or not _PREFIX.fullmatch(named):
-            continue
-        floor = read_floor(git, oid)
-        if floor is not None and floor.prefix == named:
-            held[named] = floor
-        else:
-            unread[named] = oid
-    return Floors(held, unread)
-
-
-def floor_notices(floors: Floors, written: Iterable[str] = ()) -> dict[str, list[dict[str, str]]]:
-    """The `floor_notices` field of an answer (ADR-13.2): `Floors.notices`, absent when there is none, so that an
-    answer read with no such ref is the one read without it."""
-    notices = floors.notices(written)
-    return {"floor_notices": notices} if notices else {}
-
-
-def unread_record(ref: str, commit: str) -> TesseraError:
-    """The refusal of publishing what Local mode recorded where `ref`, the clone's own or the remote's, holds at `commit` neither
-    a floor nor a clear's witness."""
-    if ref != CLEARED_REF:
-        return unread_floor_refusal(ref[len(FLOOR_PREFIX):], commit)
-    return fail("E-ALLOC-REGRESSION", ref, "the ref does not hold the witness of a clear", "a witness commit", commit,
-                f"restore {ref} to the last witness commit, by a push")
-
-
-def unread_floor_refusal(prefix: str, commit: str) -> TesseraError:
-    """`E-ALLOC-REGRESSION` at `refs/tessera/floor/<prefix>`, which holds `commit`, no floor commit of `prefix`
-    (ADR-13.2): the refusal of every command that writes under `prefix`."""
-    ref = floor_ref(prefix)
-    return fail("E-ALLOC-REGRESSION", ref, "the floor ref does not hold a floor commit",
-                f"a floor commit whose `prefix` file names {prefix}", commit,
-                f"restore {ref} to the last floor commit of its prefix, by a push")
+Count = int | Unread | None
+"""What one old record counts for a prefix, None where there is none."""
 
 
 @dataclass(frozen=True)
@@ -1721,31 +1643,95 @@ class Cleared:
 
     def joined(self, git: Git, other: "Cleared") -> BuiltCommit:
         """The witness after this one that records the deleted heads of both, the newer start, and for each prefix the greater
-        counter with the newer commit (ADR-13.2). A commit this clone lacks is on no default branch it fetched, so no horizon
-        passes it: it stands, with this one's."""
+        counter (ADR-13.2)."""
         def newer(mine: str, its: str) -> str:
             return its if git.has_commit(mine) and git.has_commit(its) and descends(git, its, mine) else mine
 
-        lines = {line[0]: line for line in other.counters}
-        for prefix, counter, read in self.counters:
-            _, reached, its = lines.get(prefix, (prefix, counter, read))
-            lines[prefix] = prefix, max(counter, reached), newer(read, its)
+        lines = {line[0]: line for line in sorted((*self.counters, *other.counters), key=lambda line: line[1])}
         start = newer(self.start, other.start) if self.start and other.start else self.start or other.start
         return build_cleared(git, (*self.deleted, *other.deleted), start, self.commit, tuple(lines.values()))
 
-    def records(self, ref: str, head: str) -> bool:
-        return (ref, head) in self.deleted
+    def counter(self, prefix: str) -> int | None:
+        """The counter the witness records for `prefix`, None when it records none."""
+        return next((counter for named, counter, _ in self.counters if named == prefix), None)
 
-    def counter(self, prefix: str) -> tuple[int, str] | None:
-        """The counter the witness records for `prefix` and the commit the clear that recorded it read, None when it
-        records none."""
-        return next(((counter, read) for named, counter, read in self.counters if named == prefix), None)
 
-    def in_force(self, prefix: str, behind: Callable[[str], bool]) -> int | None:
-        """The counter recorded for `prefix` as the horizon reads it (ADR-13.2, RUL-158): None when there is none, or when
-        `behind` says that the commit its clear read lies at or behind the horizon."""
-        line = self.counter(prefix)
-        return None if line is None or behind(line[1]) else line[0]
+@dataclass(frozen=True)
+class Records:
+    """What earlier builds left of the Ledgers that they deleted, as one listing holds it (ADR-13.2): `floors`, each by its
+    prefix, and `cleared`, the witness of the clears. A name under `floor/` that is no prefix is not read."""
+
+    floors: dict[str, Floor | Unread]
+    cleared: Cleared | Unread | None
+
+    def floor(self, prefix: str) -> Count:
+        found = self.floors.get(prefix)
+        return found.counter if isinstance(found, Floor) else found
+
+    def witness(self, prefix: str) -> Count:
+        return self.cleared.counter(prefix) if isinstance(self.cleared, Cleared) else self.cleared
+
+    def count(self, prefix: str, own: int = 0) -> int:
+        """What a grant under `prefix` counts from on a Ledger whose counter is `own` (`counts_from`)."""
+        return counts_from(own, self.floor(prefix), self.witness(prefix))
+
+    def unread(self, prefixes: Iterable[str] | None = None) -> TesseraError | None:
+        """The refusal of an act that writes under `prefixes`, every prefix when None, where a record that may speak of one
+        does not read: the first floor in ref order, then the witness."""
+        found = [self.floors.get(prefix) for prefix in sorted(self.floors if prefixes is None else set(prefixes))]
+        return next((record.refusal() for record in (*found, self.cleared) if isinstance(record, Unread)), None)
+
+    def readable(self) -> "Records":
+        """Those that read, for an answer that writes nothing and for a mark, whose refusal tells what does not read."""
+        return Records({prefix: found for prefix, found in self.floors.items() if isinstance(found, Floor)},
+                       self.cleared if isinstance(self.cleared, Cleared) else None)
+
+
+def read_records(git: Git, remote: str, listed: dict[str, str] | None = None) -> Records:
+    """The old records in this clone's view of `remote`, or its own where `remote` is empty, among the refs `listed` when
+    given."""
+    base = f"{FETCHED_FLOOR_PREFIX}{remote}/" if remote else FLOOR_PREFIX
+    listed = git.refs(base, cleared_ref(remote)) if listed is None else listed
+    floors: dict[str, Floor | Unread] = {}
+    for name, oid in sorted(listed.items()):
+        prefix = name.removeprefix(base)
+        if name != prefix and _PREFIX.fullmatch(prefix):
+            floor = read_floor(git, oid)
+            floors[prefix] = floor if floor is not None and floor.prefix == prefix else Unread(floor_ref(prefix), oid)
+    witness = listed.get(cleared_ref(remote))
+    return Records(floors, None if witness is None else read_cleared(git, witness) or Unread(CLEARED_REF, witness))
+
+
+@deal.ensure(lambda own, floor, witness, result: all(result >= counter for counter in (own, floor, witness) if counter is not None),
+             message="a grant counts from no less than any counter on record")
+def counts_from(own: int, floor: Count, witness: Count) -> int:
+    """The counter that a grant counts from (ADR-2.2), refused where a record does not read."""
+    for record in (floor, witness):
+        if isinstance(record, Unread):
+            raise record.refusal()
+    return max(counter for counter in (own, floor, witness) if counter is not None)
+
+
+@dataclass(frozen=True)
+class Mark:
+    """What a clone last saw of a Ledger: the prefixes that its head recorded, None where the clone lacks that head."""
+
+    key: str
+    head: str
+    counter: int
+    prefixes: Collection[str] | None
+
+
+def covers(mark: Mark, floors: Iterable[Floor], cleared: Cleared | None, reaches: Callable[[str], bool]) -> bool:
+    """Whether an old record covers `mark` (ADR-13.2), which then counts no more: one lists its Ledger deleted at a head that
+    `reaches` says is the mark's or after it, or they count its counter or more for each prefix that the Ledger recorded."""
+    floors = tuple(floors)
+    if any(map(reaches, deleted_heads(mark.key, floors, cleared))):
+        return True
+    counted = [*((floor.prefix, floor.counter) for floor in floors),
+               *((prefix, counter) for prefix, counter, _ in (cleared.counters if cleared is not None else ()))]
+    return bool(mark.prefixes) and all(
+        any(named == prefix and counter >= mark.counter for named, counter in counted) for prefix in mark.prefixes)
 
 
 def build_cleared(git: Git, deleted: tuple[tuple[str, str], ...], start: str | None, parent: str | None,
@@ -1791,12 +1777,6 @@ def read_cleared(git: Git, commit: str) -> Cleared | None:
     return Cleared(commit, tuple(deleted), text, tuple(counters))
 
 
-def cleared_at(git: Git, remote: str) -> Cleared | None:
-    """The witness as this clone last saw it (`cleared_ref`), None when it holds none or the ref holds no witness."""
-    commit = git.resolve(cleared_ref(remote))
-    return read_cleared(git, commit) if commit is not None else None
-
-
 def held_heads(git: Git, heads: list[str]) -> list[str]:
     """Those of `heads`, which a floor or the clear's witness lists as deleted, that this clone holds: it may have pruned
     any of them."""
@@ -1808,29 +1788,6 @@ def deleted_heads(key: str, floors: Iterable[Floor], cleared: Cleared | None) ->
     """Every head of the Ledger `key` that a purge recorded by one of `floors`, or the clear's witness, lists as deleted."""
     return [*(head for floor in floors for registry, head, _, _ in floor.purged if registry == key),
             *(head for name, head in (cleared.deleted if cleared is not None else ()) if name == ledger_ref(key))]
-
-
-def fetched_counters(git: Git, listed: dict[str, str], prefix: str, behind: Callable[[str], bool]) -> list[int]:
-    """The counters that the floors of `prefix` and the witnesses in this clone's view of each remote record, of the refs
-    `listed`, as the horizon reads them: what a clone in Local mode counts from beside its own (ADR-13.2)."""
-    out: list[int] = []
-    for name, commit in listed.items():
-        if name.startswith(FETCHED_FLOOR_PREFIX) and name.endswith(f"/{prefix}"):
-            floor = read_floor(git, commit)
-            floor = floor.in_force(behind) if floor is not None and floor.prefix == prefix else None
-            out += [floor.counter] if floor is not None else []
-        elif name.startswith(FETCHED_CLEARED_PREFIX):
-            cleared = read_cleared(git, commit)
-            counter = cleared.in_force(prefix, behind) if cleared is not None else None
-            out += [counter] if counter is not None else []
-    return out
-
-
-def cleared_start(git: Git, remote: str) -> str | None:
-    """The horizon the witness records, as this clone last saw it (ADR-6.2: a source of the current horizon, and where
-    a reinstall starts); None when there is no witness, or the last clear ran with no horizon declared."""
-    cleared = cleared_at(git, remote)
-    return cleared.start if cleared is not None else None
 
 
 def retired(row: Row) -> Row:
