@@ -1184,8 +1184,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     will record, which during the merge holds its result, with `--changed` against `HEAD`, the merge's first parent,
     so every path the merge changes is judged; under `policy.adopt_on_commit` it adopts as for a commit. It gives a
     conflict marker, a row union keeping a number twice, an Address never allocated, and every finding that reads no
-    line's commit. It runs neither the judge of a cited section's identity nor the landing step (ADR-6.2), since every
-    verdict of either reads the commit that wrote a line. That holds for a Citation that names no node of the merged
+    line's commit. It runs neither the judge of a cited section's identity (ADR-6.2) nor the landing step (ADR-5.2), since
+    both read the commit that wrote a line. That holds for a Citation that names no node of the merged
     tree too: it is refused in every history, but its code and its fix (`E-CITE-SECTION`, `E-CITE-STALE`,
     `E-CITE-IDENTITY`, `E-CITE-DROPPED`) depend on when its line was written, and a code the hook guessed would hand
     the user a `next:` that CI's own verdict contradicts. So the hook refuses no merge on a verdict that reads
@@ -1252,7 +1252,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       `next:`, and no other finding, then one line:
 
       ```
-      tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+      tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved to DEC-1.2; expected DEC-1.2, found DEC-1.1.
         next: if you meant "Alpha.": tessr fix --was 27c950ae529a; if you meant "New.": nothing to do
       tessr: the rebase is made, and no later check repeats this: settle it before you push
       ```
@@ -1290,15 +1290,6 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     - **What breaks if this is wrong.** With the findings `check` gives anyway repeated, every rebase of a branch in
       repair prints a list, and the one line that no later check gives is lost in it. With silence where it cannot
       judge, a shallow clone reads as a clean rebase.
-  - **`pre-commit` tells what a reset moved** (AC-642). `tessr system pre-commit` reads, with git alone, the
-    commits that the branch went back from (ADR-6.2), and sends them with its request. After the findings stand the
-    lines told, then the lines alike not checked, the Anchor's notice, once, and the last line. They change no exit
-    code. `tessr check --tree staged` prints none of them: what it answers does not depend on what the clone did before.
-    - **One rule for every error of this reading**: it is said on one line, `what a git reset may have moved is not
-      checked`, with its cause and the command that asks (ADR-6.2), and the exit code stays the check's. Nothing it
-      meets is a traceback, a refusal or a silence. Where the check itself could judge nothing, its refusal has said so,
-      and the line is left out. The last line, which says that no check repeats this, is printed for lines told or not
-      checked for their number, not for this one.
   - **What no hook judges.** A cherry-pick runs none of these hooks; `git merge --no-verify` skips
     `pre-merge-commit`, as `git commit --no-verify` skips `pre-commit`, and still runs `post-merge`. CI judges each
     of these on the pull request (UG-11.1), from the commits as they stand.

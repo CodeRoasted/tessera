@@ -146,7 +146,7 @@ Whenever sync wrote a file, its last line is a `next:` that commits every path i
 `-m "Record what tessr sync wrote"`, and lands the commit, as the `next:` of `tessr fix` names every file it wrote. A
 written file
 is a draft renamed, a Citation or a link rewritten, or `.tessera/moves` with a line deleted or a relink line appended
-(UGD-9). Where a rewrite follows a change of yours that no commit holds, such as a section you renamed in place, the
+(UGD-9). Where a rewrite follows a change of yours that no commit holds, such as a section you moved, the
 `next:` stages the files and names your change: `git add README.md; commit that with your change to
 docs/adr/ADR-1-one.md`. Commit the two together. Alone, either one leaves a Citation that resolves to nothing.
 

@@ -8,7 +8,7 @@ script; then it runs the scene, each command at a pseudo-terminal `COLUMNS` wide
 as it does for a person:
 
 1. `tessr brief DEC-1`: the record's text, what it cites, and what cites it, its section `Decision` among them;
-2. an edit that renames that heading in place, and a commit the hook refuses `E-CITE-STALE`, its `next:` the fix;
+2. an edit that puts that section under a new heading, and a commit the hook refuses `E-CITE-STALE`, its `next:` the fix;
 3. `tessr fix`, which rewrites both citations, and the same commit, which passes.
 
 Each command must exit as the scene says, or nothing is written. The SVG shows the run as a dark terminal, two
@@ -65,10 +65,10 @@ class Step:
 
 SCREENS = (
     (Step("tessr brief DEC-1", 0),),
-    (Step("sed -i.bak 's/^## Decision$/## Store/' docs/decisions/DEC-1.md", 0),
-     Step('git commit -am "Rename the decision"', 1),
+    (Step("perl -pi -e 's/^## (Decision)$/## Store\\n\\n### $1/' docs/decisions/DEC-1.md", 0),
+     Step('git commit -am "Move the decision"', 1),
      Step("tessr fix", 0),
-     Step('git commit -am "Rename the decision"', 0)),
+     Step('git commit -am "Move the decision"', 0)),
 )
 """The scene: each screen's commands, in the order typed, each with the exit it must have."""
 

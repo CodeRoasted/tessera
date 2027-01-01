@@ -110,8 +110,8 @@ def test_ac68_the_token(world):
     assert rewritten == sorted(tuple(row) for row in rows if row[3].startswith("DEC-1.options.")), rewritten
     world.write_config(repo, TOKENS_REGISTRIES, remote="")
     text = (repo / "docs/dec/DEC-1.md").read_text("utf-8")
-    write_lf(repo / "docs/dec/DEC-1.md", text.replace("## Context", "## Background"))
-    world.commit_all(repo, "rename the cited Context section")
+    write_lf(repo / "docs/dec/DEC-1.md", text.replace("## Context", "## Background\n\n### Context"))
+    world.commit_all(repo, "the cited section Context goes under a new one")
     fixed = world.tessr(repo, "fix", "--plan", "--json")
     assert fixed.code == 1, fixed.out
     stale = sorted((*error["location"].split(":"), error["found"]) for error in offered(world, repo)
@@ -491,11 +491,11 @@ def test_ac70_one_verdict_per_citation(world):
     world.commit_all(repo, "4.1 rewritten")
     one_verdict(check(world, repo, "--tree", "HEAD"))
     stale = fixture(world, "stale")
-    write_lf(stale / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome"))
-    world.commit_all(stale, "rename Decision")
-    renamed = check(world, stale, "--tree", "HEAD")
-    assert located(renamed) == [("E-CITE-STALE", "docs/plan.md:5:6")], renamed.err
-    one_verdict(renamed)
+    write_lf(stale / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome\n\n### Decision"))
+    world.commit_all(stale, "Decision goes under a new section")
+    moved = check(world, stale, "--tree", "HEAD")
+    assert located(moved) == [("E-CITE-STALE", "docs/plan.md:5:6")], moved.err
+    one_verdict(moved)
     unbound = fixture(world, "unbound")
     world.git(unbound, "mv", "docs/dec/DEC-3.md", "docs/dec/moved.md")
     write_lf(unbound / "docs/dec/moved.md", DEC_DOC + "\nEdited in the same step.\n")
@@ -1878,17 +1878,17 @@ def test_check_judges_file_registries(world):
     result = check(world, repo, "--tree", "HEAD")
     assert (result.code, located(result)) == (1, [("E-CITE-SECTION", "docs/plan.md:1:29")]), result.err
     assert "a table row holds no address inside it" in result.err
-    write_lf(repo / "docs/wip.md", wip.replace("### Status", "### State") + "\n## Gamma\n")
+    write_lf(repo / "docs/wip.md", wip.replace("### Status", "### State\n\n#### Status") + "\n## Gamma\n")
     write_lf(repo / "docs/lexicon.md", lexicon + "| Ledger | again |\n")
     world.git(repo, "add", "-A")
     staged = check(world, repo, "--tree", "staged")
     assert (staged.code, located(staged)) == (1, [("E-FORM-ROWS", "docs/lexicon.md:4:3"),
                                                   ("E-CITE-STALE", "docs/plan.md:1:5"),
                                                   ("E-CITE-SECTION", "docs/plan.md:1:29"),
-                                                  ("E-ENTRY-UNREGISTERED", "docs/wip.md:13:4")]), staged.err
-    assert "your change renames in place to \"State\" at WIP-1.state" in staged.err, staged.err
+                                                  ("E-ENTRY-UNREGISTERED", "docs/wip.md:15:4")]), staged.err
+    assert "your change moves to WIP-1.state.status" in staged.err, staged.err
     worktree = check(world, repo, "--tree", "worktree")
-    assert ("E-ENTRY-UNREGISTERED", "docs/wip.md:13:4") not in located(worktree), "the working tree allows unregistered rows"
+    assert ("E-ENTRY-UNREGISTERED", "docs/wip.md:15:4") not in located(worktree), "the working tree allows unregistered rows"
 
 
 def test_a_never_allocated_entry_is_reported_once(world):
@@ -1921,14 +1921,14 @@ def test_identity_follows_a_heading_row_across_commits(world):
     world.commit_all(repo, "cite a row's section")
     write_lf(repo / "docs/wip.md", wip.replace("Second.", "Second, edited."))
     world.commit_all(repo, "edit another row only")
-    write_lf(repo / "docs/wip.md", wip.replace("### Status", "### State").replace("Second.", "Second, edited."))
-    renamed = world.commit_all(repo, "rename the cited section")
+    write_lf(repo / "docs/wip.md", wip.replace("### Status", "### State\n\n#### Status").replace("Second.", "Second, edited."))
+    moved = world.commit_all(repo, "the cited section goes under a new one")
     write_lf(repo / "docs/wip.md", "# WIP\n\n## Beta\n\nSecond, edited.\n\n" + wip.split("## Beta")[0].split("# WIP\n\n")[1]
-                                      .replace("### Status", "### State"))
+                                      .replace("### Status", "### State\n\n#### Status"))
     world.commit_all(repo, "reorder the rows")
     result = check(world, repo, "--tree", "HEAD")
     assert (result.code, located(result)) == (1, [("E-CITE-STALE", "docs/plan.md:1:5")]), result.err
-    assert f'which commit {renamed[:12]} (Test) renamed in place to "State" at WIP-1.state' in result.err, result.err
+    assert f"which commit {moved[:12]} (Test) moved to WIP-1.state.status" in result.err, result.err
 
 
 SCHEMA_LINE = re.compile(r"^schema = \d+$", re.MULTILINE)

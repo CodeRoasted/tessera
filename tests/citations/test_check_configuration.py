@@ -47,7 +47,7 @@ DETECT = "configuration: working tree (detect proposes against it)"
 def lines_fixture(world, name: str = "lines") -> tuple[Path, str]:
     """A local-mode repository whose default branch's commit C declares `notes` (NOTE-1 and NOTE-2; docs/plan.md
     cites NOTE-1's section `old`, since retitled in place with a changed body, refused E-CITE-IDENTITY, and NOTE-2's
-    `gamma`, since renamed `delta` with its body unchanged, E-CITE-STALE) and whose withdrawn registry `old` granted
+    `gamma`, since put under a new section `delta`, E-CITE-STALE) and whose withdrawn registry `old` granted
     OLD-1, retired; returns the repository and C."""
     repo = world.repo(name)
     world.write_config(repo, REGISTRIES + OLD, remote="")
@@ -64,8 +64,8 @@ def lines_fixture(world, name: str = "lines") -> tuple[Path, str]:
     world.write_config(repo, REGISTRIES, remote="")
     (repo / "docs/old/OLD-1.md").unlink()
     write_lf(repo / "docs/notes/NOTE-1.md", NOTE_1_RENAMED)
-    write_lf(repo / "docs/notes/NOTE-2.md", NOTE_2.replace("## Gamma", "## Delta"))
-    commit = world.commit_all(repo, "withdraw old; rename NOTE-1.old in place; rename NOTE-2.gamma")
+    write_lf(repo / "docs/notes/NOTE-2.md", NOTE_2.replace("## Gamma", "## Delta\n\n### Gamma"))
+    commit = world.commit_all(repo, "withdraw old; rename NOTE-1.old in place; NOTE-2.gamma under a new section")
     assert world.tessr(repo, "setup", "converge").code == 0
     return repo, commit
 

@@ -108,11 +108,11 @@ def test_a_document_that_changed_since_root_s_fix_read_it_is_not_written_over(tw
     paths = many(two, clone, "DEC-1.before")
     for argv in (("add", "-A"), ("commit", "-q", "-m", "cited")):
         two.ok(two.user, two.git_program, *argv, cwd=clone)
-    two.write(two.user, entry, "# DEC-1 — First\n\n## After\n\nThe text that is kept.\n")
+    two.write(two.user, entry, "# DEC-1 — First\n\n## After\n\n### Before\n\nThe text that is kept.\n")
     two.trusts(clone, two.root / f"clones-{two.user}/clone.git")
     line, left = CHANGES[change]
     said = changed_between(two, paths, line, "fix")
-    assert text(two, paths[0]) == "# Notes\n\nSee DEC-1.after.\n", "the premise: tessr fix rewrites a document"
+    assert text(two, paths[0]) == "# Notes\n\nSee DEC-1.after.before.\n", "the premise: tessr fix rewrites a document"
     refused(said, found=f"{paths[-1]}, which {left}", following="run the command again")
     assert b"the file changed after this command read it" in said.err, said
     expected = None if change == "gone" else "# Notes\n\nSee DEC-1.before.\n" + MINE

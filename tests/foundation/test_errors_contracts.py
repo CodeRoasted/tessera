@@ -44,8 +44,7 @@ ANSWERED = SHOWN + " if 'starts git' not in text else text"
 """`SHOWN`, but for the line that an engine on Windows logs as it starts: the engine then serves, and stops."""
 PRINTED = ("import tessr.doors.cli as _c; from tessr.foundation import deal as _d; "
            "_c._text = _d.post(lambda result: False, message='planted')(_c._text)")
-FOLLOWED = ("import tessr.citations.identity as _i; _i.follow.__deal_contract.func = "
-            "lambda *_: _i.Lineage(True, 'DEC-1.9', 'Nowhere')")
+FOLLOWED = ("import tessr.citations.meaning as _m; _m.step.__deal_contract.func = lambda *_: 0")
 
 
 def repo(world):
@@ -112,12 +111,12 @@ def test_a_contract_broken_in_the_engine_is_a_defect_of_tessr(world):
     ok(world.tessr(clone, "system", "engine", "stop"), "its last line of the log breaks the contract too")
 
 
-def test_a_citation_that_the_judge_follows_nowhere_breaks_its_contract(world):
+def test_a_citation_that_the_judge_follows_to_another_title_breaks_its_contract(world):
     clone = repo(world)
     text = (clone / "docs/dec/DEC-1.md").read_text("utf-8")
     write_lf(clone / "docs/dec/DEC-1.md", text.replace("1. First", "1. Start"))
     planted(world, clone, FOLLOWED, engine=True)
-    refused_once(world.tessr(clone, "check"), "a section that is followed stands in the last table")
+    refused_once(world.tessr(clone, "check"), "a section that a step follows keeps its title")
 
 
 def test_an_act_that_was_done_before_the_contract_broke_is_told_with_its_numbers(world):

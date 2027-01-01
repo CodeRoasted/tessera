@@ -590,9 +590,8 @@ With `"list"`, the answer holds one list (section 17).
 
 The request is `{"tree", "changed", "index_file", "fetched", "lazy_fetch"?, "files"?, "first"?, "hook"?,
 "history"?}`, and the further fields of section 16. The commit hook sends `{"tree": "staged", "changed": true, "first":
-true, "hook": true, "index_file", "lazy_fetch": true, "files": true, "left"?}`, `left` the commits the branch was reset
-from, whose moved lines are answered in `"rewritten"` (section 16.3) and never as findings, and the merge hook the same
-with `"history": false`.
+true, "hook": true, "index_file", "lazy_fetch": true, "files": true}`, and the merge hook the same with `"history":
+false`.
 
 - `"hook": true` reads the Desired state as the commit hook does. A remote that does not answer, and that this clone
   holds no ref of, is read as empty when the branch's upstream names it.
@@ -1074,8 +1073,6 @@ only when it applies:
 | `"whole"` | `"stage"` for a squash not yet committed, else `"commit"`: each choice takes several lines |
 | `"alike": [{"path", "lines", "was", "squash", "several", "back", "files"}]` | the lines not judged: their file and numbers, the old tips, whether a squash brought them, whether the old work cites several sections on them, whether one is back as an earlier old commit wrote it, and the files to compare |
 | `"right": [{"location", "address", "title", "was", "word"}]` | the right lines that every later check refuses, with the title they name, the old tip, and `word`: `rebase`, `amend` or `rewrite` |
-| `"left": [{"location", "address", "meaning", "now", "was", "next"}]` | the lines a commit writes again after a `git reset`, with the title each cited, the title it cites now, and its choice |
-| `"unread": {"cause", "was"}` | what stopped the reading of the commits a `git reset` left, and the last of them, null where the reflog did not give it |
 | `"kept": [{"was", "lines"}]` | per old tip, how many lines of a squash are kept as written |
 | `"absent": [<commit>…]` | the commits a squash lists that the clone does not hold |
 | `"works"` | how many heads a squash has, where they are more than 32 and none is judged |

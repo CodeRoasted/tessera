@@ -12,17 +12,13 @@ MOVES = {"inserted": [("New", "New."), ("Uno", "Edited."), TWO], "exchanged": [T
 
 
 @pytest.mark.parametrize("moved", MOVES)
-@pytest.mark.parametrize("line", ["sync", "fix confirm"])
-def test_a_section_moved_after_its_line_lands_and_no_citation_changes_its_meaning_in_silence(world, line, moved):
+def test_a_section_moved_after_its_line_lands_and_no_citation_changes_its_meaning_in_silence(world, moved):
     # refs: ADR-6.2, AC-57
     repo = landed(world, {"plan.md": "Cites DEC-1.1.\n"})
     world.git(repo, "switch", "-q", "-c", "topic")
-    if line == "sync":
-        write(repo, {FIRST: document(("Uno", "Text one."), TWO)})
-        unhooked(world, repo, "Rename it")
     write(repo, {FIRST: document(("Uno", "Edited."), TWO)})
-    unhooked(world, repo, "Edit it")
-    assert world.tessr(repo, *(("sync",) if line == "sync" else ("fix", "confirm", "DEC-1.1"))).code == 0
+    unhooked(world, repo, "Rename it")
+    assert world.tessr(repo, "fix", "confirm", "DEC-1.1").code == 0
     unhooked(world, repo, "Its line")
     write(repo, {FIRST: document(*MOVES[moved])})
     unhooked(world, repo, "Move it")

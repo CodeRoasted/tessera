@@ -286,7 +286,7 @@ For a Citation of Address A in the Judged tree T, the first row that applies dec
 | A names the whole Entry, and the Entry is bound | resolves |
 | A has segments, and A's Entry is a table row | `E-CITE-SECTION` (no Address inside a table row, UGD-12) |
 | A has segments, and the Entry's document holds form errors (UGD-8.1, UGD-12) | no Citation verdict: the form error C2 reports is the one error (a document with form errors addresses nothing) |
-| A has segments, and its line was introduced before its readable boundary, the oldest commit of its Entry's chain from which every commit declares a configuration this build reads, in a commit whose configuration this build does not read, and no confirmation of A covers it | `E-CITE-HISTORY`, naming the boundary and the title A holds there; `next:` `tessr fix confirm <A>` if it meant that section, else cite the section it meant |
+| A has segments, and its line was introduced before its readable boundary, the oldest commit of its Entry's chain from which every commit declares a configuration this build reads, in a commit whose configuration this build does not read, or nothing tells which file of that commit was the document (UGD-8.3), and no confirmation of A covers it | `E-CITE-HISTORY`, naming the boundary and the title A holds there; `next:` `tessr fix confirm <A>` if it meant that section, else cite the section it meant |
 | A has segments, and A resolved where its line was introduced (the introducing commit, or T itself for a line not yet committed; a line older than its Registry's adoption commit, the Default branch's commit that first declared the Registry, is introduced there: UGD-8.3) | UGD-8.3's verdict: resolves, `E-CITE-STALE` or `E-CITE-IDENTITY` (or `E-RESOLVE-SHALLOW`) |
 | otherwise (A's segments did not resolve when the line was written, nor now) | `E-CITE-SECTION`, naming the nearest existing ancestor Address and its children's segments; when a tracked path's file name equals the Citation's text, its `next:` says a file name in prose belongs in a code span |
 
@@ -1983,7 +1983,7 @@ not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the con
 stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b
 ```
 
-#### 2.11.3. An absent Ledger judged as its initialisation
+#### 2.11.3. An absent Ledger and the exit code
 
 When the ledgers were fetched and a declared Registry's Ledger is still absent, `check` judges that Registry as `tessr
 setup converge` would first write it, or, where that does not decide everything, exits 2, `E-CHECK-LEDGER` (section
@@ -2029,11 +2029,8 @@ staged. It runs the `post-rewrite` hook
 once a rebase or an amend is made. Each hook runs its own command,
 `tessr system <hook>`, since git does not tell a hook which hook it is.
 
-- `tessr system pre-commit` judges the staged tree, as section 3 describes. After a `git reset`, it also tells you which
-  of the lines you commit again name another section now (UGD-8.3). It does not refuse the commit for them.
-  - Whatever it cannot read for that, a reflog or an old commit, it says so and lets the commit go on: `tessr:
-    notice[rewrite]: what a git reset may have moved is not checked:` and the cause, then `  next: if you reset this
-    branch: tessr check --was <the commit you left>`.
+- `tessr system pre-commit` judges the staged tree, as section 3 describes. After a `git reset`, it does not say
+  which of the lines you commit again name another section now: `tessr check --was` tells it (UGD-8.3).
 - `tessr system pre-merge-commit` judges the merge's staged tree the same way, against `HEAD`, and refuses the merge on
   a finding that tree decides: a conflict marker, a row union keeping a number twice, an Address never allocated. It
   gives no verdict that reads the commit that wrote a line: neither the identity of a cited section nor the landing

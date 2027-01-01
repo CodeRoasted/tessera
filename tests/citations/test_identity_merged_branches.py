@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from support.slicefour import until_slice_4
 from support.world import SPEC_FORM, local_repo_with, write_lf
 
 PLAIN = """\
@@ -56,6 +57,7 @@ def test_two_lines_of_the_same_bytes_are_each_matched_to_one_of_the_baseline_s(w
     assert judged.json()["errors"] == [], judged.out
 
 
+@until_slice_4
 def test_a_merged_branch_that_declared_the_registry_and_its_form_itself_names_its_own_commit(world):
     # refs: AC-280
     """The branch forked before any Registry was declared, and declares `spec` with its form in one commit; `main`

@@ -350,7 +350,7 @@ def test_a_merge_in_progress_is_judged_as_the_merge(world):
     here.must("merge", "-q", "--no-ff", "--no-commit", "topic")
     write_lf(path, text)
     finding = here.check_lines("--tree", "staged", code=1)[0]
-    assert f"which your merge of {old[:12]} moves unchanged to DEC-1.2" in finding, finding
+    assert f"which your merge of {old[:12]} moves to DEC-1.2" in finding, finding
 
 
 @pytest.mark.parametrize("left", [("reset", "-q", "--hard"), pytest.param(("switch", "-q", "elsewhere"), marks=pytest.mark.slow)],
