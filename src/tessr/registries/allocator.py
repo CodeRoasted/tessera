@@ -1266,7 +1266,7 @@ class Allocator:
             gave = commit in self._given
             if (gave or commit in self._stamped) and (guarded := self._guarded(key, parent, heads)) is not None:
                 if commit in self._stamped:
-                    self._unprefixed[key] = self._prefix(key)[0], self._read_head(key, parent).prefixes
+                    self._unprefixed[key] = self._declared_prefix(key)[0], self._read_head(key, parent).prefixes
                 if gave:
                     self._barred.add(commit)
                     self._unsettled.setdefault(key, []).append((commit, parent))
@@ -1295,11 +1295,11 @@ class Allocator:
         number, or recorded the prefix, since the view this commit was built on."""
         from .converge import prefix_error
 
-        prefix, table = self._prefix(key)
+        prefix, table = self._declared_prefix(key)
         before = {**{other: head for other, head in heads.items() if other != key}, **({key: parent} if parent else {})}
         return prefix_error(self.git, self.state, before, key, prefix, table)
 
-    def _prefix(self, key: str) -> tuple[str, str | None]:
+    def _declared_prefix(self, key: str) -> tuple[str, str | None]:
         """The prefix that the configuration declares for `key`, and its table where that is not `registries.<key>`."""
         names = self.state.names
         return (names.prefix, "global") if names is not None and key == names.key else (self.state.registries[key].prefix, None)
@@ -1753,7 +1753,7 @@ class Allocator:
         acted.land(registry)
         guarded = self._guarded(registry, None, settled.heads) if settled.verdicts[registry] == WON else None
         if guarded is not None:
-            self._unprefixed[registry] = self._prefix(registry)[0], ()
+            self._unprefixed[registry] = self._declared_prefix(registry)[0], ()
             self.release()
             raise guarded
         return head
@@ -2112,7 +2112,7 @@ class Allocator:
             gone = self.unrecorded(head, counter, {row.number for row in rows})
             rows, op = [*rows, *gone], op + "".join(map(ledger.remove_op, gone))
             dates = {**(dates or {}), **{row.number: self.today() for row in gone}}
-        if act is not None and prefixes is None and (declared := self._prefix(head.registry)[0]) not in head.prefixes:
+        if act is not None and prefixes is None and (declared := self._declared_prefix(head.registry)[0]) not in head.prefixes:
             prefixes, op = ledger.with_prefix(head.prefixes, declared), f"{op}prefix {declared}\n"
         built = ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
                                    message, prefixes, dates, superseded, names, author, drafts, start, acts,
