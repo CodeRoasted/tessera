@@ -144,8 +144,7 @@ stopped for editing a section nobody cites.
     - the Address was another section's in that commit, in the one blame names, or in between, or a section that Tessera
       cannot follow from one of them to another.
 
-    Nothing else sends a line there, a file that both sides of a merge in progress changed neither (decided on 2027-01-01,
-    not built).
+    Nothing else sends a line there, a file that both sides of a merge in progress changed neither.
 
     With the history read only where blame refuses, a wrong row stays green. From the rows 1.1 and 1.2, New is inserted
     above Alpha and the rows are repaired, 1.2 and 1.3; Beta's row is taken out; New is taken back; each is a commit.
@@ -1436,3 +1435,5 @@ stopped for editing a section nobody cites.
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge
 - AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
 - AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run
+- AC-draft-fab8ce-1 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
+- AC-draft-fab8ce-2 — One answer serves one question
