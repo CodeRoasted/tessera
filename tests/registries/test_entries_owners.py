@@ -543,8 +543,8 @@ GRAFTS = "(git cannot prove which entry it is: this repository holds info/grafts
 
 def test_ac30_a_registry_whose_history_the_clone_lacks_is_withheld(world):
     """`SPEC-4` followed from `docs/spec/later.md` by an exact move: a depth-1 clone cannot prove the move, nor a clone
-    holding `info/grafts`, so every candidate of `spec` is withheld, the moved file included, its reason and its
-    `unproven` item naming which (decided 2026-11-11)."""
+    holding `info/grafts`, so every candidate of `spec` that the commit adds or changes is withheld, the moved file included, its
+    reason and its `unproven` item naming which (decided 2026-11-11)."""
     remote, full = landed(world, policy=True)
     world.git(full, "mv", "docs/spec/later.md", "docs/spec/latest.md")
     world.commit_all(full, "an exact move, followed")
@@ -557,7 +557,8 @@ def test_ac30_a_registry_whose_history_the_clone_lacks_is_withheld(world):
     write_lf(graft, world.git(full, "rev-parse", "HEAD") + "\n")
     for clone, reason, unproven in ((shallow, SHALLOW, "shallow"), (full, GRAFTS, "grafts")):
         heads = world.remote_refs(remote)
-        write(clone, {GENERIC[0]: GENERIC[1]})
+        write(clone, {GENERIC[0]: GENERIC[1],
+                      "docs/spec/latest.md": LANDED["docs/spec/later.md"] + "\nA line the commit adds.\n"})
         world.git(clone, "add", "-A")
         text = run_bounded([sys.executable, "-m", "tessr", "system", "pre-commit"], cwd=clone, env=world.env,
                            capture_output=True, encoding="utf-8")

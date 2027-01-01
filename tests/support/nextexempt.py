@@ -24,7 +24,7 @@ CLOSED = listed("""
 EXEMPTIONS = {
     "the key, the prefix or the name of a declared Registry or of a Scope: the schema, a Citation or a Ledger commit was read by its grammar":
         listed("""
- @ citations/check.py: renamed_key = key; _reused_next = key; declaration_parts = keys; behind_relocation = keys; offered = registry.key; committed_route = key; in_flight_route = key; _revived = registry.key;
+ @ citations/check.py: renamed_key = key; _reused_next = key; _revived = registry.key;
    count_error = registry.key; padded_error = prefix; width_error = prefix; from_error = registry.key; former_error =
    key; scope_error = citation.scope
  @ citations/resolution.py: former_refusal = key | prefix; vacant_next = registry.key | registry.prefix;
@@ -37,7 +37,7 @@ EXEMPTIONS = {
  @ doors/cli.py: _links_notice_lines = notice['registry']; _shape_notice_lines = notice['registry']
  @ engine/service.py: command = key; _misnamed = state.names.key | state.registries | key; _global_only =
    state.names.key; _renumber_target = registry.key; _check_count = reg.key; _move = key; _draft = item['prefix'] |
-   item['registry']; _form_next = proposed.key; _unmixed = change.relocates | change.reforms; _restore = key
+   item['registry']; _form_next = proposed.key; _restore = key
  @ foundation/wire.py: level_next = behind['registry']
  @ kb/policy.py: read = match['prefix']
  @ recovery/purge.py: plan = key; route = key; apply = name

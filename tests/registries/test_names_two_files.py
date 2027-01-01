@@ -379,7 +379,7 @@ def test_a_page_numbered_by_an_answer_that_has_not_landed_hides_the_question_fro
     names.run(plan("spare"))
     names.commit("the page's number, not landed")
     offered = [error["next"] for error in names.errors("default")]
-    assert plan(own_file) not in offered, offered
+    assert unnumbered(own_file) not in offered, offered
 
 
 @pytest.mark.parametrize("given", [False, True], ids=["no-other-branch", "given-there-by-another-branch"])
@@ -520,7 +520,7 @@ def test_a_page_numbered_on_the_branch_and_changed_there_is_never_offered_a_seco
         names.retitle(name, "Departures")
     names.git("add", "-A")
     lines = names.lines()
-    assert plan(name) not in lines.values(), lines
+    assert unnumbered(name) not in lines.values(), lines
     if name == "page":
         assert lines == {}
         assert names.ends(7)["DEC-7"][0] == at("page")
