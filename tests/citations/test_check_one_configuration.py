@@ -70,6 +70,34 @@ def test_one_commit_excludes_files_and_breaks_one_and_the_notice_says_it(world):
     assert (work.check("default").code, work.check("default").notice("config")) == (0, [])
 
 
+LENIENT = REGISTRIES.replace('exclude = ["old/**"]\n', 'exclude = ["old/**", "quoted/out.md"]\nhistory = ["quoted/then.md"]\n'
+                             'debt = ["quoted/owed.md"]\n\n[links]\nuntracked = ["built/**"]\n')
+SHORT = '\n[registries.adr.shape]\nheadings = "open"\nmax_lines = 2\n'
+"""A limit that the Entry breaks."""
+
+
+@pytest.mark.parametrize("judges", ("less", "more"))
+def test_each_list_and_shape_that_the_tree_holds_judges_it_beside_another_file(world, judges):
+    # refs: AC-draft-2b4b1f-1, AC-393, AC-160, ADR-8.2
+    """Every list of the configuration, the shape of an Entry and the ignore list, all changed at once and beside another
+    file: what the tree holds judges it at once, whether the change judges less or more."""
+    quoted = {f"quoted/{name}.md": "# Quoted\n\nDEC-98 is meant.\n" for name in ("out", "then", "owed", "item")}
+    quoted["link.md"] = "# Link\n\nSee [the output](built/out.md).\n"
+    lenient, strict = (LENIENT, "schema = 1\n" + item("quoted/item.md", "DEC-98")), (REGISTRIES + SHORT, "schema = 1\n")
+    before, after = (strict, lenient) if judges == "less" else (lenient, strict)
+    work = Branch(world, before[0], {**FILES, **quoted, IGNORE: before[1]})
+    found = work.configure(after[0]).put({IGNORE: after[1], "other.md": "# Another file\n"}).check()
+    refused = [] if judges == "less" else sorted(
+        [("E-SHAPE-LINES", ADR), ("E-LINK-TARGET", "link.md"), *(("E-CITE-UNKNOWN", path) for path in quoted if path != "link.md")])
+    assert sorted((code, at.partition(":")[0]) for code, at in found.errors) == refused, found.said
+    assert found.code == bool(refused)
+    work.past_the_hook() if refused else work.commit()
+    for tree in ("HEAD", "default"):
+        if tree == "default":
+            work.land()
+        assert work.check(tree).errors == found.errors, work.check(tree).said
+
+
 def test_a_branch_that_is_behind_changes_nothing_that_landed_since(world):
     # refs: AC-draft-2b4b1f-1, ADR-8.2
     """`main` judges more since the branch left it: read against its tip, the branch would stop judging three files."""
@@ -133,11 +161,14 @@ def test_an_item_of_the_ignore_list_and_a_directive_are_told_where_their_count_r
            for line in range(3 + was, 3 + now)])
     assert {part["judged_before"] for part in found.answer["configuration"]["loosens"]} == {True}
     assert work.commit()[0] == 0
-    # A file that moves with its own, a line that moves in its file and a directive taken out tell nothing.
+    # A file that moves with its own directives or its item, a line that moves in its file or to another, and a directive
+    # taken out tell nothing.
     work.land()
     work.branch()
     work.git("mv", "notes/d8.md", "notes/moved8.md")
-    found = work.put({"notes/d2.md": "# Directives 2\n\n", "notes/d5.md": "# Directives 5\n\nA line more.\n\n" + taken.format(n=75) * 2}).check()
+    work.git("mv", "notes/i8.md", "notes/also8.md")
+    listed = (work.repo / IGNORE).read_text("utf-8").replace("notes/i8.md", "notes/also8.md")
+    found = work.put({IGNORE: listed, "guide.md": FILES["guide.md"] + taken.format(n=72), "notes/d2.md": "# Directives 2\n\n", "notes/d5.md": "# Directives 5\n\nA line more.\n\n" + taken.format(n=75) * 2}).check()
     assert (found.code, parts(found)) == (0, []), found.said
 
 
@@ -177,6 +208,26 @@ def test_a_repair_is_read_against_the_last_configuration_that_validated(world, b
     notices = found.notice("config")
     assert len(notices) == 1 + beside and "configuration is refused (E-CONFIG-SCHEMA at registries.adr.title), and this " \
         "tree repairs it: land it\n  next: " in found.said, found.said
+    assert work.commit()[0] == 0
+    work.land()
+    assert work.check("default").code == 0
+
+
+@pytest.mark.parametrize("earlier", (SCHEMA_VERSION - 1, SCHEMA_VERSION - 2), ids=("released", "never released"))
+def test_a_repair_of_a_bump_is_read_against_the_configuration_of_the_earlier_schema(world, earlier):
+    # refs: AC-draft-2b4b1f-1, AC-381, AC-614
+    """The commit that lands the bump brings a defect: the last configuration that validated, which
+    excludes the drafts, is of the schema before it."""
+    older = EXCLUDED.replace(f"schema = {SCHEMA_VERSION}", f"schema = {earlier}")
+    work = Branch(world, REGISTRIES, FILES)
+    for text in (older, EXCLUDED.replace('title = "Decisions"', "title = 7")):
+        work.configure(text).past_the_hook()
+        work.land()
+        work.branch()
+    found = work.configure(EXCLUDED.replace('"drafts/**"', '"drafts/**", "guide.md"')).check()
+    assert parts(found) == [("citations.exclude", ("guide.md",), True)], found.said
+    found = work.configure(EXCLUDED).check()
+    assert (found.code, found.errors, parts(found)) == (0, [], []), found.said
     assert work.commit()[0] == 0
     work.land()
     assert work.check("default").code == 0
@@ -226,14 +277,23 @@ def test_a_prefix_changes_in_the_commit_that_moves_the_storage(world):
     assert (work.check("default").code, "docs/dec/one.md" in work.run("resolve", "REC-1", "--tree", "default")) == (0, True)
 
 
-def test_one_commit_declares_moves_and_excludes_at_once(world):
+def test_one_commit_declares_moves_renames_labels_and_excludes_at_once(world):
     # refs: AC-343, ADR-8.2
     work = Branch(world, REGISTRIES, {**FILES, "scripts/fixture.py": "CITED = 'MEMO-9999'\n"})
     work.git("checkout", "-q", "main")
     work.git("mv", "docs/adr", "docs/decisions")
+    work.git("mv", "docs/decisions/DEC-1.md", "docs/decisions/001-one.md")
     text = REGISTRIES.replace('"old/**"', '"old/**", "scripts/**"') \
         .replace("[registries.adr]", '[links]\nuntracked = ["https://example.org/**"]\n\n[registries.adr]') \
-        .replace('path = "docs/adr"\n', 'path = "docs/decisions"\nexclude = ["raw/**"]\n') + """
+        .replace('path = "docs/adr"\n', 'path = "docs/decisions"\nfile_name = "{n:03}-{title}.md"\nexclude = ["raw/**"]\n') + """
+[registries.adr.document]
+kind = "markdown"
+
+[[registries.adr.document.labels]]
+on = "heading"
+shape = "token"
+syntax = "{label}. "
+
 [registries.notes]
 prefix = "MEMO"
 title = "Notes"
@@ -249,4 +309,4 @@ path = "docs/notes"
     work.git("push", "-q", "origin", "main")
     work.run("setup", "converge")
     assert work.check("default").code == 0
-    assert "docs/decisions/DEC-1.md" in work.run("resolve", "DEC-1") and "docs/notes/MEMO-1.md" in work.run("resolve", "MEMO-1")
+    assert "docs/decisions/001-one.md" in work.run("resolve", "DEC-1") and "docs/notes/MEMO-1.md" in work.run("resolve", "MEMO-1")

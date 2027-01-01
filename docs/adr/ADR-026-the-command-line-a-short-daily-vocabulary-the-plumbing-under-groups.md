@@ -2146,7 +2146,8 @@ marked decided, not built.
     proposed: <template> numbers <N> files and finds <D> duplicates of them`.
   - **The gate's line for a pair met later.** A tree whose initialisation is refused for a number stated twice prints
     one `next:`, a named choice (section 2.24.7), for its first pair: `if both are records, rename one to a name stating
-    no number: git mv <second path> <new path>; if one is not: exclude it in registries.<key>.storage.exclude`. A run
+    no number: git mv <second path> <new path>; if <first path> is no record: <its exclusion>; if <second path> is no
+    record: <its exclusion>`, since only their author knows which one is none. A run
     that refuses a tree prints no `notice[config]` that tells its reader to land that tree.
   - **What breaks if this is wrong.** With a duplicate counted as refused, one anomaly in 647 files decides the
     template. With one file of the pair chosen for the user, a number is given for good on a guess. With both left as
@@ -3023,6 +3024,9 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       registries.adr.storage without it, then add it back: git fetch origin && tessr adopt …`.
     - **A row** is adopted by its Address. `if it is not: write it with no level 2 heading`, the level its Registry
       reads, or `move it to a table without the column "Term"`. `exclude` is refused on a File registry.
+    - **No other line has words of its own for it.** Each `next:` that offers to exclude a file of a Registry prints
+      these, after a condition that says it is no record. A line where the adoption alone is ready to copy leads an
+      agent to number a page, for good.
     - **Why the exclusion, and not the move out of the folder.** The document stays where its reader looks for it, still
       judged, and the list in the configuration says that it is no record, for the reviewer to read (ADR-8.2).
   - **Why not `tessr mint` from its title.** It grants a number to a new file and leaves the candidate where it

@@ -228,8 +228,8 @@ Tessera must work on their documents as they are, without guessing.
       to the default template and proposes to rename every record.
     - `E-FORM-NAME` for such a name says what it found: `<path>: the file name states 0, and an id's number is at
       least 1, so the file holds no number; expected a number of 1 or more, found the digits <digits>`. Its `next:`
-      reads `if it is no record, exclude it (registries.<key>.storage.exclude); if it is one, rename it so that its
-      name states a number no file states`. The line built offers the template's rendering of the number, which is the
+      reads `if it is a record: rename it so that its name states a number no file states; if it is no record: ` and
+      the exclusion (ADR-26.2.24.7). The line built offers the template's rendering of the number, which is the
       name the file has, or a template that owns it, which no template does.
   - **What breaks if this is wrong.** The limit leaves one record of such a repository without an id, and a Citation
     of it inert. Lifted wrongly, it changes what an empty counter means in every Ledger.

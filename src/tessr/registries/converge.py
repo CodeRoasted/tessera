@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Collection, Iterable, Mapping
 
+from ..config import exclusion
 from ..config.config import (CANDIDATES_NUMBERED, GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, check_storage_path, format_context,
                              validate_documents)
 from ..config.template import NUMBERED, REFUSED, Outcome, oversized_component
@@ -59,12 +60,12 @@ def judge_files(registry: Registry, paths: list[str]) -> list[tuple[str, Outcome
     return [(path, registry.read(registry.locator(path))) for path in paths]
 
 
-def form_name_error(registry: Registry, path: str, outcome: Outcome) -> Diagnostic:
+def form_name_error(registry: Registry, config: str, path: str, outcome: Outcome) -> Diagnostic:
     """`E-FORM-NAME` of a file whose name the template refuses (`refused_name_error`), located at its path."""
-    return refused_name_error(registry, path, outcome, path)
+    return refused_name_error(registry, config, path, outcome, path)
 
 
-def scan_adoption(tree: Tree, registry: Registry, floor: int | None = None, undo: str | None = None) -> list[ledger.Row]:
+def scan_adoption(tree: Tree, registry: Registry, config: str, floor: int | None = None, undo: str | None = None) -> list[ledger.Row]:
     """The rows a ledger's initial commit adopts from `tree`: every candidate the template
     numbers, under its number, with `tree`'s blob; a name the template refuses, a name that is not portable (UGD-16.1),
     a number found twice and a number at or below the prefix's `floor` refuse. An unnumbered candidate is simply
@@ -72,7 +73,7 @@ def scan_adoption(tree: Tree, registry: Registry, floor: int | None = None, undo
     adopts it). A draft the tree holds, whichever clone minted it, is no candidate (`Registry.draft_of`):
     neither adopted nor refused, sync grants it its number. A file registry's initial commit adopts its numbered rows the same way (UGD-9); two
     rows with one id refuse."""
-    rows = _scan_rows(tree, registry) if registry.is_file else _scan_files(tree, registry)
+    rows = _scan_rows(tree, registry) if registry.is_file else _scan_files(tree, registry, config)
     below = [floor_error(registry, registry.repo_path(row.locator), row.number, floor, undo) for row in rows
              if floor is not None and row.number <= floor]
     if below:
@@ -80,7 +81,7 @@ def scan_adoption(tree: Tree, registry: Registry, floor: int | None = None, undo
     return rows
 
 
-def _scan_files(tree: Tree, registry: Registry) -> list[ledger.Row]:
+def _scan_files(tree: Tree, registry: Registry, config: str) -> list[ledger.Row]:
     numbered: dict[int, list[str]] = {}
     errors: list[Diagnostic] = []
     files = tree.files(registry.path)
@@ -94,17 +95,18 @@ def _scan_files(tree: Tree, registry: Registry) -> list[ledger.Row]:
         if outcome.kind == NUMBERED:
             numbered.setdefault(outcome.number, []).append(path)
         elif outcome.kind == REFUSED:
-            errors.append(form_name_error(registry, path, outcome))
+            errors.append(form_name_error(registry, config, path, outcome))
     duplicates = {number: paths for number, paths in numbered.items() if len(paths) > 1}
     if duplicates:
         found = "; ".join(f"{registry.entry_id(number)} in " + " and ".join(paths)
                           for number, paths in sorted(duplicates.items()))
-        second = sorted(duplicates.items())[0][1][1]
+        pair = sorted(duplicates.items())[0][1][:2]
         errors.append(Diagnostic("E-CONVERGE-DUPLICATE", registry.key, "two files carry the same number",
                                  "one file per number", found,
                                  "if both are records, rename one to a name stating no number: "
-                                 f"{renaming(True, [second, Blank('<new path>')])}; if one is not: exclude it in "
-                                 f"registries.{registry.key}.storage.exclude"))
+                                 f"{renaming(True, [pair[1], Blank('<new path>')])}; " + "; ".join(
+                                     f"if {file_in_next(path)} is no record: {exclusion.words_alone(config, registry, path)}"
+                                     for path in pair)))
     if errors:
         raise TesseraError(errors if len(errors) > 1 else errors[0])
     paths = [paths[0] for _, paths in sorted(numbered.items())]
@@ -189,11 +191,11 @@ def records(git: Git, state: DesiredState, registry: Registry) -> tuple[int, lis
             ledger.deleted_heads(registry.key, floors.values(), cleared))
 
 
-def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor: int | None,
+def initial(git: Git, index: DerivedIndex, registry: Registry, config: str, tree: Tree, floor: int | None,
             base: str | None, start: str | None = None, undo: str | None = None,
             cleared: int | None = None, branch: str = "the default branch") -> Initial:
-    """The one function of a tree that computes a registry's initial ledger commit, for convergence and for the
-    projection of an absent ledger: the adoption scan of `tree`; for a directory registry, a removed row for
+    """The one function of a tree, and of `config`, its configuration's text, that computes a registry's initial ledger
+    commit, for convergence and for the projection of an absent ledger: the adoption scan of `tree`; for a directory registry, a removed row for
     each number above the prefix's `floor` the first-parent history of `base` down to the horizon `start` (the root
     when None) stated and `tree` states in no file (`removed_rows`, ADR-5.2: the floor already refuses a number at or
     below it, and the purge that wrote it forgot its rows on purpose); the
@@ -204,7 +206,7 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
     history this clone lacks refuses `E-RESOLVE-SHALLOW`, never read as one that removed nothing; a number that history
     gave two documents refuses `E-HISTORY-NUMBER` (RUL-159.4). `undo`, the way back from a purge of the registry this
     clone can put back (ADR-34.2.6), is named first by a refusal of the floor."""
-    adopted = scan_adoption(tree, registry, floor, undo)
+    adopted = scan_adoption(tree, registry, config, floor, undo)
     removed = [row for row in (removed_rows(git, index, registry, base, {row.number for row in adopted}, start, floor,
                                                        branch)
                                if base is not None else []) if floor is None or row.number > floor]
@@ -860,7 +862,7 @@ def grantless_projection(git: Git, index: DerivedIndex, state: DesiredState, reg
     that number, one with none left as it is; None when it does not, a File registry's row unnumbered, refused or repeated,
     or when computing it refuses, a number stated twice among them: the Ledger is then read as it stands."""
     try:
-        first = initial(git, index, registry, tree, floor, base, state.horizon, cleared=cleared)
+        first = initial(git, index, registry, state.text, tree, floor, base, state.horizon, cleared=cleared)
     except TesseraError:
         return None
     adopted = {registry.repo_path(row.locator) for row in first.rows if row.state == ledger.ACTIVE}
@@ -1336,7 +1338,7 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
             try:
                 cleared = cleared_counter(git, state, registry.prefix)
                 with leftout.giving():
-                    first = initial(git, index, registry, committed, floor.counter if floor is not None else None,
+                    first = initial(git, index, registry, state.text, committed, floor.counter if floor is not None else None,
                                     state.coordinate, state.horizon,
                                     ledger.held_purge(git, floors, registry.prefix, registry.key, cleared), cleared,
                                     state.default_branch)
@@ -1545,7 +1547,7 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
                 cleared = cleared_counter(git, state, registry.prefix)
                 evidence = evidences.get(key)
                 with leftout.giving():
-                    first = initial(git, index, registry, committed, floors.get(registry.prefix), state.coordinate,
+                    first = initial(git, index, registry, state.text, committed, floors.get(registry.prefix), state.coordinate,
                                     state.horizon, ledger.held_purge(git, held, registry.prefix, key, cleared), cleared,
                                     state.default_branch)
                 detail = {"ref": ledger.ledger_ref(key), "commit": first.built.commit, "counter": first.counter,

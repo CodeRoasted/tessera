@@ -387,7 +387,7 @@ def _judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, in
             for row in absent:
                 judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), SHALLOW, None)
         else:
-            _follow(git, registry, rows, absent, tree, index, judgement)
+            _follow(git, registry, rows, absent, tree, index, judgement, default)
             if judgement.index is not None:
                 for number in _place_of_others(git, judgement, [row for row in absent if row.number not in judgement.earlier],
                                                default or landing_commit(tree)):
@@ -418,11 +418,21 @@ def _at_earlier_places(git: Git, index: DerivedIndex, judgement: Judgement, defa
     for number, was in judgement.earlier.items():
         entry = judgement.entries.pop(number, None)
         row = entry.row if entry is not None else judgement.head.row(number)
-        if moved_storage.stays(judgement, was):
+        if moved_storage.stays(judgement, was) and not _written_since(git, judgement, row, was.path, default):
             judgement.entries[number] = EntryState(row, registry.entry_id(number), FOLLOWED, was.path, followed_from=was.path)
         elif entry is not None:
             gone.append(row)
     return gone
+
+
+def _written_since(git: Git, judgement: Judgement, row: Row, path: str, default: str | None) -> bool:
+    """Whether the file at `path`, where the document of the active entry of `row` stood, was written once the Default branch
+    had deleted that document, and is another by its text and its title (ADR-5.2, *A place keeps its Entry's document*)."""
+    if default is None or row.state != ACTIVE or git.object_ids([f"{default}:{path}"])[f"{default}:{path}"] is not None:
+        return False
+    tree = judgement.tree
+    return not _its_own(judgement.recorded, row, tree.blobs([path])[path], lambda: tree.read(path), path) \
+        and bool(_ever_at(git, judgement.registry, [path], [default])[path])
 
 
 def landing_commit(tree: Tree) -> str | None:
@@ -990,10 +1000,10 @@ def _shielded(row: Row, entry_id: str) -> EntryState:
 
 
 def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Row], tree: Tree,
-            index: DerivedIndex, judgement: Judgement) -> None:
+            index: DerivedIndex, judgement: Judgement, default: str | None) -> None:
     """Each absent row followed by exact moves from its locator below the storage, or, across a relocation
     (UGD-7.1), from its locator below each former directory declaration, newest first: the first of those paths the
-    judged tree's history holds decides the row."""
+    judged tree's history holds decides the row, but where another document is written there since (`_written_since`)."""
     declarations, tracks = _tracks(git, registry, rows, absent, tree, index)
     shown = _drafted_files(git, registry, tree, judgement.head, absent, declarations, tracks)
     if any(own is not None for own in shown.values()):
@@ -1012,7 +1022,9 @@ def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Ro
         origin = None
         if found is None:
             state, path = PENDING if was is None else UNBOUND, None
-        elif found[1].current is not None and found[1].current in files and found[1].current not in said:
+        elif found[1].current is not None and found[1].current in files and found[1].current not in said \
+                and not (found[1].current == found[0].repo_path(row.locator)
+                         and _written_since(git, judgement, row, found[1].current, default)):
             state, path, origin = FOLLOWED, found[1].current, found[0].repo_path(row.locator)
         else:
             left_behind = found[0] is not registry

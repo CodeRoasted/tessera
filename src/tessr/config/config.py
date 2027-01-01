@@ -1763,6 +1763,11 @@ class DesiredState:
     it is reached at; a token of any other scope is refused `E-CITE-SCOPE`."""
 
     @property
+    def text(self) -> str:
+        """The configuration file as it is written, empty where no file declares the state."""
+        return (self.source or b"").decode("utf-8")
+
+    @property
     def local_mode(self) -> bool:
         return self.remote == ""
 

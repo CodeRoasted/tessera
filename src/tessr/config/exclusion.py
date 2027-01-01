@@ -11,7 +11,7 @@ from ..foundation import deal, toml
 from ..foundation.errors import in_next, key_in_next
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
-from .config import state_from
+from .config import Registry, state_from
 
 _HEADER = re.compile(r"\s*\[\s*([A-Za-z0-9_-]+(?:\s*\.\s*[A-Za-z0-9_-]+)*)\s*\]\s*(?:#.*)?")
 _ANY_HEADER = re.compile(r"\s*\[")
@@ -49,12 +49,11 @@ def _places(text: str, storage: str, name: str) -> list[Place]:
     return found
 
 
-def _string(name: str, marks: str = "") -> str:
+def _string(name: str, marks: str = "", below: str = "") -> str:
     """`name` as a TOML string: each character that a `next:` may not show (ADR-26.2.24.14) as TOML's own escape, and each
-    of `marks` behind a backslash."""
-    if whole := in_next(name, "", quotes=True):
-        return whole if not set(marks) & set(name) else _escaped(name, marks)
-    return _escaped(name, marks)
+    of `marks` behind a backslash; then `below`, a pattern of ours."""
+    plain = not below and not set(marks) & set(name)
+    return (in_next(name, "", quotes=True) if plain else "") or f'"{_escaped(name, marks)}{below}"'
 
 
 def _escaped(name: str, marks: str) -> str:
@@ -69,7 +68,7 @@ def _escaped(name: str, marks: str) -> str:
         else:
             written.append(f"\\u{ord(char):04X}" if ord(char) <= 0xFFFF else f"\\U{ord(char):08X}")
             plain += "a"
-    return f'"{"".join(written)}"'
+    return "".join(written)
 
 
 @dataclass(frozen=True)
@@ -87,7 +86,7 @@ class _Storage:
         plain = len(home) == 1 and all(len(_places(text, storage, name)) == (name in declared) for name in names)
         return _Storage(key, home[0] if plain else None)
 
-    def named(self, name: str) -> str:
+    def spelled(self, name: str) -> str:
         """The key `name` as the table writes it, or in full."""
         if self.home is None:
             return f"registries.{key_in_next(self.key)}.storage.{name}"
@@ -98,13 +97,12 @@ class _Storage:
     def begun(self, name: str, items: str) -> str:
         """The words that write the list `name`, which the file does not hold."""
         if self.home is None:
-            return f"set {self.named(name)} to [{items}]"
+            return f"set {self.spelled(name)} to [{items}]"
         if self.home.braces:
             return f"add {name} = [{items}] inside the braces of {key_in_next(self.home.key)}"
-        return f"add {self.named(name)} = [{items}]"
+        return f"add {self.spelled(name)} = [{items}]"
 
-    @property
-    def where(self) -> str:
+    def placed(self) -> str:
         if self.home is None:
             return f"in {REGISTRIES_FILE}"
         return f"at the top of {REGISTRIES_FILE}" if self.home.table is None \
@@ -117,7 +115,7 @@ def _patterns(names: list[str], kept: set[str]) -> str:
     folder = names[0].rpartition("/")[0]
     if len(names) > 1 and folder and all(name.startswith(f"{folder}/") for name in names) \
             and not any(name.startswith(f"{folder}/") for name in kept):
-        return f'{_string(folder, wildmatch.MARKS)[:-1]}/**"'
+        return _string(folder, wildmatch.MARKS, "/**")
     return ", ".join(_string(name, wildmatch.MARKS) for name in names)
 
 
@@ -136,6 +134,11 @@ def words(text: str, key: str, asked: list[str], standing: Mapping[str, bool]) -
     patterns = _patterns(names, {*map(registry.locator, standing), *include} - set(names))
     said = []
     if listed:
-        said.append(f"take {', '.join(map(_string, listed))} out of {storage.named('include')}")
-    said.append(f"add {patterns} to {storage.named('exclude')}" if "exclude" in declared else storage.begun("exclude", patterns))
-    return f"{' and '.join(said)} {storage.where}"
+        said.append(f"take {', '.join(map(_string, listed))} out of {storage.spelled('include')}")
+    said.append(f"add {patterns} to {storage.spelled('exclude')}" if "exclude" in declared else storage.begun("exclude", patterns))
+    return f"{' and '.join(said)} {storage.placed()}"
+
+
+def words_alone(text: str, registry: Registry, path: str) -> str:
+    """`words` for the file at `path` alone, which no Entry of `registry` holds."""
+    return words(text, registry.key, [path], {path: False})

@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import pytest
 
+from support.check import shim
 from support.following import excluded, exclusion
 from support.pull_request import WAYS, Branch
+from support.world import run_bounded
 from tessr.config.config import SCHEMA_VERSION
 
 REGISTRIES = f"""schema = {SCHEMA_VERSION}
@@ -176,6 +178,76 @@ def test_a_first_declaration_refuses_no_file(world, order):
     assert (found.code, found.errors, names(found)) == (0, [], [LATE]), found.said
 
 
+@pytest.mark.parametrize("onto", ("the tip", "behind the tip"))
+def test_a_merge_in_progress_refuses_none_of_the_files_that_main_brings(world, onto):
+    # refs: AC-draft-2b4b1f-3, ADR-8.2
+    """`main` holds a file with no number that the branch never saw. The merge that brings it is judged before its commit as
+    after it: told, where a file that the branch itself adds is refused; and the hook lets the merge through."""
+    work = started(world)
+    work.git("branch", "mine")
+    work.put({NOTE: "# Meeting notes\n"}).past_the_hook()
+    work.land()
+    merged = work.git("rev-parse", "origin/main")
+    if onto == "behind the tip":
+        work.branch()
+        work.put({"later.md": "# Later\n"}).past_the_hook()
+        work.land()
+    work.git("checkout", "-q", "mine")
+    work.put({"own.md": "# Mine\n"}).past_the_hook()
+    work.git("merge", "-q", "--no-ff", "--no-commit", merged)
+    for tree in ("staged", "worktree"):
+        found = work.check(tree)
+        assert (found.code, found.errors, names(found)) == (0, [], [NOTE]), (tree, found.said)
+    assert work.put({LATE: "# Late\n"}).check().errors == [(UNREGISTERED, LATE)]
+    work.git("rm", "-q", "--cached", LATE)
+    (work.repo / LATE).unlink()
+    code, said = work.commit()
+    assert code == 0, said
+    assert (work.check("HEAD").code, names(work.check("HEAD"))) == (0, [NOTE])
+
+
+@pytest.mark.parametrize("record", (True, False), ids=("adopted", "excluded"))
+def test_an_ordinary_folder_reaches_a_clean_commit_by_the_printed_lines_alone(world, tmp_path, record):
+    # refs: AC-draft-9b013e-1, AC-draft-2b4b1f-3
+    """Pages that nobody numbered, made a Registry: what `check` tells and what it refuses are each followed as printed, all
+    the files as records or none, to one commit that the hook takes."""
+    work = Branch.__new__(Branch)
+    work.world, work.remote, work.registries = world, world.bare(), ""
+    work.repo = world.repo("clone")
+    work.git("remote", "add", "origin", str(work.remote))
+    work.put({"README.md": "# Site\n", "docs/index.md": "# Index\n\nSee [the steps](guides/first steps.md).\n",
+              "docs/set-up.md": "# Set up\n\nRun it.\n", "docs/guides/first steps.md": "# First steps\n\nGo.\n"})
+    work.git("commit", "-q", "-m", "pages")
+    work.git("push", "-q", "-u", "origin", "main")
+    world.record_default(work.repo, work.remote)
+
+    def run(line: str) -> str:
+        done = run_bounded(["sh", "-c", line], cwd=work.repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
+                           encoding="utf-8")
+        assert done.returncode == 0, (line, done.stdout + done.stderr)
+        return next((each[len("next: "):] for each in done.stdout.splitlines() if each.startswith("next: ")), "")
+
+    line = run("tessr setup declare docs --key docs --prefix PAGE")
+    while line.startswith("git "):
+        line = run(line)
+    work.git("checkout", "-q", "-b", "work")
+    added = {"docs/plan.md": "# Plan\n", "docs/guides/c'est fini.md": "# The end\n"}
+    found = work.put(added).check()
+    assert (found.code, sorted(at for _, at in found.errors)) == (1, sorted(added)), found.said
+    assert names(found) == ["docs/guides/first steps.md", "docs/set-up.md"], found.said
+    for asked in (found.answer["errors"][-1]["next"], found.answer["unregistered"][-1]["next"]):
+        assert asked.startswith("if all are records of docs: "), asked
+        if record:
+            assert run(run(asked.partition(": ")[2].partition("; if none is: ")[0])) == ""
+        else:
+            world.write_config(work.repo, excluded(work.config(), exclusion(asked)), remote=None)
+    done = work.put({}).check()
+    assert (done.code, done.errors, names(done)) == (0, [], []), done.said
+    run("git commit -q -m pages")
+    assert work.check("HEAD").code == 0
+    assert [world.tessr(work.repo, "resolve", f"PAGE-{n}").code for n in range(1, 6)] == ([0, 0, 0, 0, 1] if record else [1] * 5)
+
+
 def test_a_claim_on_a_number_is_refused_landed_or_not(world):
     # refs: AC-draft-2b4b1f-3
     """A file whose name states `DEC-1`, held by another, and one that states a number above the clone's view: no notice takes
@@ -318,6 +390,32 @@ def test_a_file_beside_an_unbound_entry_may_also_be_no_record(world):
     line = work.put({LATE: "# Another text\n\nIts own.\n"}).check().next_of(LATE)
     assert "tessr relink DEC-1 docs/dec/late.md" in line and f"tessr adopt {LATE} --plan" in line, line
     assert line.endswith(f'; if it is no record of dec: add exclude = ["late.md"] {IN_STORAGE}, in the same commit'), line
+
+
+@pytest.mark.parametrize("added", (("c#.md",), ("c#a.md", "c#b.md")), ids=("one", "two"))
+def test_a_file_whose_name_holds_a_number_sign_has_both_ways_out(world, added):
+    # refs: AC-draft-9b013e-1, AC-draft-2b4b1f-3
+    """The sign that parts a file from its row in a location is a character like another in a file's name."""
+    work = started(world)
+    files = {f"docs/dec/{name}": "# C sharp\n\nIts own.\n" for name in added}
+    found = work.put(files).check()
+    assert found.errors == [(UNREGISTERED, path) for path in files], found.said
+    line = found.answer["errors"][-1]["next"]
+    assert all(path in line for path in files) and line.startswith(("if it is a record of dec: ", "if all are records of dec: ")), line
+    work.world.write_config(work.repo, excluded(work.config(), exclusion(line)), remote=None)
+    done = work.put({}).check()
+    assert (done.code, done.errors, names(done)) == (0, [], []), done.said
+
+
+def test_a_first_declaration_over_a_name_with_a_number_sign_lands(world):
+    # refs: AC-draft-2b4b1f-3
+    work = started(world)
+    work.git("mv", "docs/other/guide.md", "docs/other/c#.md")
+    work.git("commit", "-q", "--no-verify", "-m", "a page")
+    work.land()
+    work.branch()
+    told = widened(work).check()
+    assert (told.code, names(told)) == (0, ["docs/new.md", "docs/other/c#.md", "docs/other/plan.md"]), told.said
 
 
 def test_the_meaning_of_the_code_and_the_block_for_agents_name_the_exclusion(world):

@@ -9431,7 +9431,7 @@ class Service:
         """For a plan, a registry without a ledger: the initial commit convergence would write, from the default
         branch's commit, written nowhere."""
         floor = self.allocator(state).floor_counter(registry.prefix)
-        return converge.initial(self.git, self.index, registry, CommitTree(self.git, DEFAULT, state.coordinate), floor,
+        return converge.initial(self.git, self.index, registry, state.text, CommitTree(self.git, DEFAULT, state.coordinate), floor,
                                 state.coordinate, state.horizon, branch=state.default_branch)
 
     def relink(self, entry_id: str, path: str, now: bool = False) -> dict[str, Any]:
@@ -11070,7 +11070,7 @@ class Service:
         for item in unadopted:
             registry = self.desired().registries[item["registry"]]
             if registry.unread(item["path"]) is not None:
-                said = adoption.unread_json(registry, item["path"])
+                said = adoption.unread_json(registry, self.desired().text, item["path"])
                 group = unread.setdefault(registry.path, {**said, "files": [], "holds": []})
                 group["files"].append(item["path"])
                 group["holds"].append(said["holds"])
@@ -11903,7 +11903,7 @@ class Service:
                 reg, texts, None, dict(item.records), decided.readings, item.taken,
                 [other.folder for other in decided.chosen if other.how != TAKEN and other.folder != item.folder], 0,
                 decided.commit)
-            errors.extend(converge.form_name_error(reg, row["path"], reg.read(reg.locator(row["path"])))
+            errors.extend(converge.form_name_error(reg, texts[REGISTRIES_FILE], row["path"], reg.read(reg.locator(row["path"])))
                           for row in report["files"] if row["outcome"] == REFUSED)
             off = [path for path, _ in adoption.stating_off_template(proposed, self._markdown_files(proposed.path))]
             proposals.append({**report, "declared": True, **drafted, **({"off_template": off, "prefix": reg.prefix} if off else {}),
