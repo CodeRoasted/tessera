@@ -109,6 +109,28 @@ def test_a_validation_stopped_between_its_two_pushes_gives_the_draft_a_number_ab
     assert mint(world, world.clone(remote, "last"), "Next") == ["DOC-5"]
 
 
+def test_a_number_that_landed_in_the_draft_s_own_document_stays_its_number_below_a_record(world):
+    # refs: AC-621
+    """The one `map` line that is obeyed at or below a record: `main` states DOC-3 in this draft's document, landed before the
+    record came back."""
+    remote, _ = undone(world, "a purge")
+    floor = world.git(remote, "rev-parse", FLOOR)
+    world.git(remote, "update-ref", "-d", FLOOR)
+    first = world.clone(remote, "first")
+    drafting(world, first, "Drafted")
+    second = world.clone(remote, "second")
+    world.git(second, "switch", "-q", "work")
+    assert "-> DOC-3 " in ok(world.tessr(first, "draft", "stop"), "the validation").out
+    world.commit_all(first, "validated")
+    world.git(first, "push", "-q", "origin", "HEAD:main")
+    world.git(remote, "update-ref", FLOOR, floor)
+    said = ok(world.tessr(second, "draft", "stop"), "the validation of the branch, in another clone").out
+    assert "-> DOC-4 " not in said and rows(world, remote)["3"] == "active", f"DOC-3 is in use on main: {said}"
+    assert list(rows(world, remote)) == ["1", "2", "3"], rows(world, remote)
+    ok(world.tessr(second, "system", "fetch"), "fetch")
+    ok(world.tessr(second, "check"), "check")
+
+
 def taken_back(world, remote, repo) -> None:
     """The stated limit: DOC-5 is released, no document but this one ever had it, and the draft is DOC-6, checked."""
     again = ok(world.tessr(repo, "draft", "stop"), "the validation, again").out

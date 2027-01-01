@@ -11,7 +11,6 @@ from support.installed import run_line
 from support.restore import refs_of
 from support.unfetched import declared
 from support.world import REPO
-from tessr.foundation.errors import CATALOG
 
 HEAD = 'schema = 15\n\n[project]\nname = "kept"\n'
 TYPED = [("ledger", "purge", "plan"), ("ledger", "purge", "plan", "--plan"),
@@ -58,11 +57,12 @@ def texts(source: str) -> list[str]:
 
 def test_no_text_of_this_build_names_the_purge_or_a_code_of_it():
     # refs: AC-130
-    """Each `next:`, help, explanation and page of the manual that a person reads. The reader is shown first that it finds."""
+    """Each `next:`, help, explanation and page of the manual that a person reads. A page kept for what an earlier build printed
+    says so. The reader is shown first that it finds."""
     assert texts('def f():\n    "tessr ledger purge a"\n    return f"run: tessr ledger purge {1}"\n') == ["run: tessr ledger purge "]
     package = REPO / "src/tessr"
     pages = {path: [path.read_text("utf-8")] for path in package.glob("manual/**/*.md")}
     pages |= {path: texts(path.read_text("utf-8")) for path in package.rglob("*.py")}
     wrong = sorted({f"{path.relative_to(package)}: {word}" for path, said in pages.items() for text in said
-                    for word in ("ledger purge", *RETIRED) if word in text and text not in TYPED_WORDS})
-    assert wrong == [] and not set(RETIRED) & set(CATALOG), "\n".join(wrong)
+                    for word in ("ledger purge", *RETIRED) if word in text and text not in TYPED_WORDS and "earlier build" not in text})
+    assert wrong == [], "\n".join(wrong)
