@@ -42,13 +42,13 @@ SECTIONS = (
 """AC-283's three headings and the commands under each, in the help's order, written out from the criterion."""
 COMMANDS = tuple(name for _, names in SECTIONS for name in names)
 SUBCOMMANDS = {"setup": ("declare", "detect", "validate", "converge", "hooks", "agents", "horizon", "clear"), "fix": ("renumber", "confirm", "name"),
-               "draft": ("start", "stop"), "registry": ("move", "migrate"), "ledger": ("reset", "purge", "restore"),
+               "draft": ("start", "stop"), "registry": ("move", "migrate"), "ledger": ("reset", "restore"),
                "kb": ("export", "merge", "verify", "text", "import"),
                "system": ("mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
                           "pre-merge-commit", "post-merge", "post-rewrite", "completion", "complete")}
 """AC-283's subcommands under each word that holds them, in `help --all`'s order."""
 EVERY = (*((name,) for name in COMMANDS), *((name, sub) for name, subs in SUBCOMMANDS.items() for sub in subs))
-"""The 19 commands and 34 subcommands AC-283 lists, and `kb merge`, `kb verify` and `kb import`, each as the words that
+"""The 19 commands and 33 subcommands AC-283 lists, and `kb merge`, `kb verify` and `kb import`, each as the words that
 run it."""
 GROUPS = (("setup",), ("draft",), ("registry",), ("ledger",), ("kb",), ("system",), ("system", "engine"),
           ("system", "index"))
@@ -259,7 +259,7 @@ def test_ac283_help_all_is_the_short_help_with_each_subcommand_under_its_word(wo
                 f"four spaces, {sub} padded to 10 characters, two spaces, then its text: {line!r}"
     assert not any(line.startswith("    ") for line in every
                    if every.index(line) < every.index("Start a repository:")), "no subcommand line above the commands"
-    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 37, every
+    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 36, every
 
 
 ACTIONS = {("system", "mcp"): ("close", "open", "status"), ("system", "engine"): ("status", "stop"),
@@ -418,7 +418,7 @@ def test_the_help_of_a_door_says_what_it_speaks_to_whom_how_to_stop_it_and_where
 
 def test_every_help_says_what_its_command_does_and_no_help_says_red_button(world, repo):
     """"Red button" is no word `tessr explain` answers, so no help leans on it: `tessr help`'s line for `ledger` says what
-    its actions do, "reset, purge or restore a ledger, once you type the registry's key", and the helps of the
+    its actions do, "reset or restore a ledger, once you type the registry's key", and the helps of the
     ledger's actions say what each does (ADR-26.2.2)."""
     said = {}
     for words in (*EVERY, *GROUPS, ("system", "engine", "status"), ("system", "engine", "stop"),
@@ -427,13 +427,12 @@ def test_every_help_says_what_its_command_does_and_no_help_says_red_button(world
         assert (code, err) == (0, b""), (words, code, err)
         said[words] = out.decode("utf-8")
     assert [words for words, text in said.items() if "red button" in text.lower()] == [], said[("ledger",)]
-    assert "reset, purge or restore a ledger, once you type the registry's key" in said[("ledger",)], said[("ledger",)]
+    assert "reset or restore a ledger, once you type the registry's key" in said[("ledger",)], said[("ledger",)]
 
 
 def test_ac290_no_help_names_apply_or_digest_but_the_red_buttons_which_alone_name_confirm(world, repo):
     """Two preview shapes (ADR-26.2.9): `--plan` previews and no command keeps `--apply`; a typed key confirms the red
-    buttons alone, so `tessr ledger reset -h`, `tessr ledger purge -h`, `tessr ledger restore -h` (ADR-34.2.3) and
-    `tessr setup clear -h`, the third red button (ADR-13), are the only helps naming `--confirm` and `--digest`; `tessr
+    buttons alone, so `tessr ledger reset -h` and `tessr ledger restore -h` (ADR-34.2.3) are the only helps naming `--confirm` and `--digest`; `tessr
     sync -h` and `tessr draft stop -h` name `--digest`, which applies only the plan of that digest, and no `--confirm`
     (AC-454, AC-469)."""
     named = {}
@@ -444,6 +443,5 @@ def test_ac290_no_help_names_apply_or_digest_but_the_red_buttons_which_alone_nam
         text = out.decode("utf-8")
         named[words] = tuple(option for option in ("--apply", "--digest", "--confirm") if option in text)
     assert {words: options for words, options in named.items() if options} == {
-        ("ledger", "reset"): ("--digest", "--confirm"), ("ledger", "purge"): ("--digest", "--confirm"),
-        ("ledger", "restore"): ("--digest", "--confirm"), ("setup", "clear"): ("--digest", "--confirm"),
+        ("ledger", "reset"): ("--digest", "--confirm"), ("ledger", "restore"): ("--digest", "--confirm"),
         ("sync",): ("--digest",), ("draft", "stop"): ("--digest",)}, named

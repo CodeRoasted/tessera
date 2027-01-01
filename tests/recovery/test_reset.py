@@ -911,7 +911,7 @@ def test_reset_checks_the_git_floor_before_its_first_git_call(world, tmp_path):
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal, which an interactive prompt needs")
 @pytest.mark.parametrize("where", ["shown", "waiting"])
 def test_ac110_an_interrupt_at_any_moment_after_the_question_exits_130_sending_nothing(world, where):
-    """`ledger restore`, `ledger purge` and `setup clear` ask by the same function."""
+    """`ledger restore` asks by the same function."""
     remote, a = ac103_remote(world)
     ok(run(world, a, "status"), "start the engine")
     before = world.remote_refs(remote)

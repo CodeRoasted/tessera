@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from support import oldrecords
 from support.check import shim
 from support.mcp import CLIENT, Mcp
 from support.question import at_a_console, meanwhile, on_a_terminal
@@ -215,8 +216,7 @@ def purged(world, remote: Path) -> None:
     ok(world.tessr(a, "mint", "later", "x"), "LAT-1")
     world.git(a, "clean", "-qfd")
     landed(world, a, {CONFIG: before})
-    plan = ok(world.tessr(a, "ledger", "purge", "later", "--plan", "--json"), "purge plan").json()
-    ok(world.tessr(a, "ledger", "purge", "later", "--confirm", "later", "--digest", plan["digest"]), "purge")
+    oldrecords.purged(world, a, "later")
 
 
 def reset_once(world, remote: Path) -> None:

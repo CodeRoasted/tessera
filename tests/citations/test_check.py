@@ -1266,8 +1266,8 @@ FLOOR_NEXT = ("rename docs/notes/NOTE-1.md to a name stating no number and land 
 DUPLICATE_NEXT = ("if both are records, rename one to a name stating no number: git mv docs/notes/NOTE-1-first.md "
                   "<new path>; if one is not: exclude it in registries.notes.storage.exclude")
 """`E-CONVERGE-DUPLICATE`'s own `next:`."""
-PREFIX_NEXT = ("if it is that registry: declare it again in [registries.old]; if nothing cites that ledger's ids: tessr "
-               "ledger purge old --plan; if something does: choose another prefix")
+PREFIX_NEXT = ("if it is that registry: declare it again in [registries.old]; if not: choose another "
+               "prefix")
 """`E-CONVERGE-PREFIX`'s own `next:` for a prefix a withdrawn Ledger records."""
 
 

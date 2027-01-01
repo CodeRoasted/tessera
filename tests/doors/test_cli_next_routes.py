@@ -11,6 +11,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from support.clearing import clear
 from support.check import shim
 from support.paste import paste_defects, printed_nexts
 from support.regressed import rejoined
@@ -238,8 +239,7 @@ def test_a_renamed_remote_is_named_for_its_rename_and_the_rename_passes(world, t
 def test_a_tree_behind_a_landed_clear_is_told_to_take_it_and_the_merge_passes(world, tmp_path):
     remote, a = two_registries(world)
     c = world.clone(remote, "c")
-    plan = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "plan the clear").json()
-    ok(world.tessr(a, "setup", "clear", "--confirm", "two", "--digest", plan["digest"]), "clear")
+    ok(clear(world, a), "clear")
     world.git(a, "commit", "-q", "-m", "Clear Tessera")
     world.git(a, "push", "-q", "origin", "main")
     world.git(c, "fetch", "-q", "origin")
@@ -259,14 +259,11 @@ def test_a_clear_that_stages_nothing_names_no_commit(world, tmp_path):
     remote, a = two_registries(world)
     c = world.clone(remote, "c")
     ok(world.tessr(c, "system", "fetch"), "fetch in C")
-    plan = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "plan the clear").json()
-    ok(world.tessr(a, "setup", "clear", "--confirm", "two", "--digest", plan["digest"]), "clear")
+    ok(clear(world, a), "clear")
     world.git(a, "commit", "-q", "-m", "Clear Tessera")
     world.git(a, "push", "-q", "origin", "main")
     world.git(c, "pull", "-q")
-    plan = ok(world.tessr(c, "setup", "clear", "--plan", "--json"), "plan C's clear").json()
-    project = plan["project"]
-    cleared = ok(world.tessr(c, "setup", "clear", "--confirm", project, "--digest", plan["digest"]), "C's clear")
+    cleared = ok(clear(world, c), "C's clear")
     assert world.git(c, "diff", "--cached", "--name-only") == "", "C's clear staged a path"
     assert nexts(cleared) == [] and "git commit" not in cleared.out + cleared.err, cleared.out + cleared.err
 

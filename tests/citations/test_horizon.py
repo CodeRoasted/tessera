@@ -1,5 +1,5 @@
 """AC-352 (ADR-6.2, ADR-26.2.22; RUL-158, RUL-169.2): the horizon bounds every read of Tessera, is moved by `tessr setup
-horizon`, verified by the gate and landed alone, never moves back, and names every number it frees."""
+horizon`, verified by the gate and landed alone, never moves back, and names every number it leaves unread."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def config(start: str | None = None, extra: str = "") -> str:
 
 def fixture(world) -> Fixture:
     """AC-352's remote: commits 1 to 5 as the criterion numbers them, `notes` converged with NOTE-13 removed, and the
-    floor `refs/tessera/floor/OLD` at 4 whose purge read commit 1."""
+    floor `refs/tessera/floor/OLD` at 4, whose purge by an earlier build read commit 1 and which still counts."""
     remote = world.seeded_remote(REGISTRIES, {"docs/dec/DEC-1.md": "# DEC-1 — First\n\nBody.\n"})
     seeded = world.clone(remote, "seeded")
     assert world.tessr(seeded, "setup", "converge").code == 0
@@ -93,10 +93,8 @@ def fixture(world) -> Fixture:
 
 def notices(commits: dict[int, str], at: int = 5) -> list[str]:
     short = commits[at][:12]
-    return [f"tessr: notice[horizon]: docs/specs: the horizon {short} frees the numbers 1 deleted files stated (2 to 2), "
-            "for a registry declared there from now on",
-            f"tessr: notice[horizon]: old: the horizon {short} frees OLD-1 to OLD-4 (the floor ref of OLD at 4, and 0 "
-            "deleted files, lie behind it); an old id outside the repository now points at a different document"]
+    return ["tessr: notice[horizon]: docs/specs: a registry declared there from now on will not read the numbers 2 to 2, "
+            f"stated by 1 files deleted behind the horizon {short}"]
 
 
 def printed(world, clone: Path, line: str) -> subprocess.CompletedProcess:
@@ -128,7 +126,7 @@ def landed_move(world, fx: Fixture, name: str = "mover") -> Path:
     return clone
 
 
-def test_ac352_the_plan_names_what_the_move_frees_and_writes_nothing(world):
+def test_ac352_the_plan_names_what_the_move_leaves_unread_and_writes_nothing(world):
     fx = fixture(world)
     clone = fx.clone(world, "planner")
     before = (clone / ".tessera/registries.toml").read_bytes()
@@ -505,17 +503,16 @@ def test_ac352_the_plans_refusal_of_a_move_back_lists_the_commits_a_move_may_nam
     assert fx.commits[6] in listed.stdout.split(), listed.stdout
 
 
-def test_ac352_a_floor_under_a_declared_registrys_key_is_named_beside_it(world):
-    """`old` is declared under the prefix ARC, its Ledger absent, ARC-1 added and deleted before the declaration;
-    the floor OLD's purge removed a Registry `old` too: two notices labelled `old:`, ARC's first, neither dropped."""
+def test_ac352_a_first_ledger_that_will_not_read_a_deleted_file_is_named(world):
+    """`arc` is declared, its Ledger absent, ARC-1 added and deleted before the declaration."""
     fx = fixture(world)
     arc = """
-[registries.old]
+[registries.arc]
 prefix = "ARC"
 title = "Archive"
 counter_start = 1
 
-[registries.old.storage]
+[registries.arc.storage]
 kind = "directory"
 path = "docs/arc"
 """
@@ -526,19 +523,20 @@ path = "docs/arc"
     world.git(clone, "rm", "-q", "docs/arc/ARC-1.md")
     world.commit_all(clone, "drop ARC-1")
     world.write_config(clone, config(extra=arc))
-    moved = world.commit_all(clone, "declare old")
+    moved = world.commit_all(clone, "declare arc")
     world.git(clone, "push", "-q", "origin", "main")
     world.git(clone, "fetch", "-q", "origin", *FETCH)
     planned = world.tessr(clone, "setup", "horizon", moved, "--plan")
     assert planned.code == 0, planned.out + planned.err
-    olds = [line for line in planned.out.splitlines() if line.startswith("tessr: notice[horizon]: old: ")]
-    assert len(olds) == 2 and "ARC-1 to ARC-1" in olds[0] and "OLD-1 to OLD-4" in olds[1], planned.out
+    told = [line for line in planned.out.splitlines() if line.startswith("tessr: notice[horizon]: arc: ")]
+    assert told == [f"tessr: notice[horizon]: arc: its first ledger will not read ARC-1 to ARC-1, stated by 1 files deleted "
+                    f"behind the horizon {moved[:12]}; an old id outside the repository can then point at a different document"
+                    ], planned.out
 
 
-def test_ac352_a_prefix_declared_again_before_its_ledger_names_every_number_its_floor_frees(world):
+def test_ac352_a_prefix_declared_again_whose_floor_still_counts_is_named_nowhere(world):
     # refs: AC-352
-    """The prefix OLD is declared again, its Ledger absent and no file of it ever committed: the notice names the
-    numbers from OLD-1 up to the floor, each of which the move frees."""
+    """The prefix OLD is declared again, its Ledger absent and no file of it ever committed: the floor still counts."""
     fx = fixture(world)
     again = """
 [registries.old]
@@ -558,4 +556,4 @@ path = "docs/old"
     planned = world.tessr(clone, "setup", "horizon", moved, "--plan")
     assert planned.code == 0, planned.out + planned.err
     olds = [line for line in planned.out.splitlines() if line.startswith("tessr: notice[horizon]: old: ")]
-    assert len(olds) == 1 and "frees OLD-1 to OLD-4 (the floor ref of OLD at 4" in olds[0], planned.out
+    assert olds == [], planned.out

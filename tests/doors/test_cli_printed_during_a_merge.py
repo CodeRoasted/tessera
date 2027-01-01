@@ -106,7 +106,7 @@ def test_run_too_soon_the_line_takes_no_file_of_the_operation_which_its_reader_s
 
 @EVERY_STATE
 def test_what_stages_is_refused_there_and_a_line_with_no_commit_is_the_everyday_one(world, tmp_path, how):
-    # refs: AC-296, AC-462, ADR-26.2.24.2
+    # refs: AC-296, AC-354, ADR-26.2.24.2
     at = renumbered(world, tmp_path)
     begin(at, how)
     before = everything(at)
@@ -128,7 +128,7 @@ def test_what_stages_is_refused_there_and_a_line_with_no_commit_is_the_everyday_
 @pytest.mark.parametrize("name, how, where", [("clear", "merge", "docs"), ("move-with-agents", "revert", ""),
                                               ("move", "squash", "docs")])
 def test_an_act_refused_there_runs_once_the_operation_has_ended(world, tmp_path, name, how, where):
-    # refs: AC-296, AC-462, ADR-26.2.24.2
+    # refs: AC-296, AC-354, ADR-26.2.24.2
     at = Scene(world, tmp_path, ACTS[name].prepare(world), where, strangers=False)
     begin(at, how)
     argv = ACTS[name].argv(at)
@@ -146,10 +146,10 @@ def test_an_act_refused_there_runs_once_the_operation_has_ended(world, tmp_path,
 
 @pytest.mark.parametrize("name", ["clear", "move"])
 def test_the_plan_of_an_act_refused_there_is_printed_first(world, tmp_path, name):
-    # refs: AC-296, AC-462, ADR-26.2.24.2, ADR-26.2.24.3
+    # refs: AC-296, AC-354, ADR-26.2.24.2, ADR-26.2.24.3
     at = Scene(world, tmp_path, ACTS[name].prepare(world), strangers=False)
     begin(at, "cherry-picks")
-    words = ACTS[name].argv(at)[:2] if name == "clear" else ACTS[name].argv(at)
+    words = ACTS[name].argv(at)
     before = everything(at)
     planned = at.tessr(*words, "--plan")
     assert planned.code == 1 and CONFIG in planned.out, at.story()

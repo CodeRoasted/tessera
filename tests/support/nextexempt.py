@@ -40,7 +40,6 @@ EXEMPTIONS = {
    item['registry']; _form_next = proposed.key; _unmixed = change.relocates | change.reforms; _restore = key
  @ foundation/wire.py: level_next = behind['registry']
  @ kb/policy.py: read = match['prefix']
- @ recovery/purge.py: plan = key; route = key; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
  @ recovery/restore.py: of_entry = registry.key; of_name = registry.key
  @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; off_template_error =
@@ -87,7 +86,6 @@ EXEMPTIONS = {
    among._searched(written); _searched = found[1].decode('ascii')
  @ foundation/wire.py: level_next = behind['mark'] | behind['view']
  @ kb/export.py: export = commit
- @ recovery/purge.py: route = self.state.coordinate; last_declaration = found | git.resolve(f'{withdrawn}^1')
  @ recovery/reset.py: plan = mark['ledger']
  @ registries/allocator.py: restoring_command = old | seen; _partial_next = items[name][1] | commit
  @ registries/converge.py: reused_error = found[1]; _floor_way_out = held.purged[-1][3]; _ledger_actions = local_head

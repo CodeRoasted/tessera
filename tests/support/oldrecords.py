@@ -6,13 +6,15 @@ mode."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.world import run_bounded
+from support.world import remove_tree, run_bounded
 
 ALLOC, RESET, FLOOR, CLEARED = "refs/tessera/alloc/", "refs/tessera/reset/", "refs/tessera/floor/", "refs/tessera/cleared"
 MARKS = ".git/tessera/high-water.json"
+CONFIG = ".tessera/registries.toml"
 
 
 def commit(world, store: Path, files: dict[str, str], message: str, parent: str | None = None) -> str:
@@ -87,16 +89,17 @@ def purge(world, store: Path, key: str, counter: int | None = None) -> Ended:
     return ended
 
 
-def clear(world, store: Path, start: str | None = None) -> dict[str, str]:
+def clear(world, store: Path, start: str | None = None, seen: dict[str, int] | None = None) -> dict[str, str]:
     """The second run of dev7's `tessr setup clear`, as it left `store`, whose Default branch declares nothing any more: every
-    Ledger, reset ref and floor deleted, and the witness that lists them with the greatest counter of each prefix. What it
-    deleted, by ref."""
+    Ledger, reset ref and floor deleted, and the witness that lists them with the greatest counter of each prefix, those of
+    `seen` among them, by key: what the clone that cleared had seen. What it deleted, by ref."""
     refs = {name: oid for name, oid in world.remote_refs(store).items() if name.startswith((ALLOC, RESET, FLOOR))}
     counters: dict[str, int] = {}
     for name, oid in refs.items():
         prefixes = [name.removeprefix(FLOOR)] if name.startswith(FLOOR) else world.ledger_file(store, oid, "prefixes").split()
         for prefix in prefixes:
-            counters[prefix] = max(counters.get(prefix, 0), int(world.ledger_file(store, oid, "counter")))
+            counters[prefix] = max(counters.get(prefix, 0), int(world.ledger_file(store, oid, "counter")),
+                                   (seen or {}).get(name.removeprefix(ALLOC), 0))
     witness(world, store, refs, {prefix: counter for prefix, counter in counters.items() if counter}, world.git(store, "rev-parse", "main"), start)
     for name in refs:
         ref(world, store, name, None)
@@ -119,4 +122,60 @@ def mark(clone: Path, key: str, head: str, counter: int) -> dict[str, dict]:
 
 def unmarked(clone: Path, key: str) -> None:
     """`clone` as the one where dev7 purged `key`: it forgot its own mark."""
-    (clone / MARKS).write_bytes(json.dumps({name: held for name, held in marks(clone).items() if name != key}).encode())
+    if key in marks(clone):
+        (clone / MARKS).write_bytes(json.dumps({name: held for name, held in marks(clone).items() if name != key}).encode())
+
+
+def _store(world, clone: Path) -> Path | None:
+    """The remote of `clone`, or None in Local mode, which its configuration or the lack of a remote says."""
+    config = clone / CONFIG
+    if config.is_file() and 'remote = ""' in config.read_text("utf-8") or not world.git(clone, "remote"):
+        return None
+    return world._place(clone, "origin")
+
+
+def purged(world, clone: Path, key: str) -> Ended:
+    """The whole of dev7's purge of `key`, run in `clone`, whose Default branch no longer declares it: it counted from what
+    the clone had seen too, then forgot the clone's mark and brought its views level."""
+    store = _store(world, clone)
+    _brought(world, clone, store)
+    ended = purge(world, store or clone, key, marks(clone).get(key, {}).get("counter"))
+    unmarked(clone, key)
+    _level(world, clone, store)
+    return ended
+
+
+def _brought(world, clone: Path, store: Path | None) -> None:
+    """The heads that the command deleted are in the clone that ran it: it had read them."""
+    if store is not None:
+        world.git(clone, "fetch", "-q", "--no-tags", "--no-write-fetch-head", str(store), *(
+            name for name in world.remote_refs(store) if name.startswith((ALLOC, RESET, FLOOR))))
+
+
+def _level(world, clone: Path, store: Path | None) -> None:
+    if store is not None:
+        world.git(clone, "fetch", "-q", "--prune", "--no-tags", str(store), "+refs/tessera/alloc/*:refs/tessera/fetched/origin/*",
+                  "+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*")
+
+
+def cleared(world, clone: Path) -> dict[str, str]:
+    """Both runs of dev7's clear in `clone`, the commit between them landed: the configuration leaves the Default branch, the
+    shared refs give way to the witness, which records the configuration's Horizon, and the clone keeps nothing of Tessera.
+    What it deleted, by ref."""
+    store = _store(world, clone)
+    held = world.git(clone, "log", "-1", "--format=%H", "--diff-filter=AM", "--", CONFIG)
+    start = re.search(r'^start = "([0-9a-f]{40})"', world.git(clone, "show", f"{held}:{CONFIG}"), re.M)
+    world.tessr(clone, "system", "engine", "stop")
+    if (clone / CONFIG).is_file():
+        remove_tree(clone / ".tessera")
+        world.git(clone, "add", "-A")
+        world.git(clone, "commit", "-q", "--no-verify", "-m", "Clear Tessera")
+        if store is not None:
+            world.git(clone, "push", "-q", "origin", "main")
+    _brought(world, clone, store)
+    gone = clear(world, store or clone, start and start[1], {key: held["counter"] for key, held in marks(clone).items()})
+    if store is not None:
+        for name in world.remote_refs(clone):
+            ref(world, clone, name, None)
+    remove_tree(clone / ".git/tessera")
+    return gone

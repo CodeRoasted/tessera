@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from support import oldrecords
 from support.question import answered
 from support.view import ok
 from support.world import write_lf as _write_lf
@@ -104,18 +105,13 @@ def ended(world, repo: Path, end: str) -> None:
     """The Ledger of `adr` ended in Local mode by `end`, which records its counter; a purge's document is removed too,
     since a file that states a number at or below a floor is refused (`E-ADOPT-FLOOR`)."""
     if end == "a clear":
-        for _ in range(2):
-            plan = ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), "clear plan").json()
-            ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
-            if world.git(repo, "status", "--porcelain"):
-                world.commit_all(repo, "Clear Tessera")
+        oldrecords.cleared(world, repo)
         return
     table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
     write_lf(repo / CONFIG, configured(repo, table, "")[CONFIG])
     (repo / "docs/adr/001-one.md").unlink()
     world.commit_all(repo, "adr is removed")
-    plan = ok(world.tessr(repo, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-    ok(world.tessr(repo, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+    oldrecords.purged(world, repo, "adr")
 
 
 def undone(world, end: str, first: tuple[str, ...] = ("One", "Two"), lost: tuple[str, ...] = ("Three",)):
@@ -135,17 +131,12 @@ def undone(world, end: str, first: tuple[str, ...] = ("One", "Two"), lost: tuple
     world.git(remote, "update-ref", ADR, kept)
     declared = (other / CONFIG).read_text("utf-8")
     if end == "a clear":
-        for _ in range(2):
-            plan = ok(world.tessr(other, "setup", "clear", "--plan", "--json"), "clear plan").json()
-            ok(world.tessr(other, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
-            if world.git(other, "status", "--porcelain"):
-                land(world, other, "Clear Tessera")
+        oldrecords.cleared(world, other)
         assert world.git(remote, "cat-file", "-p", "refs/tessera/cleared:counters").startswith(f"DOC\t{counter}\t"), "the premise"
     else:
         table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
         land(world, other, "adr is removed", configured(other, table, ""))
-        plan = ok(world.tessr(other, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-        ok(world.tessr(other, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+        oldrecords.purged(world, other, "adr")
         assert world.git(remote, "cat-file", "-p", "refs/tessera/floor/DOC:counter") == str(counter), "the premise"
         land(world, other, "adr again", {CONFIG: declared})
     world.git(other, "push", "-q", "origin", f"{kept}:{ADR}")

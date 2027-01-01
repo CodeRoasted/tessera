@@ -135,7 +135,7 @@ def interrupted_at_the_question(where: str, *argv: str) -> list[str]:
 
 def interrupted_at_prompt(world: World, cwd: Path, *argv: str, launcher: list[str]) -> Streams:
     """`tessr <argv>` as `launcher` runs it, its standard input a pseudo-terminal that never brings a line, its
-    standard output and error pipes: a confirmation's prompt (`ledger reset`, `ledger purge`, `setup clear`) read so
+    standard output and error pipes: a confirmation's prompt (`ledger reset`, `setup clear`) read so
     that the interrupt sent just before its read ends the command."""
     master, slave = os.openpty()
     proc = subprocess.Popen(launcher, cwd=cwd, env=world.env, stdin=slave, stdout=subprocess.PIPE,

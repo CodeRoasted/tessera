@@ -7,7 +7,6 @@ and a clone that minted in both, pushed, and stopped its engine; its High-water 
 from __future__ import annotations
 
 import json
-import re
 import shutil
 from pathlib import Path
 
@@ -145,18 +144,3 @@ def test_ac451_a_deleted_derived_index_is_rebuilt_by_the_next_check_with_the_sam
     shutil.rmtree(repo / ".git/tessera/index")
     assert below_stamp(world.tessr(repo, "check", "--tree", "staged")) == before
     assert (repo / ".git/tessera/index").is_dir(), "rebuilt at the next read"
-
-
-def test_ac451_a_purges_plan_refuses_an_unreadable_file_before_it_reads_the_remote(world):
-    remote, repo = fixture(world)
-    config = (repo / ".tessera/registries.toml").read_text("utf-8")
-    write_lf(repo / ".tessera/registries.toml", re.sub(r"\[registries\.notes(\.storage)?\]\n(?:[^\[\n][^\n]*\n|\n)*", "",
-                                                         config))
-    world.commit_all(repo, "notes no longer declared")
-    world.git(repo, "push", "-q", "origin", "main")
-    (repo / MARKS).write_bytes(b"[]")
-    world.git(repo, "remote", "set-url", "origin", str(remote.parent / "unreachable.git"))
-    refused = world.tessr(repo, "ledger", "purge", "notes", "--plan", "--json")
-    assert refused.code == 1, refused.out + refused.err
-    errors = refused.error() if isinstance(refused.error(), list) else [refused.error()]
-    assert [error["code"] for error in errors] == ["E-ALLOC-MARK"], refused.out

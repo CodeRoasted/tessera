@@ -99,8 +99,7 @@ HELD = {
 general one. None writes in git's store (ADR-29.2.5)."""
 
 LEDGER = "registries/ledger.py"
-JOINED = {("recovery/clear.py", "_undo", "git push {}"): "one remote, then one refspec for each ref: AC-462 reads the line",
-          (LEDGER, "deletion", "git push {} {} {}"): "it deletes one ref, under a lease on the value read: ADR-1.2, ADR-13.2",
+JOINED = {(LEDGER, "deletion", "git push {} {} {}"): "it deletes one ref, under a lease on the value read: ADR-1.2, ADR-13.2",
           (LEDGER, "deletion", "git update-ref -d {} {}"): "it deletes one ref while it holds the value read: ADR-1.2, ADR-13.2"}
 """Each text whose words a list, or the function that writes it, completes, by that function: the text as it stands, and no
 form."""

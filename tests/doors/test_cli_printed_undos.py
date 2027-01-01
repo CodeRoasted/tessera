@@ -42,7 +42,7 @@ def cleared(at: Scene) -> str:
 
 @FOLDERS
 def test_the_undo_of_a_clear_puts_the_whole_tree_back_beside_unfinished_work(world, tmp_path, where):
-    # refs: AC-462, AC-39, ADR-26.2.24.2
+    # refs: AC-354, AC-39, ADR-26.2.24.2
     at = installed(world, tmp_path, where)
     before, held = tree(at), index(at)
     undo = cleared(at)
@@ -76,7 +76,7 @@ def _half_staged(at: Scene, path: str) -> None:
 @pytest.mark.parametrize("edit", [_unstaged, _staged, _half_staged], ids=["unstaged", "staged", "half-staged"])
 @pytest.mark.parametrize("path", [CONFIG, "CLAUDE.md", "llms.txt", ".gitattributes"])
 def test_a_clear_over_an_edit_of_a_file_it_would_change_is_refused_and_writes_nothing(world, tmp_path, path, edit):
-    # refs: AC-462, ADR-13.2, ADR-26.2.24.2
+    # refs: AC-354, ADR-13.2, ADR-26.2.24.2
     at = installed(world, tmp_path)
     edit(at, path)
     before, held = tree(at), index(at)
@@ -90,7 +90,7 @@ def test_a_clear_over_an_edit_of_a_file_it_would_change_is_refused_and_writes_no
 
 @FOLDERS
 def test_the_words_of_an_agent_file_never_committed_outlive_the_clear_and_its_undo(world, tmp_path, where):
-    # refs: AC-462, ADR-26.2.24.2
+    # refs: AC-354, ADR-26.2.24.2
     _, repo = drafted_fixture(world)
     write_lf(repo / "CLAUDE.md", f"# Ours\n\n{OWN} {TOKEN}\n")
     ok(world.tessr(repo, "setup", "agents", "--edit", "CLAUDE.md"), "setup agents")
@@ -128,7 +128,7 @@ def _written_again(at: Scene) -> None:
 @pytest.mark.parametrize("later", [_above, _same_line, _hidden, _written_again],
                          ids=["unstaged", "staged-same-line", "hidden", "written-again"])
 def test_the_undo_of_a_clear_refuses_whole_over_a_later_edit_and_passes_once_it_is_out(world, tmp_path, later):
-    # refs: AC-462, ADR-26.2.24.2
+    # refs: AC-354, ADR-26.2.24.2
     at = installed(world, tmp_path, strangers=False)
     before, held = tree(at), index(at)
     [command] = commands(cleared(at))
@@ -152,7 +152,7 @@ def test_the_undo_of_a_clear_refuses_whole_over_a_later_edit_and_passes_once_it_
 
 
 def test_the_undo_of_a_clear_keeps_a_staged_edit_of_another_line(world, tmp_path):
-    # refs: AC-462, ADR-26.2.24.2
+    # refs: AC-354, ADR-26.2.24.2
     _, repo = drafted_fixture(world)
     write_lf(repo / "CLAUDE.md", "# Ours\n\n" + "".join(f"Rule {number}.\n" for number in range(9)))
     ok(world.tessr(repo, "setup", "agents", "--edit", "CLAUDE.md"), "setup agents")
@@ -169,7 +169,7 @@ def test_the_undo_of_a_clear_keeps_a_staged_edit_of_another_line(world, tmp_path
 
 @pytest.mark.parametrize("since", ["touched", "committed"])
 def test_the_undo_of_a_clear_runs_after_a_new_date_and_after_the_commit(world, tmp_path, since):
-    # refs: AC-462, ADR-26.2.24.2
+    # refs: AC-354, ADR-26.2.24.2
     at = installed(world, tmp_path, strangers=False)
     before = tree(at)
     [command] = commands(cleared(at))
@@ -196,7 +196,7 @@ ATTRIBUTES = "*.md diff=mine\n*.toml -diff\n"
 
 @pytest.mark.parametrize("settings", SETTINGS.values(), ids=SETTINGS)
 def test_the_undo_of_a_clear_gives_the_same_bytes_under_the_settings_of_its_reader(world, tmp_path, settings):
-    # refs: AC-462, ADR-26.2.24.2
+    # refs: AC-354, ADR-26.2.24.2
     at = installed(world, tmp_path, strangers=False)
     write_lf(at.repo / CONFIG, (at.repo / CONFIG).read_text("utf-8") + "# a line that ends on spaces   \n")
     world.git(at.repo, "commit", "-q", "-m", "Our own words", "--", CONFIG)
@@ -217,7 +217,7 @@ def test_the_undo_of_a_clear_gives_the_same_bytes_under_the_settings_of_its_read
 
 @pytest.mark.parametrize("place", ["llms.txt", CONFIG])
 def test_a_folder_stops_the_undo_of_a_clear_midway_and_it_ends_once_moved_aside(world, tmp_path, place):
-    # refs: AC-462, UC-6, ADR-26.2.24.2
+    # refs: AC-354, UC-6, ADR-26.2.24.2
     """The stated limit: git writes some files, leaves the index, and refuses the same line again."""
     at = installed(world, tmp_path, strangers=False)
     before = tree(at)
@@ -246,7 +246,7 @@ def test_a_folder_stops_the_undo_of_a_clear_midway_and_it_ends_once_moved_aside(
 @pytest.mark.parametrize("name, edited", [("clear", True), ("clear", False), ("move", True)],
                          ids=["clear-edited", "clear", "move-edited"])
 def test_a_file_that_git_is_told_to_skip_refuses_what_would_write_it(world, tmp_path, name, edited, mark):
-    # refs: AC-462, AC-276, ADR-26.2.24.2
+    # refs: AC-354, AC-276, ADR-26.2.24.2
     at = installed(world, tmp_path, strangers=False)
     path = "CLAUDE.md" if name == "clear" else f"docs/decisions/DEC-{1}.md"
     world.git(at.repo, "update-index", mark, path)

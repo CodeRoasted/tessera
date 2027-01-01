@@ -4,7 +4,6 @@ that ends a merge. Where no command can, the line says it in words; where one ca
 
 from __future__ import annotations
 
-import re
 import shlex
 
 import pytest
@@ -343,72 +342,6 @@ def test_a_merge_refused_for_a_move_and_its_edit_is_finished(world, tmp_path):
     assert ended.returncode == 0, ended.stdout + ended.stderr
     assert git(repo, "show", "HEAD:docs/brought.md") == "# Brought" and TOKEN in (repo / new).read_text("utf-8")
     assert git(repo, "diff", "--name-only") == new and git(repo, "log", "-S" + TOKEN, "--format=%H") == ""
-
-
-# -- the clear's second run ---------------------------------------------------------------------------------------------
-
-@pytest.fixture
-def cleared_twice(world, tmp_path) -> tuple[Scene, str]:
-    """A project cleared whole, its configuration's removal landed, and the undo that the second run printed."""
-    _, repo = drafted_fixture(world)
-    at = Scene(world, tmp_path, repo, strangers=False)
-    out = ""
-    for _ in range(2):
-        plan = world.tessr(repo, "setup", "clear", "--plan", "--json").json()
-        done = ok(at.tessr("setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
-        out = done.out
-        if world.git(repo, "status", "--porcelain"):
-            land(world, repo, "Clear Tessera")
-    [line] = [text for text in out.splitlines() if text.startswith("if this clear was a mistake")]
-    return at, line
-
-
-def restored(at: Scene) -> bool:
-    remote = at.world.git(at.repo, "remote", "get-url", "origin")
-    ran = run_bounded(["git", "-C", remote, "cat-file", "-e", f"main:{CONFIG}"], env=at.world.env, capture_output=True)
-    return ran.returncode == 0
-
-
-def test_the_undo_of_a_second_clear_stops_on_a_staged_file_and_passes_when_run_again(world, cleared_twice):
-    # refs: AC-450, ADR-34.2.6, ADR-26.2.24.2
-    at, line = cleared_twice
-    said, command = re.fullmatch(r"(if this clear was a mistake, .+?): (git push .+)", line).groups()
-    assert said == "if this clear was a mistake, on an up-to-date main with nothing uncommitted", line
-    write_lf(at.repo / "new.txt", TOKEN)
-    world.git(at.repo, "add", "new.txt")
-    before = tree(at), index(at), world.git(at.repo, "rev-parse", "HEAD")
-    assert at.run(command).returncode != 0, at.story()
-    assert (tree(at), index(at), world.git(at.repo, "rev-parse", "HEAD")) == before and not restored(at), at.story()
-    world.git(at.repo, "commit", "-q", "-m", "My file")
-    assert at.run(command).returncode == 0, at.story()
-    assert restored(at) and (at.repo / CONFIG).is_file(), at.story()
-    assert (at.repo / "new.txt").read_text("utf-8") == TOKEN, at.story()
-
-
-def test_the_undo_of_a_second_clear_run_on_another_branch_leaves_main_and_loses_nothing(world, cleared_twice):
-    # refs: AC-450, ADR-34.2.6, ADR-26.2.24.2
-    at, line = cleared_twice
-    command = line.partition(": ")[2]
-    world.git(at.repo, "switch", "-q", "-c", "aside")
-    assert at.run(command).returncode == 0 and not restored(at), at.story()
-    world.git(at.repo, "switch", "-q", "main")
-    assert at.run(command).returncode == 0 and restored(at), at.story()
-
-
-def test_a_later_commit_on_the_same_lines_stops_the_undo_of_a_second_clear_on_a_conflict(world, cleared_twice):
-    # refs: AC-450, UC-6, ADR-26.2.24.2
-    """The stated limit, and the reader's way out of it."""
-    at, line = cleared_twice
-    (at.repo / CONFIG).parent.mkdir(exist_ok=True)
-    write_lf(at.repo / CONFIG, f"# {TOKEN}\n")
-    world.git(at.repo, "add", CONFIG)
-    world.git(at.repo, "commit", "-q", "--no-verify", "-m", "another configuration")
-    assert at.run(line.partition(": ")[2]).returncode != 0 and not restored(at), at.story()
-    assert TOKEN in (at.repo / CONFIG).read_text("utf-8"), at.story()
-    write_lf(at.repo / CONFIG, world.git(at.repo, "show", f"{at.base}:{CONFIG}") + "\n")
-    world.git(at.repo, "add", CONFIG)
-    assert at.run("GIT_EDITOR=true git revert --continue && git push origin main").returncode == 0, at.story()
-    assert restored(at), at.story()
 
 
 # -- the limits ---------------------------------------------------------------------------------------------------------

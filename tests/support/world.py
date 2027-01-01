@@ -909,7 +909,7 @@ PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|a
 too*): printed by the commands that give a number (`GIVING`)."""
 GIVING = (("mint",), ("adopt",), ("sync",), ("draft", "stop"))
 HORIZON_NOTICE = "tessr: notice[horizon]: "
-"""What a move of the horizon frees (ADR-6.2): printed by `tessr setup horizon`, and by `check` on any tree that moves
+"""The numbers that a move of the horizon leaves unread (ADR-6.2): printed by `tessr setup horizon`, and by `check` on any tree that moves
 it, the commit hook's included."""
 MOVES_NOTICE = "tessr: notice[moves]: "
 """A line of the Default branch's Moves file `tessr sync` has not recorded (ADR-26.2.24.13): printed by `check` of the
@@ -989,7 +989,7 @@ FLOOR_NOTICE = "tessr: notice[floor]: "
 command that reads the floors and writes nothing under that prefix, `check`, `status` and `setup horizon` among
 them (`FLOOR_NOTICE_COMMANDS`)."""
 FLOOR_NOTICE_COMMANDS = (("check",), ("status",), ("mint",), ("adopt",), ("sync",), ("setup", "horizon"),
-                         ("setup", "converge"), ("ledger", "purge"), ("draft", "stop"))
+                         ("setup", "converge"), ("draft", "stop"))
 """The commands that print `FLOOR_NOTICE`, each by its command words."""
 SCOPE_NOTICE = "tessr: notice[scope]: "
 """A foreign scope's notice (ADR-33.2.3): its Citations unverified, or its fetch failed. Printed on standard output by
@@ -1326,7 +1326,7 @@ class World:
         return Path(url2pathname(url.removeprefix("file://"))) if url.startswith("file://") else Path(url)
 
     def _ended(self, place: Path) -> str:
-        """What records that a Ledger of `place` ended on purpose: its clear and its purges."""
+        """What records that a Ledger of `place` ended on purpose: what an earlier build's clear and purges left."""
         return self.git(place, "for-each-ref", "refs/tessera/cleared", "refs/tessera/floor/")
 
     def _answers_init(self, cwd: Path) -> bool:

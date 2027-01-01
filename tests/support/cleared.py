@@ -1,10 +1,11 @@
-"""A repository cleared of Tessera after its horizon moved, then installed again under an older start: the witness of
+"""A repository that an earlier build cleared of Tessera after its horizon moved, then installed again under an older start: the witness of
 the clear, in Local mode the clone's own, alone still records the newer one (ADR-6.2)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from support import oldrecords
 from support.view import ok
 from support.world import local_repo_with, write_lf
 
@@ -21,11 +22,7 @@ def reinstalled_at_an_older_start(world) -> tuple[Path, str, str]:
     newer = world.commit_all(repo, "a later commit")
     ok(world.tessr(repo, "setup", "horizon", newer), "setup horizon")
     world.commit_all(repo, "the horizon moved")
-    for part, message in (("the tree's part", "cleared"), ("the Ledgers' part", None)):
-        plan = ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), f"clear --plan, {part}").json()
-        ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), f"clear, {part}")
-        if message is not None:
-            world.commit_all(repo, message)
+    oldrecords.cleared(world, repo)
     assert world.git(repo, "for-each-ref", "--format=%(refname)", "refs/tessera/") == "refs/tessera/cleared"
     (repo / CONFIG).parent.mkdir(exist_ok=True)
     write_lf(repo / CONFIG, text + f'\n[horizon]\nstart = "{older}"\n')

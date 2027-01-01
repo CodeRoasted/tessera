@@ -259,6 +259,45 @@ def test_a_registry_that_gave_a_number_never_takes_the_prefix_of_a_floor_and_one
     assert old.give(1, "ideas") == ["PLN-8"]
 
 
+def test_a_prefix_that_a_ledger_gave_ids_under_is_taken_by_no_other_registry(old):
+    # refs: AC-132
+    """`plan`, removed, gave PLN-1; `adr` gave ADR-1, then became DEC: each keeps every prefix that it gave ids under."""
+    old.give(1)
+    old.ok("retire", "--now", "PLN-1", "--force", "--reason", "done")
+    decisions = ADR.replace('"ADR"', '"DEC"')
+    old.land(decisions)
+    old.ok("setup", "converge")
+    for tables, key, ref in ((ADR.replace('"ADR"', '"PLN"'), "adr", LEDGER),
+                             (decisions + declared("ideas", "ADR"), "ideas", dev7.ALLOC + "adr")):
+        old.land(tables)
+        before = old.held()
+        for argv in (("setup", "converge"), ("mint", key, "Two")):
+            told = old.refused("E-CONVERGE-PREFIX", f"registries.{key}.prefix", *argv)
+            assert ref in told["message"] + told["found"], told
+        assert old.held() == before
+    old.land(ADR)
+    old.ok("setup", "converge")
+    assert old.give(1, "adr") == ["ADR-2"]
+
+
+def test_the_history_records_as_removed_a_number_above_the_floor_and_none_below(old):
+    # refs: AC-338
+    for number in (1, 2, 3):
+        old.ok("mint", "plan", f"Plan {number}")
+    old.land(ADR + PLAN)
+    old.land(ADR, {f"docs/plan/PLN-{number}.md": None for number in (1, 2, 3)})
+    dev7.purged(old.world, old.a, "plan")
+    old.recorded()
+    old.land(ADR, {"docs/plan/PLN-5.md": "# PLN-5 — Later\n"})
+    old.land(ADR + PLAN, {"docs/plan/PLN-5.md": None})
+    line = "plan absent, judged as its initialisation: counter 5, adopted none, removed PLN-5"
+    assert line in [told.strip() for told in old.ok("check", "--verbose").out.splitlines()]
+    old.ok("setup", "converge")
+    rows = old.world.ledger_file(old.remote, LEDGER, "entries").splitlines()
+    assert [row.split("\t")[:2] for row in rows] == [["5", "removed"]]
+    assert old.counts("plan") == 6
+
+
 # -- a record that does not read ---------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("damage", ["no-floor", "another-prefix", "a-line-of-three-fields", "a-witness-with-no-counter"])

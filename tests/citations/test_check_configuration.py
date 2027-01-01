@@ -71,7 +71,7 @@ def lines_fixture(world, name: str = "lines") -> tuple[Path, str]:
 
 
 DEFAULT_VERBS = (("status",), ("adopt", "docs/notes", "--plan"), ("setup", "converge", "--plan"),
-                 ("ledger", "reset", "notes", "--plan"), ("ledger", "purge", "old", "--plan"))
+                 ("ledger", "reset", "notes", "--plan"))
 JUDGED_VERBS = (("resolve", "NOTE-1"), ("brief", "NOTE-1"), ("fix", "renumber", "--plan", "NOTE-1.old=NOTE-1"),
                 ("fix", "confirm", "NOTE-1.old", "--plan"))
 MIGRATE = ("registry", "migrate", "notes", "--plan")
@@ -155,7 +155,7 @@ def test_ac141_every_verb_names_the_configuration_it_read(world):
     clause = "; your working tree's .tessera/registries.toml differs, and takes effect once it lands on main"
     form = {"source": "default", "commit": commit, "branch": "main", "worktree_differs": [".tessera/registries.toml"]}
     for argv in (("status",), ("adopt", "docs/notes", "--plan"), ("setup", "converge", "--plan"),
-                 ("ledger", "reset", "notes", "--plan"), ("ledger", "purge", "old", "--plan")):
+                 ("ledger", "reset", "notes", "--plan")):
         expect(world, repo, argv, default + clause, form)
     expect(world, repo, MIGRATE, f"{default}, target working tree{clause}", {**form, "target": "worktree"})
     edits = {"source": "tree", "tree": "worktree", "declares": [], "redeclares": [], "edits": ["notes"], "removes": []}

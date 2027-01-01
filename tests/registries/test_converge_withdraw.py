@@ -2,10 +2,10 @@
 
 A refusal's `next:` names the declaration to restore by its table: `[registries.<key>]` for a registry,
 `[global]` for the global registry, its `key` named when it is not the default (`global.key`); a withdrawn
-ledger's prefix is freed by `tessr ledger purge` of that ledger (UGD-20). The global registry's cases use
+ledger that gave numbers keeps its prefix for ever (ADR-1.2). The global registry's cases use
 the prefix `LEX`, which this repository does not declare.
 
-One prefix, one Ledger (ADR-1.2, ADR-1.3): an empty undeclared Ledger guards its prefix, and a Registry declared again
+One prefix, one Ledger (ADR-1.2, ADR-1.3): an undeclared Ledger guards its prefix when it gave a number, and a Registry declared again
 whose Ledger records a prefix another declared Registry declares is refused. Those cases run on a clone of a scratch
 bare remote, as a person's clone stands, with the prefixes `IDL` and `IDX`, which this repository does not declare. The
 state in which two Ledgers record one prefix is one the guard now forbids, so it is built by hand: `adr`'s Ledger is
@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from support.fixing import offered
+from support.racing import raced
 from support.scratch import VIEW, scratch_ledgers, transplanted
 from support.world import local_repo_with, run_bounded, write_lf
 
@@ -210,7 +211,6 @@ def test_ac129_the_prefix_under_another_key_is_refused(world):
         assert "refs/tessera/alloc/plan" in refused.err, f"{argv}: the withdrawn ledger is named: {refused.err}"
         line = next_line(refused)
         assert "[registries.plan]" in line, f"{argv}: the table that resumes the ledger: {refused.err}"
-        assert "tessr ledger purge plan" in line, f"{argv}: the purge that frees the prefix: {refused.err}"
 
 
 def global_repo(world, name: str, key: str) -> Path:
@@ -245,7 +245,7 @@ def test_ug5_2_the_global_registry_removed_with_an_active_name_names_its_table(w
 
 
 @pytest.mark.parametrize("key", ["global", "lex"])
-def test_ug5_2_the_withdrawn_global_registrys_prefix_names_its_table_and_its_purge(world, key):
+def test_ug5_2_the_withdrawn_global_registrys_prefix_names_its_table(world, key):
     repo = global_repo(world, f"global-prefix-{key}", key)
     for address in ("LEX-1", "LEX-2"):
         retired = world.tessr(repo, "retire", "--now", address, "--force", "--reason", "done")
@@ -260,7 +260,6 @@ def test_ug5_2_the_withdrawn_global_registrys_prefix_names_its_table_and_its_pur
         assert f"refs/tessera/alloc/{key}" in refused.err, f"{argv}: the withdrawn ledger is named: {refused.err}"
         line = next_line(refused)
         assert_global_table(line, key)
-        assert f"tessr ledger purge {key}" in line, f"{argv}: the purge that frees the prefix: {refused.err}"
 
 
 # -- one prefix, one Ledger: an empty undeclared Ledger guards its prefix (ADR-1.2, ADR-1.3) ----------------------
@@ -310,10 +309,7 @@ def staged_codes(world, clone: Path) -> tuple[int, list[tuple[str, str]]]:
     return checked.code, [(error["code"], error["location"]) for error in checked.json().get("errors", [])]
 
 
-IDLE_GUARD = ("the prefix IDL is recorded by the undeclared registry idle, whose ledger refs/tessera/alloc/idle "
-              "granted no number")
-IDLE_NEXT = ("if it is that registry: declare it again in [registries.idle]; if nothing cites that ledger's ids: tessr "
-             "ledger purge idle --plan; if something does: choose another prefix")
+IDLE_NEXT = "if it is that registry: declare it again in [registries.idle]; if not: choose another prefix"
 
 
 def idle_removed(world) -> tuple[Path, Path]:
@@ -330,35 +326,47 @@ def idle_removed(world) -> tuple[Path, Path]:
     return remote, clone
 
 
-def test_ac129_an_empty_undeclared_ledgers_prefix_refuses_the_staged_switch(world):
-    _, clone = idle_removed(world)
+def test_ac129_an_undeclared_ledger_that_gave_no_number_guards_no_prefix(world):
+    remote, clone = idle_removed(world)
     world.write_config(clone, registries(adr_on("IDL")))
     world.git(clone, "add", ".tessera/registries.toml")
-    assert staged_codes(world, clone) == (1, [("E-CONVERGE-PREFIX", "registries.adr.prefix")])
-
-
-def test_ac129_an_empty_undeclared_ledgers_prefix_refuses_converge_and_mint(world):
-    remote, clone = idle_removed(world)
+    assert staged_codes(world, clone) == (0, [])
     pushed(world, clone, registries(adr_on("IDL")), "adr takes IDL")
-    before = every_ref(world, remote, clone)
-    for argv in (("setup", "converge",), ("mint", "adr", "Second")):
-        refusal(world.tessr(clone, *argv), "registries.adr.prefix", IDLE_GUARD, IDLE_NEXT)
-        assert every_ref(world, remote, clone) == before, f"{argv}: a refused switch wrote a Ledger"
-
-
-def test_ac129_the_purged_empty_ledger_frees_its_prefix_and_leaves_no_floor(world):
-    remote, clone = idle_removed(world)
-    pushed(world, clone, registries(adr_on("IDL")), "adr takes IDL")
-    plan = world.tessr(clone, "ledger", "purge", "idle", "--plan", "--json")
-    assert plan.code == 0, plan.out + plan.err
-    purged = world.tessr(clone, "ledger", "purge", "idle", "--confirm", "idle", "--digest", plan.json()["digest"], "--json")
-    assert purged.code == 0, purged.out + purged.err
+    idle = world.remote_refs(remote)["refs/tessera/alloc/idle"]
     converged = world.tessr(clone, "setup", "converge", "--json")
     assert converged.code == 0, converged.out + converged.err
     assert [(action["action"], action["registry"]) for action in converged.json()["actions"]] == [
         ("record-prefix", "adr")], converged.out
-    assert "refs/tessera/floor/IDL" not in world.remote_refs(remote), world.remote_refs(remote)
-    assert "refs/tessera/floor/IDL" not in refs(world, clone), refs(world, clone)
+    minted = world.tessr(clone, "mint", "adr", "Second", "--json")
+    assert (minted.code, minted.json()["id"]) == (0, "IDL-1"), minted.out + minted.err
+    assert world.remote_refs(remote)["refs/tessera/alloc/idle"] == idle, "the empty Ledger stands as it was"
+
+
+@pytest.mark.parametrize("arrives", ["fetch", pytest.param("push", marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="a hole of the contract (ADR-1.2): each Ledger is a ref of its own, so no "
+    "lease covers both, and nothing reads the other Ledgers once the push has landed"))])
+def test_a_clone_that_still_declares_an_empty_ledger_gives_no_number_under_the_prefix_another_took(world, arrives):
+    # refs: AC-129, AC-130
+    """`adr` takes `IDL` and gives IDL-1 just before the clone that still declares `idle` fetches, or just before it
+    pushes."""
+    remote, clone = idle_removed(world)
+    tip, head = (world.git(remote, "rev-parse", ref) for ref in ("main", "refs/tessera/alloc/adr"))
+    world.git(remote, "update-ref", "refs/heads/main", world.git(remote, "rev-parse", "main^"))
+    stale = world.clone(remote, "stale")
+    assert "registries.idle" in (stale / ".tessera/registries.toml").read_text("utf-8"), "the premise: it declares idle"
+    assert world.tessr(stale, "system", "fetch").code == 0
+    world.git(remote, "update-ref", "refs/heads/main", tip)
+    pushed(world, clone, registries(adr_on("IDL")), "adr takes IDL")
+    assert world.tessr(clone, "setup", "converge").code == 0
+    given = world.tessr(clone, "mint", "adr", "Second", "--json")
+    assert (given.code, given.json()["id"]) == (0, "IDL-1"), given.out + given.err
+    taken = world.git(remote, "rev-parse", "refs/tessera/alloc/adr")
+    world.git(remote, "update-ref", "refs/tessera/alloc/adr", head)
+    ran = raced(world, stale, remote, "mint", "idle", "Late", at=arrives,
+                steps=[["update-ref", "refs/tessera/alloc/adr", taken]])
+    assert ran.acted, f"the premise: it reached the remote: {ran.network}"
+    assert "IDL-1" not in ran.result.out, f"IDL-1 is two documents: {ran.result.out}"
+    assert ran.result.code == 1 and "E-CONVERGE-PREFIX" in ran.result.err, ran.result.err
 
 
 # -- one prefix, one owner: Ledgers that already record it (ADR-1.2) ------------------------------------------------
@@ -394,11 +402,6 @@ def one_owner(world, key: str) -> tuple[Path, Path]:
     return remote, clone
 
 
-def no_purge(*results) -> None:
-    for result in results:
-        assert "tessr ledger purge" not in result.out + result.err, f"a message of these clauses names purge: {result.err}"
-
-
 def findings(world, clone: Path, tree: str) -> list[tuple[str, str]]:
     checked = world.tessr(clone, "check", "--tree", tree, "--json")
     return [(error["code"], error["location"]) for error in checked.json().get("errors", [])]
@@ -420,7 +423,6 @@ def test_ac129_a_registry_keeps_the_prefix_its_own_ledger_owns(world, key):
     assert world.remote_refs(remote) == before, "accepting adr wrote a Ledger"
     minted = world.tessr(clone, "mint", "adr", "Second", "--json")
     assert (minted.code, minted.json()["id"]) == (0, "IDL-2"), minted.out + minted.err
-    no_purge(converged, minted)
 
 
 @pytest.mark.parametrize("key", EMPTY_KEYS)
@@ -454,7 +456,6 @@ def test_ac129_the_inert_ledger_declared_again_under_idx_is_accepted_and_adn_rew
     later = world.tessr(clone, "mint", key, "Second", "--json")
     assert (later.code, later.json()["id"]) == (0, "IDX-2"), later.out
     assert findings(world, clone, "default") == found, "the inert Ledger minting changed a verdict"
-    no_purge(staged, converged, minted, adr, switched, later)
 
 
 @pytest.mark.parametrize("key", EMPTY_KEYS)
@@ -538,7 +539,6 @@ def test_ac129_two_owners_refuse_the_registry_that_declares_the_prefix_alone(wor
         assert (judged.code, prefix_refusals(judged)) == (1, prefix_refusals(staged)), f"--tree {tree}: {judged.out}"
     offers = offered(world, clone)
     assert all(error["rewrites"] == [] for error in offers if error["location"].startswith(NOTE)), offers
-    no_purge(*results, world.tessr(clone, "check", "--tree", "default"))
 
 
 def stale_tokens(world, clone: Path) -> dict[str, tuple[str, str]]:
@@ -572,7 +572,6 @@ def test_ac129_two_owners_neither_declaring_the_prefix_offer_both_rewrites_and_p
     for verb in ("resolve", "brief"):
         answered = world.tessr(clone, verb, "IDL-1", "--json")
         assert (answered.code, answered.error()["code"]) == (1, "E-RESOLVE-ADDRESS"), answered.out
-    results = [converged, world.tessr(clone, "check", "--tree", "default"), world.tessr(clone, "resolve", "IDL-1")]
 
     pushed(world, clone, registries(emptied(declaring, "ADN")), "idle withdrawn")
     withdrawn = world.tessr(clone, "setup", "converge", "--json")
@@ -580,7 +579,6 @@ def test_ac129_two_owners_neither_declaring_the_prefix_offer_both_rewrites_and_p
     tokens = stale_tokens(world, clone)
     for at, n in ((f"{NOTE}:1:5", 1), (f"{NOTE}:1:15", 2)):
         assert f"ADN-{n}" in tokens[at][1] and f"IDX-{n}" not in tokens[at][1], tokens[at]
-    no_purge(*results, withdrawn, world.tessr(clone, "check", "--tree", "default"), world.tessr(clone, "resolve", "IDL-1"))
 
 
 def committed_by_hand(world, clone: Path, key: str, files: dict[str, str], message: str) -> None:
@@ -634,12 +632,10 @@ def idle_renamed_then_removed(world) -> tuple[Path, Path]:
 
 
 @pytest.mark.parametrize("fact", ["fetched-reset", "local-reset", "second-commit"])
-def test_ac129_an_empty_ledger_granted_its_ids_once_any_fact_purge_floors_on_holds(world, fact):
-    """Item 3 of T22, the boundary of `granted no number`: `idle`'s undeclared Ledger holds no row, and one of the facts
-    held in refs by which `tessr ledger purge` would leave a floor: a `refs/tessera/reset/idle/1` ref on the remote, seen in
-    the clone's view; the same ref in the clone alone; or a commit beyond its first. The switch of `adr` onto IDL
-    then reads `granted its ids`, by `converge` and by `mint adr`, and writes no ref; without any of them, the
-    tests above read `granted no number`."""
+def test_ac129_an_empty_ledger_granted_its_ids_once_any_fact_says_so(world, fact):
+    """The boundary of a Ledger that gave no number: `idle`'s undeclared Ledger holds no row, and one of the facts that say
+    that it may have given one: a `refs/tessera/reset/idle/1` ref on the remote, seen in the clone's view; the same ref in
+    the clone alone; or a commit beyond its first. Without any of them the switch is accepted, as the test above shows."""
     if fact == "second-commit":
         remote, clone = idle_renamed_then_removed(world)
     else:
@@ -655,14 +651,13 @@ def test_ac129_an_empty_ledger_granted_its_ids_once_any_fact_purge_floors_on_hol
     pushed(world, clone, registries(adr_on("IDL")), "adr takes IDL")
     world.git(clone, "fetch", "-q", "origin", *VIEW)
     before = every_ref(world, remote, clone)
+    for tree in ("staged", "default"):
+        judged = world.tessr(clone, "check", "--tree", tree, "--json")
+        assert prefix_refusals(judged) == [("registries.adr.prefix", GRANTED_ITS_IDS)], f"{tree}: {judged.out}"
     for argv in (("setup", "converge",), ("mint", "adr", "Second")):
         refusal(world.tessr(clone, *argv), "registries.adr.prefix", GRANTED_ITS_IDS, IDLE_NEXT)
         assert every_ref(world, remote, clone) == before, f"{argv}: a refused switch wrote a Ledger"
-    if fact == "fetched-reset":
-        plan = world.tessr(clone, "ledger", "purge", "idle", "--plan", "--json")
-        assert plan.code == 0, plan.out + plan.err
-        assert (plan.json()["granted"], [floor["prefix"] for floor in plan.json()["floors"]]) == (True, ["IDL"]), \
-            "purge reads the same fact and plans a floor"
+
 
 # -- one prefix, one owner: the texts as AC-129 writes them (2026-11-11) ---------------------------------------------
 

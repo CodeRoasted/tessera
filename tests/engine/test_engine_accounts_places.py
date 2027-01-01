@@ -67,12 +67,9 @@ def test_root_makes_reads_and_changes_no_hook_outside_the_clone(two, holds):
     found = json.loads(said.out)
     assert sorted(found["foreign"]) == sorted(str(outside / hook) for hook in HOOKS) and found["hooks"] == [], found
     assert (two.tree(outside), two.tree(beyond)) == before, "root's tessr setup hooks changed the folder outside"
-    plan = two.tessr(ROOT, clone, "setup", "clear", "--plan", "--json", seconds=60)
-    assert plan.code == 0, plan
-    planned = json.loads(plan.out)
-    cleared = two.tessr(ROOT, clone, "setup", "clear", "--confirm", planned["project"], "--digest", planned["digest"], seconds=60)
-    assert cleared.code == 0, cleared
-    assert (two.tree(outside), two.tree(beyond)) == before, "root's tessr setup clear changed the folder outside"
+    plan = two.tessr(ROOT, clone, "setup", "clear", "--plan", seconds=60)
+    assert plan.code == 0 and str(outside) not in plan.out.decode(), plan
+    assert (two.tree(outside), two.tree(beyond)) == before, "root's plan of a clear changed the folder outside"
 
 
 def test_root_writes_the_hooks_of_a_folder_of_the_clone(two):
@@ -151,5 +148,3 @@ def test_no_line_gives_root_the_setting_that_trusts_a_clone():
                 if "git config" in node.value or "--add" in node.value:
                     found.append(f"{path.name}:{node.lineno}: {node.value}")
     assert not found, "\n".join(found)
-
-
