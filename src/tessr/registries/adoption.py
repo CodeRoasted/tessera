@@ -424,7 +424,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
         owner = judgement.owner_of(path)
         if owner is not None and path in created.get(registry.key, frozenset()):
             continue
-        if path in documents and (owner is None or judgement.names.code(path) == "E-ENTRY-NAME"):
+        if path in documents and judgement.names.stated(path) is None and (owner is None or judgement.names.code(path) == "E-ENTRY-NAME"):
             error = judgement.names.error(path, written.text, state.default_ref)
             errors.append(_error("E-ADOPT-KNOWN", path, error.message, "an unregistered file that no entry may have", error.found,
                                  error.next))
@@ -536,13 +536,21 @@ def withheld_json(withheld: list[Withheld]) -> dict[str, Any]:
     return {"withheld": [item.to_json() for item in withheld]} if withheld else {}
 
 
+def _unbound(judgement: Judgement) -> tuple[str, ...]:
+    return tuple(entry.entry_id for _, entry in sorted(judgement.entries.items()) if entry.state == UNBOUND)
+
+
 def asked_files(state: DesiredState, judgements: dict[str, Judgement]) -> dict[str, Withheld]:
     """The files that an adoption leaves since the names of their registry ask about them, by path (ADR-5.2)."""
     out = {}
     for key, judgement in judgements.items():
-        names = judgement.names
+        names, unbound = judgement.names, _unbound(judgement)
         for path in names.asked if names is not None else ():
             number = names.may_be(path)
+            if number is not None and names.place(number) is None and not names.waits(path):
+                if unbound:
+                    out[path] = Withheld(key, path, unbound=unbound)
+                continue
             out[path] = Withheld(key, path, behind=state.default_ref) if names.waits(path) else \
                 Withheld(key, path, name=", ".join(names.takers(path))) if number is None else \
                 Withheld(key, path, text=judgement.registry.entry_id(number), file=names.place(number))
@@ -619,8 +627,7 @@ def _chosen_unregistered(state: DesiredState, judgements: dict[str, Judgement], 
             continue
         registry = state.registries[key]
         judgement = judgements[key]
-        unbound = tuple(entry.entry_id for number, entry in sorted(judgement.entries.items())
-                        if entry.state == UNBOUND)
+        unbound = _unbound(judgement)
         unproven = judgement.shallow_reason or judgement.unproven
         for member in (member for member in members if brings(registry, member)):
             moved = judgement.moved_files.get(member)

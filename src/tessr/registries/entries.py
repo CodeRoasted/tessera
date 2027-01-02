@@ -363,11 +363,13 @@ def _named_lines(judgement: Judgement, there: Tree | None) -> dict[int, str]:
     said = {(registry.id_number(entry_id), path) for _, entry_id, path in moving.read(there, registry.declared_form).relink_lines} \
         if there is not None and any(len(paths) > 1 for paths in found.values()) else set()
     for number, paths in found.items():
-        ahead = [path for path in paths if path != registry.repo_path(rows[number].locator)] or list(paths)
-        before = [path for path in ahead if (registry.locator(path) in judgement.recorded.places(number) or (number, path) in said)
-                  and judgement.owner(path) != number] if len(ahead) > 1 else []
+        recorded = registry.repo_path(rows[number].locator)
+        before = [path for path in paths if (registry.locator(path) in judgement.recorded.places(number) or (number, path) in said)
+                  and judgement.owner(path) != number] if len(paths) > 1 else []
         judgement.old_lines.update({paths[path]: (number, path) for path in before})
-        left = [path for path in ahead if path not in before]
+        left = [path for path in paths if path not in before]
+        if len(left) > 1:
+            left = [path for path in left if path != recorded]
         if len(left) == 1:
             out[number] = left[0]
     judgement.lines = out
@@ -391,7 +393,7 @@ def _each_at_its_own(git: Git, judgement: Judgement, landed: str) -> bool:
     with leftout.of(tree):
         recorded.read_titles(of, lambda wanted: {blob: tree.read(of[blob]) for blob in wanted}, of)
         return not any(recorded.of_another(entry.row.number, blobs[path], lambda path=path: tree.read(path), path)
-                       or there.get(path) not in (None, blobs[path]) and not recorded.reads(there[path])
+                       or (entry.state == RETIRED if path not in there else not recorded.reads(there[path]))
                        for path, entry in other.items())
 
 
@@ -445,6 +447,8 @@ def _placed(git: Git, judgement: Judgement, rows: tuple[Row, ...], absent: list[
     for number, entry in names.entries.items():
         row = judgement.head.row(number)
         recorded, place = registry.repo_path(row.locator), names.place(number)
+        if names.taken(number):
+            judgement.entries[number] = replace(judgement.entries[number], path=None)
         if entry.retired or number in judgement.earlier:
             continue
         if place is not None:

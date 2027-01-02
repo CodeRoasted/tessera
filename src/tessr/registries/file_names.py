@@ -22,7 +22,7 @@ from .index import DerivedIndex
 from .kept_places import Retitled, titled_by_template
 from .ledger import RETIRED, VACATED, Row
 from .recorded_documents import RecordedDocuments
-from .trees import DEFAULT, CommitTree, merge_heads, versions_before
+from .trees import DEFAULT, CommitTree, blobs_at, merge_heads, versions_before
 from .whose import Copy, Document, Elsewhere, Entry, Had, Held, May, Merge, Name, NotRead, Told, Tree, Twice, Unread, whose
 
 if TYPE_CHECKING:
@@ -245,8 +245,8 @@ class _Gathering:
             strange = place is None or blob != row.blob and (self._anothers(number, blob) or not self._own(number, blob) and any(
                 self._own(number, other) for other in loose))
             if strange and self.whole and (path := path or self._path_before(row)) is not None:
-                found = versions_before(self.git, self.default, path, lambda commit, path=path: CommitTree(
-                    self.git, DEFAULT, commit).blobs([path]).get(path), lambda _, held, number=number: self._own(number, held))
+                found = versions_before(self.git, self.default, path, lambda commit, path=path: blobs_at(
+                    self.git, commit, [path]).get(path), lambda _, held, number=number: self._own(number, held))
                 blob = next(iter(found), row.blob)
                 out[number] = blob, found.get(blob, self.default)
             else:
@@ -272,7 +272,8 @@ class _Gathering:
               or path.endswith(CANDIDATE_SUFFIX) and registry.contains(path) and registry.locator(path) in told}
         blobs = tree.blobs(list(at.values()))
         text = {name: blobs[path] for name, path in at.items()}
-        of = {blob: path for path, blob in blobs.items()}
+        landed = {*(blob for _, blob in self.there.values()), *(row.blob for row in self.rows.values())}
+        of = {blob: path for path, blob in blobs.items() if blob not in landed}
         with leftout.of(tree):
             recorded.read_titles(of, lambda wanted: dict(zip(wanted, map(
                 tree.read_many([of[blob] for blob in wanted]).get, [of[blob] for blob in wanted]))), of)
@@ -294,8 +295,8 @@ class _Gathering:
 
         def held(name: str) -> Held:
             path, blob = at[name], text[name]
-            if not recorded.reads(blob):
-                return Unread(blob)
+            if blob in landed or not recorded.reads(blob):
+                return self._held(blob, name in bodies)
             with leftout.of(tree):
                 return Document(blob, recorded.body(blob, lambda: tree.read(path), path) if name in bodies else "",
                                 recorded.title(blob, lambda: tree.read(path), path))
@@ -366,9 +367,21 @@ class FileNames:
         """What is asked of the file at `path`; of one that is no candidate and no Entry's place, nothing but whose it is."""
         name = self.registry.locator(path)
         found = self.told.files.get(name)
+        if isinstance(found, Had) and any(self._kept(number, name) for number in found.entries):
+            return None
         if found is None or self.registry.is_candidate(path) or name in self.told.places.values():
             return found
         return found if self.registry.follows(path) and isinstance(found, May) and self._own_name(name) is not None else None
+
+    def _kept(self, number: int, name: str) -> bool:
+        """Whether the file is the one that a retired Entry left at its recorded place."""
+        entry = self.entries[number]
+        return entry.retired and name == entry.recorded and (entry.place == name or number in self.by(name))
+
+    def taken(self, number: int) -> bool:
+        """Whether the file at the recorded place of a retired Entry is another document."""
+        entry = self.entries[number]
+        return entry.retired and entry.recorded in self.tree.files and not self._kept(number, entry.recorded)
 
     @cached_property
     def asked(self) -> tuple[str, ...]:
@@ -592,6 +605,7 @@ class FileNames:
         """Why `tessr relink` refuses the file at `path`, one of the tree, for the Entry: the line of that file, or what its
         author alone can know; None where the line would say where the Entry is."""
         name, shown, entry_id = self.of.one(self.registry.locator(path)), file_in_next(path), self._id(number)
+        bound = self.of.judgement.owner_of(path)
         found, here = self.told.files.get(name), self.told.places.get(number)
         owners = [other for other, place in self.told.places.items() if place == name and other != number
                   and (place in (self.entries[other].place, self.entries[other].recorded, self.tree.lines.get(other)))]
@@ -603,6 +617,8 @@ class FileNames:
         said = self.next(path, config, default_ref) if path in self.asked and self.code(path) != "E-ENTRY-UNBOUND" else None
         if name in self.tree.behind:
             return target(f"a file {default_ref} changed since this branch forked", f"merge {branch_in_next(default_ref)}")
+        if bound is not None and bound.row.number != number and (bound.state == RETIRED or self.told.places[bound.row.number] == name):
+            return target(f"a file of {bound.entry_id} ({bound.state})", said or aside)
         if had:
             return target(f"a name that {self._ids(had)} {'has' if len(had) == 1 else 'have'} had", said or aside)
         by = self.by(name)
@@ -669,5 +685,6 @@ def gather(git: Git, index: DerivedIndex, judgement: Judgement, default: str, st
            lines: Mapping[int, str], whole: bool) -> FileNames:
     """The judgement of the file names of `judgement`'s tree, each path of `lines` the one of its Entry's `relink` line, against
     the Default branch's commit `default`. `whole`: whether this clone holds the history."""
-    return _Gathering(git, index, judgement, default, tuple(storages), whole, follow).asked(
-        {number: judgement.registry.locator(path) for number, path in lines.items()})
+    with leftout.beside():
+        return _Gathering(git, index, judgement, default, tuple(storages), whole, follow).asked(
+            {number: judgement.registry.locator(path) for number, path in lines.items()})

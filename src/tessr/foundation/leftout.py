@@ -272,6 +272,15 @@ def request(leaves: bool = False) -> Iterator[Left]:
         _LEFT.reset(token)
 
 
+@contextlib.contextmanager
+def beside() -> Iterator[None]:
+    """The reads of files that the request does not name, and judges the named ones by: one that a reader fails on is left
+    out. A request that leaves such a file out says it as any other."""
+    left = _LEFT.get()
+    with contextlib.nullcontext() if left is None or left.leaves else request(leaves=True):
+        yield
+
+
 def share(left: Left) -> None:
     """The request reads a graph that outlives it, `left` what was not read for it."""
     now = _LEFT.get()
