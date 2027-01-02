@@ -29,7 +29,6 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import cache
 from importlib import import_module
-from inspect import signature
 from typing import Any
 
 OURS, ANOTHERS, NOBODYS = "ours", "another's", "nobody's"
@@ -78,15 +77,9 @@ def told(versions: Sequence[Any], number: int) -> tuple:
     raise AssertionError(f"`follow` answers {found!r}")
 
 
-def paged(files: Mapping[str, str]) -> Any:
-    """`page`'s own answer, whose second parameter, always empty, may leave."""
-    called = core().page
-    return called(files, *[()] * (len(signature(called).parameters) - 1))
-
-
 def page(files: Mapping[str, str]) -> tuple[str, str | None]:
     """`("found", path)`, `("absent", None)` or `("not told", None)`."""
-    names, found = core(), paged(files)
+    names, found = core(), core().page(files)
     match found:
         case names.Found():
             return "found", found.path

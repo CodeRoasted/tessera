@@ -286,7 +286,7 @@ def test_a_page_absent_or_not_told_has_no_truth_value():
     # refs: AC-680
     """So no `if` reads the one as the other."""
     for files in ({}, {"a.md": ANOTHERS}, {"a.md": NOBODYS}):
-        found = meanings.paged(files)
+        found = meanings.core().page(files)
         with pytest.raises(TypeError):
             bool(found)
 
