@@ -1,4 +1,4 @@
-"""Root's partial clone, one promisor of which is a repository of the user's on this machine (ADR-3.2.2, "In a partial clone, git
+"""Root's clone that lacks an object, one promisor of which is a repository of the user's on this machine (ADR-3.2.2, "In a partial clone, git
 contacts a remote by itself"). Hers lacks the object too, and its configuration names the program that git 2.34.1 and 2.43.0 run to
 fetch it, with root's rights."""
 
@@ -50,8 +50,8 @@ class Lacking:
         settings = {f"remote.{name}.url": f"file://{self.hers}", f"remote.{name}.promisor": "true", f"remote.{name}.uploadpack": str(opens)}
         if name != "origin":
             settings |= {"remote.origin.url": f"file://{remote.with_name('own.git')}", "extensions.partialClone": name}
-            for key in ("promisor", "partialCloneFilter"):  # git takes either for the mark of a promisor
-                two.ok(ROOT, git, "config", "--unset", f"remote.origin.{key}", cwd=self.clone)
+            two.ok(ROOT, git, "config", "--unset", "remote.origin.promisor", cwd=self.clone)
+        two.ok(ROOT, git, "config", "--unset", "remote.origin.partialCloneFilter", cwd=self.clone)  # a clone with a filter is refused before
         if which == "a remote with a filter alone":
             del settings[f"remote.{name}.promisor"], settings["extensions.partialClone"]
             settings[f"remote.{name}.partialCloneFilter"] = "blob:none"
@@ -60,6 +60,7 @@ class Lacking:
                 del settings[f"remote.{name}.{key}"]
         for key, value in settings.items():
             two.ok(ROOT, git, "config", key, value, cwd=self.clone)
+        self.name, self.filtered = name, which == "a remote with a filter alone"
 
     def renamed(self, lacking: bool = False) -> None:
         """A document that the clone lacks, renamed in the index, whose new text the clone holds: git compares the two.
@@ -93,7 +94,13 @@ class Lacking:
         two.ok(ROOT, git, "rm", "-q", "--cached", "-f", "lacked.txt", "docs/notes.md", cwd=self.clone)
         two.ok(ROOT, "rm", str(self.clone / "docs/notes.md"))
         two.ok(ROOT, git, "add", "docs/moved.md", cwd=self.clone)
+        self.unfiltered()
         return commit
+
+    def unfiltered(self) -> None:
+        """The clone as completed once more: a git that looks for a text at the promisor sets the filter of that fetch on it."""
+        if not self.filtered:
+            self.two.run(ROOT, self.two.git_program, "config", "--unset-all", f"remote.{self.name}.partialclonefilter", cwd=self.clone)
 
 
 @pytest.mark.parametrize("tree", ["staged", "default", "staged, a commit taken back"])
@@ -108,9 +115,13 @@ def test_no_git_of_root_s_opens_the_promisor_of_another_account(two, which, tree
         asked += ["--was", scene.taken_back()]
     for name in gits.programs:
         two.kill_engines()
+        scene.unfiltered()
         said = two.tessr(ROOT, scene.clone, *asked, env=gits.environment(name))
         assert (lines(scene.ran), lines(scene.opened)) == ([], []), f"with {name}: hers ran as root, or was opened: {said}"
-        is_refused_the_remote(two, said, scene.hers, at=None)
+        if which == "a remote with a filter alone":
+            assert said.code == 2 and b"error[" in said.err, said  # the filter and the owner are each a cause
+        else:
+            is_refused_the_remote(two, said, scene.hers, at=None)
 
 
 @pytest.mark.parametrize("name", GITS)
@@ -139,16 +150,3 @@ def test_the_scene_above_has_a_program_of_hers_run_by_git_alone(two, version, wh
     said = two.run(ROOT, str(program), "cat-file", "-p", scene.blob, cwd=scene.clone,
             env=two.environment(ROOT, PATH=f"{Path(program).parent}:{two.path}"))
     assert lines(scene.opened) and str(ROOT) in lines(scene.ran), f"{lines(scene.opened)} {lines(scene.ran)} {said}"
-
-
-@pytest.mark.parametrize("which", WHICH[:2])
-def test_a_promisor_that_root_s_configuration_names_is_opened(two, which):
-    # refs: AC-663
-    """The lacking object is there, so root's `check` reads the document that cites a number never allocated."""
-    scene = Lacking(two, which)
-    own = scene.clone.with_name("own.git")
-    two.as_root("cp", str(own / "objects" / scene.blob[:2] / scene.blob[2:]), str(scene.hers / "objects" / scene.blob[:2]))
-    two.trusts(scene.hers)
-    said = two.tessr(ROOT, scene.clone, "check", "--tree", "default")
-    assert said.code == 1 and b"DEC-999" in said.err, said
-    assert set(lines(scene.opened)) == {str(ROOT)}, "the premise: git opens her repository"

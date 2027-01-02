@@ -1,4 +1,5 @@
-"""Git is asked to fetch nothing that lies in a damaged pack (AC-638)."""
+"""No object is fetched, in a clone that was partial and was completed (AC-638, ADR-29.2.5): neither one that lies in a
+damaged pack, nor one that is lacking."""
 
 from __future__ import annotations
 
@@ -8,12 +9,12 @@ import pytest
 
 from support.damage import alone, asked, rewritten, spoilt_end, spoilt_start
 from support.hiding import hiding_fixture, partial_clone
-from support.lacking import CHECKS, ask, egit, ended, forgotten
+from support.lacking import CHECKS, WAY_OUT, ask, egit, ended, forgotten
 from support.world import World, write_lf, deletable
 
 
 def of_three_versions(world: World) -> tuple[Path, dict, str, str, dict[str, Path]]:
-    """A partial clone that holds all, its answers, the ids of the middle and the oldest version of a citing document,
+    """A clone that was partial and holds all, its answers, the ids of the middle and the oldest version of a citing document,
     and the pack of each object. `check` blames the document through all three."""
     source = hiding_fixture(world)
     for turn in range(2):
@@ -48,9 +49,9 @@ def test_no_fetch_is_started_for_a_document_of_the_default_branch_in_a_damaged_p
 
 
 @pytest.mark.parametrize("beside", ["alone", "beside one that the clone lacks"])
-def test_no_fetch_is_started_for_an_object_in_a_damaged_pack(world, beside):
+def test_no_fetch_is_started_for_an_object_in_a_damaged_pack_nor_for_a_lacking_one(world, beside):
     # refs: AC-638
-    """Git 2.34.1 begins such a fetch again without end. One lacking object is fetched, the damaged one never."""
+    """Git 2.34.1 begins such a fetch again without end. The remote holds both objects."""
     repo, wanted, middle, oldest, packs = of_three_versions(world)
     whole = packs[oldest].read_bytes()
     spoilt_end(packs[oldest])
@@ -58,11 +59,16 @@ def test_no_fetch_is_started_for_an_object_in_a_damaged_pack(world, beside):
         for path in packs[middle].parent.glob(f"{packs[middle].stem}.*"):
             deletable(path).unlink()
     answer, fetched = asked(world, repo, *CHECKS[0])
-    assert fetched == (0 if beside == "alone" else 1), f"{fetched} fetches: {answer}"
+    assert fetched == 0, f"{fetched} fetches: {answer}"
     error = egit(answer)
-    assert error is not None and oldest in error["found"], answer
+    assert error is not None and (oldest if beside == "alone" else middle) in error["found"], answer
+    assert WAY_OUT.fullmatch(error["next"]), answer
     rewritten(packs[oldest], whole)
-    assert ask(world, repo, CHECKS) == wanted
+    if beside == "alone":
+        assert ask(world, repo, CHECKS) == wanted
+    else:
+        answer, fetched = asked(world, repo, *CHECKS[0])
+        assert (fetched, middle in (egit(answer) or {"found": ""})["found"]) == (0, True), answer
 
 
 def test_the_client_s_question_fetches_nothing_that_lies_in_a_damaged_pack(world):
@@ -78,18 +84,3 @@ def test_the_client_s_question_fetches_nothing_that_lies_in_a_damaged_pack(world
     assert fetched == 0, f"{fetched} fetches: {answer}"
     error = egit(answer)
     assert error is not None and lost in error["found"], answer
-
-
-def test_an_object_whose_pack_has_a_damaged_index_is_fetched_again(world):
-    # refs: AC-638
-    """Git names the index alone and does not find the object there, so its fetch ends: the answer is the wanted one, or
-    `E-GIT`."""
-    repo, wanted, _, oldest, packs = of_three_versions(world)
-    index = packs[oldest].with_suffix(".idx")
-    whole = index.read_bytes()
-    rewritten(index, b"")
-    answer, fetched = asked(world, repo, *CHECKS[0])
-    assert 1 <= fetched < 20, f"{fetched} fetches: {answer}"
-    assert answer == wanted[CHECKS[0]] or egit(answer), answer
-    rewritten(index, whole)
-    assert ask(world, repo, CHECKS) == wanted

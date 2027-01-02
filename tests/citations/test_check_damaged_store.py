@@ -129,24 +129,18 @@ def test_a_git_that_stops_without_a_word_at_a_damaged_pack_is_refused_too(world)
     assert not_way_out(found) == []
 
 
-@pytest.mark.parametrize("remote", ["out of reach", "without the object"])
-def test_where_git_fsck_finds_nothing_the_same_command_answers_once_the_remote_gives_the_object(world, remote):
-    # refs: AC-638
-    """The line's other ending: a partial clone lacks objects by design, and nothing in it is damaged."""
+def test_git_fsck_finds_nothing_in_a_clone_that_was_partial_and_lacks_an_object(world):
+    # refs: AC-638, ADR-29.2.5
+    """The line's other ending: nothing in it is damaged, and no git that Tessera starts fetches what it lacks, though the
+    remote holds it."""
     source = hiding_fixture(world)
-    asks = (PAST,)
-    wanted = ask(world, whole_clone(world, source, "whole"), asks)
     repo = partial_clone(world, source, "partial", "blob:none")
-    lost = loose(world, source / ".git")[world.git(source, "rev-parse", "HEAD~2:docs/spec/SPEC-1.md")]
-    moved = source if remote == "out of reach" else lost
-    moved.rename(world.root / "away")
+    world.git(repo, "config", "--unset-all", "remote.origin.partialclonefilter")
     before = git_files(repo)
-    found = ask(world, repo, asks)
+    found = ask(world, repo, (PAST,))
     assert egit(found[PAST]) and not_way_out(found) == [], found
-    assert left(before, repo) and fsck(world, repo)[0] == 0
-    (world.root / "away").rename(moved)
-    assert ask(world, repo, asks) == wanted
-    assert left(before, repo)
+    assert git_files(repo) == before, "a request changed a file of git's"
+    assert fsck(world, repo)[0] == 0
 
 
 @pytest.mark.reads_repository

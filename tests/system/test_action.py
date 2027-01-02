@@ -360,6 +360,36 @@ def test_ac114_a_shallow_checkout_fails_even_when_no_citation_needs_history(worl
     shallow = job(world, runner_checkout(world, remote, "shallow", depth=1))
     assert (shallow.returncode, codes(shallow.stderr)) == (2, ["E-CHECK-SHALLOW"]), shallow.stdout + shallow.stderr
 
+def filtered_checkout(world, remote: Path, name: str, sparse: bool) -> Path:
+    """What actions/checkout leaves with `fetch-depth: 0` and `filter: blob:none`, or with `sparse-checkout` alone, with
+    which it fetches under that same filter."""
+    world.git(remote, "config", "uploadpack.allowFilter", "true")
+    world.git(remote, "config", "uploadpack.allowAnySHA1InWant", "true")
+    path = world.repo(name)
+    world.git(path, "remote", "add", "origin", remote.as_uri())
+    if sparse:
+        world.git(path, "sparse-checkout", "set", ".tessera", "docs")
+    world.git(path, "fetch", "-q", "--filter=blob:none", "origin")
+    world.git(path, "switch", "-q", "--detach", "origin/main")
+    assert world.git(path, "config", "remote.origin.partialclonefilter") == "blob:none", "git says that the clone is partial"
+    return path
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("sparse", [False, True], ids=["filter", "sparse-checkout alone"])
+@pytest.mark.parametrize("cites", [True, False], ids=["its citations need the history", "nothing is cited"])
+def test_a_checkout_with_a_filter_fails_exit_2(world, cites, sparse):
+    # refs: AC-114, RUL-62, ADR-14.2
+    remote = remote_with_ledgers(world) if cites else world.seeded_remote(FORMS_REGISTRIES)
+    if not cites:
+        developer = world.clone(remote, "developer")
+        assert world.tessr(developer, "setup", "converge").code == 0
+        world.tessr(developer, "system", "engine", "stop")
+    result = job(world, filtered_checkout(world, remote, "filtered", sparse))
+    assert (result.returncode, codes(result.stderr)) == (2, ["E-CHECK-SHALLOW"]), result.stdout + result.stderr
+    assert "in CI, check out with neither filter nor sparse-checkout" in result.stderr, result.stderr
+    assert result.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 2", result.stdout
+
 
 @pytest.mark.reads_repository
 def test_ac115_ledgers_fetched_and_the_remote_untouched(world):

@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from support.catfile import decisions, plumbing
+from support.catfile import decisions
 from support.world import SRC, path_first, write_sitecustomize
-from tessr.foundation import deal, gitio, objectview, runtime
+from tessr.foundation import deal, objectview, runtime
 from tessr.foundation.gitio import Git
 from tessr.foundation.runtime import Scratch, discard, temporary_name
 
@@ -80,24 +80,6 @@ def test_an_object_that_another_writer_stored_first_is_stored_while_the_spare_co
         patched.setattr(os, "unlink", lambda path, **_: (_ for _ in ()).throw(PermissionError(errno.EACCES, "held", str(path))))
         assert git.write_object("blob", b"hello") == oid
     assert git.objects([oid])[0][2] == b"hello"
-
-
-def test_each_lacking_object_is_read_while_the_folder_of_the_fetch_before_it_stays_held(world, held):
-    """A partial clone: each of two files is fetched once it is read, by one thread, whose folders have one name."""
-    full = world.root / "full"
-    world.git(world.root, "init", "-q", str(full))
-    for name in ("a", "b"):
-        (full / name).write_bytes(name.encode() * 9)
-    world.commit_all(full, "two files")
-    for setting in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
-        world.git(full, "config", setting, "true")
-    world.git(world.root, "clone", "-q", "--no-checkout", "--filter=blob:none", full.as_uri(), "partial")
-    partial = world.root / "partial"
-    commit = plumbing(world, partial, "rev-parse", "HEAD")
-    for name in ("a", "b"):
-        (found,) = gitio.serve(lambda: Git(partial).objects([f"{commit}:{name}"]))
-        assert found[2] == name.encode() * 9
-    assert any(Path(path).name.startswith(".fetch.") for path in held), held
 
 
 def test_a_view_that_can_neither_be_deleted_nor_put_aside_is_refused_aloud(tmp_path, monkeypatch, held):

@@ -65,10 +65,9 @@ def reftable(held: Held, *options: str) -> Path:
 @reftables
 def test_a_head_that_the_log_of_a_reftable_clone_alone_tells_is_passed_over(world):
     # refs: AC-636, ADR-2.2, ADR-29.2.5
-    """In a partial clone the search of the objects takes no head whose files the clone lacks: git's log tells it."""
+    """The clone gave a number before `S`, and searched its objects then: a later grant reads the log alone."""
     held = three(world, granted=False)
-    world.git(held.remote, "config", "uploadpack.allowFilter", "true")
-    reftable(held, "--filter=blob:none")
+    reftable(held)
     s = held.lost(given("DEC-5"))
     answer = ok(world, held.b, "mint", "adr", "Of B", "--json").json()
     assert (answer["id"], answer.get("passed_over")) == ("DEC-6", [passed(s, "DEC-5")]), answer

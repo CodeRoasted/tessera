@@ -152,12 +152,6 @@ def partial_clone(world: World, source: Path, name: str, filtered: str) -> Path:
     return path
 
 
-def lacks_objects(world: World, repo: Path) -> bool:
-    """Whether the history of `repo` names an object that it does not hold, asked with no fetch."""
-    listed = world.git(repo, "rev-list", "--objects", "--missing=print", "--all")
-    return any(line.startswith("?") for line in listed.splitlines())
-
-
 REPLACED = ("citing document", "cited document", "configuration", "tree", "commit", "parents", "introduction",
             "older names")
 """What `hidden` hides by a replace ref."""

@@ -48,7 +48,7 @@ def test_a_revision_past_a_commit_in_a_damaged_pack_has_git_fetch_nothing(world,
     """To find the commit, git reads each one on the way to it."""
     repo = partial_clone(world, hiding_fixture(world), "partial", "blob:none")
     packs = alone(world, repo)
-    assert ask(world, repo, (asks,))[asks][0] == 0, "the revision is not answered in the whole clone"
+    assert ask(world, repo, (asks,))[asks][0] == 0, "the revision is not answered with every object there"
     commit = world.git(repo, "rev-parse", lost)
     forgotten(world, repo)
     spoil(packs[commit])

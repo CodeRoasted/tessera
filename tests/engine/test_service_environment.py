@@ -18,7 +18,7 @@ import pytest
 
 from support.environment import (ACCENTED, ACCENTS, DOCUMENT, EDITOR, READS, asked, base, disagreements,
                                  engine_pid, environment_repo, first_brief, ignoring, ignoring_config, judged_row,
-                                 judged_same, made, own, owned_by, real_git, run, script, started, stopped, told)
+                                 judged_same, made, own, owned_by, real_git, script, started, stopped, told)
 from support.lsp import Session
 from support.scopes import CITING, scopes_fixture, spelled
 from support.view import ok
@@ -322,51 +322,6 @@ def test_a_remote_that_one_caller_reaches_answers_that_caller(world, first):
     assert engine_pid(clone) == pid
     assert said == owned[second], f"asked {second} the variable of an engine started {first} it: {said}\n... where its " \
                                   f"own answer is:\n{owned[second]}"
-
-
-@pytest.mark.parametrize("first", ["without", "with"])
-def test_an_object_a_partial_clone_lacks_is_fetched_by_the_caller_that_can(world, first):
-    # refs: AC-663
-    """Each answer in a partial clone made anew, since a fetched object stays: the older text of `DEC-1`, which the
-    clone lacks, is read by `find --tree HEAD~1`."""
-    seed = environment_repo(world)
-    write_lf(seed / "docs/dec/DEC-1.md", "# DEC-1 — First\n\nThe first decision, amended.\n")
-    world.git(seed, "commit", "-q", "-m", "amended", "--", "docs/dec/DEC-1.md")
-    world.git(seed, "push", "-q", "origin", "main")
-    remote = world.root / "remote.git"
-    world.git(remote, "config", "uploadpack.allowFilter", "true")
-    world.git(remote, "config", "uploadpack.allowAnySHA1InWant", "true")
-    made_so_far = []
-
-    def partial_clone() -> tuple[Path, dict[str, dict[str, str]]]:
-        path = world.root / f"partial-{len(made_so_far)}"
-        made_so_far.append(path)
-        world.git(world.root, "clone", "-q", "--filter=blob:none", remote.as_uri(), str(path))
-        world.clones.append(path)
-        ok(world.tessr(path, "system", "fetch"), "the ledgers of the partial clone")
-        without, reaching, _ = over_ssh_of(world, path, remote)
-        return path, {"without": without, "with": reaching}
-
-    argv = ("find", "dec", "decision", "--tree", "HEAD~1")
-    owned = {}
-    for name in ("without", "with"):
-        path, environments = partial_clone()
-        stopped(world, path)
-        owned[name] = run(world, path, environments[name], *argv)
-    assert owned["without"].code != 0 and owned["with"].code == 0, f"the premise:\n{owned['without']}{owned['with']}"
-    second = {"without": "with", "with": "without"}[first]
-    path, environments = partial_clone()
-    pid = started(world, path, environments[first])
-    said = run(world, path, environments[second], *argv)
-    assert engine_pid(path) == pid
-    assert (said.code, said.out) == (owned[second].code, owned[second].out), \
-        f"asked {second} the variable of an engine started {first} it: {said}\n... where its own answer is:\n" \
-        f"{owned[second]}"
-
-
-def over_ssh_of(world, clone: Path, remote: Path) -> tuple[dict[str, str], dict[str, str], Path]:
-    world.git(clone, "remote", "set-url", "origin", str(remote))
-    return over_ssh(world, clone)
 
 
 def copied(world, named: str) -> Row:

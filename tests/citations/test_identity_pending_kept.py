@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.pending import ALPHA, BETA, FIX, GAMMA, NEW, RULES, Scene, at, bare, clones, unindexed
+from support.pending import ALPHA, BETA, FIX, GAMMA, NEW, RULES, Scene, at, bare, unindexed
 
 START = (ALPHA, BETA, GAMMA)
 INSERTED = (NEW, *START)
@@ -126,22 +126,4 @@ def test_a_check_made_while_git_lacks_an_object_says_nothing_false_and_leaves_no
         (one.location, one.expected) for one in truth]), while_gone.out + while_gone.err
     scene.tessr("system", "engine", "stop")
     away.rename(stored)
-    assert scene.found("HEAD") == truth
-
-
-def test_a_partial_clone_gives_the_answer_of_a_whole_one(world):
-    # refs: ADR-6.2, RUL-217
-    """A clone made with `--filter=blob:none` holds no older version of a file until git asks for it."""
-    (whole,) = clones(world, {"notes.md": bare(1, 2)}, "whole", history=the_neighbour_s_bytes)
-    truth = whole.found("HEAD")
-    assert [(one.line, one.expected, one.next) for one in truth] == [(3, at(1), FIX)]
-    remote = whole.git("remote", "get-url", "origin")
-    world.git(world.root, "-C", remote, "config", "uploadpack.allowFilter", "true")
-    part = world.root / "part"
-    world.git(world.root, "clone", "-q", "--no-local", "--filter=blob:none", f"file://{remote}", str(part))
-    lacks = world.git(part, "rev-list", "--objects", "--missing=print", "HEAD")
-    assert "\n?" in lacks, "the clone holds every object: the case proves nothing"
-    scene = Scene(world, repo=part)
-    assert scene.found("HEAD") == truth
-    unindexed(scene)
     assert scene.found("HEAD") == truth

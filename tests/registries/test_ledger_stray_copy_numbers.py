@@ -33,11 +33,6 @@ def beyond(world, rootless: bool = False, built_here: bool = False) -> tuple[Str
     return s, s.put("dec-bak", s.rootless(lost) if rootless else lost)
 
 
-def partial(s: Stray) -> Path:
-    s.world.git(s.remote, "config", "uploadpack.allowFilter", "true")
-    return cloned(s.world, s.remote, "partial", "--filter=blob:none", fetched=False)
-
-
 def test_a_copy_that_its_ledger_does_not_contain_is_named_and_stops_nobody(world):
     # refs: AC-644, ADR-1.2, UGD-21
     s, lost = beyond(world)
@@ -50,16 +45,16 @@ def test_a_copy_that_its_ledger_does_not_contain_is_named_and_stops_nobody(world
                                "contained": False}]
 
 
-@pytest.mark.parametrize("where", ["new", "partial", "the clone that gave the last", "new, no commit shared"])
+@pytest.mark.parametrize("where", ["new", "the clone that gave the last", "new, no commit shared"])
 def test_a_mint_passes_over_the_numbers_of_a_copy(world, where):
     # refs: AC-644, AC-636, ADR-2.2
     last = where == "the clone that gave the last"
-    s, copy = beyond(world, rootless=where not in ("new", "partial"), built_here=last)
+    s, copy = beyond(world, rootless=where != "new", built_here=last)
     if last:
         repo = s.author
         s.ok(repo, *FETCH)
     else:
-        repo = partial(s) if where == "partial" else s.clone("new")
+        repo = s.clone("new")
     minted = s.ok(repo, *MINT)
     assert minted.out.startswith("DEC-5\t"), minted.out
     assert said(minted) == [notice(copy, "DEC-4", key="dec")], minted.err
@@ -95,9 +90,9 @@ def test_no_clone_that_has_a_copy_in_view_gives_a_number_twice(world):
     s, _ = beyond(world, rootless=True, built_here=True)
     s.ok(s.early, *FETCH)
     s.ok(s.author, *FETCH)
-    repos = [s.early, s.author, s.clone("new"), partial(s)]
+    repos = [s.early, s.author, s.clone("new")]
     given = [s.given(repo) for _ in range(2) for repo in repos]
-    assert given == [f"DEC-{number}" for number in range(5, 13)]
+    assert given == [f"DEC-{number}" for number in range(5, 11)]
 
 
 @pytest.mark.parametrize("rootless", [False, True], ids=["its history", "no commit shared"])

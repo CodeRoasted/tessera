@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from support.hiding import partial_clone
 from support.released import STATED, errors, ok, released_row, released_twice, released_unheld
 from support.strangers import KINDS, WRITTEN, loose
 from support.world import run_bounded, write_lf
@@ -359,20 +358,6 @@ def test_a_released_blob_this_clone_lacks_is_unreadable_never_holding_no_node(wo
     assert NO_NODE not in refused.out + refused.err + check.out, refused.out
 
 
-def on_a_topic(world, repo: Path) -> None:
-    """What `repo` holds, committed and pushed on a branch that a partial clone then reads."""
-    world.git(repo, "commit", "-q", "--no-verify", "-m", "a citation of the released section")
-    world.git(repo, "push", "-q", "--no-verify", "origin", "HEAD:refs/heads/topic")
-
-
-def partial(world, remote: Path, name: str) -> Path:
-    """A clone of `remote` on that branch, which lacks every blob that its files do not hold."""
-    clone = partial_clone(world, remote, name, "blob:none")
-    world.git(clone, "checkout", "-q", "topic")
-    ok(world.tessr(clone, "system", "fetch"), "fetch")
-    return clone
-
-
 def said_of_the_section(world, repo: Path) -> tuple:
     """What `check` says of the Citation of the released section, and `fix renumber` of a pair that names it."""
     check = world.tessr(repo, "check", "--tree", "worktree", "--json")
@@ -396,63 +381,15 @@ def never_committed(world) -> tuple[Path, Path, str]:
     return remote, b, blob
 
 
-def test_a_released_text_that_was_never_committed_is_not_in_a_partial_clone_either(world):
+def test_a_released_text_that_was_never_committed_is_said_so_and_is_read_once_it_arrives(world):
     # refs: AC-638
-    """No remote can give it, so it is no object to repair: the hand rewrite, never `E-GIT`; so it is with the remote
-    out of reach."""
-    remote, b, blob = never_committed(world)
-    wanted = said_of_the_section(world, b)
-    assert [code for code, _ in wanted[0]] == ["E-CITE-RELEASED"] and wanted[2]["found"] == f"blob {blob}, not in this clone"
-    on_a_topic(world, b)
-    clone = partial(world, remote, "partial")
-    assert said_of_the_section(world, clone) == wanted
-    remote.rename(remote.with_name("away"))
-    try:
-        assert said_of_the_section(world, clone) == wanted
-    finally:
-        remote.with_name("away").rename(remote)
-
-
-def test_a_released_text_that_the_remote_holds_is_fetched_before_it_is_called_lacking(world):
-    # refs: AC-638
-    remote, b = adopted_again(world)
-    write_lf(b / ".tessera/moves", "released\tDEC-2\tDEC-3\n")
-    write_lf(b / RENAMED, (b / RENAMED).read_text("utf-8") + "\nMore, since.\n")  # so that no file is the released text
-    world.git(b, "add", ".tessera/moves", RENAMED)
-    wanted = said_of_the_section(world, b)
-    assert "not in this clone" not in str(wanted) and "E-GIT" not in str(wanted), wanted
-    on_a_topic(world, b)
-    world.git(b, "push", "-q", "--no-verify", "origin", "HEAD:main")  # which the clone's checkout would fetch the text of
-    assert said_of_the_section(world, partial(world, remote, "partial")) == wanted
-    clone = partial(world, remote, "cut off")
-    renamed = world.git(b, "log", "-1", "--format=%H", "--no-renames", "--diff-filter=D", "--", STATED)
-    blob = world.git(b, "rev-parse", f"{renamed}^:{STATED}")
-    lacked = [line[1:] for line in world.git(clone, "rev-list", "--objects", "--missing=print", "--all").splitlines()
-              if line.startswith("?")]
-    assert blob in lacked, "the clone holds the text: nothing is fetched"
-    for oid in lacked:  # every other object, so that this text alone is out of reach
-        if oid != blob:
-            world.git(clone, "cat-file", "-e", oid)
-    remote.rename(remote.with_name("away"))
-    try:
-        assert "not in this clone" in str(said_of_the_section(world, clone)), "with its remote away"
-    finally:
-        remote.with_name("away").rename(remote)
-    assert said_of_the_section(world, clone) == wanted, "the engine that found it lacking"
-
-
-@pytest.mark.parametrize("where", ["the clone", "the remote of a partial clone"])
-def test_a_released_text_that_arrives_is_read_by_the_same_engine(world, where):
-    # refs: AC-638
-    remote, b, blob = never_committed(world)
-    clone, store = b, b
-    if where != "the clone":
-        on_a_topic(world, b)
-        clone, store = partial(world, remote, "partial"), remote
-    assert "not in this clone" in str(said_of_the_section(world, clone))
+    """No object to repair: the hand rewrite, never `E-GIT`. Once the text is there, the same engine answers from it."""
+    _, b, blob = never_committed(world)
+    cited, _, pair = said_of_the_section(world, b)
+    assert [code for code, _ in cited] == ["E-CITE-RELEASED"] and pair["found"] == f"blob {blob}, not in this clone"
     text = world.root / "a/docs/adr/DEC-2-cache.md"
-    assert world.git(store, "hash-object", "-w", "--no-filters", str(text)) == blob
-    found = said_of_the_section(world, clone)
+    assert world.git(b, "hash-object", "-w", "--no-filters", str(text)) == blob
+    found = said_of_the_section(world, b)
     assert "not in this clone" not in str(found) and "by hand" not in str(found) and "E-GIT" not in str(found), found
 
 

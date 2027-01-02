@@ -12,8 +12,7 @@ from pathlib import Path
 import pytest
 
 from support import kbimport
-from support.accountgits import Between, partial, unfetched
-from support.accounts import PYTHON, ROOT, SUDO_NEXT, Accounts, lines, refused, set_aside
+from support.accounts import PYTHON, ROOT, SUDO_NEXT, Accounts, refused, set_aside
 from support.kbrepos import Sandbox, scoped_fixture
 
 UMASKS = [0, 0o022, 0o077]
@@ -95,97 +94,27 @@ def test_no_other_account_opens_root_s_key_its_locks_or_its_logs(two, whose, uma
 
 
 @pytest.mark.parametrize("umask", [0o027, 0o077], ids=lambda umask: f"umask {umask:03o}")
-def test_the_user_reads_the_pack_and_the_ledger_that_root_brought(two, umask):
+def test_the_user_reads_the_ledger_that_root_brought(two, umask):
     # refs: AC-663
-    """The user's clone is a partial one, on a commit behind the remote's branch, and lacks a document of that branch
-    that cites a number never allocated. Root's `check` of the branch fetches it, and root's `mint` writes a Ledger."""
-    clone, remote, blob = partial(two, two.user, two.root / f"clones-{two.user}")
-    git, lacking = two.git_program, unfetched(two)
-    two.trusts(clone, remote)
-    said = two.tessr(ROOT, clone, "check", "--tree", "default", umask=umask)
-    assert refuses_the_document(said), said
-    sealed = [path for path, (mode, owner, *_) in two.tree(clone / ".git/objects/pack").items() if owner == ROOT and not mode & 0o004]
-    assert not sealed, f"the user cannot read what root's check brought: {sealed}"
+    """Root's `check` writes its views in the user's clone, and root's `mint` writes a Ledger there."""
+    clone, git = two.clone(two.user), two.git_program
+    two.trusts_with_remote(clone)
+    assert refuses_the_document(two.tessr(ROOT, clone, "check", umask=umask))
     minted = two.tessr(ROOT, clone, "mint", "dec", "Root's", umask=umask)
     assert minted.code == 0, minted
     two.kill_engines()
-    assert two.run(ROOT, git, "cat-file", "-e", blob, cwd=clone, env=lacking).code == 0, "the premise: root brought it"
     listing = ("for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera")
     ledger = two.ok(ROOT, git, *listing, cwd=clone)
-    assert ledger, "the premise: root's refs"
+    brought = {owner for _, owner, *_ in two.tree(clone / ".git/objects").values()}
+    assert ledger and ROOT in brought, "the premise: root's refs and objects"
     two.as_root("rm", "-rf", str(clone / ".git/tessera"))  # what lies there has its own way out, and its own tests
     unread = {path: f"{mode & 0o7777:04o}" for path, (mode, owner, *_) in two.tree(clone / ".git").items()
               if owner == ROOT and not mode & 0o004}
     assert not unread, f"files of root's that the user cannot read: {unread}"
     listed = two.ok(two.user, git, *listing, cwd=clone)
     assert listed == ledger, f"git lists the Ledger to the user:\n{ledger}\n{listed}"
-    said = two.tessr(two.user, clone, "check", "--tree", "default")
+    said = two.tessr(two.user, clone, "check")
     assert refuses_the_document(said), f"the user's own answer: {said}"
-
-
-def test_a_folder_of_packs_that_root_left_is_told_and_put_right_by_the_user(two):
-    # refs: AC-663
-    """The user's partial clone lacks an object, whose pack the system denies a place: no defect, and no damage."""
-    clone, _, _ = partial(two, two.user, two.root / f"clones-{two.user}")
-    packs = clone / ".git/objects/pack"
-    assert two.tessr(two.user, clone, "system", "fetch").code == 0
-    two.as_root("chown", "0:0", str(packs))
-    said = two.tessr(two.user, clone, "check", "--tree", "default")
-    text = said.err.decode("utf-8")
-    assert said.code == 2 and "error[E-GIT]" in text and str(packs) in text and "another account's" in text, said
-    line = text.partition("  next: ")[2].splitlines()[0]
-    two.ok(two.user, "sh", "-c", line.partition("run the command again: ")[2], cwd=clone)
-    said = two.tessr(two.user, clone, "check", "--tree", "default")
-    assert refuses_the_document(said), f"the user's own answer: {said}"
-
-
-@pytest.mark.parametrize("url", ["a URL", "a relative path"])
-def test_root_s_fetch_of_a_lacking_object_reads_the_settings_of_the_user_s_clone(two, url):
-    # refs: AC-663
-    """`origin` is the clone's promisor, by its URL, then by a path that git reads from the clone's top. No git of root's is
-    told where the clone is by `GIT_DIR`, since git then checks no owner."""
-    clone, remote, blob = partial(two, two.user, two.root / f"clones-{two.user}")
-    if url == "a relative path":
-        two.ok(two.user, two.git_program, "config", "remote.origin.url", "../clone.git", cwd=clone)
-    two.trusts(clone, remote)
-    log = two.open_log("told")
-    path = two.program("told/git", f'echo "${{GIT_DIR-unset}} $PWD $*" | tr "\\n" " " >> "{log}"; echo >> "{log}"\n'
-                                   f'exec "{two.git_program}" "$@"\n').parent
-    said = two.tessr(ROOT, clone, "check", "--tree", "default", env=two.environment(ROOT, PATH=f"{path}:{two.path}"))
-    assert refuses_the_document(said), said
-    two.kill_engines()
-    assert two.run(ROOT, two.git_program, "cat-file", "-e", blob, cwd=clone, env=unfetched(two)).code == 0, "root brought it"
-    calls = lines(log)
-    assert any(" fetch " in call for call in calls), f"the premise: a git that fetches: {calls}"
-    named = [call for call in calls if call.startswith(f"{clone}")]
-    assert not named, f"a git of root's is told where the user's clone is: {named}"
-    two.as_root("rm", "-rf", str(clone / ".git/tessera"))
-    assert two.tessr(two.user, clone, "check", "--tree", "default") == said, "the user's own answer"
-
-
-@pytest.mark.parametrize("moment", ["from the start", "once the fetch has ended"])
-def test_a_link_in_the_place_of_the_folder_of_packs_leads_no_pack_of_root_s_outside(two, moment):
-    # refs: AC-663
-    """The folder outside holds the clone's packs, so git reads them there. The object that root's command lacks comes in a
-    pack, which root's `tessr` moves into the store itself. The ledgers are fetched before, since git writes their pack."""
-    clone, _, _ = partial(two, ROOT, two.root / f"clones-{ROOT}")
-    two.ok(ROOT, *two.command("system", "fetch"), cwd=clone)
-    two.stop(ROOT, clone)
-    place, outside, aside = clone / ".git/objects/pack", two.root / "outside", clone / ".git/objects/kept"
-    two.as_root("cp", "-R", str(place), str(outside))
-    link = f'mv "{place}" "{aside}" && ln -s "{outside}" "{place}"'
-    between = Between(two, f'[ ! -e "{aside}" ] && {link}')
-    between.ready(asked="--filter=blob:none --stdin" if moment != "from the start" else "no such word")
-    if moment == "from the start":
-        two.as_root("sh", "-c", link)
-    before = two.tree(outside)
-    said = two.tessr(ROOT, clone, "check", "--tree", "default", env=between.environment())
-    two.kill_engines()
-    assert place.is_symlink(), f"the premise: the link was put there: {lines(between.log)}"
-    assert two.tree(outside) == before, f"root's tessr wrote outside the clone: {said}"
-    refused(said, found=str(place), following=f"make {place} a folder of the clone, not a link, then run the command again")
-    two.as_root("sh", "-c", f'rm "{place}" && mv "{aside}" "{place}"')
-    assert refuses_the_document(two.tessr(ROOT, clone, "check", "--tree", "default")), "root is answered once it is a folder"
 
 
 def test_a_tmpdir_of_the_user_s_receives_nothing_of_root_s(two):
