@@ -22,11 +22,13 @@ from support.world import write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 ORDINARY = {"commit": 1, "rev-parse": 9, "ls-files": 3, "remote": 2, "symbolic-ref": 4, "cat-file": 2, "for-each-ref": 4,
-            "diff-index": 4, "ls-tree": 4, "rev-list": 2, "blame": 1, "log": 1, "merge-base": 1}
+            "diff-index": 4, "ls-tree": 4, "rev-list": 2, "blame": 1, "log": 1, "merge-base": 1, "config": 2}
 """The git processes of the ordinary commit below, by subcommand, without this contract: git's own and those of the commit
 hook and of its engine (measured on main alone, 1eff65ff, whose fourth `ls-tree` proves the trees of `HEAD`). The
 fourth `diff-index` is of the rule of a pending change, whose first check of a commit has three more at most (ADR-6.2). The
-`merge-base` finds the commit where the branch left the Default branch, with which its configuration is compared (ADR-8.2)."""
+`merge-base` finds the commit where the branch left the Default branch, with which its configuration is compared (ADR-8.2).
+The hook is two requests, its adoption and its check, and each asks by one `config` whether the clone is a partial one, before it
+reads a Ledger or gives a number (ADR-29.2.5)."""
 EVERY_LINE_ITS_OWN = 37
 """The git processes of the engine for the rebase below, before an earlier commit of the old work was ever read (measured
 on 2b8126ab)."""

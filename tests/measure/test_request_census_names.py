@@ -18,16 +18,20 @@ BEFORE = {"check-staged-cold": 20, "check-staged-warm1": 20, "check-staged-warm"
 again at 3f8fe2c0."""
 BEFORE_AHEAD = {**BEFORE, "check-staged-cold": 22, "check-staged-warm1": 21, "check-staged-warm": 21}
 """The same on `ahead`, main at 3f8fe2c0."""
+PARTIAL = 1
+"""The `git config` by which each check asks first whether the clone is a partial one (ADR-29.2.5), younger than those builds."""
 
 
 def counted(world, names: Names) -> dict[str, int]:
-    """The git processes each pass of a whole `check` starts on the clone of `names`."""
+    """The git processes each pass of a whole `check` starts on the clone of `names`, `PARTIAL` apart."""
     out = world.root / f"census-{len(list(world.root.glob('census-*.answers.json')))}"
     ran = run_bounded([sys.executable, str(SCRIPT), str(names.repo), "--src", str(SRC), "--out", str(out),
                        "--address", "DEC-5"], cwd=world.root, env=world.env, capture_output=True)
     assert ran.returncode == 0, ran.stderr.decode("utf-8")
     found = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
-    return {key: sum(found[key]["by_subcommand"].values()) for key in BEFORE}
+    started = {key: found[key]["by_subcommand"] for key in BEFORE}
+    assert {key: commands.get("config") for key, commands in started.items()} == dict.fromkeys(BEFORE, PARTIAL)
+    return {key: sum(commands.values()) - PARTIAL for key, commands in started.items()}
 
 
 def both_edited(world, name: str) -> Names:

@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 
-from support.catfile import FIRST, decisions, edit_staged
+from support.catfile import FIRST, decisions_clone, edit_staged
 from support.world import SRC
 from tessr.citations import check as checking
 from tessr.citations import hints, identity, rollout
@@ -356,7 +356,7 @@ def clone(world, monkeypatch) -> Path:
     for memo in MODULE_MEMOS.values():
         memo().clear()
     world.sandbox_this_process(monkeypatch)
-    path = world.from_template("clone", "ac306-decisions", decisions)
+    path = decisions_clone(world)
     edit_staged(world, path)
     identity.POOL.size(2)
     yield path

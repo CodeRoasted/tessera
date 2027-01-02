@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from support.catfile import decisions
+from support.catfile import decisions_clone
 from support.world import SRC, path_first, write_sitecustomize
 from tessr.foundation import deal, objectview, runtime
 from tessr.foundation.gitio import Git
@@ -64,7 +64,7 @@ def test_what_a_command_promises_to_delete_is_no_scratch(tmp_path, name):
 
 
 def test_an_object_that_another_writer_stored_first_is_stored_while_the_spare_copy_stays_held(world, monkeypatch):
-    git = Git(world.from_template("clone", "ac306-decisions", decisions))
+    git = Git(decisions_clone(world))
     real = os.replace
 
     def taken(source, target, **kwargs):
@@ -111,7 +111,7 @@ os.unlink = _held
 
 
 def test_an_engine_starts_while_a_temporary_file_of_an_ended_one_stays_held(world, tmp_path):
-    clone = world.from_template("clone", "ac306-decisions", decisions)
+    clone = decisions_clone(world)
     plain = world.tessr(clone, "check")
     world.tessr(clone, "system", "engine", "stop")
     (root,) = [path for path in (clone / ".git/tessera/index").iterdir() if path.is_dir()]

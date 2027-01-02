@@ -89,6 +89,18 @@ def test_a_command_that_reads_gives_the_whole_clone_s_answer_or_says_what_it_cou
     assert answered and lacked, f"answered: {answered}; E-GIT: {lacked}"
 
 
+def test_a_read_that_brings_the_ledgers_brings_their_files_too(world):
+    # refs: AC-638, ADR-29.2.5
+    """Git fetched no Ledger, so the first read fetches them by itself. What it brought is then read by `tessr system fetch`,
+    which answers as where it came first."""
+    remote, _ = team(world)
+    repo, whole = clone_of_git(world, remote, "partial", "--filter=blob:none", ledgers=False), clone_of_git(world, remote, "whole")
+    read, wanted = (world.tessr(place, "resolve", "DEC-1", "--json") for place in (repo, whole))
+    fetched = world.tessr(repo, "system", "fetch")
+    assert fetched.code == 0, fetched.out + fetched.err
+    assert (read.code, read.json().get("path")) == (0, wanted.json()["path"]), read.out
+
+
 def test_the_explanation_of_the_code_says_a_partial_clone_too(world):
     # refs: UGD-20.2
     told = ok(world, world.repo("any"), "explain", "E-CHECK-SHALLOW").out

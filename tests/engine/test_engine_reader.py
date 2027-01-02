@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
-from support.catfile import FIRST, GitLog, decisions, edit_staged, engine_pid, is_batch
+from support.catfile import FIRST, GitLog, decisions_clone, edit_staged, engine_pid, is_batch
 from support.lacking import WAY_OUT
 from support.world import SRC, path_first, removed, write_lf, write_sitecustomize
 
@@ -111,7 +111,7 @@ def reader_findings(served: Served, requests: int = 1) -> list[str]:
 
 @pytest.fixture
 def fixture(world) -> tuple[Path, GitLog]:
-    clone = world.from_template("clone", "ac306-decisions", decisions)
+    clone = decisions_clone(world)
     edit_staged(world, clone)
     return clone, GitLog(world.root)
 
@@ -568,7 +568,7 @@ tempfile.mkstemp = _holding
 
 @pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to delete a file that a process holds open")
 def test_a_check_answers_alike_while_another_handle_holds_its_scratch_files(world, tmp_path):
-    clone = world.from_template("clone", "ac306-decisions", decisions)
+    clone = decisions_clone(world)
     plain = world.tessr(clone, *REQUESTS["check-worktree"])
     world.tessr(clone, "system", "engine", "stop")
     write_sitecustomize(tmp_path / "holding", HOLDING_SHIM)
@@ -601,7 +601,7 @@ os.unlink, shutil.rmtree = _refusing(os.unlink), _refusing(shutil.rmtree)
 
 
 def test_an_adopt_answers_what_it_did_while_no_scratch_file_can_be_deleted(world, tmp_path):
-    clone = world.from_template("clone", "ac306-decisions", decisions)
+    clone = decisions_clone(world)
     world.tessr(clone, "system", "engine", "stop")
     document = clone / FIRST.replace("-1.", "-7.")
     write_lf(document, "# A decision of before\n\nIts text.\n")

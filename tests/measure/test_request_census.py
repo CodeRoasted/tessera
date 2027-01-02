@@ -32,7 +32,8 @@ def test_with_no_cap_declared_the_census_starts_no_more_git_processes_than_the_b
     # refs: AC-595
     """No title is changed: ADR-5.2 gives a changed one processes of its own, counted in `test_request_census_places.py`.
     One more is started: `check` and `brief`, which start a git that reads the trees of `HEAD`, prove them first by one
-    `git ls-tree -r`, a rule younger than that build (ADR-29.2.5). `resolve` and `status` start none."""
+    `git ls-tree -r`, a rule younger than that build (ADR-29.2.5). `resolve` and `status` start none. Another is the `git config`
+    by which `check` alone asks whether the clone is a partial one (ADR-29.2.5)."""
     repo = nocaps_repo(world, retitled=False)
     started, _ = census(world, repo, [])
     before = json.loads(recorded("census.json"))
@@ -41,6 +42,8 @@ def test_with_no_cap_declared_the_census_starts_no_more_git_processes_than_the_b
     assert {request: argvs.count(proof) for request, argvs in started.items()} == {
         request: int(request.startswith(("check-", "brief-"))) for request in started}
     counted = {request: Counter(argv[0] for argv in argvs if argv != proof) for request, argvs in started.items()}
+    partial = {request: commands.pop("config", 0) for request, commands in counted.items()}
+    assert partial == {request: int(request.startswith("check-")) for request in started}
     more = {f"{request}: {command}": (number, before[request].get(command, 0))
             for request, commands in counted.items() for command, number in commands.items()
             if number > before[request].get(command, 0)}

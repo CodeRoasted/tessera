@@ -16,6 +16,7 @@ from tessr.foundation.lock import held
 from tessr.foundation.runtime import remove
 
 from support.appending import APPEND
+from support.scene import scene
 from support.world import SRC, WAIT_SECONDS, World, command_shim, path_first, run_bounded, write_lf
 
 RELAY = APPEND + r'''import json
@@ -383,6 +384,11 @@ def decisions(world: World, name: str) -> Path:
     assert result.code == 0, f"tessr sync: exit {result.code}\n{result.out}{result.err}"
     assert (clone / FIRST).is_file(), sorted(path.name for path in (clone / "docs").rglob("*"))
     return clone
+
+
+def decisions_clone(world: World) -> Path:
+    """The clone of `decisions`, with a remote of its own: a number that one test takes is free in the next."""
+    return scene(world, "decisions", lambda builder: (decisions(builder, "clone"), builder.root / "origin.git"))[0]
 
 
 def edit_staged(world: World, clone: Path) -> None:
